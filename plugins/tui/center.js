@@ -1,0 +1,115 @@
+/** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
+import { lasted, when } from "guri/ui";
+import { rowOf } from "./hits.js";
+import { lineRow } from "./line.js";
+import { markdownRows, paint, wrap } from "./markdown.js";
+import { face, scrolled } from "./sidebar.js";
+import { clean, fit, short } from "./text.js";
+
+const COLUMN = 22; // the narrowest column of a board, and with less they go one below the other
+const TREE = 24; // columns of the pages, next to the one that is open
+const BESIDE = 80; // columns from which they are next to it
+const NOTE_ROWS = 2; // of what a card says
+const SPACE = "\xa0"; // it keeps the name of a link in one row
+
+/** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: string[], naming: any }} Ways `extra` is what goes at the end, `place` where it is scrolled to */
+
+const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
+const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
+const said = ({ note, failed }, width) => note ? [{ rows: [...wrap(clean(note), width - 1).map((row) => paint(failed ? 31 : 90, ` ${row}`)), ""] }] : [];
+
+/** One thing in two rows: its name, and what it says with what else can be done with it. */
+function itemLines({ id, title, text, actions, header, news }, width, { chosen, run }) {
+  if (header) return { rows: ["", paint(36, fit(` ${clean(header)}`, width))] };
+  const others = actions.slice(1).map((action) => ({ text: paint(4, short(clean(action.title), 20)), run: () => run(id, action.key) }));
+  const room = width - 2 - others.map((one) => sizeOf(one) + 2).reduce((a, b) => a + b, 0);
+  const does = actions.length ? { run: () => run(id) } : {};
+  return { index: id, rows: [
+    rowOf({ text: paint(id === chosen ? 7 : 1, fit(` ${clean(title)}`, width - 3)) + (news ? " ●" : ""), ...does }),
+    rowOf({ text: paint(90, fit(` ${clean(text)}`, Math.max(1, room))), ...does }, ...others.flatMap((one) => ["  ", one])),
+  ] };
+}
+
+function cardLines({ id, title, text, note, agent, mark, since, live }, width, { chosen, run, colorOf }) {
+  const clock = live && since ? ` ${lasted(Date.now() - since)}` : "";
+  const name = fit(` ${clean(title)}`, Math.max(1, width - 5 - clock.length - (mark ? 2 : 0)));
+  const says = wrap(clean(note || text), width - 2);
+  const rows = [
+    `${agent ? face(agent, colorOf(agent)) : "   "}${paint(id === chosen ? 7 : 1, name)}${mark ? " ●" : ""}${paint(33, clock)}`,
+    ...says.slice(0, NOTE_ROWS).map((row, i) => paint(note ? 39 : 90, i === NOTE_ROWS - 1 && says.length > NOTE_ROWS ? fit(`${row}…`, width - 2) : row)),
+  ];
+  return { index: id, rows: [...rows.map((row) => rowOf({ text: row, run: () => run(id) })), ""] };
+}
+
+/** The columns next to each other, or one below the other. */
+function boardLines(columns, width, on) {
+  const isWide = width >= columns.length * COLUMN;
+  const size = isWide ? Math.floor(width / columns.length) : width;
+  const lists = columns.map(({ title, cards }) => [{ rows: [paint(1, fit(clean(title), size - 1)), ""] }, ...(cards.length ? cards.map((card) => cardLines(card, size, on)) : [{ rows: [paint(90, "Nothing"), ""] }])]);
+  if (!isWide) return lists.flat();
+  const rows = lists.map((lines) => lines.flatMap((line) => line.rows.map((row) => ({ row, index: line.index }))));
+  const height = Math.max(...rows.map((list) => list.length));
+  return Array.from({ length: height }, (_, i) => ({ rows: [rowOf(...rows.map((list) => filled(list[i]?.row ?? "", size)))], index: rows.map((list) => list[i]?.index).find((id) => id !== undefined && id === on.chosen) }));
+}
+
+function treeLines({ pages, page }, width, { chosen, run, naming, small }) {
+  return [
+    { index: "new", rows: [rowOf(paint(90, fit(" Pages", width - 13)), { text: paint(chosen === "new" ? 7 : 90, " + New page "), run: () => run("new") })] },
+    ...pages.map(({ title, channel, depth }) => {
+      const id = `page ${channel}`;
+      const style = id === chosen ? 7 : channel === page?.channel ? 1 : 90;
+      return { index: id, rows: [rowOf({ text: paint(style, fit(` ${"  ".repeat(depth)}${clean(title)}`, width - 1)), run: () => run(id) })] };
+    }),
+    ...(naming ? [{ rows: [` ${lineRow(small, width - 3, naming.hint)}`] }] : []),
+  ];
+}
+
+/** The rows of a text where each [[name]] can be pressed. */
+function linkedRows(text, width, { chosen, run }) {
+  const marked = clean(text).replace(/\[\[[^[\]\n]+\]\]/g, (link) => link.replaceAll(" ", SPACE));
+  return markdownRows(marked, width).map((row) => rowOf(...row.split(/(\[\[[^[\]]+\]\])/).filter(Boolean).map((part) => {
+    const name = part.match(/^\[\[(.+)\]\]$/)?.[1].replaceAll(SPACE, " ").trim();
+    return name ? { text: paint(`link ${name}` === chosen ? 7 : "4;36", name), run: () => run(`link ${name}`) } : part;
+  })));
+}
+
+const linkIn = (text, chosen) => String(chosen).startsWith("link ") && text.includes(`[[${String(chosen).slice("link ".length)}]]`) ? chosen : undefined;
+
+function pageLines(view, width, on) {
+  const { title, parts = [], tasks = [] } = view.page ?? {};
+  return [
+    ...(title ? [{ rows: [paint(1, fit(` ${clean(title)}`, width)), ""] }] : []),
+    ...parts.map(({ author, at, content }) => ({
+      index: linkIn(content.text, on.chosen),
+      rows: [...linkedRows(content.text, width - 2, on).map((row) => rowOf(" ", row)), paint(90, ` ${clean(author)}, ${when(at)}`), ""],
+    })),
+    ...said(view, width),
+    ...tasks.map(({ id, name, task }) => ({ index: `task ${id}`, rows: [rowOf({ text: ` ${face(task.agent, on.colorOf(task.agent))}${paint(`task ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`task ${id}`) })] })),
+    { rows: on.extra },
+  ];
+}
+
+/**
+ * All the rows of the center, as many as its height.
+ * @param {any} view what createCenter() has in shown()
+ * @param {number} width
+ * @param {number} height
+ * @param {Ways} on
+ * @returns {import("./hits.js").Row[]}
+ */
+export function centerRows(view, width, height, on) {
+  const isWide = view.kind === "pages" && width >= BESIDE;
+  const followed = { index: on.chosen, id: on.chosen };
+  const lines = {
+    list: () => [...said(view, width), ...view.rows.map((row) => itemLines(row, width, on))],
+    board: () => view.note ? said(view, width) : boardLines(view.columns, width, on),
+    pages: () => [...(isWide ? [] : [...treeLines(view, width, on), { rows: [""] }]), ...pageLines(view, isWide ? width - TREE : width, on)],
+  }[view.kind]();
+  const rows = scrolled(lines, height, followed, on.place);
+  const all = [...rows, ...Array(Math.max(0, height - rows.length)).fill("")];
+  if (!isWide) return all;
+  on.place.tree ??= {};
+  const tree = scrolled(treeLines(view, TREE, on), height, followed, on.place.tree);
+  return all.map((row, i) => rowOf(filled(tree[i] ?? "", TREE - 1), paint(90, "│"), row));
+}
