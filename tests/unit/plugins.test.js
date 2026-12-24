@@ -169,3 +169,14 @@ test("a plugin can run the programs of the bots somewhere else, and the limits a
   const [{ content }] = provider.requests.at(-1).messages.at(-1).content;
   expect(content).toBe(`guri ${JSON.stringify({ command: ["/bin/bash", "-c", "exec 2>&1\necho HELLO"], seconds: 7, maxChars: 5_000 })}\n[stopped after 7 s]`);
 });
+
+test("a plugin that runs the bots somewhere else says it in their prompt", async () => {
+  const dir = createData();
+  addPlugin(dir, "far", "export const place = (_, { bot }) => ({ text: `You are far, ${bot}`, commands: 'far away' });", { "agent/place": "place" });
+  const guri = createGuri(dir);
+  provider.answers = [[["config", {}]], "done"];
+  await say(guri, "@guri where are you?");
+  expect(provider.requests[0].system).toContain("You are far, guri");
+  expect(provider.requests[0].system).not.toContain(guri.dir);
+  expect(lastRead()).toContain("commands: far away");
+});
