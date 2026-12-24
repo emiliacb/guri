@@ -41,12 +41,13 @@ function messageOf(raw, whole, { from, id }) {
     skipped > 0 && `${skipped} ${skipped === 1 ? "attachment" : "attachments"}`,
     !whole && "its end, because it is too big",
   ].filter(Boolean);
-  const parts = ALONE.test(text) ? [text] : [!answered && !ANSWER.test(subject) && subject, text, left.length && `[guri left out of this email ${left.join(", and ")}]`];
+  const alone = ALONE.test(text);
+  const parts = alone ? [text] : [!answered && !ANSWER.test(subject) && subject, text, left.length && `[guri left out of this email ${left.join(", and ")}]`];
 
   return {
     id, from, name: from,
     text: parts.filter(Boolean).join("\n\n"),
-    images: images.map((image) => async () => image.toString("base64")),
+    images: alone ? [] : images.map((image) => async () => image.toString("base64")),
     to: { address: from, subject, references: [...(thread.length ? thread : [answered].filter(Boolean)), id].slice(-MAX_REFERENCES) },
   };
 }

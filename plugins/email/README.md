@@ -24,7 +24,7 @@ Without `"email"` in `config.json` the plugin does nothing and asks for nothing.
 - The subject of a new email goes with its text. In an answer, or in one that you forward, it does not.
 - What an email quotes or forwards is left out, and the bot knows it. To give it the text of somebody else, paste it.
 - `@name` or `#channel` alone in an email changes where you write, and one that starts with `/` is a command. Take out the signature of your program, if it is not after a line with `-- `.
-- The images arrive. The other attachments do not, and of an email only the first 10 MB are read.
+- The images arrive if the gateway is on a Mac: on another system the bot only knows that there was one. The other attachments do not, and of an email only the first 10 MB are read.
 
 ## Who can write to the bots
 

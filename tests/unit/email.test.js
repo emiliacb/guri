@@ -186,7 +186,9 @@ test("an image arrives, and a file does not", async () => {
     subject: "", headers: ["Content-Type: multipart/mixed; boundary=b"],
     text: ["--b", "", "look", "--b", "Content-Type: image/png", "Content-Transfer-Encoding: base64", "", pixel, "--b", "Content-Type: application/pdf", "", "x", "--b--"].join("\r\n"),
   });
-  expect(asked()[0] ?? answers()[0]).toStartWith(process.platform === "darwin" ? "look\n\n[guri left out of this email 1 attachment]\n[image " : "I could not read the image");
+  expect(asked()[0]).toMatch(/^look\n\n\[guri left out of this email 1 attachment\]\n\[(image [0-9a-f]{16}\.jpg|it came with an image that guri could not read)\]$/);
+  await arrive({ headers: ["Content-Type: multipart/mixed; boundary=b"], text: ["--b", "", "@guri", "--b", "Content-Type: image/png", "Content-Transfer-Encoding: base64", "", pixel, "--b--"].join("\r\n") });
+  await until(() => answers().includes("You write in @guri now."));
 });
 
 test("the password is never in a file, a message or a log", async () => {
