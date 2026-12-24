@@ -6,19 +6,14 @@ Google only says who somebody is. Who comes in is decided by guri: a person who 
 
 ## Turning it on
 
-guri has to be open on the computer of the browser, like `http://127.0.0.1:4821`, or have an address with https and a name in `url` of `config.json`. Google does not come back to another one, like `http://server:4821`.
+Plugins, in the settings of the owner, has each step with its link, the exact address to paste, and what is still missing. In short:
 
-1. In the [Google Cloud console](https://console.cloud.google.com/auth/overview), choose a project or create one, and in Google Auth Platform press Get started. Write a name for the app, like guri, and an email.
-2. In Audience, choose Internal if only the accounts of your organization will log in, and External if not. guri only asks for `openid` and `email`, which need no review by Google and no list of test users.
-3. In [Clients](https://console.cloud.google.com/auth/clients), press Create client and choose the type Web application.
-4. In Authorized redirect URIs, add the address where you open guri with `/logins/google/callback` at the end, exactly. Add all the ones that you use:
-   - `http://127.0.0.1:4821/logins/google/callback`
-   - `https://guri.example.com/logins/google/callback`
-5. Press Create. Copy the client ID, and the client secret, which Google shows only then. Do not paste the secret in any chat or file.
-6. In `config.json` write the client ID, which is not a secret: `"oauth-google": { "client_id": "….apps.googleusercontent.com" }`.
-7. Open the gateway again. It asks for the secret in its terminal and keeps it in the keychain, or reads it from `GOOGLE_CLIENT_SECRET`, which is the way on a server without one.
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/overview), choose a project or create one, and in Google Auth Platform press Get started. In Audience, choose Internal if everybody has an account of your organization, and External if not. guri only asks for `openid` and `email`, which need no review by Google and no list of test users.
+2. In [Clients](https://console.cloud.google.com/auth/clients), create one of the type Web application. In Authorized redirect URIs, add the address where you open guri with `/logins/google/callback` at the end, exactly, like `http://127.0.0.1:4821/logins/google/callback`. Add all the ones that you use. A client that you made for Gmail and Calendar works too, with this address added.
+3. Paste the client ID in the settings, which keep it in `config.json`: `"oauth-google": { "client_id": "….apps.googleusercontent.com" }`. It is not a secret.
+4. Open the gateway again. It asks for the client secret in its terminal and keeps it in the keychain, or reads it from `GOOGLE_CLIENT_SECRET`, which is the way on a server without one. Do not paste it in any chat or file.
 
-Google can take from five minutes to some hours to know a new address. Without `client_id` the plugin does nothing, asks for nothing and is not seen.
+Google only comes back to the computer of the browser, or to an address with https and a name, which has to be in `url` of `config.json`: not to one like `http://server:4821`. It can take from five minutes to some hours to know a new address. While `config.json` has no `"oauth-google"`, only the owner sees something of the plugin: its steps. Do not write `domain` or `url` alone, because then people see a button that is not ready.
 
 What `"oauth-google"` can have:
 
@@ -50,7 +45,3 @@ The accounts that a person connected for the bots are encrypted with their passw
 - guri keeps the number and the email of the account, and nothing that Google could be asked with.
 
 If the secret gets out, in the client press Add secret, open the gateway with `--key` to write the new one, and then disable the old one.
-
-## Gmail and Calendar
-
-They are not part of this. They would be another plugin, with its own permission and a key for each person that has to be kept encrypted.

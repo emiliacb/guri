@@ -1,11 +1,11 @@
 {
-  "about": { "title": "Google", "help": "Log in to guri with an account of Google", "needs": ["client_id"] },
+  "about": { "title": "Login with Google", "help": "Each person can log in to guri with their account of Google, besides the password. Its setup is below" },
   "POST /logins/google": {
     "function": "login",
     "by": "guest person",
     "login": "Google",
     "when": "oauth-google",
-    "key": { "name": "google-client-secret", "title": "Google client secret", "url": "https://console.cloud.google.com/auth/clients", "env": "GOOGLE_CLIENT_SECRET" },
+    "key": { "name": "google-client-secret", "title": "client secret of Google, to log in", "url": "https://console.cloud.google.com/auth/clients", "env": "GOOGLE_CLIENT_SECRET" },
     "params": ["at?", "port?", "password?", "device?", "ticket?", "answer?"],
     "help": "log in with Google, or link your account of Google when you are logged in, with your password. First it gives a url for the browser and a ticket, and then it takes the ticket with the answer that the browser brings"
   },
@@ -15,5 +15,8 @@
     "when": "oauth-google",
     "params": ["state?", "code?", "error?"],
     "help": "where Google sends the browser back, which takes the answer to the screen that began"
-  }
+  },
+  "GET /logins/google/setup": { "function": "setup", "by": "owner", "settings": "plugins", "help": "what is missing to log in with Google, and how to do it" },
+  "GET /logins/google/setup/:step": { "function": "step", "by": "owner", "params": ["step"], "help": "the link, or the address to copy, of a step to log in with Google" },
+  "PUT /logins/google/client": { "function": "saveClient", "by": "owner", "params": ["id?"], "help": "say which client of Google Cloud people log in with, by its client ID" }
 }
