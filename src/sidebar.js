@@ -42,7 +42,7 @@ export function createSidebars({ app, go, edit }) {
   function channelsAt(where) {
     const known = app.places();
     const places = state.channel === null || known.some(({ id }) => id === state.channel) ? known : [...known, { id: state.channel, name: app.placeName(state.channel) }];
-    const all = places.filter(({ name }) => name.startsWith("@") === (where === "right"));
+    const all = places.filter(({ name }) => name.startsWith("@") === (where === "right") && !/^#routines(\/|$)/.test(name)); // those are in their own tab
     const here = `${app.placeName(state.channel)}/`;
     const items = all.map((item) => {
       const [parent] = all.filter(({ name }) => item.name.startsWith(`${name}/`)).sort((a, b) => b.name.length - a.name.length);

@@ -3,7 +3,7 @@ import { createBrowser } from "../browser.js";
 import { addViews, createGateway, until, views } from "../setup.js";
 
 const guri = createGateway();
-const { boxOf, cdp, close, errors, login, mouse, open: openPage, opens, place, press, shows, value, write } = createBrowser(guri);
+const { boxOf, cdp, clickOn, close, errors, login, mouse, open: openPage, opens, place, press, shows, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip"]) guri.create(path, "emilia");
@@ -130,10 +130,6 @@ test("each thing of the menu does what it says", async () => {
 }, 20_000);
 
 test("a row of a view has its actions in the menu, and one that asks still asks", async () => {
-  const clickOn = async (selector, text, button) => {
-    const box = await value(`(() => { const { x, y } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + 15, y: y + 10 }; })()`);
-    for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, button);
-  };
   addViews(guri);
   await Bun.sleep(1_500); // the page is loaded again, because there is another plugin
   await until(() => value('document.querySelectorAll("#left .tab").length === 4'), "the tabs");
