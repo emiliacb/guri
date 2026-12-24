@@ -250,7 +250,7 @@ test("a plugin can run the programs of the bots somewhere else, and the limits a
   provider.answers = [[["bash", { command: "echo HELLO" }]], "done"];
   await say(guri, "@guri run it");
   const [{ content }] = provider.requests.at(-1).messages.at(-1).content;
-  expect(content).toBe(`guri ${JSON.stringify({ command: ["/bin/bash", "-c", "exec 2>&1\necho HELLO"], seconds: 7, maxChars: 5_000 })}\n[stopped after 7 s]`);
+  expect(content).toBe(`guri ${JSON.stringify({ command: ["/bin/bash", "-c", "exec 2>&1\necho HELLO"], env: {}, seconds: 7, maxChars: 5_000 })}\n[stopped after 7 s]`);
 });
 
 test("a plugin that runs the bots somewhere else says it in their prompt", async () => {
@@ -279,6 +279,19 @@ test("a plugin knows when a bot starts to work, and neither waits for it nor bre
   expect(Date.now() - before).toBeLessThan(190);
   expect(globalThis.woken).toEqual(["guri emilia"]);
   await until(() => notices.includes("guri: NOT READY"));
+});
+
+test("plugins add to the environment of the commands, and a secret is not in what they print", async () => {
+  const dir = createData();
+  const add = (name, value) => addPlugin(dir, name, `export const env = async (_, { before, bot, person }) => { const { env, secrets } = await before(); return { env: { ...env, ${name.toUpperCase()}: ${value} }, secrets: [...secrets, "SECRET-" + person] }; };`, { "bash/env": "env" });
+  add("far", '"SECRET-" + person');
+  add("near", "bot");
+  const guri = createGuri(dir);
+  provider.answers = [[["bash", { command: "echo $NEAR $FAR; echo ${#FAR}" }]], "done"];
+  await say(guri, "@guri hello");
+  expect(provider.requests.at(-1).messages.at(-1).content[0].content).toBe("guri [a secret]\n13");
+  expect(JSON.stringify(guri.find("TRUE"))).not.toContain("SECRET-emilia");
+  close(guri);
 });
 
 test("a path with `when` is only there if config.json says so, and gets its settings and its key", async () => {

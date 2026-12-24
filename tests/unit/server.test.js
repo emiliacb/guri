@@ -48,7 +48,7 @@ test("each path of the core says who can reach it", () => {
     "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot", "PUT /channels/:channel/alerts | person bot",
     "GET /statuses | person", "PUT /statuses/:name | person bot", "DELETE /statuses/:name | person",
     "GET /routines | person", "POST /routines | person bot", "DELETE /routines/:id | person", "session/quit | person bot /quit quit",
-    "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "program/run | code", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | code", "agent/place | code", "model/ask | code",
+    "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "bash/env | code", "program/run | code", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | code", "agent/place | code", "model/ask | code",
   ]);
 });
 
