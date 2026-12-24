@@ -1,0 +1,119 @@
+/** The work of the agents in the terminal, with the keys and with the mouse. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { addTasks, createGateway, until } from "../setup.js";
+import { DOWN, ESCAPE, LEFT, RIGHT, createTerminal } from "../terminal.js";
+
+const guri = createGateway();
+const terminal = createTerminal(guri);
+const { chooses, click, press, seen, sees } = terminal;
+const place = () => seen().split("\n").at(-1);
+const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
+const at = Date.now();
+const prices = { id: 77, failed: false, text: "Which price do people see first?", questions: [
+  { text: "Which price do people see first?", why: "It changes the order of the page.", many: false, options: [{ title: "Month", note: "What most pages do" }, { title: "Year" }] },
+  { text: "Which plans go in?", many: true, options: [{ title: "Free" }, { title: "Team" }] },
+] };
+const tasks = {};
+let answers;
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  guri.create("sales", "emilia");
+  guri.saveAgent({ name: "helper", model: "mine", password: null, color: "#c2255c" });
+  answers = addTasks(guri, tasks);
+  await terminal.open();
+});
+afterAll(() => terminal.screen.kill());
+
+/** Opens the tasks, each one with its card in #sales. */
+function work(all) {
+  for (const [name, task] of Object.entries(all)) {
+    const path = `${task.agent}/emilia/${name}`;
+    tasks[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: at, waits: [], result: "", ...task };
+    const child = guri.exists(path) ? guri.channelId(path) : guri.create(path, "emilia", task.agent);
+    guri.editChannel(child, { goal: `${name} is ready` });
+  }
+  guri.onChange();
+}
+
+test("the right sidebar is there while there is work, with each task in its part", async () => {
+  await press("#sales\r");
+  expect(seen()).not.toContain("Needs attention");
+  work({
+    prices: { agent: "helper", state: "needs", needs: prices },
+    header: { agent: "guri", state: "working", step: "Using bash", since: at - 65_000 },
+    publish: { agent: "guri", state: "waiting", step: "After header" },
+    texts: { agent: "guri", state: "done", result: "four lines" },
+  });
+  await sees("Needs attention");
+  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "Waiting", "After header", "▸ Archived"]) await sees(text);
+  expect(terminal.listed().join()).not.toContain("prices"); // they are not with the conversations
+});
+
+test("a tab leaves the tasks of an agent, and the archived ones are opened, with the keys or with a click", async () => {
+  await click("helper", { after: "All" });
+  await until(() => !seen().includes("After header"));
+  await press(RIGHT, LEFT);
+  await chooses("helper");
+  await press(LEFT, LEFT);
+  await sees("After header");
+  await press(ESCAPE);
+  await click("Archived");
+  await sees("Goal met");
+  await click("Archived");
+  await until(() => !seen().includes("Goal met"));
+});
+
+test("a task says its goal and where it was asked, and its questions are answered with the keys", async () => {
+  await press(RIGHT);
+  await chooses("prices");
+  await press("\r");
+  await sees("Goal: prices is ready");
+  await sees("1 of 2 · Which price do people see first?");
+  await sees("It changes the order of the page.");
+  await sees("Or answer in your own words");
+  await press("2");
+  await sees("2 of 2 · Which plans go in?");
+  await press("1", DOWN, "\r");
+  await sees("[x] Team");
+  await press(DOWN, "\r");
+  await until(() => answers.length === 1);
+  expect(answers.pop()).toEqual({ id: 77, answers: ["Year", ["Free", "Team"]] });
+  await until(() => !seen().includes("Which plans go in?"));
+  await click("Asked in #sales");
+  await goes("#sales");
+});
+
+test("they are answered with a click too, and with words", async () => {
+  work({ prices: { agent: "helper", state: "needs", needs: { ...prices, id: 78 } } });
+  await click("prices", { after: "Needs attention" });
+  await click("Month", { after: "1 of 2" });
+  await click("Back");
+  await sees("✓ Month");
+  await press("by week\r");
+  await sees("2 of 2");
+  await press("only the 1st\r");
+  await until(() => answers.length === 1);
+  expect(answers.pop()).toEqual({ id: 78, answers: ["by week", ["only the 1st"]] });
+});
+
+test("one that failed says it and how to go on, and one that is done says how to open it again", async () => {
+  const text = "The page did not open";
+  work({ prices: { agent: "helper", state: "needs", needs: { id: 79, failed: true, text, questions: [{ text, options: [{ title: "Try again" }, { title: "Skip it" }] }] } } });
+  await sees("1 Try again");
+  await click("Try again", { after: "╭" });
+  await until(() => answers.length === 1);
+  expect(answers.pop()).toEqual({ id: 79, answers: ["Try again"] });
+  work({ prices: { agent: "helper", state: "done", result: "it is out" } });
+  await sees("Goal met, archived: prices is ready");
+  await sees("Write to open it again");
+  await sees("Nothing needs you.");
+});
+
+test("the one that works is stopped or archived in its row", async () => {
+  await click("header", { button: 2 });
+  await sees("Stop it");
+  await click("Archive it");
+  await until(() => answers.length === 1);
+  expect(answers.pop()).toEqual({ channel: guri.channelId("guri/emilia/header") });
+});

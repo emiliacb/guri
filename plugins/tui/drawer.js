@@ -1,7 +1,7 @@
 /** How the terminal draws what is written, and what there is to choose over it. */
-import { rowOf } from "./hits.js";
+import { rowOf, textOf } from "./hits.js";
 import { paint, wrap } from "./markdown.js";
-import { clean, fit } from "./text.js";
+import { clean, fit, short } from "./text.js";
 
 const DRAWER_ROWS = 10; // commands or channels that it shows at once
 
@@ -53,6 +53,31 @@ export function drawerRows(items, chosen, room, width, on) {
     return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(first + i), wheel: on.move, keeps: true });
   });
   return [paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
+}
+
+/**
+ * What a task asks, over the input.
+ * @param {any} asked what createQuestion() has in shown()
+ * @param {number} width
+ * @param {number} room rows
+ * @param {(index: number) => void} pick
+ */
+export function questionRows({ text, why, many, failed, step, choices, chosen }, width, room, pick) {
+  const inner = width - 4;
+  if (inner < 10) return [];
+  const line = "─".repeat(width - 2);
+  const boxed = (row) => rowOf(paint(90, "│ "), row, " ".repeat(Math.max(0, inner - Bun.stringWidth(textOf(row)))), paint(90, " │"));
+  const says = [...wrap(`${step && `${step} · `}${clean(text)}`, inner).map((row) => paint(failed ? 31 : 1, row)), ...(why ? wrap(clean(why), inner).map((row) => paint(90, row)) : [])];
+  const answers = choices.flatMap(({ number, title, note, picked }, i) => {
+    if (!number) return [];
+    const mark = many ? (picked ? "[x] " : "[ ] ") : picked ? "✓ " : "";
+    const name = short(`${number} ${mark}${clean(title)}`, inner);
+    const rest = fit(note ? `  ${clean(note)}` : "", inner - Bun.stringWidth(name));
+    return [{ text: i === chosen ? paint(7, name + rest) : name + paint(90, rest), run: () => pick(i) }];
+  });
+  const others = choices.flatMap(({ number, title }, i) => number ? [] : ["  ", { text: paint(i === chosen ? 7 : "4;90", title), run: () => pick(i) }]).slice(1);
+  const below = [...answers.map((answer) => rowOf(answer)), ...(others.length ? [rowOf(...others)] : [])];
+  return [paint(90, `╭${line}╮`), ...[...says.slice(0, Math.max(1, room - 2 - below.length)), ...below].map(boxed), paint(90, `╰${line}╯`)];
 }
 
 /**
