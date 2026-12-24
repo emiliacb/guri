@@ -96,7 +96,7 @@ test("what is turned on or off says when it changes", async () => {
 test("an address opens with a click, and nothing else is a link", async () => {
   await has("#page .setting", "javascript:alert(1)");
   expect(await value('[...document.querySelectorAll("#page a")].map((one) => [one.href, one.target, one.rel].join(" ")).join()')).toBe("https://example.com/loft _blank noreferrer");
-  await value('[...document.querySelectorAll("#page .switch")].at(-1).focus()');
+  await value('{ const all = [...document.querySelectorAll("#page a, #page button")]; all[all.findIndex((one) => one.matches("a")) - 1].focus(); }');
   await press("ArrowDown");
   await focused("example.com/loft");
 });
