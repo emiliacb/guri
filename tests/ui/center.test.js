@@ -106,6 +106,12 @@ test("the keys show the messages of a page, and the page again", async () => {
   await sees("New page");
 });
 
+test("Ctrl+O shows the options of the page that is open", async () => {
+  await press("\x0f");
+  await sees("Notify me of");
+  await press(ESCAPE);
+});
+
 test("in a narrow terminal the pages go over the text, and the columns one below the other", async () => {
   terminal.rows.clear();
   terminal.screen.terminal.resize(80, 24);

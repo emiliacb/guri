@@ -1,8 +1,8 @@
 /** What can be done with a row of a sidebar. Each screen shows the same options its own way. The browser loads this file too. */
 import { awayOptions, levelOptions } from "./alerts.js";
 
-/** A private conversation has the name of its agent, and what a view shows is not a channel. */
-export const canRename = ({ view, header, name }) => !view && !header && (name.startsWith("#") || name.includes("/"));
+/** A private conversation has the name of its agent, what a view shows is not a channel, and the name is written in its row. */
+export const canRename = ({ view, header, name, listed = true }) => !view && !header && listed && (name.startsWith("#") || name.includes("/"));
 
 /**
  * @typedef {{ title: string, is?: string, key?: string, checked?: boolean, inside?: Option[], run?: () => void }} Option with `inside`, one of those is the one that it has now. `is` names the ones that a screen can do its own way
