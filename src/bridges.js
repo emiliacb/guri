@@ -7,8 +7,9 @@
  * answer at all, and is not saved. A person links their own id with a code that only their screen shows: a message, which others or
  * the bots could read, never has it.
  *
- * What arrives is a message of that person like any other, and its `via` says where it came from. An answer says in `read` the last
- * message that it answers, so what is left to take is computed from the messages, also after the gateway opens again.
+ * What arrives is a message of that person like any other, and its `via` says where it came from. An answer goes there if the last thing
+ * that a person had written in the channel, when the bot read it, came from there. So what is left to take is computed from the
+ * messages, also after the gateway opens again.
  *
  * bridges.json, in the folder of the data, has the `links` and in `sent` the last answer that each bridge took.
  */
@@ -38,6 +39,9 @@ const STEADY_MS = 60_000; // one that lasted this long was working
  * @property {any} [to] where the answer goes, as `send` takes it, if it is not `from`. Only that person can be there
  * @property {string} [refuse] instead of the rest, why it cannot be read. Only somebody who is linked is told
  */
+
+/** What a person had last written in the channel of a message, when the bot that wrote it read there. */
+const ASKED = "SELECT q.id FROM messages q JOIN agents p ON p.id = q.author WHERE q.channel = m.channel AND q.id <= m.read AND p.model IS NULL ORDER BY q.id DESC LIMIT 1";
 
 const waitOf = (tries) => Math.min(1_000 * 2 ** tries, MAX_WAIT_MS);
 
@@ -207,20 +211,22 @@ export class Bridges {
   // The answers
 
   /** A bot ended a turn. */
-  answered({ channel, read }) {
-    const [asked] = this.guri.find("m.id = ?", read);
+  answered({ id: answer, channel, read }) {
     for (const [id, one] of this.typing) {
       if (one.channel !== channel || id > read) continue;
       one.stop.abort();
       this.typing.delete(id);
     }
-    if (asked?.content.via) this.deliver(asked.content.via.bridge);
+    const via = this.askedBy(answer)?.content.via;
+    if (via) this.deliver(via.bridge);
   }
+
+  askedBy = (answer) => this.guri.find(`m.id = (SELECT (${ASKED}) FROM messages m WHERE m.id = ?)`, answer)[0];
 
   /** The next answer that a bridge has not taken, and where it goes. */
   next(bridge) {
-    const [answer] = this.guri.find("m.id > ? AND m.content ->> '$.text' <> '' AND (SELECT q.content ->> '$.via.bridge' FROM messages q WHERE q.id = m.read) = ?", this.read().sent[bridge], bridge);
-    return answer && { answer, asked: this.guri.find("m.id = ?", answer.read)[0] };
+    const [answer] = this.guri.find(`m.id > ? AND m.content ->> '$.text' <> '' AND (SELECT content ->> '$.via.bridge' FROM messages WHERE id = (${ASKED})) = ?`, this.read().sent[bridge], bridge);
+    return answer && { answer, asked: this.askedBy(answer.id) };
   }
 
   /** Takes to a bridge what is left, one after another. It is one more job, so the gateway does not close in the middle of one. */
