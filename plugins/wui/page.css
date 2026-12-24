@@ -99,13 +99,17 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   line-height: 1;
   user-select: none;
 }
-.live { position: relative; display: grid; }
-.live::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 7px; height: 7px; border: 2px solid var(--side); border-radius: 50%; background: var(--good); box-sizing: content-box; }
 .clock { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--hover); color: var(--quiet); }
 .clock.big { width: 44px; height: 44px; }
 
 .avatar.medium { width: 26px; height: 26px; border-radius: 8px; font-size: 12px; }
 .avatar.big { width: 34px; height: 34px; border-radius: 9px; font-size: 15px; }
+/* There is something new for the person: the only mark of the sidebars. */
+.news { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.side { position: relative; }
+.side .news { position: absolute; top: 5px; right: 4px; box-shadow: 0 0 0 2px var(--back); }
+
+.avatar.person { border-radius: 50%; }
 
 .small { width: 100%; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 7px; outline: 0; background: var(--raised); color: var(--text); font: inherit; caret-color: var(--accent); }
 .small::placeholder { color: var(--quiet); }
@@ -113,21 +117,23 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 /* ─── Where each region goes ─── */
 
 #chat { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; }
-#chat.with-left { grid-template-columns: 256px minmax(0, 1fr); }
-#chat.with-right { grid-template-columns: minmax(0, 1fr) 256px; }
-#chat.with-left.with-right { grid-template-columns: 256px minmax(0, 1fr) 256px; }
+#chat.with-left { grid-template-columns: 248px minmax(0, 1fr); }
+#chat.with-right { grid-template-columns: minmax(0, 1fr) 264px; }
+#chat.with-left.with-right { grid-template-columns: 248px minmax(0, 1fr) 264px; }
 #page { height: 100%; overflow: auto; }
 
 #conversation { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 #header { display: flex; flex: none; align-items: center; gap: 8px; height: 52px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--line); }
 #header:has(> ui-tooltip-trigger:first-child:not([hidden])) { padding-left: 12px; }
-#header h1 { display: flex; flex: 0 1 auto; align-items: baseline; min-width: 0; font-size: 15px; font-weight: 400; letter-spacing: -0.01em; white-space: nowrap; }
+#header h1 { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; font-size: 15px; font-weight: 400; letter-spacing: -0.01em; white-space: nowrap; }
 #header h1 > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#header .last { flex-shrink: 0.2; min-width: 3ch; font-weight: 600; }
+#header h1 > :not(.last) { flex-shrink: 5; }
+#header .last { min-width: 3ch; font-weight: 600; }
 #header .nowhere { font-weight: 600; }
 .with-left .nowhere { display: none; }
 #header :is(.sign, .slash) { flex: none; color: var(--quiet); }
+#header h1 .avatar { flex: none; margin-right: 8px; }
 #header .slash { padding: 0 4px 0 1px; }
 #header .up { margin: 0 -1px 0 -4px; padding: 2px 4px; border-radius: 5px; color: var(--quiet); }
 #header h1 .small { width: 260px; font-weight: 600; }

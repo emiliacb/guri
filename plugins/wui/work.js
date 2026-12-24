@@ -1,5 +1,5 @@
 /**
- * How the work of the agents is seen: a line in the conversation, one in their row and a mark in the one of the channel. It only
+ * How the work of the agents is seen: a line in the conversation, and a region that tells its end. It only
  * says what the gateway says today: the first agent that works in each channel, with the tool that it uses. The steps of a turn, several
  * agents in one channel, when a turn really started and whether it failed go here too when the gateway sends them.
  */
@@ -35,18 +35,15 @@ export function createWork(app, redraw) {
     return `${bot} ${last ? "answered" : "finished"} in ${name}`;
   }
 
-  /** Where an agent works. */
-  function of(bot, but) {
-    const place = app.places().find(({ id }) => id !== but && app.work(id)?.bot === bot);
-    return place && { place, text: place.name === `@${bot}` ? "Working" : `Working in ${place.name.replace(`@${bot}/`, "")}` };
-  }
+  /** Where an agent works, out of a channel. */
+  const of = (bot, but) => app.places().find(({ id }) => id !== but && app.work(id)?.bot === bot);
 
   /** Who has to read a message and works in another channel, if that is known. */
   function busyWith({ channel, content: { text } }) {
     const name = app.placeName(channel);
     const bots = name.startsWith("@") ? [name.slice(1).split("/")[0]] : [...(text ?? "").matchAll(/@([^\s@#,.:;!?]+)/g)].map(([, bot]) => bot);
     const bot = bots.find((one) => of(one, channel));
-    return bot && `${bot} is in ${of(bot, channel).place.name}`;
+    return bot && `${bot} is in ${of(bot, channel).name}`;
   }
 
   /** A message is not read at once, and it would go up and down the page if each one was seen as waiting. */
@@ -61,7 +58,6 @@ export function createWork(app, redraw) {
   }
 
   return {
-    of,
     busyWith,
     /** The messages of the channel on the screen that wait for something else to end. */
     queued: (channel) => app.messages(channel).filter(({ id }) => waiting.has(id) && Date.now() - waiting.get(id) > SOON_MS),

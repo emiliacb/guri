@@ -1,9 +1,11 @@
 /** What is above the conversation: where it is, what it is for and what can be done with it. */
 import { channelText } from "/ui.js";
+import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { attend, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
+import { newsDot } from "./sidebar.js";
 import { withHint } from "./tooltip.js";
 
 /**
@@ -12,16 +14,16 @@ import { withHint } from "./tooltip.js";
  * @param {HTMLElement} options.goal where the goal and the date of the channel go
  * @param {any} options.app
  * @param {any} options.navigation
- * @param {{ side: (where: string) => void, menu: (id: number, from: Element) => void, status: (name: string, id: number) => Promise<boolean>, redraw: () => void }} options.on
+ * @param {{ side: (where: string) => void, menu: (id: number, from: Element) => void, redraw: () => void }} options.on
  */
 export function createHeader({ header, goal, app, navigation, on }) {
   const { state } = app;
   const title = element("h1");
   const about = element("p");
   const [left, right] = [["left", "Show the channels", "←"], ["right", "Show the direct messages", "→"]]
-    .map(([where, text, key]) => withHint(Object.assign(button("side", "icon-button side", icon(`panel-${where}`, { size: 17 })), { where }), text, key));
+    .map(([where, text, key]) => withHint(Object.assign(button("side", "icon-button side", icon(`panel-${where}`, { size: 17 }), newsDot()), { where }), text, key));
   const more = withHint(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with this channel");
-  let renaming; // the field that is open in the place of the name: for another name, or for a new status
+  let renaming; // the name that changes, while its field is open
 
   header.append(left, title, about, more, right);
 
@@ -31,10 +33,10 @@ export function createHeader({ header, goal, app, navigation, on }) {
     return parts.flatMap((part, i) => {
       const path = parts.slice(0, i + 1).join("/");
       const text = i ? part : part.slice(1);
-      const sign = i ? [element("span", "slash", "/")] : [element("span", "sign", name[0])];
-      if (i === parts.length - 1) return [...sign, Object.assign(element("span", "last", text), { title: path })];
+      const sign = i ? element("span", "slash", "/") : name.startsWith("@") ? avatar(app, part) : element("span", "sign", name[0]);
+      if (i === parts.length - 1) return [sign, Object.assign(element("span", "last", text), { title: path })];
       const place = app.places().find((one) => one.name === path);
-      return [...sign, place ? Object.assign(button("up", "up", text), { title: `Go to ${path}`, channel: place.id }) : element("span", "", text)];
+      return [sign, place ? Object.assign(button("up", "up", text), { title: `Go to ${path}`, channel: place.id }) : element("span", "", text)];
     });
   }
 
@@ -45,7 +47,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
       const mine = renaming;
       if (!name.trim() || mine.sent) return;
       mine.sent = true;
-      const done = name.trim() === mine.start || await (mine.path ? navigation.edit("PATCH /channels/:channel", { channel: mine.id, name: name.trim() }) : on.status(name.trim(), mine.id));
+      const done = name.trim() === mine.start || await navigation.edit("PATCH /channels/:channel", { channel: mine.id, name: name.trim() });
       mine.sent = false;
       if (done && renaming === mine) fieldOfName.leave();
     },
@@ -64,12 +66,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
 
   return {
     rename(id) {
-      renaming = { id, path: "name", start: app.placeName(id).split("/").at(-1).replace(/^[@#]/, ""), hint: "new name" };
-      on.redraw();
-    },
-    /** Opens the field for a new status, which the channel gets. */
-    addStatus(id) {
-      renaming = { id, start: "", hint: "new status" };
+      renaming = { id, start: app.placeName(id).split("/").at(-1).replace(/^[@#]/, ""), hint: "new name" };
       on.redraw();
     },
     /**
@@ -83,7 +80,9 @@ export function createHeader({ header, goal, app, navigation, on }) {
 
       if (renaming && renaming.id !== state.channel) renaming = undefined;
       [left.hidden, right.hidden, more.hidden] = [visible.left, visible.right, !channel];
-      if (isNew(title, "name", [name, page !== undefined, renaming?.hint])) {
+      const news = navigation.news();
+      for (const [where, node] of Object.entries({ left, right })) node.querySelector(".news").hidden = !news[where];
+      if (isNew(title, "name", [name, page !== undefined, Boolean(renaming)])) {
         const field = renaming && smallField(renaming, fieldOfName);
         title.replaceChildren(...(field ? [field] : page ? [element("span", "last", page)] : name ? names(name) : [element("span", "nowhere", "guri")]));
         if (field) attend(field);

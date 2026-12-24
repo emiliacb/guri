@@ -1,5 +1,5 @@
 /** The plugin telegram, against the one of tests/telegram.js. It never reaches Telegram. */
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, test, setSystemTime } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "../../src/guri.js";
@@ -155,7 +155,7 @@ test("a format that Telegram does not take is sent as it is, and an answer to wh
   expect(texts()).toEqual(["**hi**"]);
   telegram.fail = ({ method, body }) => method === "sendMessage" && body.text === "blocked" ? { error_code: 403, description: "Forbidden: bot was blocked by the user" } : undefined;
   telegram.write({ text: "two" });
-  await until(() => guri.notices.some((text) => text.includes("blocked by the user")));
+  await until(() => guri.find("m.content ->> '$.failed'").some(({ content }) => content.text.includes("blocked by the user")));
   telegram.write({ text: "three" });
   await until(() => texts().length === 2);
   expect(texts().at(-1)).toBe("back");
@@ -215,4 +215,16 @@ test("the format is apart from the text, so no character breaks it", () => {
     entities: [{ type: "bold", offset: 3, length: 4 }, { type: "code", offset: 12, length: 5 }, { type: "pre", offset: 18, length: 5 }],
   });
   for (const text of ["_a* [b](c) <d> \\ & `", "**", "** a **", "```\n```", "2 ** 3 ** 4"]) expect(format(text)).toEqual({ text, entities: [] });
+});
+
+test("it takes what no screen has seen to who asked for it", async () => {
+  await linked();
+  guri.attention.away.open();
+  guri.call("PUT /agents/:name/away", { bridge: "telegram" }, { person: "emilia" });
+  guri.send("@emilia look", { channel: "terminal", author: "ana" });
+  setSystemTime(new Date(Date.now() + 11_000));
+  guri.attention.away.attend();
+  setSystemTime();
+  await until(() => texts().length === 1);
+  expect(telegram.sent()).toMatchObject([{ chat_id: "7", text: "ana named you in #terminal" }]);
 });

@@ -15,7 +15,7 @@ const keyOf = ({ id, title }) => id === undefined ? title : String(id);
  * @param {() => void} options.close
  */
 export function createPlaces({ app, navigation, anchor, close }) {
-  const input = Object.assign(element("input", "small"), { placeholder: "A channel or an @agent", autocomplete: "off", spellcheck: false, ariaLabel: "Channel or @agent" });
+  const input = Object.assign(element("input", "small"), { placeholder: "A channel, a person or an agent", autocomplete: "off", spellcheck: false, ariaLabel: "Channel, person or agent" });
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
   const list = element("ui-command-list", "options");
   const field = element("ui-command-input", "", input);
@@ -58,7 +58,7 @@ export function createPlaces({ app, navigation, anchor, close }) {
         asked = now;
         popover.api.open({ anchor: place });
         input.focus({ preventScroll: true });
-        input.setSelectionRange(now.start.endsWith("/") ? now.start.length : 0, now.start.length);
+        input.setSelectionRange(/[@/]$/.test(now.start) ? now.start.length : 0, now.start.length);
       } else if (!now && asked) {
         asked = undefined;
         from = undefined;
@@ -73,7 +73,7 @@ export function createPlaces({ app, navigation, anchor, close }) {
         key: keyOf,
         make(item) {
           const { title, place } = item;
-          const mark = place ? icon("plus", { size: 15 }) : title.startsWith("@") ? avatar(title.split("/")[0], app.colorOf(title.slice(1).split("/")[0])) : icon("hash", { size: 15 });
+          const mark = place ? icon("plus", { size: 15 }) : title.startsWith("@") ? avatar(app, title.split("/")[0]) : icon("hash", { size: 15 });
           const node = element("ui-command-item", "option", mark, element("span", "", place ? title : title.slice(1)));
           node.setAttribute("value", keyOf(item));
           return node;

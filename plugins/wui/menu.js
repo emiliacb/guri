@@ -21,8 +21,8 @@ function marked(tag, { title, key, checked }) {
   return node;
 }
 
-/** The choices of an option, with the one that it has now marked, and below them `more` things to do. Their number is their value, because a status can have any name. */
-function choices({ title, inside, more = [] }) {
+/** The choices of an option, with the one that it has now marked. Their number is their value, because a status can have any name. */
+function choices({ title, inside }) {
   const group = part("radio-group", "", inside.map((option, i) => {
     const node = marked("radio-item", option);
     node.setAttribute("value", String(i));
@@ -30,7 +30,7 @@ function choices({ title, inside, more = [] }) {
   }), "valuechange", (value) => inside[value].run());
 
   group.setAttribute("default-value", String(inside.findIndex(({ checked }) => checked)));
-  const content = part("sub-content", "menu", [group, ...(more.length ? [part("separator", "separator", []), ...more.map(itemNode)] : [])]);
+  const content = part("sub-content", "menu", [group]);
   if (innerWidth < 760) content.setAttribute("side", "bottom"); // at the side it would go out of a narrow window
   return part("sub", "", [part("sub-trigger", "item", [element("span", "", title), icon("chevron-right", { size: 12 })]), content]);
 }

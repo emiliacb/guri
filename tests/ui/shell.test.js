@@ -28,7 +28,7 @@ const slow = (seconds) => { provider.answers = [[["bash", { command: `sleep ${se
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip"]) guri.create(path, "emilia");
-  guri.editStatus("doing", { key: "d" });
+  guri.editStatus("doing", { key: "d" }); // it is of the terminal
   await open();
   await login();
 }, 30_000);
@@ -36,10 +36,10 @@ beforeAll(async () => {
 afterAll(close);
 
 test("everything can be done with only the mouse", async () => {
-  await click("#left .plain .act");
-  await has("#left .naming .small");
+  await click(".find");
+  await has(".places .small");
   await type("new place");
-  await press("Enter", "\r");
+  await click(".places .option", "Create #new place");
   await opens("#new place");
   await click("#left .channel .open", "terminal");
   await opens("#terminal");
@@ -62,13 +62,6 @@ test("everything can be done with only the mouse", async () => {
   await press("Enter", "\r");
   await until(() => guri.exists("console"), "it has the name");
 
-  await click('#header [aria-label^="What to do"]');
-  await click(".menu .item", "Status");
-  await click(".menu .item", "New status");
-  await has("#header .small");
-  await type("later");
-  await press("Enter", "\r");
-  await until(async () => (await rows("left")).includes("▾ later,console"), "the status");
   await gone("#header .small");
 });
 
@@ -124,21 +117,35 @@ test("the conversation stays where the person reads", async () => {
   await until(() => value('(({ scrollTop, clientHeight, scrollHeight }) => scrollTop + clientHeight > scrollHeight - 4)(document.querySelector("#scroll"))'), "it goes to the end");
 });
 
-test("a row waits to move while the mouse is over the list, and a letter after a click changes nothing", async () => {
+test("a letter after a click in a sidebar is for the text", async () => {
   await click("#left .channel .open", "sales");
   await press("d", "d");
-  expect(guri.channelRows().find(({ path }) => path === "sales").status ?? "").toBe("");
+  expect(await value('document.querySelector("#field").value')).toBe("d");
   await value('document.querySelector("#field").value = ""');
-  await click("#left .channel .open", "sales"); // the mouse is in use again
-  await Bun.sleep(1_100); // what comes right after a click can move
-  const before = await rows("left");
-  slow(2);
-  guri.send("@guri slow", { channel: guri.channelId("sales"), author: "emilia" });
-  await has("#left .channel .pulse");
-  expect((await rows("left")).replaceAll(">", "")).toBe(before.replaceAll(">", ""));
-  await mouse("mouseMoved", { x: 650, y: 300 }, "none");
-  await until(async () => (await rows("left")).includes("▾ working,sales"), "it moves then");
-  await until(async () => !(await rows("left")).includes("working"), "it ends", 5_000);
+});
+
+test("people go before the agents, in a circle, also the ones with nothing written, and a dot says that there is something new", async () => {
+  guri.saveAgent({ name: "ana", model: null, password: "x" });
+  await shows("right", "ana,guri");
+  expect(await value('[...document.querySelectorAll("#right .avatar")].map((one) => one.classList.contains("person")).join()')).toBe("true,false");
+  await click("#right .channel .open", "ana");
+  await opens("@ana");
+  await write("#sales");
+  await opens("#sales");
+  const dots = (side) => value(`[...document.querySelectorAll("#${side} .row .news")].filter((one) => one.checkVisibility()).map((one) => one.parentNode.querySelector(".name").textContent).join()`);
+  expect(await dots("right")).toBe("");
+  guri.send("hello", { channel: guri.pathOf("@emilia", "ana"), author: "ana" });
+  await until(async () => await dots("right") === "ana", "the dot");
+  guri.join("console/trip", "ana");
+  guri.send("inside", { channel: guri.channelId("console/trip"), author: "ana" });
+  await until(async () => await dots("left") === "console", "the dot of what is inside");
+  await write("@ana");
+  await until(async () => await dots("right") === "", "it was seen");
+  await click('#right [aria-label="Write to somebody"]');
+  await has(".places .option", "ana");
+  expect(await value('[...document.querySelectorAll(".places .option")].every((one) => !one.textContent.includes("sales"))')).toBe(true);
+  await press("Escape");
+  await gone(".places .small");
 });
 
 test("a routine has a page with an address, and what it asks is a line", async () => {

@@ -62,7 +62,7 @@ test("the arrows open what a row has inside, and close it", async () => {
   await press("ArrowRight");
   await press("Escape");
   await press("ArrowRight");
-  await shows("right", ">guri,helper");
+  await shows("right", ">ana,guri,helper");
   await press("Escape");
   expect(await value("document.activeElement.id")).toBe("field");
 });
@@ -70,7 +70,7 @@ test("the arrows open what a row has inside, and close it", async () => {
 test("Tab goes to the other sidebar, and Space opens a channel and stays, without the arrows opening others", async () => {
   await press("ArrowLeft");
   await press("Tab");
-  await shows("right", ">guri,helper");
+  await shows("right", ">ana,guri,helper");
   await press("Tab");
   await press("ArrowUp");
   await shows("left", ">sales,terminal,·trip");
@@ -111,67 +111,48 @@ test("two Backspaces with nothing written leave the channel, and holding it down
   if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/open.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
 });
 
-test("a status is given with its key, and by dragging", async () => {
-  for (const name of ["todo", "doing"]) guri.editStatus(name, { key: name[0] });
+test("a channel is dragged to another place, without a status that is not seen there", async () => {
+  guri.editStatus("doing", { key: "d" });
+  guri.editChannel(guri.channelId("terminal"), { status: "doing" });
+  await shows("left", "sales,terminal,·trip");
   await press("ArrowLeft");
   await press("d", "d");
-  await shows("left", "sales,▾ doing,>terminal,·trip");
-  const drag = async (from, to, below) => {
-    const [start, end] = [await boxOf(from), await boxOf(to)];
-    await mouse("mousePressed", start);
-    await mouse("mouseMoved", { ...start, y: start.y + 8 });
-    await mouse("mouseMoved", { ...start, y: end.y + below });
-    await mouse("mouseReleased", { ...start, y: end.y + below });
-  };
-  await drag("sales", "▾ doing", 10);
-  await shows("left", "▾ doing,>sales,terminal,·trip");
-  await press("Escape");
+  expect(await value('document.querySelector("#field").value')).toBe("d");
+  await press("Backspace");
+  const [start, end] = [await boxOf("sales"), await boxOf("terminal")];
+  await mouse("mousePressed", start);
+  await mouse("mouseMoved", { ...start, y: start.y + 8 });
+  await mouse("mouseMoved", { ...start, y: end.y + 60 });
+  await mouse("mouseReleased", { ...start, y: end.y + 60 });
+  await shows("left", "terminal,·trip,sales");
+  expect(guri.channelRows().filter(({ status }) => status).map(({ path }) => path)).toEqual(["terminal"]);
 });
 
-test("a channel or a private conversation is under working while a bot answers in it", async () => {
-  const slow = () => { provider.answers = [[["bash", { command: "sleep 1" }]], "slow answer"]; };
-  slow();
+test("the work of a bot moves nothing in the sidebars", async () => {
+  const before = [await rows("left"), await rows("right")];
+  provider.answers = [[["bash", { command: "sleep 0.3" }]], "slow answer"];
   await write("@guri slow");
-  await press("ArrowLeft");
-  await shows("left", "▾ doing,sales,▾ working,>terminal,·trip");
-  await shows("left", "▾ doing,sales,>terminal,·trip");
-  await press("Escape");
-  await write("@guri");
-  await opens("@guri");
-  slow();
-  await write("slow");
-  await shows("right", "helper,▾ working,guri");
-  await shows("right", "guri,helper");
-  await write("#terminal");
-  await until(async () => (await place()).includes("#terminal"), "#terminal is open");
-});
-
-test("a click folds a status and opens a channel", async () => {
-  const click = async (text) => { const box = await boxOf(text); await mouse("mousePressed", box); await mouse("mouseReleased", box); };
-  await press("ArrowLeft");
-  await click("▾ doing");
-  await until(async () => (await rows("left")).endsWith("▸ doing,terminal,·trip"), "doing is folded, with only the channel on the screen");
-  expect((await fetch(`${URL}/plugins/wui/icons/hash.svg`)).headers.get("content-type")).toBe("image/svg+xml");
-  if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/folded.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
-  await click("▸ doing");
-  await shows("left", ">▾ doing,sales,terminal,·trip");
-  await click("sales");
-  await until(async () => (await place()).includes("#sales"), "#sales is open");
+  await until(() => value('Boolean(document.querySelector("#thread .work"))'), "it works");
+  expect([await rows("left"), await rows("right")]).toEqual(before);
+  await until(() => value('document.querySelector("#thread").innerText.includes("slow answer")'), "the answer");
+  await write("#sales");
+  await opens("#sales");
+  await shows("left", "terminal,sales");
 });
 
 test("the buttons of the sidebars say what they do, and go on saying it when somebody writes", async () => {
   const hint = () => value('document.querySelector(".tooltip[data-open]")?.textContent');
-  const over = async (act) => mouse("mouseMoved", await until(() => value(`(() => { const row = [...document.querySelectorAll("#left .row")].find((row) => row.innerText.includes("doing")); const { x, y, width, height } = [...row.querySelectorAll(".act")].find((one) => one.act === "${act}").getBoundingClientRect(); return width && { x: x + width / 2, y: y + height / 2 }; })()`), act), "none");
-  await mouse("mouseMoved", await boxOf("▾ doing"), "none");
-  await over("add"); // UI SDK misses the first one after a button that went away when it was pressed
+  const over = async (act) => mouse("mouseMoved", await until(() => value(`(() => { const row = [...document.querySelectorAll("#left .row")].find((row) => row.innerText.includes("terminal")); const { x, y, width, height } = [...row.querySelectorAll(".act")].find((one) => one.act === "${act}").getBoundingClientRect(); return width && { x: x + width / 2, y: y + height / 2 }; })()`), act), "none");
+  await mouse("mouseMoved", await boxOf("terminal"), "none");
+  await over("unfold"); // UI SDK misses the first one after a button that went away when it was pressed
   await over("menu");
   await until(async () => await hint() === "What to do with it⌃O", "the hint of the first one");
   guri.send("hello", { channel: guri.enter("terminal", "emilia"), author: "emilia" });
   await Bun.sleep(150);
   expect(await hint()).toBe("What to do with it⌃O");
-  await over("add");
-  await until(async () => await hint() === "New channel here", "the hint of the next one");
-  expect(await value('document.querySelector("#left .status .act").getAttribute("aria-label")')).toBe("What to do with it");
+  await over("unfold");
+  await until(async () => await hint() === "What is inside→", "the hint of the next one");
+  expect(await value('document.querySelector("#left .turn").getAttribute("aria-label")')).toBe("What is inside");
   await mouse("mouseMoved", { x: 650, y: 300 }, "none");
   await until(async () => !await hint(), "no hint");
 });
@@ -230,16 +211,16 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
 test("the private conversations have what is inside below them too", async () => {
   guri.create("@guri/plan", "emilia");
   await write("@guri");
-  await shows("right", "guri,·plan,helper");
+  await shows("right", "ana,guri,·plan,helper");
   await press("ArrowRight");
   await press("ArrowDown");
   await press(" ", " ");
   await opens("@guri/plan");
-  await shows("right", "guri,>·plan,helper");
+  await shows("right", "ana,guri,>·plan,helper");
   await press("Escape");
   await write("#sales");
   await opens("#sales");
-  await shows("right", "guri,helper");
+  await shows("right", "ana,guri,helper");
 });
 
 test("the views of the plugins are tabs of the left sidebar, with the mouse and with the keys", async () => {
@@ -299,7 +280,7 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
   await press("Escape");
   await clickOn("#left .tab", "Channels");
   await press("Escape");
-  await until(async () => (await rows("left")).includes("sales,"), "the channels");
+  await until(async () => (await rows("left")).includes("terminal,sales"), "the channels");
 }, 15_000);
 
 test("the routines are in their own tab, and not with the channels", async () => {

@@ -123,7 +123,7 @@ export function createEditor(field, state, on) {
     replace(typed, word) {
       field.focus();
       field.setSelectionRange(field.selectionStart - typed.length, field.selectionStart);
-      insert(word.startsWith("@") ? `${word} ` : word);
+      insert(/^@.*\S$/.test(word) ? `${word} ` : word);
     },
     set: put,
     open(text) {

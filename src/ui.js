@@ -3,13 +3,14 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
+import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
 import { readPlace, startOfPlace, writePlace } from "./places.js";
 import { createSecrets } from "./secrets.js";
 import { createSeeker } from "./seek.js";
-import { createSidebars, readView } from "./sidebar.js";
+import { createSidebars, readView, withPeople } from "./sidebar.js";
 
 export { parseMarkdown } from "./markdown.js";
 export { withoutSpaces } from "./secrets.js";
@@ -29,6 +30,7 @@ export function createApp(where, { state, quit }) {
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were taken back, which an answer on its way can still bring
   const lists = new Map(); // what each view of a plugin returned, by its path
+  const alerts = createAlerts({ call: gateway.call, placeName: (channel) => app.placeName(channel), notify: (one) => app.onNotify(one) });
   const made = new Map(); // what the UI asked for since the last change, to make it once
   let hello = {}; // who the stream is for
   let commands = [];
@@ -116,6 +118,7 @@ export function createApp(where, { state, quit }) {
       hello = data;
       if (data.last !== last) threads.clear(); // it missed too much to be told, so each channel is asked for again
       last = data.last;
+      alerts.open(data.screen);
       for (const known of Object.values(rows)) known.clear();
       gateway.call("GET /paths").then(({ paths }) => {
         const direct = paths.filter(({ direct, by }) => direct && (data.owner || by.includes("person"))).map(({ direct, hidden, help, path }) => ({ hidden, name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
@@ -134,6 +137,7 @@ export function createApp(where, { state, quit }) {
       if (data.gone) taken.add(data.id);
       if (data.gone) messages?.delete(data.id);
       else messages?.set(data.id, data);
+      alerts.add(data);
     } else if (data.gone) {
       rows[event]?.delete(data.id);
       if (event === "channel") threads.delete(data.id); // if it is still on the screen it is asked for again, and that says why not
@@ -211,6 +215,8 @@ export function createApp(where, { state, quit }) {
     },
     onChange: () => {},
     onReconnect: () => {},
+    /** Gets the `channel`, `title` and `text` of a notification. A UI shows it as it can, and only that: what notifies is decided already. */
+    onNotify: () => {},
     onAccount: undefined, // gets the account that a message needs, and the message, which was not sent
     /** Another createApp takes its place, with the same session and the same state. */
     async replace(createOther) {
@@ -232,10 +238,21 @@ export function createApp(where, { state, quit }) {
     views: () => sorted("view"),
     view: listOf,
     refresh,
+    /** A UI says it each time that it draws: whether it has the focus, because only then the person sees the channel that is on it. */
+    look(focused) { if (live) alerts.look(focused ? state.channel ?? undefined : undefined, focused ? messagesOf(state.channel).at(-1)?.id : undefined); },
+    looking: alerts.looking,
+    /** How many messages of a channel the person has not seen. */
+    unseen: (channel) => channel === alerts.looking() ? 0 : rows.channel.get(channel)?.unseen ?? 0,
+    /** Whether one of those says that something failed, so it is not taken for an answer. */
+    hasFailed: (channel) => app.unseen(channel) > 0 && rows.channel.get(channel)?.failed > 0,
     places: () => sorted("channel"),
     placeName: (channel) => rows.channel.get(channel)?.name ?? "",
     commands: () => commands,
     accounts: () => memo("accounts", () => sorted("agent").flatMap(({ account }) => account ?? [])),
+    /** The people and the bots, which have a `model`. */
+    agents: () => sorted("agent"),
+    /** The row of the person, with `ways`, the services where they can be told of what no screen has seen, and `away`, the one that they chose. */
+    me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     statuses: () => sorted("status"),
     colorOf,
     master: () => hello.master,
@@ -336,10 +353,12 @@ export function createNavigation({ app, field, cards, copier, redraw, nested }) 
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
   const sides = createSidebars({ app, go, edit, tell, redraw, nested, seek: (start) => api.seek(start) });
-  const seeker = createSeeker({ app, go, redraw });
+  const seeker = createSeeker({ app, go, redraw, ...(nested && { known: () => withPeople(app) }) });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
 
+  /** To a channel, or to the conversation with a person that is not there yet. */
   function go(channel) {
+    if (typeof channel === "string") return void app.visit(channel).catch((error) => { state.notice = error.message; }).finally(redraw);
     Object.assign(state, { channel, scroll: (erased.times = 0) });
   }
 
@@ -367,6 +386,7 @@ export function createNavigation({ app, field, cards, copier, redraw, nested }) 
     names ??= app.places().map(({ name }) => name);
     const items = names
       .filter((name) => name.startsWith(place?.name ?? typed) && (place || !name.includes("/")))
+      .sort((a, b) => Number(b === place?.name) - Number(a === place?.name)) // so a whole name goes there, and not to what is inside
       .map((name) => ({ word: writePlace(name), title: name, help: "", space: !place }));
     return { items, typed, whole: place && !place.open ? writePlace(place.name) : typed, choosing: items.length > 0 };
   }
@@ -525,6 +545,7 @@ export function createNavigation({ app, field, cards, copier, redraw, nested }) 
       return { items, chosen: choosing ? chosen : -1 };
     },
     sidebar: sides.sidebar,
+    news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
     options: sides.options,
     /** With the mouse, as createSidebars() says. */
@@ -553,13 +574,11 @@ export function createNavigation({ app, field, cards, copier, redraw, nested }) 
     /** A click on one of the things in the drawer: the answer to a question, an option of a row, a place, or a word to complete. */
     pick(index) {
       if (index < 0) return;
+      if (!sides.question() && seeker.asked()) return void seeker.finish(index);
+      const { items, typed } = matches();
+      chosen = 0;
       if (sides.question()) sides.pick(index);
-      else if (seeker.asked()) return void seeker.finish(index);
-      else {
-        const { items, typed } = matches();
-        chosen = 0;
-        if (items[index]) field.replace(typed, items[index].word + (items[index].space ? " " : ""));
-      }
+      else if (items[index]) field.replace(typed, items[index].word + (items[index].space ? " " : ""));
       redraw();
     },
     edit,

@@ -1,6 +1,6 @@
 /** The conversation: its messages, the work of who answers, and the last question while its answer is read. */
 import { threadOf, when } from "/ui.js";
-import { avatar } from "./avatar.js";
+import { avatar, isAgent } from "./avatar.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
@@ -54,12 +54,13 @@ function messageNode() {
 }
 
 /** A subchannel, hanging from the message that opened it: who is there, how much was said and the last thing. */
-function cardNode({ name, status, count, last }, { who = [], author, text } = {}, doing, colorOf) {
-  const about = [element("strong", "", name.split("/").at(-1)), element("span", "stack", ...who.map((one) => avatar(one, colorOf(one))))];
-  if (count) about.push(element("small", "", `${count} message${count === 1 ? "" : "s"} · ${when(last)}`));
+function cardNode({ name, status, count, last }, { who = [], opened = 0, author, text } = {}, doing, app) {
+  const said = count - opened; // what opened the ones inside is not a message of anybody
+  const about = [element("strong", "", name.split("/").at(-1)), element("span", "stack", ...who.map((one) => avatar(app, one)))];
+  if (said) about.push(element("small", "", `${said} message${said === 1 ? "" : "s"} · ${when(last)}`));
   if (status) about.push(element("small", "tag", status));
-  const said = doing ? [element("span", "pulse"), `${doing} is working`] : [author ? `${author}: ${text}` : count ? "" : "Nobody wrote yet"];
-  return button("card", "card", element("span", "elbow"), element("span", "inside", element("span", "line-one", ...about), element("span", "line-two", ...said)), icon("chevron-right", { size: 15 }));
+  const below = doing ? [element("span", "pulse"), `${doing} is working`] : [author ? `${author}: ${text}` : said ? "" : "Nobody wrote yet"];
+  return button("card", "card", element("span", "elbow"), element("span", "inside", element("span", "line-one", ...about), element("span", "line-two", ...below)), icon("chevron-right", { size: 15 }));
 }
 
 /** What a routine asked, or a new one: nobody wrote it now, so it is a line and not a message. */
@@ -70,7 +71,7 @@ function routineNodes({ id, author, at, content: { routine, text } }) {
 }
 
 /** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string }} how `peek` is what createPeeks() knows of its subchannel, and `doing` who works there */
-function updateMessage(node, message, { again, picked, peek, doing }, colorOf) {
+function updateMessage(node, message, { again, picked, peek, doing }, app) {
   const { person, author, at, color, content: { system, child, text, routine } } = message;
   const [side, body] = node.children;
   const [who, words] = body.children;
@@ -81,11 +82,11 @@ function updateMessage(node, message, { again, picked, peek, doing }, colorOf) {
   for (const [kind, is] of Object.entries({ person, again, system: alone, picked, event: routine })) node.classList.toggle(kind, Boolean(is));
   if (isNew(node, "who", [author, at, color, again, alone])) {
     const time = Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
-    side.replaceChildren(routine ? clock() : again ? time : alone ? "" : avatar(author, color, "big"));
+    side.replaceChildren(routine ? clock() : again ? time : alone ? "" : avatar(app, author, "big"));
     who.replaceChildren(...(again ? [] : [element("b", "", alone ? "guri" : author), time]));
     who.hidden = again || Boolean(routine);
   }
-  if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : text)) words.replaceChildren(...(child ? [cardNode(child, peek, doing, colorOf)] : routine ? routineNodes(message) : markdownNodes(text?.trim() ? text : "(no reply)")));
+  if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : text)) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : routine ? routineNodes(message) : markdownNodes(text?.trim() ? text : "(no reply)")));
 }
 
 /**
@@ -113,20 +114,21 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   /** What to do where there is nothing to read. */
   function drawEmpty(isEmpty) {
     const name = app.placeName(state.channel);
-    const agents = app.places().filter((place) => /^@[^/]+$/.test(place.name)).slice(0, 3);
+    const agents = app.places().filter((place) => place.name.startsWith("@") && isAgent(app, place.name.slice(1))).slice(0, 3);
+    const answers = isAgent(app, name.split("/")[0].slice(1));
     empty.hidden = !isEmpty;
     if (!isEmpty || !isNew(empty, "what", [state.channel, name, agents.map((agent) => agent.name)])) return;
     const find = button("find", "button primary", icon("search", { size: 15 }), "Go to or create a channel");
-    const talk = agents.map(({ id, name: agent }) => Object.assign(button("open", "button", avatar(agent, app.colorOf(agent.slice(1))), agent.slice(1)), { channel: id }));
+    const talk = agents.map(({ id, name: agent }) => Object.assign(button("open", "button", avatar(app, agent), agent.slice(1)), { channel: id }));
     empty.replaceChildren(...(state.channel === null ? [
       element("h2", "", "No channel is open"),
       element("p", "", "Channels are where people and agents work on the same thing. A conversation with one agent is private."),
       element("div", "choices", find, ...talk),
     ] : name.startsWith("@") ? [
-      avatar(name, app.colorOf(name.slice(1)), "big"),
+      avatar(app, name, "big"),
       element("h2", "", name.slice(1)),
-      element("p", "", "This conversation is private. Write below and it answers here."),
-      element("div", "choices", ...["What can you do?", "What did you do today?"].map((text) => button("say", "button", text))),
+      element("p", "", answers ? "This conversation is private. Write below and it answers here." : "Only the two of you read this conversation."),
+      element("div", "choices", ...(answers ? ["What can you do?", "What did you do today?"] : []).map((text) => button("say", "button", text))),
     ] : [
       element("h2", "", `This is the start of ${name}`),
       element("p", "", "Everybody in the channel reads what is written here. Name an agent and it answers."),
@@ -167,9 +169,9 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
         return type === "day" ? element("div", "day", element("span", "", dayName(at))) : element("div", "day cleared", element("span", "", "Agents start fresh from here"));
       },
       update(node, { type, message, again }) {
-        if (type === "message") updateMessage(node, message, howOf(message, again), app.colorOf);
+        if (type === "message") updateMessage(node, message, howOf(message, again), app);
         if (type !== "reply" || !isNew(node, "who", [doing.bot, doing.color])) return;
-        node.children[0].replaceChildren(avatar(doing.bot, doing.color, "big"));
+        node.children[0].replaceChildren(avatar(app, doing.bot, "big"));
         node.querySelector(".who").replaceChildren(element("b", "", doing.bot));
       },
     });
@@ -193,7 +195,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     if (pinned.hidden) return;
     pinned.message = asked;
     const { author, color, content } = asked.message;
-    if (isNew(pinned, "message", [author, color, content.text])) pinned.replaceChildren(avatar(author, color), element("span", "", content.text));
+    if (isNew(pinned, "message", [author, color, content.text])) pinned.replaceChildren(avatar(app, author), element("span", "", content.text));
   }
 
   let height = scroll.clientHeight;

@@ -6,21 +6,24 @@ import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { EMPTY, activityOf, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "guri/ui";
+import { alertOf } from "./alert.js";
 import { lineOf, lineRow, typeIn } from "./line.js";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 import { selectedParts, selectedText } from "./selection.js";
 
 const WHEEL_ROWS = 3;
-const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[2J"; // own screen, no automatic wrap, mouse wheel and drags, marked pastes
-const LEAVE = "\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
+const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x1b[2J"; // own screen, no automatic wrap, mouse wheel and drags, marked pastes, and when it gets or loses the focus
+const LEAVE = "\x1b[?1004l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
 const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x07": "ctrl+g", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x13": "ctrl+s" };
+const IDLE_MS = 60_000; // without a key
 const LOGIN_TRIES = 3;
 const DRAWER_ROWS = 10; // commands or channels that the drawer shows at once
 const PINNED_ROWS = 3; // of the message that stays at the top
 const SIDEBAR = 24; // columns
 const PLACE_FIELD = 36; // columns
+const NEWS = "●"; // there is something new in what is not seen
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
 
 // ─── Text ───────────────────────────────────────────────────────────────────────────────────────────
@@ -63,7 +66,7 @@ function cardText({ name, ...child }, picked) {
 /** The rows of a message. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
 function messageRows({ person, author, content, waiting, color }, width, again = false, picked = false) {
   const called = color ? tint(color, `@${author}`) : `@${author}`;
-  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(90, "system") : paint(color ? 1 : "1;32", called)} `;
+  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
   const text = clean(content.text ?? "");
   const drawn = content.loading || (content.child && cardText(content.child, picked));
   const indent = Bun.stringWidth(who);
@@ -154,10 +157,12 @@ function drawerRows(items, chosen, room, width) {
 /** Cut if it is wider than that. */
 const short = (text, width) => fit(text, Math.min(width, Bun.stringWidth(text)));
 
+const newText = (unseen, news, failed) => unseen ? `${unseen > 99 ? "99+" : unseen}${failed ? "!" : ""}${news ? NEWS : ""}` : news && NEWS;
+
 /** The titles of the tabs in one row, from the first one that lets the current one be seen. */
 function tabsRow(tabs, onBar, held, width) {
   const at = tabs.findIndex(({ current }) => current);
-  const titles = tabs.map(({ title, current }) => ` ${short(clean(title), width - (held ? 6 : 4))}${current && held ? " ↔" : ""} `);
+  const titles = tabs.map(({ title, current, news }) => ` ${short(clean(title), width - (held || news ? 6 : 4))}${news ? ` ${NEWS}` : ""}${current && held ? " ↔" : ""} `);
   let first = 0;
   while (first < at && Bun.stringWidth(titles.slice(first, at + 1).join("")) + (first ? 2 : 1) > width) first++;
   return fit(paint(90, first ? "‹" : "") + titles.slice(first).map((title, i) => paint(first + i !== at ? 90 : onBar ? 7 : 1, title)).join(""), width);
@@ -167,17 +172,17 @@ function tabsRow(tabs, onBar, held, width) {
 function sidebarRows({ tabs, onBar, note, failed, above, rows, bottom, current, chosen, held }, where, height, width, small) {
   const head = [
     ...(tabs.length ? [tabsRow(tabs, onBar, held && onBar, width - 1), paint(90, "─".repeat(width - 1))] : []),
-    ...(above ? [paint(above.open ? 1 : 90, fit(` ‹ ${clean(above.name)}`, width - 1))] : []),
+    ...(above ? [paint(above.open ? 1 : 90, above.news ? `${fit(` ‹ ${clean(above.name)}`, width - 3)}${NEWS} ` : fit(` ‹ ${clean(above.name)}`, width - 1))] : []),
     ...(note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, width - 1))) : []),
   ];
   const first = Math.max(0, (chosen < 0 ? current : chosen) - (height - head.length) + 1);
-  const list = rows.slice(first).map(({ title, text, more, header, folded, count, pinned, key, naming }, i) => {
+  const list = rows.slice(first).map(({ title, text, more, header, folded, count, pinned, key, naming, unseen, news, failed }, i) => {
     if (naming) return ` ${lineRow(small, width - 3, naming.hint)} `;
     const at = first + i;
     const mark = header ? `${folded ? "▸" : "▾"} ` : "";
-    const end = at === chosen && held ? "↕" : header ? [pinned && "•", key, count].filter(Boolean).join(" ") : [text && short(clean(text), Math.floor(width / 3)), more && "›"].filter(Boolean).join(" ");
+    const end = at === chosen && held ? "↕" : header ? [newText(0, news), pinned && "•", key, count].filter(Boolean).join(" ") : [text && short(clean(text), Math.floor(width / 3)), newText(unseen, news, failed), more && "›"].filter(Boolean).join(" ");
     const row = `${fit(` ${mark}${clean(title)}`, width - 3 - Bun.stringWidth(end))} ${end} `;
-    return paint(at === chosen ? 7 : at === current ? 1 : header ? 36 : 90, row);
+    return paint(at === chosen ? 7 : at === current ? 1 : header ? 36 : unseen || news ? 39 : 90, row);
   });
   const all = [...head, ...list];
   const space = Array(Math.max(0, height - all.length)).fill(" ".repeat(width - 1));
@@ -334,6 +339,10 @@ function openScreen(app, attach) {
   });
 
   state.scroll ??= 0; // rows below the visible part
+  state.focus ??= { on: true, typed: Date.now() }; // `on` is what the terminal said last, and `known` that it says it
+
+  /** Whether the person has this terminal in front. One that does not say it has them while they write. */
+  const isFocused = () => state.focus.known ? state.focus.on : Date.now() - state.focus.typed < IDLE_MS;
 
   /** Writes the rows that changed, with the selection over them. */
   function show() {
@@ -383,6 +392,7 @@ function openScreen(app, attach) {
   }
 
   function draw() {
+    app.look(isFocused());
     if (selection) return show();
     followSmall();
     const columns = stdout.columns || 80;
@@ -439,12 +449,13 @@ function openScreen(app, attach) {
     });
     const centered = EMPTY.map((text, i) => paint(i ? 90 : 1, " ".repeat(Math.max(0, Math.floor((width - text.length) / 2))) + fit(text, Math.min(width, text.length))));
     const visible = state.channel === null ? [...centered, ...Array(Math.floor(room / 2)).fill("")].slice(0, room) : [...pinned, ...all.slice(top + pinned.length, end)];
+    const news = Object.fromEntries(Object.entries(navigation.news()).map(([where, is]) => [where, is && columns < WIDE[where]])); // the sidebars that are hidden
     const more = "↓ more below";
     const space = state.notice ? 0 : Math.max(0, Math.floor((width - Bun.stringWidth(more)) / 2)); // a notice needs the room
     const status = [
       state.scroll && " ".repeat(space) + paint(2, more),
       navigation.done() && paint(32, clean(navigation.done())),
-      state.notice ? notice(state.notice) : !state.scroll && paint(90, fit(clean(navigation.about()), width).trimEnd()),
+      state.notice ? notice(state.notice) : !state.scroll && paint(90, fit([news.left && `← ${NEWS}`, news.right && `${NEWS} →`, clean(navigation.about())].filter(Boolean).join("  "), width).trimEnd()),
     ].filter(Boolean).join("  ");
     const messages = thread.written.map(({ start, end: last, text }) => {
       const by = room - visible.length - top + (start > thread.split ? extra.length : 0);
@@ -499,9 +510,15 @@ function openScreen(app, attach) {
   /** Takes the wheel, the page keys, the line breaks and the pastes, and leaves the rest to the editor. */
   function onData(chunk) {
     if (busy) return void (attaching = attaching.then(() => onData(chunk)));
+    state.focus.typed = Date.now();
     pending += decoder.write(chunk);
     const half = pending.match(/\x1b\[[<\d;]*$/)?.[0] ?? ""; // a sequence that has not arrived whole
-    const text = pending.slice(0, pending.length - half.length).replace(/\x1b\[<(\d+);(\d+);(\d+)([Mm])|\x1b\[([56])~|\x1b\[(20[01])~|\x1b\[27;\d+;13~|\x1b\[13;[2-8]u|\x1b\r|\r\n|[\r\n\t\x16]/g, (all, button, x, y, kind, page, edge) => {
+    const text = pending.slice(0, pending.length - half.length).replace(/\x1b\[<(\d+);(\d+);(\d+)([Mm])|\x1b\[([56])~|\x1b\[(20[01])~|\x1b\[([IO])|\x1b\[27;\d+;13~|\x1b\[13;[2-8]u|\x1b\r|\r\n|[\r\n\t\x16]/g, (all, button, x, y, kind, page, edge, focus) => {
+      if (focus) {
+        state.focus = { ...state.focus, known: true, on: focus === "I" };
+        redraw();
+        return "";
+      }
       if (edge) {
         pasting = edge === "200";
         return pasting ? PASTE : PASTED;
@@ -550,11 +567,12 @@ function openScreen(app, attach) {
   stdout.on("resize", onResize);
   process.on("exit", leave);
   console.error = (...parts) => { state.notice = parts.join(" "); redraw(); };
+  app.onNotify = (one) => stdout.write(alertOf(one));
   app.onChange = () => {
     navigation.forget();
     refresh();
   };
-  const timer = setInterval(() => { if (since || app.work(state.channel)) draw(); }, 100);
+  const timer = setInterval(() => { if (since || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null)) draw(); }, 100);
 
   return () => {
     if (closed) return;

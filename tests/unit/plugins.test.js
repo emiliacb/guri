@@ -84,7 +84,7 @@ test("the rows of a view go in one list, with a key for each action, and what is
 
 test("a sidebar goes back to the first level when what was inside a row is gone", () => {
   let inside = [{ id: "b", title: "b" }];
-  const app = { state: { channel: null }, views: () => [{ path: "x/y", title: "X" }], view: () => readView({ rows: [{ id: "a", title: "a", inside }, { id: "c", title: "c" }] }), statuses: () => [], places: () => [], placeName: () => "", master: () => "m", refresh() {} };
+  const app = { state: { channel: null }, views: () => [{ path: "x/y", title: "X" }], view: () => readView({ rows: [{ id: "a", title: "a", inside }, { id: "c", title: "c" }] }), statuses: () => [], me: () => ({}), places: () => [], placeName: () => "", unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {} };
   const sides = createSidebars({ app, go() {}, edit: async () => {} });
   const seen = () => { const { above, rows } = sides.sidebar("left"); return [above?.title, ...rows.map(({ title }) => title)]; };
   sides.choose("left", "x/y");
@@ -100,8 +100,8 @@ test("a sidebar goes back to the first level when what was inside a row is gone"
 test("a nested sidebar has what is inside a row below it, and the way to the conversation on the screen is open", () => {
   const state = { channel: 3 };
   const names = { 1: "#a", 2: "#a/b", 3: "#a/b/c", 4: "#z" };
-  const places = () => Object.entries(names).map(([id, name]) => ({ id: Number(id), name }));
-  const app = { state, views: () => [], statuses: () => [], places, placeName: (id) => names[id] ?? "", work() {}, unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {} };
+  const places = () => Object.entries(names).map(([id, name]) => ({ id: Number(id), name, usual: "mentions" }));
+  const app = { state, views: () => [], statuses: () => [], me: () => ({}), agents: () => [{ name: "guri", model: "one" }, { name: "ana", model: null }], places, placeName: (id) => names[id] ?? "", work() {}, unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {} };
   const sides = createSidebars({ app, go() {}, edit: async () => {}, nested: true });
   const seen = () => sides.sidebar("left").rows.map(({ title, depth }) => "·".repeat(depth) + title).join();
   expect(seen()).toBe("#a,·b,··c,#z");
@@ -116,6 +116,8 @@ test("a nested sidebar has what is inside a row below it, and the way to the con
   expect(seen()).toBe("#a,·b,#z");
   sides.press("left");
   expect(sides.chosen().row.id).toBe(1);
+  names[5] = "@guri";
+  expect(sides.sidebar("right").rows.map(({ id, title }) => [id, title])).toEqual([["@ana", "@ana"], [5, "@guri"]]); // nothing was written to ana yet
 });
 
 test("the script of the guide uses the paths from outside", async () => {

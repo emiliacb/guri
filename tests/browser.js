@@ -31,7 +31,10 @@ export function createBrowser(guri) {
   const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
   /** What is seen, with the row that the keys chose after a >, and a · for each one that a row is inside of. The title of the ones without a status is not a row. */
   const rows = (side) => value(`[...document.querySelectorAll("#${side} .row:not(.plain)")].map((row) => (row.classList.contains("chosen") ? ">" : "") + "·".repeat(row.row.depth ?? 0) + ${TITLE}(row)).join()`);
-  const shows = (side, text) => until(async () => await rows(side) === text, `${text} at the ${side}`);
+  const shows = (side, text) => {
+    let seen;
+    return until(async () => (seen = await rows(side)) === text, () => `${text} at the ${side}, and not ${seen}`);
+  };
   const place = () => value('document.querySelector("#where")?.innerText.replace(/\\s+/g, " ").trim() ?? ""');
   const opens = (name) => until(async () => (await place()).endsWith(name), `${name} is open`);
 

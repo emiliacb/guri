@@ -1,5 +1,5 @@
 /** The plugin whatsapp, against the Graph API of tests/whatsapp.js and with webhooks signed here. It never reaches Meta. */
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test, setSystemTime } from "bun:test";
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import { Fatal } from "../../src/guri.js";
@@ -287,4 +287,23 @@ test("a late answer does not reach somebody who is not linked anymore", async ()
   guri.call("bridge/link", { bridge: "remove whatsapp" }, { person: "emilia" });
   await arrive(guri, messageFrom(ME, "hello"));
   expect(graph.sent).toEqual([]);
+});
+
+test("it takes what no screen has seen to who asked for it, only while Meta lets it", async () => {
+  const guri = await linked();
+  guri.attention.away.open();
+  guri.call("PUT /agents/:name/away", { bridge: "whatsapp" }, { person: "emilia" });
+  const later = async (ms) => {
+    guri.send("@emilia look", { channel: "terminal", author: "ana" });
+    setSystemTime(new Date(Date.now() + ms));
+    guri.attention.away.attend();
+    await settle(guri);
+    setSystemTime();
+  };
+  await later(11_000);
+  expect(graph.sent).toEqual([{ to: ME, text: "ana named you in #terminal" }]);
+  await later(23 * 3_600_000 + 60_000);
+  const db = new Database(join(guri.dir, "whatsapp.db"));
+  expect([graph.sent.length, db.query("SELECT * FROM held").all()]).toEqual([1, []]);
+  db.close();
 });

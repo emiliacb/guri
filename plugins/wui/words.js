@@ -38,7 +38,7 @@ export function createWords({ field, box, app, navigation }) {
       keep(list, words, {
         key: ({ title }) => title,
         make({ title, help }) {
-          const mark = title.startsWith("@") ? avatar(title, app.colorOf(title.slice(1))) : title.startsWith("#") ? icon("hash", { size: 15 }) : "";
+          const mark = title.startsWith("@") ? avatar(app, title) : title.startsWith("#") ? icon("hash", { size: 15 }) : "";
           const text = title.startsWith("/") ? title : title.slice(1);
           return Object.assign(element("div", "option", mark, element("span", "", text), element("small", "", help)), { role: "option" });
         },

@@ -4,7 +4,7 @@ nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; height
 
 nav .top { display: flex; flex: none; align-items: center; justify-content: space-between; height: 52px; padding: 0 10px 0 18px; }
 nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
-#right .top b { font-size: 13px; font-weight: 600; letter-spacing: 0; }
+#right .top b { flex: 1; font-size: 13px; font-weight: 600; letter-spacing: 0; }
 
 .find {
   display: flex;
@@ -38,7 +38,9 @@ nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 .lead { display: grid; flex: none; place-items: center; width: 20px; color: var(--faint); }
 .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .about { flex: 1 10 0; min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.count { flex: none; min-width: 18px; height: 18px; margin: 0 6px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center; }
+.row .news { margin: 0 8px 0 4px; }
+.tab.unseen { color: var(--text); }
+.tab.unseen::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
 .acts { display: flex; flex: none; padding-right: 4px; }
 .act { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--quiet); }
 .current:is(.row, .open) { background: var(--selected); color: var(--text); font-weight: 500; }
@@ -51,25 +53,21 @@ nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 .two .about { color: var(--quiet); font-weight: 400; line-height: 1.35; }
 .two .about:empty { display: none; }
 
-/* What a row has inside hangs from a line below it. */
-.nested, .naming { margin-left: calc(var(--depth, 0) * 17px); }
+/* What a row has inside is below it, under its name. */
+.nested, .naming { margin-left: calc(var(--depth, 0) * 14px); }
 .nested { height: 28px; font-size: 13.5px; }
-.nested::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 1px; background: var(--strong); }
-.nested .open { height: 28px; padding-left: 19px; }
+.nested .open { height: 28px; padding-left: 22px; }
 .nested .lead { width: auto; }
 .nested .lead:empty { display: none; }
-.act[aria-expanded] .icon { transition: transform 150ms var(--ease-out); }
-.act[aria-expanded="true"] .icon { transform: rotate(90deg); }
-[data-by="keys"] .act .icon { transition: none; }
+.turn .icon { transition: transform 150ms var(--ease-out); }
+.turn[aria-expanded="true"] .icon { transform: rotate(90deg); }
+[data-by="keys"] .turn .icon { transition: none; }
 
 .status { height: 28px; margin-top: 12px; font-size: 12px; font-weight: 600; }
 .rows > .status:first-child { margin-top: 0; }
 .status .open { gap: 4px; height: 28px; }
 .status .total { padding-left: 4px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.status .icon { transition: none; }
 .folded .open .icon { transform: rotate(-90deg); }
-.plain .open .icon { display: none; }
-.status .act { margin-right: 4px; }
 
 .naming { padding: 0 2px; }
 
@@ -88,14 +86,15 @@ nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 .me .icon { color: var(--quiet); }
 
 @media (hover: hover) and (pointer: fine) {
-  .row:not(:hover, :focus-within, .chosen) .extra, .status:not(:hover, :focus-within, .chosen) .menu-of { display: none; }
+  .row:not(:hover, :focus-within, .chosen) .extra { display: none; }
+  .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   .row.channel:hover:not(.current), .me:hover { background: var(--hover); color: var(--text); }
   .status .open:hover { color: var(--text); }
   .act:hover { background: var(--hover); color: var(--text); }
   .find:hover { border-color: var(--strong); }
   .tab:hover { color: var(--text); }
 }
-[data-by="pointer"] .row.chosen:not(:hover, :focus-within) :is(.extra, .menu-of) { display: none; }
+[data-by="pointer"] .row.chosen:not(:hover, :focus-within) .extra { display: none; }
 
 .drawer { display: flex; width: min(300px, 86vw); background: var(--side); box-shadow: var(--floating); outline: 0; }
 .drawer nav { width: 100%; border: 0; }

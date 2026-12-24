@@ -72,7 +72,7 @@ export function createRoutinePage(node, app, navigation, on) {
         element("div", "title", clock("big"), element("div", "", element("h1", "", shown.asks), element("p", "quiet", [shown.often, shown.next].filter(Boolean).join(" · "))), button("stop", "button", "Stop…")),
         element("div", "settings",
           option("What it asks", shown.asks),
-          option("Who does it", "", bot ? goTo(bot.id, avatar(shown.bot, app.colorOf(shown.bot)), shown.bot) : element("span", "quiet", shown.bot ?? "")),
+          option("Who does it", "", bot ? goTo(bot.id, avatar(app, shown.bot), shown.bot) : element("span", "quiet", shown.bot ?? "")),
           option("Where it answers", "Each time in a new channel, inside this one", ...(where ? [goTo(where.id, "#routines")] : []))),
       ]));
     },

@@ -15,8 +15,8 @@ export function createPeeks(app, redraw) {
     if (known.count === count || !count) return known;
     peeks.set(id, { ...known, count });
     app.call("GET /messages", { channel: id }).then((messages) => {
-      const said = messages.filter(({ content }) => content.text);
-      peeks.set(id, { count, who: [...new Set(said.map(({ author }) => author))].slice(0, 3), author: said.at(-1)?.author, text: plain(said.at(-1)?.content.text ?? "") });
+      const said = messages.filter(({ content }) => content.text && !content.child);
+      peeks.set(id, { count, opened: messages.filter(({ content }) => content.child).length, who: [...new Set(said.map(({ author }) => author))].slice(0, 3), author: said.at(-1)?.author, text: plain(said.at(-1)?.content.text ?? "") });
       redraw();
     }, () => {}); // the card is still useful without it
     return known;

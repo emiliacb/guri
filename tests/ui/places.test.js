@@ -77,48 +77,7 @@ const fieldHas = (text) => until(async () => await small() === text, () => `the 
 const isClosed = () => until(() => browser.value('![...document.querySelectorAll(".small")].some((one) => one.offsetWidth) && document.activeElement.id === "field"'), "the small field is closed, and the input has the keys");
 const names = () => guri.statuses().map(({ name }) => name);
 
-/** The field for a new status, from the options of a row. */
-async function newStatus(row) {
-  await browser.clickOn("#left .channel .open", row, "right");
-  await until(() => browser.value('Boolean(document.querySelector(".menu .item[data-highlighted], .menu .item"))'), "the menu");
-  await Bun.sleep(200); // it is not moving anymore
-  for (const key of ["ArrowDown", "ArrowDown", "ArrowRight"]) await browser.press(key);
-  await until(() => browser.value('document.querySelector("ui-menu-sub-content .item")?.checkVisibility()'), "the statuses");
-  await browser.press("End");
-  await browser.press("Enter", "\r");
-  await fieldHas("");
-}
-
-test("in the browser a new status is created from the options of a channel, and what was written in the input stays", async () => {
-  await browser.cdp("Input.insertText", { text: "a draft" });
-  await newStatus("terminal");
-  await browser.press("Enter", "\r");
-  expect(await small()).toBe("");
-  await browser.cdp("Input.insertText", { text: "in progress" });
-  guri.create("another", "emilia"); // the sidebar has something new, and the field is still there
-  await Bun.sleep(200);
-  expect(await small()).toBe("in progress");
-  await shot("status");
-  await browser.press("Enter", "\r");
-  await until(() => names().includes("in progress"));
-  await until(async () => (await browser.rows("left")).includes("▾ in progress,terminal"), "the channel has it");
-  await isClosed();
-  expect(await field()).toBe("a draft");
-
-  await newStatus("another");
-  await browser.write("in progress");
-  await until(async () => (await browser.rows("left")).includes("▾ in progress,another"), "one that was there is only given");
-  await isClosed();
-  await newStatus("terminal");
-  await browser.cdp("Input.insertText", { text: "never" });
-  for (const type of ["mousePressed", "mouseReleased"]) await browser.mouse(type, { x: 650, y: 300 });
-  await isClosed();
-  expect([names().includes("never"), await field()]).toEqual([false, "a draft"]);
-  for (const name of ["terminal", "another"]) guri.editChannel(guri.channelId(name), { status: "" });
-});
-
 test("in the browser a channel gets its name in its row, also with a key", async () => {
-  await browser.value('document.querySelector("#field").value = ""');
   await browser.press("ArrowLeft");
   await until(async () => (await browser.rows("left")).includes(">"), "the sidebar has the keys");
   while (!(await browser.rows("left")).includes(">·trip")) await browser.press("ArrowDown");
@@ -298,8 +257,8 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.press("\x0f");
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
-  expect(inTerminal.join()).toBe("Open,See what is inside,Status,New channel inside…,Rename…");
-  expect(inBrowser).toBe("Open,Status,New channel inside…,Rename…"); // it is already seen there
+  expect(inTerminal.join()).toBe("Open,See what is inside,Status,Notify me of,New channel inside…,Rename…");
+  expect(inBrowser).toBe("Open,Notify me of,New channel inside…,Rename…"); // what is inside is seen, and the statuses are not
 });
 
 test("in the terminal each option does what it says", async () => {
@@ -314,7 +273,7 @@ test("in the terminal each option does what it says", async () => {
   await until(() => terminal.listed().some((row) => row.includes("▾ doing")), () => terminal.shown());
   expect(terminal.chosen()).toContain("#terminal");
 
-  await terminal.press("\x0f", DOWN, DOWN, DOWN, "\r");
+  await terminal.press("\x0f", DOWN, DOWN, DOWN, DOWN, "\r");
   await terminal.sees("Enter goes · ↑ ↓ choose · Escape cancels");
   await terminal.press("made here", "\r");
   await until(() => guri.exists("terminal/made here"));

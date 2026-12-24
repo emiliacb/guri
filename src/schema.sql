@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS messages (
   author INTEGER NOT NULL REFERENCES agents(id),
   -- JSON. The type Content in guri.js explains each field. These are the usual ones:
   --   {"text": "hello"}                                         what somebody said
+  --   {"text": "@helper look for it", "sent": true, "asked": 8}  what a bot wrote in another channel, with the id of the message that made it do it
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
   --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z", "every": "1d"}
   --                                                             a routine: a message for later, which wakes nobody while it is only this. first is
@@ -113,6 +114,9 @@ CREATE TABLE IF NOT EXISTS messages (
   --                                                             "stopped": true when it was stopped. It is in the channel routines
   --   {"text": "@guri check the mail", "routine": 12}           what a routine wrote when its time came, with its id, in a channel inside that one.
   --                                                             It is how guri knows that this time was done
+  --   {"text": "guri could not finish: ...", "system": true, "failed": true}
+  --                                                             what guri says of something that a person asked for and did not end well. It also has
+  --                                                             "asked" or "routine", the id of what asked for it, when no bot was answering
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
   --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away
@@ -121,6 +125,45 @@ CREATE TABLE IF NOT EXISTS messages (
   -- Only for a bot: the last message it had read when it wrote this one. What arrived later is still waiting for an answer, and
   -- the screens use it to put each answer after its question. NULL for a person.
   read INTEGER REFERENCES messages(id)
+);
+
+-- What each person has seen: the last message of each channel that was on a screen of theirs while it had the focus. What comes after
+-- it, and is not theirs, is what the sidebars count as new.
+CREATE TABLE IF NOT EXISTS seen (
+  agent INTEGER NOT NULL REFERENCES agents(id),
+  -- The channel, or 0 for all the ones where the person has no row: what was already there when they arrived is not new for them.
+  channel INTEGER NOT NULL,
+  -- The id of a message, of that channel or of any other one. It only grows.
+  message INTEGER NOT NULL,
+  PRIMARY KEY (agent, channel)
+) WITHOUT ROWID;
+
+-- Only for a person who has none yet, so what is new for them is still new after guri opens again.
+INSERT OR IGNORE INTO seen (agent, channel, message)
+SELECT id, 0, (SELECT coalesce(max(id), 0) FROM messages) FROM agents WHERE model IS NULL;
+
+-- What each person wants to be notified of, in the channels where they said it. It is only theirs: nobody else sees it.
+CREATE TABLE IF NOT EXISTS alerts (
+  agent INTEGER NOT NULL REFERENCES agents(id),
+  -- It is also for the ones inside it, except for the ones that have a row of their own. With none above either it is all in a
+  -- private conversation and mentions in a channel.
+  channel INTEGER NOT NULL REFERENCES channels(id),
+  -- all, every new message; mentions, only when somebody names them, or when a bot answers what they asked or could not do it; or
+  -- nothing, which still counts what is new.
+  level TEXT NOT NULL,
+  PRIMARY KEY (agent, channel)
+) WITHOUT ROWID;
+
+-- How each person wants to be told of what none of their screens has seen. Without a row, or without a bridge, they are not told.
+CREATE TABLE IF NOT EXISTS away (
+  agent INTEGER PRIMARY KEY REFERENCES agents(id),
+  -- The name of a bridge, or empty when they turned it off. The address is not here: it is the one of the account that they linked,
+  -- in bridges.json, and without that link nothing is sent.
+  bridge TEXT NOT NULL,
+  -- The id of the last message that they were told of, or that had nothing to tell. It goes on from here after guri opens again.
+  message INTEGER NOT NULL,
+  -- JSON: when the ones of the last hour were sent, in milliseconds since 1970. There is a limit, which turning it off and on does not reset.
+  times TEXT NOT NULL DEFAULT '[]'
 );
 
 -- Where each person is logged in. A screen or a script logs in once, with the name and the password, and gets a token: 32 random

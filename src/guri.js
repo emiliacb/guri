@@ -21,7 +21,7 @@
  *
  * This file is the bots, and it treats them all the same. What answers for each one is the path of a provider, which offers models,
  * or the path of an agent that a plugin brings: `Ask` says what it gets and returns. server.js lets the screens reach the paths, sessions.js
- * says who logs in, and ui.js is what the screens share. db.js reads and changes the tables, which are in schema.sql,
+ * says who logs in, attention.js what each person has not seen yet, and ui.js is what the screens share. db.js reads and changes the tables, which are in schema.sql,
  * and bridges.js is what lets a person write from another service.
  *
  * Security:
@@ -36,6 +36,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
 import { Db, FIELDS, Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
@@ -54,7 +55,7 @@ const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
 const UNLOCK_MS = 15_000; // for the screens to connect again after the gateway opens
 const RETRY_MS = [5_000, 30_000, 120_000];
 const MAX_BOT_REPLIES = 10; // in a row without using tools, so 5 round trips
-const ACK = "👍"; // a bot that answers only this wakes nobody
+export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
 
 /** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. */
@@ -77,7 +78,10 @@ const SETTINGS = {
 /**
  * What a message holds, without its text when the person took it back before any bot read it:
  *   - `text`: what somebody said. From a bot it also ends its turn, and it is empty when it chose not to answer.
- *   - `system`: comes with the `text` that answers a command. The bot saves it, but it is not the bot who speaks.
+ *   - `system`: comes with the `text` that answers a command, or that says what went wrong. The bot saves it, but it is not the bot who speaks.
+ *   - `failed`: comes with a `system` text when what a person asked for did not end well, or with a `result`.
+ *   - `by`: comes with a `failed` text. The person who stopped the bot.
+ *   - `asked`: comes with `sent`. The id of the message that made the bot write it, which can be in another channel.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
  *   - `first`, `every`, `stopped`: come with a `text`. It is a routine, so nobody answers it: routines.js writes the text again at its times.
@@ -102,6 +106,8 @@ const SETTINGS = {
  * @property {string} [call]
  * @property {string} [result]
  * @property {boolean} [failed]
+ * @property {string} [by]
+ * @property {number} [asked]
  * @property {After} [after]
  */
 
@@ -250,6 +256,8 @@ export class Guri extends Db {
   onChange = () => {};
   /** @type {(who: Who, input: { after?: string }) => Response} the stream of GET /events, which the server gives */
   events = () => { throw new Fatal("the gateway is not open", 503); };
+  /** @type {(person: string, screen: number, channel?: number, message?: number) => void} a screen says what it has in front of the person */
+  look = () => {};
   /** @type {(channel: number, text: string) => void} called when something goes wrong in a channel and there is no message about it */
   onNotice = () => {};
   /** @type {(path: string) => void} called when what a view returns is not the same anymore */
@@ -272,6 +280,7 @@ export class Guri extends Db {
     this.images = join(dir, "images");
     this.core = createPaths(this);
     this.sessions = new Sessions(this);
+    this.attention = createAttention(this);
     this.routines = createRoutines(this);
     this.bridges = new Bridges(this);
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ channels: { "/": SETTINGS } });
@@ -347,6 +356,7 @@ export class Guri extends Db {
     const models = this.models.map((one) => one.name);
     if (model && !models.includes(model)) throw new Fatal(`the model can be ${models.join(", ")}`);
     this.sql("INSERT INTO agents (name, model, password) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password);
+    this.attention.start(name);
     if (model && !this.states.has(name)) this.load(name);
   }
 
@@ -563,12 +573,14 @@ export class Guri extends Db {
     if (isHidden || !this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
     if (!inside && !joining) throw new Fatal(`you are not in #${path}. Ask an agent to get you in`, 403);
     if (!inside) this.addMember(path, author);
+    if (!this.channels().includes(path)) queueMicrotask(() => this.onChange()); // a private conversation that no screen knows until it is opened
     return this.channelId(path);
   }
 
   join = (target, author) => this.enter(target, author, true);
 
   addMember(path, name) {
+    this.attention.join(name, path);
     this.sql("UPDATE agents SET channels = json_insert(channels, '$[#]', ?) WHERE name = ?", this.channelId(path), name);
     this.onChange();
   }
@@ -656,10 +668,11 @@ export class Guri extends Db {
     for (const bot of this.states.keys()) this.show(bot, message);
     if (!person && content.text && !content.system) {
       const others = this.botsIn(path).filter((bot) => bot !== author && mentionsOf(content.text).includes(bot) && this.canTalk(author, bot));
-      if (others.length && this.tooManyReplies(message)) this.onNotice(channel, `the bots in ${path} stopped after ${MAX_BOT_REPLIES} messages in a row`);
+      if (others.length && this.tooManyReplies(message)) this.attention.fail(`the bots stopped after ${MAX_BOT_REPLIES} messages in a row`, { channel, author, asked: message.id });
       else if (others.length) this.pump();
     }
     if (!person && content.text !== undefined) this.bridges.answered(message);
+    if (content.text) this.attention.away.soon();
     this.onChange(draft.id && content.text !== undefined ? message : undefined);
     return message;
   }
@@ -688,6 +701,7 @@ export class Guri extends Db {
     if (!bots.length || !bots.every(([bot, { waiting }]) => id > (this.reading.get(bot) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
     this.sql("UPDATE messages SET content = json_remove(content, '$.text') WHERE id = ?", id);
     for (const [bot, state] of bots) this.states.set(bot, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
+    this.attention.forget();
     this.onChange({ id, channel: message.channel });
     return message.content.text;
   }
@@ -722,9 +736,9 @@ export class Guri extends Db {
         tries = 0;
       } catch (error) {
         const wait = error instanceof Fatal ? undefined : RETRY_MS[tries++];
-        this.onNotice(work.channel, `${bot} failed in ${this.channelPath(work.channel)}${wait ? ", retrying" : ""}: ${error.message}`);
+        if (wait) this.onNotice(work.channel, `${bot} failed in ${this.channelPath(work.channel)}, retrying: ${error.message}`);
         if (wait) await Promise.race([Bun.sleep(wait), this.stopping.promise, cut]);
-        else this.say(bot, work, { text: `I could not finish: ${error.message}` });
+        else this.say(bot, work, { text: `${bot} could not finish: ${error.message}`, system: true, failed: true });
       }
       if (!signal.aborted) continue;
       tries = 0;
@@ -739,7 +753,7 @@ export class Guri extends Db {
     for (const { call, row } of turn.filter((one) => one.content.blocks).flatMap((step) => callsOf(step, turn))) {
       if (row?.content.result === undefined) this.say(bot, work, { call: call.id, result: `Error: ${person} stopped it${row ? " halfway, and it may have been done" : " before it started"}`, failed: true }, row?.id);
     }
-    this.say(bot, work, { text: `${person} stopped ${bot}.`, system: true });
+    this.say(bot, work, { text: `${person} stopped ${bot}.`, system: true, failed: true, by: person });
   }
 
   /** With an `id` it updates that message. */

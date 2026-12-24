@@ -13,6 +13,7 @@ import { isNew } from "./keep.js";
 import { login } from "./login.js";
 import { selectedText } from "./markdown.js";
 import { openMenu } from "./menu.js";
+import { showNotifications } from "./notify.js";
 import { createPeeks } from "./peek.js";
 import { createPlaces } from "./places.js";
 import { ROUTINES, createRoutinePage, isRoutine } from "./routine.js";
@@ -118,45 +119,27 @@ function openChat(app) {
   }
 
   /**
-   * The options of a row, in the way of this page: what is inside is already seen, and the names are written in their place.
-   * @param {any} own what opens the fields: `addStatus`, and `create` and `rename` if it does not leave it to createNavigation()
+   * The options of a row, in the way of this page: what is inside and the statuses are not for it, and the names are written in their place.
+   * @param {any} own what opens the fields: `create` and `rename`, if it does not leave it to createNavigation()
    */
   function showMenu(title, options, place, from, own) {
     const ways = {
-      key: ({ run }) => ({ run: () => takeKey(run) }),
-      status: () => ({ more: [{ title: "New status…", image: "plus", run: own.addStatus }] }),
       create: ({ run }) => ({ run: own.create ?? run }),
       rename: ({ run }) => own.rename ? { run: own.rename } : { key: "⌃R", run },
     };
-    const groups = options.map((group) => group.filter(({ is }) => is !== "inside").map((option) => ({ ...option, ...ways[option.is]?.(option) }))).filter((group) => group.length);
+    const groups = options.map((group) => group.filter(({ is }) => !["inside", "status"].includes(is)).map((option) => ({ ...option, ...ways[option.is]?.(option) }))).filter((group) => group.length);
     openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
   }
 
-  /** The key of a status is the next one that is pressed, so its row has to be seen as chosen. */
-  function takeKey(run) {
-    taken = false;
-    keys.use();
-    run();
-  }
-
-  /** Creates a channel, or goes to the one that has that name. Only a new one gets the status. */
-  async function add(name, status, above) {
-    const place = `${above ? `${above.name}/` : "#"}${name}`;
-    const known = app.places().some((one) => one.name === place);
+  /** Creates a channel inside another one, or goes to the one that has that name. */
+  async function add(name, above) {
     try {
-      await app.visit(place);
+      await app.visit(`${above.name}/${name}`);
     } catch (error) {
       state.notice = error.message;
       return false;
     }
-    if (!known && status) await navigation.edit("PATCH /channels/:channel", { channel: state.channel, status });
     return true;
-  }
-
-  /** Gives a channel a status, which is created if there is none with that name. */
-  async function giveStatus(status, channel) {
-    if (!app.statuses().some(({ name }) => name === status) && !await navigation.edit("PUT /statuses/:name", { name: status })) return false;
-    return Boolean(await navigation.edit("PATCH /channels/:channel", { channel, status }));
   }
 
   /** @returns {boolean} false if it is not known, because it was stopped or it is of another person */
@@ -179,8 +162,8 @@ function openChat(app) {
   const waiting = createWaiting(document.getElementById("waiting"), app, work, takeBack);
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });
   const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
-    where, app, navigation, work, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
-    on: { menu: (row, place, from) => showMenu(row.title, navigation.options(where, row.id), place, from, { addStatus: () => sidebars[where].addStatus(row), create: () => sidebars[where].addInside(row) }), add, status: giveStatus, routine: openRoutine, leave: address.leave, taken: () => { taken = !keys.are(); }, redraw },
+    where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
+    on: { menu: (row, place, from) => showMenu(row.title, navigation.options(where, row.id), place, from, { create: () => sidebars[where].addInside(row) }), add, routine: openRoutine, leave: address.leave, taken: () => { taken = !keys.are(); }, redraw },
   })]));
   const top = createHeader({
     header, goal, app, navigation,
@@ -188,9 +171,8 @@ function openChat(app) {
       side: sides.toggle,
       menu(id, from) {
         const options = navigation.options(undefined, id).map((group) => group.filter(({ is }) => is !== "open"));
-        showMenu(app.placeName(id), options, from, from, { addStatus: () => top.addStatus(id), rename: () => top.rename(id) });
+        showMenu(app.placeName(id), options, from, from, { rename: () => top.rename(id) });
       },
-      status: giveStatus,
       redraw,
     },
   });
@@ -212,18 +194,23 @@ function openChat(app) {
 
   function fillSidebars() {
     const find = button("find", "find", icon("search", { size: 15 }), element("span", "", "Go to or create…"), element("kbd", "", "⌃G"));
-    const me = button("me", "me", avatar(state.person, app.colorOf(state.person), "medium"), element("span", "name", state.person), icon("chevrons-up-down", { size: 15 }));
+    const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), icon("chevrons-up-down", { size: 15 }));
     for (const [where, text] of [["left", "Hide the channels"], ["right", "Hide the direct messages"]]) {
       const hide = button("hide", "icon-button", icon(`panel-${where}`, { size: 17 }));
       hide.addEventListener("click", () => sides.toggle(where));
       nodes[where].querySelector(".top").append(withHint(hide, text));
     }
+    const talk = button("talk", "icon-button", icon("plus", { size: 16 }));
+    talk.addEventListener("click", () => goTo(talk, "@"));
+    nodes.right.querySelector("b").after(withHint(talk, "Write to somebody"));
     find.addEventListener("click", () => goTo(find, ""));
     me.setAttribute("aria-haspopup", "menu");
     me.addEventListener("click", () => openMenu(state.person, [[{ title: "Log out", image: "log-out", run: app.quit }]], me, { side: "top", from: me, close: focusField }));
     nodes.left.querySelector(".top").after(find);
     nodes.left.append(me);
   }
+
+  const clearRead = showNotifications(app, navigation.open);
 
   function save() {
     if (leaving) return;
@@ -232,6 +219,7 @@ function openChat(app) {
   }
 
   function draw() {
+    app.look(!document.hidden && document.hasFocus());
     const hadField = document.activeElement?.matches(".small");
     if (channel !== state.channel) sides.close();
     if (channel !== undefined && channel !== state.channel) address.leave();
@@ -279,6 +267,8 @@ function openChat(app) {
     if (!navigation.small()) focusField();
     redraw();
   });
+  for (const event of ["resize", "focus", "blur"]) addEventListener(event, redraw);
+  document.addEventListener("visibilitychange", redraw);
   scroll.addEventListener("click", ({ target }) => {
     if (target.closest("button, a")) return;
     navigation.close();
@@ -296,6 +286,7 @@ function openChat(app) {
   app.onReconnect = () => location.reload(); // the code of the page may be another one
   app.onChange = () => {
     navigation.forget();
+    clearRead();
     redraw();
   };
 

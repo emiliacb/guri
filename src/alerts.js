@@ -1,0 +1,72 @@
+/** What a person is notified of, as the screens say it, and what a screen tells the gateway of what is in front of them. The browser loads this file too, so it cannot use anything of Bun. */
+
+/** What a person can choose for each channel, and how it is called. */
+export const LEVELS = { all: "All messages", mentions: "Only what is for me", nothing: "Nothing, only the count" };
+
+/**
+ * The options for a row of a channel, the first one to have what the channel above has.
+ * @param {{ alerts?: string, usual: string }} row
+ * @param {(level: string) => void} choose
+ */
+export const levelOptions = ({ alerts = "", usual }, choose) => Object.entries({ "": `As usual: ${LEVELS[usual].toLowerCase()}`, ...LEVELS })
+  .map(([level, title]) => ({ title, checked: level === alerts, run: () => choose(level) }));
+
+/**
+ * Where a person is told of what no screen of theirs has seen. Without a linked service there is nothing to choose.
+ * @param {{ away?: string, ways?: string[] }} mine
+ * @param {(bridge: string) => void} choose
+ */
+export const awayOptions = ({ away = "", ways = [] }, choose) => (ways.length ? ["", ...ways] : [])
+  .map((bridge) => ({ title: bridge ? `In ${bridge}` : "Nowhere", checked: bridge === away, run: () => choose(bridge) }));
+
+/** What to say of a message that notifies, by its reason in `notify`. It has nothing of the message: only who and where. */
+const REASONS = { answer: "answered in", failed: "could not finish in", mention: "named you in", new: "wrote in" };
+export const sayOf = ({ author, notify, place }) => `${author} ${REASONS[notify]} ${place}`;
+
+const TOGETHER_MS = 150; // what a screen missed during a cut comes in many events
+const MAX_TEXT = 200; // characters of a message in a notification
+
+/**
+ * @param {object} options
+ * @param {(route: string, input: object) => Promise<any>} options.call asks the gateway
+ * @param {(channel: number) => string} options.placeName
+ * @param {(notification: { channel: number, title: string, text: string }) => void} options.notify shows one. Its texts have what somebody wrote: a UI takes out what its screen would obey
+ */
+export function createAlerts({ call, placeName, notify }) {
+  let arrived = []; // the messages that notify and came together, after a cut for example, which are told in one
+  let screen; // the number that the gateway gave to the stream
+  let told = ""; // the last thing that it was told
+  let looking; // the channel in front of the person
+  let turn = Promise.resolve(); // in order, so the last one is what stays
+
+  function tell() {
+    const messages = arrived.filter(({ channel }) => channel !== looking); // after a cut the gateway does not know yet what is in front
+    if (!messages.length) return void (arrived = []);
+    const { channel, author, content, notify: reason } = messages.at(-1);
+    const places = [...new Set(messages.map((message) => placeName(message.channel)))];
+    arrived = [];
+    if (messages.length > 1) return notify({ channel, title: `${messages.length} new messages`, text: places.join(", ").slice(0, MAX_TEXT) });
+    const text = content.text.replace(/\s+/g, " ").trim();
+    notify({ channel, title: sayOf({ author, notify: reason, place: places[0] }), text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text });
+  }
+
+  return {
+    /** A message came. The gateway already says if it notifies. */
+    add(message) {
+      if (!message.notify) return;
+      if (!arrived.length) setTimeout(tell, TOGETHER_MS);
+      arrived.push(message);
+    },
+    /** There is a stream, and the gateway knows nothing of it yet. */
+    open(number) { [screen, told] = [number, ""]; },
+    /** What is in front of the person now, with the last message there. It only says what changed, so a screen can call it each time that it draws. */
+    look(channel, message) {
+      const now = JSON.stringify({ screen, channel, message });
+      looking = channel;
+      if (told === now) return;
+      told = now;
+      turn = turn.then(() => call("PUT /screens/:screen", JSON.parse(now))).catch(() => { if (told === now) told = ""; }); // it is said again with the next change
+    },
+    looking: () => looking,
+  };
+}
