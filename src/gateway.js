@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
+import { WORKING } from "./db.js";
 import { BOT, Fatal, Guri, callsOf, cut, decide, label } from "./guri.js";
 import { Plugins } from "./plugins.js";
 import { connect, connectUi } from "./ui.js";
@@ -149,14 +150,16 @@ function viewOf(guri, channel, person) {
   const message = ({ content: { text, system, child }, channel: _, path: _path, ...row }) => ({ ...row, content: { text, system, child: child && cardOf(guri, child, person) }, color: colors[row.author] });
   const rows = guri.find("c.id = ? AND json_extract(m.content, '$.text') IS NOT NULL", channel).slice(-SCREEN_MESSAGES);
   const waiting = new Set([...guri.states].flatMap(([bot, state]) => state.waiting.filter(({ asks, id }) => asks && id > (guri.reading.get(bot) ?? 0))).map(({ id }) => id));
-  const [work] = [...guri.states].map(([bot, state]) => ({ bot, ...decide(state) })).filter((found) => found.channel === channel);
+  const works = [...guri.states].map(([bot, state]) => ({ bot, ...decide(state) }));
+  const work = works.find((found) => found.channel === channel && found.type);
+  const busy = new Set(works.filter(({ type }) => type && type !== "command").map((found) => found.channel));
 
   return {
     channel,
     name: channel === null ? "" : placeName(guri, guri.channelPath(channel), person),
     messages: rows.filter(({ content: { child } }) => !child || canSee(guri, child, person)).map((row) => ({ ...message(row), waiting: waiting.has(row.id) })),
     work: work && { bot: work.bot, type: work.type, color: colors[work.bot], open: work.open && { call: { name: work.open.call.name } } },
-    places: placesOf(guri, person).map(({ last, ...row }) => ({ ...row, name: placeName(guri, row.path, person), last: last && message({ ...last, content: { ...last.content, child: undefined } }) })),
+    places: placesOf(guri, person).map(({ last, ...row }) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), last: last && message({ ...last, content: { ...last.content, child: undefined } }) })),
     statuses: guri.statuses(),
     master: guri.master(),
     accounts: guri.accountsFor(person),

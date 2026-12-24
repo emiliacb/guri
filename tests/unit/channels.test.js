@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createGuri, lastRead, model, say, settle } from "../setup.js";
 
-const names = (guri) => guri.statuses().map(({ name }) => name).join();
+const names = (guri) => guri.statuses().map(({ name }) => name).filter((name) => name !== "working").join();
 const row = (guri, path) => guri.channelRows().find((one) => one.path === path);
 
 function createChannels() {
@@ -41,7 +41,7 @@ test("the statuses have an order, a key and a pin", async () => {
   await say(guri, "/status doing pin");
   expect(names(guri)).toBe("doing,done,todo");
   await say(guri, "/status todo key d");
-  expect(guri.statuses().map(({ key }) => key)).toEqual([null, null, "d"]);
+  expect(guri.statuses().map(({ key }) => key)).toEqual([null, null, null, "d"]);
   expect(() => guri.editStatus("todo", { key: "m" })).toThrow("master key");
 });
 

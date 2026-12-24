@@ -38,7 +38,7 @@ export function createActions(guri) {
     const row = guri.channelsOf(person).find(({ id }) => id === channel);
     return FIELDS.map((field) => `${field}: ${row[field] ?? "-"}`).join("\n");
   };
-  const listStatuses = () => guri.statuses().map(({ name, key, pinned, collapsed }) => [name, key && `key ${key}`, pinned && "pinned", collapsed && "collapsed"].filter(Boolean).join(", ")).join("\n") || "There are no statuses. Create one with /status name";
+  const listStatuses = () => guri.statuses().map(({ name, key, pinned, collapsed }) => [name, key && `key ${key}`, pinned && "pinned", collapsed && "collapsed"].filter(Boolean).join(", ")).join("\n");
 
   /** A target as the person names it, so @guri/trip is the same for both. It has to be one that the bot can use from here. */
   const reach = (target, { channel, rows }, bot) => {
