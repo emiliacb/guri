@@ -418,4 +418,22 @@ test("a narrow page hides the sidebars", async () => {
   await until(async () => await widths() === "false,true", "the right one");
 });
 
+test("on a phone the statuses of the menu are inside the window", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 700, deviceScaleFactor: 1, mobile: false });
+  await press("Escape");
+  await press("ArrowLeft");
+  await until(() => value('document.querySelector("#left").offsetWidth > 0'), "the left one");
+  const box = await boxOf("#sales");
+  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, "right");
+  await until(() => value('Boolean(document.querySelector(".menu .item"))'), "the menu");
+  await Bun.sleep(200);
+  for (let i = 0; i < 2; i++) await press("ArrowDown");
+  await press("ArrowRight");
+  await until(() => value('document.querySelector("ui-menu-sub-content .item")?.checkVisibility()'), "the statuses");
+  await Bun.sleep(200);
+  expect(await value('[...document.querySelectorAll(".menu")].filter((one) => one.checkVisibility()).every((one) => { const { left, right, top, bottom } = one.getBoundingClientRect(); return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight; })')).toBe(true);
+  for (let i = 0; i < 2; i++) await press("Escape");
+  await until(() => value('!document.querySelector("ui-menu")'), "no menu");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

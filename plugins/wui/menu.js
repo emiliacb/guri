@@ -36,7 +36,9 @@ function statusMenu(status, statuses, run) {
   }), "valuechange", (value) => run(value === NO_STATUS ? "" : value));
 
   group.setAttribute("default-value", status ?? NO_STATUS);
-  return part("sub", "", [part("sub-trigger", "item", [element("span", "", "Status"), icon("chevron-right", { size: 12 })]), part("sub-content", "menu", [group])]);
+  const content = part("sub-content", "menu", [group]);
+  if (innerWidth < 860) content.setAttribute("side", "bottom"); // at the side it would go out of a narrow window
+  return part("sub", "", [part("sub-trigger", "item", [element("span", "", "Status"), icon("chevron-right", { size: 12 })]), content]);
 }
 
 /** @param {any} on what each item does, by name */
