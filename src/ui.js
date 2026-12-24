@@ -3,10 +3,11 @@
  * tui/message/list, and a plugin.json or the table `ui` say which function of which plugin it is. Then the connection with the gateway,
  * which is all that a UI made from scratch needs, and what the terminal and the browser do the same way.
  *
- * The sidebars are in sidebar.js. The browser loads both files, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, and what reads Markdown in markdown.js. The browser loads the three files, so they cannot use anything of Bun.
  */
-
 import { createSidebars, readView } from "./sidebar.js";
+
+export { parseMarkdown } from "./markdown.js";
 
 /** @typedef {{ path: string, plugin: string, function: string }} Row what does a path, as path/list gives it */
 

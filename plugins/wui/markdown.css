@@ -1,0 +1,26 @@
+/* What is written in the messages. */
+.text .apart { margin-top: 0.75em; }
+.text :is(h1, h2, h3, h4, h5, h6) { font-size: 1em; font-weight: 650; line-height: 1.4; }
+.text h1 { font-size: 1.27em; letter-spacing: -0.01em; }
+.text h2 { font-size: 1.13em; }
+.text strong { font-weight: 650; }
+.text a { color: inherit; text-decoration-color: var(--quiet); text-underline-offset: 3px; }
+.text code { padding: 0.1em 0.35em; border-radius: 5px; background: color-mix(in srgb, var(--text) 8%, transparent); font: 0.87em ui-monospace, monospace; box-decoration-break: clone; }
+
+.wide { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.code { margin: 6px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+.code small { display: block; padding: 7px 12px 0; color: var(--quiet); font-size: 12px; line-height: 1.3; }
+.code pre { padding: 9px 12px; font: 0.87em/1.55 ui-monospace, monospace; white-space: pre; overflow-wrap: normal; }
+.code pre code { padding: 0; background: none; font: inherit; }
+
+.text :is(ul, ol) { padding: 0; list-style: none; }
+.text li { --indent: 1.25em; padding-left: var(--indent); }
+.text ol > li { --indent: 1.6em; }
+.mark { display: inline-block; min-width: var(--indent); margin-left: calc(-1 * var(--indent)); color: var(--quiet); font-variant-numeric: tabular-nums; }
+.text blockquote { margin: 2px 0; padding-left: 12px; border-left: 2px solid var(--line); }
+.text hr { margin: 14px 0; border: 0; border-top: 1px solid var(--line); }
+
+.text table { border-collapse: collapse; }
+.text :is(th, td) { min-width: 5em; max-width: 30em; padding: 5px 20px 5px 0; border-bottom: 1px solid var(--line); overflow-wrap: normal; vertical-align: top; }
+.text th { font-weight: 650; }
+.text tr:last-child td { border-bottom: 0; }

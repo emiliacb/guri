@@ -6,6 +6,8 @@ import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { EMPTY, activityOf, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "guri/ui";
+import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
+import { selectedParts, selectedText } from "./selection.js";
 
 const WHEEL_ROWS = 3;
 const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[2J"; // own screen, no automatic wrap, mouse wheel and drags, marked pastes
@@ -22,13 +24,10 @@ const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is alw
 // ─── Text ───────────────────────────────────────────────────────────────────────────────────────────
 
 const PLACE = "TEXT"; // where the text goes in a prompt
-const HANG = "\x1b[0;0m"; // invisible: after the indent of a row, which is not copied
-const SOFT = "\x1b[0;0;0m"; // the same, in a row that continues the one above
 const NEWLINE = "\uE000"; // a line break inside the editor, which would take a real one as Enter
 
-const paint = (code, text) => `\x1b[${code}m${text}\x1b[0m`;
-const clean = (text) => Bun.stripANSI(text).replace(/\t/g, "  ").replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, "");
-const wrap = (text, width) => Bun.wrapAnsi(text, width, { hard: true, trim: false }).split("\n");
+const safe = (text) => Bun.stripANSI(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
+const clean = (text) => safe(text).replace(/\t/g, "  ");
 const fill = (style, text, plain) => style.includes(PLACE) ? style.replace(PLACE, () => text) : plain;
 
 /** Draws a prompt with the functions in ~/.zshrc. Detached, so zsh cannot take over the terminal. */
@@ -63,12 +62,14 @@ function cardText({ name, ...child }, picked) {
 export function messageRows({ person, author, content, waiting, color }, width, again = false, picked = false) {
   const called = color ? tint(color, `@${author}`) : `@${author}`;
   const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(90, "system") : paint(color ? 1 : "1;32", called)} `;
-  const plain = clean(content.text ?? "") || "(no reply)";
-  const text = content.loading ? content.loading : content.child ? cardText(content.child, picked) : waiting ? plain.split("\n").map((row) => paint(90, row)).join("\n") : plain;
+  const text = clean(content.text ?? "");
+  const drawn = content.loading || (content.child && cardText(content.child, picked));
   const indent = Bun.stringWidth(who);
+  const above = indent > width / 2; // too narrow to indent
+  const room = above ? width : width - indent;
+  const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting);
 
-  if (indent > width / 2) return ["", ...wrap(again ? text : who + text, width)]; // too narrow to indent
-  const rows = text.split("\n").flatMap((line) => wrap(line, width - indent).map((row, i) => (i ? SOFT : HANG) + row));
+  if (above) return ["", ...(again ? [] : [who]), ...rows];
   return ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
 }
 
@@ -223,36 +224,6 @@ export function inputRows(channel, line, cursor, width) {
 
 // ─── The mouse and the clipboard ────────────────────────────────────────────────────────────────────
 
-/** The part of a row between two columns, without colors. A wide character counts if it starts inside. */
-function columns(row, from, to) {
-  let column = 0;
-  let text = "";
-  let start;
-  for (const { segment } of new Intl.Segmenter().segment(Bun.stripANSI(row))) {
-    if (column >= from && column < to) {
-      start ??= column;
-      text += segment;
-    }
-    column += Bun.stringWidth(segment);
-  }
-  return { text, start: start ?? from };
-}
-
-/** What the mouse selected in each row, from one point to the other, both included. */
-function selectedParts(rows, { from, to }) {
-  const [a, b] = from.row < to.row || (from.row === to.row && from.column <= to.column) ? [from, to] : [to, from];
-  return rows.slice(a.row, b.row + 1).map((row, i) => {
-    const mark = [SOFT, HANG].find((one) => row.includes(one));
-    const before = mark ? Bun.stripANSI(row.slice(0, row.indexOf(mark))) : "";
-    const indent = before.trim() ? 0 : before.length; // a name can be copied
-    const start = Math.max(indent, i ? 0 : a.column);
-    return { row: a.row + i, soft: mark === SOFT, ...columns(row, start, a.row + i === b.row ? b.column + 1 : Infinity) };
-  });
-}
-
-/** The selected text, with the lines that the width had cut in one piece again. */
-const selectedText = (parts) => parts.map(({ text, soft }, i) => (i && !soft ? "\n" : "") + text).join("").replace(/[ \t]+$/gm, "");
-
 /** @returns {Promise<void>} */
 export const copy = (text) => new Promise((done, fail) => {
   const child = execFile("pbcopy", { env: { ...process.env, LC_ALL: "en_US.UTF-8" } }, (error) => error ? fail(error) : done());
@@ -335,7 +306,7 @@ function openScreen(app, ui, attach) {
   let pasting = false;
   let pasted; // the text of the paste that is arriving
   let drawn = [];
-  let shown = { rows: [], sides: [], left: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, and the sidebars go over them
+  let shown = { rows: [], messages: [], sides: [], left: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, and the sidebars go over them
   let selection; // while the mouse drags, and then the screen stays still
   let cards = []; // the subchannels on the screen, as messages
   let thread;
@@ -380,7 +351,7 @@ function openScreen(app, ui, attach) {
     else if (selection && (button === 32 || released)) {
       if (at.row !== selection.to.row || at.column !== selection.to.column) Object.assign(selection, { to: at, moved: true });
       if (released) {
-        if (selection.moved) navigation.copy(selectedText(selectedParts(shown.rows, selection)), ui["message/copy"]);
+        if (selection.moved) navigation.copy(selectedText(shown.rows, selection, shown.messages), ui["message/copy"]);
         selection = undefined;
       }
     }
@@ -409,6 +380,7 @@ function openScreen(app, ui, attach) {
       const rows = [];
       const asked = []; // where the messages of people are
       const opened = []; // where the ones of the subchannels are
+      const written = []; // where the ones with a text are
       let split = 0; // where the reply on its way goes
       for (const { type, message, again } of threadOf(app.messages(state.channel), Boolean(work))) {
         if (type === "reply") split = rows.length;
@@ -417,10 +389,12 @@ function openScreen(app, ui, attach) {
           const { id, person, content: { child } } = message;
           if (child) opened.push({ id, channel: child.id, start: rows.length + 1 });
           else if (person) asked.push({ start: rows.length + 1, rows: ui["message/list"](message, width).slice(1) }); // always with the name
+          const start = rows.length + 1;
           rows.push(...ui["message/list"](message, width, again, id === navigation.picked()));
+          if (message.content.text && !child) written.push({ start, end: rows.length, text: safe(message.content.text) });
         }
       }
-      thread = { rows, asked, opened, split, busy: Boolean(work), width, total: thread?.width === width ? thread.total : undefined };
+      thread = { rows, asked, opened, written, split, busy: Boolean(work), width, total: thread?.width === width ? thread.total : undefined };
       stale = false;
     }
     const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: ui["work/show"]?.(work, Date.now() - since) ?? "…" } };
@@ -446,6 +420,10 @@ function openScreen(app, ui, attach) {
       navigation.copied() && paint(32, "copied"),
       state.notice ? ui["notice/show"]?.(state.notice) : !state.scroll && paint(90, fit(clean(navigation.about()), width).trimEnd()),
     ].filter(Boolean).join("  ");
+    const messages = thread.written.map(({ start, end: last, text }) => {
+      const by = room - visible.length - top + (start > thread.split ? extra.length : 0);
+      return { start: start + by, end: last + by, text };
+    }).filter((one) => one.start >= room - visible.length + pinned.length && one.end <= room);
     const rows = [...Array(room - visible.length).fill(""), ...visible, status, ...options, ...box.rows.slice(first, first + size)];
 
     const breadth = Math.min(SIDEBAR, columns);
@@ -454,7 +432,7 @@ function openScreen(app, ui, attach) {
     const sides = lists.filter(({ where, list }) => columns >= WIDE[where] || list.focused)
       .map(({ where, list }) => ({ column: where === "left" ? 1 : columns - breadth + 1, rows: sidebarRows(list, where, rows.length, breadth) }));
     const cursor = focused ? "" : `\x1b[${room + options.length + 2 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
-    shown = { rows, sides, left, cursor };
+    shown = { rows, messages, sides, left, cursor };
     show();
   }
 
