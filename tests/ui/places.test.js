@@ -229,3 +229,57 @@ test("in the terminal a key opens the same field", async () => {
   await until(() => /#terminal\/one more.*a draft/.test(terminal.shown().split("\n").at(-1)), () => terminal.shown());
   await terminal.press("\x05\x15");
 });
+
+test("the options of a row are the same in the two screens", async () => {
+  guri.editStatus("doing", { key: "d" });
+  await browser.write("#sales");
+  await browser.opens("#sales");
+  await browser.press("ArrowLeft");
+  await until(async () => (await browser.rows("left")).includes(">"), "the sidebar has the keys");
+  while (!(await browser.rows("left")).includes(">#terminal")) await browser.press("ArrowDown");
+  await until(async () => (await said()).includes("Ctrl+O options"), said);
+  await browser.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "o", code: "KeyO", windowsVirtualKeyCode: 79, modifiers: 2 });
+  const titles = () => browser.value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.querySelector("span").textContent).join()');
+  await until(titles, "the menu");
+  await shot("options");
+  const inBrowser = await titles();
+  await browser.press("Escape");
+
+  await terminal.press("#sales\r", LEFT);
+  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("#terminal"); });
+  await terminal.press("\x0f");
+  await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
+  const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
+  expect(inTerminal.join()).toBe(inBrowser);
+  expect(inBrowser).toBe("Open,See what is inside,Status,New channel inside…,Rename…");
+});
+
+test("in the terminal each option does what it says", async () => {
+  const status = () => guri.statuses().find(({ name }) => name === "doing");
+  await terminal.press(DOWN, DOWN, "\r");
+  await terminal.sees("✓ No status");
+  await terminal.press(ESCAPE);
+  await terminal.sees("New channel inside…");
+  await terminal.press("\r");
+  await until(async () => { await terminal.press(DOWN); return /(^|,)doing\b/.test(terminal.chosen()); }, terminal.shown);
+  await terminal.press("\r");
+  await until(() => terminal.listed().some((row) => row.includes("▾ doing")), () => terminal.shown());
+  expect(terminal.chosen()).toContain("#terminal");
+
+  await terminal.press("\x0f", DOWN, DOWN, DOWN, "\r");
+  await terminal.sees("Enter goes · ↑ ↓ choose · Escape cancels");
+  await terminal.press("made here", "\r");
+  await until(() => guri.exists("terminal/made here"));
+
+  await terminal.press("#sales\r", LEFT);
+  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("▾ doing"); });
+  await terminal.press("\x0f", DOWN, "\r");
+  await until(() => status().pinned);
+  await terminal.press("\x0f");
+  await terminal.sees("✓ Keep it above the others");
+  await terminal.press(DOWN, DOWN, DOWN, "\r", "z");
+  await until(() => status().key === "z");
+  await terminal.press("\x0f", "\r");
+  await until(() => terminal.listed().some((row) => row.includes("▸ doing")), () => terminal.shown());
+  await terminal.press("\x0f", "\r", ESCAPE);
+});

@@ -3,7 +3,7 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, the names of the channels in places.js and what finds them in seek.js, what is asked for in secrets.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { connect } from "./client.js";
 import { readPlace, startOfPlace, writePlace } from "./places.js";
@@ -342,7 +342,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
   let taking = false; // a message that waited, to edit it
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
-  const sides = createSidebars({ app, go, edit, tell });
+  const sides = createSidebars({ app, go, edit, tell, redraw, seek: (start) => api.seek(start) });
   const seeker = createSeeker({ app, go, redraw });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
 
@@ -532,6 +532,8 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       return { items, chosen: choosing ? chosen : -1 };
     },
     sidebar: sides.sidebar,
+    /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
+    options: sides.options,
     /** With the mouse, as createSidebars() says. */
     click(...what) {
       sides.click(...what);
@@ -545,12 +547,11 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       sides.choose(...what);
       redraw();
     },
-    /** A click on one of the things in the drawer, which only a question and the field of the place attend. */
+    /** A click on one of the things in the drawer, which only a question, the options of a row and the field of the place attend. */
     pick(index) {
       if (seeker.asked() && index >= 0) return void seeker.finish(index);
       if (!sides.question() || index < 0) return;
-      sides.press(index === sides.question().chosen ? "enter" : "down");
-      if (sides.question()) sides.press("enter");
+      sides.pick(index);
       redraw();
     },
     edit,

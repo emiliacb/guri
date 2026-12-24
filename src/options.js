@@ -1,0 +1,27 @@
+/** What can be done with a row of a sidebar. Each screen shows the same options its own way. The browser loads this file too. */
+
+/** A private conversation has the name of its agent, and what a view shows is not a channel. */
+export const canRename = ({ view, header, name }) => !view && !header && (name.startsWith("#") || name.includes("/"));
+
+/**
+ * @typedef {{ title: string, key?: string, checked?: boolean, inside?: Option[], run?: () => void }} Option with `inside`, one of those is the one that it has now
+ * @param {any} row what sidebar() says of it
+ * @param {any[]} statuses
+ * @param {any} on what each option does, by name
+ * @returns {Option[][]} in groups
+ */
+export function optionsOf(row, statuses, on) {
+  const inside = row.more ? [{ title: "See what is inside", run: on.inside }] : [];
+  const fold = { title: row.folded ? "Unfold" : "Fold", run: on.open };
+  if (row.view) return (row.header ? [[fold]] : [row.actions.map(({ title, key }, i) => ({ title, key: i ? key : "", run: () => on.action(i) })), inside]).filter((group) => group.length);
+  if (row.header) {
+    return [[fold], [
+      { title: "Keep it above the others", checked: Boolean(row.pinned), run: () => on.edit({ pinned: !row.pinned }) },
+      { title: "Folded when guri opens", checked: Boolean(row.collapsed), run: () => on.edit({ collapsed: !row.collapsed }) },
+    ], [{ title: row.key ? `Change its key, ${row.key}` : "Give it a key", run: on.key }]];
+  }
+  const choices = [{ name: "", title: "No status" }, ...statuses.filter(({ busy }) => !busy).map(({ name, key }) => ({ name, title: name, key }))]
+    .map(({ name, title, key }) => ({ title, key, checked: name === (row.status ?? ""), run: () => on.status(name) }));
+  return [[{ title: "Open", run: on.open }, ...inside], [{ title: "Status", inside: choices }],
+    [{ title: "New channel inside…", run: on.create }, ...(canRename(row) ? [{ title: "Rename…", run: on.rename }] : [])]];
+}
