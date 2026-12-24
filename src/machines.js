@@ -1,0 +1,31 @@
+/** What the machines of the agents do, in the words that every screen shows. It says "computer", for who never heard of machines. */
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const ORDER = ["failed", "starting", "waking", "on"];
+
+const inTime = (ms) => ms < MINUTE ? `${Math.ceil(ms / 1_000)}s` : ms < 2 * HOUR ? `${Math.ceil(ms / MINUTE)} min` : `${Math.ceil(ms / HOUR)} h`;
+
+/** The sentence of a machine, which `Machine` in rows.js describes. The one that starts has its seconds. */
+export function machineText({ bot, state, at = Date.now(), text, again }) {
+  const now = Date.now();
+  const why = text ? `: ${text}` : "";
+  if (state === "asleep") return `The computer of ${bot} is asleep. It wakes up when you write to @${bot}`;
+  if (state === "on") return `The computer of ${bot} is new${why}`;
+  if (state === "failed") return `The computer of ${bot} did not start${why}${again ? `. Write to @${bot} again ${again > now ? `in ${inTime(again - now)}` : "now"}` : ""}`;
+  const doing = state === "waking" ? `Waking up the computer of ${bot}` : `Starting the computer of ${bot} for this channel`;
+  return doing + why + (again > now ? `. It tries again in ${inTime(again - now)}` : ` · ${Math.max(0, Math.floor((now - at) / 1_000))}s`);
+}
+
+/**
+ * What to say of the machines of a channel while no agent works there. The ones that are asleep go together at the end.
+ * @returns {{ text: string, state: string, moves: boolean }[]} `moves` if the text changes with the time
+ */
+export function machineLines(machines) {
+  const lines = ORDER.flatMap((state) => machines.filter((one) => one.state === state && (state !== "on" || one.text)))
+    .map((one) => ({ text: machineText(one), state: one.state, moves: one.state === "starting" || one.state === "waking" || one.again > Date.now() }));
+  const asleep = machines.filter(({ state }) => state === "asleep");
+  const names = asleep.map(({ bot }) => bot);
+  const text = names.length > 1 ? `The computers of ${names.slice(0, -1).join(", ")} and ${names.at(-1)} are asleep. Each one wakes up when you write to it` : asleep.map(machineText).join();
+  return text ? [...lines, { text, state: "asleep", moves: false }] : lines;
+}
