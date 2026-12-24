@@ -152,6 +152,10 @@ export function createPaths(guri) {
       by: "person", params: ["after?"], help: "what changes for you, as a stream of server-sent events. After a cut, after or Last-Event-ID is the id of the last message that you got",
       run: (input, who) => guri.events(who, input),
     },
+    "PUT /screens/:screen": {
+      by: "person", params: ["screen", "channel?", "message?"], help: "say what a screen of yours has in front of you: the channel, only while the screen has the focus, and the last message there, so what comes before is not new anymore on any screen. screen is the number that hello gives in GET /events",
+      run: ({ screen, channel, message }, { person }) => guri.look(person, Number(screen), channel ? guri.enter(channel, person) : undefined, message),
+    },
 
     "view/refresh": { params: ["path"], help: "say that what a view returns changed, so the screens that show it ask for it again", run: ({ path }) => guri.onRefresh(path) },
     "path/call": {

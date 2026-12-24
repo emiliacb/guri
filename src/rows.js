@@ -58,9 +58,10 @@ export function seenBy(guri, person) {
   for (const { name, model } of guri.agents()) if (model) guri.channelId(guri.pathOf(`@${name}`, person)); // a private conversation with each bot, even if it is empty
   const work = workRows(guri);
   const counts = countsOf(guri);
+  const unseen = guri.attention.unseen(person);
   const busy = new Set(work.filter((row) => row.busy).map(({ id }) => id));
   const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path))
-    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, ...counts.get(row.id), order }));
+    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, ...counts.get(row.id), unseen: unseen.get(row.id) ?? 0, order }));
   const mine = new Set(channel.map(({ id }) => id));
   const accounts = guri.accountsFor(person);
 

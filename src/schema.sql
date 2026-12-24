@@ -123,6 +123,21 @@ CREATE TABLE IF NOT EXISTS messages (
   read INTEGER REFERENCES messages(id)
 );
 
+-- What each person has seen: the last message of each channel that was on a screen of theirs while it had the focus. What comes after
+-- it, and is not theirs, is what the sidebars count as new.
+CREATE TABLE IF NOT EXISTS seen (
+  agent INTEGER NOT NULL REFERENCES agents(id),
+  -- The channel, or 0 for all the ones where the person has no row: what was already there when they arrived is not new for them.
+  channel INTEGER NOT NULL,
+  -- The id of a message, of that channel or of any other one. It only grows.
+  message INTEGER NOT NULL,
+  PRIMARY KEY (agent, channel)
+) WITHOUT ROWID;
+
+-- Only for a person who has none yet, so what is new for them is still new after guri opens again.
+INSERT OR IGNORE INTO seen (agent, channel, message)
+SELECT id, 0, (SELECT coalesce(max(id), 0) FROM messages) FROM agents WHERE model IS NULL;
+
 -- Where each person is logged in. A screen or a script logs in once, with the name and the password, and gets a token: 32 random
 -- bytes, which go in every request after that and are never saved here or anywhere else in the gateway. A row is deleted when its
 -- person logs out, when they change their password, when the owner takes their access away, and after 30 days without being used.
