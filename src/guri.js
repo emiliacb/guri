@@ -160,6 +160,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * Who asks for a path. It comes from the session or from the turn, never from the input.
  * @typedef {object} Who
  * @property {string} [person] who asks in a request or with a /command, or who started the turn of the bot that uses a tool
+ * @property {string} [starter] the person who asked for the first of the things that led to the turn, also when `person` is a bot that gave a part of it to another one
  * @property {string} [bot] the one that attends the command or uses the tool
  * @property {boolean} [tool] it is the bot who asks
  * @property {number | null} [channel] where the turn is
@@ -758,6 +759,12 @@ export class Guri extends Db {
     this.say(bot, work, { text: `${person} stopped ${bot}.`, system: true, failed: true, by: person });
   }
 
+  /** Who a turn is for, as a Who has it. */
+  askers(rows) {
+    const asked = askedIn(rows);
+    return { person: asked?.author, starter: asked && this.attention.starterOf(asked) };
+  }
+
   /** With an `id` it updates that message. */
   say = (bot, { channel, read }, content, id) => this.dispatch({ id, channel, author: bot, content, read });
   /** Moves the screens where the person who asked for something is looking at the channel of the turn. */
@@ -779,7 +786,7 @@ export class Guri extends Db {
   async step(bot, work, signal) {
     const limit = this.setting("max_steps", this.channelPath(work.channel));
     if (work.steps >= limit) throw new Fatal(`reached the limit of ${limit} steps without finishing`);
-    const who = { person: askedIn(work.rows).author, bot, channel: work.channel };
+    const who = { ...this.askers(work.rows), bot, channel: work.channel };
     if (!work.steps) Promise.resolve().then(() => this.call("agent/wake", {}, who)).catch((error) => this.onNotice(work.channel, `${bot}: ${error.message}`)); // the model does not wait for it
     const { content, stop, text } = await this.ask(bot, work.channel, work.rows, signal);
     signal.throwIfAborted();
@@ -830,7 +837,7 @@ export class Guri extends Db {
         if (value) args[key] = value;
         else if (key === param) throw new Error(`"${key}" is missing`);
       }
-      const result = await found.run(args, { person: askedIn(work.rows)?.author, bot, tool: by === "bot", channel: work.channel, work, signal });
+      const result = await found.run(args, { ...this.askers(work.rows), bot, tool: by === "bot", channel: work.channel, work, signal });
       const { text = JSON.stringify(result) ?? "Done.", start, join, quit } = typeof result === "string" ? { text: result } : result ?? {};
       // Always a text: a message of a bot without one does not end its turn.
       return { text: String(text), ...Object.fromEntries(Object.entries({ start, join, quit }).filter(([, value]) => value !== undefined)) };
@@ -848,7 +855,7 @@ export class Guri extends Db {
    */
   async ask(bot, channel, rows, signal) {
     const path = this.channelPath(channel);
-    const who = { person: askedIn(rows).author, bot, channel, signal };
+    const who = { ...this.askers(rows), bot, channel, signal };
     const { content, stop } = await this.call("model/ask", {
       model: this.agent(bot).model,
       system: this.prompt(bot, (await this.call("agent/place", {}, who)).text),
