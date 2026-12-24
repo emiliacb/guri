@@ -150,6 +150,21 @@ test("an answer goes only where the question came from", async () => {
   expect(texts().slice(1)).toEqual(["done"]);
 });
 
+test("what the bots say to each other after a question goes where it came from", async () => {
+  const guri = await openOn();
+  guri.saveAgent({ name: "helper", model: "sonnet", password: null });
+  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.saveConfig(guri.config);
+  await arrive(guri, { text: await codeFor(guri, "pigeon", "terminal") });
+  pigeon.sent.length = 0;
+  provider.answers = ["@helper look for it", "@guri found", "done"];
+  await arrive(guri, { text: "@guri plan it" });
+  expect(texts()).toEqual(["@helper look for it", "@guri found", "done"]);
+  provider.answers = ["@helper look again", "@guri found it", "all done"];
+  expect(await say(guri, "@guri from a screen")).toBe("all done");
+  expect(texts()).toHaveLength(3);
+});
+
 test("the same message is saved once", async () => {
   const guri = await linked();
   for (let i = 0; i < 2; i++) await arrive(guri, { id: 5, text: "hello" });
