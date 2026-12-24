@@ -9,7 +9,7 @@
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import { FIELDS } from "./db.js";
-import { attach, bash } from "./gateway.js";
+import { attach, runProgram } from "./gateway.js";
 import { Fatal, askedIn, cut, label } from "./guri.js";
 
 const LOGIN_TRIES = 3; // in one connection
@@ -52,6 +52,8 @@ export function createPaths(guri) {
 
   /** What a bot can use, except the path that does it. */
   const reached = () => [...guri.paths.values()].filter(({ path, by }) => by?.includes("bot") && path !== "path/call");
+
+  const workspace = join(guri.dir, "workspace");
 
   return {
     "path/list": {
@@ -179,7 +181,7 @@ export function createPaths(guri) {
           `agents: ${guri.agents().map(({ name, model }) => `${name} (${model ?? "person"})`).join(", ")}`,
           `code: ${guri.plugins.packed ? process.execPath : import.meta.dir}, data: ${guri.dir}, plugins: ${guri.plugins.names().map(guri.plugins.folderOf, guri.plugins).join(", ")}`,
           `API keys: ${Object.entries(guri.keys).map(([name, key]) => `${name} ${key ? "saved" : "missing"}`).join(", ")}`,
-          `commands: as ${userInfo().username}, in ${join(guri.dir, "workspace")}`,
+          `commands: as ${userInfo().username}, in ${workspace}`,
         ].join("\n");
       },
     },
@@ -266,12 +268,24 @@ export function createPaths(guri) {
     },
     "bash/run": {
       by: "bot", as: "bash", params: ["command"], help: "Runs a bash command on the machine and returns its output. Each call starts from scratch in the same folder: a cd does not last until the next one. It is stopped after the seconds that bash_seconds says in the settings; what has to go on running goes in the background, with its output to a file.",
-      run({ command }, { channel }) {
-        const [path, secrets] = [guri.channelPath(channel), [...guri.paths.values()].flatMap((one) => one.secrets ?? [])];
-        return bash(command, join(guri.dir, "workspace"), guri.setting("bash_seconds", path), guri.setting("bash_chars", path), secrets);
+      async run({ command }, who) {
+        const path = guri.channelPath(who.channel);
+        const maxChars = guri.setting("bash_chars", path);
+        const { output, code, stopped } = await guri.call("program/run", { command: ["/bin/bash", "-c", `exec 2>&1\n${command}`], seconds: guri.setting("bash_seconds", path), maxChars }, who);
+        const ending = stopped ? `[stopped after ${stopped} s]` : code ? `[ended with code ${code}]` : "";
+        const text = output.length === maxChars ? `[long output: this is only the end]\n${output}` : output;
+        return [text.trimEnd(), ending].filter(Boolean).join("\n") || "(no output)";
       },
     },
 
+    "program/run": {
+      params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot: its commands, and an agent that is a program",
+      /** `Program` in gateway.js says what it takes. */
+      run: (program) => runProgram(program, {
+        folder: workspace,
+        secrets: [...guri.paths.values()].flatMap(({ secrets = [] }) => secrets),
+      }),
+    },
     "model/ask": {
       params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds"], help: "the next step of a bot, from the provider or the agent that has its model",
       /** With the key or the account that its path says it needs. */

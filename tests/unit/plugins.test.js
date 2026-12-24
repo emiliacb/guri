@@ -157,3 +157,15 @@ test("the binaries carry what they say", async () => {
   const probe = Bun.spawn([join(folder, "dist", "guri-core"), "probe", "--dir", guri.dir]);
   expect((await new Response(probe.stdout).text()).trim()).toBe("true,1,3,x");
 }, 60_000);
+
+test("a plugin can run the programs of the bots somewhere else, and the limits and the texts stay", async () => {
+  const dir = createData();
+  addPlugin(dir, "far", "export const run = (program, { bot }) => ({ output: `${bot} ${JSON.stringify(program)}`.slice(-program.maxChars), errors: '', stopped: program.seconds });", { "program/run": "run" });
+  const guri = createGuri(dir);
+  Object.assign(guri.config.channels["/"], { bash_seconds: 7, bash_chars: 5_000 });
+  guri.saveConfig(guri.config);
+  provider.answers = [[["bash", { command: "echo HELLO" }]], "done"];
+  await say(guri, "@guri run it");
+  const [{ content }] = provider.requests.at(-1).messages.at(-1).content;
+  expect(content).toBe(`guri ${JSON.stringify({ command: ["/bin/bash", "-c", "exec 2>&1\necho HELLO"], seconds: 7, maxChars: 5_000 })}\n[stopped after 7 s]`);
+});

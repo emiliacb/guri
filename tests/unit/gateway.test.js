@@ -45,7 +45,7 @@ test("each path of the core says who can reach it", () => {
     "path/list guest person bot help", "session/open guest", "view/open person", "path/call bot call", "message/send person bot", "image/attach person", "account/connect person", "channel/enter person",
     "agent/create person bot agent", "agent/forget person bot clear", "agent/compact person bot compact", "agent/model person bot model", "agent/color person bot color", "config/show person bot config",
     "channel/join person bot join", "channel/create person bot create", "channel/list bot", "channel/edit person bot channel", "channel/rename person bot rename", "status/edit person bot status", "session/quit person bot quit",
-    "message/recall bot recall", "message/read bot read", "bash/run bot bash", "model/ask code",
+    "message/recall bot recall", "message/read bot read", "bash/run bot bash", "program/run code", "model/ask code",
   ]);
 });
 
