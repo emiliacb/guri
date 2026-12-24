@@ -99,6 +99,7 @@ const ROUTES = {
   "GET /statuses": [undefined, 401, 200, 200],
   "PUT /statuses/doing": [{ key: "d" }, 401, 200, 200],
   "DELETE /statuses/doing": [undefined, 401, 200, 200],
+  "GET /board": [undefined, 401, 200, 200],
   "GET /github/apps/guri": [undefined, 401, 403, 200],
   "POST /github/apps/nobody": [undefined, 401, 403, 404],
   "DELETE /github/apps/guri": [undefined, 401, 403, 404],

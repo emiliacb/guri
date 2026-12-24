@@ -191,11 +191,11 @@ test("a bot can get the list of all the paths", async () => {
 test("a plugin is there while its folder is", () => {
   const dir = createData();
   const guri = createGuri(dir);
-  const found = () => rowsOf(guri, "board").map(({ path, plugin, function: run }) => `${path}: ${plugin}.${run}`).join();
+  const found = () => rowsOf(guri, "shelf").map(({ path, plugin, function: run }) => `${path}: ${plugin}.${run}`).join();
   expect(found()).toBe("");
-  addPlugin(dir, "board", "", { "board/ui/open": { function: "start", help: "opens it" } });
-  expect(found()).toBe("board/ui/open: board.start");
-  rmSync(join(dir, "plugins", "board"), { recursive: true });
+  addPlugin(dir, "shelf", "", { "shelf/ui/open": { function: "start", help: "opens it" } });
+  expect(found()).toBe("shelf/ui/open: shelf.start");
+  rmSync(join(dir, "plugins", "shelf"), { recursive: true });
   expect(found()).toBe("");
 });
 
