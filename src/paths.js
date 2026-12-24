@@ -104,7 +104,7 @@ export function createPaths(guri) {
       by: "person bot", params: ["channel", "text"], help: "write in a channel. From a person, what starts with / is a command",
       call: "{channel, text}: writes in another channel. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
       run({ channel, text }, who) {
-        if (!who.tool) return guri.send(text, { channel, author: who.person });
+        if (!who.tool) return void guri.send(text, { channel, author: who.person });
         const id = channelOf(channel, who);
         const { author, person } = askedIn(who.work.rows);
         if (!String(text ?? "").trim()) throw new Error("text is missing");
@@ -139,6 +139,9 @@ export function createPaths(guri) {
         return { join: guri.enter(channel, person) };
       },
     },
+
+    "bridge/link": { by: "person", as: "link", params: ["bridge?"], help: "write to the bots from another service: get the code to send from there, or see what you have linked", run: ({ bridge }, who) => guri.bridges.link(bridge, who) },
+    "bridge/unlink": { by: "person", as: "unlink", params: ["bridge"], help: "ignore again what arrives from your account in that service", run: ({ bridge }, who) => guri.bridges.unlink(bridge, who) },
 
     "agent/create": {
       by: "person bot", as: "agent", params: ["name", "model?", "profile?"], help: "create a bot, or a person if there is no model. The profile says who it is and what it does",

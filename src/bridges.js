@@ -1,0 +1,259 @@
+/**
+ * The bridges: plugins that let a person write to the bots from another service. Each one has the paths bridge/<name>/open, which listens
+ * until its signal ends, and bridge/<name>/send, which takes an answer there. This file is what they all share: who is who, and that
+ * each answer gets there once.
+ *
+ * Whoever can write to a bot can run commands as the user of the gateway, so what arrives from somebody who is not linked gets no
+ * answer at all, and is not saved. A person links their own id with a code that only their screen shows: a message, which others or
+ * the bots could read, never has it.
+ *
+ * What arrives is a message of that person like any other, and its `via` says where it came from. An answer goes there if the last thing
+ * that a person had written in the channel, when the bot read it, came from there. So what is left to take is computed from the
+ * messages, also after the gateway opens again.
+ *
+ * bridges.json, in the folder of the data, has the `links` and in `sent` the last answer that each bridge took.
+ */
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { Fatal } from "./db.js";
+import { placeName } from "./gateway.js";
+import { askedIn } from "./turns.js";
+
+const CODE_MS = 10 * 60_000;
+const CODE_TRIES = 5; // wrong ones, from anybody
+const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others
+const CODE = /^guri-[0-9a-z]{5}-[0-9a-z]{5}\b/i;
+const PLACE = /^[@#][a-z0-9_-]+(\/[a-z0-9_-]+)*$/i;
+const MAX_WAIT_MS = 300_000;
+const STEADY_MS = 60_000; // one that lasted this long was working
+
+/** @typedef {{ bridge: string, from: string, name: string, person: string, channel: number }} Link `from` is the id of the person in the service, and `channel` where what they write goes */
+/**
+ * What a plugin gives to `receive`. It has to be sure of `from`: that id is the only thing that says who writes.
+ * @typedef {object} Received
+ * @property {string} from the id of who wrote it in the service, which nobody else can have or fake
+ * @property {string} [id] the one of the message. If it arrives again it is ignored
+ * @property {string} [name] of who wrote it, only to show it
+ * @property {string} [text] only what they wrote: not what they quote or forward, because others can have written that
+ * @property {(() => Promise<string>)[]} [images] each one returns it in base64. They only run for somebody who is linked
+ * @property {any} [to] where the answer goes, as `send` takes it, if it is not `from`. Only that person can be there
+ * @property {string} [refuse] instead of the rest, why it cannot be read. Only somebody who is linked is told
+ */
+
+/** What a person had last written in the channel of a message, when the bot that wrote it read there. Not what they took back. */
+const ASKED = "SELECT q.id FROM messages q JOIN agents p ON p.id = q.author WHERE q.channel = m.channel AND q.id <= m.read AND p.model IS NULL AND q.content ->> '$.text' <> '' ORDER BY q.id DESC LIMIT 1";
+
+const waitOf = (tries) => Math.min(1_000 * 2 ** tries, MAX_WAIT_MS);
+
+export class Bridges {
+  /** @type {Map<string, { bridge: string, person: string, channel: number, until: number, tries: number }>} the ones that nobody has used yet */
+  codes = new Map();
+  /** @type {Map<number, { channel: number, stop: AbortController }>} by message, the ones that show that a bot is on it */
+  typing = new Map();
+  /** @type {AbortSignal | undefined} it is there once the bridges are open */
+  signal;
+
+  /** @param {import("./guri.js").Guri} guri */
+  constructor(guri) {
+    this.guri = guri;
+    this.path = join(guri.dir, "bridges.json");
+  }
+
+  names = () => [...this.guri.paths.keys()].flatMap((path) => path.match(/^bridge\/([^/]+)\/open$/)?.[1] ?? []);
+  /** @returns {{ links: Link[], sent: Record<string, number> }} */
+  read = () => existsSync(this.path) ? JSON.parse(readFileSync(this.path, "utf8")) : { links: [], sent: {} };
+  save(changes) {
+    const next = `${this.path}.new`;
+    writeFileSync(next, JSON.stringify({ ...this.read(), ...changes }, null, 2), { mode: 0o600 });
+    renameSync(next, this.path);
+  }
+  /** What each bridge took, where a new one starts from now: it cannot have anything left from before. */
+  sentFor = (bridge) => ({ [bridge]: this.guri.sql("SELECT coalesce(max(id), 0) AS last FROM messages")[0].last, ...this.read().sent });
+  linkOf = (bridge, from) => this.read().links.find((link) => link.bridge === bridge && link.from === from);
+  pause = (ms) => Promise.race([Bun.sleep(ms), this.guri.stopping.promise]);
+
+  /** Opens them all. Only the gateway does it: two at once would take the messages from each other. */
+  open() {
+    const stop = new AbortController();
+    this.signal = stop.signal;
+    this.guri.stopping.promise.then(() => stop.abort());
+    for (const name of this.names()) {
+      this.save({ sent: this.sentFor(name) });
+      this.listen(name);
+      this.deliver(name);
+    }
+  }
+
+  async listen(name) {
+    for (let tries = 0; !this.signal.aborted;) {
+      const began = Date.now();
+      const error = await this.guri.call(`bridge/${name}/open`, {}, { signal: this.signal, receive: (message) => this.receive(name, message) }).then(() => new Error("it ended"), (error) => error);
+      if (this.signal.aborted) return;
+      if (error instanceof Fatal) return this.guri.onNotice(undefined, `${name} is off until the gateway opens again: ${error.message}`);
+      if (Date.now() - began > STEADY_MS) tries = 0;
+      const wait = waitOf(tries++);
+      this.guri.onNotice(undefined, `${name} failed, trying again in ${wait / 1_000} s: ${error.message}`);
+      await this.pause(wait);
+    }
+  }
+
+  // What arrives
+
+  /**
+   * @param {string} bridge
+   * @param {Received} message
+   * @returns {Promise<void>} once it is saved, so the service can forget it. It throws if it has to be sent again
+   */
+  async receive(bridge, { id, from: sender, name = "", text = "", images = [], to = sender, refuse }) {
+    const { guri } = this;
+    const from = String(sender);
+    const said = text.trim();
+    const tell = (text) => guri.call(`bridge/${bridge}/send`, { to, text }, { signal: this.signal }).catch((error) => guri.onNotice(undefined, `${bridge}: ${error.message}`));
+    const [code] = (!refuse && said.match(CODE)) || [];
+
+    if (code) return this.useCode(code.toLowerCase(), { bridge, from, name }, tell);
+    const link = this.linkOf(bridge, from);
+    if (!link) return;
+    if (refuse) return tell(refuse);
+    if (PLACE.test(said) && !images.length) return this.goTo(said, link, tell);
+
+    const marks = [];
+    try {
+      for (const image of images) marks.push(await guri.call("image/attach", { data: await image() }, { person: link.person }));
+    } catch (error) { return tell(`I could not read the image, so nobody got this message: ${error.message}`); }
+    const whole = [said, ...marks].filter(Boolean).join("\n");
+    const { person, channel } = this.linkOf(bridge, from) ?? {}; // again, because it may have changed while the images arrived
+    if (!whole || !person || this.isSaved(bridge, id)) return;
+    try {
+      this.showTyping(guri.send(whole, { channel, author: person, via: { bridge, from, to, id: id && String(id) } }));
+    } catch (error) {
+      if (!(error instanceof Fatal)) throw error;
+      return tell(`${error.message}${error.account ? ". Do it on a screen of guri, never here" : ""}`);
+    }
+  }
+
+  isSaved = (bridge, id) => Boolean(id) && this.guri.find("m.read IS NULL AND m.content ->> '$.via.id' = ? AND m.content ->> '$.via.bridge' = ?", String(id), bridge).length > 0;
+
+  /** Changes where what they write goes, with @name or #channel alone, as on a screen. */
+  async goTo(target, link, tell) {
+    try {
+      const { join: channel } = await this.guri.call("channel/enter", { channel: target }, { person: link.person });
+      this.save({ links: this.read().links.map((one) => one.bridge === link.bridge && one.from === link.from ? { ...one, channel } : one) });
+      return tell(`You write in ${target} now.`);
+    } catch (error) { return tell(`${error.message}${error.account ? ". Do it on a screen of guri, never here" : ""}`); }
+  }
+
+  /** For as long as a bot has to answer that message. */
+  showTyping({ id, channel, content: { via } }) {
+    const path = `bridge/${via.bridge}/typing`;
+    if (!this.signal || !this.guri.paths.has(path) || ![...this.guri.states.values()].some(({ waiting }) => waiting.some((row) => row.id === id))) return;
+    const stop = new AbortController();
+    this.typing.set(id, { channel, stop });
+    this.guri.call(path, { to: via.to }, { signal: AbortSignal.any([this.signal, stop.signal]) }).catch(() => {}); // it is only a sign
+  }
+
+  // The links
+
+  /** The path bridge/link. */
+  link(bridge, { person, channel, screen, work }) {
+    const { guri } = this;
+    const mine = this.read().links.filter((link) => link.person === person);
+    if (!bridge) return [`It can be ${this.names().join(", ") || "none: no bridge is on"}.`, ...mine.map((link) => `${link.bridge}: ${link.name} (${link.from}) writes in ${this.nameOf(link)}`)].join("\n");
+    if (!this.names().includes(bridge)) throw new Error(`there is no bridge called ${bridge}. It can be ${this.names().join(", ") || "none: no bridge is on"}`);
+    const screens = work && askedIn(work.rows)?.content.via ? [] : guri.screens(person, channel);
+    if (!screen && !screens.length) throw new Error("only a screen of guri that looks at this channel can link a service");
+    guri.enter(channel ?? "", person);
+
+    const letters = [...crypto.getRandomValues(new Uint8Array(10))].map((byte) => LETTERS[byte % LETTERS.length]).join("");
+    const code = `guri-${letters.slice(0, 5)}-${letters.slice(5)}`;
+    this.forgetCodes((one) => one.bridge === bridge && one.person === person);
+    this.codes.set(code, { bridge, person, channel, until: Date.now() + CODE_MS, tries: 0 });
+    const shown = `${code} is your code for ${bridge}. Whoever sends it there writes as you: send it yourself, in ${CODE_MS / 60_000} minutes`;
+    if (screen) return shown;
+    for (const { notice } of screens) notice(shown);
+    return `The code is on your screen, and it is not saved. Send it from ${bridge}: what you write there comes here. If nothing answers, ask for another one.`;
+  }
+
+  /** The path bridge/unlink. */
+  unlink(bridge, { person }) {
+    const { links } = this.read();
+    const others = links.filter((link) => link.bridge !== bridge || link.person !== person);
+    this.forgetCodes((one) => one.bridge === bridge && one.person === person);
+    if (others.length === links.length) return `You have nothing linked in ${bridge}.`;
+    this.save({ links: others });
+    return `Done. What arrives from your ${bridge} is ignored now.`;
+  }
+
+  nameOf = ({ channel, person }) => placeName(this.guri, this.guri.channelPath(channel), person);
+
+  forgetCodes(which) {
+    for (const [code, one] of this.codes) if (which(one)) this.codes.delete(code);
+  }
+
+  useCode(code, { bridge, from, name }, tell) {
+    this.forgetCodes(({ until }) => until < Date.now());
+    const found = this.codes.get(code);
+    if (found?.bridge !== bridge) {
+      if (this.linkOf(bridge, from)) return;
+      for (const one of this.codes.values()) if (one.bridge === bridge) one.tries++;
+      const spent = ({ tries }) => tries >= CODE_TRIES;
+      if ([...this.codes.values()].some(spent)) this.guri.onNotice(undefined, `${bridge}: somebody sent too many wrong codes, so the last one is not valid anymore`);
+      return this.forgetCodes(spent);
+    }
+    this.codes.delete(code);
+    const { person, channel } = found;
+    const link = { bridge, from, name, person, channel };
+    this.save({ links: [...this.read().links.filter((one) => one.bridge !== bridge || one.from !== from), link], sent: this.sentFor(bridge) });
+    this.guri.onNotice(channel, `${name || from} in ${bridge} is ${person} now. If it is not you, write /unlink ${bridge}`);
+    return tell(`Here you are ${person} now, and you write in ${this.nameOf(link)}. Send @name or #channel alone to write somewhere else, and /unlink ${bridge} to end this.`);
+  }
+
+  // The answers
+
+  /** A bot ended a turn. */
+  answered({ id: answer, channel, read }) {
+    for (const [id, one] of this.typing) {
+      if (one.channel !== channel || id > read) continue;
+      one.stop.abort();
+      this.typing.delete(id);
+    }
+    const via = this.askedBy(answer)?.content.via;
+    if (via) this.deliver(via.bridge);
+  }
+
+  askedBy = (answer) => this.guri.find(`m.id = (SELECT (${ASKED}) FROM messages m WHERE m.id = ?)`, answer)[0];
+
+  /** The next answer that a bridge has not taken, and where it goes. */
+  next(bridge) {
+    const [answer] = this.guri.find(`m.id > ? AND m.content ->> '$.text' <> '' AND (SELECT content ->> '$.via.bridge' FROM messages WHERE id = (${ASKED})) = ?`, this.read().sent[bridge], bridge);
+    return answer && { answer, asked: this.askedBy(answer.id) };
+  }
+
+  /** Takes to a bridge what is left, one after another. It is one more job, so the gateway does not close in the middle of one. */
+  deliver(bridge) {
+    const { guri } = this;
+    const path = `bridge/${bridge}/send`;
+    const work = async () => {
+      let tries = 0;
+      while (!guri.stopped && guri.paths.has(path)) {
+        const { answer, asked } = this.next(bridge) ?? {};
+        if (!answer) return;
+        const { from, to } = asked.content.via;
+        try {
+          if (this.linkOf(bridge, from)?.person === asked.author) await guri.call(path, { to, text: answer.content.text, id: String(answer.id) }, { signal: this.signal });
+        } catch (error) {
+          const wait = error instanceof Fatal ? undefined : waitOf(tries++);
+          if (guri.stopped) return;
+          guri.onNotice(answer.channel, `${bridge} could not take an answer${wait ? `, trying again in ${wait / 1_000} s` : ""}: ${error.message}`);
+          if (wait) {
+            await this.pause(wait);
+            continue;
+          }
+        }
+        this.save({ sent: { ...this.read().sent, [bridge]: answer.id } });
+        tries = 0;
+      }
+    };
+    if (this.signal) guri.jobs.set(path, Promise.resolve(guri.jobs.get(path)).then(work).catch((error) => guri.onNotice(undefined, `${bridge}: ${error.message}`)));
+  }
+}
