@@ -1,0 +1,19 @@
+{
+  "about": { "title": "Google", "help": "Log in to guri with an account of Google", "needs": ["client_id"] },
+  "POST /logins/google": {
+    "function": "login",
+    "by": "guest person",
+    "login": "Google",
+    "when": "oauth-google",
+    "key": { "name": "google-client-secret", "title": "Google client secret", "url": "https://console.cloud.google.com/auth/clients", "env": "GOOGLE_CLIENT_SECRET" },
+    "params": ["at?", "port?", "password?", "device?", "ticket?", "answer?"],
+    "help": "log in with Google, or link your account of Google when you are logged in, with your password. First it gives a url for the browser and a ticket, and then it takes the ticket with the answer that the browser brings"
+  },
+  "GET /logins/google/callback": {
+    "function": "callback",
+    "by": "guest",
+    "when": "oauth-google",
+    "params": ["state?", "code?", "error?"],
+    "help": "where Google sends the browser back, which takes the answer to the screen that began"
+  }
+}
