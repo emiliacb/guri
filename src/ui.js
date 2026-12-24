@@ -242,7 +242,7 @@ export function channelText({ status, deadline, goal, description }) {
 export const activityOf = ({ count, last }) => count ? `${count} message${count === 1 ? "" : "s"} · last ${when(last)}` : "no messages yet";
 
 /** What a bot is doing, with a mark that moves. */
-export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.open ? `using ${work.open.call.name}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s`;
+export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.open ? `using ${work.open.call.name}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s · Esc stops it`;
 
 /** Each reply goes after the last message it had read, and not after the ones that arrived while it was made. */
 function inOrder(messages) {
@@ -306,6 +306,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
   let names; // of the channels and private conversations, to complete them
   let picked; // the id of the message of a subchannel, selected with the arrows
   let copied; // the timer of its notice
+  let taking = false; // a message that waited, to edit it
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
   let asking; // for the account that a bot needs, with the message that waits for it in `pending`
 
@@ -417,6 +418,23 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     return true;
   }
 
+  function warn({ message }) {
+    state.notice = message;
+    redraw();
+  }
+
+  /** The last message of the person that still waits goes back to where it was written. False if there is none, or something is written. */
+  function takeLast() {
+    if (taking) return true;
+    const last = !field.text() && app.messages(state.channel).findLast(({ waiting, author }) => waiting && author === state.person);
+    if (!last) return false;
+    taking = true;
+    app.call("message/take", { id: last.id })
+      .then(({ text }) => field.set([text, field.text()].filter(Boolean).join("\n")), warn) // something can have been typed meanwhile
+      .finally(() => { taking = false; redraw(); });
+    return true;
+  }
+
   function attend(key) {
     if (key !== "backspace") erased.times = 0;
     if (asking) {
@@ -425,6 +443,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
       return ["escape", "tab", "up", "down"].includes(key);
     }
     if (key === "escape") {
+      if (!sides.isOpen() && picked === undefined && !matches().items.length && app.work(state.channel)) app.call("turn/stop", { channel: state.channel }).catch(warn);
       release();
       hidden = true;
       return true;
@@ -440,6 +459,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     }
     const found = matches();
     if (found.choosing) return drawerKey(key, found);
+    if (key === "up" && picked === undefined && takeLast()) return true;
     if (cardKey(key)) return true;
     hidden = key === "up" || key === "down"; // a command from the history must not catch the next arrow
     chosen = 0;

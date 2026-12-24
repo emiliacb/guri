@@ -35,7 +35,7 @@ import { Db, FIELDS, Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
 import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
-import { EMPTY, askedIn, decide, isCommand, reduce } from "./turns.js";
+import { EMPTY, askedIn, callsOf, decide, isCommand, reduce } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 
 export const BOT = "guri";
@@ -66,7 +66,7 @@ const SETTINGS = {
 /** @typedef {{ name: string, model: string | null, password: string | null, channels?: string[], profile?: string | null, color?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot, and the paths of the channels it joined */
 
 /**
- * What a message holds:
+ * What a message holds, which is nothing when the person took it back before any bot read it:
  *   - `text`: what somebody said. From a bot it also ends its turn, and it is empty when it chose not to answer.
  *   - `system`: comes with the `text` that answers a command. The bot saves it, but it is not the bot who speaks.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
@@ -151,6 +151,7 @@ const SETTINGS = {
  * @property {number | null} [channel] where they are
  * @property {Work} [work] the turn of the command or the tool
  * @property {any} [screen] the connection of the screen
+ * @property {AbortSignal} [signal] it is aborted when a person stops the turn. What takes long should end then, because nobody waits for it anymore
  */
 
 /**
@@ -201,6 +202,8 @@ export class Guri extends Db {
   jobs = new Map();
   /** @type {Map<string, number>} the last message each bot has read, counting the step it is on */
   reading = new Map();
+  /** @type {Map<string, { work: Work, stop: AbortController }>} what each bot is doing now */
+  turns = new Map();
   /** called when there is something new to show */
   onChange = () => {};
   /** @type {(channel: number, text: string) => void} called when something goes wrong in a channel and there is no message about it */
@@ -614,6 +617,17 @@ export class Guri extends Db {
     this.pump();
   }
 
+  /** Takes back a message that no bot has started with. Its row stays empty, because without it the next message could get the same id. */
+  take(id, person) {
+    const [message] = this.find("m.id = ?", id);
+    const bots = [...this.states].filter(([bot]) => message?.author === person && message.content.text && this.asks(bot, message));
+    if (!bots.length || !bots.every(([bot, { waiting }]) => id > (this.reading.get(bot) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read");
+    this.sql("UPDATE messages SET content = '{}' WHERE id = ?", id);
+    for (const [bot, state] of bots) this.states.set(bot, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
+    this.onChange();
+    return message.content.text;
+  }
+
   // The work of the bots
 
   /** Makes every bot attend what it has pending. */
@@ -633,18 +647,35 @@ export class Guri extends Db {
     let tries = 0;
 
     for (let work = decide(this.states.get(bot)); work && !this.stopped; work = decide(this.states.get(bot))) {
+      const stop = new AbortController();
+      const { signal } = stop;
+      const cut = new Promise((done) => signal.addEventListener("abort", done));
+      this.turns.set(bot, { work, stop });
       try {
         this.reading.set(bot, work.read);
         this.onChange();
-        await this[work.type](bot, work); // command, step or tool
+        await Promise.race([this[work.type](bot, work, signal), cut]); // command, step or tool. Each one saves nothing after the signal
         tries = 0;
       } catch (error) {
         const wait = error instanceof Fatal ? undefined : RETRY_MS[tries++];
         this.onNotice(work.channel, `${bot} failed in ${this.channelPath(work.channel)}${wait ? ", retrying" : ""}: ${error.message}`);
-        if (wait) await Promise.race([Bun.sleep(wait), this.stopping.promise]);
+        if (wait) await Promise.race([Bun.sleep(wait), this.stopping.promise, cut]);
         else this.say(bot, work, { text: `I could not finish: ${error.message}` });
       }
+      if (!signal.aborted) continue;
+      tries = 0;
+      this.cutShort(bot, work, signal.reason);
     }
+    this.turns.delete(bot);
+  }
+
+  /** Ends a turn that a person stopped. Every tool that it asked for needs a result, or no provider takes the conversation again. */
+  cutShort(bot, work, person) {
+    const { turn } = this.states.get(bot);
+    for (const { call, row } of turn.filter((one) => one.content.blocks).flatMap((step) => callsOf(step, turn))) {
+      if (row?.content.result === undefined) this.say(bot, work, { call: call.id, result: `Error: ${person} stopped it${row ? " halfway, and it may have been done" : " before it started"}`, failed: true }, row?.id);
+    }
+    this.say(bot, work, { text: `${person} stopped ${bot}.`, system: true });
   }
 
   /** With an `id` it updates that message. */
@@ -657,19 +688,21 @@ export class Guri extends Db {
     }
   }
 
-  async command(bot, work) {
+  async command(bot, work, signal) {
     const [name, ...words] = askedIn(work.rows).content.text.slice(1).trim().split(/\s+/);
-    const { text, start, ...after } = await this.run("person", name, words.filter((word) => word.toLowerCase() !== `@${bot}`), work, bot);
+    const { text, start, ...after } = await this.run("person", name, words.filter((word) => word.toLowerCase() !== `@${bot}`), work, bot, signal);
+    signal.throwIfAborted();
     this.say(bot, work, { text, start, system: true });
     this.move(work, after);
   }
 
-  async step(bot, work) {
+  async step(bot, work, signal) {
     const limit = this.setting("max_steps", this.channelPath(work.channel));
     if (work.steps >= limit) throw new Fatal(`reached the limit of ${limit} steps without finishing`);
     const who = { person: askedIn(work.rows).author, bot, channel: work.channel };
     if (!work.steps) Promise.resolve().then(() => this.call("agent/wake", {}, who)).catch((error) => this.onNotice(work.channel, `${bot}: ${error.message}`)); // the model does not wait for it
-    const { content, stop, text } = await this.ask(bot, work.channel, work.rows);
+    const { content, stop, text } = await this.ask(bot, work.channel, work.rows, signal);
+    signal.throwIfAborted();
     if (stop === "tool_use") return void this.say(bot, work, { blocks: content });
 
     const endings = { end_turn: text, refusal: `${bot} cannot answer this request.` };
@@ -682,14 +715,15 @@ export class Guri extends Db {
     this.move(work, after);
   }
 
-  async tool(bot, work) {
+  async tool(bot, work, signal) {
     const { call, row } = work.open;
     /** @type {Outcome} */
     let outcome = { text: "Error: it was interrupted halfway and may have been done. Check it before you do it again", failed: true };
     // Saved before running, so a crash in the middle leaves a trace that it had started.
     const { id } = row ?? this.say(bot, work, { call: call.id });
 
-    if (!row) outcome = await this.run("bot", call.name, call.input, work, bot);
+    if (!row) outcome = await this.run("bot", call.name, call.input, work, bot, signal);
+    signal.throwIfAborted();
     const { text, failed, ...after } = outcome;
     const later = Object.keys(after).length > 0;
     this.say(bot, work, { call: call.id, result: later ? `${text}\n[it applies when this answer ends]` : text, failed, after: later ? after : undefined }, id);
@@ -702,7 +736,7 @@ export class Guri extends Db {
    * @param {string[] | Record<string, any>} input by position from a person, by name from a bot
    * @returns {Promise<Outcome>}
    */
-  async run(by, name, input, work, bot) {
+  async run(by, name, input, work, bot, signal) {
     const found = this.usable(by).find((one) => one.as === name);
     const { params = [] } = by === "bot" ? { ...found, ...found?.tool } : found ?? {};
     const args = {};
@@ -716,7 +750,7 @@ export class Guri extends Db {
         if (value) args[key] = value;
         else if (key === param) throw new Error(`"${key}" is missing`);
       }
-      const result = await found.run(args, { person: askedIn(work.rows)?.author, bot, tool: by === "bot", channel: work.channel, work });
+      const result = await found.run(args, { person: askedIn(work.rows)?.author, bot, tool: by === "bot", channel: work.channel, work, signal });
       const { text = JSON.stringify(result) ?? "Done.", start, join, quit } = typeof result === "string" ? { text: result } : result ?? {};
       // Always a text: a message of a bot without one does not end its turn.
       return { text: String(text), ...Object.fromEntries(Object.entries({ start, join, quit }).filter(([, value]) => value !== undefined)) };
@@ -732,9 +766,9 @@ export class Guri extends Db {
    * @param {Seen[]} rows the current turn
    * @returns {Promise<{ content: Block[], stop: string, text: string }>} `text` is the one in `content`
    */
-  async ask(bot, channel, rows) {
+  async ask(bot, channel, rows, signal) {
     const path = this.channelPath(channel);
-    const who = { person: askedIn(rows).author, bot, channel };
+    const who = { person: askedIn(rows).author, bot, channel, signal };
     const { content, stop } = await this.call("model/ask", {
       model: this.agent(bot).model,
       system: this.prompt(bot, (await this.call("agent/place", {}, who)).text),
