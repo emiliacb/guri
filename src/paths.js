@@ -16,7 +16,7 @@ import { FIELDS } from "./db.js";
 import { keep, runProgram } from "./gateway.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { isKept, read, save } from "./kept.js";
-import { seenBy } from "./rows.js";
+import { readMachines, seenBy } from "./rows.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
 import { askedIn } from "./turns.js";
@@ -447,14 +447,17 @@ export function createPaths(guri) {
     "program/run": {
       params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot: its commands, and an agent that is a program",
       /** `Program` in gateway.js says what it takes. */
-      run: (program, { signal }) => runProgram(program, {
-        signal,
-        folder: workspace,
-        secrets: [...guri.paths.values()].flatMap(({ secrets = [], key }) => [...secrets, key?.env ?? ""]),
-      }),
+      run(program, { starter, person, signal }) {
+        // Everything here can be read by any program, so two people never share it.
+        if ((starter ?? person) !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here. For more people, turn on a plugin that gives each one another machine`);
+        const secrets = [...guri.paths.values()].flatMap(({ secrets: own = [], key }) => [...own, key?.env ?? ""]);
+        return runProgram(program, { signal, folder: workspace, secrets });
+      },
     },
     /** Nothing waits for it. */
     "agent/wake": { help: "a bot starts a turn, so a plugin can get ready the place where it runs", run() {} },
+    "agent/machines": { help: "what the machine of each bot does, in each channel and for each person. Machine in rows.js says what each one has", run: () => [] },
+    "agent/machines/refresh": { help: "say that what agent/machines returns changed, so the screens get it", run: () => readMachines(guri) },
     "agent/place": {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",
       /** It must not change during a turn. */
