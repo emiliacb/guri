@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MARKDOWN, WORDS } from "../markdown.js";
 import { PASSWORD, PORT, ROOT, createGateway, provider, until } from "../setup.js";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -260,6 +261,35 @@ test("a narrow page hides the sidebars", async () => {
   await until(async () => await widths() === "false,false", "no sidebars");
   await press("ArrowRight");
   await until(async () => await widths() === "false,true", "the right one");
+});
+
+test("it draws the Markdown of a message, with no HTML in it and without a wider page", async () => {
+  const last = (what) => value(`((text) => ${what})([...document.querySelectorAll("#thread .text")].at(-1))`);
+  const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
+  provider.answers = [MARKDOWN];
+  await press("Escape");
+  await write("#terminal");
+  await write("@guri draw");
+  await until(() => last('text.innerText.includes("not closed")'), "the message");
+  expect((await last("text.innerText")).replace(/\s+/g, " ")).toBe(WORDS);
+  expect(await last('[...text.querySelectorAll("a")].map(({ href, target, rel }) => [href, target, rel].join(" ")).join()')).toBe("https://example.com/a_b _blank noreferrer,https://example.com/x_y _blank noreferrer");
+  expect(await last('text.querySelectorAll("img, b, script").length')).toBe(0);
+
+  for (const width of [1300, 380]) {
+    await cdp("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 2, mobile: false });
+    for (const theme of ["light", "dark"]) {
+      await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+      await Bun.sleep(200);
+      await shot(`markdown-${width}-${theme}`);
+    }
+  }
+  expect(await value('document.querySelector("#scroll").scrollWidth === document.querySelector("#scroll").clientWidth')).toBe(true);
+  expect(await last('text.querySelector("pre").scrollWidth > text.querySelector("pre").clientWidth + 100')).toBe(true);
+  await last('text.querySelector("pre").scrollLeft = 90');
+  await cdp("Input.insertText", { text: "a letter" });
+  await Bun.sleep(100);
+  expect(await last('text.querySelector("pre").scrollLeft')).toBe(90);
+  await value('document.querySelector("#field").value = ""');
 });
 
 test("nothing failed in the page", () => expect(errors).toEqual([]));

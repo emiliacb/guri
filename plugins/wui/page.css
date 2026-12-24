@@ -166,8 +166,8 @@ nav.focused ~ footer #field { caret-color: transparent; }
   border-bottom: 1px solid var(--line);
 }
 #pinned .message { width: var(--column); margin: 0 auto; padding: 10px 0; }
-#pinned .text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-#pinned small { position: absolute; right: max(20px, (100% - 820px) / 2); bottom: 6px; color: var(--quiet); }
+#pinned .text { max-height: 3lh; overflow: hidden; }
+#pinned > small { position: absolute; right: max(20px, (100% - 820px) / 2); bottom: 6px; color: var(--quiet); }
 
 footer { position: relative; width: var(--column); margin: 0 auto; padding-bottom: 18px; }
 
