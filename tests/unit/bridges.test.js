@@ -4,8 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
 import { Fatal } from "../../src/guri.js";
-import { PASSWORD, addPlugin, close, codeFor, createData, createGateway, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
-import { connect } from "../../src/ui.js";
+import { PASSWORD, addPlugin, client, close, codeFor, createData, createGateway, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
 
 const CODE = `
   export const open = (_, who) => { pigeon.opened.push(who); return pigeon.open(who); };
@@ -109,20 +108,15 @@ test("only a screen that looks at the channel can link", async () => {
 
 test("a screen gets the code and others in the channel do not", async () => {
   const guri = createOn(createData(), createGateway);
-  const enter = async (name) => {
-    const notices = [];
-    const screen = await connect(`ws+unix://${join(guri.dir, "guri.sock")}`, (event, { text }) => { if (event === "notice/show") notices.push(text); });
-    await screen.call("session/open", { name, password: PASSWORD });
-    await screen.call("view/open", { channel: "terminal" });
-    return { ...screen, notices };
-  };
+  const enter = async (name) => (await client(guri).login(name)).listen();
   const [emilia, ana] = [await enter("emilia"), await enter("ana")];
-  await emilia.call("message/send", { channel: "terminal", text: "/link pigeon" });
-  await until(() => emilia.notices.some((text) => text.startsWith("guri-")));
-  await ana.call("path/list");
-  expect(ana.notices).toEqual([]);
-  emilia.close();
-  ana.close();
+  await emilia.ask("POST /messages", { channel: "terminal", text: "/link pigeon" });
+  await until(() => emilia.of("notice").some(({ text }) => text.startsWith("guri-")));
+  await ana.ask("GET /paths");
+  expect(ana.of("notice")).toEqual([]);
+  emilia.stop();
+  ana.stop();
+  guri.close();
 });
 
 test("what they write goes where they linked it, and to another place when they say it", async () => {

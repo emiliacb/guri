@@ -118,13 +118,13 @@ export function createSidebars({ app, go, edit }) {
     if (rows[index] === row || rows[index - 1] === row) return;
     if (row.header) {
       const next = rows.slice(index).find(({ header, pinned }) => header && pinned === row.pinned);
-      if (next !== row) edit("status/edit", { name: row.name, before: next?.name ?? null });
+      if (next !== row) edit("PUT /statuses/:name", { name: row.name, before: next?.name ?? null });
       return;
     }
     const [next, last] = [rows[index], rows[index - 1]];
     const into = next && !next.header ? next.status : last?.header ? last.name : last?.status;
     if (last?.header) fold(last, false);
-    edit("channel/edit", { channel: row.id, status: into ?? "", before: next && !next.header ? next.id : null });
+    edit("PATCH /channels/:channel", { channel: row.id, status: into ?? "", before: next && !next.header ? next.id : null });
   }
 
   /** Moves a row one place up or down. A status goes over the whole one next to it. */
@@ -136,7 +136,7 @@ export function createSidebars({ app, go, edit }) {
     }
     const same = rows.filter(({ header, pinned, folded, busy }) => header && pinned === row.pinned && folded === row.folded && !busy && !row.busy);
     const to = same.indexOf(row) + step;
-    if (same[to]) edit("status/edit", { name: row.name, before: same[step < 0 ? to : to + 1]?.name ?? null });
+    if (same[to]) edit("PUT /statuses/:name", { name: row.name, before: same[step < 0 ? to : to + 1]?.name ?? null });
   }
 
   /** The key of a status gives it to a channel, or takes it away. Any key on a status becomes its own. In a view it does its action. */
@@ -147,8 +147,8 @@ export function createSidebars({ app, go, edit }) {
       return Boolean(action);
     }
     const status = app.statuses().find((one) => one.key === key);
-    if (row.header) edit("status/edit", { name: row.name, key: status?.name === row.name ? "" : key });
-    else if (status) edit("channel/edit", { channel: row.id, status: row.status === status.name ? "" : status.name });
+    if (row.header) edit("PUT /statuses/:name", { name: row.name, key: status?.name === row.name ? "" : key });
+    else if (status) edit("PATCH /channels/:channel", { channel: row.id, status: row.status === status.name ? "" : status.name });
     return row.header || Boolean(status);
   }
 

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { URL, createBrowser } from "../browser.js";
+import { PORT, URL, createBrowser } from "../browser.js";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { PORT, addViews, createGateway, provider, until, views } from "../setup.js";
+import { addViews, createGateway, provider, until, views } from "../setup.js";
 
 const guri = createGateway();
 const { boxOf, cdp, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, value, write } = createBrowser(guri);
@@ -19,7 +19,8 @@ afterAll(close);
 test("it only answers to its own page", async () => {
   const status = async (path, headers) => (await fetch(URL + path, { headers })).status;
   expect(await status("/", { host: `evil.com:${PORT}` })).toBe(403);
-  expect(await status("/socket", { origin: "http://evil.com" })).toBe(403);
+  expect(await status("/health", { origin: "http://evil.com" })).toBe(403);
+  expect(await status("/health", { origin: URL })).toBe(200);
   for (const path of ["/guri.js", "/src/guri.js", "/.env", "/plugins/../.env", "/%2e%2e/.env"]) expect(await status(path)).toBe(404);
 });
 

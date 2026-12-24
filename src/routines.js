@@ -59,12 +59,14 @@ export function createRoutines(guri) {
     const [now, routines] = [Date.now(), scheduled()];
     for (const routine of routines) {
       try {
-        if (isLate(routine, now)) write(routine, now);
+        if (!isLate(routine, now)) continue;
+        write(routine, now);
+        guri.onChange(routine); // its next time is another one
       } catch (error) { guri.onNotice(routine.channel, `the routine ${routine.id} failed: ${error.message}`); }
     }
     next = Math.min(...routines.map(({ content }) => timesOf(content, now).next));
     wait();
-    guri.onRefresh("routine/edit");
+    guri.onRefresh("GET /routines");
   }
 
   function wait() {
@@ -78,12 +80,12 @@ export function createRoutines(guri) {
     attend,
     /** As a text, and as the View of the tab, which also has the channels that the routines opened. */
     list(person) {
-      const open = (channel) => ({ title: "open", path: "channel/enter", input: { channel } });
+      const open = (channel) => ({ title: "open", path: "GET /channels/:channel", input: { channel } });
       const opened = guri.channelRows().filter(({ path }) => path.startsWith(`${CHANNEL}/`) && guri.isIn(person, path)).sort((a, b) => b.id - a.id);
       const left = listOf(person).filter(({ content }) => timesOf(content, Date.now()).next < Infinity);
       const rows = left.map(({ id, channel, content }) => ({
         id, title: content.text, text: stateOf(content),
-        actions: [open(channel), { title: "stop", key: "s", path: "routine/edit", input: { stop: id }, confirm: "It will not be written again" }],
+        actions: [open(channel), { title: "stop", key: "s", path: "DELETE /routines/:id", input: { id }, confirm: "It will not be written again" }],
       }));
       return {
         text: left.map(describe).join("\n") || "You have no routines.",
@@ -93,7 +95,7 @@ export function createRoutines(guri) {
 
     stop(id, person) {
       const routine = listOf(person).find((one) => one.id === Number(id));
-      if (!routine) throw new Fatal(`you have no routine ${id}`);
+      if (!routine) throw new Fatal(`you have no routine ${id}`, 404);
       const stopped = guri.dispatch({ ...routine, content: { ...routine.content, stopped: true } });
       attend();
       return describe(stopped);

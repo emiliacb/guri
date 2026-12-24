@@ -1,144 +1,39 @@
 /**
- * The UI in the browser. It serves the page only on this computer, and passes what each tab says to the gateway through a
- * connection of its own. The page runs in the browser, so it is in page.js: there guri finds every function but the
- * one that opens the UI.
- *
- * Other pages and programs can reach this port, so nothing answers without the exact address, and nobody is logged in by
- * just being in this browser: the page has to send a token, which a cookie would give to any server on 127.0.0.1.
+ * The UI in the browser: the page is page.js, with what every screen shares. The gateway already gives it, and `guri wui` gives it
+ * from a server apart, for a gateway that is on another computer or that the browsers should not reach. That one keeps nothing,
+ * not even who is logged in: it passes what the page asks for to the gateway as it is, so the page only talks to who gave it.
  */
-import { readFileSync } from "node:fs";
-import { extname, join } from "node:path";
-
-const HOST = "127.0.0.1:4821";
-const INDEX = "/plugins/wui/page.html";
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml" };
-const HEADERS = {
-  "content-security-policy": `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' ws://${HOST}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
-  "x-content-type-options": "nosniff",
-  "referrer-policy": "no-referrer",
-  "cache-control": "no-store",
-};
-const MAX_BYTES = 32 * 1024 * 1024; // of an image, mostly
-const MAX_DELAY = 30_000; // after many wrong passwords
-
-/** The code of the page, by path. It throws if some has an error. */
-function readFiles(plugins) {
-  const paths = new Map(["ui.js", "sidebar.js", "markdown.js"].map((name) => [`/${name}`, join(plugins.root, "src", name)]));
-  for (const name of plugins.names()) {
-    const folder = plugins.folderOf(name);
-    for (const glob of ["*.{html,css,js}", "icons/*.svg"]) for (const file of new Bun.Glob(glob).scanSync(folder)) paths.set(`/plugins/${name}/${file}`, join(folder, file));
-  }
-
-  return new Map([...paths].map(([path, file]) => {
-    const code = readFileSync(file, "utf8");
-    if (path.endsWith(".js")) new Bun.Transpiler({ loader: "js" }).scan(code);
-    return [path, code];
-  }));
-}
+const PORT = 4821; // the one of the gateway, to open the same address when it is not on this computer
+const PASSED = ["authorization", "content-type", "last-event-id"]; // of what the page sends, what the gateway reads
+const PORTS = 10; // to try, when the one of the gateway is taken on this computer
 
 /**
- * @param {object} host what openUi() gives: url, state and plugins
- * @returns {Promise<() => Promise<void>>} closes it
+ * @param {object} host what openUi() gives: where the gateway is, in url and unix, and settings, page, plugins, serveWeb and state
+ * @returns {Promise<() => void>} closes it
  */
-export async function start({ url, state, plugins }) {
-  try {
-    state.files = readFiles(plugins);
-  } catch (error) {
-    if (!state.files) throw error;
-    console.error(`wui: ${error.message}. The page stays as it was`);
-  }
-  const { files } = state;
-  state.accounts ??= new Map(); // who is logged in, by the token of their page
-  state.failures ??= 0; // wrong passwords in a row, from anywhere
-
-  /** @returns {Promise<object>} what the gateway needs to let that page in */
-  async function accountOf({ token, name, password }, data) {
-    if (token) {
-      if (!state.accounts.has(token)) throw new Error("Log in again.");
-      return state.accounts.get(token);
-    }
-    if (state.trying) throw new Error("Somebody else is logging in. Try again.");
-    state.trying = true;
-    data.trying = true;
-    if (state.failures) await Bun.sleep(Math.min(MAX_DELAY, 500 * 2 ** state.failures));
-    return { name, password };
-  }
-
-  /** The gateway answered to a login: the page gets a token to do it again. */
-  function finishLogin(data, { output, error }) {
-    const { token = crypto.randomUUID(), account } = data.login;
-    data.login = undefined;
-    if (data.trying) {
-      data.trying = false;
-      state.trying = false;
-      state.failures = error ? state.failures + 1 : 0;
-    }
-    if (error) return {};
-    data.person = output.person;
-    state.accounts.set(token, account);
-    return { output: { ...output, token } };
-  }
-
-  function open(socket) {
-    const { data } = socket;
-    const gateway = new WebSocket(url);
-    data.gateway = gateway;
-    data.ready = new Promise((done) => { gateway.onopen = done; });
-    gateway.onmessage = ({ data: text }) => {
-      const message = data.login ? JSON.parse(text) : {};
-      if (data.login && message.id === data.login.id) socket.send(JSON.stringify({ ...message, ...finishLogin(data, message) }));
-      else socket.send(text);
-    };
-    gateway.onerror = () => {}; // it closes after an error
-    gateway.onclose = () => socket.close();
-  }
-
-  async function receive(socket, text) {
-    const { data } = socket;
-    let id;
+export async function open({ url, unix, settings, page, plugins, serveWeb, state }) {
+  /** The gateway believes the address only from a server that its config.json names in `proxies`, or on its file. */
+  async function pass(request, address) {
+    const { pathname, search } = new URL(request.url);
+    const headers = Object.fromEntries(PASSED.map((name) => [name, request.headers.get(name)]).filter(([, value]) => value));
     try {
-      const message = JSON.parse(text);
-      const { path, input = {} } = message;
-      id = message.id;
-      await data.ready;
-      if (path === "session/close") return void state.accounts.delete(input.token);
-      if (path === "session/open") {
-        if (data.login || data.person) return socket.close();
-        const account = await accountOf(input, data);
-        data.login = { id, account, token: input.token };
-        message.input = account;
-      }
-      data.gateway.send(JSON.stringify(message));
-    } catch (error) {
-      socket.send(JSON.stringify({ id, error: error.message }));
+      const body = request.method === "GET" ? undefined : await request.arrayBuffer();
+      const response = await fetch(url + pathname + search, { unix, method: request.method, headers: { ...headers, "x-forwarded-for": address }, body, signal: request.signal });
+      return new Response(response.body, { status: response.status, headers: { "content-type": response.headers.get("content-type") } });
+    } catch {
+      return Response.json({ error: "the gateway is not running" }, { status: 502 });
     }
   }
 
-  function close({ data }) {
-    if (data.trying) state.trying = false;
-    data.gateway?.close();
+  const wanted = process.env.GURI_LISTEN ?? settings.listen;
+  for (let port = PORT; ; port++) {
+    try {
+      const web = serveWeb({ listen: wanted ?? `127.0.0.1:${port}`, url: process.env.GURI_URL ?? settings.url, plugins, page, api: pass, proxies: () => settings.proxies ?? [] });
+      if (state.url !== web.url) console.log(`Open ${web.url} in your browser. Leave this open.`);
+      state.url = web.url;
+      return web.stop;
+    } catch (error) {
+      if (wanted || error.code !== "EADDRINUSE" || port === PORT + PORTS) throw error;
+    }
   }
-
-  const server = Bun.serve({
-    hostname: "127.0.0.1", // by default it would be open to the network
-    port: Number(HOST.split(":")[1]),
-    fetch(request, bun) {
-      const { pathname } = new URL(request.url);
-
-      if (request.headers.get("host") !== HOST) return new Response(`Open http://${HOST}`, { status: 403 }); // another name that points here
-      if (pathname === "/socket") {
-        if (request.headers.get("origin") !== `http://${HOST}`) return new Response("Forbidden", { status: 403 });
-        return bun.upgrade(request, { data: {} }) ? undefined : new Response("guri", { status: 426 });
-      }
-      const path = pathname === "/" ? INDEX : pathname;
-      if (!files.has(path)) return new Response("Not found", { status: 404 });
-      const caching = path.endsWith(".svg") ? { "cache-control": "max-age=3600" } : {}; // the sidebars are drawn again all the time, and the icons would blink
-      return new Response(files.get(path), { headers: { ...HEADERS, ...caching, "content-type": TYPES[extname(path)] } });
-    },
-    websocket: { open, message: receive, close, idleTimeout: 0, maxPayloadLength: MAX_BYTES },
-  });
-
-  if (!state.told) console.log(`Open http://${HOST} in your browser. Leave this open.`);
-  state.told = true;
-  return () => server.stop(true);
 }

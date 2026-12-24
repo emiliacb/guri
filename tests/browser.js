@@ -2,16 +2,17 @@
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PASSWORD, PORT, ROOT, until } from "./setup.js";
+import { PASSWORD, ROOT, newPort, until } from "./setup.js";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const URL = `http://127.0.0.1:${PORT}`;
+const PORT = newPort();
+const URL = `http://127.0.0.1:${PORT}`; // of the server apart, which passes everything on to the gateway
 const CODES = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Backspace: 8, Enter: 13, Escape: 27, Tab: 9 };
 const TITLE = `((row) => ((row.querySelector(":scope > .icon")?.style.getPropertyValue("--icon").match(/right|down/)[0] ?? "").replace("right", "▸ ").replace("down", "▾ ")) + row.querySelector("span").textContent)`;
 
 const PREFERENCES = { credentials_enable_service: false, profile: { password_manager_enabled: false, password_manager_leak_detection: false } }; // its window about the password takes the keys and the mouse from the page
 
-export { URL };
+export { PORT, URL };
 
 export function createBrowser(guri) {
   const errors = [];
@@ -55,7 +56,7 @@ export function createBrowser(guri) {
 
   async function open() {
     if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
-    server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit" });
+    server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${PORT}` } });
     await until(() => fetch(URL).then(() => true, () => false), "the page is served");
 
     const profile = mkdtempSync(join(tmpdir(), "guri-test-"));

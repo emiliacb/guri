@@ -1,11 +1,11 @@
 /** The full-screen terminal UI. openUi() loads it again when it changes, and `state` survives. */
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, hostname } from "node:os";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { EMPTY, activityOf, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "guri/ui";
+import { EMPTY, activityOf, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "guri/ui";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 import { selectedParts, selectedText } from "./selection.js";
 
@@ -50,7 +50,7 @@ const margin = " ".repeat(Math.max(0, Bun.stripANSI(name).indexOf("TEXT"))); // 
 
 const tint = (color, text) => `${Bun.color(color, "ansi-16m")}${text}\x1b[39m`;
 
-export const loading = (work, ms) => paint(33, loadingText(work, ms));
+const loading = (work, ms) => paint(33, loadingText(work, ms));
 
 /** The message that a new subchannel leaves in the one above. Up selects it and Enter goes in. */
 function cardText({ name, ...child }, picked) {
@@ -59,7 +59,7 @@ function cardText({ name, ...child }, picked) {
 }
 
 /** The rows of a message. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
-export function messageRows({ person, author, content, waiting, color }, width, again = false, picked = false) {
+function messageRows({ person, author, content, waiting, color }, width, again = false, picked = false) {
   const called = color ? tint(color, `@${author}`) : `@${author}`;
   const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(90, "system") : paint(color ? 1 : "1;32", called)} `;
   const text = clean(content.text ?? "");
@@ -92,7 +92,7 @@ function pinnedRows(asked, first, room, width) {
 
 const idle = await zsh("prompt_segment black default @%n && prompt_segment blue black TEXT");
 
-export const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
+const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
 
 /** The images in a paste that is only paths, as a terminal writes the files dropped on it. Otherwise none. */
 function imagePaths(text) {
@@ -112,15 +112,16 @@ function imagePaths(text) {
 /**
  * The marks of the images in a paste, or its text. An empty one is what a terminal sends when the clipboard has no text.
  * @param {string} text
- * @param {(path?: string) => string} attach saves the image of a file, or the one in the clipboard, and returns its mark
+ * @param {(path?: string) => Promise<string>} attach saves the image of a file, or the one in the clipboard, and returns its mark
  */
-export function attachImages(text, attach) {
-  const paths = text ? imagePaths(text) : [undefined];
-  return paths.length ? paths.map((path) => `${attach(path)} `).join("") : text;
+async function attachImages(text, attach) {
+  const marks = [];
+  for (const path of text ? imagePaths(text) : [undefined]) marks.push(`${await attach(path)} `);
+  return marks.join("") || text;
 }
 
 /** What asks for the account that a bot needs. The person writes it where the messages go. */
-export function accountRows({ bot, title, command, connected, problem }, width) {
+function accountRows({ bot, title, command, connected, problem }, width) {
   const line = "─".repeat(width - 2);
   const texts = [
     paint(1, `${connected ? "Change" : "Connect"} your ${title} account to talk to @${bot}`),
@@ -134,7 +135,7 @@ export function accountRows({ bot, title, command, connected, problem }, width) 
 }
 
 /** The items in a box, around the chosen one if there is one. */
-export function drawerRows(items, chosen, room, width) {
+function drawerRows(items, chosen, room, width) {
   const size = Math.min(items.length, DRAWER_ROWS, room - 2); // without the borders
   const inner = width - 4;
   if (size < 1 || inner < 10) return [];
@@ -193,7 +194,7 @@ function sidebarRows({ tabs, onBar, note, failed, above, rows, bottom, current, 
  * @param {number} cursor
  * @param {number} width
  */
-export function inputRows(channel, line, cursor, width) {
+function inputRows(channel, line, cursor, width) {
   const label = fill(idle, channel, paint(36, `${channel}> `));
   const rows = [label];
   const start = Bun.stringWidth(label);
@@ -225,7 +226,7 @@ export function inputRows(channel, line, cursor, width) {
 // ─── The mouse and the clipboard ────────────────────────────────────────────────────────────────────
 
 /** @returns {Promise<void>} */
-export const copy = (text) => new Promise((done, fail) => {
+const copy = (text) => new Promise((done, fail) => {
   const child = execFile("pbcopy", { env: { ...process.env, LC_ALL: "en_US.UTF-8" } }, (error) => error ? fail(error) : done());
   child.stdin?.on("error", () => {}); // the callback already tells
   child.stdin?.end(text);
@@ -233,12 +234,10 @@ export const copy = (text) => new Promise((done, fail) => {
 
 // ─── Getting in and out ─────────────────────────────────────────────────────────────────────────────
 
-export const quit = () => process.exit(0);
-
 /** Asks until the gateway says yes. */
-export async function login(terminal, open) {
+async function login(terminal, open) {
   for (let tries = 1; ; tries++) {
-    const attempt = { name: (await terminal.ask("Username: ")).trim(), password: await terminal.ask("Password: ", true) };
+    const attempt = { name: (await terminal.ask("Username: ")).trim(), password: await terminal.ask("Password: ", true), device: `a terminal of ${hostname()}` };
     try {
       return await open(attempt);
     } catch (error) {
@@ -277,25 +276,23 @@ async function chat(app, ask) {
 // ─── The screen ─────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * @param {object} host what openUi() gives: url, attach, openTerminal, rows, load and state
+ * @param {object} host what openUi() gives: where the gateway is, in url and unix, and image, openTerminal and state
  * @returns {Promise<() => void>} closes the screen
  */
-export async function start({ url, attach, openTerminal, rows, load, state }) {
-  const ui = await connectUi(rows, load);
-
+export async function open({ url, unix, image, openTerminal, state }) {
   if (!state.app) {
     const terminal = openTerminal();
-    const app = createApp(url, { state: {}, quit: ui["session/quit"] });
-    await ui["session/login"](terminal, app.login);
+    const app = createApp({ url, unix }, { state: {}, quit: () => process.exit(0) });
+    await login(terminal, app.login);
     if (!process.stdin.isTTY || !process.stdout.isTTY) return chat(app, terminal.ask);
     terminal.close();
     state.app = app;
   } else if (state.createApp !== createApp) state.app = await state.app.replace(createApp); // ui.js changed
   state.createApp = createApp;
-  return openScreen(state.app, ui, attach);
+  return openScreen(state.app, async (path) => (await state.app.call("POST /images", { data: image(path) })).text);
 }
 
-function openScreen(app, ui, attach) {
+function openScreen(app, attach) {
   const { state } = app;
   const { stdin, stdout } = process;
   const keys = new PassThrough();
@@ -314,6 +311,8 @@ function openScreen(app, ui, attach) {
   let closed = false;
   let since = 0;
   let queued = false;
+  let attaching = Promise.resolve(); // the images that are on their way to the gateway, and the keys that came after them
+  let busy = 0;
   const navigation = createNavigation({
     app,
     field: {
@@ -323,9 +322,7 @@ function openScreen(app, ui, attach) {
       set: (text) => keys.write(`\x05\x15${text.replaceAll("\n", NEWLINE)}`), // to the end, and everything before out
     },
     cards: () => cards,
-    lists: Boolean(ui["channel/list"]),
-    connects: Boolean(ui["account/connect"]),
-    copier: ui["message/copy"],
+    copier: copy,
     redraw: refresh,
   });
 
@@ -351,7 +348,7 @@ function openScreen(app, ui, attach) {
     else if (selection && (button === 32 || released)) {
       if (at.row !== selection.to.row || at.column !== selection.to.column) Object.assign(selection, { to: at, moved: true });
       if (released) {
-        if (selection.moved) navigation.copy(selectedText(shown.rows, selection, shown.messages), ui["message/copy"]);
+        if (selection.moved) navigation.copy(selectedText(shown.rows, selection, shown.messages), copy);
         selection = undefined;
       }
     }
@@ -369,11 +366,11 @@ function openScreen(app, ui, attach) {
 
     const asking = navigation.asking();
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
-    const box = ui["message/write"](asking ? "token" : app.placeName(state.channel) || "no channel", written, editor.cursor, width);
+    const box = inputRows(asking ? "token" : app.placeName(state.channel) || "no channel", written, editor.cursor, width);
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
-    const options = asking ? ui["account/connect"](asking, width).slice(0, Math.max(0, height - size - 2)) : items.length ? ui["channel/list"](items, chosen, height - size - 2, width) : [];
+    const options = asking ? accountRows(asking, width).slice(0, Math.max(0, height - size - 2)) : items.length ? drawerRows(items, chosen, height - size - 2, width) : [];
     const room = Math.max(0, height - size - 1 - options.length);
 
     if (stale || thread.width !== width || thread.busy !== Boolean(work)) {
@@ -388,17 +385,17 @@ function openScreen(app, ui, attach) {
         else {
           const { id, person, content: { child } } = message;
           if (child) opened.push({ id, channel: child.id, start: rows.length + 1 });
-          else if (person) asked.push({ start: rows.length + 1, rows: ui["message/list"](message, width).slice(1) }); // always with the name
+          else if (person) asked.push({ start: rows.length + 1, rows: messageRows(message, width).slice(1) }); // always with the name
           const start = rows.length + 1;
-          rows.push(...ui["message/list"](message, width, again, id === navigation.picked()));
+          rows.push(...messageRows(message, width, again, id === navigation.picked()));
           if (message.content.text && !child) written.push({ start, end: rows.length, text: safe(message.content.text) });
         }
       }
       thread = { rows, asked, opened, written, split, busy: Boolean(work), width, total: thread?.width === width ? thread.total : undefined };
       stale = false;
     }
-    const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: ui["work/show"]?.(work, Date.now() - since) ?? "…" } };
-    const extra = reply ? ui["message/list"](reply, width) : [];
+    const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
+    const extra = reply ? messageRows(reply, width) : [];
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
     const asked = thread.asked.map((one) => one.start > thread.split ? { ...one, start: one.start + extra.length } : one);
     if (state.scroll && thread.total !== undefined) state.scroll += all.length - thread.total; // what is being read stays still
@@ -418,7 +415,7 @@ function openScreen(app, ui, attach) {
     const status = [
       state.scroll && " ".repeat(space) + paint(2, more),
       navigation.copied() && paint(32, "copied"),
-      state.notice ? ui["notice/show"]?.(state.notice) : !state.scroll && paint(90, fit(clean(navigation.about()), width).trimEnd()),
+      state.notice ? notice(state.notice) : !state.scroll && paint(90, fit(clean(navigation.about()), width).trimEnd()),
     ].filter(Boolean).join("  ");
     const messages = thread.written.map(({ start, end: last, text }) => {
       const by = room - visible.length - top + (start > thread.split ? extra.length : 0);
@@ -453,20 +450,25 @@ function openScreen(app, ui, attach) {
     redraw();
   }
 
+  /** An image is saved in the gateway before its mark is written, and the keys wait, so that Enter cannot get ahead of it. */
   function paste(text) {
-    let result = text;
-
     navigation.close();
     state.notice = "";
-    try {
-      result = navigation.asking() ? withoutSpaces(text) : ui["image/attach"]?.(text, attach) ?? text;
-    } catch (error) { state.notice = error.message; }
-    if (result) keys.write(result);
-    redraw();
+    if (navigation.asking()) return keys.write(withoutSpaces(text));
+    busy++;
+    attaching = attaching.then(() => attachImages(text, attach)).catch((error) => {
+      state.notice = error.message;
+      return text;
+    }).then((result) => {
+      busy--;
+      if (result) keys.write(result);
+      redraw();
+    });
   }
 
   /** Takes the wheel, the page keys, the line breaks and the pastes, and leaves the rest to the editor. */
   function onData(chunk) {
+    if (busy) return void (attaching = attaching.then(() => onData(chunk)));
     pending += decoder.write(chunk);
     const half = pending.match(/\x1b\[[<\d;]*$/)?.[0] ?? ""; // a sequence that has not arrived whole
     const text = pending.slice(0, pending.length - half.length).replace(/\x1b\[<(\d+);(\d+);(\d+)([Mm])|\x1b\[([56])~|\x1b\[(20[01])~|\x1b\[27;\d+;13~|\x1b\[13;[2-8]u|\x1b\r|\r\n|[\r\n\t\x16]/g, (all, button, x, y, kind, page, edge) => {

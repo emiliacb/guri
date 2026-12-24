@@ -1,63 +1,90 @@
 ---
 name: use-paths
-description: Do from a script or from a plugin anything that guri does, by its path
+description: Do from a script, from curl or from a plugin anything that guri does, by its path
 ---
 
-Everything that guri does is a path that takes one object. From outside, the gateway has to be open:
+Everything that guri does is a path that takes one object. The ones that can be asked for from outside are routes of the gateway, like `PATCH /channels/:channel`, over HTTP: on the file `~/.guri/guri.sock`, which only the user who started the gateway can open, and on `http://127.0.0.1:4821` when it serves the web. What a route names with a colon goes in the address, and the rest in the query of a GET or in a JSON body. The answer is JSON, and an error is `{ "error" }` with the status 400, 401, 403, 404, 409, 413 or 429.
+
+```sh
+GURI="curl -s --unix-socket $HOME/.guri/guri.sock" # or GURI="curl -s", with http://127.0.0.1:4821 instead of http://guri
+TOKEN=$($GURI http://guri/sessions -d "{\"name\":\"$GURI_NAME\",\"password\":\"$GURI_PASSWORD\"}" | sed -E 's/.*"token":"([^"]+)".*/\1/')
+$GURI http://guri/messages -H "Authorization: Bearer $TOKEN" -d '{"channel":"terminal","text":"@guri hello"}'
+$GURI "http://guri/messages?channel=terminal" -H "Authorization: Bearer $TOKEN"
+$GURI -N http://guri/events -H "Authorization: Bearer $TOKEN" # what changes, until you stop it
+```
+
+`POST /sessions` gives the token of a session, which says who asks in every other request, in `Authorization: Bearer` and never in an address. From JavaScript, `connect()` does the same and keeps the token:
 
 ```js
 import { homedir } from "node:os";
-import { connect } from "/path/to/ui.js"; // src/ui.js of the project, or ~/.guri/included/src/ui.js with the binary
+import { connect } from "/path/to/client.js"; // src/client.js of the project, or ~/.guri/included/src/client.js with the binary
 
-const { call, close } = await connect(`ws+unix://${homedir()}/.guri/guri.sock`, (event, data) => {}); // view/changed has the messages
-await call("session/open", { name: process.env.GURI_NAME, password: process.env.GURI_PASSWORD });
-await call("status/edit", { name: "doing", key: "d" });
-const { join } = await call("channel/create", { channel: "trip" });
-await call("channel/edit", { channel: join, status: "doing", deadline: "2027-01-31" });
-close();
+const { call } = connect({ unix: `${homedir()}/.guri/guri.sock` }); // or { url: "http://server:4821" }, for one on another computer
+await call("POST /sessions", { name: process.env.GURI_NAME, password: process.env.GURI_PASSWORD });
+await call("PUT /statuses/:name", { name: "doing", key: "d" });
+const { join } = await call("POST /channels", { channel: "trip" });
+await call("PATCH /channels/:channel", { channel: join, status: "doing", deadline: "2027-01-31" });
+await call("DELETE /sessions/:id", { id: "current" });
 ```
 
 Who asks is who logged in, never something in the input, and each path checks what they can do. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs any path, as skills/make-plugin says.
 
-`path/list` returns every path that there is now, also the ones of the plugins, with its `path`, `by`, `as`, `params`, `help` and `plugin`. A bot gets the same with the tool help, or with `call`. `under` leaves only the ones that start with it. These are the ones of the core, with more detail:
+`GET /paths` returns every path that there is now, also the ones of the plugins, with its `path`, `by`, `as`, `params`, `help` and `plugin`. A bot gets the same with the tool help, or with `call`. `under` leaves only the ones that have it in their path. These are the ones of the core, with more detail:
 
 | Path | Who | Input, and its name as a /command and a tool |
 |---|---|---|
-| path/list | guest, person, bot | under. Before logging in, only the ones of a UI. /help |
-| session/open | guest | name, password |
-| view/open | person | channel, or null for none. Its messages arrive in the event view/changed |
-| message/send | person, bot | channel, text. From a person, a text that starts with / is a command. From a bot it is a task for the bot there |
-| message/take | person | id. Takes back a message of theirs that no bot has read, and returns its text |
-| turn/stop | person | channel. Stops what the bots do there |
+| GET /paths | guest, person, bot | under. Before logging in, only the ones of a guest. /help |
+| GET /health | guest | Nothing. The gateway is running |
+| POST /sessions | guest | name, password, and device, a name for where you are. Returns the token |
+| GET /sessions | person | Where they are logged in |
+| DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others` |
+| GET /events | person | The stream below |
+| GET /messages | person | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first |
+| POST /messages | person, bot | channel, text. From a person, a text that starts with / is a command. From a bot it is a task for the bot there |
+| DELETE /messages/:id | person | Takes back a message of theirs that no bot has read, and returns its text |
+| DELETE /channels/:channel/turn | person | Stops what the bots do there |
+| POST /images | person | data, in base64. Returns the mark that names it in a message |
+| GET /images/:name | person | The image, if a message that they can read names it |
+| GET /agents | person | Everybody, with the account that each bot needs from them |
+| POST /agents | person, bot | name, model for a bot, and profile. /agent |
+| PATCH /agents/:name | person, bot | Any of profile, model, color, status, before. A person only changes their own profile and color, and anybody the ones of a bot. /profile |
+| PUT, DELETE /agents/:name/accounts/:model | person | secret. Their own account for the bots with that model |
+| GET /config | person, bot | /config |
+| GET /channels | person, bot | The channels that they are in, with what each one has. For a bot, with the statuses |
+| GET /channels/:channel | person | Returns its id in `join` |
+| POST /channels | person, bot | channel. /create. A bot creates it in its own name, and the screen goes there only with move |
+| PUT /channels/:channel/members/:name | person, bot | Only themselves. /join |
+| PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before. /channel field value |
+| GET /statuses | person | The ones that group the channels and the agents |
+| PUT /statuses/:name | person, bot | Any of pinned, collapsed, key, rename, before. /status name change |
+| DELETE /statuses/:name | person | |
 | path/call | bot | path, and input as JSON. The tool call: any path that says bot here |
-| image/attach | person | data, in base64. Returns the mark that names it in a message |
-| account/connect | person | model, and secret, or null to remove it |
-| view/refresh | code | path. What that view returns changed: the event view/refresh says it to every screen |
-| channel/enter | person | channel |
-| channel/join, channel/create | person, bot | channel. /join, /create. A bot creates it in its own name, and the screen goes there only with move |
-| channel/list | bot | Nothing. The channels with what they have, and the statuses |
-| channel/edit | person, bot | channel, and any of status, goal, description, deadline, before. /channel field value |
-| channel/rename | person, bot | name, the new last part, and channel. /rename |
-| status/edit | person, bot | name, and any of pinned, collapsed, key, rename, remove, before. /status name change |
-| bridge/link, bridge/unlink | person | bridge. /link gives the code to send from that service, or without a name what is linked. /unlink |
-| agent/create | person, bot | name, model for a bot, and profile. /agent |
-| agent/profile | person, bot | name, and profile to change it. A person only changes their own, and anybody the one of a bot. /profile |
-| agent/model, agent/color | person, bot | model, color. /model, /color |
-| agent/forget, agent/compact | person, bot | Only as /clear and /compact, in the channel |
-| config/show | person, bot | /config |
-| routine/edit | person, bot | first, in UTC, every and text, to write that text at that time in a new channel inside routines. stop, the number of one, or nothing to see them. /routine 09:00 1d check the mail, /routine stop 12 |
+| GET /routines | person | Their routines, and the channels that those opened. It is the tab Routines |
+| POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in a new channel inside routines. Nothing to see them. /routine 09:00 1d check the mail, /routine stop 12 |
+| DELETE /routines/:id | person | Stops one |
+| channel/rename, bridge/link, bridge/unlink | person | Only as /rename, /link and /unlink |
+| agent/forget, agent/compact, agent/model, agent/color | person, bot | Only as /clear, /compact, /model and /color, in the channel |
 | session/quit | person, bot | /quit |
 | message/read, message/recall, bash/run | bot | channel, words, command. The tools read, recall and bash |
+| view/refresh | code | path. What that view returns changed: the event refresh says it to every screen |
 | program/run | code | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
 | model/ask | code | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
 | bridge/<name>/open, /send, /typing | code | What connects another service, as skills/make-plugin says |
-| <ui>/ui/open and the rest of a UI | code | They run in the screen, not in the gateway |
+| <ui>/ui/open | code | It runs in the screen, not in the gateway |
 
-A person reaches a path from a screen, or by its name as a /command. A bot uses some as tools, and `call` with any that it can reach. The ones of code spend or give a key or an account, so only guri and the plugins run them.
+A path with a method is a route. One without it is not: a person reaches it by its name as a /command, in `POST /messages`, and a bot as a tool or with `call`. The ones of code spend or give a key or an account, so only guri and the plugins run them.
 
-A channel can be its id, its path, or @name for the private conversation with that agent, and it is the one on the screen if there is none. What moves the screen returns the id of the channel in `join`: keep that one, because the path can change. In a private conversation the status is the one of the agent. `before` is the one it goes above, or null for the end.
+A channel can be its id, its path, or @name for the private conversation with that agent. What moves the screen returns the id of the channel in `join`: keep that one, because the path can change. In a private conversation the status is the one of the agent. `before` is the one it goes above, or null for the end.
 
-The events come on their own: view/changed, with all that a screen shows, view/refresh, with the path of a view that has to be asked for again, channel/move, notice/show and session/quit. The paths of the core are in src/paths.js: a new one goes there, or in a plugin.
+`GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master` and `last`, then every row that they see and `ready`. From then on:
+
+- `channel`, `agent`, `status`, `work` and `view`: a row that changed, whole, as the GET of its list gives it, or `{ id, gone: true }` when it is not there anymore. `work` is what the bots owe in a channel
+- `message`: a new one, with its id as the id of the event, or `{ id, channel, gone: true }` for one that was taken back
+- `notice`, with a `text` and maybe a `channel`; `move`, which takes the screens that show `from` to `to`; `quit`, which closes them; and `refresh`, with the `path` of a view to ask for again
+
+After a cut, send the id of the last message in `Last-Event-ID` and what was missed comes before `ready`. After more than 1000 messages it starts from now: `last` in hello is then another one, and `GET /messages` has the rest. A line that starts with a colon comes every 15 seconds, so nothing in the middle closes it.
+
+The paths of the core are in src/paths.js: a new one goes there, or in a plugin.

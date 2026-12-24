@@ -4,7 +4,7 @@ import { addPlugin, close, createData, createGuri, lastRead, provider, say, sett
 
 const never = () => new Promise(() => {});
 const write = (guri, text, channel = "guri/emilia", author = "emilia") => guri.send(text, { channel, author });
-const stop = (guri, person = "emilia", channel = "guri/emilia") => guri.call("turn/stop", { channel }, { person });
+const stop = (guri, person = "emilia", channel = "guri/emilia") => guri.call("DELETE /channels/:channel/turn", { channel }, { person });
 const texts = (guri, channel = "guri/emilia") => guri.find("c.path = ? AND m.content ->> '$.text' IS NOT NULL", channel).map(({ content }) => content.text);
 const idOf = (guri, text) => guri.find("m.content ->> '$.text' = ?", text)[0].id;
 /** Every tool that was asked for has a result, or the provider would reject the conversation. */
@@ -128,7 +128,7 @@ test("only who asked or the owner stops a bot, and only in that channel", async 
 test("a message that waits can be taken back, and the bot never sees it", async () => {
   const guri = createGuri();
   const answer = Promise.withResolvers();
-  const take = (text, person = "emilia") => guri.call("message/take", { id: idOf(guri, text) }, { person });
+  const take = (text, person = "emilia") => guri.call("DELETE /messages/:id", { id: idOf(guri, text) }, { person });
   provider.answers = [answer.promise, "done"];
   write(guri, "first");
   await Bun.sleep(20);

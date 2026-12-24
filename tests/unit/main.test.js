@@ -3,35 +3,33 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { connect } from "../../src/ui.js";
+import { connect } from "../../src/client.js";
 import { PASSWORD, ROOT, addPlugin, close, createData, createGuri, until } from "../setup.js";
 
 // A copy of guri, because these tests change its code.
 const code = mkdtempSync(join(tmpdir(), "guri-test-"));
 const dir = createData();
 const main = join(code, "src", "main.js");
-const views = [];
+const unix = join(dir, "guri.sock");
 let gateway;
 let screen;
 let printed = "";
 
 /** Changes the first command of /help, to see which version answers. */
 const change = (from, to) => writeFileSync(join(code, "src", "paths.js"), readFileSync(join(code, "src", "paths.js"), "utf8").replace(from, () => to));
-const texts = () => views.at(-1)?.messages.map(({ content }) => content.text) ?? [];
+const texts = async () => (await screen.call("GET /messages", { channel: "terminal" })).map(({ content }) => content.text);
 
 async function enter() {
-  screen = await until(() => connect(`ws+unix://${join(dir, "guri.sock")}`, (event, data) => { if (event === "view/changed") views.push(data); }).catch(() => undefined), "the gateway is open", 10_000);
-  await screen.call("session/open", { name: "emilia", password: PASSWORD });
-  await screen.call("view/open", { channel: "terminal" });
+  screen = connect({ unix });
+  await until(() => screen.call("POST /sessions", { name: "emilia", password: PASSWORD }).catch(() => undefined), "the gateway is open", 10_000);
 }
 
 /** What /help says, after connecting again. */
 async function help() {
   await enter();
-  const before = texts().length;
-  await screen.call("message/send", { channel: "terminal", text: "/help" });
-  await until(() => texts().length >= before + 2);
-  return texts().at(-1);
+  const before = (await texts()).length;
+  await screen.call("POST /messages", { channel: "terminal", text: "/help" });
+  return (await until(async () => { const now = await texts(); return now.length >= before + 2 && now; })).at(-1);
 }
 
 beforeAll(async () => {
@@ -50,15 +48,16 @@ beforeAll(async () => {
 afterAll(() => gateway.kill());
 
 test("a bot that changes the code of guri finishes its step, and goes on with the new one", async () => {
-  await screen.call("message/send", { channel: "terminal", text: "@guri change your help" });
-  await until(() => enter().then(() => texts().at(-1) === "changed it", () => false), "the answer", 15_000);
+  await screen.call("POST /messages", { channel: "terminal", text: "@guri change your help" });
+  await until(() => enter().then(async () => (await texts()).at(-1) === "changed it", () => false), "the answer", 15_000);
   expect(await help()).toContain("the list of a bot");
 }, 30_000);
 
 test("code that does not work is not used, and the screens are told", async () => {
   const notices = [];
-  const other = await connect(`ws+unix://${join(dir, "guri.sock")}`, (event, data) => { if (event === "notice/show") notices.push(data.text); });
-  await other.call("session/open", { name: "ana", password: PASSWORD });
+  const other = connect({ unix });
+  await other.call("POST /sessions", { name: "ana", password: PASSWORD });
+  await other.listen((event, data) => { if (event === "notice") notices.push(data.text); });
   change("export function createPaths(guri) {", "export function createPaths(guri) { broken();");
   await until(() => notices.some((text) => text.includes("broken")), "a notice", 10_000);
   expect(await help()).toContain("the list of a bot");
@@ -71,7 +70,7 @@ test("code that does not work is not used, and the screens are told", async () =
 test("closing it closes both processes", async () => {
   gateway.kill();
   expect(await gateway.exited).toBe(0);
-  expect(connect(`ws+unix://${join(dir, "guri.sock")}`)).rejects.toThrow("not running");
+  expect(connect({ unix }).call("GET /health")).rejects.toThrow("not running");
   expect(Bun.spawnSync(["pgrep", "-f", main]).stdout.toString()).toBe("");
 });
 

@@ -60,7 +60,7 @@ test("each person sees and stops their own, and the message stays", async () => 
 
 test("a bot does the same with call, in the name of who asks, and knows the clock of the gateway", async () => {
   const guri = createGuri();
-  const call = (input) => ["call", { path: "routine/edit", input: JSON.stringify(input) }];
+  const call = (input) => ["call", { path: "POST /routines", input: JSON.stringify(input) }];
   provider.answers = [[call({ first: "2030-01-05T12:00", every: "1d", text: "check the mail" })], [call({})], "done"];
   expect(await say(guri, "@guri every morning at 9 check the mail")).toBe("done");
   expect(ofPath(guri, "routines")).toMatchObject([{ author: "emilia", content: { text: "@guri check the mail" } }]);
@@ -143,9 +143,9 @@ test("one whose turn before goes on does not start another", async () => {
 test("what a routine started cannot create others, not even through another channel", async () => {
   const guri = createGuri();
   const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
-  const create = call("routine/edit", { first: "10:00", every: "1d", text: "more" });
+  const create = call("POST /routines", { first: "10:00", every: "1d", text: "more" });
   await say(guri, "/routine 09:00 1d x");
-  provider.answers = [[create, call("channel/create", { channel: "routines/other" }), call("message/send", { channel: "routines/other", text: "@guri do it" })], "done", [create], "done"];
+  provider.answers = [[create, call("POST /channels", { channel: "routines/other" }), call("POST /messages", { channel: "routines/other", text: "@guri do it" })], "done", [create], "done"];
   await attend(guri, "2030-01-01T09:00");
   const results = guri.find("m.content ->> '$.result' LIKE '%only a person can ask%'");
   expect(results.map(({ path }) => path)).toEqual(["routines/x-20300101-0900", "routines/other"]);
@@ -190,10 +190,10 @@ test("one timer waits for the nearest, at most a minute, and only looks when its
 
 test("the tab has the routines of the person, and the channels that they opened", async () => {
   const guri = createGuri();
-  const view = (person) => guri.call("routine/edit", {}, { person }).rows.map(({ title, text, status }) => [title, text ?? status]);
+  const view = (person) => guri.call("GET /routines", {}, { person }).rows.map(({ title, text, status }) => [title, text ?? status]);
   expect(guri.views()).toEqual([]);
   await say(guri, "/routine 09:00 1d x");
-  expect(guri.views()).toEqual([{ path: "routine/edit", title: "Routines" }]);
+  expect(guri.views()).toEqual([{ path: "GET /routines", title: "Routines" }]);
   await attend(guri, "2030-01-01T09:00");
   expect(view("emilia")).toEqual([["@guri x", expect.stringContaining("1d · next 2030-01-02 09:00 UTC")], ["x-20300101-0900", "opened"]]);
   expect(view("ana")).toEqual([]);
@@ -206,7 +206,7 @@ test("a person can stop the turn that a routine started, and nothing wakes it ag
   at("2030-01-01T09:00");
   guri.routines.attend();
   await Bun.sleep(20);
-  await guri.call("turn/stop", { channel: inside(guri)[0] }, { person: "emilia" });
+  await guri.call("DELETE /channels/:channel/turn", { channel: inside(guri)[0] }, { person: "emilia" });
   await settle(guri);
   expect(provider.signal.aborted).toBe(true);
   expect(contents(guri, inside(guri)[0]).at(-1).text).toBe("emilia stopped guri.");
@@ -223,7 +223,7 @@ test("a bot cannot make a routine for one that uses the account of a person, and
   const guri = createGuri();
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   guri.saveConfig({ ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
-  const asks = (text) => [[["call", { path: "routine/edit", input: JSON.stringify({ first: "09:00", every: "1d", text }) }]], "done"];
+  const asks = (text) => [[["call", { path: "POST /routines", input: JSON.stringify({ first: "09:00", every: "1d", text }) }]], "done"];
   provider.answers = asks("@helper x");
   await say(guri, "@guri do it");
   expect(lastRead()).toContain("only a person can make a routine for helper");

@@ -1,0 +1,260 @@
+import { afterAll, expect, test } from "bun:test";
+import { statSync } from "node:fs";
+import { join } from "node:path";
+import { PASSWORD, addPlugin, client, createData, createGateway, lastRead, provider, settle, until } from "../setup.js";
+
+const dir = createData();
+addPlugin(dir, "probe", `
+  export const who = (input, { person, bot, tool }) => JSON.stringify({ person, tool: tool ? bot : undefined, input });
+  export const key = () => "THE KEY";
+  export const inner = (_, { call }) => call("probe/key");`, {
+  "GET /probe/who": { function: "who", by: "person bot", as: "who", params: ["person?"], help: "says who asks" },
+  "probe/people": { function: "key", by: "person", as: "people", help: "is for people" },
+  "probe/key": { function: "key", help: "gives a key" },
+  "POST /probe/inner": { function: "inner", by: "person", help: "runs another" },
+  "GET /probe/owner": { function: "key", by: "owner", help: "is for the owner" },
+});
+const guri = createGateway(dir);
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
+const open = [];
+afterAll(() => {
+  open.forEach(({ stop }) => stop?.());
+  guri.close();
+});
+
+/** Somebody who logged in, with their stream open. */
+async function enter(name) {
+  const screen = await client(guri).login(name);
+  open.push(screen);
+  await screen.listen();
+  await until(() => screen.of("ready").length);
+  return screen;
+}
+const guest = client(guri);
+const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).login("ana")];
+const idOf = (path) => guri.channelId(path);
+
+test("only the user of the computer can open the socket", () => expect(statSync(join(guri.dir, "guri.sock")).mode & 0o777).toBe(0o600));
+
+test("each path of the core says who can reach it", () => {
+  const core = [...guri.paths.values()].filter(({ plugin }) => !plugin).map(({ path, by = "code", as = "" }) => `${path} | ${by} ${as}`.trim());
+  expect(core).toEqual([
+    "GET /paths | guest person bot help", "GET /health | guest", "POST /sessions | guest", "GET /sessions | person", "DELETE /sessions/:id | person", "GET /events | person", "view/refresh | code",
+    "path/call | bot call", "GET /messages | person", "POST /messages | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person", "POST /images | person", "GET /images/:name | person",
+    "bridge/link | person link", "bridge/unlink | person unlink",
+    "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person",
+    "agent/forget | person bot clear", "agent/compact | person bot compact", "agent/model | person bot model", "agent/color | person bot color", "GET /config | person bot config",
+    "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot join", "POST /channels | person bot create", "PATCH /channels/:channel | person bot channel", "channel/rename | person rename",
+    "GET /statuses | person", "PUT /statuses/:name | person bot status", "DELETE /statuses/:name | person",
+    "GET /routines | person", "POST /routines | person bot routine", "DELETE /routines/:id | person", "session/quit | person bot quit",
+    "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "program/run | code", "agent/wake | code", "agent/place | code", "model/ask | code",
+  ]);
+});
+
+/** Every route, with what it answers to somebody who did not log in, to ana, and to emilia, who is the owner. */
+const ROUTES = {
+  "GET /paths": [undefined, 200, 200, 200],
+  "GET /health": [undefined, 200, 200, 200],
+  "POST /sessions": [{ name: "ana", password: PASSWORD }, 200, 200, 200],
+  "GET /sessions": [undefined, 401, 200, 200],
+  "DELETE /sessions/999999": [undefined, 401, 404, 404],
+  "GET /events": [undefined, 401, 200, 200],
+  "GET /messages": [undefined, 401, 200, 200],
+  "POST /messages": [{ channel: "terminal", text: "hello" }, 401, 200, 200],
+  "DELETE /messages/999999": [undefined, 401, 409, 409],
+  "DELETE /channels/terminal/turn": [undefined, 401, 200, 200],
+  "POST /images": [{ data: JPEG }, 401, 200, 200],
+  "GET /images/0123456789abcdef.jpg": [undefined, 401, 404, 404],
+  "GET /agents": [undefined, 401, 200, 200],
+  "POST /agents": [(name) => ({ name: `helper-of-${name}`, model: "sonnet" }), 401, 200, 200],
+  "PATCH /agents/guri": [{ profile: "helps" }, 401, 200, 200],
+  "PUT /agents/ana/accounts/mine": [{ secret: "token-x" }, 401, 200, 403],
+  "DELETE /agents/ana/accounts/mine": [undefined, 401, 200, 403],
+  "GET /config": [undefined, 401, 200, 200],
+  "GET /channels": [undefined, 401, 200, 200],
+  "GET /channels/terminal": [undefined, 401, 200, 200],
+  "PUT /channels/terminal/members/ana": [undefined, 401, 200, 403],
+  "POST /channels": [(name) => ({ channel: `room-of-${name}` }), 401, 200, 200],
+  "PATCH /channels/terminal": [{ goal: "a goal" }, 401, 200, 200],
+  "GET /statuses": [undefined, 401, 200, 200],
+  "PUT /statuses/doing": [{ key: "d" }, 401, 200, 200],
+  "DELETE /statuses/doing": [undefined, 401, 200, 200],
+  "GET /routines": [undefined, 401, 200, 200],
+  "POST /routines": [undefined, 401, 200, 200],
+  "DELETE /routines/999999": [undefined, 401, 404, 404],
+  "GET /probe/who": [undefined, 401, 200, 200],
+  "POST /probe/inner": [undefined, 401, 200, 200],
+  "GET /probe/owner": [undefined, 401, 403, 200],
+};
+
+test("every route answers each one what they can do", async () => {
+  const routeOf = (request) => guri.routes.find(([route]) => route.test(request))?.[1];
+  expect(Object.keys(ROUTES).map(routeOf)).toEqual(guri.routes.map(([, path]) => path)); // a new route needs its line here
+  const got = {};
+  for (const [request, [body, ...expected]] of Object.entries(ROUTES)) {
+    got[request] = [];
+    for (const [i, who] of [guest, ana, emilia].entries()) {
+      const response = await who.raw(request, typeof body === "function" ? body(["guest", "ana", "emilia"][i]) : body);
+      got[request].push(response.status);
+      await response.body.cancel();
+      if (response.status !== expected[i]) continue;
+      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : "application/json");
+    }
+  }
+  expect(got).toEqual(Object.fromEntries(Object.entries(ROUTES).map(([request, [, ...expected]]) => [request, expected])));
+  await settle(guri);
+});
+
+test("nothing answers without the password, and a wrong one makes the next try wait", async () => {
+  expect((await guest.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions"]);
+  expect((await guest.ask("GET /paths")).text).not.toContain("/agent");
+  await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
+  await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has
+  await expect(guest.ask("POST /sessions", { name: "emilia", password: "no" })).rejects.toMatchObject({ status: 401, message: "Wrong username or password." });
+  await expect(guest.ask("POST /sessions", { name: "nobody", password: "no" })).rejects.toMatchObject({ status: 429 });
+  await expect(guest.ask("POST /sessions", { name: "emilia", password: PASSWORD })).rejects.toMatchObject({ status: 429 });
+  guri.sessions.waits.clear();
+  const { token, person, ...more } = await guest.ask("POST /sessions", { name: "emilia", password: PASSWORD });
+  expect([person, more, token.length]).toEqual(["emilia", {}, 43]);
+});
+
+test("what a request needs is checked, and what it sends has to be an object in JSON", async () => {
+  await expect(emilia.ask("POST /messages", { channel: "terminal" })).rejects.toMatchObject({ status: 400, message: '"text" is missing' });
+  await expect(emilia.ask("POST /messages", { text: "hello" })).rejects.toMatchObject({ status: 400, message: '"channel" is missing' });
+  await expect(guest.ask("POST /sessions", { name: "emilia" })).rejects.toMatchObject({ status: 400, message: '"password" is missing' });
+  await expect(emilia.ask("POST /messages", "{no")).rejects.toMatchObject({ status: 400, message: "the body has to be JSON" });
+  await expect(emilia.ask("POST /messages", "[1]")).rejects.toMatchObject({ status: 400, message: "the body has to be an object" });
+  await expect(emilia.ask("POST /images", { data: "A".repeat(17 * 1024 * 1024) })).rejects.toMatchObject({ status: 413 });
+  await expect(emilia.ask("GET /no/route")).rejects.toMatchObject({ status: 404, message: "there is no GET /no/route" });
+  await expect(emilia.ask("GET /channels/no-channel")).rejects.toMatchObject({ status: 404 });
+  await expect(emilia.ask("POST /channels", { channel: "terminal" })).rejects.toMatchObject({ status: 409 });
+  // What the route names wins over the body, and a path needs its % in the address.
+  await emilia.ask("PATCH /channels/terminal", { channel: "guri/emilia", goal: "from the route" });
+  expect((await emilia.ask("GET /channels")).map(({ path, goal }) => [path, goal])).toContainEqual(["terminal", "from the route"]);
+  expect(await emilia.ask(`GET /channels/${encodeURIComponent("@guri")}`)).toEqual({ join: idOf("guri/emilia") });
+  expect(await emilia.ask(`GET /channels/${encodeURIComponent("#terminal")}`)).toEqual({ join: idOf("terminal") });
+});
+
+test("a request reaches only the routes, and the ones of the owner only the owner", async () => {
+  const { paths } = await emilia.ask("GET /paths?under=probe");
+  expect(paths.map(({ path, by = "code" }) => `${path} | ${by}`)).toEqual(["GET /probe/who | person bot", "probe/people | person", "probe/key | code", "POST /probe/inner | person", "GET /probe/owner | owner"]);
+  const input = { text: "token-x", command: "echo hi", model: "sonnet", messages: [], path: "bash/run" };
+  for (const path of ["probe/key", "probe/people", "model/ask", "provider/claude/ask", "provider/mine/account", "bash/run", "path/call", "message/recall", "program/run", "agent/forget", "tui/ui/open"]) {
+    for (const method of ["GET", "POST", "PUT"]) await expect(emilia.ask(`${method} /${path}`, method === "GET" ? undefined : input)).rejects.toMatchObject({ status: 404, message: `there is no ${method} /${path}` });
+  }
+  expect(provider.requests).toHaveLength(0);
+  expect(await emilia.ask("POST /probe/inner")).toEqual({ text: "THE KEY" }); // the code of a plugin can
+  await expect(ana.ask("GET /probe/owner")).rejects.toMatchObject({ status: 403, message: "only the owner can do that" });
+  expect(JSON.stringify([await emilia.ask("GET /paths"), await emilia.ask("GET /agents"), await emilia.ask("GET /config")])).not.toMatch(new RegExp(`argon|bcrypt|\\$2b\\$|${emilia.token}`));
+});
+
+test("who asks is who logged in or who wrote, whatever the request says, and a bot only has its tools", async () => {
+  const screen = await enter("ana");
+  expect(JSON.parse((await ana.ask("GET /probe/who?person=emilia")).text)).toEqual({ person: "ana", input: { person: "emilia" } });
+  expect((await ana.raw("GET /probe/who", undefined, { "x-person": "emilia", cookie: `token=${emilia.token}` })).status).toBe(200);
+  provider.answers = [[["who", { person: "emilia" }], ["people", {}], ["key", {}]], "done"];
+  await ana.ask("POST /messages", { channel: "terminal", text: "@guri who am I?", author: "emilia", person: "emilia" });
+  await until(() => screen.of("message").some(({ content }) => content.text === "done"));
+  expect(screen.of("message").find(({ content }) => content.text.includes("who am I")).author).toBe("ana");
+  const results = JSON.parse(lastRead()).at(-1).content.map(({ content }) => content);
+  expect(results).toEqual([JSON.stringify({ person: "ana", tool: "guri", input: { person: "emilia" } }), 'Error: "people" does not exist', 'Error: "key" does not exist']);
+  expect(guri.usable("bot").map(({ as }) => as).join()).toBe("help,call,agent,profile,clear,compact,model,color,config,quit,recall,read,bash,who");
+});
+
+test("a private conversation does not get to anybody else", async () => {
+  const [mine, theirs] = [await enter("emilia"), await enter("ana")];
+  provider.answers = ["PRIVATE ANSWER"];
+  await emilia.ask("POST /messages", { channel: "guri/emilia", text: "PRIVATE QUESTION" });
+  await until(() => JSON.stringify(mine.of("message")).includes("PRIVATE ANSWER"));
+  const place = encodeURIComponent("guri/emilia");
+  for (const request of [["POST /messages", { channel: "guri/emilia", text: "hello" }], [`PATCH /channels/${place}`, { goal: "x" }], [`GET /messages?channel=${place}`], [`GET /messages?channel=${idOf("guri/emilia")}`], [`GET /channels/${place}`], [`DELETE /channels/${place}/turn`], [`PUT /channels/${place}/members/ana`]]) {
+    await expect(ana.ask(...request), request[0]).rejects.toMatchObject({ status: 403, message: "#guri/emilia is private" });
+  }
+  expect(await ana.ask("GET /messages?q=private")).toEqual([]);
+  expect((await emilia.ask("GET /messages?q=private")).map(({ content }) => content.text)).toEqual(["PRIVATE QUESTION", "PRIVATE ANSWER"]);
+  expect(JSON.stringify([theirs.events, await ana.ask("GET /messages"), await ana.ask("GET /channels"), await ana.ask("GET /agents")])).not.toMatch(/PRIVATE|guri\/emilia/);
+});
+
+test("a bot moves only the screens of who asked, and they know from where", async () => {
+  const [here, there, other] = [await enter("emilia"), await enter("emilia"), await enter("ana")];
+  provider.answers = [[["call", { path: "POST /channels", input: '{"channel":"terminal/trip","move":true}' }]], "done"];
+  await emilia.ask("POST /messages", { channel: "terminal", text: "@guri open one for the trip" });
+  await until(() => here.of("move").length && there.of("move").length);
+  expect([here.of("move"), there.of("move")]).toEqual(Array(2).fill([{ from: idOf("terminal"), to: idOf("terminal/trip") }]));
+  await until(() => other.of("message").some(({ content }) => content.text === "done"));
+  expect(other.of("move")).toEqual([]);
+});
+
+test("what one changes, the others see", async () => {
+  const [, theirs] = [await enter("emilia"), await enter("ana")];
+  await emilia.ask("PUT /statuses/doing", { key: "d" });
+  await emilia.ask("PATCH /channels/terminal", { status: "doing" });
+  await until(() => theirs.of("channel").at(-1).status === "doing");
+  expect(theirs.of("status").at(-1)).toMatchObject({ id: "doing", name: "doing", key: "d" });
+  await emilia.ask("DELETE /statuses/doing");
+  await until(() => theirs.of("status").at(-1).gone);
+  expect(theirs.of("status").at(-1)).toEqual({ id: "doing", gone: true });
+  expect((await ana.ask("GET /statuses")).map(({ name }) => name)).toEqual(["working"]);
+});
+
+test("a channel that changes its name does not leave anybody out", async () => {
+  const id = guri.create("@guri/hello", "emilia");
+  const screen = await enter("emilia");
+  await emilia.ask("POST /messages", { channel: id, text: "/rename testing" });
+  await until(() => screen.of("channel").at(-1).name === "@guri/testing");
+  await emilia.ask("POST /messages", { channel: id, text: "still here" });
+  await until(() => screen.of("message").at(-1).content.text === "ok");
+  expect((await emilia.ask(`GET /messages?channel=${idOf("guri/emilia")}`)).findLast(({ content }) => content.child).content.child).toBe(id);
+  expect((await emilia.ask("GET /channels")).map(({ name }) => name)).not.toContain("@guri/hello");
+  expect(screen.of("move")).toEqual([]);
+});
+
+test("the messages come by pages, and only the ones of the channels of who asks", async () => {
+  const id = guri.create("pages", "emilia");
+  for (let i = 1; i <= 6; i++) guri.dispatch({ channel: id, author: "emilia", content: { text: `page ${i}` } });
+  const texts = async (query) => (await emilia.ask(`GET /messages?channel=pages${query}`)).map(({ content }) => content.text);
+  const all = await emilia.ask("GET /messages?channel=pages");
+  expect(all.map(({ content }) => content.text)).toEqual([1, 2, 3, 4, 5, 6].map((i) => `page ${i}`));
+  expect(Object.keys(all[0]).sort()).toEqual(["at", "author", "channel", "content", "id", "person", "read"]);
+  expect(await texts(`&after=${all[3].id}`)).toEqual(["page 5", "page 6"]);
+  expect(await texts(`&before=${all[2].id}`)).toEqual(["page 1", "page 2"]);
+  expect(await texts("&q=PAGE%203")).toEqual(["page 3"]);
+  expect(await texts(`&after=${all[0].id}&before=${all[3].id}`)).toEqual(["page 2", "page 3"]);
+  expect((await ana.ask("GET /messages?q=page")).length).toBe(0);
+  await expect(ana.ask("GET /messages?channel=pages")).rejects.toMatchObject({ status: 403 });
+});
+
+test("an image is only for who can read a message that names it", async () => {
+  const mark = (await emilia.ask("POST /images", { data: JPEG })).text;
+  const name = mark.match(/^\[image ([0-9a-f]{16}\.jpg)\]$/)[1];
+  expect(await emilia.status(`GET /images/${name}`)).toBe(404); // nobody said it yet
+  await emilia.ask("POST /messages", { channel: "guri/emilia", text: `look ${mark}` });
+  await settle(guri);
+  const response = await emilia.raw(`GET /images/${name}`);
+  expect([response.status, response.headers.get("content-type"), Buffer.from(await response.arrayBuffer()).toString("base64")]).toEqual([200, "image/jpeg", JPEG]);
+  expect(await ana.status(`GET /images/${name}`)).toBe(404);
+  expect(await guest.status(`GET /images/${name}`)).toBe(401);
+  for (const bad of ["..%2Fconfig.json", "..%2F..%2Fchat.db", "x.jpg"]) expect(await emilia.status(`GET /images/${bad}`)).toBe(404);
+  await expect(emilia.ask("POST /images", { data: Buffer.from("not an image").toString("base64") })).rejects.toMatchObject({ status: 400 });
+});
+
+test("each one sees and closes their own sessions, and a closed one answers nothing", async () => {
+  const [first, second, third] = [await enter("ana"), await client(guri).login("ana"), await client(guri).login("ana")];
+  const mine = await first.ask("GET /sessions");
+  expect(mine.filter(({ current }) => current)).toHaveLength(1);
+  expect(Object.keys(mine[0]).sort()).toEqual(["created", "current", "device", "id", "used"]);
+  const { id } = (await second.ask("GET /sessions")).find(({ current }) => current);
+  await expect(emilia.ask(`DELETE /sessions/${id}`)).rejects.toMatchObject({ status: 404 }); // it is not hers
+  expect(await second.status("GET /channels")).toBe(200);
+  expect(await third.ask(`DELETE /sessions/${id}`)).toEqual({ closed: 1 });
+  expect(await second.status("GET /channels")).toBe(401);
+
+  expect((await third.ask("DELETE /sessions/others")).closed).toBeGreaterThan(0);
+  await first.ended; // its stream was closed with it
+  expect(await first.status("GET /channels")).toBe(401);
+  expect((await third.ask("GET /sessions")).map(({ current }) => current)).toEqual([true]);
+  expect(await emilia.status("GET /channels")).toBe(200);
+  expect(await third.ask("DELETE /sessions/current")).toEqual({ closed: 1 });
+  expect(await third.status("GET /sessions")).toBe(401);
+  Object.assign(ana, await client(guri).login("ana"));
+});

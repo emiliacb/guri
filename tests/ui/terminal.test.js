@@ -200,7 +200,6 @@ test("a narrow terminal hides the sidebars until an arrow asks for one", async (
 test("a change in ui.js, in sidebar.js or in tui gets to the screen that is open", async () => {
   await press("a draft");
   await sees("a draft");
-  guri.sql("INSERT INTO ui (ui, feature, plugin, function) VALUES ('tui', 'new/one', 'tui', 'loading')"); // a path that the screen does not use
   writeFileSync(join(code, "src", "ui.js"), readFileSync(join(code, "src", "ui.js"), "utf8").replace("connect your", "CONNECT your"));
   writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("key becomes", "KEY becomes"));
   await Bun.sleep(1_500);
@@ -331,8 +330,8 @@ test("the views of the plugins are tabs of the left sidebar, which are only aske
   await chooses("milk");
   await sees("two liters of it · Enter taste · x throw away · 3 fail");
   const asked = views.asked.length;
-  guri.onRefresh("notes/list");
-  guri.onRefresh("notes/none");
+  guri.onRefresh("GET /notes");
+  guri.onRefresh("GET /notes/none");
   await until(() => views.asked.length === asked + 1);
   await Bun.sleep(300);
   expect(views.asked).toHaveLength(asked + 1);
@@ -356,7 +355,7 @@ test("the actions of a row are done with their keys, and one that asks waits for
   await press("x", "\r");
   await until(() => views.done.join() === "emilia taste,emilia throw");
   await press("3");
-  await sees("there is no notes/gone");
+  await sees("there is no POST /notes/gone");
   await press(RIGHT);
   await chooses("the brand");
   await sees("‹ milk <b>now</b>");
@@ -441,7 +440,7 @@ test("a tab of a sidebar that is hidden is not asked for until it is opened", as
   screen.terminal.resize(80, 24);
   await Bun.sleep(300);
   const asked = views.asked.length;
-  guri.onRefresh("notes/list");
+  guri.onRefresh("GET /notes");
   await Bun.sleep(300);
   expect(views.asked).toHaveLength(asked);
   await press(LEFT);

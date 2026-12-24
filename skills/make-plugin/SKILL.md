@@ -5,14 +5,14 @@ description: Add a provider, an agent, a path of your own or a UI to guri, or re
 
 A plugin is a folder, `~/.guri/plugins/<name>/`, with `<name>.js` and `plugin.json`. guri reads it from there, and works the same without it.
 
-Everything that guri does is a path, like `channel/rename`: skills/use-paths has them all. `plugin.json` says which function of the plugin does each path, and a plugin can have any number of them, of any kind. Each one needs a `help`, one short sentence that says what it does, and its `params`, so path/list has them all. One that replaces another keeps what it had. `echo/plugin.json`:
+Everything that guri does is a path, like `channel/rename`: skills/use-paths has them all. `plugin.json` says which function of the plugin does each path, and a plugin can have any number of them, of any kind. Each one needs a `help`, one short sentence that says what it does, and its `params`, so `GET /paths` has them all. One that replaces another keeps what it had. `echo/plugin.json`:
 
 ```json
 {
   "provider/echo/ask": { "function": "ask", "help": "says how much it read", "models": ["echo"] },
   "agent/parrot/ask": { "function": "ask", "help": "the same, as an agent", "color": "#22aa66" },
-  "dice/roll": { "function": "roll", "by": "person bot", "as": "roll", "help": "roll a die", "params": ["sides?"] },
-  "dice/rolls": { "function": "rolls", "by": "person", "help": "the dice that were rolled", "view": "Dice" },
+  "POST /dice/rolls": { "function": "roll", "by": "person bot", "as": "roll", "help": "roll a die", "params": ["sides?"] },
+  "GET /dice": { "function": "rolls", "by": "person", "help": "the dice that were rolled", "view": "Dice" },
   "channel/rename": "rename",
   "lines/ui/open": { "function": "open", "help": "opens a UI that prints lines" }
 }
@@ -33,28 +33,26 @@ const rolled = [];
 export function roll({ sides = 6 }, { person, call }) {
   const title = `${person} got a ${1 + Math.floor(Math.random() * sides)}`;
   rolled.unshift({ id: rolled.length, title, status: "rolled" });
-  call("view/refresh", { path: "dice/rolls" });
+  call("view/refresh", { path: "GET /dice" });
   return title;
 }
 
-export const rolls = () => ({ rows: [{ id: "new", title: "Roll a die", actions: [{ title: "roll it", path: "dice/roll" }] }, ...rolled] });
+export const rolls = () => ({ rows: [{ id: "new", title: "Roll a die", actions: [{ title: "roll it", path: "POST /dice/rolls" }] }, ...rolled] });
 
 export function rename(input, { before }) {
   if (input.name.length < 3) throw new Error("that name is too short");
   return before(input);
 }
 
-export async function open({ url, openTerminal }) {
+export async function open({ url, unix, openTerminal }) {
   const { ask } = openTerminal();
-  let last = 0;
-  const { call } = await connect(url, (event, data) => {
-    if (event !== "view/changed") return;
-    for (const { id, author, content } of data.messages) if (id > last) console.log(`${author}: ${content.text}`);
-    last = data.messages.at(-1)?.id ?? last;
-  });
-  await call("session/open", { name: await ask("Username: "), password: await ask("Password: ", true) });
-  await call("view/open", { channel: "@parrot" });
-  for (;;) await call("message/send", { channel: "@parrot", text: await ask("") });
+  const { call, listen } = connect({ url, unix });
+  await call("POST /sessions", { name: await ask("Username: "), password: await ask("Password: ", true) });
+  const { join } = await call("GET /channels/:channel", { channel: "@parrot" });
+  const print = ({ channel, author, content }) => { if (channel === join && content) console.log(`${author}: ${content.text}`); };
+  (await call("GET /messages", { channel: join })).forEach(print);
+  await listen((event, data) => { if (event === "message") print(data); });
+  for (;;) await call("POST /messages", { channel: join, text: await ask("") });
 }
 ```
 
@@ -63,8 +61,8 @@ A function gets the input of the path and who asks: `person`, `bot`, `channel`, 
 - **A provider** is `provider/<name>/ask`. It offers its `models`: `/agent bot echo` creates a bot with one, and guri calls the function for each of its steps. To use a tool, return a `tool_use` block with `stop: "tool_use"`: guri runs it and asks again. With `"key": { "name", "title", "url" }` guri asks for that API key when the gateway opens, keeps it in the keychain and passes it in `key`. `"secrets": ["NAME"]` keeps an environment variable away from the commands of the bots.
 - **An agent** is `agent/<name>/ask`: @parrot is there the first time that the gateway opens with the plugin, and the function answers for it. Its model has its name, or the first of its `models`.
 - **The account of each person**, instead of a key: add next to `ask` a path `account`, like `"agent/parrot/account": { "function": "read", "help": "reads the account", "title": "Parrot", "command": "parrot login" }`. guri asks each person for theirs, the function gets what they pasted in `text` and returns the account or throws what is wrong, and each step gets in `account` the one of who asks. An error with `badAccount` makes guri ask for it again. plugins/claude is an example.
-- **A path of your own**, like `dice/roll`. `by` says who reaches it from outside: a `person` from any screen, and with `as` also by writing `/roll 20`; a `bot` as the tool `roll`; a `guest` before logging in. Without `by` only the code of guri and of the plugins can run it: leave it out of anything that gives or spends a key or an account.
-- **Something to show**, like `dice/rolls`: with `"view": "Dice"`, its title, a path that a person can reach is a view. It returns plain data, `{ title?, rows }`, and each UI shows it as it wants: the plugin does not know any UI, and never names one. tui and wui make a tab of it. A row has an `id` that no other one has and a `title`, and it can have a `text`, a `status` that groups it, more rows in `inside`, and `actions`: `{ title, path, input?, key?, confirm? }`. Enter or a click does the first one and `key`, one character, any of them. It runs that path for the person who is looking, so they have to be able to reach it, after asking what `confirm` says. With `"path": "channel/enter"` it takes them to a channel. When what it returns changes, run `view/refresh` with its path, but not from the view itself: it is asked for again by the screens where it is seen, and also after an action and when the person goes to another channel, which is in `channel`.
+- **A path of your own**, like `POST /dice/rolls`. With a method its name is its route, and the gateway answers it over HTTP like the ones of the core: what the route names with a colon comes in the input with the rest. `by` says who reaches it from outside: a `person` from any screen or script, and with `as` also by writing `/roll 20`; a `bot` as the tool `roll`; a `guest` before logging in; the `owner`, who is the first person. Without a method, like `dice/roll`, it is only a command and a tool. Without `by` only the code of guri and of the plugins can run it: leave it out of anything that gives or spends a key or an account.
+- **Something to show**, like `GET /dice`: with `"view": "Dice"`, its title, a route that a person can reach is a view. It returns plain data, `{ title?, rows }`, and each UI shows it as it wants: the plugin does not know any UI, and never names one. tui and wui make a tab of it. A row has an `id` that no other one has and a `title`, and it can have a `text`, a `status` that groups it, more rows in `inside`, and `actions`: `{ title, path, input?, key?, confirm? }`. Enter or a click does the first one and `key`, one character, any of them. It asks for that route for the person who is looking, so they have to be able to reach it, after asking what `confirm` says. With `"path": "GET /channels/:channel"` it takes them to the `channel` of its input. When what it returns changes, run `view/refresh` with its path, but not from the view itself: it is asked for again by the screens where it is seen, and also after an action and when the person goes to another channel, which is in `channel`.
 - **Replacing a path**: say it again. The last one wins, your plugins after the included ones, and it keeps what you do not say, like `by`.
 - **A bridge**, to talk with the bots from another service: `bridge/<name>/open` and `bridge/<name>/send`. The gateway runs `open` once and it listens until `signal` ends. If it throws, guri opens it again after a while, or never if it is a `Fatal`. It gives what arrives to `receive({ id, from, name, text, images, to, refuse })` and waits for it: when it returns, the message is saved and the service can forget it. When it throws, the service has to give it again. `send({ to, text, id })` takes an answer there: it throws a `Fatal` only if that answer can never arrive, and with any other error guri sends it again, with the same `id`. With `bridge/<name>/typing`, which gets `{ to }` and `signal`, it can show that a bot is on it.
   - **Whoever can write to a bot can run commands**, and `from` is all that says who writes: be sure of it, and give only what that person wrote now, in a place where only they are. For the rest, like what they forward, give `refuse` with the reason.
@@ -72,7 +70,7 @@ A function gets the input of the path and who asks: `person`, `bot`, `channel`, 
   - No error can have the key in its text: guri shows it.
 - **Something that is off until somebody wants it**: with `"when": "name"` the path is only there if config.json has a value in `name`, and the function gets that value in `settings`. It also gets `dir`, the folder of the data, and in `key` the one that the path asks for. In a key, `"env": "NAME"` is the variable that can have it, for a server without a keychain.
 - **Running the bots somewhere else**: replace `program/run`, which runs every program of a bot, `agent/wake`, which is called when a bot starts a turn and nothing waits for it, and `agent/place`, which tells the bot where it is. plugins/boat is an example.
-- **A UI** is `<name>/ui/open`, and `guri lines` opens it. It gets `url`, `openTerminal`, `attach`, `plugins` and `state`, and returns the function that closes it: with it guri loads the UI again when its code changes, and `state` is what it keeps. The one above is made from scratch, with only the paths, and it never returns, so it has to be opened again. The views that there are come in `views` of view/changed, with their `path` and `title`: a UI calls the path of the ones that it wants to show, again after each event view/refresh, and `View` in src/guri.js says what they return. To change a part of tui or wui, replace one of theirs, like `"tui/message/list": "myRows"`: src/ui.js lists them. The ones of wui go in `page.js`, because they run in the browser. A row of the table `ui` of chat.db does the same.
+- **A UI** is `<name>/ui/open`, and `guri lines` opens it. It gets `url` and `unix`, which say where the gateway is as `connect()` takes them, `openTerminal`, `image`, `settings`, which is what config.json has under its name, `plugins` and `state`, and returns the function that closes it: with it guri loads the UI again when its code changes, and `state` is what it keeps. The one above is made from scratch, with only the routes, and it never returns, so it has to be opened again. skills/use-paths says what `GET /events` sends. The views that there are come in its `view` rows, with their `path` and `title`: a UI asks for the ones that it wants to show, again after each event `refresh`, and `View` in src/guri.js says what they return. One for the browser says its page, like `"browser": "page.html"`: the gateway serves the files of its folder, and `guri <name>` can serve them from another computer with `serveWeb`, as plugins/wui does. To change a part of tui or wui, replace the whole plugin, as it says below.
 
 Import guri with `"guri"` and `"guri/ui"`, or `"/ui.js"` in page.js.
 
