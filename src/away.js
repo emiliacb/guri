@@ -113,7 +113,7 @@ export function createAway(guri) {
     /** @param {string} [bridge] one where the person has linked their account, or nothing to turn it off. It starts from now */
     set(person, bridge = "") {
       const names = guri.bridges.waysOf(person).map((one) => one.bridge);
-      if (bridge && !names.includes(bridge)) throw new Fatal(`it can be ${names.join(", ") || "nothing yet"}: only a service that you linked with /link and where you have written since`);
+      if (bridge && !names.includes(bridge)) throw new Fatal(`it can be ${names.join(", ") || "nothing yet"}: only a service that you linked in the settings and where you have written since`);
       guri.sql("INSERT INTO away (agent, bridge, message) SELECT id, ?, ? FROM agents WHERE name = ? ON CONFLICT (agent) DO UPDATE SET bridge = excluded.bridge, message = excluded.message", bridge, guri.lastId(), person);
       retries.delete(person);
       guri.onChange();

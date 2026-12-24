@@ -13,14 +13,14 @@ const colorOf = (guri, name) => guri.agents().find((one) => one.name === name).c
 
 test("there are few commands, and the others say what to do without going to a bot", async () => {
   const guri = createGuri();
-  expect(guri.usable("person").map(({ slash }) => slash).join()).toBe("help,link,clear,compact,model,settings,quit");
-  for (const name of ["agent", "profile", "color", "config", "join", "create", "channel", "rename", "status", "routine", "unlink", "nothing"]) {
-    expect(await say(guri, `/${name} x`, "guri/emilia")).toBe(`Error: /${name} does not exist. Ask an agent for it in your own words, or write /help to see the commands`);
+  expect(guri.usable("person").map(({ slash }) => slash).join()).toBe("help,clear,compact,settings,quit");
+  for (const name of ["agent", "profile", "color", "config", "join", "create", "channel", "rename", "status", "routine", "link", "unlink", "model", "invite", "password", "remove", "logout", "@guri", "nothing"]) {
+    expect(await say(guri, `/${name} x`, "guri/emilia")).toBe(`Error: /${name} does not exist. Look in /settings, ask an agent for it in your own words, or write /help to see the commands`);
   }
   expect(await say(guri, "/settings people", "guri/emilia")).toBe("The settings do not open from here. Open them on a screen of guri"); // from a script or another service
   expect(provider.requests).toHaveLength(0);
   const help = await say(guri, "/help", "guri/emilia");
-  expect(help.match(/^\/\w+/gm)).toEqual(["/help", "/link", "/clear", "/compact", "/model", "/settings", "/quit"]);
+  expect(help.match(/^\/\w+/gm)).toEqual(["/help", "/clear", "/compact", "/settings", "/quit"]);
   expect(help).toContain("ask an agent in your own words");
 });
 
@@ -73,7 +73,7 @@ test("a bot that another bot asks cannot change the color of that one", async ()
 
 test("a bot cannot link another service, or end it", async () => {
   const guri = createGuri();
-  const answers = await does(guri, [["link", { bridge: "remove x" }], uses("bridge/link", { bridge: "remove x" }), uses("bridge/link")]);
+  const answers = await does(guri, [["link", { bridge: "x" }], uses("POST /links", { bridge: "x", channel: "terminal" }), uses("DELETE /links/:bridge", { bridge: "x" })]);
   expect(answers[0]).toContain('"link" does not exist');
   for (const answer of answers.slice(1)) expect(answer).toStartWith("Error: path can be ");
   expect(provider.requests.at(-1).tools.map(({ name }) => name)).not.toContain("link");
