@@ -1,7 +1,7 @@
 /** The work of the agents in the terminal, with the keys and with the mouse. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { addTasks, createGateway, until } from "../setup.js";
-import { DOWN, ESCAPE, LEFT, RIGHT, createTerminal } from "../terminal.js";
+import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
@@ -116,4 +116,22 @@ test("the one that works is stopped or archived in its row", async () => {
   await click("Archive it");
   await until(() => answers.length === 1);
   expect(answers.pop()).toEqual({ channel: guri.channelId("guri/emilia/header") });
+});
+
+test("the tasks that were opened together are one card, and a click or the arrows open one", async () => {
+  for (const [name, state] of [["maps", "done"], ["words", "working"]]) {
+    work({ [name]: { agent: "guri", state, result: "ready" } });
+    guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a task", child: guri.channelId(`guri/emilia/${name}`) } });
+  }
+  await press("#sales\r");
+  await sees("1 of 2 done");
+  await sees("✓ maps  Goal met");
+  await click("words", { after: "1 of 2 done" });
+  await goes("words");
+  await press("#sales\r");
+  await goes("#sales");
+  await press(UP, UP);
+  await chooses("✓ maps");
+  await press("\r");
+  await goes("maps");
 });
