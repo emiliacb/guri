@@ -269,3 +269,11 @@ test("a path with `when` is only there if config.json says so, and gets its sett
   guri.readPaths();
   expect(guri.paths.has("far/show")).toBe(false);
 });
+
+test("a plugin knows who the owner is and the address of the gateway", async () => {
+  const dir = createData();
+  addPlugin(dir, "far", "export const show = (_, { owner, url }) => ({ owner, url });", { "GET /far": { function: "show", help: "shows them", by: "person" } });
+  const guri = createGateway(dir);
+  expect(await (await client(guri).login("ana")).ask("GET /far")).toEqual({ owner: "emilia", url: guri.url });
+  guri.close();
+});
