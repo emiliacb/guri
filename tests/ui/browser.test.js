@@ -321,6 +321,12 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
   await press("ArrowRight");
   await until(() => value('document.querySelector("#left .notice").textContent.startsWith("no notes")'), "what failed");
   await shot("failed");
+  await press("m", "m");
+  await press("ArrowRight");
+  await until(() => value('document.querySelector("#right .tab.held").textContent.startsWith("A title")'), "it is at the right");
+  await shot("moved");
+  await press("ArrowLeft");
+  await press("Escape");
   await clickOn("#left .tab", "Channels");
   await press("Escape");
   await until(async () => (await rows("left")).includes("#sales"), "the channels");

@@ -36,6 +36,7 @@ export function createSidebars({ app, go, edit }) {
 
   state.folded ??= {}; // the statuses that this screen folded or unfolded, by name
   state.tabs ??= {}; // the view that each side shows, by its path. Without one, its channels
+  state.sides ??= {}; // where the person took each view, by its path
 
   /** The channels of the left, or the private conversations of the right, as the rows of a view. The one on the screen, and the ones it is in, are open, and `level` is the one to show for it: what it has inside, or where it is. */
   function channelsAt(where) {
@@ -52,8 +53,8 @@ export function createSidebars({ app, go, edit }) {
     return { items, level, isOpen: ({ name }) => here.startsWith(`${name}/`) };
   }
 
-  /** The channels go first, and then the views of the plugins, which are at the left. */
-  const tabsAt = (where) => [{ title: where === "left" ? "Channels" : "Private" }, ...app.views().filter(() => where === "left").map(({ path, title }) => ({ path, title: app.view(path).title || line(title) }))];
+  /** The channels go first, and then the views of the plugins, which are at the left until the person takes them to the other side. */
+  const tabsAt = (where) => [{ title: where === "left" ? "Channels" : "Private" }, ...app.views().filter(({ path }) => (state.sides[path] ?? "left") === where).map(({ path, title }) => ({ path, title: app.view(path).title || line(title) }))];
 
   /** The view that a side shows, or nothing for its channels. */
   const pathAt = (where) => tabsAt(where).find(({ path }) => path === state.tabs[where])?.path;
@@ -186,11 +187,19 @@ export function createSidebars({ app, go, edit }) {
     return true;
   }
 
-  /** What a key does on the tabs. Left and Right change the one that is seen. */
-  function barKey(key, { tabs, rows }) {
+  /** What a key does on the tabs. Left and Right change the one that is seen, and after the master key they take a view to that side. */
+  function barKey(key, { tabs, path, rows, held }) {
     const { where } = side;
     const next = { left: -1, right: 1 }[key];
-    if (next) {
+    if (next && held) {
+      if (key === where) return true;
+      state.sides[path] = key;
+      delete state.tabs[where];
+      choose(key, path);
+      side.held = true;
+    } else if (path && key === app.master()) side.held = !held;
+    else if (held) side.held = false;
+    else if (next) {
       const tab = tabs[tabs.findIndex(({ current }) => current) + next];
       if (tab) choose(where, tab.path);
     } else if (key === "enter" || key === " ") side.id = undefined;
@@ -272,7 +281,8 @@ export function createSidebars({ app, go, edit }) {
     chosen() {
       const { path, rows, chosen: at, held, onBar } = side ? sidebar(side.where) : { rows: [] };
       const row = rows[at];
-      if (onBar) return { text: "← → change the tab · ↓ goes in" };
+      if (onBar && held) return { text: "← → take it to that side · Enter leaves it" };
+      if (onBar) return { text: `← → change the tab · ↓ goes in${path ? ` · ${app.master()} moves it` : ""}` };
       if (held) return { text: "arrows move it · Enter leaves it" };
       if (row?.header) return { text: path ? "Enter folds" : "Enter folds · any key becomes its shortcut" };
       return { row, text: path && row ? [row.text, ...row.actions.map(({ title, key }, i) => `${i ? key : "Enter"} ${title}`)].filter(Boolean).join(" · ") : undefined };

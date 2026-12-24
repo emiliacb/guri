@@ -100,7 +100,7 @@ nav > .act.open { color: var(--text); font-weight: 600; }
 .channel.current { color: var(--text); font-weight: 600; }
 .row.chosen { background: var(--accent); color: var(--raised); }
 .row.chosen .act { color: inherit; }
-.row.held { box-shadow: 0 0 0 2px var(--text); }
+.row.held, .tab.held { box-shadow: 0 0 0 2px var(--text); }
 @media (hover: hover) and (pointer: fine) {
   .row:hover:not(.chosen) { background: var(--raised); }
   .status:hover .act, .row:hover .more { display: block; }

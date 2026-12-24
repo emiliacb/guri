@@ -363,6 +363,24 @@ test("a tab that is empty or fails says it, and the keys go on", async () => {
   await press(ESCAPE);
 });
 
+test("the master key takes a tab to the other side, and the channels stay", async () => {
+  await press(LEFT, LEFT);
+  await chooses("Notes");
+  await press("m", LEFT);
+  await sees("↔");
+  await press(RIGHT);
+  await until(() => shown().split("\n")[0].includes("Private  Notes"));
+  expect(listed()[0]).toBe("Channels  Empty  A ti…");
+  await press("\r", LEFT);
+  await chooses("Private");
+  await press("m", RIGHT);
+  await until(() => !chosen()); // it is for the text: this one stays where it is
+  await press("\x15", RIGHT, LEFT, RIGHT, "m", LEFT);
+  await until(() => listed()[0].startsWith("Channels  Notes"));
+  expect(shown()).not.toContain("Private");
+  await press("m", ESCAPE);
+});
+
 test("a tab of a sidebar that is hidden is not asked for until it is opened", async () => {
   screen.terminal.resize(80, 24);
   await Bun.sleep(300);

@@ -4,7 +4,7 @@ import { icon } from "./icon.js";
 
 const SOCKET = `ws://${location.host}/socket`;
 const PINNED_LINES = 3; // of the message that stays at the top
-const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "tabs"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "tabs", "sides"]; // of the state, when the page is loaded again
 const [chat, left, right, scroll, thread, pinned, drawer, status, prompt, field, door] = ["chat", "left", "right", "scroll", "thread", "pinned", "drawer", "status", "prompt", "field", "door"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const KEYS = { Backspace: "backspace", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Tab: "tab", Escape: "escape" };
@@ -95,7 +95,7 @@ const button = (act, title, ...children) => Object.assign(element("button", "act
 
 /** The tabs of a side, and one level of what it shows, below the name of the row it is in and grouped by status. */
 function sidebarNodes({ tabs, onBar, note, failed, above, up, rows, bottom, current, chosen, held }) {
-  const bar = element("div", "tabs", ...tabs.map((tab) => Object.assign(button("tab", tab.title, tab.title), { path: tab.path, className: `act tab${tab.current ? onBar ? " current chosen" : " current" : ""}` })));
+  const bar = element("div", "tabs", ...tabs.map((tab) => Object.assign(button("tab", tab.title, tab.title), { path: tab.path, className: ["act tab", tab.current && "current", tab.current && onBar && "chosen", tab.current && onBar && held && "held"].filter(Boolean).join(" ") })));
   const nodes = rows.map((row, i) => {
     const { header, title, text, actions = [], folded, count, pinned, collapsed, key, more } = row;
     const kinds = [header ? "status" : "channel", i === bottom && "bottom", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];

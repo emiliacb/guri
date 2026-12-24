@@ -153,18 +153,18 @@ export function drawerRows(items, chosen, room, width) {
 const short = (text, width) => fit(text, Math.min(width, Bun.stringWidth(text)));
 
 /** The titles of the tabs in one row, from the first one that lets the current one be seen. */
-function tabsRow(tabs, onBar, width) {
+function tabsRow(tabs, onBar, held, width) {
   const at = tabs.findIndex(({ current }) => current);
-  const titles = tabs.map(({ title }) => ` ${short(clean(title), width - 4)} `);
+  const titles = tabs.map(({ title, current }) => ` ${short(clean(title), width - (held ? 6 : 4))}${current && held ? " ↔" : ""} `);
   let first = 0;
-  while (first < at && Bun.stringWidth(titles.slice(first, at + 1).join("")) + 2 > width) first++;
+  while (first < at && Bun.stringWidth(titles.slice(first, at + 1).join("")) + (first ? 2 : 1) > width) first++;
   return fit(paint(90, first ? "‹" : "") + titles.slice(first).map((title, i) => paint(first + i !== at ? 90 : onBar ? 7 : 1, title)).join(""), width);
 }
 
 /** The tabs of a side, and one level of what it shows, below the name of the row it is in and grouped by status, with the current one in bold. */
 function sidebarRows({ tabs, onBar, note, failed, above, rows, bottom, current, chosen, held }, where, height, width) {
   const head = [
-    ...(tabs.length ? [tabsRow(tabs, onBar, width - 1), paint(90, "─".repeat(width - 1))] : []),
+    ...(tabs.length ? [tabsRow(tabs, onBar, held && onBar, width - 1), paint(90, "─".repeat(width - 1))] : []),
     ...(above ? [paint(above.open ? 1 : 90, fit(` ‹ ${clean(above.name)}`, width - 1))] : []),
     ...(note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, width - 1))) : []),
   ];
