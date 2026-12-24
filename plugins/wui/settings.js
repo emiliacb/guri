@@ -36,7 +36,7 @@ const boxesOf = ({ title: section, groups }) => groups.flatMap(({ title, options
  * @param {HTMLElement} options.node
  * @param {any} options.app
  * @param {() => void} options.redraw
- * @param {{ go: (section: string) => void, leave: () => void }} options.on
+ * @param {{ go: (section?: string) => void, leave: () => void }} options.on
  */
 export function createSettings({ node, app, redraw, on }) {
   const panel = createPanel({ app, redraw });
@@ -45,10 +45,12 @@ export function createSettings({ node, app, redraw, on }) {
   const menu = element("nav", "sections", element("div", "top", withHint(back, "Back to the conversation", "Esc"), element("b", "", "Settings")), list);
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
   const pages = element("div");
-  const body = element("section", "page", problem, pages);
+  const up = button("up", "icon-button", icon("chevron-left", { size: 17 }));
+  const body = element("section", "page", element("div", "top", withHint(up, "All the settings", "Esc"), element("b", "", "Settings")), problem, pages);
 
   const opened = new Set(); // the ones of a list, by name
   let attends = false; // it takes the keys once there is something to give them to
+  let inside = false; // the address has a section. A narrow window shows only it, or only the list of them
 
   menu.ariaLabel = "Settings";
   node.append(menu, body);
@@ -106,7 +108,7 @@ export function createSettings({ node, app, redraw, on }) {
   node.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     const { act } = pressed ?? {};
-    if (act === "leave") api.escape();
+    if (act === "leave" || act === "up") api.escape();
     else if (act === "section") {
       app.state.notice = "";
       on.go(pressed.section);
@@ -123,6 +125,8 @@ export function createSettings({ node, app, redraw, on }) {
       const { sections, error } = panel.read();
       const found = sections.find((one) => one.name === name);
       const section = found ?? sections[0];
+      inside = Boolean(name);
+      node.classList.toggle("inside", inside);
       if (name && !found && sections.length) {
         app.state.notice = `there are no settings called ${name}`;
         on.go(section.name);
@@ -135,14 +139,15 @@ export function createSettings({ node, app, redraw, on }) {
     },
     /** Gives it the keys, on the section that is open. */
     focus() {
-      const current = list.querySelector(".current button");
+      const current = [...list.querySelectorAll(".current button"), up].find((one) => one.checkVisibility());
       attends = !current;
       (current ?? back).focus({ preventScroll: true });
     },
-    /** Goes back to the conversation. */
+    /** One step back: to the sections in a narrow window, and then to the conversation. */
     escape() {
       app.state.notice = "";
-      on.leave();
+      if (inside && up.checkVisibility()) on.go();
+      else on.leave();
     },
   };
   return api;
