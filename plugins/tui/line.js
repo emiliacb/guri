@@ -1,5 +1,6 @@
 /** The small fields: one line that is edited in the place of a name, while the input keeps what was written in it. */
 const segmenter = new Intl.Segmenter();
+const ERASERS = ["\x7f", "\b", "\x1b[3~", "\x15", "\x17"];
 const segments = (text) => [...segmenter.segment(text)].map(({ segment }) => segment);
 
 /** The whole text is `selected` until a key comes, unless there is more to write after it. */
@@ -10,8 +11,9 @@ export const lineOf = (text = "") => ({ text, at: text.length, selected: Boolean
  * @param {{ text: string, at: number, selected?: boolean }} line `at` is where the cursor is
  * @param {string} typed
  */
-export function typeIn({ text, at, selected }, typed) {
-  if (selected && !/^(\x1b|[\x01\x05])/.test(typed)) [text, at] = ["", 0];
+export function typeIn(line, typed) {
+  const { text, at, selected } = line;
+  if (selected && ERASERS.includes(typed)) return lineOf();
   const [before, after] = [text.slice(0, at), text.slice(at)];
   const back = at - (segments(before).at(-1)?.length ?? 0);
   const next = at + (segments(after)[0]?.length ?? 0);
@@ -28,7 +30,8 @@ export function typeIn({ text, at, selected }, typed) {
     case "\x05": case "\x1b[F": return { text, at: text.length };
   }
   const added = Bun.stripANSI(typed).replace(/[\x00-\x1f\x7f-\x9f\p{Co}]/gu, "");
-  return { text: before + added + after, at: at + added.length };
+  if (!added) return line;
+  return selected ? { text: added, at: added.length } : { text: before + added + after, at: at + added.length };
 }
 
 /** As it is seen in a width, with the cursor. What does not fit is left out at the start, and then at the end. The `hint` is there while it is empty. */

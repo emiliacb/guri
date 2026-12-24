@@ -384,13 +384,13 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       const { path, rows, chosen: at, held, onBar } = side ? sidebar(side.where) : { rows: [] };
       const row = rows[at];
       if (side?.choosing) return { text: "Enter chooses · ↑ ↓ move · Escape goes back" };
-      const actions = `${row && options(side.where, row.id).length ? " · Ctrl+O options" : ""}`;
-      const more = path ? actions : `${actions}${row && canRename(row) ? " · Ctrl+R rename" : ""} · Ctrl+S new status`;
+      const controls = [row && options(side.where, row.id).length && "O options", !path && row && canRename(row) && "R rename", !path && "S new status"].filter(Boolean);
+      const more = controls.length ? ` · Ctrl+${controls.join(", ")}` : "";
       if (side?.naming) return { text: `Enter ${side.naming.id === undefined ? "creates" : "renames"} it · Escape cancels` };
       if (onBar && held) return { text: "← → take it to that side · Enter leaves it" };
       if (onBar) return { text: `← → change the tab · ↓ goes in${path ? ` · ${app.master()} moves it` : more}` };
       if (held) return { text: "arrows move it · Enter leaves it" };
-      if (row?.header) return { text: path ? `Enter folds${more}` : `Enter folds · any key becomes its shortcut${more}` };
+      if (row?.header) return { text: path ? `Enter folds${more}` : `Enter folds · any key is its shortcut${more}` };
       return { row, keys: row && `Enter opens · Space stays${more}`, text: path && row ? [row.text, ...row.actions.map(({ title, key }, i) => `${i ? key : "Enter"} ${title}`)].filter(Boolean).join(" · ") + more : undefined };
     },
   };

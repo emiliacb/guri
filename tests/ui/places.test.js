@@ -12,7 +12,9 @@ const said = () => browser.value('document.querySelector("#status").innerText');
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip"]) guri.create(path, "emilia");
-  await Promise.all([terminal.open(), browser.open().then(browser.login)]);
+  await terminal.open(); // one after the other: the gateway makes a second login of the same person wait while the first one is checked
+  await browser.open();
+  await browser.login();
 }, 30_000);
 afterAll(async () => {
   terminal.screen.kill();
@@ -23,6 +25,7 @@ test("while there is no channel, its place in the prompt is gray", async () => {
   const colors = () => browser.value('(({ color, backgroundColor }) => [color, backgroundColor, getComputedStyle(document.querySelector("#status")).color].join("|"))(getComputedStyle(document.querySelector("#prompt .place")))');
   const [text, back, quiet] = (await colors()).split("|");
   expect(text).toBe(quiet);
+  await shot("label-none");
   expect(terminal.shown().split("\n").at(-1)).toContain("no channel");
   expect([...terminal.rows].sort(([a], [b]) => a - b).at(-1)[1]).toMatch(/\x1b\[(38;5;244|90)m ?no channel/);
   await browser.write("#terminal");
@@ -139,7 +142,7 @@ test("in the terminal the same keys open the same fields, in the row", async () 
   expect(names()).not.toContain("gone");
 
   await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("new trip"); });
-  await terminal.sees("Ctrl+R rename · Ctrl+S new status");
+  await terminal.sees("Ctrl+O options, R rename, S new status");
   await terminal.press("\x12", "\x15", "\x1b[200~old\n trip\x1b[201~");
   await until(() => terminal.listed().includes("old trip"), () => terminal.shown());
   await terminal.press("\r");
@@ -199,6 +202,7 @@ test("in the browser a click on the place finds another one, or creates it", asy
 
 test("in a narrow page the sidebars open from the sides of the place", async () => {
   await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: false });
+  await until(() => browser.value("innerWidth === 390 && document.querySelector('#prompt .side.right').getBoundingClientRect().right < 390"), "it is narrow");
   await shot("narrow");
   for (const [side, x] of [["left", 0], ["right", 1]]) {
     expect(await browser.value(`document.querySelector("#${side}").getBoundingClientRect().width`)).toBe(0);
@@ -225,7 +229,16 @@ test("in the terminal a key opens the same field", async () => {
   await terminal.press("\x07", "terminal/one more", "\r");
   await until(() => guri.exists("terminal/one more"));
   await until(() => /#terminal\/one more.*a draft/.test(terminal.shown().split("\n").at(-1)), () => terminal.shown());
-  await terminal.press("\x07", "#sal", ESCAPE);
+  await terminal.press("\x07", "\t", "\x12", ESCAPE); // keys that write nothing leave the name
+  await terminal.press("\x07", "\t");
+  expect(terminal.shown().split("\n").at(-1)).toContain("#terminal/one more");
+  await terminal.press(ESCAPE, "\x05", ...Array(16).fill("\x1b[200~line\n\x1b[201~"), "\x07", "#sal");
+  await terminal.sees("#sal ");
+  await terminal.sees("Create #sal");
+  await terminal.press(ESCAPE, "\x15");
+  await until(() => !terminal.shown().includes("Create #sal"));
+  while (/line/.test(terminal.shown())) await terminal.press("\x7f\x7f\x7f\x7f\x7f");
+  await terminal.press("a draft", "\x07", "#sal", ESCAPE);
   await until(() => /#terminal\/one more.*a draft/.test(terminal.shown().split("\n").at(-1)), () => terminal.shown());
   await terminal.press("\x05\x15");
 });
@@ -247,6 +260,15 @@ test("a click on a subchannel opens it", async () => {
   await browser.opens("#terminal");
   await browser.clickOn(".card", "#terminal/one more");
   await browser.opens("#terminal/one more");
+});
+
+test("what a channel has is seen while it is chosen, with the key of its options", async () => {
+  guri.editChannel(guri.channelId("sales"), { goal: "sell ten boats" });
+  await terminal.press("#'my sales'\r", LEFT);
+  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("#sales"); });
+  await terminal.sees("sell ten boats");
+  await terminal.sees("· Ctrl+O options");
+  await terminal.press(ESCAPE);
 });
 
 test("the options of a row are the same in the two screens", async () => {

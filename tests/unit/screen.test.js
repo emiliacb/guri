@@ -44,7 +44,7 @@ test("a text that is only a place goes there, and creates it if there is none", 
 test("what cannot be created says why, and nobody is created by writing a name", async () => {
   submit("#terminal");
   await here("#terminal");
-  const errors = { "@nobody": "there is nobody called nobody", "@nobody/x": "there is nobody called nobody", "#nothing/x": "there is no channel #nothing", "#hidden": "#hidden is private", "#hidden/x": "#hidden/x is private", "#public": "you are not in #public", "#public/x": "you are not in #public", "#Sales": "is not a valid channel" };
+  const errors = { "@nobody": "there is nobody called nobody", "@nobody/x": "there is nobody called nobody", "#nothing/x": "there is no channel #nothing", "#hidden": "#hidden already exists", "#hidden/x": "there is no channel #hidden", "#public": "you are not in #public", "#public/x": "you are not in #public", "#Sales": "is not a valid channel" };
   const before = guri.channels();
   for (const [text, error] of Object.entries(errors)) {
     submit(text);
