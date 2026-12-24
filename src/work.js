@@ -38,10 +38,12 @@ export function createWork(guri) {
 
   /** Decides, acts and decides again until a bot has nothing left to do in a channel. */
   async function attend(key) {
-    const { bot } = guri.states.get(key);
+    const { bot, channel } = guri.states.get(key);
     let tries = 0;
+    let worked = false;
 
     for (let work = guri.tasks.next(guri.states.get(key)); work && !guri.stopped; work = guri.tasks.next(guri.states.get(key))) {
+      worked = true;
       const stop = new AbortController();
       const { signal } = stop;
       const cut = new Promise((done) => signal.addEventListener("abort", done));
@@ -63,6 +65,7 @@ export function createWork(guri) {
     }
     guri.turns.delete(key);
     fixed.delete(key);
+    if (worked && !guri.stopped && guri.tasks.has(channel)) pump(); // only now it can be done, and others can wait for it
   }
 
   /** Ends a turn that a person stopped. Every tool that it asked for needs a result, or no provider takes the conversation again. */
@@ -123,9 +126,8 @@ export function createWork(guri) {
     // Together, so closing in the middle does not leave a task that ended without its result.
     guri.db.transaction(() => {
       say(bot, work, { text: reply, start: start && `${start}\n\n${said}`, end });
-      if (end) guri.tasks.ended(work.channel, end);
+      if (end) guri.tasks.ended(work, end);
     })();
-    if (end) pump();
     move(work, after);
   }
 
