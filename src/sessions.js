@@ -12,7 +12,7 @@ const USED_MS = 60_000; // how often a session that is being used says so in the
 const MAX_WAIT_MS = 30_000; // after many wrong passwords
 const FORGET_MS = 15 * 60_000; // without another wrong one, and the wait starts short again
 const MAX_IN_LINE = 20; // checks of a password that wait for their turn
-const MIN_PASSWORD = 8;
+export const MIN_PASSWORD = 8;
 
 const hashOf = (secret) => new Bun.CryptoHasher("sha256").update(String(secret)).digest("hex");
 /** The key that encrypts what a session keeps. It is not the hash of the token: whoever reads the database must not be able to compute it. */

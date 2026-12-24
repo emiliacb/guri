@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connect } from "../../src/client.js";
-import { PASSWORD, ROOT, addPlugin, close, createData, createGuri, until } from "../setup.js";
+import { PASSWORD, ROOT, addPlugin, close, createData, createGuri, newPort, until } from "../setup.js";
 
 // A copy of guri, because these tests change its code.
 const code = mkdtempSync(join(tmpdir(), "guri-test-"));
@@ -49,7 +49,7 @@ afterAll(() => gateway.kill());
 
 test("a bot that changes the code of guri finishes its step, and goes on with the new one", async () => {
   await screen.call("POST /messages", { channel: "terminal", text: "@guri change your help" });
-  await until(() => enter().then(async () => (await texts()).at(-1) === "changed it", () => false), "the answer", 15_000);
+  await until(() => enter().then(async () => (await texts()).at(-1) === "changed it").catch(() => false), "the answer", 15_000); // the gateway can close between the two
   expect(await help()).toContain("the list of a bot");
 }, 30_000);
 
@@ -89,3 +89,22 @@ test("the check leaves the data as it was, and says what is wrong", () => {
   expect(read()).toEqual(before);
   expect(printed).toContain("The gateway is running");
 });
+
+test("the first person can come from the environment, only while there is nobody", async () => {
+  const fresh = createData();
+  const open = (env) => Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "run-gateway", "--dir", fresh], { stdin: "ignore", stdout: "ignore", stderr: "pipe", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}`, ...env } });
+  const one = connect({ unix: join(fresh, "guri.sock") });
+  const enters = (name, password) => until(() => one.call("POST /sessions", { name, password }).then(() => true, ({ status }) => status === 401 ? "no" : undefined), "the gateway answers", 10_000);
+
+  expect(await new Response(open({}).stderr).text()).toContain("GURI_NAME and GURI_PASSWORD");
+  expect(await new Response(open({ GURI_NAME: "first", GURI_PASSWORD: "short" }).stderr).text()).toContain("8 characters or more");
+  const first = open({ GURI_NAME: "first", GURI_PASSWORD: "the first password" });
+  expect(await enters("first", "the first password")).toBe(true);
+  expect((await one.call("GET /agents")).filter(({ access }) => access).map(({ name }) => name)).toEqual(["first"]);
+  first.kill();
+  await first.exited;
+
+  const second = open({ GURI_NAME: "second", GURI_PASSWORD: "the second password" });
+  expect(await enters("second", "the second password")).toBe("no");
+  second.kill();
+}, 30_000);
