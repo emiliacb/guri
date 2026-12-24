@@ -71,7 +71,7 @@ async function linked(dir) {
   return guri;
 }
 
-const said = (guri) => guri.find("a.model IS NULL").map(({ content }) => content.text);
+const said = (guri) => guri.find("a.model IS NULL").map(({ content }) => content.text).filter((text) => !text.startsWith("/link"));
 
 const send = (guri, text, id) => guri.call("bridge/whatsapp/send", { to: { person: ME }, text, id });
 const texts = () => graph.sent.map(({ text }) => text);
@@ -284,7 +284,7 @@ test("a late answer that can never arrive does not stop the next one", async () 
 
 test("a late answer does not reach somebody who is not linked anymore", async () => {
   const guri = await linkedWithLate();
-  await guri.call("DELETE /links/:bridge", { bridge: "whatsapp" }, { person: "emilia" });
+  guri.call("bridge/link", { bridge: "remove whatsapp" }, { person: "emilia" });
   await arrive(guri, messageFrom(ME, "hello"));
   expect(graph.sent).toEqual([]);
 });

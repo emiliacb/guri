@@ -38,7 +38,7 @@ test("each agent that is asked something gets a machine, and only those", async 
   const guri = createOn();
   guri.saveAgent({ name: "nobody", model: "sonnet", password: null });
   await say(guri, "/help");
-  await say(guri, "/compact", "guri/emilia");
+  await say(guri, "/model", "guri/emilia");
   await say(guri, "nobody is named");
   await Bun.sleep(50);
   expect(boat.requests).toEqual([]);

@@ -121,9 +121,9 @@ async function attachImages(text, attach) {
 }
 
 /** What asks for the account that a bot needs. The person writes it where the messages go. */
-function accountRows({ bot, title, command, connected, problem }, width) {
+function accountRows({ bot, title, command, connected, problem, given, label }, width) {
   const line = "─".repeat(width - 2);
-  const texts = [
+  const texts = given ? [paint(1, "Change your password"), "", `Write ${label} and press Enter. Your other sessions are closed`, "", problem ? paint(31, clean(problem)) : paint(90, "Escape cancels")] : [
     paint(1, `${connected ? "Change" : "Connect"} your ${title} account to talk to @${bot}`),
     "",
     `1. Run this in a terminal of yours:  ${paint(36, command)}`,
@@ -400,7 +400,7 @@ function openScreen(app, attach) {
 
     const asking = navigation.asking();
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
-    const label = small?.place ? `${lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint)}  ` : labelOf(asking ? "token" : app.placeName(state.channel));
+    const label = small?.place ? `${lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint)}  ` : labelOf(asking ? asking.label ?? "token" : app.placeName(state.channel));
     const box = inputRows(label, written, editor.cursor, width);
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = small?.place ? 0 : Math.max(0, Math.min(box.place.row, box.rows.length - size));
@@ -492,7 +492,7 @@ function openScreen(app, attach) {
     if (small) return typeSmall(text);
     navigation.close();
     state.notice = "";
-    if (navigation.asking()) return keys.write(withoutSpaces(text));
+    if (navigation.asking()?.model) return keys.write(withoutSpaces(text));
     busy++;
     attaching = attaching.then(() => attachImages(text, attach)).catch((error) => {
       state.notice = error.message;
@@ -534,7 +534,7 @@ function openScreen(app, attach) {
       } else if (pasted !== undefined) pasted += part;
       else if (part && part !== "\x03" && settings.isOpen()) settings.press(KEYS[part.replace("O", "[")] ?? part, part); // Ctrl+C closes the screen
       else if (part && small && part !== "\x03") typeSmall(part);
-      else if (part === " " && navigation.asking()) continue;
+      else if (part === " " && navigation.asking()?.model) continue;
       else if (part && !navigation.press(KEYS[part.replace("O", "[")] ?? part)) keys.write(part);
     }
   }

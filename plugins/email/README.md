@@ -13,7 +13,7 @@ Talk with the bots by email. guri has an address, you write to it from yours, an
 "email": { "address": "guri.of.ana@example.com", "imap": "imap.example.com", "smtp": "smtp.example.com", "authserv": "mx.example.com" }
 ```
 
-5. On a screen of guri, in Accounts of the settings, ask for a code to write by email, and choose the channel where you want to talk. Send the code to the address of guri, from yours. The answer says that you are linked.
+5. On a screen of guri, in the channel where you want to talk, write `/link email`. Send the code that it shows to the address of guri, from yours. The answer says that you are linked.
 
 It can also have `user`, if you do not log in with the address, `folder` ("INBOX"), `seconds` between one look and the next (20), `imap_port` (993), `smtp_port` (465), more than one `authserv` in a list, and `ca`, a file with the authority that signs the certificate of your own server.
 
@@ -23,7 +23,7 @@ Without `"email"` in `config.json` the plugin does nothing and asks for nothing.
 
 - The subject of a new email goes with its text. In an answer, or in one that you forward, it does not.
 - What an email quotes or forwards is left out, and the bot knows it. To give it the text of somebody else, paste it.
-- `@name` or `#channel` alone in an email changes where you write, one that starts with `/` is a command, and `/unlink` ends the link. Take out the signature of your program, if it is not after a line with `-- `.
+- `@name` or `#channel` alone in an email changes where you write, and one that starts with `/` is a command. Take out the signature of your program, if it is not after a line with `-- `.
 - The images arrive if the gateway is on a Mac: on another system the bot only knows that there was one. The other attachments do not, and of an email only the first 10 MB are read.
 
 ## Who can write to the bots

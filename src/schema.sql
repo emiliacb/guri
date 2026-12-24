@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS agents (
   -- JSON, like {"<model>": "..."}: the accounts that a person connected, by the model of the bots that use each one. A provider
   -- or an agent that has a path `account` next to its `ask` spends the account of who asks and not the key of this guri, so its bots
   -- only answer to the people who have theirs here. guri never uses the
-  -- login that this computer has. A person connects theirs in their settings, or when they write to one of those bots.
+  -- login that this computer has. A person connects theirs by writing /@ and the name of the bot, which is also how they change it or remove it.
   -- Each one is encrypted, as vault.js says, with a key that comes from the password of that person and from their salt. guri only has
   -- that key in memory, since they log in and until the gateway closes. Without the password nobody can recover it.
   subscriptions TEXT NOT NULL DEFAULT '{}',
