@@ -193,13 +193,13 @@ test("a channel or a private conversation is under working while a bot answers i
   const slow = () => { provider.answers = [[["bash", { command: "sleep 1" }]], "slow answer"]; };
   slow();
   await write("@guri slow");
-  await shows("left", "▾ working,#terminal,trip,▾ doing,#sales");
+  await shows("left", "▾ doing,#sales,▾ working,#terminal,trip");
   await shows("left", "▾ doing,#sales,#terminal,trip");
   await write("@guri");
   await until(async () => (await place()).endsWith("@guri"), "@guri is open");
   slow();
   await write("slow");
-  await shows("right", "▾ working,@guri,@helper");
+  await shows("right", "@helper,▾ working,@guri");
   await shows("right", "@guri,@helper");
   await write("#terminal");
   await until(async () => (await place()).includes("#terminal"), "#terminal is open");

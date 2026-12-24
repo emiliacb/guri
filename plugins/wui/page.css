@@ -53,8 +53,7 @@ nav {
   flex-direction: column;
 }
 nav > * { flex: none; }
-nav > .bottom { margin-top: 0; }
-nav > :not(.bottom) + .bottom { margin-top: auto; } /* the folded statuses, at the end of the column */
+nav > .bottom { margin-top: auto; }
 #right { inset: 0 0 0 auto; border-width: 0 0 0 1px; }
 .row { position: relative; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 7px; color: var(--quiet); white-space: nowrap; }
 .icon { /* a mask, so it takes the color of the text; and a click on it is for its button */

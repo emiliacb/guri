@@ -150,7 +150,7 @@ function viewOf(guri, channel, person) {
     messages: rows.filter(({ content: { child } }) => !child || canSee(guri, child, person)).map((row) => ({ ...message(row), waiting: waiting.has(row.id) })),
     work: work && { bot: work.bot, type: work.type, color: colors[work.bot], open: work.open && { call: { name: work.open.call.name } } },
     places: placesOf(guri, person).map(({ last, ...row }) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), last: last && message({ ...last, content: { ...last.content, child: undefined } }) })),
-    statuses: guri.statuses(),
+    statuses: guri.statuses().map((one) => ({ ...one, busy: one.name === WORKING })),
     master: guri.master(),
     accounts: guri.accountsFor(person),
     commands: guri.usable("person").map(({ as, params = [], help }) => ({ name: as, params, help })),

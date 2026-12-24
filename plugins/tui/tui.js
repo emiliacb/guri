@@ -150,7 +150,7 @@ export function drawerRows(items, chosen, room, width) {
 }
 
 /** One level of channels, below the name of the one they are in and grouped by status, with the current one in bold. */
-function sidebarRows({ above, rows, current, chosen, held }, where, height, width) {
+function sidebarRows({ above, rows, bottom, current, chosen, held }, where, height, width) {
   const head = above ? [paint(90, fit(` ${clean(above.name)}`, width - 1))] : [];
   const first = Math.max(0, (chosen < 0 ? current : chosen) - (height - head.length) + 1);
   const list = rows.slice(first).map(({ title, depth, more, header, folded, count, pinned, key }, i) => {
@@ -160,7 +160,6 @@ function sidebarRows({ above, rows, current, chosen, held }, where, height, widt
     const text = `${fit(` ${mark}${clean(title)}`, width - 3 - Bun.stringWidth(end))} ${end} `;
     return paint(at === chosen ? 7 : at === current ? 1 : header && !depth ? 36 : 90, text);
   });
-  const bottom = rows.findIndex((row) => row.bottom);
   const all = [...head, ...list];
   const space = Array(Math.max(0, height - all.length)).fill(" ".repeat(width - 1));
   if (bottom >= 0 && space.length) all.splice(head.length + bottom, 0, ...space);
