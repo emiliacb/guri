@@ -62,6 +62,14 @@ test("without its setting the plugin does nothing", () => {
   close(guri);
 });
 
+test("without machines of their own, only the owner can run programs", async () => {
+  boat = openBoat();
+  const guri = createGuri();
+  expect(await runs(guri, "echo hi")).toBe("hi");
+  await expect(runs(guri, "echo hi", "guri", "terminal", "ana")).rejects.toThrow("only emilia can use the agents that run programs here");
+  close(guri);
+});
+
 test("each agent that is asked something gets a machine, and only those", async () => {
   boat = openBoat();
   const guri = createOn();

@@ -1,6 +1,6 @@
 # boat
 
-One Linux machine of [boat.dev](https://docs.boat.dev) for each agent in each channel and for each person. Without this plugin the bots run their commands on the machine of the gateway, as whoever opened it.
+One Linux machine of [boat.dev](https://docs.boat.dev) for each agent in each channel and for each person. Without this plugin the bots run their commands on the machine of the gateway, as whoever opened it, and only for that person: the others can talk to the bots, but not make them run anything.
 
 - A machine starts when a message asks something to its agent: an @, a private conversation or a task from another bot. A /command does not start it, and an agent that nobody writes to has none.
 - An agent starts clean in each channel, also in one inside another, and when another agent gives it a task. In a channel with more people, each one who asks gets another machine. The files of one machine are not in the others: what passes between them is what is written in guri.

@@ -447,11 +447,12 @@ export function createPaths(guri) {
     "program/run": {
       params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot: its commands, and an agent that is a program",
       /** `Program` in gateway.js says what it takes. */
-      run: (program, { signal }) => runProgram(program, {
-        signal,
-        folder: workspace,
-        secrets: [...guri.paths.values()].flatMap(({ secrets = [], key }) => [...secrets, key?.env ?? ""]),
-      }),
+      run(program, { starter, person, signal }) {
+        // Everything here can be read by any program, so two people never share it.
+        if ((starter ?? person) !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here. For more people, turn on a plugin that gives each one another machine`);
+        const secrets = [...guri.paths.values()].flatMap(({ secrets: own = [], key }) => [...own, key?.env ?? ""]);
+        return runProgram(program, { signal, folder: workspace, secrets });
+      },
     },
     /** Nothing waits for it. */
     "agent/wake": { help: "a bot starts a turn, so a plugin can get ready the place where it runs", run() {} },
