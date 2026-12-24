@@ -35,6 +35,7 @@ import { Db, FIELDS, Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
 import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
+import { EMPTY, askedIn, decide, isCommand, reduce } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 
 export const BOT = "guri";
@@ -43,7 +44,6 @@ const RECENT_MESSAGES = 30; // how many a bot gets when it reads a channel
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
 const UNLOCK_MS = 15_000; // for the screens to connect again after the gateway opens
 const RETRY_MS = [5_000, 30_000, 120_000];
-const MAX_TURNS = 200; // finished turns a bot keeps in memory
 const MAX_BOT_REPLIES = 10; // in a row without using tools, so 5 round trips
 const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
@@ -175,87 +175,15 @@ export const cut = (value, max) => value.length <= max ? value : `${value.slice(
 const isPath = (path) => /^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/.test(path);
 /** "/" is above every first level. */
 const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";
-const isCommand = (message) => message.person && message.content.text.startsWith("/");
 /** The names written with an @. */
 const mentionsOf = (text) => [...text.toLowerCase().matchAll(/(?<![\w.@/-])@([a-z0-9_-]+)/g)].map((match) => match[1]);
 /** A message as a bot reads it. */
 export const label = ({ author, path, at, content }) => `[${content.system ? "system" : author} in ${path}, ${new Date(at).toLocaleString("sv")}] ${content.text}`;
-/** Who started a turn, and with what. */
-export const askedIn = (rows) => rows.find((row) => row.asks);
 
 /** A path as a provider gets it, to offer it as a tool. */
 function toolSpec(path) {
   const { as, help, params = [] } = { ...path, ...path.tool };
   return { name: as, description: help, input_schema: { type: "object", properties: Object.fromEntries(params.map((param) => [param.replace("?", ""), { type: "string" }])), required: params.filter((param) => !param.endsWith("?")) } };
-}
-
-// ─── The state ───────────────────────────────────────────────────────────────────────────────────
-// Pure functions: they never change what they receive.
-
-/** @type {State} */
-const EMPTY = { places: {}, turn: [], waiting: [] };
-
-/**
- * @param {State} state
- * @param {Seen} row
- * @returns {State}
- */
-function reduce(state, row) {
-  if (!row.own) return { ...state, waiting: [...state.waiting, row] };
-
-  const { text, start } = row.content;
-  // A message can arrive while the bot works, so its place is where it was read and not where it was saved.
-  const read = state.waiting.filter((other) => other.id <= row.read);
-  const waiting = state.waiting.filter((other) => other.id > row.read);
-  const turn = [...state.turn.filter((other) => other.id !== row.id), ...read, row];
-
-  if (text === undefined) return { ...state, turn, waiting };
-  if (!row.direct) return { ...state, turn: [], waiting };
-
-  const before = state.places[row.channel] ?? { summary: "", past: [] };
-  const place = start === undefined
-    ? { ...before, past: [...before.past, turn].slice(-MAX_TURNS) }
-    : { summary: start, past: [] };
-  return { places: { ...state.places, [row.channel]: place }, turn: [], waiting };
-}
-
-/**
- * The tools the model asked for in one step.
- * @returns {OpenCall[]}
- */
-export const callsOf = (step, rows) => step.content.blocks.filter(({ type }) => type === "tool_use")
-  .map((call) => ({ call, row: rows.find((row) => row.content.call === call.id) }));
-
-/**
- * The messages to answer together: those of one person in one channel, up to the first of another. A command goes alone.
- * @param {Seen[]} waiting
- * @returns {Seen[]}
- */
-function nextBatch(waiting) {
-  const first = waiting.find((row) => row.asks);
-  const other = (row) => row.channel !== first.channel || row.author !== first.author || isCommand(row) || isCommand(first);
-  const end = waiting.find((row) => row.asks && row !== first && other(row));
-
-  return first ? waiting.filter((row) => !end || row.id < end.id) : [];
-}
-
-/**
- * @param {State} state
- * @returns {Work | undefined} nothing when the bot has nothing to do
- */
-function decide({ turn, waiting }) {
-  const rows = turn.length ? turn : nextBatch(waiting);
-  const asked = rows.find((row) => row.asks);
-  const steps = rows.filter((row) => row.content.blocks);
-  const read = turn.at(-1)?.read ?? rows.at(-1)?.id;
-  const work = { channel: asked?.channel, read, rows, steps: steps.length };
-
-  if (!asked) return undefined;
-  if (isCommand(asked)) return { type: "command", ...work };
-  for (const open of steps.flatMap((step) => callsOf(step, rows))) {
-    if (open.row?.content.result === undefined) return { type: "tool", ...work, open };
-  }
-  return { type: "step", ...work };
 }
 
 // ─── The program ─────────────────────────────────────────────────────────────────────────────────
@@ -859,4 +787,4 @@ export class Guri extends Db {
   ].filter(Boolean).join("\n\n");
 }
 
-export { Fatal, decide, reduce };
+export { Fatal };

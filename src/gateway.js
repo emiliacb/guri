@@ -12,8 +12,9 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { WORKING } from "./db.js";
-import { BOT, Fatal, Guri, callsOf, cut, decide, label } from "./guri.js";
+import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { Plugins, SHARED } from "./plugins.js";
+import { callsOf, decide } from "./turns.js";
 import { connect, connectUi } from "./ui.js";
 
 const SOCKET = "guri.sock"; // in the folder of the data
