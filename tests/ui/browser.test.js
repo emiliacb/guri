@@ -253,6 +253,23 @@ test("the pop-up gives the message back when it is cancelled", async () => {
   await value('document.querySelector("#field").value = ""');
 });
 
+test("Up takes back the messages that wait, and Escape stops the bot", async () => {
+  const thread = (text) => until(() => value(`document.querySelector("#thread").innerText.includes("${text}")`), text);
+  provider.answers = [new Promise(() => {}), "after it"];
+  await write("@guri a long one");
+  await thread("Esc stops it");
+  await write("@guri another");
+  await thread("@guri another");
+  await press("ArrowUp");
+  await until(async () => await value('document.querySelector("#field").value') === "@guri another", "the text is back");
+  expect(guri.find("m.content ->> '$.text' = '@guri another'")).toHaveLength(0);
+  await write(" more");
+  await thread("@guri another more");
+  await press("Escape");
+  await thread("emilia stopped guri.");
+  await thread("after it");
+});
+
 test("a narrow page hides the sidebars", async () => {
   const widths = () => value('["left", "right"].map((id) => document.getElementById(id).offsetWidth > 0).join()');
   expect(await widths()).toBe("true,true");

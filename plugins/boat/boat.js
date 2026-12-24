@@ -62,13 +62,13 @@ function problem({ status, code, message, retryable, after }) {
 }
 
 /** @returns {Promise<Response>} one that is not an error */
-async function send(who, method, path, body, { headers = {}, ms = REQUEST_MS } = {}) {
+async function send(who, method, path, body, { headers = {}, ms = REQUEST_MS, signal } = {}) {
   if (!who.key) throw new Fatal("the boat API key is missing. Open the gateway again with --key, or with it in BOAT_API_KEY");
   const response = await fetch(settingsOf(who).url + path, {
     method,
     redirect: "error", // the key is only for boat
     timeout: false, // Bun cuts at five minutes by default
-    signal: AbortSignal.timeout(ms),
+    signal: AbortSignal.any([AbortSignal.timeout(ms), signal].filter(Boolean)),
     headers: { authorization: `Bearer ${who.key}`, "content-type": "application/json", ...headers },
     body: body && JSON.stringify(body),
   }).catch((error) => { throw Object.assign(new Error(`boat does not answer: ${error.message}`), { lost: true }); });
@@ -83,7 +83,7 @@ const ask = async (...request) => (await send(...request)).json();
 /** Runs a command in a machine and waits for it. */
 async function execute(who, id, { command, user, env, input, seconds, maxChars = Infinity }) {
   const body = { command, user, env, stdin: input, timeoutSeconds: seconds + SPARE_SECONDS, stream: true };
-  const response = await send(who, "POST", `/sandboxes/${id}/commands`, body, { ms: (seconds + SPARE_SECONDS) * 1_000 + 2 * REQUEST_MS });
+  const response = await send(who, "POST", `/sandboxes/${id}/commands`, body, { ms: (seconds + SPARE_SECONDS) * 1_000 + 2 * REQUEST_MS, signal: who.signal });
   const ran = { output: "", errors: "" };
   let began = Date.now();
   let rest = "";

@@ -115,6 +115,21 @@ export function createPaths(guri) {
         return `Sent to ${guri.channelPath(id)}.`;
       },
     },
+    "message/take": {
+      by: "person", params: ["id"], help: "take back a message of yours that no bot has read yet, to write it again",
+      run: ({ id }, { person }) => ({ text: guri.take(id, person) }),
+    },
+    /** It has no name: a /command waits for the turn to end. */
+    "turn/stop": {
+      by: "person", params: ["channel?"], help: "stop what the bots are doing in a channel. What another person asked for, only the owner",
+      run({ channel }, who) {
+        const id = channelOf(channel, who);
+        const here = [...guri.turns.values()].filter(({ work }) => work.channel === id).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
+        const mine = here.filter(({ author, person }) => !person || [author, guri.owner()].includes(who.person));
+        if (here.length && !mine.length) throw new Error(`only ${here[0].author} can stop it`);
+        for (const { stop } of mine) stop.abort(who.person);
+      },
+    },
     "image/attach": { by: "person", params: ["data"], help: "save an image, in base64, and get the mark that names it in a message", run: ({ data }) => attach(undefined, guri.images, String(data)) },
     "account/connect": { by: "person", params: ["model", "secret?"], help: "connect the account that a model uses, or remove it without a secret", run: ({ model, secret }, { person }) => guri.connect(person, model, secret) },
     "channel/enter": {
@@ -159,7 +174,7 @@ export function createPaths(guri) {
         const { channel, rows } = turnOf(who);
         const { bot } = who;
         if (!guri.states.get(bot).places[channel]?.past.length) return "There is nothing to compact.";
-        const { stop, text } = await guri.ask(bot, channel, [{ ...rows.findLast((row) => row.asks), content: { text: COMPACT } }]);
+        const { stop, text } = await guri.ask(bot, channel, [{ ...rows.findLast((row) => row.asks), content: { text: COMPACT } }], who.signal);
 
         if (stop !== "end_turn" || !text) throw new Error(`${bot} did not finish the summary (${stop}). Nothing changed`);
         return { text: `Done. From now on ${bot} sees this summary instead of the earlier messages, which are still saved:\n\n${text}`, start: text };
@@ -297,7 +312,8 @@ export function createPaths(guri) {
     "program/run": {
       params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot: its commands, and an agent that is a program",
       /** `Program` in gateway.js says what it takes. */
-      run: (program) => runProgram(program, {
+      run: (program, { signal }) => runProgram(program, {
+        signal,
         folder: workspace,
         secrets: [...guri.paths.values()].flatMap(({ secrets = [], key }) => [...secrets, key?.env ?? ""]),
       }),
