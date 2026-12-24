@@ -2,9 +2,10 @@
 import { afterAll, expect, test } from "bun:test";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { openBoat } from "../boat.js";
 import { newFolder } from "../folders.js";
 import { PEM, goThrough, openGithub } from "../github.js";
-import { client, createData, createGateway, createGuri, provider, say } from "../setup.js";
+import { client, createData, createGateway, createGuri, provider, say, settle } from "../setup.js";
 
 const github = openGithub();
 /** What this computer has of its person, which an agent must never use: each part of it leaves a mark in `touched`. */
@@ -116,13 +117,115 @@ async function uses(calls, { bot = "guri", channel = "terminal", person = "emili
   return provider.requests.at(-1).messages.at(-1).content.map(({ content }) => content);
 }
 const bash = (command) => ["bash", { command }];
+const call = (path, input = {}) => ["call", { path, input: JSON.stringify(input) }];
+const needs = (...repositories) => call("PUT /github/repositories", { repositories });
 
-test("a connected agent never uses the login of the computer", async () => {
+test("without repositories, or before it says which ones it needs, git fails with the reason and never uses the login of the computer", async () => {
+  guri.config.channels["/"].bots = ["guri", "helper", "other"];
+  guri.saveConfig(guri.config);
   github.repository("emilia-gh", "site");
-  const [clone, ssh, token] = await uses([bash(`git clone ${github.url}/emilia-gh/site.git first`), bash(`git ls-remote ${github.url}/the-org/site.git`), bash("echo $GH_TOKEN")]);
-  expect(clone).toContain("this agent has no token for GitHub");
+  const [first, status, clone] = await uses([needs("site"), call("GET /github"), bash(`git clone ${github.url}/emilia-gh/site.git first`)]);
+  for (const text of [first, status]) expect(text).toContain(`has no repositories yet. emilia chooses them in ${github.url}/apps/guri-emilia/installations/new`);
+  expect(clone).toContain("say first which repositories you need here");
   expect(clone).toMatch(/\[ended with code \d+\]$/);
-  expect(ssh).toContain("ssh would use the key of the computer");
-  expect(token).toBe("none");
   expect(await Bun.file(touched).exists()).toBe(false);
+});
+
+test("git works as the agent, in the repositories that it needs and in no other", async () => {
+  github.repository("emilia-gh", "notes");
+  github.apps[0].repositories = ["site", "notes"];
+  expect((await uses([call("GET /github")]))[0]).toBe("You are guri-emilia[bot] in GitHub. The repositories that you can use are emilia-gh/site, emilia-gh/notes. Here you have not said yet which ones you need, with PUT /github/repositories.");
+  const [chosen, pushed, log, other, ssh] = await uses([
+    needs("emilia-gh/site"),
+    bash(`git clone -q ${github.url}/emilia-gh/site.git && cd site && echo hi > note && git add . && git commit -q -m first && git push -q origin HEAD:main && echo pushed`),
+    bash("cd site && git log --format='%an <%ae> %cn <%ce>'"),
+    bash(`git clone -q ${github.url}/emilia-gh/notes.git`),
+    bash("git ls-remote git@127.0.0.1:emilia-gh/site.git && git ls-remote ssh://git@127.0.0.1/emilia-gh/site.git && cd site && git push origin HEAD:other"),
+  ]);
+  expect(chosen).toBe("git and gh work now in emilia-gh/site, in this channel, as guri-emilia[bot].");
+  expect(pushed).toEndWith("pushed");
+  const bot = "guri-emilia[bot] <1001+guri-emilia[bot]@users.noreply.github.com>";
+  expect(log).toBe(`${bot} ${bot}`);
+  expect(other).toMatch(/\[ended with code \d+\]$/);
+  expect(ssh.match(/refs\/heads\/main/g)).toHaveLength(2);
+  expect(ssh).toContain("HEAD -> other");
+  const [far] = await uses([bash(`git ls-remote ${github.url}/the-org/site.git`)]);
+  expect(far).toContain("ssh would use the key of the computer");
+  expect([...github.users]).toEqual(["x-access-token"]);
+  expect([...github.tokens.values()].at(-1)).toMatchObject({ repositories: ["site"], permissions: { contents: "write", issues: "write", pull_requests: "write", metadata: "read" } });
+  expect(await Bun.file(touched).exists()).toBe(false);
+});
+
+test("a token is in the environment of the commands, and not in the messages, in a file or in another agent", async () => {
+  const made = github.tokens.size;
+  const [own] = await uses([bash('echo "it is $GH_TOKEN"; echo ${#GH_TOKEN}')]);
+  expect(own).toMatch(/^it is \[a secret\]\n\d{3}$/);
+  expect(github.tokens.size).toBe(made); // the same one until it ends
+  for (const from of [{ bot: "helper" }, { bot: "other" }, { channel: "guri/emilia" }]) expect((await uses([bash("echo $GH_TOKEN")], from))[0]).toBe(from.bot === "other" ? "(no output)" : "none");
+  const all = [JSON.stringify(guri.find("TRUE")), JSON.stringify(provider.requests)];
+  for (const path of new Bun.Glob("**/*").scanSync({ cwd: dir, dot: true })) all.push(readFileSync(join(dir, path), "latin1"));
+  for (const token of github.tokens.keys()) expect(all.some((text) => text.includes(token))).toBe(false);
+});
+
+test("a token that ends soon is changed for another one, and when GitHub fails the other commands still run", async () => {
+  github.hours = 0.1;
+  await uses([needs("notes")]);
+  const made = github.tokens.size;
+  await uses([bash("true")]);
+  expect(github.tokens.size).toBe(made + 1);
+  github.fail = () => Response.json({ message: "broken" }, { status: 500 });
+  const [failed, asked, clone] = await uses([bash("echo fine; echo $GH_TOKEN"), call("GET /github"), bash(`git clone ${github.url}/emilia-gh/notes.git`)]);
+  Object.assign(github, { hours: 1, fail: () => undefined });
+  expect(failed).toBe("fine\nnone");
+  expect(asked).toContain("GitHub answered 500: broken");
+  expect(clone).toContain("GitHub answered 500: broken");
+});
+
+test("what an agent asks for has to be of its app", async () => {
+  const [none, wrong, account, missing] = await uses([needs(" "), needs("../x"), needs("the-org/site"), needs("site", "secret-plans")]);
+  expect(none).toContain("say which repositories you need");
+  expect(wrong).toContain("../x is not the name of a repository");
+  expect(account).toContain("only for the repositories of emilia-gh");
+  expect(missing).toContain("you cannot use all of them");
+  expect((await uses([call("GET /github")], { bot: "other" }))[0]).toContain("other is not connected to GitHub. emilia can connect it");
+});
+
+/** The same data, with a machine for each agent. */
+async function withMachines(work) {
+  const boat = openBoat();
+  guri.saveConfig(guri.config = { ...guri.config, boat: { url: boat.url } });
+  guri.keys["boat-api-key"] = "boat_test";
+  guri.readPaths();
+  try { await work(boat); } finally {
+    await settle(guri);
+    const { boat: _, ...config } = guri.config;
+    guri.saveConfig(guri.config = config);
+    guri.readPaths();
+    boat.close();
+  }
+}
+
+test("in a machine of its own it is the same, only for the owner, also when another agent gives the task", async () => {
+  await withMachines(async (boat) => {
+    const print = bash('git config --get-all credential.$0.helper; echo "$GH_TOKEN" | cut -c1-5; echo "$GITHUB_PROBLEM"'.replace("$0", github.url));
+    const [, mine] = await uses([needs("site"), print]);
+    expect(mine).toContain("ghs_1");
+    const token = boat.commands.at(-1).env.GH_TOKEN;
+    expect(github.tokens.has(token)).toBe(true);
+    boat.program("gh", '#!/bin/bash\necho "gh got ${GH_TOKEN:0:5}"');
+    expect((await uses([bash("gh pr list")]))[0]).toBe("gh got ghs_1");
+    for (const { command, stdin = "" } of boat.commands) expect(command + stdin).not.toContain(token);
+
+    const [asked, hers] = await uses([needs("site"), print], { person: "ana" });
+    expect(asked).toContain("guri only uses GitHub when emilia asks");
+    expect(hers).toContain("none\nguri only uses GitHub when emilia asks");
+    provider.answers = ["@guri do it", [needs("site"), print], "done"];
+    await say(guri, "@helper ask guri", "terminal", "ana");
+    expect(JSON.stringify(provider.requests.at(-1).messages)).toContain("none\\nguri only uses GitHub when emilia asks");
+  });
+}, 20_000);
+
+test("an agent that is not connected is as it was: what these tests look at does get touched", async () => {
+  await uses([bash(`git ls-remote ${github.url}/emilia-gh/site.git; printf 'protocol=http\\nhost=x\\n\\n' | git credential fill`)], { bot: "other" });
+  expect([...new Set(readFileSync(touched, "utf8").trim().split("\n"))]).toEqual(["ssh", "helper"]);
 });

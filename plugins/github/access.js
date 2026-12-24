@@ -1,8 +1,87 @@
 /**
- * What the commands of an agent get to use GitHub. An agent with an app does not fall back to the login that the computer has: without a token git fails
- * and says why, and gh does not get in.
+ * What the commands of an agent get to use GitHub: a token of an hour in their environment, only for the repositories that the agent said that it needs
+ * in that channel and for that person. git and gh read it from there, so nothing is written in the disk by them, and the key stays in the gateway.
+ *
+ * An agent with an app does not fall back to the login that the computer has: without a token git fails and says why, and gh does not get in. GET /github
+ * says why too.
  */
-import { appOf, nameOf, placesOf } from "./apps.js";
+import { Fatal } from "guri";
+import { appOf, ask, installLink, nameOf, placesOf, saveApp, signedBy, userOf } from "./apps.js";
+import { PERMISSIONS } from "./connect.js";
+
+const LEFT_MS = 10 * 60_000; // that a token has at least when a command starts
+const AGAIN_MS = 30_000; // before asking again for one that failed: a command should not wait each time
+
+/** @typedef {{ dir: string, agent: string, person: string, repositories: string[], ready?: Promise<string>, until: number }} Use */
+/** @type {Map<string, Use>} by where it is: the agent, the channel and the person */
+const uses = new Map();
+const askerOf = ({ starter, person }) => starter ?? person; // also when another bot gave the task
+const idOf = (who) => JSON.stringify([who.dir, who.bot, who.channel, askerOf(who)]);
+
+/** The app of the bot that asks, and never of another one. It throws if who began the turn cannot use it. */
+function allowed(who) {
+  const { dir, bot, owner } = who;
+  const app = appOf(dir, bot);
+  if (!app) throw new Fatal(`${bot} is not connected to GitHub. ${owner} can connect it in the settings, in Agents`);
+  if (askerOf(who) !== owner) throw new Fatal(`${bot} only uses GitHub when ${owner} asks`);
+  return app;
+}
+
+/** Asks for a token of the app where its owner installed it. An app that somebody made public can be installed by strangers too. */
+async function give(who, app, body) {
+  const { dir, bot, owner } = who;
+  const signed = await signedBy(who, bot, app);
+  const installations = await ask(who, "GET", "/app/installations?per_page=100", { token: signed });
+  const found = installations.find(({ account }) => account.id === app.owner.id);
+  if (!found) throw new Fatal(`the GitHub App of ${bot} has no repositories yet. ${owner} chooses them in ${installLink(dir, app)}`);
+  return ask(who, "POST", `/app/installations/${found.id}/access_tokens`, { token: signed, body });
+}
+
+/** @param {Use} use @returns {Promise<string>} its token, or another one if it ends soon */
+function tokenOf(who, app, use) {
+  if (use.until > Date.now()) return use.ready;
+  use.until = Date.now() + AGAIN_MS;
+  use.ready = give(who, app, { repositories: use.repositories, permissions: PERMISSIONS }).then(async ({ token, expires_at: end }) => {
+    const user = app.user ?? await userOf(who, app, token);
+    const now = appOf(use.dir, use.agent); // it can have changed, or be gone
+    if (now && !now.user) saveApp(use.dir, use.agent, { ...now, user });
+    use.until = Date.parse(end) - LEFT_MS;
+    return token;
+  });
+  use.ready.catch(() => {});
+  return use.ready;
+}
+
+/** GET /github */
+export async function status(_, who) {
+  const app = allowed(who);
+  const { token } = await give(who, app, { permissions: { metadata: "read" } });
+  const { total_count: count, repositories } = await ask(who, "GET", "/installation/repositories?per_page=100", { token });
+  const now = uses.get(idOf(who))?.repositories.join(", ");
+  return { text: `You are ${nameOf(app)} in GitHub. The repositories that you can use are ${repositories.map((one) => one.full_name).join(", ") || "none"}${count > repositories.length ? `, and ${count - repositories.length} more` : ""}. ${now ? `Here git and gh work now in ${now}` : "Here you have not said yet which ones you need, with PUT /github/repositories"}.` };
+}
+
+/** PUT /github/repositories */
+export async function choose({ repositories }, who) {
+  const app = allowed(who);
+  const names = [repositories].flat().flatMap((one) => String(one).split(/[\s,]+/)).filter(Boolean).map((one) => {
+    const [, account, name] = one.match(/^(?:([\w-]+)\/)?([\w.-]+)$/) ?? [];
+    if (!name) throw new Fatal(`${one} is not the name of a repository, like ${app.owner.login}/website`);
+    if (account && account.toLowerCase() !== app.owner.login.toLowerCase()) throw new Fatal(`your GitHub App is only for the repositories of ${app.owner.login}`);
+    return name;
+  });
+  if (!names.length) throw new Fatal("say which repositories you need");
+  /** @type {Use} */
+  const use = { dir: who.dir, agent: who.bot, person: askerOf(who), repositories: [...new Set(names)], until: 0 };
+  try {
+    await tokenOf(who, app, use);
+  } catch (error) {
+    if (error.code === 422) throw new Fatal(`you cannot use all of them: ${error.message} GET /github says which ones you can. ${who.owner} chooses them in ${installLink(who.dir, app)}`);
+    throw error;
+  }
+  uses.set(idOf(who), use);
+  return { text: `git and gh work now in ${use.repositories.map((name) => `${app.owner.login}/${name}`).join(", ")}, in this channel, as ${nameOf(app)}.` };
+}
 
 /** What git runs when GitHub asks who it is. Without `quit` it would go on asking in other places, like a window of the computer. */
 const HELPER = '!f() { [ "$1" = get ] || exit 0; if [ -n "$GITHUB_PROBLEM" ]; then echo "$GITHUB_PROBLEM" >&2; echo quit=1; else echo username=x-access-token; echo "password=$GH_TOKEN"; fi; }; f';
@@ -35,5 +114,14 @@ function envOf({ dir }, app, token, problem) {
 export async function environment(_, who) {
   const { env, secrets } = await who.before();
   const app = appOf(who.dir, who.bot);
-  return { env: app ? { ...env, ...envOf(who, app, "", "this agent has no token for GitHub") } : env, secrets };
+  if (!app) return { env, secrets };
+  let token = "";
+  let problem = "";
+  try {
+    allowed(who);
+    const use = uses.get(idOf(who));
+    if (!use) throw new Fatal("say first which repositories you need here, with PUT /github/repositories");
+    token = await tokenOf(who, app, use);
+  } catch (error) { problem = error.message; } // most commands do not need GitHub, so they run all the same
+  return { env: { ...env, ...envOf(who, app, token, problem) }, secrets: token ? [...secrets, token] : secrets };
 }
