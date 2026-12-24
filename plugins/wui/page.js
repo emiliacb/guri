@@ -321,9 +321,9 @@ const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
 const back = comeBack(app.call);
 const known = saved.token && await app.login({ token: saved.token }).then(() => true, () => false);
-if (!known) await login(door, app, back);
+const link = known ? back?.finish : await login(door, app, back);
 openChat(app);
-if (known) back?.finish().catch(({ message }) => { // it links an account
+link?.().catch(({ message }) => {
   saved.notice = message;
   app.onChange();
 });
