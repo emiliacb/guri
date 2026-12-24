@@ -17,7 +17,7 @@ A way for each person to talk to their own Claude from a chat, like `@Claude` in
 
 Write `@claude` and guri asks for the token of `claude setup-token`. `/@claude` changes it and `/@claude off` removes it.
 
-The token is saved encrypted, with a key that comes from the password and the salt of that person (`src/vault.js`), and is given to Claude Code in `CLAUDE_CODE_OAUTH_TOKEN`. While `@claude` thinks, a command of any bot on the same machine could see it.
+The token is saved encrypted, with a key that comes from the password and the salt of that person (`src/vault.js`), and is given to Claude Code in `CLAUDE_CODE_OAUTH_TOKEN`. While `@claude` thinks, a command of any bot on the same machine could see it, unless a plugin runs the programs somewhere that keeps them apart.
 
 ## Why saving the token is fine
 

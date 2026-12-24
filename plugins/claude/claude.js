@@ -3,9 +3,6 @@
  * Claude Code with the account that the person who asks connected: the token that `claude setup-token` gives them. It never uses the
  * login that this computer has: that would share the account of one person with the others. `Ask` in guri.js says what each function gets and returns.
  */
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { Fatal, cut } from "guri";
 
 const API_URL = "https://api.anthropic.com/v1/messages";
@@ -62,23 +59,20 @@ function toPrompt(messages) {
 }
 
 /** @type {import("guri").Ask} */
-export async function askCode({ account, system, messages, tools, effort, seconds }) {
-  if (!Bun.which("claude")) throw new Fatal("Claude Code is not installed where the gateway runs");
+export async function askCode({ account, system, messages, tools, effort, seconds }, { call }) {
   const calls = { type: "array", items: { type: "object", properties: { name: { enum: tools.map(({ name }) => name) }, input: { type: "object" } }, required: ["name", "input"] } };
   const schema = { type: "object", properties: { text: { type: "string" }, calls }, required: ["text", "calls"] };
-  const { USER, TMPDIR, LANG, PATH } = process.env; // and nothing else: with a key around it would use it
-  const home = mkdtempSync(join(tmpdir(), "guri-claude-")); // an empty one, so there is no login to find in the real one or in the keychain
-  const proc = Bun.spawn([
-    "claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--json-schema", JSON.stringify(schema), "--effort", effort,
-    "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence",
-    "--append-system-prompt", `${system}\n\n${CODE_PROMPT}\n${JSON.stringify(tools)}`,
-  ], {
-    cwd: home, env: { HOME: home, CLAUDE_CONFIG_DIR: home, CLAUDE_CODE_OAUTH_TOKEN: account, USER, TMPDIR, LANG, PATH }, stdout: "pipe", stderr: "pipe", timeout: seconds * 1_000,
-    stdin: new Blob([JSON.stringify({ type: "user", message: { role: "user", content: toPrompt(messages) } }), "\n"]),
+  const { output, errors } = await call("program/run", {
+    command: [
+      "claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--json-schema", JSON.stringify(schema), "--effort", effort,
+      "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence",
+      "--append-system-prompt", `${system}\n\n${CODE_PROMPT}\n${JSON.stringify(tools)}`,
+    ],
+    input: `${JSON.stringify({ type: "user", message: { role: "user", content: toPrompt(messages) } })}\n`,
+    env: { CLAUDE_CODE_OAUTH_TOKEN: account },
+    home: ["HOME", "CLAUDE_CONFIG_DIR"], // empty, so there is no login to find in the real one or in the keychain, or another key to use
+    seconds,
   });
-  const [output, errors] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
-  await proc.exited;
-  rmSync(home, { recursive: true, force: true });
 
   const last = output.trim().split("\n").at(-1);
   const { is_error: failed, result, structured_output: step } = last.startsWith("{") ? JSON.parse(last) : {};
