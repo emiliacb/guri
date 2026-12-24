@@ -13,6 +13,8 @@ import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 import { goOut } from "./out.js";
 import { selectedParts, selectedText } from "./selection.js";
 import { createSettings } from "./settings.js";
+import { NEWS, sidebarRows } from "./sidebar.js";
+import { clean, fit, safe, tint } from "./text.js";
 
 const WHEEL_ROWS = 3;
 const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x1b[2J"; // own screen, no automatic wrap, mouse wheel and drags, marked pastes, and when it gets or loses the focus
@@ -25,15 +27,12 @@ const DRAWER_ROWS = 10; // commands or channels that the drawer shows at once
 const PINNED_ROWS = 3; // of the message that stays at the top
 const SIDEBAR = 24; // columns
 const PLACE_FIELD = 36; // columns
-const NEWS = "●"; // there is something new in what is not seen
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
 
 // ─── Text ───────────────────────────────────────────────────────────────────────────────────────────
 
 const PLACE = "TEXT"; // where the text goes in a prompt
 
-const safe = (text) => Bun.stripANSI(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
-const clean = (text) => safe(text).replace(/\t/g, "  ");
 const fill = (style, text, plain) => style.includes(PLACE) ? style.replace(PLACE, () => text) : plain;
 
 /** Draws a prompt with the functions in ~/.zshrc. Detached, so zsh cannot take over the terminal. */
@@ -43,18 +42,10 @@ const zsh = (segments) => new Promise((done) => {
   child.stdin?.end();
 });
 
-/** Exactly that wide: cut or filled with spaces. */
-function fit(text, width) {
-  const short = Bun.stringWidth(text) > width ? `${Bun.wrapAnsi(text, width - 1, { hard: true, trim: false, wordWrap: false }).split("\n")[0]}…` : text;
-  return short + " ".repeat(Math.max(0, width - Bun.stringWidth(short)));
-}
-
 // ─── The conversation ───────────────────────────────────────────────────────────────────────────────
 
 const [name, idle, nowhere] = await Promise.all(["prompt_segment black default TEXT", "prompt_segment black default @%n && prompt_segment blue black TEXT", "prompt_segment black default @%n && prompt_segment black 244 TEXT"].map(zsh));
 const margin = " ".repeat(Math.max(0, Bun.stripANSI(name).indexOf("TEXT"))); // what the prompt leaves before a name, so bots start there too
-
-const tint = (color, text) => `${Bun.color(color, "ansi-16m")}${text}\x1b[39m`;
 
 const loading = (work, ms) => paint(33, loadingText(work, ms));
 
@@ -93,8 +84,6 @@ function pinnedRows(asked, first, room, width) {
   const rows = [...last.rows.slice(0, PINNED_ROWS), paint(90, label + "─".repeat(Math.max(0, width - label.length)))];
   return rows.slice(0, next ? next.start - first : rows.length);
 }
-
-// ─── Writing and choosing ───────────────────────────────────────────────────────────────────────────
 
 const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
 
@@ -153,45 +142,6 @@ function drawerRows(items, chosen, room, width) {
     return paint(90, "│") + inside + paint(90, "│");
   });
   return [paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
-}
-
-/** Cut if it is wider than that. */
-const short = (text, width) => fit(text, Math.min(width, Bun.stringWidth(text)));
-
-const newText = (unseen, news, failed) => unseen ? `${unseen > 99 ? "99+" : unseen}${failed ? "!" : ""}${news ? NEWS : ""}` : news && NEWS;
-
-/** The titles of the tabs in one row, from the first one that lets the current one be seen. */
-function tabsRow(tabs, onBar, held, width) {
-  const at = tabs.findIndex(({ current }) => current);
-  const titles = tabs.map(({ title, current, news }) => ` ${short(clean(title), width - (held || news ? 6 : 4))}${news ? ` ${NEWS}` : ""}${current && held ? " ↔" : ""} `);
-  let first = 0;
-  while (first < at && Bun.stringWidth(titles.slice(first, at + 1).join("")) + (first ? 2 : 1) > width) first++;
-  return fit(paint(90, first ? "‹" : "") + titles.slice(first).map((title, i) => paint(first + i !== at ? 90 : onBar ? 7 : 1, title)).join(""), width);
-}
-
-/** The tabs of a side, and one level of what it shows, below the name of the row it is in and grouped by status, with the current one in bold. `small` is what is written in a small field. */
-function sidebarRows({ tabs, onBar, note, failed, above, rows, bottom, current, chosen, held }, where, height, width, small) {
-  const head = [
-    ...(tabs.length ? [tabsRow(tabs, onBar, held && onBar, width - 1), paint(90, "─".repeat(width - 1))] : []),
-    ...(above ? [paint(above.open ? 1 : 90, above.news ? `${fit(` ‹ ${clean(above.name)}`, width - 3)}${NEWS} ` : fit(` ‹ ${clean(above.name)}`, width - 1))] : []),
-    ...(note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, width - 1))) : []),
-  ];
-  const first = Math.max(0, (chosen < 0 ? current : chosen) - (height - head.length) + 1);
-  const list = rows.slice(first).map(({ title, text, more, header, folded, count, pinned, key, naming, unseen, news, failed }, i) => {
-    if (naming) return ` ${lineRow(small, width - 3, naming.hint)} `;
-    const at = first + i;
-    const mark = header ? `${folded ? "▸" : "▾"} ` : "";
-    const end = at === chosen && held ? "↕" : header ? [newText(0, news), pinned && "•", key, count].filter(Boolean).join(" ") : [text && short(clean(text), Math.floor(width / 3)), newText(unseen, news, failed), more && "›"].filter(Boolean).join(" ");
-    const row = `${fit(` ${mark}${clean(title)}`, width - 3 - Bun.stringWidth(end))} ${end} `;
-    return paint(at === chosen ? 7 : at === current ? 1 : header ? 36 : unseen || news ? 39 : 90, row);
-  });
-  const all = [...head, ...list];
-  const space = Array(Math.max(0, height - all.length)).fill(" ".repeat(width - 1));
-  if (bottom >= 0 && space.length) all.splice(head.length + bottom, 0, ...space);
-  return Array.from({ length: height }, (_, i) => {
-    const row = all[i] ?? " ".repeat(width - 1);
-    return where === "left" ? row + paint(90, "│") : paint(90, "│") + row;
-  });
 }
 
 /** What goes before the input: the name of the channel, or in gray that there is none. */
