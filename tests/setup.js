@@ -1,7 +1,7 @@
 /** A guri with its data in a temporary folder, and a provider that says what each test wants. It never uses a real account, key or port. */
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { newFolder } from "./folders.js";
 import { Guri } from "../src/guri.js";
 import { SOCKET, serve } from "../src/server.js";
 
@@ -33,7 +33,7 @@ export function addPlugin(dir, name, code, manifest) {
 
 /** A folder where the plugin claude is replaced, as anybody can do. */
 export function createData() {
-  const dir = mkdtempSync(join(tmpdir(), "guri-test-"));
+  const dir = newFolder();
   addPlugin(dir, "claude", "export const answer = (request, who) => globalThis.answerForTests(request, who); export const readAccount = ({ text }) => { if (!text.startsWith('token-')) throw new Error('that is not a token'); return text.trim(); };", {
     "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"], secrets: ["SECRET_FOR_TESTS"] },
     "provider/mine/ask": { function: "answer", help: "answers", models: ["mine"] },

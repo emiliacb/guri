@@ -17,7 +17,7 @@ const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x
 const LEAVE = "\x1b[?1004l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
-const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x07": "ctrl+g", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x13": "ctrl+s", "\x14": "ctrl+t" };
+const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x13": "ctrl+s", "\x14": "ctrl+t" };
 const IDLE_MS = 60_000; // without a key
 const LOGIN_TRIES = 3;
 const DRAWER_ROWS = 10; // commands or channels that the drawer shows at once
@@ -413,7 +413,7 @@ function openScreen(app, attach) {
     const label = small?.place ? `${lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint)}  ` : labelOf(asking ? asking.label ?? "token" : app.placeName(state.channel));
     const box = inputRows(label, written, editor.cursor, width);
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
-    const first = small?.place ? 0 : Math.max(0, Math.min(box.place.row, box.rows.length - size));
+    const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
     const options = asking ? accountRows(asking, width).slice(0, Math.max(0, height - size - 2)) : items.length ? drawerRows(items, chosen, height - size - 2, width) : [];
     const room = Math.max(0, height - size - 1 - options.length);
