@@ -51,6 +51,8 @@ export function createSides({ chat, nodes, on }) {
   }
   for (const side of Object.values(sides)) put(side);
 
+  let seen = {}; // the ones beside the conversation
+
   const isVisible = ({ where, narrow, open }, focused) => focused || (narrow.matches ? open : !hidden[where]);
 
   return {
@@ -59,7 +61,7 @@ export function createSides({ chat, nodes, on }) {
       const side = sides[where];
       if (side.narrow.matches) side.open = !side.open;
       else {
-        hidden[where] = !hidden[where];
+        hidden[where] = seen[where]; // also one that is only there because it has the keys
         localStorage.setItem(KEPT, JSON.stringify(hidden));
       }
       if (!isVisible(side, false)) on.close();
@@ -85,7 +87,7 @@ export function createSides({ chat, nodes, on }) {
         if (is) drawer.api.open();
         else drawer.api.close();
       }
-      return { left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
+      return seen = { left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
     },
     isVisible: (where, focused) => isVisible(sides[where], focused),
   };

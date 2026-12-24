@@ -185,6 +185,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   function open({ row }) {
     if (isRoutine(row)) return on.routine(row.id);
     if (!row.header) on.leave();
+    if (row.id === app.state.channel) on.close(); // nothing else would take the drawer away
     navigation.click(where, row.id);
   }
 

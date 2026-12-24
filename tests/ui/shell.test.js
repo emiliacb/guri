@@ -162,13 +162,27 @@ test("a routine has a page with an address, and what it asks is a line", async (
 });
 
 test("a hidden sidebar is still hidden after the page is loaded again", async () => {
-  await click('#right [aria-label^="Hide"]');
+  const dot = () => value('document.querySelector("#header [aria-label$=\\"direct messages\\"] .news").checkVisibility()');
+  const ends = () => value('[...document.querySelectorAll("#header .side")].map((one) => [one.ariaLabel, one.checkVisibility()].join()).join(" · ")');
+  expect(await ends()).toBe("Hide the channels,true · Hide the direct messages,true");
+  await click('#header [aria-label="Hide the channels"]');
+  await gone("#left");
+  await click('#header [aria-label="Show the channels"]');
+  await has("#left");
+  await click('#header [aria-label="Hide the direct messages"]');
   await gone("#right");
+  expect(await ends()).toBe("Hide the channels,true · Show the direct messages,true");
+  await write("#sales");
+  await opens("#sales");
+  expect(await dot()).toBe(false);
+  guri.send("are you there?", { channel: guri.pathOf("@emilia", "ana"), author: "ana" });
+  await until(dot, "the dot");
   await cdp("Page.reload");
   await has("#left .channel");
   expect(await value('document.querySelector("#right").checkVisibility()')).toBe(false);
   await click('#header [aria-label="Show the direct messages"]');
   await has("#right");
+  expect(await dot()).toBe(false); // now it is next to the name
 });
 
 test("on a phone everything to press is big enough, and nothing is out of the page", async () => {

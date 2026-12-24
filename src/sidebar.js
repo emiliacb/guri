@@ -58,9 +58,9 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
 
   /** The channels of the left, or the private conversations of the right, as the rows of a view. The one on the screen, and the ones it is in, are open, and `level` is the one to show for it: what it has inside, or where it is. */
   function channelsAt(where) {
-    const known = nested && where === "right" ? withPeople(app) : app.places();
+    const known = nested && where === sideOf("@") ? withPeople(app) : app.places();
     const places = state.channel === null || known.some(({ id }) => id === state.channel) ? known : [...known, { id: state.channel, name: app.placeName(state.channel) }];
-    const all = places.filter(({ name }) => name.startsWith("@") === (where === "right") && !isRoutine({ name })); // those are in their own tab
+    const all = places.filter(({ name }) => sideOf(name) === where && !isRoutine({ name })); // those are in their own tab
     const here = `${app.placeName(state.channel)}/`;
     const items = all.map((item) => {
       const [parent] = all.filter(({ name }) => item.name.startsWith(`${name}/`)).sort((a, b) => b.name.length - a.name.length);
@@ -71,6 +71,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     return { items, level, isOpen: ({ name }) => here.startsWith(`${name}/`) };
   }
 
+  const sideOf = (name) => name.startsWith("@") ? "right" : "left";
   const isRoutine = ({ name }) => /^#routines(\/|$)/.test(name);
   const isNew = ({ id }) => app.unseen(id) > 0;
   /** The channel that a row opens. One of a view says it in its first action. */
@@ -110,7 +111,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const all = tabsAt(where);
     const path = pathAt(where);
     const news = {
-      channels: () => app.places().some((one) => one.name.startsWith("@") === (where === "right") && !isRoutine(one) && isNew(one)),
+      channels: () => app.places().some((one) => sideOf(one.name) === where && !isRoutine(one) && isNew(one)),
       "GET /routines": () => app.places().some((one) => isRoutine(one) && isNew(one)),
     };
     const tabs = all.length > 1 ? all.map((tab) => ({ ...tab, current: tab.path === path, news: tab.path !== path && Boolean(news[tab.path ?? "channels"]?.()) })) : [];
@@ -276,7 +277,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
 
   /** The options of a row, for a menu or for the drawer. Without a side, the ones of a channel, that can be out of sight. */
   function options(shown, id) {
-    const where = shown ?? (app.placeName(id).startsWith("@") ? "right" : "left");
+    const where = shown ?? sideOf(app.placeName(id));
     const row = shown ? sidebar(where).rows.find((one) => one.id === id) : rowOf(where, id);
     if (!row || row.naming || row.empty) return []; // nothing was written yet to that person
     const does = {

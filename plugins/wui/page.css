@@ -124,8 +124,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 
 #conversation { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
-#header { display: flex; flex: none; align-items: center; gap: 8px; height: 52px; padding: 0 12px 0 20px; border-bottom: 1px solid var(--line); }
-#header:has(> ui-tooltip-trigger:first-child:not([hidden])) { padding-left: 12px; }
+#header { display: flex; flex: none; align-items: center; gap: 8px; height: 52px; padding: 0 12px; border-bottom: 1px solid var(--line); }
 #header h1 { display: flex; flex: 0 1 auto; align-items: center; min-width: 0; font-size: 15px; font-weight: 400; letter-spacing: -0.01em; white-space: nowrap; }
 #header h1 > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 > :not(.last) { flex-shrink: 5; }

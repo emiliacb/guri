@@ -163,7 +163,7 @@ function openChat(app) {
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });
   const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
     where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
-    on: { menu: (row, place, from) => showMenu(row.title, navigation.options(where, row.id), place, from, { create: () => sidebars[where].addInside(row) }), add, routine: openRoutine, leave: address.leave, taken: () => { taken = !keys.are(); }, redraw },
+    on: { menu: (row, place, from) => showMenu(row.title, navigation.options(where, row.id), place, from, { create: () => sidebars[where].addInside(row) }), add, routine: openRoutine, leave: address.leave, close: sides.close, taken: () => { taken = !keys.are(); }, redraw },
   })]));
   const top = createHeader({
     header, goal, app, navigation,
@@ -195,8 +195,8 @@ function openChat(app) {
   function fillSidebars() {
     const find = button("find", "find", icon("search", { size: 15 }), element("span", "", "Go to or create…"), element("kbd", "", "⌃G"));
     const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), icon("chevrons-up-down", { size: 15 }));
-    for (const [where, text] of [["left", "Hide the channels"], ["right", "Hide the direct messages"]]) {
-      const hide = button("hide", "icon-button", icon(`panel-${where}`, { size: 17 }));
+    for (const [where, text] of [["left", "Hide the channels"], ["right", "Hide the direct messages"]]) { // a drawer is over the header, with the button that is there
+      const hide = button("hide", "icon-button hide", icon(`panel-${where}`, { size: 17 }));
       hide.addEventListener("click", () => sides.toggle(where));
       nodes[where].querySelector(".top").append(withHint(hide, text));
     }

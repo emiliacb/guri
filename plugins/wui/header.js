@@ -20,12 +20,15 @@ export function createHeader({ header, goal, app, navigation, on }) {
   const { state } = app;
   const title = element("h1");
   const about = element("p");
-  const [left, right] = [["left", "Show the channels", "←"], ["right", "Show the direct messages", "→"]]
-    .map(([where, text, key]) => withHint(Object.assign(button("side", "icon-button side", icon(`panel-${where}`, { size: 17 }), newsDot()), { where }), text, key));
+  const sides = Object.entries({ left: ["the channels", "←"], right: ["the direct messages", "→"] }).map(([where, [text, key]]) => {
+    const press = Object.assign(button("side", "icon-button side", icon(`panel-${where}`, { size: 17 }), newsDot()), { where });
+    const show = withHint(press, `Show ${text}`, key);
+    return { where, press, show, text, key };
+  });
   const more = withHint(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with this channel");
   let renaming; // the name that changes, while its field is open
 
-  header.append(left, title, about, more, right);
+  header.append(sides[0].show, title, about, more, sides[1].show);
 
   /** Each part of the name goes to its channel, and the last one is the one on the screen. */
   function names(name) {
@@ -79,9 +82,16 @@ export function createHeader({ header, goal, app, navigation, on }) {
       const { description, goal: wanted, deadline } = channel ?? {};
 
       if (renaming && renaming.id !== state.channel) renaming = undefined;
-      [left.hidden, right.hidden, more.hidden] = [visible.left, visible.right, !channel];
+      more.hidden = !channel;
       const news = navigation.news();
-      for (const [where, node] of Object.entries({ left, right })) node.querySelector(".news").hidden = !news[where];
+      for (const { where, press, show, text, key } of sides) {
+        const hint = `${visible[where] ? "Hide" : "Show"} ${text}`;
+        press.querySelector(".news").hidden = visible[where] || !news[where];
+        press.ariaExpanded = String(visible[where]);
+        if (press.ariaLabel === hint) continue;
+        press.ariaLabel = hint;
+        show.payload = { text: hint, key: visible[where] ? undefined : key };
+      }
       if (isNew(title, "name", [name, page !== undefined, Boolean(renaming)])) {
         const field = renaming && smallField(renaming, fieldOfName);
         title.replaceChildren(...(field ? [field] : page ? [element("span", "last", page)] : name ? names(name) : [element("span", "nowhere", "guri")]));
