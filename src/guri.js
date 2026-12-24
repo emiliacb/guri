@@ -252,7 +252,7 @@ export class Guri extends Db {
   events = () => { throw new Fatal("the gateway is not open", 503); };
   /** @type {(person: string, screen: number, channel?: number, message?: number) => void} a screen says what it has in front of the person */
   look = () => {};
-  /** @type {(channel: number, text: string) => void} called when something goes wrong in a channel and there is no message about it */
+  /** @type {(channel: number, text: string, person?: string) => void} called when something goes wrong in a channel and there is no message about it, with the only person who can know it if it is not for all */
   onNotice = () => {};
   /** @type {(path: string) => void} called when what a view returns is not the same anymore */
   onRefresh = () => {};
@@ -787,7 +787,7 @@ export class Guri extends Db {
     const limit = this.setting("max_steps", this.channelPath(work.channel));
     if (work.steps >= limit) throw new Fatal(`reached the limit of ${limit} steps without finishing`);
     const who = { ...this.askers(work.rows), bot, channel: work.channel };
-    if (!work.steps) Promise.resolve().then(() => this.call("agent/wake", {}, who)).catch((error) => this.onNotice(work.channel, `${bot}: ${error.message}`)); // the model does not wait for it
+    if (!work.steps) Promise.resolve().then(() => this.call("agent/wake", {}, who)).catch((error) => this.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
     const { content, stop, text } = await this.ask(bot, work.channel, work.rows, signal);
     signal.throwIfAborted();
     if (stop === "tool_use") return void this.say(bot, work, { blocks: content });

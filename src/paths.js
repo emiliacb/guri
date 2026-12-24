@@ -16,7 +16,7 @@ import { FIELDS } from "./db.js";
 import { keep, runProgram } from "./gateway.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { isKept, read, save } from "./kept.js";
-import { seenBy } from "./rows.js";
+import { readMachines, seenBy } from "./rows.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
 import { askedIn } from "./turns.js";
@@ -456,6 +456,8 @@ export function createPaths(guri) {
     },
     /** Nothing waits for it. */
     "agent/wake": { help: "a bot starts a turn, so a plugin can get ready the place where it runs", run() {} },
+    "agent/machines": { help: "what the machine of each bot does, in each channel and for each person. Machine in rows.js says what each one has", run: () => [] },
+    "agent/machines/refresh": { help: "say that what agent/machines returns changed, so the screens get it", run: () => readMachines(guri) },
     "agent/place": {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",
       /** It must not change during a turn. */
