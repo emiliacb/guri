@@ -36,6 +36,12 @@ async function write(text) {
 const mouse = (type, { x, y }) => cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
 const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
 
+const clickOn = async (selector, text) => {
+  const box = await value(`(() => { const { x, y, width, height } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + Math.min(20, width / 2), y: y + height / 2 }; })()`);
+  await mouse("mousePressed", box);
+  await mouse("mouseReleased", box);
+};
+
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
@@ -298,11 +304,6 @@ test("the private conversations have the same levels at the right", async () => 
 test("the views of the plugins are tabs of the left sidebar, with the mouse and with the keys", async () => {
   const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
   const tabs = () => value('[...document.querySelectorAll("#left .tab")].map((tab) => (tab.classList.contains("current") ? ">" : "") + tab.textContent).join()');
-  const clickOn = async (selector, text) => {
-    const box = await value(`(() => { const { x, y, width, height } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + Math.min(20, width / 2), y: y + height / 2 }; })()`);
-    await mouse("mousePressed", box);
-    await mouse("mouseReleased", box);
-  };
   await write("#sales");
   expect(await tabs()).toBe("");
   addViews(guri);
@@ -350,6 +351,20 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
   await press("Escape");
   await until(async () => (await rows("left")).includes("#sales"), "the channels");
 }, 15_000);
+
+test("the routines are in their own tab, and not with the channels", async () => {
+  guri.routines.create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, "emilia", "guri");
+  guri.create("routines/check-mail-1", "emilia");
+  await until(() => value('document.querySelector("#left").textContent.includes("Routines")'), "the tab");
+  expect(await rows("left")).not.toContain("#routines");
+  await clickOn("#left .tab", "Routines");
+  await shows("left", "@guri check the mail,▾ opened,check-mail-1");
+  if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/routines.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
+  await clickOn("#left .channel", "check-mail-1");
+  await opens("#routines/check-mail-1");
+  await clickOn("#left .tab", "Channels");
+  await press("Escape");
+});
 
 test("a narrow page hides the sidebars", async () => {
   const widths = () => value('["left", "right"].map((id) => document.getElementById(id).offsetWidth > 0).join()');

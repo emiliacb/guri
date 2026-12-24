@@ -280,6 +280,8 @@ export function createPaths(guri) {
     },
     "routine/edit": {
       by: "person bot", as: "routine", params: ["first?", "every?", "text?"],
+      /** The tab is there since somebody has the first one. */
+      get view() { return guri.exists("routines") ? "Routines" : undefined; },
       help: "see your routines, create one with its first time in UTC and how often, like /routine 09:00 1d check the mail, or stop one, like /routine stop 12",
       get call() { return `{first, every, text}: writes text at that time, in the name of the person, in a new channel inside routines, where the bot that it names with @ answers, or you. first is in UTC, like 09:00 for the next one or 2027-01-31T09:00: turn the time of the person into it. The clock here is ${new Date().toString().slice(25, 33)}. every is once, or like 15m, 2h, 1d or 1w. {stop}: stops the one with that number. {}: the ones of the person.`; },
       /** A person writes the `stop` of a bot as the first word. */

@@ -408,6 +408,31 @@ test("the master key takes a tab to the other side, and the channels stay", asyn
   await press("m", ESCAPE);
 });
 
+test("the routines are in their own tab, and not with the channels", async () => {
+  guri.routines.create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, "emilia", "guri");
+  guri.create("routines/check-mail-1", "emilia");
+  await sees("‹ Routines ");
+  await press(LEFT, LEFT, LEFT);
+  await chooses("Routines");
+  await sees("▾ opened");
+  await press(DOWN);
+  await chooses("@guri check");
+  await sees("1d · next 2099-01-01 09:00 UTC");
+  await press("s");
+  await sees("It will not be written again");
+  await press("\r");
+  await until(() => !shown().includes("@guri check"));
+  await press(ESCAPE, LEFT, "\r"); // the first one that is not a status
+  await until(() => shown().split("\n").at(-1).includes("#routines/check-mail-1"));
+  await press(LEFT, LEFT, LEFT);
+  await chooses("Channels");
+  await sees("#sales");
+  expect(listed()).not.toContain("#routines");
+  await press(ESCAPE, "#terminal\r", LEFT, LEFT, LEFT, RIGHT, RIGHT);
+  await chooses("Notes");
+  await press(ESCAPE);
+}, 10_000);
+
 test("a tab of a sidebar that is hidden is not asked for until it is opened", async () => {
   screen.terminal.resize(80, 24);
   await Bun.sleep(300);

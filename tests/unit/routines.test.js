@@ -184,4 +184,36 @@ test("one timer waits for the nearest, at most a minute, and only looks when its
     tick("2030-03-01T09:00");
     expect(inside(guri)).toHaveLength(1);
   } finally { globalThis.setTimeout = real; }
+  await settle(guri);
+});
+
+test("the tab has the routines of the person, and the channels that they opened", async () => {
+  const guri = createGuri();
+  const view = (person) => guri.call("routine/edit", {}, { person }).rows.map(({ title, text, status }) => [title, text ?? status]);
+  expect(guri.views()).toEqual([]);
+  await say(guri, "/routine 09:00 1d x");
+  expect(guri.views()).toEqual([{ path: "routine/edit", title: "Routines" }]);
+  await attend(guri, "2030-01-01T09:00");
+  expect(view("emilia")).toEqual([["@guri x", expect.stringContaining("1d · next 2030-01-02 09:00 UTC")], ["x-20300101-0900", "opened"]]);
+  expect(view("ana")).toEqual([]);
+});
+
+test("a person can stop the turn that a routine started, and nothing wakes it again", async () => {
+  const guri = createGuri();
+  await say(guri, "/routine 09:00 1d x");
+  provider.answers = [new Promise(() => {})];
+  at("2030-01-01T09:00");
+  guri.routines.attend();
+  await Bun.sleep(20);
+  await guri.call("turn/stop", { channel: inside(guri)[0] }, { person: "emilia" });
+  await settle(guri);
+  expect(provider.signal.aborted).toBe(true);
+  expect(contents(guri, inside(guri)[0]).at(-1).text).toBe("emilia stopped guri.");
+  await say(guri, `/routine stop ${ofPath(guri, "routines")[0].id}`);
+  close(guri);
+  const again = createGuri(guri.dir);
+  again.pump();
+  await attend(again, "2030-01-02T09:00");
+  expect(inside(again)).toHaveLength(1);
+  expect(provider.requests).toHaveLength(0);
 });

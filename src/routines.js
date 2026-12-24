@@ -23,12 +23,13 @@ function timesOf({ first, every }, now) {
 
 const utc = (ms) => new Date(ms).toISOString().slice(0, 16).replace("T", " ");
 
-/** A routine as people and bots read it. */
-export function describe({ id, content }) {
+function stateOf(content) {
   const { next } = timesOf(content, Date.now());
-  const state = content.stopped ? "stopped" : next === Infinity ? "done" : `next ${utc(next)} UTC (${new Date(next).toLocaleString("sv").slice(0, 16)} here)`;
-  return `routine ${id} · ${content.every} · ${state} · ${content.text}`;
+  return `${content.every} · ${content.stopped ? "stopped" : next === Infinity ? "done" : `next ${utc(next)} UTC (${new Date(next).toLocaleString("sv").slice(0, 16)} here)`}`;
 }
+
+/** A routine as people and bots read it. */
+export const describe = ({ id, content }) => `routine ${id} · ${stateOf(content)} · ${content.text}`;
 
 /** @param {import("./guri.js").Guri} guri */
 export function createRoutines(guri) {
@@ -62,6 +63,7 @@ export function createRoutines(guri) {
     }
     next = Math.min(...routines.map(({ content }) => timesOf(content, now).next));
     wait();
+    guri.onRefresh("routine/edit");
   }
 
   function wait() {
@@ -73,12 +75,26 @@ export function createRoutines(guri) {
 
   return {
     attend,
-    list: (person) => listOf(person).map(describe).join("\n") || "You have no routines.",
+    /** As a text, and as the View of the tab, which also has the channels that the routines opened. */
+    list(person) {
+      const open = (channel) => ({ title: "open", path: "channel/enter", input: { channel } });
+      const opened = guri.channelRows().filter(({ path }) => path.startsWith(`${CHANNEL}/`) && guri.isIn(person, path)).sort((a, b) => b.id - a.id);
+      const rows = listOf(person).map(({ id, channel, content }) => ({
+        id, title: content.text, text: stateOf(content),
+        actions: [open(channel), { title: "stop", key: "s", path: "routine/edit", input: { stop: id }, confirm: "It will not be written again" }],
+      }));
+      return {
+        text: listOf(person).map(describe).join("\n") || "You have no routines.",
+        rows: [...rows, ...opened.map(({ id, path }) => ({ id: `#${id}`, title: path.slice(CHANNEL.length + 1), status: "opened", actions: [open(id)] }))],
+      };
+    },
 
     stop(id, person) {
       const routine = listOf(person).find((one) => one.id === Number(id));
       if (!routine) throw new Fatal(`you have no routine ${id}`);
-      return describe(guri.dispatch({ ...routine, content: { ...routine.content, stopped: true } }));
+      const stopped = guri.dispatch({ ...routine, content: { ...routine.content, stopped: true } });
+      attend();
+      return describe(stopped);
     },
 
     /** @param {string} bot who does it if the text names nobody */
