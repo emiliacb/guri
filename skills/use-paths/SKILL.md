@@ -82,6 +82,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | view/refresh | code | path. What that view returns changed: the event refresh says it to every screen |
 | program/run | code | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
+| agent/machines, agent/machines/refresh | code | What the machine of each bot does, and that it changed |
 | model/ask | code | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
@@ -94,7 +95,7 @@ A channel can be its id, its path, or @name for the private conversation with th
 
 `GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
 
-- `channel`, `agent`, `status`, `work` and `view`: a row that changed, whole, as the GET of its list gives it, or `{ id, gone: true }` when it is not there anymore. `work` is what the bots owe in a channel
+- `channel`, `agent`, `status`, `work` and `view`: a row that changed, whole, as the GET of its list gives it, or `{ id, gone: true }` when it is not there anymore. `work` is what the bots owe in a channel. A `channel` has `machines` if a plugin gives the bots one: only the ones for that person, each with its `bot`, its `state`, `starting`, `waking`, `on`, `asleep` or `failed`, and maybe `at`, since when, `text`, why, and `again`, when it can be tried again
 - `message`: a new one, with its id as the id of the event, and in `notify` why the person has to be told of it, `answer`, `failed`, `mention` or `new`, if they have to: it is already decided, with what they chose for the channel and what their other screens have in front. Or `{ id, channel, gone: true }` for one that was taken back
 - `refresh`, with the path `GET /settings`, when something of the settings changed
 - `notice`, with a `text` and maybe a `channel`; `move`, which takes the screens that show `from` to `to`; `quit`, which closes them; and `refresh`, with the `path` of a view to ask for again
