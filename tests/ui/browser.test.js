@@ -382,6 +382,9 @@ test("the pop-up gives the message back when it is cancelled", async () => {
   for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, { x: 20, y: 400 });
   await Bun.sleep(200);
   expect(await value('document.querySelector(".account[data-open] input")?.value')).toBe("half");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 700, height: 300, deviceScaleFactor: 1, mobile: false });
+  expect(await value('(() => { const box = document.querySelector(".account"); const inside = () => { const { top, bottom } = box.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }; box.scrollTop = 1e4; const { bottom } = [...box.querySelectorAll("button")].at(-1).getBoundingClientRect(); return inside() && box.scrollTop > 0 && bottom <= box.getBoundingClientRect().bottom; })()')).toBe(true);
+  await cdp("Emulation.clearDeviceMetricsOverride");
   for (let i = 0; i < 6; i++) {
     await press("Tab");
     expect(await value('Boolean(document.activeElement.closest(".account"))')).toBe(true);

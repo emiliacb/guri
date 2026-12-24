@@ -321,6 +321,8 @@ footer { position: relative; width: var(--column); margin: 0 auto; padding-botto
   position: fixed;
   inset: 0;
   height: fit-content;
+  max-height: calc(100% - 20px);
+  overflow: auto;
   width: min(100% - 40px, 440px);
   margin: auto;
   padding: 22px;
