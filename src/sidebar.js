@@ -5,6 +5,7 @@
  */
 
 import { canRename, optionsOf } from "./options.js";
+import { line } from "./view.js";
 
 /** The places of an app with the people first. Who has no conversation with the person yet is `empty`, and has their name as the id. */
 export function withPeople(app) {
@@ -18,24 +19,6 @@ export function withPeople(app) {
 
 const BAR = Symbol("bar"); // the tabs of a sidebar, instead of the id of a row
 const NAMING = Symbol("naming"); // the row where a name is written
-
-const line = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
-
-/**
- * What a view returned, as `View` in guri.js says it. A list has all its rows in one, each one with the id of its `parent`.
- * Every action gets a key: its own, or its number. It throws if something is wrong.
- */
-export function readView({ kind = "list", title, rows = [], columns = [], pages = [], page } = {}) {
-  const read = (list, parent) => {
-    if (!Array.isArray(list)) throw new Error("the rows have to be a list");
-    return list.flatMap(({ id, title, text, status, inside = [], actions = [] }) => {
-      if (id === undefined || !line(title)) throw new Error("each row needs an id and a title");
-      const known = actions.map((action, i) => ({ ...action, title: line(action.title), confirm: line(action.confirm), key: [...line(action.key)].length === 1 ? line(action.key) : String(i + 1) }));
-      return [{ id, title: line(title), name: line(title), text: line(text), status: line(status) || undefined, actions: known, parent }, ...read(inside, id)];
-    });
-  };
-  return { kind, title: line(title), items: read(rows), columns, pages, page };
-}
 
 /**
  * @param {object} options
