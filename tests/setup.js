@@ -179,5 +179,5 @@ export async function until(check, what = String(check), ms = 3_000) {
     const found = await check();
     if (found) return found;
   }
-  throw new Error(`it did not happen: ${what}`);
+  throw new Error(`it did not happen: ${typeof what === "function" ? what() : what}`);
 }

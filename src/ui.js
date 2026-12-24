@@ -23,8 +23,7 @@ function callOf(text, channel, person) {
 
   if (first === "/join" && named) return ["PUT /channels/:channel/members/:name", { channel: named, name: person }];
   if (first === "/create" && named) return ["POST /channels", { channel: named }];
-  const place = readPlace(text);
-  return place ? ["GET /channels/:channel", { channel: place }] : ["POST /messages", { channel, text }];
+  return ["POST /messages", { channel, text }];
 }
 
 /**
@@ -180,9 +179,18 @@ export function createApp(where, { state, quit }) {
     if (typeof state.channel !== "number") state.channel = null;
   }
 
+  /** Goes to a place, which it creates if it is not there. An @name alone is an agent, and nobody is created by writing it. */
+  function visit(place) {
+    return gateway.call("GET /channels/:channel", { channel: place }).catch((error) => {
+      if (error.status !== 404 || /^@[^/]*$/.test(place)) throw error;
+      return gateway.call("POST /channels", { channel: place });
+    });
+  }
+
   async function submit(text, channel, before) {
     try {
-      const { join, id } = await gateway.call(...callOf(text, moves === before ? channel : state.channel, state.person)); // what was typed after "@guri" is for guri
+      const place = readPlace(text);
+      const { join, id } = await (place ? visit(place) : gateway.call(...callOf(text, moves === before ? channel : state.channel, state.person))); // what was typed after "@guri" is for guri
       if (id > last && live) await new Promise((done) => waiters.push({ id, done })); // so whoever waits for this already sees the message
       if (!join) return;
       moves++;
@@ -243,7 +251,7 @@ export function createApp(where, { state, quit }) {
 // ─── What the UIs do the same way ─────────────────────────────────────────────────────────────────
 
 /** What the screen says while no channel is open. */
-export const EMPTY = ["No channel is open", "← channels · dm →", "# or @ goes to one, / shows the commands"];
+export const EMPTY = ["No channel is open", "← channels · dm →", "# goes to one or creates it · @ goes to an agent · / shows the commands"];
 
 /** When something was: the time, and the day too if it was not today. */
 export const when = (at) => new Date(at).toLocaleString("en-GB", { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" });
@@ -505,7 +513,8 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       }
       if (text === "/quit") return app.quit();
       try {
-        if (state.channel === null && text && !readPlace(text) && !/^\/(join|create)\b/.test(text)) throw new Error("go to a channel first, with # or @");
+        const place = readPlace(text);
+        if (state.channel === null && text && !place && !/^\/(join|create)\b/.test(text)) throw new Error("go to a channel first, with # or @");
         if (text) app.send(text, state.channel);
       } catch (error) {
         state.notice = error.message;

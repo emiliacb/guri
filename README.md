@@ -48,4 +48,4 @@ After cloning it, `git config core.hooksPath .githooks` turns on the check of th
 
 Write `/routine 09:00 1d check the mail` to have it done each day at that time, in UTC, in a channel of its own. They are all in the tab Routines.
 
-Write `/help` inside to see the commands. In both screens ← goes to the channels and → to the private conversations, one level at a time: ↑ and ↓ choose, → goes into one and ← goes back, Enter opens it to write there, Space opens it and stays, Tab goes to the other side and Escape back to the text. With tabs, ← from the first level or ↑ from the first row goes to them.
+Write `#trips` alone to go to that channel, or to create it if there is none, and `#trips/'new york'` for one inside it with a space in its name. Write `/help` inside to see the commands. In both screens ← goes to the channels and → to the private conversations, one level at a time: ↑ and ↓ choose, → goes into one and ← goes back, Enter opens it to write there, Space opens it and stays, Tab goes to the other side and Escape back to the text. With tabs, ← from the first level or ↑ from the first row goes to them.

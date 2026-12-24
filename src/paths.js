@@ -105,7 +105,7 @@ export function createPaths(guri) {
         if (person || tool) guri.readPaths();
         const chosen = [...guri.paths.values()].filter(({ path, by }) => (!under || path.includes(under)) && (person || tool || by?.includes("guest")));
         const commands = person ? guri.usable("person").filter((one) => chosen.includes(one)).map(({ as, params = [], help }) => `/${[as, ...params].join(" ")}  ${help}`) : [];
-        const names = under ? [] : ["@name  go to your private conversation with that agent", "#channel  go to a channel you are in"];
+        const names = under ? [] : ["@name  go to your private conversation with that agent", "#channel  go to a channel, or create it if there is none. With spaces, #terminal/'new trip'"];
         return {
           text: (tool ? chosen.map(({ path, by = "code", as, params = [], help }) => `${path} (${by}${as ? `, /${as}` : ""}) {${params.join(", ")}}: ${help}`) : [...names, ...commands]).join("\n"),
           paths: chosen.map(({ run, ...facts }) => ({ params: [], ...facts })),

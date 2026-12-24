@@ -1,54 +1,20 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { PASSWORD, ROOT, addViews, createGateway, provider, until, views } from "../setup.js";
+import { addViews, createGateway, provider, until, views } from "../setup.js";
+import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
 
-const [UP, DOWN, RIGHT, LEFT] = ["A", "B", "C", "D"].map((letter) => `\x1b[${letter}`);
-const ESCAPE = "\x1b";
 const guri = createGateway();
-const code = mkdtempSync(join(tmpdir(), "guri-test-")); // a copy, because a test changes it
-const copied = join(code, "copied"); // instead of the clipboard of who runs this
-const rows = new Map(); // what each one shows, by number
-const decoder = new TextDecoder(); // only one: a character can arrive in two parts
-let output = "";
-let screen;
-
-const plain = (text) => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "");
-const shown = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row)).join("\n");
-const chosen = () => [...rows.values()].flatMap((row) => [...row.matchAll(/\x1b\[7m ([^\x1b]*)/g)].map((match) => match[1].trim())).join();
-/** The rows of the left sidebar, without what they have at the end. */
-const listed = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row.split("\x1b[1G").at(-1)).split("│")[0].replace(/[ ›]+$/, "").trim()).filter(Boolean);
-const sees = (text) => until(() => shown().includes(text), `${text} in:\n${shown()}`);
-const chooses = (text) => until(() => chosen().includes(text), `${text} chosen, and not ${chosen()}, in:\n${shown()}`);
-
-/** tui draws whole rows: it goes to the start of one, cleans it and writes it. */
-function read(data) {
-  output += decoder.decode(data, { stream: true });
-  for (const [, row, text] of output.matchAll(/\x1b\[(\d+);1H\x1b\[0m\x1b\[2K(.*?)(?=\x1b\[\d+;\d+H|$)/gs)) rows.set(Number(row), text);
-}
-
-async function press(...keys) {
-  for (const key of keys) {
-    screen.terminal.write(key);
-    await Bun.sleep(120); // an Escape and what follows would be one key
-  }
-}
+const terminal = createTerminal(guri);
+const { chooses, chosen, code, copied, listed, open, press, rows, sees, shown } = terminal;
 
 beforeAll(async () => {
-  for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
-  writeFileSync(join(code, "pbcopy"), `#!/bin/sh\ncat > '${copied}'\n`, { mode: 0o755 });
   for (const path of ["terminal/trip", "terminal/trip/hotel", "sales"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   guri.config.channels["/"].bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
-  screen = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 130, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color" } });
-  await until(() => plain(output).includes("Username"));
-  await press("emilia\r");
-  await until(() => plain(output).includes("Password"));
-  await press(`${PASSWORD}\r`);
-  await sees("#sales");
+  await open();
 });
 
 test("it starts without a channel, and a message has nowhere to go", async () => {
@@ -59,7 +25,7 @@ test("it starts without a channel, and a message has nowhere to go", async () =>
   await press("\x05\x15", "#terminal\r");
   await until(() => !shown().includes("No channel is open"));
 });
-afterAll(() => screen.kill());
+afterAll(() => terminal.screen.kill());
 
 test("it sends a message and shows the answer", async () => {
   provider.answers = ["the answer"];
@@ -107,7 +73,7 @@ test("the sidebar shows one level: what the conversation on the screen has insid
 
 test("two Backspaces with nothing written leave the channel, and holding it down does not", async () => {
   await press("abc");
-  for (let i = 0; i < 9; i++) { screen.terminal.write("\x7f"); await Bun.sleep(30); }
+  for (let i = 0; i < 9; i++) { terminal.screen.terminal.write("\x7f"); await Bun.sleep(30); }
   await Bun.sleep(300);
   expect(shown()).not.toContain("No channel is open");
   await press("a", "\x7f", "\x7f");
@@ -186,8 +152,8 @@ test("Tab goes to the other sidebar, and Space opens a channel and stays, withou
 
 test("a narrow terminal hides the sidebars until an arrow asks for one", async () => {
   rows.clear();
-  output = "";
-  screen.terminal.resize(80, 24);
+  terminal.output = "";
+  terminal.screen.terminal.resize(80, 24);
   await sees("the answer");
   expect(shown()).not.toContain("trip ");
   await press(LEFT);
@@ -221,7 +187,7 @@ test("a bot that needs an account asks for it, and the message goes after", asyn
   await press("hello\r");
   await sees("that is not a token");
   provider.answers = ["with your account"];
-  output = "";
+  terminal.output = "";
   await press("\x1b[200~ token-\r\n  SEC\xa0R\u{200b}ET \x1b[201~", " ");
   await sees("••••••••••••");
   expect(shown()).not.toContain("•".repeat("token-SECRET".length + 1));
@@ -230,7 +196,7 @@ test("a bot that needs an account asks for it, and the message goes after", asyn
   expect(provider.requests.at(-1).account).toBe("token-SECRET");
   await press(UP);
   await Bun.sleep(200);
-  expect(shown() + output).not.toContain("SECRET");
+  expect(shown() + terminal.output).not.toContain("SECRET");
   await press("\x05\x15");
 });
 
@@ -284,7 +250,7 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
 test("the private conversations have the same levels at the right", async () => {
   const right = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row).split("│").at(-1).replace(/[ ›]+$/, "").trim()).filter(Boolean).join();
   const is = (wanted) => until(() => right() === wanted, `${wanted} at the right`);
-  screen.terminal.resize(130, 24);
+  terminal.screen.terminal.resize(130, 24);
   guri.create("@guri/plan", "emilia");
   await press(RIGHT, "\r");
   await is("‹ @guri,plan");
@@ -307,7 +273,7 @@ test("the private conversations have the same levels at the right", async () => 
 });
 
 test("the views of the plugins are tabs of the left sidebar, which are only asked for when they are seen", async () => {
-  screen.terminal.resize(130, 24);
+  terminal.screen.terminal.resize(130, 24);
   await press("#terminal\r");
   await sees("‹ #terminal");
   expect(shown()).not.toContain("Channels");
@@ -437,7 +403,7 @@ test("the routines are in their own tab, and not with the channels", async () =>
 }, 10_000);
 
 test("a tab of a sidebar that is hidden is not asked for until it is opened", async () => {
-  screen.terminal.resize(80, 24);
+  terminal.screen.terminal.resize(80, 24);
   await Bun.sleep(300);
   const asked = views.asked.length;
   guri.onRefresh("GET /notes");
@@ -452,16 +418,16 @@ test("a tab of a sidebar that is hidden is not asked for until it is opened", as
 test("it draws the Markdown of a message, and nothing in it can send codes to the terminal", async () => {
   const words = () => shown().split("@guri draw").at(-1).replaceAll(" (https://example.com/a_b)", "").replace(/\s+|[│─┼]/g, " ").replace(/ +/g, " ");
   rows.clear();
-  output = "";
-  screen.terminal.resize(88, 50);
+  terminal.output = "";
+  terminal.screen.terminal.resize(88, 50);
   provider.answers = [`${MARKDOWN}\x1b]0;broken\x07\x1b[31m\x9b2J`];
   await press("@guri draw\r");
   await sees("not closed");
   await until(() => words().includes(WORDS), `${WORDS}\nin:\n${words()}`);
   expect(shown()).toContain("guide (https://example.com/a_b)");
-  expect(output).toContain("\x1b[1mbold\x1b[0m");
-  expect(output).toContain("\x1b[36m    run(");
-  expect(output).not.toMatch(/\x1b\]0|\x1b\[31m|\x9b/);
+  expect(terminal.output).toContain("\x1b[1mbold\x1b[0m");
+  expect(terminal.output).toContain("\x1b[36m    run(");
+  expect(terminal.output).not.toMatch(/\x1b\]0|\x1b\[31m|\x9b/);
 });
 
 test("a whole message is copied as it was written, and a part of one as it is seen", async () => {
@@ -479,5 +445,5 @@ test("a whole message is copied as it was written, and a part of one as it is se
 
 test("/quit closes it", async () => {
   await press("/quit\r");
-  expect(await screen.exited).toBe(0);
+  expect(await terminal.screen.exited).toBe(0);
 });
