@@ -84,6 +84,7 @@ function openChat(app) {
     },
     control(key) {
       if (taken) release();
+      if (key === "ctrl+t") return navigation.press(key);
       const side = Object.values(sidebars).find((one) => one.focused());
       if (key !== "ctrl+o" || !side) return side && navigation.press(key);
       const row = side.chosen();
@@ -99,7 +100,7 @@ function openChat(app) {
     write: () => composer?.update(),
     redraw,
   });
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, nested: true });
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, nested: true, openSettings: (section) => address.go("settings", section || undefined) });
 
   function release() {
     taken = false;

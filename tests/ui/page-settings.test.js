@@ -195,6 +195,20 @@ test("everything can be done with the keys", async () => {
   await gone("#page");
 });
 
+test("/settings opens them, and Ctrl+T without losing what was being written", async () => {
+  await write("/settings plugins");
+  await has("#page h1", "Plugins");
+  await press("Escape");
+  await focused("field");
+  await type("half a message");
+  for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key: "t", code: "KeyT", windowsVirtualKeyCode: 84, modifiers: 2 });
+  await has("#page h1", "Profile");
+  await press("Escape");
+  await gone("#page");
+  expect(await value('document.getElementById("field").value')).toBe("half a message");
+  expect(errors).toEqual([]);
+});
+
 test("logging out from the settings goes back to the door", async () => {
   await value('location.hash = "#/settings/profile"');
   await click("#page .setting:last-child button", "Log out");

@@ -188,14 +188,14 @@ test("in a narrow page the sidebars open from the header", async () => {
 });
 
 test("the list of the commands has only the few that there are, in the two screens", async () => {
-  const names = "/help,/link,/clear,/compact,/model,/quit";
+  const names = "/help,/link,/clear,/compact,/model,/settings,/quit";
   await browser.press("/", "/");
   await until(() => browser.value('Boolean(document.querySelector("#words .option"))'), "the list");
   expect((await browser.value('[...document.querySelectorAll("#words .option span")].map((one) => one.textContent.split(" ")[0]).join()'))).toBe(names);
   await browser.value('document.querySelector("#field").value = ""');
   await terminal.press("/");
   await terminal.sees("/compact");
-  expect([...terminal.shown().matchAll(/│ {1,2}(\/\w+)/g)].map(([, name]) => name).join()).toBe(names.replace("/quit", "/settings,/quit")); // the browser opens them from the menu of the person
+  expect([...terminal.shown().matchAll(/│ {1,2}(\/\w+)/g)].map(([, name]) => name).join()).toBe(names);
   await terminal.press("\x15");
 });
 
