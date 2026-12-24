@@ -22,16 +22,30 @@ const START_MS = 180_000;
 const REQUEST_MS = 60_000;
 const POLL_MS = 500;
 const LATE_MS = 1_000; // what the news of the start of a command can take
+const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 const KILLED = 137; // how a program ends when it is stopped by force
 const UP = ["ready", "idle", "running"];
 const PASSING = ["machine_not_running", "sandbox_not_ready", "sandbox_stopping", "sandbox_resuming"]; // nothing was done, and it can be once the machine is there
 
+const DASHBOARD = "https://boat.dev/dashboard";
+/** What a person is told of the errors of boat that they can do something about, by their code. */
+const REASONS = {
+  billing_required: `there is no money left in boat. Whoever has the account has to add some at ${DASHBOARD}`,
+  trial_compute_limit_reached: `the trial of boat ended. Whoever has the account has to choose a plan at ${DASHBOARD}`,
+  limit_reached: "too many computers are on at the same time for the plan of boat",
+  rate_limited: "too many computers were started in a short time",
+};
+const EXPIRED = "the files of the one before are gone, because nobody used it for weeks";
+const DELETED = "the one before was deleted in boat, with its files";
+
 /**
  * What this process knows of each machine, by the folder of the data and its place. `last` ends when nothing is starting
- * it, so two messages at once do not make two. `until` is when boat stops it.
- * @type {Map<string, { last: Promise<any>, id?: string, prepared?: boolean, until: number, expired?: string }>}
+ * it, so two messages at once do not make two. `until` is when boat stops it, `now` what was said last of it, and `gone` what
+ * happened to its files, which is said until it goes to sleep.
+ * @type {Map<string, { last: Promise<any>, id?: string, prepared?: boolean, until: number, expired?: string, gone?: string, now?: { state: string, at: number, text?: string, again?: number } }>}
  */
 const machines = new Map();
+const timers = new Map(); // by the folder of the data, the one of the next machine that goes to sleep
 const settingsOf = ({ settings }) => ({ ...SETTINGS, ...settings });
 
 /** What makes a machine another one, as boat keeps it: the channel by its id, because its name can change. */
@@ -49,17 +63,27 @@ function machineOf(who) {
   return machines.get(name);
 }
 
-/** What is saved in the folder of the data: the id of this guri, which tells its machines from the ones of others with the same key, and the id of each machine. */
+/** What is saved in the folder of the data: the id of this guri, which tells its machines from the ones of others with the same key, and the id of each machine with when boat stops it. */
 function memoryOf(dir) {
   const path = join(dir, "boat.json");
   if (!existsSync(path)) writeFileSync(path, JSON.stringify({ guri: crypto.randomUUID(), machines: {} }));
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
-function remember(who, id) {
+function remember(who, id, until) {
   const memory = memoryOf(who.dir);
   const key = keyOf(who);
-  if (memory.machines[key] !== id) writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: id } }));
+  const before = memory.machines[key];
+  const now = id && { id, until: until ?? (before?.id === id ? before.until : undefined) };
+  if (before?.id !== now?.id || before?.until !== now?.until) writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: now } }));
+}
+
+/** Says what a machine does now to the screens of its person. */
+async function tell(who, machine, state, more) {
+  const now = { state, at: machine.now?.state === state ? machine.now.at : Date.now(), ...more };
+  if (JSON.stringify(now) === JSON.stringify(machine.now)) return;
+  machine.now = now;
+  await who.call("agent/machines/refresh");
 }
 
 // ─── The API ─────────────────────────────────────────────────────────────────────────────────────
@@ -67,9 +91,9 @@ function remember(who, id) {
 /** @returns {Error} with `passing` if nothing was done and it can be sent again, after `wait` milliseconds */
 function problem({ status, code, message, retryable, after }) {
   if (status === 401) return new Fatal("boat rejected the API key. Open the gateway again with --key to change it");
-  const passing = Boolean(retryable) || status === 429 || PASSING.includes(code); // 429: too many machines, or too many starts for the plan
+  const passing = Boolean(retryable) || (status === 429 && code !== "trial_compute_limit_reached") || PASSING.includes(code); // 429: too many machines, or too many starts for the plan
   const text = `boat: ${cut(String(message ?? "something I do not understand"), 300)} (${code ?? status})`;
-  return Object.assign(new (passing || status >= 500 ? Error : Fatal)(text), { code, passing, wait: after ? after * 1_000 : undefined });
+  return Object.assign(new (passing || status >= 500 ? Error : Fatal)(text), { code, passing, reason: REASONS[code], wait: after ? after * 1_000 : undefined });
 }
 
 /** @returns {Promise<Response>} one that is not an error */
@@ -82,7 +106,7 @@ async function send(who, method, path, body, { headers = {}, ms = REQUEST_MS, si
     signal: AbortSignal.any([AbortSignal.timeout(ms), signal].filter(Boolean)),
     headers: { authorization: `Bearer ${who.key}`, "content-type": "application/json", ...headers },
     body: body && JSON.stringify(body),
-  }).catch((error) => { throw Object.assign(new Error(`boat does not answer: ${error.message}`), { lost: true }); });
+  }).catch((error) => { throw Object.assign(new Error(`boat does not answer: ${error.message}`), { lost: true, reason: "boat does not answer" }); });
   if (response.ok) return response;
 
   const { error = {} } = await response.json().catch(() => ({}));
@@ -118,7 +142,7 @@ async function execute(who, id, { command, user, env, input, seconds, maxChars =
 
 /** The machine of an agent in a channel as boat has it, or nothing if there is none. */
 async function find(who, machine) {
-  const { machines: { [keyOf(who)]: id } } = memoryOf(who.dir);
+  const id = memoryOf(who.dir).machines[keyOf(who)]?.id;
   if (id) {
     try {
       return (await ask(who, "GET", `/sandboxes/${id}`)).sandbox;
@@ -155,28 +179,42 @@ async function prepare(who, id) {
 async function start(who, machine, ttlSeconds) {
   const once = { headers: { "idempotency-key": crypto.randomUUID() } }; // if the answer is lost, sending it again does not make another one
   const end = Date.now() + START_MS;
+  const stopAt = () => Date.now() + ttlSeconds * 1_000;
+  let had = Boolean(memoryOf(who.dir).machines[keyOf(who)]?.id);
+  let doing = had ? "waking" : "starting";
   let box;
   let state;
+  let reason;
   let lost = 0;
 
   for (let resumes = 0, wait = POLL_MS; ; wait = POLL_MS) {
     try {
+      reason = undefined;
       box = await find(who, machine);
       state = box?.state;
       if (box && UP.includes(state)) {
         await send(who, "PATCH", `/sandboxes/${box.id}`, { ttlSeconds });
+        const until = stopAt();
+        remember(who, box.id, until);
         if (!machine.prepared) await prepare(who, box.id);
-        Object.assign(machine, { id: box.id, prepared: true, until: Date.now() + ttlSeconds * 1_000 });
+        Object.assign(machine, { id: box.id, prepared: true, until });
+        await tell(who, machine, "on", { text: machine.gone });
         return box.id;
       }
+      if (!box) doing = "starting";
+      else if (state === "archived") doing = "waking";
+      if (!box && had) machine.gone = DELETED;
+      if (state === "archived" && machine.now?.state === "on") machine.gone = undefined;
+      await tell(who, machine, doing, { text: machine.gone });
       if (!box) {
         machine.prepared = false;
         const wanted = { name: `guri ${who.bot} ${who.channel}`, type: settingsOf(who).type, labels: labelsOf(who), ttlSeconds, noEnv: true, monitoring: false }; // nothing of the account goes in, and boat keeps no commands
-        remember(who, (await ask(who, "POST", "/sandboxes", wanted, once)).sandbox.id);
+        remember(who, (await ask(who, "POST", "/sandboxes", wanted, once)).sandbox.id, stopAt());
       } else if (state === "archived" || state === "error") {
         if (++resumes > 3) throw new Fatal(`the machine of ${who.bot} does not start: ${box.error ?? state}`);
         machine.prepared = false;
         await send(who, "POST", `/sandboxes/${box.id}/resume`, { ttlSeconds });
+        remember(who, box.id, stopAt());
       } else if (state === "cancelled") {
         remember(who, undefined);
         throw new Fatal(`boat could not give ${who.bot} a machine: ${box.error ?? state}`);
@@ -184,12 +222,18 @@ async function start(who, machine, ttlSeconds) {
     } catch (error) {
       if (error.code === "snapshot_data_expired") { // it goes on with a new one
         machine.expired = box.id;
+        machine.gone = EXPIRED;
+        had = false;
         remember(who, undefined);
       } else if (error.lost ? ++lost > 2 : !error.passing) throw error;
-      else state = error.message;
+      else [state, reason] = [error.message, error.reason];
       wait = error.wait ?? wait;
+      if (reason) await tell(who, machine, doing, { text: reason, again: error.wait && Date.now() + wait });
     }
-    if (Date.now() + wait > end) throw new Error(`the machine of ${who.bot} did not start: ${state}${wait > POLL_MS ? `. It can be tried again in ${Math.ceil(wait / 1_000)} s` : ` after ${START_MS / 1_000} s`}`);
+    if (Date.now() + wait > end) {
+      const later = wait > POLL_MS;
+      throw Object.assign(new Error(`the machine of ${who.bot} did not start: ${state}${later ? `. It can be tried again in ${Math.ceil(wait / 1_000)} s` : ` after ${START_MS / 1_000} s`}`), { reason: reason ?? "it took too long", again: Date.now() + (later ? wait : 0) });
+    }
     await Bun.sleep(wait);
   }
 }
@@ -202,9 +246,18 @@ async function start(who, machine, ttlSeconds) {
 function up(who, seconds, again) {
   const machine = machineOf(who);
   const { idle_seconds: idle } = settingsOf(who);
-  const next = () => {
+  const next = async () => {
     const enough = Date.now() + Math.max(seconds, idle / 2) * 1_000; // so each command does not have to ask for more time
-    return !again && machine.prepared && machine.until > enough ? machine.id : start(who, machine, Math.max(seconds, idle));
+    if (!again && machine.prepared && machine.until > enough) {
+      await tell(who, machine, "on", { text: machine.gone }); // the last time that it was looked at can have failed
+      return machine.id;
+    }
+    try {
+      return await start(who, machine, Math.max(seconds, idle));
+    } catch (error) {
+      await tell(who, machine, "failed", { text: error.reason ?? error.message, again: error.again });
+      throw error;
+    }
   };
   machine.last = machine.last.then(next, next);
   return machine.last;
@@ -215,6 +268,23 @@ function up(who, seconds, again) {
 /** agent/wake */
 export async function wake(_, who) {
   await up(who, 0, true);
+}
+
+/** agent/machines. It asks nothing to boat: what is not starting is on until boat stops it. */
+export function list(_, { dir, call }) {
+  const saved = memoryOf(dir).machines;
+  const inMemory = [...machines].filter(([name, { now }]) => now && name.startsWith(`${dir} `)).map(([name]) => name.slice(dir.length + 1));
+  const ends = Object.values(saved).map(({ until }) => until).filter((until) => until > Date.now());
+
+  clearTimeout(timers.get(dir));
+  if (ends.length) timers.set(dir, setTimeout(() => call("agent/machines/refresh"), Math.min(Math.min(...ends) - Date.now(), LONGEST_MS)).unref());
+  return [...new Set([...Object.keys(saved), ...inMemory])].map((key) => {
+    const [bot, channel, person] = key.split("/");
+    const { now } = machines.get(`${dir} ${key}`) ?? {};
+    const until = saved[key]?.until;
+    const doing = now && now.state !== "on" ? now : until > Date.now() ? { state: "on", text: now?.text } : { state: "asleep", at: until };
+    return { bot, channel: Number(channel), person, ...doing };
+  });
 }
 
 const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;

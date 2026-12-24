@@ -45,7 +45,7 @@ export async function readMachines(guri) {
   try {
     machines.set(guri, await guri.call("agent/machines"));
     guri.onChange();
-  } catch (error) { console.error(`agent/machines: ${error.message}`); }
+  } catch (error) { if (!guri.stopped) console.error(`agent/machines: ${error.message}`); }
 }
 
 /** The machines that the bots of a channel have there for that person. Nobody gets the ones of another person. */
