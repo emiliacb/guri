@@ -147,3 +147,85 @@ test("in the terminal the same keys open the same fields, in the row", async () 
   await terminal.chooses("old trip");
   await terminal.press(ESCAPE);
 });
+
+const drawer = () => browser.value('[...document.querySelectorAll("#drawer .option")].map((one) => (one.matches(".chosen") ? ">" : "") + one.innerText.trim()).join()');
+const lists = (text) => until(async () => await drawer() === text, async () => `${text}, and not ${await drawer()}`);
+const erase = () => browser.value('document.activeElement.select()');
+
+test("in the browser a click on the place finds another one, or creates it", async () => {
+  await browser.write("#terminal");
+  await browser.opens("#terminal");
+  await browser.cdp("Input.insertText", { text: "a draft" });
+  await shot("label-channel");
+  await browser.clickOn("#prompt .place", "#terminal");
+  await fieldHas("#terminal");
+  expect((await drawer()).split(",").length).toBeGreaterThan(4);
+  expect(await drawer()).toContain(">#terminal,");
+  await browser.cdp("Input.insertText", { text: "trip" });
+  await lists(">#terminal/long trip,#terminal/old trip,Create #trip");
+  await browser.press("ArrowDown");
+  await lists("#terminal/long trip,>#terminal/old trip,Create #trip");
+  await shot("place-list");
+  await browser.press("Enter", "\r");
+  await browser.opens("#terminal/old trip");
+  await isClosed();
+  expect(await field()).toBe("a draft");
+
+  await browser.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "g", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: 2 });
+  await fieldHas("#terminal/old trip");
+  await browser.cdp("Input.insertText", { text: "terminal/a new place" });
+  await lists(">Create #terminal/a new place");
+  await browser.press("Enter", "\r");
+  await browser.opens("#terminal/a new place");
+  expect([guri.exists("terminal/a new place"), await field()]).toEqual([true, "a draft"]);
+
+  await browser.clickOn("#prompt .place", "#terminal");
+  await fieldHas("#terminal/a new place");
+  await browser.write("#terminal/Not this");
+  await until(async () => (await said()).includes("can only have"), said);
+  expect(await small()).toBe("#terminal/Not this");
+  await erase();
+  await browser.cdp("Input.insertText", { text: "sales" });
+  await until(async () => (await drawer()).startsWith(">#sales"), drawer);
+  await browser.clickOn("#drawer .option", "#sales");
+  await browser.opens("#sales");
+  await browser.clickOn("#prompt .place", "#sales");
+  await fieldHas("#sales");
+  for (const type of ["mousePressed", "mouseReleased"]) await browser.mouse(type, { x: 650, y: 200 });
+  await isClosed();
+  expect([await browser.place(), await field()]).toEqual([expect.stringContaining("#sales"), "a draft"]);
+  await browser.value('document.querySelector("#field").value = ""');
+});
+
+test("in a narrow page the sidebars open from the sides of the place", async () => {
+  await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: false });
+  await shot("narrow");
+  for (const [side, x] of [["left", 0], ["right", 1]]) {
+    expect(await browser.value(`document.querySelector("#${side}").getBoundingClientRect().width`)).toBe(0);
+    await browser.clickOn(`#prompt .side.${side}`, "");
+    await until(() => browser.value(`document.querySelector("#${side}").getBoundingClientRect().width > 0`), `the ${side} one`);
+    if (!x) await shot("narrow-left");
+    await browser.press("Escape");
+  }
+  await browser.clickOn("#prompt .place", "#sales");
+  await fieldHas("#sales");
+  await shot("narrow-field");
+  expect(await browser.value("document.documentElement.scrollWidth")).toBe(390);
+  await browser.press("Escape");
+  await browser.cdp("Emulation.clearDeviceMetricsOverride");
+});
+
+test("in the terminal a key opens the same field", async () => {
+  await terminal.press("a draft", "\x07");
+  await terminal.sees("Enter goes · ↑ ↓ choose · Escape cancels");
+  await terminal.press("trip");
+  await terminal.sees("Create #trip");
+  await terminal.press(DOWN, "\r");
+  await until(() => /#terminal\/old trip.*a draft/.test(terminal.shown().split("\n").at(-1)), () => terminal.shown());
+  await terminal.press("\x07", "terminal/one more", "\r");
+  await until(() => guri.exists("terminal/one more"));
+  await until(() => /#terminal\/one more.*a draft/.test(terminal.shown().split("\n").at(-1)), () => terminal.shown());
+  await terminal.press("\x07", "#sal", ESCAPE);
+  await until(() => /#terminal\/one more.*a draft/.test(terminal.shown().split("\n").at(-1)), () => terminal.shown());
+  await terminal.press("\x05\x15");
+});

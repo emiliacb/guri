@@ -1,7 +1,7 @@
 /** The page: it draws what the gateway says and attends the keys. It only talks to the server that gave it. */
 import { EMPTY, activityOf, createApp, createNavigation, loadingText, threadOf } from "/ui.js";
 import { element } from "./element.js";
-import { smallField } from "./field.js";
+import { attend, smallField } from "./field.js";
 import { accountNode, login } from "./forms.js";
 import { icon } from "./icon.js";
 import { keepSideways, markdownNodes, selectedText } from "./markdown.js";
@@ -14,7 +14,7 @@ const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "tabs"
 const [chat, left, right, scroll, thread, pinned, drawer, status, prompt, field, door] = ["chat", "left", "right", "scroll", "thread", "pinned", "drawer", "status", "prompt", "field", "door"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const KEYS = { Backspace: "backspace", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Tab: "tab", Escape: "escape" };
-const CONTROL = ["r", "s"]; // with Ctrl, for what is chosen in a sidebar
+const CONTROL = ["g", "r", "s"]; // with Ctrl. Only the first one is for any moment, and the other ones for what is chosen in a sidebar
 const HISTORY = 200;
 
 // ─── What it draws ──────────────────────────────────────────────────────────────────────────────────
@@ -37,7 +37,12 @@ function messageNode({ person, author, content, waiting, color }, again = false,
 }
 
 /** The name of the person and of the channel. */
-const promptNodes = (person, channel) => [element("span", "me", `@${person}`), element("span", channel ? "place" : "place none", channel || "no channel")];
+/** Where the person is, over what is written: who writes, and the place or the `small` field to go to another one. A narrow page has its sidebars at the sides. */
+function promptNodes(person, channel, small) {
+  const side = (where, hint) => withHint(button(where, `act side ${where}`, icon(`panel-${where}`, { size: 16 })), hint);
+  const place = small ?? withHint(button("place", channel ? "place" : "place none", channel || "no channel"), "Go to another place, Ctrl+G");
+  return [side("left", "Channels"), element("span", "me", `@${person}`), place, side("right", "Private conversations")];
+}
 
 /** The lines to choose from. `chosen` is -1 when they are only a reminder. */
 function drawerNodes(items, chosen) {
@@ -251,7 +256,7 @@ function openChat(app) {
 
   const editor = createEditor(field, state, {
     press: (key) => navigation.press(key),
-    control: (key) => (left.classList.contains("focused") || right.classList.contains("focused")) && navigation.press(key),
+    control: (key) => (key === "ctrl+g" || left.classList.contains("focused") || right.classList.contains("focused")) && navigation.press(key),
     submit: (text) => navigation.submit(text),
     paste: () => navigation.close(),
     quit: app.quit,
@@ -313,7 +318,17 @@ function openChat(app) {
       navigation.done() && element("span", "done", navigation.done()),
       state.notice ? noticeNode(state.notice) : !(state.scroll > 1) && element("span", "", navigation.about()),
     ].filter(Boolean));
-    prompt.replaceChildren(...promptNodes(state.person, app.placeName(state.channel)));
+    drawPrompt();
+  }
+
+  function drawPrompt() {
+    const asked = navigation.small();
+    const channel = app.placeName(state.channel);
+    const now = asked?.place ? asked : channel;
+    if (drawn.prompt === now) return; // drawing it again would close the hint under the mouse, or the field where somebody writes
+    drawn.prompt = now;
+    prompt.replaceChildren(...promptNodes(state.person, channel, asked?.place && openSmall(asked)));
+    if (asked?.place) attend(small);
   }
 
   function drawThread(work) {
@@ -367,7 +382,7 @@ function openChat(app) {
       node.replaceChildren(...sidebarNodes(list, openSmall));
       if (!list.path && list.rows.every(({ naming }) => !naming || naming.id !== undefined)) node.insertBefore(withHint(button("new", "act line", icon("plus"), "status"), "Create a status to group the channels"), node.querySelector(".bottom"));
       node.querySelector(".chosen, .naming")?.scrollIntoView({ block: "nearest" });
-      if (small && node.contains(small)) small.select();
+      if (small && node.contains(small)) attend(small);
     }
     drawer.hidden = !items.length;
     drawer.replaceChildren(...drawerNodes(items, chosen));
@@ -390,7 +405,7 @@ function openChat(app) {
         key: () => navigation.enter(where, undefined, id),
         edit: (changes) => navigation.edit("PUT /statuses/:name", { name, ...changes }),
         status: (status) => navigation.edit("PATCH /channels/:channel", { channel: id, status }),
-        create: () => editor.open(`/create ${name.replace("#", "")}/`),
+        create: () => navigation.seek(`${name}/`),
         rename: () => navigation.askName(where, id),
         action: (action) => navigation.click(where, id, { action }),
         close: () => { if (!navigation.small()) field.focus({ preventScroll: true }); },
@@ -464,7 +479,8 @@ function openChat(app) {
     drawStatus();
     pin();
   });
-  chat.addEventListener("pointerdown", ({ target, button }) => { selecting = target !== field && target !== small && !(button && target.closest("nav")); });
+  chat.addEventListener("pointerdown", ({ target, button }) => { selecting = target !== field && target !== small && !target.closest("#prompt, #drawer") && !(button && target.closest("nav")); });
+  for (const node of [prompt, drawer]) node.addEventListener("mousedown", (event) => { if (event.target !== small) event.preventDefault(); }); // the keys stay where they are
   addEventListener("pointerup", async () => {
     if (!selecting) return;
     await navigation.copy(selectedText(getSelection(), nodes), copy);
@@ -477,7 +493,10 @@ function openChat(app) {
   attendSidebar("right", right);
   scroll.addEventListener("click", () => navigation.close());
   drawer.addEventListener("click", ({ target }) => navigation.pick([...drawer.children].indexOf(target.closest(".option"))));
-  prompt.addEventListener("click", ({ target }) => navigation.enter(target.className === "me" ? "right" : "left")); // where a narrow page has them hidden
+  prompt.addEventListener("click", ({ target: { act } }) => {
+    if (act === "place") navigation.seek();
+    else if (act) navigation.enter(act);
+  });
   addEventListener("pagehide", save);
   app.onReconnect = () => location.reload(); // the code of the page may be another one
   app.onChange = () => {

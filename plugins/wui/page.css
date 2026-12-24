@@ -254,7 +254,7 @@ footer { position: relative; width: var(--column); margin: 0 auto; padding-botto
   display: flex;
   align-items: start;
   gap: 10px;
-  padding: 9px 12px 9px 9px;
+  padding: 9px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--raised);
@@ -262,11 +262,14 @@ footer { position: relative; width: var(--column); margin: 0 auto; padding-botto
 }
 #writing:focus-within { border-color: var(--quiet); }
 
-#prompt { display: flex; max-width: 50%; font-size: 13px; line-height: 23px; white-space: nowrap; }
-#prompt span { padding: 0 9px; overflow: hidden; text-overflow: ellipsis; }
-#prompt .me { flex: none; border-radius: 6px 0 0 6px; background: var(--line); }
-#prompt .place { border-radius: 0 6px 6px 0; background: var(--accent); color: var(--raised); font-weight: 600; }
-#prompt .none { background: var(--back); color: var(--quiet); font-weight: 400; }
+#prompt { display: flex; align-items: center; height: 25px; margin-bottom: 6px; font-size: 13px; line-height: 25px; white-space: nowrap; }
+#prompt .me { flex: none; padding: 0 9px; border-radius: 6px 0 0 6px; background: var(--line); }
+#prompt .place { min-width: 0; overflow: hidden; padding: 0 9px; border: 0; border-radius: 0 6px 6px 0; background: var(--accent); color: var(--raised); font: inherit; font-weight: 600; text-overflow: ellipsis; }
+#prompt .none { background: var(--line); color: var(--quiet); font-weight: 400; }
+#prompt .small { max-width: 340px; height: 25px; border-radius: 0 6px 6px 0; }
+#prompt .side { display: none; flex: none; height: 25px; padding: 0 6px; }
+#prompt .left { margin-right: 6px; }
+#prompt .right { margin-left: auto; }
 
 #field {
   flex: 1;
@@ -361,10 +364,12 @@ footer { position: relative; width: var(--column); margin: 0 auto; padding-botto
 @media (min-width: 1120px) { #chat { --right: 210px; } }
 @media (max-width: 859.98px) {
   #left:not(.focused) { display: none; }
+  #prompt .left { display: block; }
   #left { box-shadow: 0 8px 30px rgb(0 0 0 / 0.14); }
 }
 @media (max-width: 1119.98px) {
   #right:not(.focused) { display: none; }
+  #prompt .right { display: block; }
   #right { box-shadow: 0 8px 30px rgb(0 0 0 / 0.14); }
 }
 
@@ -372,8 +377,6 @@ footer { position: relative; width: var(--column); margin: 0 auto; padding-botto
   .message { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .message.again .who { display: none; }
   .who { text-align: left; }
-  #prompt .me { display: none; }
-  #prompt .place { border-radius: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

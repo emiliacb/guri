@@ -1,23 +1,29 @@
 /** The small field that takes the place of a name, to write another one there. It never touches the one of the messages. */
 import { element } from "./element.js";
 
-const KEYS = { Enter: "enter", Escape: "escape", ArrowUp: "up", ArrowDown: "down", Tab: "tab" };
-
 /**
  * @param {{ start: string, hint: string }} asked what createNavigation() says of it
- * @param {any} on what to do with it: small, finish and leave
+ * @param {any} on what to do with it: small, type, finish and leave
  */
 export function smallField(asked, on) {
   const input = Object.assign(element("input", "small"), { asked, value: asked.start, placeholder: asked.hint, autocomplete: "off", spellcheck: false });
   input.setAttribute("aria-label", asked.hint);
   input.addEventListener("keydown", (event) => {
-    const key = KEYS[event.key];
-    if (event.isComposing || !key) return;
+    const { key, isComposing } = event;
+    if (isComposing || !["Enter", "Escape", "ArrowUp", "ArrowDown", "Tab"].includes(key)) return;
     event.preventDefault();
-    if (key === "enter") on.finish(input.value);
-    else if (key === "escape") on.leave();
+    if (key === "Enter") on.finish(input.value);
+    else if (key === "Escape") on.leave();
+    else if (key !== "Tab") on.type(input.value, key === "ArrowUp" ? -1 : 1);
   });
+  input.addEventListener("input", () => on.type(input.value));
   // When the whole window loses the keys the field is still the active one, and it waits.
   input.addEventListener("blur", () => { if (document.activeElement !== input && on.small() === asked) on.leave(); });
   return input;
+}
+
+/** Gives it the keys, with its text selected unless there is more to write after it. */
+export function attend(input) {
+  input.focus({ preventScroll: true });
+  input.setSelectionRange(input.value.endsWith("/") ? input.value.length : 0, input.value.length);
 }
