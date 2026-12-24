@@ -6,12 +6,20 @@
  * from there and from the last thing that its agent said: with `end` it said how it ended.
  */
 import { Fatal } from "./db.js";
-import { askedIn } from "./turns.js";
+import { askedIn, decide } from "./turns.js";
 
 const MAX_CHAIN = 20; // tasks that led one to another, without a person in between
+const AGAIN = "Try again";
+const SKIP = "Skip it";
 
-/** @typedef {{ done: string }} End how an agent said that its task ended */
+/** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
+/** @typedef {{ done: string } | { failed: string } | { questions: Question[] }} End how an agent said that its task ended */
 /** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Task `rows` are its messages with a text */
+/**
+ * What a screen shows of a task. `step` is a line of what happens with it, `since` when that state started, and `waits` the tasks that it waits for.
+ * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done", step: string, since: number, waits: number[], result: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
+ */
+
 /** @param {import("./guri.js").Guri} guri */
 export function createTasks(guri) {
   /** @type {Map<number, Task>} by channel */
@@ -28,6 +36,45 @@ export function createTasks(guri) {
   const nameOf = (channel) => guri.channelPath(channel).split("/").slice(2).join("/");
   /** The last thing that somebody asked the agent. The result of another task is not a reason to open again one that is over. */
   const lastAsk = ({ agent, opening, rows }) => rows.findLast((row) => row === opening || (row.author !== agent && !row.content.system && !row.content.ended));
+
+  /** The last thing that the agent said to end a turn. What it answers in one that is done leaves it done, unless it says another end. */
+  function lastWord({ agent, rows }) {
+    const said = rows.filter(({ author, content }) => author === agent && !content.sent && !content.child && (!content.system || content.failed));
+    const end = said.findLast(({ content }) => content.end || content.failed);
+    const last = said.at(-1);
+    return last && end?.content.end?.done !== undefined ? end : last;
+  }
+
+  function isDone(channel) {
+    const task = known.get(channel);
+    return !decide(guri.stateOf(task.agent, channel)) && lastWord(task)?.content.end?.done !== undefined;
+  }
+
+  /** @returns {TaskRow | undefined} nothing if the channel is not one */
+  function rowOf(channel) {
+    const task = known.get(channel);
+    if (!task) return undefined;
+    const { agent, opening } = task;
+    const { task: { from } } = opening.content;
+    const row = (state, step, since, more) => ({ agent, by: opening.author, from, state, step, since, waits: [], result: "", ...more });
+
+    const state = guri.stateOf(agent, channel);
+    const work = decide(state);
+    if (work) return row("working", work.type === "tool" ? `Using ${work.open.call.name}` : "Thinking", askedIn(work.rows).at);
+    const after = (waits, since) => row("waiting", `After ${waits.map(nameOf).join(", ")}`, since, { waits });
+
+    const word = lastWord(task);
+    if (!word) return row("waiting", "Not started", opening.at);
+    const { text, failed, by, end } = word.content;
+    if (end?.done !== undefined) return row("done", "", word.at, { result: end.done });
+    if (failed && by) return row("waiting", "Stopped", word.at);
+    const opened = [...known.values()].filter((one) => one.opening.content.task.from === channel && !isDone(one.channel)).map((one) => one.channel);
+    if (!failed && !end && opened.length) return after(opened, word.at);
+
+    const why = end?.failed ?? (failed ? text : undefined);
+    const questions = end?.questions ?? [{ text: why ?? (text || "It ended without saying anything"), options: why === undefined ? [] : [{ title: AGAIN }, { title: SKIP, note: "What waits for it goes on without it" }] }];
+    return row("needs", "", word.at, { needs: { id: word.id, failed: why !== undefined, text: questions[0].text, questions } });
+  }
 
   /** Tells who opened a task how it ended, once each time that it ends. */
   function tell(channel, how) {
@@ -71,7 +118,7 @@ export function createTasks(guri) {
   }
 
   return {
-    open,
+    rowOf, open,
     has: (channel) => known.has(channel),
     /** Who has to know how a task ended. */
     openerOf: (channel) => known.get(channel)?.opening.author,
@@ -80,6 +127,14 @@ export function createTasks(guri) {
     /** The agent of a task said how it ended. */
     ended(channel, { done }) { if (done !== undefined) tell(channel, `is done: ${done}`); },
   };
+}
+
+/** The ones of a tool of a bot, whatever way it wrote them. */
+function questionsOf(given) {
+  const questions = [given].flat().map((one) => typeof one === "string" ? { text: one } : one ?? {})
+    .map(({ text, why, many, options = [] }) => ({ text, why, many: Boolean(many), options: options.map((option) => typeof option === "string" ? { title: option } : { title: String(option.title), note: option.note }) }));
+  if (!questions.length || !questions.every(({ text }) => text)) throw new Error("each question needs a text");
+  return questions;
 }
 
 /** The paths of the tasks, which createPaths() adds to the others. */
@@ -99,5 +154,11 @@ export function tasksPaths(guri) {
       },
     },
     "task/done": { by: "bot", params: ["result?"], help: "say that the goal of a task is met", call: "{result}: in a task, says that its goal is met. result is all that goes back to who asked for it: write there what they need.", run: ending(({ result = "" }) => ({ done: String(result) })) },
+    "task/failed": { by: "bot", params: ["why"], help: "say that a task could not be done", call: "{why}: in a task, says that you cannot meet its goal, and why. The person decides what to do.", run: ending(({ why }) => ({ failed: String(why) })) },
+    "task/ask": {
+      by: "bot", params: ["questions"], help: "ask the person something in a task",
+      call: "{questions: [{text, why?, many?, options: [{title, note?}]}]}: in a task, asks the person what you need to go on. Give options when you can: they can always write another answer. many lets them choose more than one. End your answer after it.",
+      run: ending(({ questions }) => ({ questions: questionsOf(questions) })),
+    },
   };
 }
