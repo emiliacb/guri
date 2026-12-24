@@ -98,6 +98,7 @@ const ROUTES = {
   "GET /google/setup/gmail": [undefined, 401, 403, 200],
   "PUT /google/client": [{ id: "" }, 401, 403, 200],
   "GET /google/account": [undefined, 401, 200, 200],
+  "PATCH /google/account": [{ place: "private" }, 401, 404, 404],
   "DELETE /google/account": [undefined, 401, 404, 404],
   "GET /mcp/servers": [undefined, 401, 200, 200],
   "POST /mcp/servers": [{ name: "probe", command: ["no-such-program-for-tests"] }, 401, 403, 400],

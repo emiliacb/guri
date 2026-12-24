@@ -73,7 +73,7 @@ test("where others can read, nobody's mail is used", async () => {
   const { length } = fake.requests;
   for (const channel of ["terminal", "sales"]) {
     if (channel === "sales") guri.create(channel, "emilia");
-    expect(await use(guri, SEARCH, {}, channel)).toContain("emilia lets the agents use their account only in private conversations");
+    expect(await use(guri, SEARCH, {}, channel)).toContain("emilia does not let the agents use their account in this place");
   }
   expect(fake.requests).toHaveLength(length);
   guri.create("@guri/trip", "emilia");
