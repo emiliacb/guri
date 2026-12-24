@@ -252,6 +252,16 @@ export function createPaths(guri) {
       run: ({ name, model, secret }, who) => guri.connect(own(name, who), model, String(secret)),
     },
     "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model", run: ({ name, model }, who) => guri.connect(own(name, who), model, null) },
+    "PUT /agents/:name/away": {
+      by: "person bot", params: ["name?", "bridge?"], help: "choose where you are told of what no screen of yours has seen: the name of a service that you linked with /link, or empty for nowhere. It only says who wrote and where",
+      call: '{bridge}: chooses where the person who asks is told of what no screen of theirs has seen: the name of a service that they linked, or "" for nowhere. It only says who wrote and where, and you cannot write in it.',
+      run({ name, bridge }, who) {
+        needPerson(who);
+        own(name ?? who.person, who);
+        guri.attention.away.set(who.person, bridge || undefined);
+        return { text: bridge ? `${who.person} is told in ${bridge} of what no screen has seen.` : `${who.person} is only told on the screens.` };
+      },
+    },
     "agent/forget": {
       by: "person bot", slash: "clear", as: "clear", help: "make the bot forget a private conversation, without deleting anything",
       run(_, who) {

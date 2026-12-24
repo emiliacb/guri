@@ -671,6 +671,7 @@ export class Guri extends Db {
       else if (others.length) this.pump();
     }
     if (!person && content.text !== undefined) this.bridges.answered(message);
+    if (content.text) this.attention.away.soon();
     this.onChange(draft.id && content.text !== undefined ? message : undefined);
     return message;
   }

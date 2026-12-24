@@ -247,6 +247,8 @@ export function createApp(where, { state, quit }) {
     placeName: (channel) => rows.channel.get(channel)?.name ?? "",
     commands: () => commands,
     accounts: () => memo("accounts", () => sorted("agent").flatMap(({ account }) => account ?? [])),
+    /** The row of the person, with `ways`, the services where they can be told of what no screen has seen, and `away`, the one that they chose. */
+    me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     statuses: () => sorted("status"),
     master: () => hello.master,
     isOwner: () => Boolean(hello.owner),
