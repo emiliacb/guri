@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { PASSWORD, addViews, createGateway, provider, until, views } from "../setup.js";
+import { addViews, createGateway, provider, until, views } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
 
 const guri = createGateway();
@@ -166,13 +166,13 @@ test("a narrow terminal hides the sidebars until an arrow asks for one", async (
 test("a change in ui.js, in sidebar.js or in tui gets to the screen that is open", async () => {
   await press("a draft");
   await sees("a draft");
-  writeFileSync(join(code, "src", "ui.js"), readFileSync(join(code, "src", "ui.js"), "utf8").replace("connect your", "CONNECT your"));
+  writeFileSync(join(code, "src", "ui.js"), readFileSync(join(code, "src", "ui.js"), "utf8").replace("Ctrl+G goes", "CTRL+G goes"));
   writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("any key is its", "ANY key is its"));
   await Bun.sleep(1_500);
   await sees("a draft");
-  await press("\x15", "/@");
-  await sees("CONNECT your Mine account");
-  await press("\x15", LEFT, LEFT);
+  await press("\x15");
+  await sees("CTRL+G goes to another place");
+  await press(LEFT, LEFT);
   await until(async () => { await press(UP); return shown().includes("ANY key is its"); });
   await press(ESCAPE);
   provider.answers = ["after the change"];
@@ -443,29 +443,8 @@ test("a whole message is copied as it was written, and a part of one as it is se
   await copies("if (a)", "or in a terminal", MARKDOWN.match(/if \(a\)[^]*terminal/)[0]);
 });
 
-test("the owner invites and the password changes without a word of it in a channel, and who was invited chooses theirs", async () => {
-  const before = guri.lastId();
-  await press("/invite bea\r");
-  await sees("For bea, once and for a day");
-  const link = readFileSync(copied, "utf8");
-  expect(link).toStartWith(`${guri.url}/#invite=`);
-
-  await press("/password\r");
-  await sees("Change your password");
-  await sees("Write the password that you have and");
-  await press(`${PASSWORD}\r`);
-  await sees("Write the new password and");
-  await press("a new pass word");
-  await sees("•".repeat("a new pass word".length));
-  await press("\r");
-  await sees("Write the new password again and");
-  await press("another one\r");
-  await sees("the new passwords do not match");
-  await press(`${PASSWORD}\r`, "a new pass word\r", "a new pass word\r");
-  await sees("Your password changed");
-  expect(shown()).not.toContain("a new pass word");
-  expect([guri.lastId(), await guri.sessions.open({ name: "emilia", password: "a new pass word" }).then(({ token }) => token.length)]).toEqual([before, 43]);
-
+test("who was invited chooses their password", async () => {
+  const { link } = await guri.call("POST /invites", { name: "bea" }, { person: "emilia" });
   let said = "";
   const other = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 130, rows: 24, data: (_, data) => { said += plain(new TextDecoder().decode(data)); } }, env: { ...process.env, TERM: "xterm-256color" } });
   for (const [label, line] of [["Username", "bea"], ["Password", ""], ["Invitation", link.split("=")[1]], ["New password", "the password of bea"], ["Again", "the password of bea"]]) {

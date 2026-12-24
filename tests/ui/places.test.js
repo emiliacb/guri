@@ -244,7 +244,7 @@ test("in the terminal a key opens the same field", async () => {
 });
 
 test("the list of the commands has only the few that there are, in the two screens", async () => {
-  const names = "/help,/link,/clear,/compact,/model,/quit";
+  const names = "/help,/clear,/compact,/quit";
   await browser.press("/", "/");
   await until(drawer, "the list");
   expect((await browser.value('[...document.querySelectorAll("#drawer .option span")].map((one) => one.textContent.split(" ")[0]).join()'))).toBe(names);

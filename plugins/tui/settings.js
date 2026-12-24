@@ -93,7 +93,7 @@ export function createSettings({ app, redraw, copy, fit }) {
   function fill({ title, help, command }, fields, after) {
     const all = fields.flatMap((field) => field.again ? [field, { ...field, title: `${field.title}, again`, help: "", same: true }] : [field]);
     const form = (i, given, problem = "", text = all[i].value) => ({
-      type: "form", title, help, command, label: all[i].title, hint: all[i].help, hidden: all[i].type === "secret", line: lineOf(all[i].type === "secret" ? "" : text), problem,
+      type: "form", title, help, command, label: all[i].title, hint: all[i].help, hidden: all[i].type === "secret", line: lineOf(all[i].type === "secret" ? "" : clean(text)), problem,
       done(written) {
         if (!written && !all[i].optional) return ask(form(i, given, "write it first"));
         if (all[i].same && written !== given[i - 1]) return ask(form(i - 1, given.slice(0, i - 1), "they are not the same"));
