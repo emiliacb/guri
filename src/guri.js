@@ -177,6 +177,7 @@ const SETTINGS = {
  * `settings`, what config.json says of the name in `when`.
  * @typedef {object} Path
  * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, and a "bot" uses it as a tool, or with `call`. Without it, only the code of guri and of the plugins
+ * @property {string} [direct] for a route: what a person writes in a screen to ask for it, like "invite name?". It is not a command, because the answer of one stays in the channel
  * @property {string} [as] its name as a /command of a person and as a tool of a bot
  * @property {string} help what it does, in one sentence. One that replaces another keeps the one it had
  * @property {string[]} [params] what it takes, also what its route names with a colon. For one with a name, what follows the command, in order. One ending in ? is optional

@@ -39,7 +39,8 @@ test("only the user of the computer can open the socket", () => expect(statSync(
 test("each path of the core says who can reach it", () => {
   const core = [...guri.paths.values()].filter(({ plugin }) => !plugin).map(({ path, by = "code", as = "" }) => `${path} | ${by} ${as}`.trim());
   expect(core).toEqual([
-    "GET /paths | guest person bot help", "GET /health | guest", "POST /sessions | guest", "GET /sessions | person", "DELETE /sessions/:id | person", "GET /events | person", "view/refresh | code",
+    "GET /paths | guest person bot help", "GET /health | guest", "POST /sessions | guest", "GET /sessions | person", "DELETE /sessions/:id | person",
+    "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "view/refresh | code",
     "path/call | bot call", "GET /messages | person", "POST /messages | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person", "POST /images | person", "GET /images/:name | person",
     "bridge/link | person link", "bridge/unlink | person unlink",
     "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person",
@@ -58,6 +59,9 @@ const ROUTES = {
   "POST /sessions": [{ name: "ana", password: PASSWORD }, 200, 200, 200],
   "GET /sessions": [undefined, 401, 200, 200],
   "DELETE /sessions/999999": [undefined, 401, 404, 404],
+  "POST /invites": [undefined, 401, 403, 200],
+  "PUT /agents/nobody/password": [{ password: "long enough", code: "not-a-code" }, 403, 403, 403],
+  "DELETE /agents/nobody/password": [undefined, 401, 403, 404],
   "GET /events": [undefined, 401, 200, 200],
   "GET /messages": [undefined, 401, 200, 200],
   "POST /messages": [{ channel: "terminal", text: "hello" }, 401, 200, 200],
@@ -106,7 +110,7 @@ test("every route answers each one what they can do", async () => {
 });
 
 test("nothing answers without the password, and a wrong one makes the next try wait", async () => {
-  expect((await guest.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions"]);
+  expect((await guest.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "PUT /agents/:name/password"]);
   expect((await guest.ask("GET /paths")).text).not.toContain("/agent");
   await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
   await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has
@@ -257,4 +261,40 @@ test("each one sees and closes their own sessions, and a closed one answers noth
   expect(await third.ask("DELETE /sessions/current")).toEqual({ closed: 1 });
   expect(await third.status("GET /sessions")).toBe(401);
   Object.assign(ana, await client(guri).login("ana"));
+});
+
+test("the owner invites, and each person chooses their password, changes it and can lose their access", async () => {
+  const choose = (name, given, who = guest) => who.ask(`PUT /agents/${name}/password`, given);
+  await expect(ana.ask("POST /invites", { name: "bea" })).rejects.toMatchObject({ status: 403 });
+  const { code, text, expires } = await emilia.ask("POST /invites", { name: "bea" });
+  expect([text.includes(`${guri.url}/#invite=${code}`), expires > Date.now(), JSON.stringify(guri.sql("SELECT * FROM invites")).includes(code)]).toEqual([true, true, false]);
+  await expect(choose("ana", { code, password: "the password of bea" })).rejects.toMatchObject({ status: 403 }); // it is for bea
+  await expect(choose("bea", { code, password: "short" })).rejects.toMatchObject({ status: 400 });
+  await choose("bea", { code, password: "the password of bea" });
+  await expect(choose("bea", { code, password: "another password" })).rejects.toMatchObject({ status: 403 }); // it works once
+
+  const open = (await emilia.ask("POST /invites")).code;
+  await expect(choose("ana", { code: open, password: "the password of carl" })).rejects.toMatchObject({ status: 409 }); // never the place of somebody
+  await choose("carl", { code: open, password: "the password of carl" });
+  expect((await emilia.ask("GET /agents")).filter(({ access, model }) => access && !model).map(({ name }) => name).sort()).toEqual(["ana", "bea", "carl", "emilia"]);
+
+  const [bea, other] = [await client(guri).login("bea", "the password of bea"), await client(guri).login("bea", "the password of bea")];
+  expect(await bea.status("GET /channels")).toBe(200);
+  await expect(choose("bea", { old: PASSWORD, password: "the password of ana" }, ana)).rejects.toMatchObject({ status: 403 });
+  await expect(choose("bea", { old: "not this one", password: "a new password" }, bea)).rejects.toMatchObject({ status: 401 });
+  guri.sessions.waits.clear();
+  await choose("bea", { old: "the password of bea", password: "a new password" }, bea);
+  expect([await bea.status("GET /channels"), await other.status("GET /channels")]).toEqual([200, 401]);
+  await expect(client(guri).login("bea", "the password of bea")).rejects.toMatchObject({ status: 401 });
+  guri.sessions.waits.clear();
+  expect((await client(guri).login("bea", "a new password")).token).toHaveLength(43);
+
+  await expect(ana.ask("DELETE /agents/bea/password")).rejects.toMatchObject({ status: 403 });
+  await expect(emilia.ask("DELETE /agents/emilia/password")).rejects.toMatchObject({ status: 409 });
+  await emilia.ask("DELETE /agents/bea/password");
+  expect(await bea.status("GET /channels")).toBe(401);
+  await expect(client(guri).login("bea", "a new password")).rejects.toMatchObject({ status: 401 });
+  expect((await emilia.ask("GET /paths", undefined)).text).toContain("/invite name?");
+  expect((await ana.ask("GET /paths")).text).not.toContain("/invite");
+  expect((await ana.ask("GET /paths")).text).toContain("/password  ");
 });
