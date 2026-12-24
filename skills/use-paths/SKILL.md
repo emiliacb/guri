@@ -53,6 +53,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | POST /agents | person, bot | name, model for a bot, and profile. The tool agent |
 | PATCH /agents/:name | person, bot | Any of profile, model, color, status, before. A person only changes their own profile and color, and anybody the ones of a bot. The tool profile |
 | PUT, DELETE /agents/:name/accounts/:model | person | secret. Their own account for the bots with that model |
+| PUT /agents/:name/away | person, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
 | GET /config | person, bot | The settings, the channels, the agents and where everything is. The tool config |
 | GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen. For a bot, with the statuses |
 | GET /channels/:channel | person | Returns its id in `join` |

@@ -154,6 +154,18 @@ CREATE TABLE IF NOT EXISTS alerts (
   PRIMARY KEY (agent, channel)
 ) WITHOUT ROWID;
 
+-- How each person wants to be told of what none of their screens has seen. Without a row, or without a bridge, they are not told.
+CREATE TABLE IF NOT EXISTS away (
+  agent INTEGER PRIMARY KEY REFERENCES agents(id),
+  -- The name of a bridge, or empty when they turned it off. The address is not here: it is the one of the account that they linked,
+  -- in bridges.json, and without that link nothing is sent.
+  bridge TEXT NOT NULL,
+  -- The id of the last message that they were told of, or that had nothing to tell. It goes on from here after guri opens again.
+  message INTEGER NOT NULL,
+  -- JSON: when the ones of the last hour were sent, in milliseconds since 1970. There is a limit, which turning it off and on does not reset.
+  times TEXT NOT NULL DEFAULT '[]'
+);
+
 -- Where each person is logged in. A screen or a script logs in once, with the name and the password, and gets a token: 32 random
 -- bytes, which go in every request after that and are never saved here or anywhere else in the gateway. A row is deleted when its
 -- person logs out, when they change their password, when the owner takes their access away, and after 30 days without being used.

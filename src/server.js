@@ -34,16 +34,20 @@ export function serve(guri) {
   let queued;
   let opened = 0; // how many streams there were
 
+  function forget(stream) {
+    if (streams.delete(stream) && ![...streams].some(({ person }) => person === stream.person)) guri.attention.away.left(stream.person);
+  }
+
   function write(stream, text) {
     try {
       stream.controller.enqueue(encoder.encode(text));
       if (stream.controller.desiredSize < -MAX_PENDING) close(stream);
-    } catch { streams.delete(stream); } // it went away
+    } catch { forget(stream); } // it went away
   }
   const send = (stream, event, data, id) => write(stream, `${id ? `id: ${id}\n` : ""}event: ${event}\ndata: ${typeof data === "string" ? data : JSON.stringify(data)}\n\n`);
 
   function close(stream) {
-    streams.delete(stream);
+    forget(stream);
     try { stream.controller.close(); } catch {}
   }
 
@@ -80,7 +84,7 @@ export function serve(guri) {
         send(stream, "ready", {});
         streams.add(stream);
       },
-      cancel: () => void streams.delete(stream),
+      cancel: () => forget(stream),
     });
     return new Response(body, { headers: { "content-type": "text/event-stream" } });
   };

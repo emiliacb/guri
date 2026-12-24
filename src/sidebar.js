@@ -245,11 +245,12 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       edit: (changes) => edit("PUT /statuses/:name", { name: row.name, ...changes }),
       status: (status) => edit("PATCH /channels/:channel", { channel: id, status }),
       alerts: (level) => edit("PUT /channels/:channel/alerts", { channel: id, level }),
+      away: (bridge) => edit("PUT /agents/:name/away", { name: app.me().name, bridge }),
       create: () => seek(`${row.name}/`),
       rename: () => askName(where, id),
       action: (action) => api.click(where, id, { action }),
     };
-    return optionsOf(row, app.statuses(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
+    return optionsOf(row, app.statuses(), app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
   }
 
   /** What a key does while the options are in the drawer. */

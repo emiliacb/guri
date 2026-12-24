@@ -1,7 +1,7 @@
 /** What is new for a person, in the two screens at once. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { createGateway, until } from "../setup.js";
+import { addPlugin, createGateway, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, createTerminal, plain } from "../terminal.js";
 
 const guri = createGateway();
@@ -22,6 +22,8 @@ async function shot(name) {
 }
 
 beforeAll(async () => {
+  addPlugin(guri.dir, "pigeon", "export const send = () => {};", { "bridge/pigeon/send": { function: "send", help: "is for the tests" } });
+  guri.readPaths();
   for (const path of ["sales", "sales/deep", "terminal/trip"]) guri.create(path, "ana");
   guri.join("sales", "emilia");
   await terminal.open();
@@ -120,6 +122,36 @@ test("what a channel notifies of is chosen in its options, in the terminal and i
   await browser.press("End");
   await browser.press("Enter", "\r");
   await until(() => level() === "nothing");
+  await browser.press("Escape");
+});
+
+test("where to be told with no screen open is one more option, once there is a linked service", async () => {
+  const away = () => guri.attention.away.of("emilia");
+  const has = (text) => until(() => browser.value(`[...document.querySelectorAll(".menu .item")].some((one) => one.checkVisibility() && one.innerText.includes("${text}"))`), text);
+  guri.bridges.save({ links: [{ bridge: "pigeon", from: "7", name: "Emi", person: "emilia", channel: 1, to: "7", at: Date.now() }] });
+  guri.onChange();
+  await terminal.press(ESCAPE, "#terminal\r", LEFT);
+  await terminal.press("\x0f");
+  await terminal.sees("If I do not see it, tell me");
+  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("If I do not see it"); }, terminal.shown);
+  await terminal.press("\r");
+  await terminal.sees("✓ Nowhere");
+  await terminal.press(DOWN, "\r");
+  await until(() => away() === "pigeon");
+  await terminal.press(ESCAPE, ESCAPE);
+
+  await browser.write("#terminal");
+  await browser.shows("left", "‹#terminal,trip");
+  await browser.clickOn("#left .channel", "trip", "right");
+  await has("If I do not see it, tell me");
+  await Bun.sleep(200);
+  for (let i = 0; i < 4; i++) await browser.press("ArrowDown");
+  await browser.press("ArrowRight");
+  await has("In pigeon");
+  await shot("away");
+  await browser.press("Home");
+  await browser.press("Enter", "\r");
+  await until(() => away() === undefined);
   await browser.press("Escape");
 });
 

@@ -27,7 +27,7 @@ const CODE = /^guri-[0-9a-z]{5}-[0-9a-z]{5}\b/i;
 const MAX_WAIT_MS = 300_000;
 const STEADY_MS = 60_000; // one that lasted this long was working
 
-/** @typedef {{ bridge: string, from: string, name: string, person: string, channel: number }} Link `from` is the id of the person in the service, and `channel` where what they write goes */
+/** @typedef {{ bridge: string, from: string, name: string, person: string, channel: number, to?: any, at?: number }} Link `from` is the id of the person in the service, `channel` where what they write goes, and `to` and `at` where the last thing that they wrote there can be answered and when it came */
 /**
  * What a plugin gives to `receive`. It has to be sure of `from`: that id is the only thing that says who writes.
  * @typedef {object} Received
@@ -43,7 +43,7 @@ const STEADY_MS = 60_000; // one that lasted this long was working
 /** What a person had last written in the channel of a message, when the bot that wrote it read there. Not what they took back. */
 const ASKED = "SELECT q.id FROM messages q JOIN agents p ON p.id = q.author WHERE q.channel = m.channel AND q.id <= m.read AND p.model IS NULL AND q.content ->> '$.text' <> '' ORDER BY q.id DESC LIMIT 1";
 
-const waitOf = (tries) => Math.min(1_000 * 2 ** tries, MAX_WAIT_MS);
+export const waitOf = (tries) => Math.min(1_000 * 2 ** tries, MAX_WAIT_MS);
 
 export class Bridges {
   /** @type {Map<string, { bridge: string, person: string, channel: number, until: number, tries: number }>} the ones that nobody has used yet */
@@ -70,6 +70,8 @@ export class Bridges {
   /** What each bridge took, where a new one starts from now: it cannot have anything left from before. */
   sentFor = (bridge) => ({ [bridge]: this.guri.sql("SELECT coalesce(max(id), 0) AS last FROM messages")[0].last, ...this.read().sent });
   linkOf = (bridge, from) => this.read().links.find((link) => link.bridge === bridge && link.from === from);
+  /** Changes the link of an account. */
+  relink = ({ bridge, from }, changes) => this.save({ links: this.read().links.map((one) => one.bridge === bridge && one.from === from ? { ...one, ...changes } : one) });
   pause = (ms) => Promise.race([Bun.sleep(ms), this.guri.stopping.promise]);
 
   /** Opens them all. Only the gateway does it: two at once would take the messages from each other. */
@@ -111,7 +113,7 @@ export class Bridges {
     const tell = (text) => guri.call(`bridge/${bridge}/send`, { to, text }, { signal: this.signal }).catch((error) => guri.onNotice(undefined, `${bridge}: ${error.message}`));
     const [code] = (!refuse && said.match(CODE)) || [];
 
-    if (code) return this.useCode(code.toLowerCase(), { bridge, from, name }, tell);
+    if (code) return this.useCode(code.toLowerCase(), { bridge, from, name, to }, tell);
     const link = this.linkOf(bridge, from);
     if (!link) return;
     if (refuse) return tell(refuse);
@@ -133,6 +135,7 @@ export class Bridges {
     const whole = [said, ...marks].filter(Boolean).join("\n");
     const { person, channel } = this.linkOf(bridge, from) ?? {}; // again, because it may have changed while the images arrived
     if (!whole || !person || this.isSaved(bridge, id)) return;
+    this.relink({ bridge, from }, { to, at: Date.now() });
     try {
       this.showTyping(guri.send(whole, { channel, author: person, via: { bridge, from, to, id: id && String(id) } }));
     } catch (error) {
@@ -147,7 +150,7 @@ export class Bridges {
   async goTo(target, link, tell) {
     try {
       const { join: channel } = await this.guri.call("GET /channels/:channel", { channel: target }, { person: link.person });
-      this.save({ links: this.read().links.map((one) => one.bridge === link.bridge && one.from === link.from ? { ...one, channel } : one) });
+      this.relink(link, { channel });
       return tell(`You write in ${target} now.`);
     } catch (error) { return tell(`${error.message}${error.account ? ". Do it on a screen of guri, never here" : ""}`); }
   }
@@ -190,7 +193,20 @@ export class Bridges {
     this.forgetCodes((one) => one.bridge === bridge && one.person === person);
     if (others.length === links.length) return `You have nothing linked in ${bridge}.`;
     this.save({ links: others });
+    if (this.guri.attention.away.of(person) === bridge) this.guri.attention.away.set(person);
+    this.guri.onChange();
     return `Done. What arrives from your ${bridge} is ignored now.`;
+  }
+
+  /**
+   * Where a person can be told something that they did not ask for there: only the accounts that they linked, each bridge once. One takes it
+   * `until` some hours after they wrote, if its path send says how many in `hours`.
+   * @returns {{ bridge: string, to: any, until: number }[]}
+   */
+  waysOf(person) {
+    const mine = this.read().links.filter((link) => link.person === person && link.to !== undefined && this.guri.paths.has(`bridge/${link.bridge}/send`)).sort((a, b) => b.at - a.at);
+    return mine.filter(({ bridge }, i) => mine.findIndex((other) => other.bridge === bridge) === i)
+      .map(({ bridge, to, at }) => ({ bridge, to, until: at + (this.guri.paths.get(`bridge/${bridge}/send`).hours ?? Infinity) * 3_600_000 }));
   }
 
   nameOf = ({ channel, person }) => placeName(this.guri, this.guri.channelPath(channel), person);
@@ -199,7 +215,7 @@ export class Bridges {
     for (const [code, one] of this.codes) if (which(one)) this.codes.delete(code);
   }
 
-  useCode(code, { bridge, from, name }, tell) {
+  useCode(code, { bridge, from, name, to }, tell) {
     this.forgetCodes(({ until }) => until < Date.now());
     const found = this.codes.get(code);
     if (found?.bridge !== bridge) {
@@ -211,8 +227,9 @@ export class Bridges {
     }
     this.codes.delete(code);
     const { person, channel } = found;
-    const link = { bridge, from, name, person, channel };
+    const link = { bridge, from, name, person, channel, to, at: Date.now() };
     this.save({ links: [...this.read().links.filter((one) => one.bridge !== bridge || one.from !== from), link], sent: this.sentFor(bridge) });
+    this.guri.onChange();
     this.guri.onNotice(channel, `${name || from} in ${bridge} is ${person} now. If it is not you, write /link remove ${bridge}`);
     return tell(`Here you are ${person} now, and you write in ${this.nameOf(link)}. Send @name or #channel alone to write somewhere else, and /link remove ${bridge} to end this.`);
   }

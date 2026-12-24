@@ -3,6 +3,7 @@
  * In schema.sql, the table seen has the last one of each channel, and alerts what each person wants to be told of.
  */
 import { LEVELS } from "./alerts.js";
+import { createAway } from "./away.js";
 import { Fatal } from "./db.js";
 import { ACK, mentionsOf } from "./guri.js";
 
@@ -74,6 +75,7 @@ export function createAttention(guri) {
   }
 
   const api = {
+    away: createAway(guri),
     /** Whether a screen of a person has a channel in front of them. The server knows it. */
     isLooking: (_person, _channel) => false,
     reasonFor,

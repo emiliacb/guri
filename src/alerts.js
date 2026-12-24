@@ -11,6 +11,14 @@ export const LEVELS = { all: "All messages", mentions: "Only what is for me", no
 export const levelOptions = ({ alerts = "", usual }, choose) => Object.entries({ "": `As usual: ${LEVELS[usual].toLowerCase()}`, ...LEVELS })
   .map(([level, title]) => ({ title, checked: level === alerts, run: () => choose(level) }));
 
+/**
+ * Where a person is told of what no screen of theirs has seen. Without a linked service there is nothing to choose.
+ * @param {{ away?: string, ways?: string[] }} mine
+ * @param {(bridge: string) => void} choose
+ */
+export const awayOptions = ({ away = "", ways = [] }, choose) => (ways.length ? ["", ...ways] : [])
+  .map((bridge) => ({ title: bridge ? `In ${bridge}` : "Nowhere", checked: bridge === away, run: () => choose(bridge) }));
+
 /** What to say of a message that notifies, by its reason in `notify`. It has nothing of the message: only who and where. */
 const REASONS = { answer: "answered in", failed: "could not finish in", mention: "named you in", new: "wrote in" };
 export const sayOf = ({ author, notify, place }) => `${author} ${REASONS[notify]} ${place}`;
