@@ -127,6 +127,69 @@ test("a task starts when the ones that it waits for end, or when a person writes
   close(guri);
 });
 
+test("an agent asks, and what the person answers is a message, never a command", async () => {
+  const guri = create();
+  const questions = [{ text: "Which price?", why: "It changes the page", options: [{ title: "Month", note: "Most do" }, "Year"] }, { text: "Which colors?", many: true }];
+  provider.at = { "helper/emilia/page": [[call("task/ask", { questions })], "I need to know"] };
+  await open(guri, [{ name: "page" }]);
+  const { state, needs } = taskOf(guri, "helper/emilia/page");
+  expect([state, needs]).toEqual(["needs", { id: expect.any(Number), failed: false, text: "Which price?", questions: [
+    { text: "Which price?", why: "It changes the page", many: false, options: [{ title: "Month", note: "Most do" }, { title: "Year" }] }, { text: "Which colors?", many: true, options: [] },
+  ] }]);
+  const answer = (answers, id = needs.id) => guri.call("POST /channels/:channel/answers", { channel: idOf(guri, "helper/emilia/page"), id, answers }, person);
+  await expect(async () => answer(["Year"], 1)).toThrow("does not ask that");
+  await expect(async () => answer([null, " "])).toThrow("no answer");
+  answer(["Year", ["red", "blue"]]);
+  await settle(guri);
+  expect(lastRead()).toContain("Which price? Year\\nWhich colors? red, blue");
+  expect(taskOf(guri, "helper/emilia/page").needs.text).toBe("ok");
+  answer(["/clear"], taskOf(guri, "helper/emilia/page").needs.id);
+  await settle(guri);
+  expect(lastRead()).toContain("Which price?"); // it forgot nothing
+  close(guri);
+});
+
+test("one that failed can be tried again or skipped, and what waited for it goes on", async () => {
+  const guri = create();
+  provider.at = { terminal: [], "helper/emilia/one": [[call("task/failed", { why: "no network" })], "sorry"], "helper/emilia/two": ["two started"] };
+  await open(guri, [{ name: "one" }]);
+  const one = idOf(guri, "helper/emilia/one");
+  await open(guri, [{ name: "two", waits: [one] }]);
+  const failed = taskOf(guri, "helper/emilia/one");
+  expect(failed).toMatchObject({ state: "needs", needs: { failed: true, text: "no network", questions: [{ options: [{ title: "Try again" }, { title: "Skip it" }] }] } });
+  expect(await guri.call("POST /channels/:channel/answers", { channel: one, id: failed.needs.id, answers: ["Skip it"] }, person)).toEqual({});
+  await settle(guri);
+  expect(taskOf(guri, "helper/emilia/one")).toMatchObject({ state: "done", result: "" });
+  expect(taskOf(guri, "helper/emilia/two").needs.text).toBe("two started");
+  expect(texts(guri, "terminal")).toContain('The task one, with the goal "one is there", was archived by emilia before it was met');
+  close(guri);
+});
+
+test("archiving stops a task and keeps it stopped, and writing in it opens it again", async () => {
+  const guri = create();
+  provider.at = { "helper/emilia/one": [new Promise(() => {}), "back"] };
+  await open(guri, [{ name: "one" }]);
+  await open(guri, [{ name: "two", waits: [idOf(guri, "helper/emilia/one")] }]);
+  const archive = (name) => guri.call("POST /channels/:channel/archive", { channel: idOf(guri, `helper/emilia/${name}`) }, person);
+  archive("two");
+  archive("one");
+  await settle(guri);
+  expect(["one", "two"].map((name) => taskOf(guri, `helper/emilia/${name}`).state)).toEqual(["done", "done"]);
+  expect(guri.logOf("channels", idOf(guri, "helper/emilia/one"))).toEqual([{ at: expect.any(Number), by: "emilia", was: { archived: false } }]);
+  close(guri);
+
+  const again = create(guri.dir);
+  again.pump();
+  await settle(again);
+  expect(provider.requests).toHaveLength(0);
+  provider.at = { "helper/emilia/one": ["back"] };
+  write(again, "go on", "helper/emilia/one");
+  await settle(again);
+  expect(taskOf(again, "helper/emilia/one")).toMatchObject({ state: "needs", needs: { text: "back" } });
+  expect(() => again.call("POST /channels/:channel/archive", { channel: "terminal" }, person)).toThrow("not a task");
+  close(again);
+});
+
 test("an agent that waits for the tasks that it opened says it, and one that a person stopped too", async () => {
   const guri = create();
   provider.at = { "helper/emilia/big": [[call("POST /tasks", { goal: "part", text: "a part", agent: "guri" })], "it is on its way", "all done"], "guri/emilia/part": [new Promise(() => {})] };

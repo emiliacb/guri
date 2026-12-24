@@ -76,6 +76,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  *   - `log`: what it had before each change, as change() in db.js writes it. Nobody gets it with the message: logOf() reads it.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
  *   - `task`: comes with the `text` that opens a task: what its agent has to do, `from` which channel, and the tasks that it `waits` for.
+ *   - `archived`: comes with a `task`. A person ended it when `id` was the last message.
  *   - `end`: comes with the last `text` of a turn in a task. How it ended, or what it asks the person.
  *   - `ended`: comes with a `text`. The id of the channel of a task, for who opened it. Only who can see that channel gets it.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
@@ -104,6 +105,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @property {number[]} [open]
  * @property {After} [after]
  * @property {{ from: number, waits: number[] }} [task]
+ * @property {{ id: number, at: number }} [archived]
  * @property {import("./tasks.js").End} [end]
  * @property {number} [ended]
  */
