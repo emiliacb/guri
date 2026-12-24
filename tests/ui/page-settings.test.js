@@ -72,7 +72,7 @@ test("a narrow window shows the list of the sections, and then one", async () =>
     await go(name);
     await gone(".sections");
     expect(await value("document.documentElement.scrollWidth <= innerWidth"), name).toBe(true);
-    expect(await value('[...document.querySelectorAll("#page button:not(.switch)")].filter((one) => one.checkVisibility()).every((one) => one.getBoundingClientRect().height >= 40)'), name).toBe(true);
+    expect(await value('[...document.querySelectorAll("#page button:not(.switch, .dot-choice)")].filter((one) => one.checkVisibility()).every((one) => one.getBoundingClientRect().height >= 40)'), name).toBe(true);
     await click('#page [aria-label^="All the settings"]');
     await has(".sections");
   }
@@ -90,4 +90,16 @@ test("what is turned on or off says when it changes", async () => {
   await click('#page [aria-label="Pigeon"]');
   await gone("#page .setting", "not off yet");
   expect(config().off).toBeUndefined();
+});
+
+test("one of several is chosen", async () => {
+  await go("Profile");
+  await click('#page .dot-choice[title="Green"]');
+  await until(() => guri.agent("emilia").color === "#2b7a3d");
+  await has('#page .dot-choice[title="Green"][aria-pressed="true"]');
+  await go("Advanced");
+  await click("#page .choose", "medium");
+  await click(".menu .item", "high");
+  await until(() => config().channels?.["/"]?.effort === "high");
+  await has("#page .choose", "high");
 });
