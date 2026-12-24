@@ -8,7 +8,7 @@ const CORE = ["src/ui.js", "src/sidebar.js", "src/markdown.js", "src/schema.sql"
 const BINARIES = { "guri-core": CORE, "guri-full": [...CORE, "plugins/**/*"] };
 
 for (const [name, globs] of Object.entries(BINARIES)) {
-  const paths = globs.flatMap((glob) => [...new Bun.Glob(glob).scanSync(import.meta.dir)]);
+  const paths = globs.flatMap((glob) => [...new Bun.Glob(glob).scanSync(import.meta.dir)]).filter((path) => !path.includes("node_modules/"));
   const files = Object.fromEntries(paths.map((path) => [path, readFileSync(join(import.meta.dir, path), "utf8")]));
 
   await Bun.build({

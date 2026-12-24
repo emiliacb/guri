@@ -18,7 +18,7 @@ let cdp; // sends a command to Chrome
 const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
 const TITLE = `((row) => ((row.querySelector(":scope > .icon")?.style.getPropertyValue("--icon").match(/right|down/)[0] ?? "").replace("right", "▸ ").replace("down", "▾ ")) + row.querySelector("span").textContent)`;
 /** What is seen, with the row where it is after a ‹ and the chosen one after a >. */
-const rows = (side) => value(`[...document.querySelectorAll("#${side} [title=Back], #${side} .row")].map((row) => row.title === "Back" ? "‹" + row.textContent : (row.classList.contains("chosen") ? ">" : "") + ${TITLE}(row)).join()`);
+const rows = (side) => value(`[...document.querySelectorAll("#${side} .back, #${side} .row")].map((row) => row.classList.contains("back") ? "‹" + row.textContent : (row.classList.contains("chosen") ? ">" : "") + ${TITLE}(row)).join()`);
 const shows = (side, text) => until(async () => await rows(side) === text, `${text} at the ${side}`);
 const place = () => value('document.querySelector("#prompt").innerText');
 const opens = (name) => until(async () => (await place()).endsWith(name), `${name} is open`);
@@ -34,7 +34,7 @@ async function write(text) {
   await press("Enter", "\r");
 }
 
-const mouse = (type, { x, y }) => cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+const mouse = (type, { x, y }, button = "left") => cdp("Input.dispatchMouseEvent", { type, x, y, button, buttons: type === "mouseReleased" || button === "none" ? 0 : button === "right" ? 2 : 1, clickCount: button === "none" ? 0 : 1 });
 const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
 
 const clickOn = async (selector, text) => {
@@ -66,6 +66,7 @@ beforeAll(async () => {
   socket.onmessage = ({ data }) => {
     const { id, method, params, result, error } = JSON.parse(data);
     if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description);
+    if (method === "Log.entryAdded" && params.entry.source === "security") errors.push(params.entry.text);
     waiting.get(id)?.(result ?? error);
   };
   cdp = (method, params = {}) => new Promise((done) => {
@@ -74,6 +75,7 @@ beforeAll(async () => {
     socket.send(JSON.stringify({ id, method, params }));
   });
   await cdp("Runtime.enable");
+  await cdp("Log.enable");
   await cdp("Page.navigate", { url: URL });
   await until(() => value('Boolean(document.querySelector("#door input[type=password]"))'), "the login");
 }, 30_000);
@@ -157,9 +159,9 @@ test("the sidebar shows one level: what the conversation on the screen has insid
   await opens("hotel");
   await shows("left", "‹#terminal/trip,hotel");
   expect(await value('document.querySelector("#left .current").textContent')).toBe("hotel");
-  await click("[title=Back]");
+  await click(".back");
   await shows("left", "‹#terminal,>trip");
-  await click("[title=Back]");
+  await click(".back");
   await shows("left", "#sales,>#terminal");
   await press("Enter", "\r");
   await opens("#terminal");
@@ -230,6 +232,22 @@ test("a click folds a status and opens a channel", async () => {
   await shows("left", ">▾ doing,#sales,#terminal");
   await click("#sales");
   await until(async () => (await place()).includes("#sales"), "#sales is open");
+});
+
+test("the buttons of the sidebars say what they do, and go on saying it when somebody writes", async () => {
+  const hint = () => value('document.querySelector(".tooltip[data-open]")?.textContent');
+  const over = async (act) => mouse("mouseMoved", await value(`(() => { const row = [...document.querySelectorAll("#left .row")].find((row) => row.innerText.includes("doing")); const { x, y, width, height } = [...row.querySelectorAll(".act")].find((one) => one.act === "${act}").getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`), "none");
+  await mouse("mouseMoved", await boxOf("▾ doing"), "none");
+  await over("pin");
+  await until(async () => await hint() === "Keep it above the others", "the hint of the first one");
+  guri.send("hello", { channel: guri.enter("terminal", "emilia"), author: "emilia" });
+  await Bun.sleep(150);
+  expect(await hint()).toBe("Keep it above the others");
+  await over("default");
+  await until(async () => (await hint())?.startsWith("Now it is unfolded"), "the hint of the next one");
+  expect(await value('document.querySelector("#left .status .act").getAttribute("aria-label")')).toBe("Keep it above the others");
+  await mouse("mouseMoved", { x: 650, y: 300 }, "none");
+  await until(async () => !await hint(), "no hint");
 });
 
 test("a bot that needs an account asks for it in a pop-up, and the message goes after", async () => {
@@ -320,6 +338,8 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
   await press("ArrowDown");
   await press("ArrowDown");
   await shot("notes");
+  await mouse("mouseMoved", await value('(() => { const { x, y } = document.querySelector("#left .chosen .more").getBoundingClientRect(); return { x: x + 4, y: y + 4 }; })()'), "none");
+  await until(() => value('document.querySelector(".tooltip[data-open]")?.textContent === "throw away"'), "what the button does");
   await clickOn("#left .chosen .act", "x");
   await until(() => value('document.querySelector("#drawer").innerText.includes("Is it")'), "the question");
   await shot("question");
@@ -421,4 +441,4 @@ test("a whole message is copied as it was written, and a part of one as it is se
   await copies(start, { x: start.x + 300, y: start.y }, "The plan");
 });
 
-test("nothing failed in the page", () => expect(errors).toEqual([]));
+test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
