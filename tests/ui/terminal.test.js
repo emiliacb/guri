@@ -2,9 +2,9 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PASSWORD, ROOT, createGateway, provider, until } from "../setup.js";
+import { PASSWORD, ROOT, addViews, createGateway, provider, until, views } from "../setup.js";
 
-const [UP, RIGHT, LEFT] = ["A", "C", "D"].map((letter) => `\x1b[${letter}`);
+const [UP, DOWN, RIGHT, LEFT] = ["A", "B", "C", "D"].map((letter) => `\x1b[${letter}`);
 const ESCAPE = "\x1b";
 const guri = createGateway();
 const code = mkdtempSync(join(tmpdir(), "guri-test-")); // a copy, because a test changes it
@@ -177,13 +177,14 @@ test("a change in ui.js, in sidebar.js or in tui gets to the screen that is open
   await press("a draft");
   await sees("a draft");
   guri.sql("INSERT INTO ui (ui, feature, plugin, function) VALUES ('tui', 'new/one', 'tui', 'loading')"); // a path that the screen does not use
-  writeFileSync(join(code, "src", "ui.js"), readFileSync(join(code, "src", "ui.js"), "utf8").replace("Enter folds", "Enter FOLDS"));
-  writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("title: status.name", "title: status.name.toUpperCase()"));
+  writeFileSync(join(code, "src", "ui.js"), readFileSync(join(code, "src", "ui.js"), "utf8").replace("connect your", "CONNECT your"));
+  writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("key becomes", "KEY becomes"));
   await Bun.sleep(1_500);
   await sees("a draft");
+  await press("\x15", "/@");
+  await sees("CONNECT your Mine account");
   await press("\x15", LEFT, UP);
-  await until(async () => { await press(UP); return shown().includes("FOLDS"); });
-  await sees("▾ DOING");
+  await until(async () => { await press(UP); return shown().includes("KEY becomes"); });
   await press(ESCAPE);
   provider.answers = ["after the change"];
   await press("@guri again\r");
@@ -237,6 +238,104 @@ test("without an account Escape gives the message back", async () => {
   await until(() => !shown().includes("Connect your Mine account"));
   await sees("@helper wait");
   await press("\x05\x15");
+});
+
+test("the views of the plugins are tabs of the left sidebar, which are only asked for when they are seen", async () => {
+  screen.terminal.resize(130, 24);
+  await press("#terminal\r");
+  await sees("#sales");
+  expect(shown()).not.toContain("Channels");
+  addViews(guri);
+  await sees(" Channels  Notes  Empt…");
+  expect(shown().split("\n").every((row) => Bun.stringWidth(row.split("│")[0]) <= 130)).toBe(true);
+  await Bun.sleep(1_000); // the screen opens again, because there is another plugin
+  expect(views.asked).toEqual([]);
+
+  await press(LEFT, LEFT);
+  await chooses("Channels");
+  await press(RIGHT);
+  await chooses("Notes");
+  await sees("▾ errands");
+  await sees("milk <b>n… two lit… ›");
+  expect(views.asked).toEqual(["emilia"]);
+  await press(LEFT, RIGHT, DOWN);
+  await chooses("▾ doing");
+  await press(DOWN);
+  await chooses("milk");
+  await sees("two liters of it · Enter taste · x throw away · 3 fail");
+  const asked = views.asked.length;
+  guri.onRefresh("notes/list");
+  guri.onRefresh("notes/none");
+  await until(() => views.asked.length === asked + 1);
+  await Bun.sleep(300);
+  expect(views.asked).toHaveLength(asked + 1);
+});
+
+test("the actions of a row are done with their keys, and one that asks waits for the answer", async () => {
+  const before = JSON.stringify([guri.channelRows(), guri.statuses()]);
+  await press("m", " ");
+  await until(() => !chosen()); // no action has that key, so it is for the text
+  await press("\x15", LEFT, " ");
+  await until(() => views.done.join() === "emilia taste");
+  await chooses("milk");
+  await press("x");
+  await chooses("throw away");
+  await sees("Is it over?");
+  await press(ESCAPE);
+  await until(() => !shown().includes("Is it over?"));
+  await press("x", DOWN, "\r");
+  await chooses("milk");
+  expect(views.done).toHaveLength(1);
+  await press("x", "\r");
+  await until(() => views.done.join() === "emilia taste,emilia throw");
+  await press("3");
+  await sees("there is no notes/gone");
+  await press(RIGHT);
+  await chooses("the brand");
+  await press(LEFT);
+  await chooses("milk");
+  await press(DOWN, DOWN, "\r");
+  await until(() => shown().split("\n").at(-1).includes("#sales"));
+  expect(JSON.stringify([guri.channelRows(), guri.statuses()])).toBe(before);
+  await press("#terminal\r");
+}, 10_000);
+
+test("a tab that is empty or fails says it, and the keys go on", async () => {
+  await press(LEFT, LEFT);
+  await chooses("Notes");
+  await press(RIGHT);
+  await chooses("Empty");
+  await sees("Nothing here yet");
+  await press(UP, DOWN, "\r", RIGHT);
+  await chooses("A title that does");
+  await sees("no notes today");
+  expect(shown()).toContain("‹");
+  await press(RIGHT, "\t");
+  await chooses("@guri");
+  await press("\t");
+  await chooses("A title that does");
+  await press("hello");
+  await sees("hello");
+  await press("\x15", LEFT, LEFT, LEFT, LEFT);
+  await chooses("Channels");
+  await press("\r");
+  await chooses("#terminal");
+  await press(LEFT, LEFT, RIGHT);
+  await chooses("Notes");
+  await press(ESCAPE);
+});
+
+test("a tab of a sidebar that is hidden is not asked for until it is opened", async () => {
+  screen.terminal.resize(80, 24);
+  await Bun.sleep(300);
+  const asked = views.asked.length;
+  guri.onRefresh("notes/list");
+  await Bun.sleep(300);
+  expect(views.asked).toHaveLength(asked);
+  await press(LEFT);
+  await until(() => views.asked.length === asked + 1);
+  await chooses("milk");
+  await press(ESCAPE);
 });
 
 test("/quit closes it", async () => {

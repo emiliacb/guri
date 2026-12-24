@@ -69,6 +69,14 @@ nav > .bottom { margin-top: auto; }
 nav > .act .icon, .quiet .icon, #status .icon { margin-right: 5px; }
 .row span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .row small { font-size: 12px; font-variant-numeric: tabular-nums; }
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.tab { max-width: 100%; overflow: hidden; padding: 3px 9px; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.tab.current { background: var(--raised); color: var(--text); font-weight: 600; }
+.tab.chosen { background: var(--accent); color: var(--raised); }
+.note { padding: 3px 10px; font-size: 13px; overflow-wrap: anywhere; }
+.note:not(.notice) { color: var(--quiet); }
+.row .about { max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.row:not(.chosen) .more, .chosen .about { display: none; }
 .status { margin-top: 6px; color: var(--text); font-size: 13px; font-weight: 600; }
 .act {
   padding: 0 4px;
@@ -95,7 +103,8 @@ nav > .act { align-self: start; max-width: 100%; overflow: hidden; margin: 4px 6
 .row.held { box-shadow: 0 0 0 2px var(--text); }
 @media (hover: hover) and (pointer: fine) {
   .row:hover:not(.chosen) { background: var(--raised); }
-  .status:hover .act { display: block; }
+  .status:hover .act, .row:hover .more { display: block; }
+  .row:hover:has(.more) .about { display: none; }
   .act:hover { color: var(--text); }
 }
 nav.focused ~ footer #field { caret-color: transparent; }

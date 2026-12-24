@@ -41,6 +41,33 @@ export function createData() {
   return dir;
 }
 
+/** A plugin with views: one with notes, one that is empty and one that fails. `asked` says who asked for each one, and `done` what the actions did. */
+export const views = { asked: [], done: [] };
+globalThis.viewsForTests = views;
+
+export function addViews(guri) {
+  Object.assign(views, { asked: [], done: [] });
+  const facts = (name, view) => ({ function: name, by: "person", help: "it is for the tests", view });
+  addPlugin(guri.dir, "notes", `
+    const { asked, done } = globalThis.viewsForTests ?? {};
+    const notes = [
+      { id: "milk", title: "milk\\n<b>now</b>\\x1b[2J", text: "two liters of it", status: "doing", inside: [{ id: 1, title: "the brand" }], actions: [
+        { title: "taste", path: "notes/do", input: { what: "taste" } }, { title: "throw away", key: "x", path: "notes/do", input: { what: "throw" }, confirm: "Is it\\x1b[2J over?" }, { title: "fail", path: "notes/gone" }] },
+      { id: "sales", title: "go to sales", status: "errands", actions: [{ title: "go", path: "channel/enter", input: { channel: "sales" } }] },
+    ];
+    export const list = (_, { person }) => { asked.push(person); return { title: "Notes " + asked.length, rows: notes }; };
+    export const act = ({ what }, { person }) => { done.push(person + " " + what); };
+    export const none = () => ({ rows: [] });
+    export const broken = () => { throw new Error("no notes\\x1b[2J today"); };`, {
+    "notes/list": facts("list", "Notes"),
+    "notes/none": facts("none", "Empty"),
+    "notes/broken": facts("broken", "A title that does not fit in any sidebar"),
+    "notes/do": facts("act"),
+  });
+  guri.readPaths();
+  guri.onChange();
+}
+
 const hash = await Bun.password.hash(PASSWORD, { algorithm: "bcrypt", cost: 4 });
 
 /** With emilia, who is the owner, and ana, both in #terminal. */

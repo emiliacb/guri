@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PASSWORD, PORT, ROOT, createGateway, provider, until } from "../setup.js";
+import { PASSWORD, PORT, ROOT, addViews, createGateway, provider, until, views } from "../setup.js";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const URL = `http://127.0.0.1:${PORT}`;
@@ -252,6 +252,56 @@ test("the pop-up gives the message back when it is cancelled", async () => {
   expect(await value('document.querySelector("#field").value')).toBe("@helper wait");
   await value('document.querySelector("#field").value = ""');
 });
+
+test("the views of the plugins are tabs of the left sidebar, with the mouse and with the keys", async () => {
+  const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
+  const tabs = () => value('[...document.querySelectorAll("#left .tab")].map((tab) => (tab.classList.contains("current") ? ">" : "") + tab.textContent).join()');
+  const clickOn = async (selector, text) => {
+    const box = await value(`(() => { const { x, y, width, height } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + Math.min(20, width / 2), y: y + height / 2 }; })()`);
+    await mouse("mousePressed", box);
+    await mouse("mouseReleased", box);
+  };
+  await write("#sales");
+  expect(await tabs()).toBe("");
+  addViews(guri);
+  await Bun.sleep(1_500); // the page is loaded again, because there is another plugin
+  await until(async () => await tabs() === ">Channels,Notes,Empty,A title that does not fit in any sidebar", "the tabs");
+  expect(views.asked).toEqual([]);
+
+  await clickOn("#left .tab", "Notes");
+  await shows("left", "▾ doing,milk <b>now</b>\x1b[2J,▾ errands,go to sales");
+  expect(await value('document.querySelector("#left b")')).toBeNull();
+  expect(views.asked).toEqual(["emilia"]);
+  await shot("tab");
+  await press("ArrowDown");
+  await press("ArrowDown");
+  await shot("notes");
+  await clickOn("#left .chosen .act", "x");
+  await until(() => value('document.querySelector("#drawer").innerText.includes("Is it")'), "the question");
+  await shot("question");
+  await clickOn("#drawer .option", "Cancel");
+  expect(views.done).toEqual([]);
+  await press("x", "x");
+  await clickOn("#drawer .option", "throw away");
+  await until(() => views.done.join() === "emilia throw", "it is done");
+  await clickOn("#left .channel", "milk");
+  await until(() => views.done.join() === "emilia throw,emilia taste", "the first action");
+  expect(await value("document.activeElement.id")).toBe("field");
+
+  await press("ArrowLeft");
+  await press("ArrowRight");
+  await shows("left", ">the brand");
+  await press("ArrowLeft");
+  await press("ArrowLeft");
+  await press("ArrowRight");
+  await until(() => value('document.querySelector("#left .note").textContent === "Nothing here yet"'), "it is empty");
+  await press("ArrowRight");
+  await until(() => value('document.querySelector("#left .notice").textContent.startsWith("no notes")'), "what failed");
+  await shot("failed");
+  await clickOn("#left .tab", "Channels");
+  await press("Escape");
+  await until(async () => (await rows("left")).includes("#sales"), "the channels");
+}, 15_000);
 
 test("a narrow page hides the sidebars", async () => {
   const widths = () => value('["left", "right"].map((id) => document.getElementById(id).offsetWidth > 0).join()');
