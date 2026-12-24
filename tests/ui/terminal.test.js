@@ -166,7 +166,7 @@ test("a narrow terminal hides the sidebars until an arrow asks for one", async (
 test("a change in ui.js, in sidebar.js or in tui gets to the screen that is open", async () => {
   await press("a draft");
   await sees("a draft");
-  writeFileSync(join(code, "src", "ui.js"), readFileSync(join(code, "src", "ui.js"), "utf8").replace("· last", "· LAST"));
+  writeFileSync(join(code, "src", "thread.js"), readFileSync(join(code, "src", "thread.js"), "utf8").replace("· last", "· LAST"));
   writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("any key is its", "ANY key is its"));
   await Bun.sleep(1_500);
   await sees("a draft");
