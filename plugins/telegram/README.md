@@ -20,14 +20,14 @@ Each person links their own. Without `"telegram"` in `config.json` the plugin do
 - It reads text and photos. Each photo of an album is a message, and for now the gateway can only read photos on macOS.
 - It does not see your edits, or the message that you reply to: write again what matters.
 - A bot that uses your own account only works if you logged in on a screen since the last time that the gateway opened. If not, it tells you.
-- `/unlink telegram`, from a screen or from Telegram, ends it. Nothing answers you there anymore.
+- `/link remove telegram`, from a screen or from Telegram, ends it. Nothing answers you there anymore.
 
 ## Who can write to the bots
 
 **Whoever writes to a bot can run commands as the user of the gateway**, unless a plugin runs them somewhere else.
 
 - Anybody can find your bot in Telegram. Who is not linked gets no answer, and nothing of theirs is saved or given to a bot.
-- Whoever has your phone or your account of Telegram can write as you. Turn on its two-step verification, and write `/unlink telegram` on a screen if you lose it.
+- Whoever has your phone or your account of Telegram can write as you. Turn on its two-step verification, and write `/link remove telegram` on a screen if you lose it.
 - What is forwarded, or comes from another bot, is not read: somebody else wrote it.
 - Telegram can read everything: the chats with a bot are not encrypted from end to end.
 - If the token gets out, ask BotFather for another one with `/token` and open the gateway with `--key`.

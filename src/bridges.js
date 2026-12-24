@@ -183,7 +183,7 @@ export class Bridges {
     return `The code is on your screen, and it is not saved. Send it from ${bridge}: what you write there comes here. If nothing answers, ask for another one.`;
   }
 
-  /** The path bridge/unlink. */
+  /** The path bridge/link, with remove. */
   unlink(bridge, { person }) {
     const { links } = this.read();
     const others = links.filter((link) => link.bridge !== bridge || link.person !== person);
@@ -213,8 +213,8 @@ export class Bridges {
     const { person, channel } = found;
     const link = { bridge, from, name, person, channel };
     this.save({ links: [...this.read().links.filter((one) => one.bridge !== bridge || one.from !== from), link], sent: this.sentFor(bridge) });
-    this.guri.onNotice(channel, `${name || from} in ${bridge} is ${person} now. If it is not you, write /unlink ${bridge}`);
-    return tell(`Here you are ${person} now, and you write in ${this.nameOf(link)}. Send @name or #channel alone to write somewhere else, and /unlink ${bridge} to end this.`);
+    this.guri.onNotice(channel, `${name || from} in ${bridge} is ${person} now. If it is not you, write /link remove ${bridge}`);
+    return tell(`Here you are ${person} now, and you write in ${this.nameOf(link)}. Send @name or #channel alone to write somewhere else, and /link remove ${bridge} to end this.`);
   }
 
   // The answers

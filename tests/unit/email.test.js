@@ -118,9 +118,9 @@ test("a command and the name of a place work with nothing around, also in an ans
   expect(asked()).toEqual(["/help"]);
   expect(answers()[0]).toContain("/link");
   expect(answers()[1]).toBe("You write in @guri now.");
-  await arrive({ text: "/unlink email" });
+  await arrive({ text: "/link remove email" });
   await arrive({ text: "are you there?" });
-  expect(asked()).toEqual(["/help", "/unlink email"]);
+  expect(asked()).toEqual(["/help", "/link remove email"]);
 });
 
 test("what was there before is not read, and after a restart nothing is lost or done twice", async () => {

@@ -8,8 +8,8 @@ addPlugin(dir, "probe", `
   export const who = (input, { person, bot, tool }) => JSON.stringify({ person, tool: tool ? bot : undefined, input });
   export const key = () => "THE KEY";
   export const inner = (_, { call }) => call("probe/key");`, {
-  "GET /probe/who": { function: "who", by: "person bot", as: "who", params: ["person?"], help: "says who asks" },
-  "probe/people": { function: "key", by: "person", as: "people", help: "is for people" },
+  "GET /probe/who": { function: "who", by: "person bot", slash: "who", as: "who", params: ["person?"], help: "says who asks" },
+  "probe/people": { function: "key", by: "person", slash: "people", help: "is for people" },
   "probe/key": { function: "key", help: "gives a key" },
   "POST /probe/inner": { function: "inner", by: "person", help: "runs another" },
   "GET /probe/owner": { function: "key", by: "owner", help: "is for the owner" },
@@ -37,17 +37,17 @@ const idOf = (path) => guri.channelId(path);
 test("only the user of the computer can open the socket", () => expect(statSync(join(guri.dir, "guri.sock")).mode & 0o777).toBe(0o600));
 
 test("each path of the core says who can reach it", () => {
-  const core = [...guri.paths.values()].filter(({ plugin }) => !plugin).map(({ path, by = "code", as = "" }) => `${path} | ${by} ${as}`.trim());
+  const core = [...guri.paths.values()].filter(({ plugin }) => !plugin).map(({ path, by = "code", slash, as }) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
   expect(core).toEqual([
-    "GET /paths | guest person bot help", "GET /health | guest", "POST /sessions | guest", "GET /sessions | person", "DELETE /sessions/:id | person",
+    "GET /paths | guest person bot /help help", "GET /health | guest", "POST /sessions | guest", "GET /sessions | person", "DELETE /sessions/:id | person",
     "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "view/refresh | code",
     "path/call | bot call", "GET /messages | person", "POST /messages | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person", "POST /images | person", "GET /images/:name | person",
-    "bridge/link | person link", "bridge/unlink | person unlink",
+    "bridge/link | person /link",
     "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person",
-    "agent/forget | person bot clear", "agent/compact | person bot compact", "agent/model | person bot model", "agent/color | person bot color", "GET /config | person bot config",
-    "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot join", "POST /channels | person bot create", "PATCH /channels/:channel | person bot channel", "channel/rename | person rename",
-    "GET /statuses | person", "PUT /statuses/:name | person bot status", "DELETE /statuses/:name | person",
-    "GET /routines | person", "POST /routines | person bot routine", "DELETE /routines/:id | person", "session/quit | person bot quit",
+    "agent/forget | person bot /clear clear", "agent/compact | person bot /compact compact", "agent/model | person bot /model model", "agent/color | bot color", "GET /config | person bot config",
+    "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot",
+    "GET /statuses | person", "PUT /statuses/:name | person bot", "DELETE /statuses/:name | person",
+    "GET /routines | person", "POST /routines | person bot", "DELETE /routines/:id | person", "session/quit | person bot /quit quit",
     "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "program/run | code", "agent/wake | code", "agent/place | code", "model/ask | code",
   ]);
 });
@@ -204,10 +204,10 @@ test("what one changes, the others see", async () => {
 test("a channel that changes its name does not leave anybody out", async () => {
   const id = guri.create("@guri/hello", "emilia");
   const screen = await enter("emilia");
-  await emilia.ask("POST /messages", { channel: id, text: "/rename testing" });
+  await emilia.ask(`PATCH /channels/${id}`, { name: "testing" });
   await until(() => screen.of("channel").at(-1).name === "@guri/testing");
   await emilia.ask("POST /messages", { channel: id, text: "still here" });
-  await until(() => screen.of("message").at(-1).content.text === "ok");
+  await until(() => screen.of("message").at(-1)?.content.text === "ok");
   expect((await emilia.ask(`GET /messages?channel=${idOf("guri/emilia")}`)).findLast(({ content }) => content.child).content.child).toBe(id);
   expect((await emilia.ask("GET /channels")).map(({ name }) => name)).not.toContain("@guri/hello");
   expect(screen.of("move")).toEqual([]);
@@ -294,7 +294,7 @@ test("the owner invites, and each person chooses their password, changes it and 
   await emilia.ask("DELETE /agents/bea/password");
   expect(await bea.status("GET /channels")).toBe(401);
   await expect(client(guri).login("bea", "a new password")).rejects.toMatchObject({ status: 401 });
-  expect((await emilia.ask("GET /paths", undefined)).text).toContain("/invite name?");
-  expect((await ana.ask("GET /paths")).text).not.toContain("/invite");
-  expect((await ana.ask("GET /paths")).text).toContain("/password  ");
+  const list = await emilia.ask("GET /paths");
+  expect(list.text).not.toMatch(/\/(invite|password|remove|logout)\b/);
+  expect(list.paths.filter(({ hidden }) => hidden).map(({ direct }) => direct)).toEqual(["logout id", "invite name?", "password", "remove name"]);
 });

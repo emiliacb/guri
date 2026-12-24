@@ -230,6 +230,18 @@ test("in the terminal a key opens the same field", async () => {
   await terminal.press("\x05\x15");
 });
 
+test("the list of the commands has only the few that there are, in the two screens", async () => {
+  const names = "/help,/link,/clear,/compact,/model,/quit";
+  await browser.press("/", "/");
+  await until(drawer, "the list");
+  expect((await browser.value('[...document.querySelectorAll("#drawer .option span")].map((one) => one.textContent.split(" ")[0]).join()'))).toBe(names);
+  await browser.value('document.querySelector("#field").value = ""');
+  await terminal.press("/");
+  await terminal.sees("/compact");
+  expect([...terminal.shown().matchAll(/│ {1,2}(\/\w+)/g)].map(([, name]) => name).join()).toBe(names);
+  await terminal.press("\x15");
+});
+
 test("a click on a subchannel opens it", async () => {
   await browser.write("#terminal");
   await browser.opens("#terminal");

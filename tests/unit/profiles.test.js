@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { close, createGuri, lastRead, provider, say } from "../setup.js";
+import { ask, close, createGuri, lastRead, provider, say } from "../setup.js";
 
 test("a bot creates another one with its profile, which reads it in its prompt", async () => {
   const guri = createGuri();
@@ -17,12 +17,12 @@ test("a bot creates another one with its profile, which reads it in its prompt",
 
 test("the profile of a bot can be changed by anybody, and the one of a person only by them", async () => {
   const guri = createGuri();
-  expect(await say(guri, "/profile guri You like short words", "guri/emilia")).toBe("guri: You like short words");
-  expect(await say(guri, "/profile guri", "guri/emilia")).toBe("guri: You like short words");
-  expect(await say(guri, "/profile guri -", "guri/emilia")).toBe("guri: it has no profile");
-  expect(await say(guri, "/profile emilia I live in Buenos Aires", "guri/emilia")).toContain("Buenos Aires");
-  expect(await say(guri, "/profile emilia wrong", "guri/ana", "ana")).toContain("only emilia can change");
-  expect(await say(guri, "/profile nobody", "guri/emilia")).toContain("there is no agent called nobody");
+  expect(await ask(guri, "PATCH /agents/:name", { name: "guri", profile: "You like short words" }, "guri/emilia")).toBe("guri: You like short words");
+  expect(await ask(guri, "PATCH /agents/:name", { name: "guri" }, "guri/emilia")).toBe("guri: You like short words");
+  expect(await ask(guri, "PATCH /agents/:name", { name: "guri", profile: "-" }, "guri/emilia")).toBe("guri: it has no profile");
+  expect(await ask(guri, "PATCH /agents/:name", { name: "emilia", profile: "I live in Buenos Aires" }, "guri/emilia")).toContain("Buenos Aires");
+  expect(await ask(guri, "PATCH /agents/:name", { name: "emilia", profile: "wrong" }, "guri/ana", "ana")).toContain("only emilia can change");
+  expect(await ask(guri, "PATCH /agents/:name", { name: "nobody" }, "guri/emilia")).toContain("there is no agent called nobody");
   close(guri);
 });
 
@@ -31,7 +31,7 @@ test("a bot knows the profile of who asks and of the other bots of the channel, 
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
   guri.config.channels["/"].bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
-  for (const [name, text] of [["emilia", "I like cats"], ["ana", "I like dogs"], ["helper", "I fix bugs"]]) await say(guri, `/profile ${name} ${text}`, `guri/${name === "ana" ? "ana" : "emilia"}`, name === "ana" ? "ana" : "emilia");
+  for (const [name, text] of [["emilia", "I like cats"], ["ana", "I like dogs"], ["helper", "I fix bugs"]]) await ask(guri, "PATCH /agents/:name", { name, profile: text }, `guri/${name === "ana" ? "ana" : "emilia"}`, name === "ana" ? "ana" : "emilia");
   await say(guri, "@guri hello");
   expect(lastRead()).toContain("I like cats");
   expect(lastRead()).toContain("I fix bugs");
