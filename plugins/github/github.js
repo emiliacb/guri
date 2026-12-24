@@ -5,7 +5,7 @@
 import { appOf, installLink, nameOf } from "./apps.js";
 import { NO_ADDRESS } from "./connect.js";
 
-export { environment } from "./access.js";
+export { choose, environment, status } from "./access.js";
 export { callback, connect, installed, start } from "./connect.js";
 
 /** GET /github/apps/:agent, what the settings of an agent have of GitHub */

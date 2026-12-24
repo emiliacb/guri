@@ -105,6 +105,8 @@ const ROUTES = {
   "GET /github/connect/x": [undefined, 410, 410, 410],
   "GET /github/callback": [undefined, 410, 410, 410],
   "GET /github/installed": [undefined, 200, 200, 200],
+  "GET /github": [undefined, 401, 404, 404],
+  "PUT /github/repositories": [undefined, 401, 404, 404],
   "GET /mcp/servers": [undefined, 401, 200, 200],
   "POST /mcp/servers": [{ name: "probe", command: ["no-such-program-for-tests"] }, 401, 403, 400],
   "DELETE /mcp/servers/nothing": [undefined, 401, 404, 404],
