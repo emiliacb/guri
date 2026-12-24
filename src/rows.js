@@ -75,6 +75,6 @@ export function seenBy(guri, person) {
     reads: (id) => mine.has(id),
     messages: (where, ...values) => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)
       .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
-      .map(({ path: _, content, ...row }) => ({ ...row, content: { text: content.first ? describe({ ...row, content }) : content.text, system: content.system, child: content.child } })),
+      .map(({ path: _, content, ...row }) => ({ ...row, content: { text: content.first ? describe({ ...row, content }) : content.text, system: content.system, child: content.child, routine: content.first ? row.id : content.routine } })),
   };
 }

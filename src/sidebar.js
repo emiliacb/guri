@@ -35,12 +35,14 @@ export function readView({ title, rows = [] } = {}) {
  * @param {(text: string) => void} [options.tell] says for a moment that something is done
  * @param {(start: string) => void} [options.seek] opens the field of the place
  * @param {() => void} [options.redraw]
+ * @param {boolean} [options.nested] whether what a row has inside goes below it, instead of one level at a time
  */
-export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}, redraw = () => {} }) {
+export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}, redraw = () => {}, nested = false }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `above` the id of the row it is inside, or null for the first level, `id` the chosen row, `held` whether the arrows move it, `asking` the action that waits for a yes, `choosing` the options of a row, one level after the other, and `naming` the field that is open in it
 
   state.folded ??= {}; // the statuses that this screen folded or unfolded, by name
+  state.unfolded ??= {}; // the rows that this screen opened or closed to see what they have inside, by id
   state.tabs ??= {}; // the view that each side shows, by its path. Without one, its channels
   state.sides ??= {}; // where the person took each view, by its path
 
@@ -65,7 +67,15 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   /** The view that a side shows, or nothing for its channels. */
   const pathAt = (where) => tabsAt(where).find(({ path }) => path === state.tabs[where])?.path;
   /** Where a side is: it only goes to the level of the conversation on the screen while it does not have the keys. */
-  const levelAt = (where) => side?.where === where ? side.above : pathAt(where) ? null : channelsAt(where).level;
+  const levelAt = (where) => nested ? null : side?.where === where ? side.above : pathAt(where) ? null : channelsAt(where).level;
+
+  /** Whether what a row has inside is seen. The way to the conversation on the screen is open, unless it was closed since it is there. */
+  function isUnfolded(item, isOpen) {
+    const { open, channel } = state.unfolded[item.id] ?? {};
+    return open || (isOpen(item) && (open === undefined || channel !== state.channel));
+  }
+
+  function unfold({ id }, open) { state.unfolded[id] = { open, channel: state.channel }; }
 
   /**
    * What a side shows. If there is more than one of its `tabs` they go above, and `onBar` says that they have the keys. `path` is the view of the one
@@ -75,6 +85,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
    * Its `rows` are the pinned statuses, the ones without a status and the other statuses, each one with its rows below, and then, at the end
    * of the column, the one of who is working and the folded ones, which only show the conversation on the screen. `bottom` is where these
    * start, or -1. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
+   * When they are `nested` there is no `above`: the rows inside another one go below it, with their `depth`, if it is `unfolded`.
    * A row with `naming` is a field to write a name, in the place of the one that gets it or where the new one will be.
    * @param {"left" | "right"} where
    * @param {boolean} [visible] whether it can be seen now. A view that cannot is not asked for
@@ -86,8 +97,15 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const focused = side?.where === where;
     const { items, level = null, isOpen = () => false, loaded, error = "" } = path ? app.view(path, visible || focused) : channelsAt(where);
     const parents = new Set(items.map(({ parent }) => parent));
-    const above = items.find(({ id }) => id === (focused ? side.above : level) && parents.has(id)); // what was inside can be gone
+    const above = nested ? undefined : items.find(({ id }) => id === (focused ? side.above : level) && parents.has(id)); // what was inside can be gone
     const inside = items.filter(({ parent }) => parent === above?.id).map((item) => ({ ...item, view: path, more: parents.has(item.id) }));
+    /** A row, and what it has inside if it is nested. */
+    const whole = (item, depth = 0) => {
+      const unfolded = item.more && isUnfolded(item, isOpen);
+      const children = unfolded ? items.filter(({ parent }) => parent === item.id) : [];
+      return [{ ...item, depth, unfolded }, ...children.flatMap((child) => whole({ ...child, view: path, more: parents.has(child.id) }, depth + 1))];
+    };
+    const wholes = (list) => nested ? list.flatMap((item) => whole(item)) : list;
     const known = app.statuses();
     const others = new Set(inside.map(({ status }) => status).filter((status) => status && !known.some(({ name }) => name === status)));
     const statuses = [...known, ...[...others].map((name) => ({ name }))];
@@ -98,16 +116,16 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       const [found, folded] = [inside.filter((item) => item.status === status.name), isFolded(status)];
       const header = { ...status, id: `/${keyOf(status)}`, title: status.name, header: true, view: path, folded, count: found.length };
       if (path) Object.assign(header, { key: undefined, pinned: undefined }); // they are for the channels
-      return found.length ? [header, ...(folded ? found.filter(isOpen) : found)] : [];
+      return found.length ? [header, ...wholes(folded ? found.filter(isOpen) : found)] : [];
     });
-    const rows = [...groups((one) => one.pinned && !isLow(one)), ...inside.filter(({ status }) => !status), ...groups((one) => !one.pinned && !isLow(one)), ...groups(({ busy }) => busy), ...groups((one) => !one.busy && isFolded(one))];
+    const rows = [...groups((one) => one.pinned && !isLow(one)), ...wholes(inside.filter(({ status }) => !status)), ...groups((one) => !one.pinned && !isLow(one)), ...groups(({ busy }) => busy), ...groups((one) => !one.busy && isFolded(one))];
     const naming = focused ? side.naming : undefined;
     if (naming) {
       const at = rows.findIndex((row) => naming.id === undefined ? row.header && isLow(row) : row.id === naming.id);
       rows.splice(at < 0 ? rows.length : at, at < 0 || naming.id === undefined ? 0 : 1, { id: NAMING, name: "", title: "", naming });
     }
 
-    const current = rows.findIndex((row) => !row.header && !row.naming && isOpen(row));
+    const current = rows.findLastIndex((row) => !row.header && !row.naming && isOpen(row));
     const found = rows.findIndex(({ id }) => id === side?.id);
     const bottom = rows.findIndex(({ header, busy, folded }) => header && (busy || folded));
     const onBar = focused && tabs.length > 0 && (side.id === BAR || !rows.length);
@@ -154,7 +172,9 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
    * @param {any} row
    * @param {number} index
    */
-  function place(rows, row, index) {
+  function place(all, row, to) {
+    const rows = nested ? all.filter((one) => one.header ? !row.depth : one.parent === row.parent) : all; // it goes among the ones of its level
+    const index = nested ? rows.filter((one) => all.indexOf(one) < to).length : to;
     if (rows[index] === row || rows[index - 1] === row) return;
     if (row.header) {
       const next = rows.slice(index).find(({ header, pinned }) => header && pinned === row.pinned);
@@ -162,13 +182,14 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       return;
     }
     const [next, last] = [rows[index], rows[index - 1]];
-    const into = next && !next.header ? next.status : last?.header ? last.name : last?.status;
+    const into = row.depth ? row.status : next && !next.header ? next.status : last?.header ? last.name : last?.status;
     if (last?.header) fold(last, false);
     edit("PATCH /channels/:channel", { channel: row.id, status: into ?? "", before: next && !next.header ? next.id : null });
   }
 
   /** Moves a row one place up or down. A status goes over the whole one next to it. */
-  function shift(rows, row, step) {
+  function shift(all, row, step) {
+    const rows = nested && !row.header ? all.filter((one) => one.header ? !row.depth : one.parent === row.parent) : all;
     const at = rows.indexOf(row);
     if (!row.header) {
       if (rows[at + step]) place(rows, row, step < 0 ? at - 1 : at + 2);
@@ -219,14 +240,25 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     });
   }
 
-  /** The arrows choose between yes and no, Enter answers, and any other key is a no. */
-  /** The options of a row, for a menu or for the drawer. */
-  function options(where, id) {
-    const row = sidebar(where).rows.find((one) => one.id === id);
+  /** A channel that no side has to be showing, as a row. */
+  function rowOf(where, id) {
+    const { items } = channelsAt(where);
+    const row = items.find((one) => one.id === id);
+    return row && { ...row, more: items.some(({ parent }) => parent === id) };
+  }
+
+  /** The options of a row, for a menu or for the drawer. Without a side, the ones of a channel, that can be out of sight. */
+  function options(shown, id) {
+    const where = shown ?? (app.placeName(id).startsWith("@") ? "right" : "left");
+    const row = shown ? sidebar(where).rows.find((one) => one.id === id) : rowOf(where, id);
     if (!row || row.naming) return [];
     const does = {
-      open: () => api.click(where, id),
-      inside: () => enter(where, id),
+      open: () => shown ? api.click(where, id) : go(id),
+      inside: () => {
+        if (!shown) delete state.tabs[where]; // a view hides the channels
+        if (nested) unfold({ id }, true);
+        enter(where, nested ? null : id, id);
+      },
       key: () => enter(where, undefined, id),
       edit: (changes) => edit("PUT /statuses/:name", { name: row.name, ...changes }),
       status: (status) => edit("PATCH /channels/:channel", { channel: id, status }),
@@ -261,6 +293,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     return { items: items.map(({ title, key, checked, inside }) => ({ title: `${checked ? "✓ " : ""}${title}${inside ? " ›" : ""}`, help: key ?? "" })), chosen };
   }
 
+  /** The arrows choose between yes and no, Enter answers, and any other key is a no. */
   function answer(key) {
     const { view, action, no } = side.asking;
     side.asking = key === "up" || key === "down" ? { view, action, no: !no } : undefined;
@@ -325,7 +358,12 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     else if (!path && key === app.master()) side.held = !held;
     else if (held) side.held = false;
     else if (row.header && (enters || key === "right" || (key === "left" && !row.folded))) fold(row, key === "left" || (key !== "right" && !row.folded));
-    else if (key === "left" && above) enter(where, up?.id ?? null, above.id);
+    else if (nested && key === "left" && row.unfolded) unfold(row, false);
+    else if (nested && key === "left" && row.depth) side.id = row.parent;
+    else if (nested && row.more && (key === "right" || (enters && path && !row.actions.length))) {
+      if (row.unfolded) side.id = rows[at + 1].id;
+      else unfold(row, true);
+    } else if (key === "left" && above) enter(where, up?.id ?? null, above.id);
     else if (key === "left") side.id = tabs.length ? BAR : row.id;
     else if (key === "right" || (enters && path && !row.actions.length)) {
       if (row.more) enter(where, row.id);
@@ -356,6 +394,11 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     },
     options,
     enter,
+    /** Shows what a row has inside, or not, when they are nested. */
+    unfold(where, id) {
+      const row = sidebar(where).rows.find((one) => one.id === id);
+      if (row) unfold(row, !row.unfolded);
+    },
     askName,
     giveName,
     leaveName,
@@ -368,6 +411,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       if (row && path && !row.header) {
         side = { where, above, id };
         if (row.actions[action]) act(path, row.actions[action], action > 0);
+        else if (row.more && nested) unfold(row, !row.unfolded);
         else if (row.more) enter(where, id);
         return;
       }

@@ -237,6 +237,7 @@ export function createApp(where, { state, quit }) {
     commands: () => commands,
     accounts: () => memo("accounts", () => sorted("agent").flatMap(({ account }) => account ?? [])),
     statuses: () => sorted("status"),
+    colorOf,
     master: () => hello.master,
     isOwner: () => Boolean(hello.owner),
     /** @returns {Promise<void>} when it was attended */
@@ -322,8 +323,9 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => { id: number, channel: number }[]} options.cards the messages that can be seen and opened a subchannel
  * @param {(text: string) => any} options.copier copies a text
  * @param {() => void} options.redraw everything
+ * @param {boolean} [options.nested] for createSidebars()
  */
-export function createNavigation({ app, field, cards, copier, redraw }) {
+export function createNavigation({ app, field, cards, copier, redraw, nested }) {
   const { state } = app;
   let chosen = 0; // in the drawer
   let hidden = false; // the drawer, until something is typed
@@ -333,7 +335,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
   let taking = false; // a message that waited, to edit it
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
-  const sides = createSidebars({ app, go, edit, tell, redraw, seek: (start) => api.seek(start) });
+  const sides = createSidebars({ app, go, edit, tell, redraw, nested, seek: (start) => api.seek(start) });
   const seeker = createSeeker({ app, go, redraw });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
 
@@ -534,6 +536,10 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       sides.enter(...what);
       redraw();
     },
+    unfold(...what) {
+      sides.unfold(...what);
+      redraw();
+    },
     choose(...what) {
       sides.choose(...what);
       redraw();
@@ -544,11 +550,16 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       go(channel);
       redraw();
     },
-    /** A click on one of the things in the drawer, which only a question, the options of a row and the field of the place attend. */
+    /** A click on one of the things in the drawer: the answer to a question, an option of a row, a place, or a word to complete. */
     pick(index) {
-      if (seeker.asked() && index >= 0) return void seeker.finish(index);
-      if (!sides.question() || index < 0) return;
-      sides.pick(index);
+      if (index < 0) return;
+      if (sides.question()) sides.pick(index);
+      else if (seeker.asked()) return void seeker.finish(index);
+      else {
+        const { items, typed } = matches();
+        chosen = 0;
+        if (items[index]) field.replace(typed, items[index].word + (items[index].space ? " " : ""));
+      }
       redraw();
     },
     edit,
