@@ -169,15 +169,17 @@ test("a narrow terminal hides the sidebars until an arrow asks for one", async (
   await press(ESCAPE);
 });
 
-test("a change in ui.js or in tui gets to the screen that is open", async () => {
+test("a change in ui.js, in sidebar.js or in tui gets to the screen that is open", async () => {
   await press("a draft");
   await sees("a draft");
   guri.sql("INSERT INTO ui (ui, feature, plugin, function) VALUES ('tui', 'new/one', 'tui', 'loading')"); // a path that the screen does not use
   writeFileSync(join(code, "src", "ui.js"), readFileSync(join(code, "src", "ui.js"), "utf8").replace("Enter folds", "Enter FOLDS"));
+  writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("title: status.name", "title: status.name.toUpperCase()"));
   await Bun.sleep(1_500);
   await sees("a draft");
   await press("\x15", LEFT, UP);
   await until(async () => { await press(UP); return shown().includes("FOLDS"); });
+  await sees("▾ DOING");
   await press(ESCAPE);
   provider.answers = ["after the change"];
   await press("@guri again\r");
