@@ -42,7 +42,7 @@ test("the statuses have an order, a key and a pin", async () => {
   expect(names(guri)).toBe("doing,done,todo");
   await say(guri, "/status todo key d");
   expect(guri.statuses().map(({ key }) => key)).toEqual([null, null, "d"]);
-  expect(() => guri.editStatus("todo", { key: " " })).toThrow("master key");
+  expect(() => guri.editStatus("todo", { key: "m" })).toThrow("master key");
 });
 
 test("deleting a status keeps its channels", async () => {

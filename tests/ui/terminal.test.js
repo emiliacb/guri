@@ -115,9 +115,23 @@ test("the key of a status gives it to a channel, and the master key moves it", a
   await chooses("#sales");
   await press("d");
   await until(() => status() === "doing");
-  await press(" ", UP, " ");
+  await press("m", UP, "m");
   await until(() => status() === "todo");
   await press(ESCAPE);
+});
+
+test("Tab goes to the other sidebar, and Space opens channels without leaving it", async () => {
+  await press(LEFT, "\t");
+  await chooses("@guri");
+  await press("\t");
+  await chooses("#terminal");
+  await press(" ");
+  await chooses("#terminal");
+  await press("\x1b[B");
+  await sees("╭ #terminal/trip/hotel");
+  await chooses("trip");
+  await press(ESCAPE, "#terminal\r");
+  await sees("the answer");
 });
 
 test("a narrow terminal hides the sidebars until an arrow asks for one", async () => {
@@ -174,7 +188,7 @@ test("the pop-up also opens in the private conversation, and with only the name"
   await until(() => guri.agent("emilia").subscriptions.mine);
   await Bun.sleep(300);
   await guri.connect("emilia", "mine", null);
-  await press("hola\r");
+  await press("hello\r");
   await sees("Connect your Mine account");
   model.answers = ["in private"];
   await press("token-SECRET\r");

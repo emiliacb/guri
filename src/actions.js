@@ -7,7 +7,7 @@ import { FIELDS } from "./db.js";
 import { bash } from "./gateway.js";
 import { askedIn, cut, label } from "./guri.js";
 
-const COMPACT = `Resumí esta conversación. El resumen va a reemplazar los mensajes anteriores, así que incluí lo que haga falta para seguir: decisiones, datos, pendientes, nombres de archivos, y quién dijo qué, dónde y cuándo si importa. Si ya hay un resumen anterior, incorporalo. Respondé solo con el resumen, sin usar herramientas.`;
+const COMPACT = `Summarize this conversation, in the language it is in. The summary will replace the earlier messages, so include what is needed to go on: decisions, facts, what is pending, names of files, and who said what, where and when if it matters. If there is already an earlier summary, include what it says. Answer only with the summary, without using tools.`;
 
 /** @typedef {import("./guri.js").Action} Action */
 
@@ -31,7 +31,7 @@ export function createActions(guri) {
   const choose = (named, channel, bot) => {
     const here = guri.channelPath(channel);
     const path = named.replace(/^#/, "") || here;
-    if (!guri.visible(bot, here).includes(path)) throw new Error(`acá no podés usar ${path}`);
+    if (!guri.visible(bot, here).includes(path)) throw new Error(`you cannot use ${path} here`);
     return guri.channelId(path);
   };
   const show = (channel, person) => {
@@ -44,7 +44,7 @@ export function createActions(guri) {
   const reach = (target, { channel, rows }, bot) => {
     const here = guri.channelPath(channel);
     const path = target ? guri.pathOf(target, askedIn(rows).author) : here;
-    if (!`${path}/`.startsWith(`${here}/`) && !guri.visible(bot, here).includes(path)) throw new Error(`acá no podés usar ${path}`);
+    if (!`${path}/`.startsWith(`${here}/`) && !guri.visible(bot, here).includes(path)) throw new Error(`you cannot use ${path} here`);
     return path;
   };
   const existing = (target, work, bot) => guri.enter(reach(target, work, bot), askedIn(work.rows).author);
@@ -52,21 +52,21 @@ export function createActions(guri) {
   /** What `call` can do, by the same paths as the screens. */
   const PATHS = {
     "message/send": {
-      help: "{channel, text}: escribe en otro canal. En una charla privada (también sus subcanales) el bot de ahí, aunque seas vos, lo toma como tarea y contesta ahí; en los demás, solo si lo nombrás con @. Para ver la respuesta usá read.",
+      help: "{channel, text}: writes in another channel. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
       run: ({ channel, text }, work, bot) => {
         const path = reach(channel, work, bot);
         const id = existing(channel, work, bot);
         const { author, person } = askedIn(work.rows);
         if (!String(text ?? "").trim()) throw new Error("text is missing");
-        if (id === work.channel) throw new Error("para este canal respondé normalmente");
-        if (!person && author === bot) throw new Error("una tarea no puede mandar otra");
+        if (id === work.channel) throw new Error("to write in this channel just answer");
+        if (!person && author === bot) throw new Error("a task cannot send another one");
         guri.dispatch({ channel: id, author: bot, content: { text: String(text), sent: true } });
         guri.pump();
         return `Sent to ${path}.`;
       },
     },
     "channel/create": {
-      help: "{target, move?}: crea un canal como terminal/viaje o @guri/viaje, a tu nombre. Con move true lleva la pantalla de la persona.",
+      help: "{target, move?}: creates a channel like terminal/trip or @guri/trip, in your name. With move true it takes the screen of the person there.",
       run: ({ target, move }, work, bot) => {
         const { author } = askedIn(work.rows);
         if (move) checkScreen(work);
@@ -75,7 +75,7 @@ export function createActions(guri) {
       },
     },
     "channel/join": {
-      help: "{target}: mete a la persona en un canal y lleva su pantalla.",
+      help: "{target}: gets the person into a channel and moves their screen to it.",
       run: ({ target }, work) => {
         checkScreen(work);
         const id = guri.join(target, askedIn(work.rows).author);
@@ -83,7 +83,7 @@ export function createActions(guri) {
       },
     },
     "channel/edit": {
-      help: `{target?, ${FIELDS.join(", ")}}: cambia lo que mandes del canal; "" lo borra. deadline va como 2027-01-31 o 2027-01-31 18:00.`,
+      help: `{target?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. deadline is like 2027-01-31 or 2027-01-31 18:00.`,
       run: ({ target, ...changes }, work, bot) => {
         const id = existing(target, work, bot);
         const { author } = askedIn(work.rows);
@@ -92,15 +92,15 @@ export function createActions(guri) {
       },
     },
     "channel/list": {
-      help: "{}: los canales con lo que tienen, y los estados.",
+      help: "{}: the channels with what they have, and the statuses.",
       run: (_, { channel, rows }, bot) => JSON.stringify({ statuses: listStatuses(), channels: guri.channelsOf(askedIn(rows).author).filter(({ path }) => guri.visible(bot, guri.channelPath(channel)).includes(path)) }),
     },
     "channel/rename": {
-      help: "{target?, name}: cambia el último nombre de un canal. Usalo siempre para esto, nunca SQL.",
-      run: ({ target, name }, work, bot) => `Ahora es ${guri.channelPath(guri.rename(existing(target, work, bot), String(name)))}.`,
+      help: "{target?, name}: changes the last name of a channel. Always use it for this, never SQL.",
+      run: ({ target, name }, work, bot) => `It is ${guri.channelPath(guri.rename(existing(target, work, bot), String(name)))} now.`,
     },
     "status/edit": {
-      help: "{name, pinned?, collapsed?, key?, rename?, remove?}: crea o cambia un estado.",
+      help: "{name, pinned?, collapsed?, key?, rename?, remove?}: creates or changes a status.",
       run: ({ name, ...changes }) => {
         if (!name) throw new Error("name is missing");
         guri.editStatus(name, changes);
@@ -167,25 +167,25 @@ export function createActions(guri) {
       return { text: "Closing the screen.", quit: true };
     }),
 
-    action("call", "model", `Usa la app por sus paths, con input como JSON. Actuás vos, no la persona. ${Object.entries(PATHS).map(([path, { help }]) => `${path} ${help}`).join(" ")}`, ["path", "input?"], ({ path, input }, work, bot) => {
+    action("call", "model", `Uses the app by its paths, with input as JSON. It is you who acts, not the person. ${Object.entries(PATHS).map(([path, { help }]) => `${path} ${help}`).join(" ")}`, ["path", "input?"], ({ path, input }, work, bot) => {
       if (!Object.hasOwn(PATHS, path)) throw new Error(`path can be ${Object.keys(PATHS).join(", ")}`);
       return PATHS[path].run(JSON.parse(input || "{}"), work, bot);
     }),
 
-    action("recall", "model", "Busca por palabras en los mensajes viejos que se pueden usar acá, también los de antes de un resumen.", ["palabras"], ({ palabras }, { channel, rows }, bot) => {
+    action("recall", "model", "Looks for words in the old messages that can be used here, also the ones before a summary.", ["words"], ({ words: wanted }, { channel, rows }, bot) => {
       const visible = guri.visible(bot, guri.channelPath(channel));
-      const words = palabras.toLowerCase().split(/\s+/).filter(Boolean);
+      const words = wanted.toLowerCase().split(/\s+/).filter(Boolean);
       const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", rows[0].id)
         .filter((row) => visible.includes(row.path))
         .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
 
-      return found.slice(-20).map((row) => cut(label(row), 500)).join("\n") || "Nada.";
+      return found.slice(-20).map((row) => cut(label(row), 500)).join("\n") || "Nothing.";
     }),
 
-    action("read", "model", "Lee los últimos mensajes de un canal, como terminal/viaje, o del canal donde estás si no decís cuál.", ["canal?"], ({ canal }, { channel, rows }, bot) => guri.recent(choose(canal, channel, bot), rows[0].id) || "Nada."),
+    action("read", "model", "Reads the last messages of a channel, like terminal/trip, or of the one where you are if you do not say which.", ["channel?"], ({ channel: named }, { channel, rows }, bot) => guri.recent(choose(named, channel, bot), rows[0].id) || "Nothing."),
 
-    action("bash", "model", `Corre un comando de bash en la máquina y devuelve su salida. Cada llamada empieza de cero en la misma carpeta: un cd no dura hasta la próxima. Se corta a los segundos que diga bash_seconds en la configuración; lo que tenga que seguir corriendo va en segundo plano, con la salida a un archivo.`, ["comando"], ({ comando }, { channel }) =>
-      bash(comando, join(guri.dir, "workspace"), guri.setting("bash_seconds", guri.channelPath(channel)), guri.setting("bash_chars", guri.channelPath(channel)), guri.plugins.secrets())),
+    action("bash", "model", `Runs a bash command on the machine and returns its output. Each call starts from scratch in the same folder: a cd does not last until the next one. It is stopped after the seconds that bash_seconds says in the settings; what has to go on running goes in the background, with its output to a file.`, ["command"], ({ command }, { channel }) =>
+      bash(command, join(guri.dir, "workspace"), guri.setting("bash_seconds", guri.channelPath(channel)), guri.setting("bash_chars", guri.channelPath(channel)), guri.plugins.secrets())),
 
     action("channel", "person", `see what this channel has, or change it: ${FIELDS.join(", ")}. Without a value it is removed. In a private conversation the status is the one of the agent`, ["field?", "value?"], ({ field, value }, { channel, rows }) => {
       const { author } = askedIn(rows);

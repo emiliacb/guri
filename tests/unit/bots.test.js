@@ -36,7 +36,7 @@ test("it never finds what somebody in the channel could not read", async () => {
   await say(guri, "word HIDDEN", "hidden");
   await say(guri, "word DIRECT", "guri/emilia");
   const search = async (channel, author) => {
-    model.answers = [[["recall", { palabras: "word" }], ["read", { canal: "hidden" }], ["config", {}]], "done"];
+    model.answers = [[["recall", { words: "word" }], ["read", { channel: "hidden" }], ["config", {}]], "done"];
     await say(guri, "@guri search", channel, author);
     return ["PUBLIC", "HIDDEN", "DIRECT"].filter((word) => lastRead().split("tool_result").slice(1).join().includes(word)).join();
   };
@@ -66,7 +66,7 @@ test("/clear and /compact change only that conversation", async () => {
 
 test("what arrives while it works waits, and goes together for each person", async () => {
   const guri = createGuri();
-  model.answers = [[["bash", { comando: "sleep 0.2" }]], "first", "second", "third"];
+  model.answers = [[["bash", { command: "sleep 0.2" }]], "first", "second", "third"];
   guri.send("@guri a", { channel: "terminal", author: "emilia" });
   await Bun.sleep(60);
   for (const [text, author] of [["@guri b", "emilia"], ["@guri c", "emilia"], ["@guri d", "ana"]]) guri.send(text, { channel: "terminal", author });
@@ -91,7 +91,7 @@ test("a personal model only answers with the account of who asks", async () => {
 test("bash does not get the variables that a plugin keeps secret", async () => {
   const guri = createGuri();
   Object.assign(process.env, { SECRET_FOR_TESTS: "HIDDEN", OTHER_FOR_TESTS: "SEEN" });
-  model.answers = [[["bash", { comando: "echo $SECRET_FOR_TESTS $OTHER_FOR_TESTS" }]], "done"];
+  model.answers = [[["bash", { command: "echo $SECRET_FOR_TESTS $OTHER_FOR_TESTS" }]], "done"];
   await say(guri, "@guri run it");
   delete process.env.SECRET_FOR_TESTS;
   delete process.env.OTHER_FOR_TESTS;
@@ -104,16 +104,16 @@ test("bash runs in the workspace, and what takes too long is cut", async () => {
   const guri = createGuri();
   guri.config.channels["/"].bash_seconds = 1;
   guri.saveConfig(guri.config);
-  model.answers = [[["bash", { comando: "echo HELLO; pwd; exit 3" }], ["bash", { comando: "sleep 77.5 & sleep 77.6" }]], "done"];
+  model.answers = [[["bash", { command: "echo HELLO; pwd; exit 3" }], ["bash", { command: "sleep 77.5 & sleep 77.6" }]], "done"];
   await say(guri, "@guri run it");
-  expect(lastRead()).toMatch(/HELLO.*workspace.*código 3/);
-  expect(lastRead()).toContain("cortado a los 1 s");
+  expect(lastRead()).toMatch(/HELLO.*workspace.*code 3/);
+  expect(lastRead()).toContain("stopped after 1 s");
   expect(Bun.spawnSync(["pgrep", "-f", "sleep 77"]).stdout.toString()).toBe("");
 });
 
 test("it opens again as it was", async () => {
   const guri = createGuri();
-  model.answers = [[["bash", { comando: "echo hi" }]], "done"];
+  model.answers = [[["bash", { command: "echo hi" }]], "done"];
   await say(guri, "@guri run it");
   await say(guri, "hello", "guri/emilia");
   const before = JSON.stringify([...guri.states]);

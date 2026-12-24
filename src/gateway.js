@@ -96,7 +96,7 @@ export async function bash(command, folder, seconds, maxChars, secrets = []) {
   };
   const read = async () => {
     for await (const chunk of proc.stdout.pipeThrough(new TextDecoderStream())) output = (output + chunk).slice(-maxChars);
-    return await proc.exited ? `[terminó con código ${await proc.exited}]` : "";
+    return await proc.exited ? `[ended with code ${await proc.exited}]` : "";
   };
 
   process.once("exit", kill);
@@ -104,8 +104,8 @@ export async function bash(command, folder, seconds, maxChars, secrets = []) {
   if (ending === undefined) kill();
   process.off("exit", kill);
 
-  if (output.length === maxChars) output = `[salida larga: esto es solo el final]\n${output}`;
-  return [output.trimEnd(), ending ?? `[cortado a los ${seconds} s]`].filter(Boolean).join("\n") || "(sin salida)";
+  if (output.length === maxChars) output = `[long output: this is only the end]\n${output}`;
+  return [output.trimEnd(), ending ?? `[stopped after ${seconds} s]`].filter(Boolean).join("\n") || "(no output)";
 }
 
 // ─── The screens ─────────────────────────────────────────────────────────────────────────────────

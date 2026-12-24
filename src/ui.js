@@ -308,7 +308,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
   let hidden = false; // the drawer, until something is typed
   let names; // of the channels and private conversations, to complete them
   let picked; // the id of the message of a subchannel, selected with the arrows
-  let side; // the sidebar that has the keys: `where` is left or right, `above` the channel it went into, `id` the chosen row and `held` whether the arrows move it
+  let side; // the sidebar that has the keys: `where` is left or right, `above` the channel it went into, `id` the chosen row, `held` whether the arrows move it and `live` whether they open what they choose
   let copied; // the timer of its notice
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
   let asking; // for the account that a bot needs, with the message that waits for it in `pending`
@@ -447,25 +447,25 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     const step = { up: -1, down: 1 }[key];
 
     side.id = row?.id; // it can change place now
-    if (!row) side = undefined;
-    else if (step) {
-      if (held) shift(rows, row, step);
-      else side.id = rows[(at + step + rows.length) % rows.length].id;
-    } else if (key === app.master()) side.held = !held;
+    if (key === "tab") side = { where: where === "left" ? "right" : "left", live: side.live };
+    else if (!row) side = undefined;
+    else if (step && held) shift(rows, row, step);
+    else if (step) side.id = rows[(at + step + rows.length) % rows.length].id;
+    else if (key === app.master()) side.held = !held;
     else if (held) side.held = false;
-    else if (row.header && (key === "enter" || key === "right" || (key === "left" && !row.folded))) fold(row, key === "enter" ? !row.folded : key === "left");
-    else if (key === "left" && row.inside) side.id = row.inside;
-    else if (key === "left") side = above ? { where, above: up?.id, id: above.id } : side;
-    else if (key === "right") side = row.more ? { where, above: row.id } : side;
-    else if (row.header && key === "tab") edit("status/edit", { name: row.name, pinned: !row.pinned });
-    else if (key === "enter" || key === "tab") {
-      side = undefined;
+    else if (row.header && (key === "enter" || key === " " || key === "right" || (key === "left" && !row.folded))) fold(row, key === "left" || (key !== "right" && !row.folded));    else if (key === "left" && row.inside) side.id = row.inside;
+    else if (key === "left") side = above ? { ...side, above: up?.id, id: above.id } : side;
+    else if (key === "right") side = row.more ? { ...side, above: row.id, id: undefined } : side;
+    else if (key === "enter" || key === " ") {
+      side = key === " " ? { ...side, live: true } : undefined;
       go(row.id);
     } else if (key.length !== 1 || !shortcut(row, key)) {
       side = undefined;
       return false;
     }
-    return Boolean(row);
+    const next = side?.live && !held && row && key !== "tab" && sidebar(where);
+    if (next && !next.rows[next.chosen].header) go(next.rows[next.chosen].id);
+    return key === "tab" || Boolean(row);
   }
 
   /** What a key does with the subchannels on the screen. Up selects one when nothing is typed. False if it is for the text. */
@@ -639,7 +639,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
       const { rows, chosen: at, held } = side ? sidebar(side.where) : { rows: [] };
       const row = rows[at];
       if (held) return "arrows move it · Enter leaves it";
-      if (row?.header) return "Enter folds · Tab pins · any key becomes its shortcut";
+      if (row?.header) return "Enter folds · any key becomes its shortcut";
       return channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {});
     },
     /** Something was pasted. */

@@ -9,7 +9,7 @@ export const ROOT = join(import.meta.dir, "..");
 export const PORT = 20_000 + (process.pid % 20_000); // so two runs do not get in the way
 export const PASSWORD = "secret";
 
-/** What the bots were asked, and what they answer next: a text, or calls like [["bash", { comando: "ls" }]]. Without more answers they say "ok". */
+/** What the bots were asked, and what they answer next: a text, or calls like [["bash", { command: "ls" }]]. Without more answers they say "ok". */
 export const model = { requests: [], answers: [] };
 let calls = 0;
 

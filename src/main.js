@@ -11,7 +11,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-const HELP = `guri: agents that talk in channels, and your data in one folder.
+const HELP = `guri: people and bots are agents, everything is a channel, and every action is a path of one API.
 
   guri gateway     keeps the bots working, leave it open
   guri tui         a screen to talk to them in the terminal, as many as you want

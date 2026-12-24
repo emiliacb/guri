@@ -117,6 +117,32 @@ test("the arrows move between the sidebars and their levels", async () => {
   expect(await value("document.activeElement.id")).toBe("field");
 });
 
+test("Tab goes to the other sidebar, and Space opens channels without leaving it", async () => {
+  const opens = (name) => until(async () => (await place()).endsWith(name), `${name} is open`);
+  await press("ArrowLeft");
+  await press("Tab");
+  await shows("right", ">@guri,@helper");
+  await press("Tab");
+  await shows("left", "#sales,>#terminal,trip");
+  await press("ArrowUp");
+  await opens("#terminal");
+  await press(" ", " ");
+  await opens("#sales");
+  await shows("left", ">#sales,#terminal");
+  await press("ArrowDown");
+  await opens("#terminal");
+  await press("ArrowDown");
+  await opens("trip");
+  await shows("left", "#sales,#terminal,>trip,hotel");
+  await press("Enter", "\r");
+  await press("ArrowLeft");
+  await press("ArrowUp");
+  await Bun.sleep(100);
+  await opens("trip");
+  await press("Escape");
+  await write("#terminal");
+});
+
 test("the conversation on the screen is open in the sidebar, with what it has inside", async () => {
   await write("#terminal/trip");
   await shows("left", "#sales,#terminal,trip,hotel");

@@ -1,6 +1,10 @@
 # guri
 
-Agents that talk in channels, with your data in one folder.
+People and bots are both agents, everything is a channel, and every action is a path of one API.
+
+- **Agents**: a person and a bot are the same thing. Both write, name each other with an @ and work in the same places
+- **Channels**: a project, a private conversation, a task that one bot gives to another. Each one can have others inside
+- **API**: the screens and the scripts use the same paths, like `channel/create` or `message/send`, and bots reach theirs with one tool, `call`
 
 ```sh
 guri gateway   # keeps the bots working, leave it open

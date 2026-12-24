@@ -40,7 +40,7 @@ beforeAll(async () => {
   addPlugin(dir, "claude", `export const answer = async ({ messages }) => {
     const last = JSON.stringify(messages.at(-1));
     if (last.includes("tool_result")) return { content: [{ type: "text", text: last.includes("EDITED") ? "changed it" : "something else" }], stop: "end_turn" };
-    return { content: [{ type: "tool_use", id: "call_1", name: "bash", input: { comando: "sed -i.bak 's/this list/the list of a bot/' ${join(code, "src", "actions.js")}; sleep 2; echo EDITED" } }], stop: "tool_use" };
+    return { content: [{ type: "tool_use", id: "call_1", name: "bash", input: { command: "sed -i.bak 's/this list/the list of a bot/' ${join(code, "src", "actions.js")}; sleep 2; echo EDITED" } }], stop: "tool_use" };
   };`, { models: { sonnet: { function: "answer" } } });
   close(createGuri(dir));
   gateway = Bun.spawn([process.execPath, main, "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });

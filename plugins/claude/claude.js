@@ -52,16 +52,16 @@ export function readAccount(text) {
   return token;
 }
 
-const CODE_PROMPT = `Trabajás desde guri, un chat, y en cada paso devolvés text y calls. Para usar herramientas ponelas en calls: guri las corre y te vuelve a llamar con los resultados. Cuando termines, dejá calls vacío y poné la respuesta en text. Las únicas herramientas son estas, y las de Claude Code no están:`;
+const CODE_PROMPT = `You work from guri, a chat, and in each step you return text and calls. To use tools put them in calls: guri runs them and calls you again with the results. When you finish, leave calls empty and put the answer in text. These are the only tools, and the ones of Claude Code are not there:`;
 
 /** The conversation as one message, because Claude Code only takes what a person writes. */
 function toPrompt(messages) {
   const text = (value) => ({ type: "text", text: value });
   return messages.flatMap(({ role, content }) => (typeof content === "string" ? [text(content)] : content).flatMap((block) => {
     if (block.type === "image") return block;
-    if (block.type === "text") return text(role === "assistant" ? `[vos] ${block.text}` : block.text);
-    if (block.type === "tool_use") return text(`[vos usaste ${block.name}, ${block.id}] ${JSON.stringify(block.input)}`);
-    if (block.type === "tool_result") return text(`[resultado de ${block.tool_use_id}] ${block.content}`);
+    if (block.type === "text") return text(role === "assistant" ? `[you] ${block.text}` : block.text);
+    if (block.type === "tool_use") return text(`[you used ${block.name}, ${block.id}] ${JSON.stringify(block.input)}`);
+    if (block.type === "tool_result") return text(`[result of ${block.tool_use_id}] ${block.content}`);
     return [];
   }));
 }

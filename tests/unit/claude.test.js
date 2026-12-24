@@ -17,7 +17,7 @@ beforeAll(() => {
   writeFileSync(join(folder, "claude"), `#!/bin/bash
 env > "${folder}/env"; cat > "${folder}/input"
 grep -q FAIL "${folder}/input" && { echo "not logged in" >&2; exit 1; }
-echo '{"type":"result","is_error":false,"structured_output":{"text":"I run it","calls":[{"name":"bash","input":{"comando":"ls"}}]}}'`);
+echo '{"type":"result","is_error":false,"structured_output":{"text":"I run it","calls":[{"name":"bash","input":{"command":"ls"}}]}}'`);
   chmodSync(join(folder, "claude"), 0o755);
   process.env.PATH = `${folder}:${PATH}`;
   process.env.ANTHROPIC_API_KEY = "NOT THIS";
@@ -46,7 +46,7 @@ test("only what can pass is tried again", async () => {
 test("Claude Code answers with the tools of guri, without the key of the API or the login of this computer", async () => {
   const { content, stop } = await askCode(REQUEST);
   expect(stop).toBe("tool_use");
-  expect(content).toMatchObject([{ type: "text", text: "I run it" }, { type: "tool_use", name: "bash", input: { comando: "ls" } }]);
+  expect(content).toMatchObject([{ type: "text", text: "I run it" }, { type: "tool_use", name: "bash", input: { command: "ls" } }]);
   const env = readFileSync(join(folder, "env"), "utf8");
   expect(env).not.toContain("NOT THIS");
   expect(env).not.toContain(`HOME=${homedir()}\n`); // where the login of this computer is
