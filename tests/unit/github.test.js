@@ -250,6 +250,19 @@ test("the owner lets another person make an agent use it, and takes it back", as
   });
 }, 20_000);
 
+test("disconnecting ends its tokens and forgets the key, and it can be connected again", async () => {
+  await uses([needs("site")]);
+  const token = [...github.tokens.keys()].at(-1);
+  const options = await optionsOf(emilia, "guri");
+  expect(options.at(-1)).toMatchObject({ title: "Disconnect from GitHub", danger: true, change: { path: "DELETE /github/apps/:agent" } });
+  await expect(ana.ask("DELETE /github/apps/guri")).rejects.toMatchObject({ status: 403 });
+  expect((await emilia.ask("DELETE /github/apps/guri")).text).toContain("The app guri-emilia is still there");
+  expect(github.tokens.has(token)).toBe(false);
+  expect(guri.agent("emilia").subscriptions).not.toHaveProperty("github/guri");
+  expect((await uses([call("GET /github"), bash("echo $GIT_AUTHOR_NAME")]))).toEqual([expect.stringContaining("guri is not connected to GitHub"), "(no output)"]);
+  expect((await goThrough(await connect("guri"))).status).toBe(302);
+});
+
 test("an agent that is not connected is as it was: what these tests look at does get touched", async () => {
   await uses([bash(`git ls-remote ${github.url}/emilia-gh/site.git; printf 'protocol=http\\nhost=x\\n\\n' | git credential fill`)], { bot: "other" });
   expect([...new Set(readFileSync(touched, "utf8").trim().split("\n"))]).toEqual(["ssh", "helper"]);

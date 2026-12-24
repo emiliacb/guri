@@ -102,6 +102,7 @@ const ROUTES = {
   "DELETE /google/account": [undefined, 401, 404, 404],
   "GET /github/apps/guri": [undefined, 401, 403, 200],
   "POST /github/apps/nobody": [undefined, 401, 403, 404],
+  "DELETE /github/apps/guri": [undefined, 401, 403, 404],
   "PUT /github/apps/guri/people/ana": [{ on: true }, 401, 403, 404],
   "GET /github/connect/x": [undefined, 410, 410, 410],
   "GET /github/callback": [undefined, 410, 410, 410],
