@@ -94,6 +94,9 @@ CREATE TABLE IF NOT EXISTS agents (
   -- Where it is in the sidebar on the right, with the same statuses as the channels. It is one for everybody: if emilia puts
   -- guri in doing, ana sees it there too.
   status INTEGER REFERENCES statuses(id) ON DELETE SET NULL,
+  -- What it had before each change, as in channels. Of the password it only says whether there was one, as "access", and nothing of the
+  -- accounts: the bots can read this.
+  log BLOB,
   -- The order in that sidebar. NULL until somebody moves one, and those go last, from the oldest to the newest.
   position INTEGER
 );

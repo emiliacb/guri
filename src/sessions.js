@@ -154,7 +154,7 @@ export class Sessions {
       await this.verify(name, old, who.address);
     }
     await this.alone(async () => {
-      guri.sql("UPDATE agents SET password = ? WHERE name = ?", await Bun.password.hash(String(password)), name);
+      guri.editPassword(name, await Bun.password.hash(String(password)), name);
       await guri.rekey(name, String(password));
     });
     const mine = who.person === name ? who.screen : undefined;
@@ -163,11 +163,11 @@ export class Sessions {
   }
 
   /** Takes away the access of a person. What they wrote and the channels they are in stay. */
-  remove(name) {
+  remove(name, by) {
     const { guri } = this;
     if (!guri.agent(name) || guri.agent(name).model) throw new Fatal(`there is no person called ${name}`, 404);
     if (name === guri.owner()) throw new Fatal("the owner cannot lose their access", 409);
-    guri.sql("UPDATE agents SET password = NULL WHERE name = ?", name);
+    guri.editPassword(name, null, by);
     guri.sql("DELETE FROM invites WHERE agent = (SELECT id FROM agents WHERE name = ?)", name);
     guri.bridges.forget(name);
     guri.unlocked.delete(name);
