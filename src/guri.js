@@ -155,7 +155,8 @@ const SETTINGS = {
 
 /**
  * Something that guri does. The function of a plugin also gets in `who` a `call(path, input)` that runs another path for the same one
- * who asks, and `before(input)`, the path that it replaced.
+ * who asks, `before(input)`, the path that it replaced, `dir`, the folder of the data, `key`, the API key that the path says it needs, and
+ * `settings`, what config.json says of the name in `when`.
  * @typedef {object} Path
  * @property {string} [by] who can reach it from outside, with spaces between: a "guest" is a screen that has not logged in, a "person" one that has, and a "bot" uses it as a tool, or with `call`. Without it, only the code of guri and of the plugins
  * @property {string} [as] its name as a /command of a person and as a tool of a bot
@@ -163,6 +164,8 @@ const SETTINGS = {
  * @property {string[]} [params] what it takes. For one with a name, what follows the command, in order. One ending in ? is optional
  * @property {{ help?: string, params?: string[] }} [tool] what is different for a bot
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
+ * @property {{ name: string, title: string, url: string }} [key] the API key that it needs
+ * @property {string} [when] for a plugin: the name in config.json that turns it on. Without a value there, it is as if the plugin did not say this path
  * @property {(input: Record<string, any>, who: Who) => any} run returns a text, or an object with a `text` and what an After has
  */
 
@@ -315,14 +318,16 @@ export class Guri extends Db {
     const rows = this.sql("SELECT ui || '/' || feature AS path, plugin, function, true AS replaces FROM ui").filter(({ plugin }) => this.plugins.has(plugin));
     const paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
 
-    for (const { path, plugin, function: name, replaces, ...facts } of [...this.plugins.paths(), ...rows]) {
+    for (const { path, plugin, function: name, replaces, when, ...facts } of [...this.plugins.paths(), ...rows]) {
+      if (when && !this.config[when]) continue;
       const before = paths.get(path);
       if (replaces && !before) continue;
       if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
+      const { key } = { ...before, ...facts };
       const run = async (input, who = {}) => {
         const { [name]: run } = await this.plugins.load(plugin);
         if (typeof run !== "function") throw new Fatal(`${path} needs ${name}, and the plugin ${plugin} does not export it`);
-        return run(input, { ...who, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
+        return run(input, { ...who, key: key && this.keys[key.name], settings: this.config[when], dir: this.dir, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
       };
       paths.set(path, { ...before, ...facts, path, plugin, function: name, run });
     }

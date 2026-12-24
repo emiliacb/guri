@@ -196,3 +196,19 @@ test("a plugin knows when a bot starts to work, and neither waits for it nor bre
   expect(globalThis.woken).toEqual(["guri emilia"]);
   await until(() => notices.includes("guri: NOT READY"));
 });
+
+test("a path with `when` is only there if config.json says so, and gets its settings and its key", async () => {
+  const dir = createData();
+  const key = { name: "far-key", title: "Far", url: "https://example.com" };
+  addPlugin(dir, "far", "export const show = (_, { settings, key, dir }) => JSON.stringify({ settings, key, dir });", { "far/show": { function: "show", help: "shows it", by: "person", as: "far", when: "far", key } });
+  const guri = createGuri(dir);
+  guri.keys["far-key"] = "KEY";
+  expect(guri.paths.has("far/show")).toBe(false);
+  guri.config.far = { size: "small" };
+  guri.saveConfig(guri.config);
+  guri.readPaths();
+  expect(JSON.parse(await say(guri, "/far"))).toEqual({ settings: { size: "small" }, key: "KEY", dir });
+  guri.config.far = false;
+  guri.readPaths();
+  expect(guri.paths.has("far/show")).toBe(false);
+});
