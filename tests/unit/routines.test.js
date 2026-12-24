@@ -100,6 +100,19 @@ test("what was missed is done once, and never twice, even with another name", as
   expect(provider.requests).toHaveLength(0);
 });
 
+test("one that the person takes back before the bot reads it is not written again", async () => {
+  const guri = createGuri();
+  await say(guri, "/routine 09:00 1d x");
+  provider.answers = [new Promise(() => {})];
+  guri.send("@guri think", { channel: "terminal", author: "emilia" });
+  await Bun.sleep(5);
+  at("2030-01-01T09:00");
+  guri.routines.attend();
+  guri.take(ofPath(guri, inside(guri)[0])[0].id, "emilia");
+  guri.routines.attend();
+  expect(inside(guri)).toHaveLength(1);
+});
+
 test("two routines with the same words and time are both done, and one that was stopped is not", async () => {
   const guri = createGuri();
   for (let i = 0; i < 3; i++) await say(guri, "/routine 09:00 1d x");
