@@ -4,12 +4,13 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "guri";
+import { isNear } from "./remote.js";
 
 const NAME = /^[a-z0-9_-]{1,40}$/;
 const MAX_SECONDS = 3_600;
 const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-/** @typedef {{ person: string, name: string, command: string[], env?: Record<string, string>, seconds?: number }} Server `seconds` is how long one of its tools can take */
+/** @typedef {{ person: string, name: string, url?: string, near?: boolean, command?: string[], env?: Record<string, string>, seconds?: number }} Server either with `url`, and `near` if it was added for this computer or its network, or with `command`. `seconds` is how long one of its tools can take */
 
 const fileOf = (dir) => join(dir, "mcp.json");
 /** @returns {Server[]} */
@@ -53,14 +54,28 @@ export async function needsThisComputer(who, what) {
   if (paths.some(({ plugin }) => plugin)) throw new Fatal(`${what} is on the computer of the gateway, and the bots work in another one, so no bot can add it. ${who.owner} can, from a script, with POST /mcp/servers`, 403);
 }
 
+/** The address of a server, which stays in the messages and in mcp.json: it cannot have a secret. */
+async function checkUrl(text, who) {
+  const url = URL.parse(text);
+  if (!url || !/^https?:$/.test(url.protocol)) throw new Fatal("url has to be an address like https://example.com/mcp", 400);
+  if (url.username || url.password || [...url.searchParams.keys()].some((name) => /key|token|secret|password/i.test(name))) throw new Fatal("that address has a secret in it, and it stays in the messages: its person should change that secret", 400);
+  const near = await isNear(url);
+  if (near) await needsThisComputer(who, url.host);
+  else if (url.protocol !== "https:") throw new Fatal("a server on the internet needs https", 400);
+  return { url: url.href, near };
+}
+
 /** @returns {Server} what was asked for, once it is sure that it can be one */
-export async function check({ name, command, env = {}, seconds }, who) {
+export async function check({ name, url, command, env = {}, seconds }, who) {
   const person = personOf(who, true);
   if (!NAME.test(name)) throw new Fatal("the name of a server can only have lowercase letters, numbers, - and _, and up to 40", 400);
   if (serversOf(who.dir, person).some((server) => server.name === name)) throw new Fatal(`${person} already has a server called ${name}. Remove it first to change it`, 409);
-  if (!Array.isArray(command) || !command.length || !command.every((word) => word && typeof word === "string")) throw new Fatal('command has to be a list with the program and each of its arguments, like ["npx", "-y", "a-package@1.2.3"]', 400);
+  if (Boolean(url) === Boolean(command)) throw new Fatal("a server has either a url or a command", 400);
+  if (command && (!Array.isArray(command) || !command.length || !command.every((word) => word && typeof word === "string"))) throw new Fatal('command has to be a list with the program and each of its arguments, like ["npx", "-y", "a-package@1.2.3"]', 400);
   if (typeof env !== "object" || !Object.entries(env).every(([variable, value]) => VARIABLE.test(variable) && typeof value === "string")) throw new Fatal('env has to be an object with texts, like {"REGION": "eu"}', 400);
   if (seconds !== undefined && !(seconds >= 1 && seconds <= MAX_SECONDS)) throw new Fatal(`seconds goes from 1 to ${MAX_SECONDS}`, 400);
+  const common = { person, name, seconds: seconds && Number(seconds) };
+  if (url) return { ...common, ...await checkUrl(url, who) };
   await needsThisComputer(who, "a program");
-  return { person, name, command, env, seconds: seconds && Number(seconds) };
+  return { ...common, command, env };
 }
