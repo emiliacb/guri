@@ -31,7 +31,10 @@ const [chat, page, door, field] = ["chat", "page", "door", "field"].map((id) => 
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
 
-const copy = (text) => navigator.clipboard.writeText(text);
+async function copy(text) {
+  if (!navigator.clipboard) throw new Error("the browser only does it on this computer or over HTTPS");
+  await navigator.clipboard.writeText(text);
+}
 let leaving = false;
 
 /** A page cannot close its tab, so it goes back to the door. */
@@ -156,10 +159,17 @@ function openChat(app) {
     if (taken && edits) editor.open([taken.text, field.value].filter(Boolean).join("\n"));
   }
 
+  /** Copies a text, or says why it could not. */
+  const copied = (text) => copy(text).then(() => true, ({ message }) => {
+    state.notice = `could not copy: ${message}`;
+    redraw();
+    return false;
+  });
+
   const address = createAddress(redraw);
   const routine = createRoutinePage(document.getElementById("routine"), app, navigation, { leave: address.leave, close: focusField });
   /** The pages that take all the place of the chat, by the name in their address. */
-  const pages = { settings: createSettings({ node: page, app, redraw, on: { go: (section) => address.go("settings", section), leave: address.leave } }) };
+  const pages = { settings: createSettings({ node: page, app, redraw, on: { go: (section) => address.go("settings", section), leave: address.leave, copy: copied } }) };
   const work = createWork(app, redraw);
   const waiting = createWaiting(document.getElementById("waiting"), app, work, takeBack);
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });

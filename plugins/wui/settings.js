@@ -37,7 +37,7 @@ const boxesOf = ({ title: section, groups }) => groups.flatMap(({ title, options
  * @param {HTMLElement} options.node
  * @param {any} options.app
  * @param {() => void} options.redraw
- * @param {{ go: (section?: string) => void, leave: () => void }} options.on
+ * @param {{ go: (section?: string) => void, leave: () => void, copy: (text: string) => Promise<boolean> }} options.on `copy` says whether it could
  */
 export function createSettings({ node, app, redraw, on }) {
   const panel = createPanel({ app, redraw });
@@ -50,7 +50,7 @@ export function createSettings({ node, app, redraw, on }) {
   const body = element("section", "page", element("div", "top", withHint(up, "All the settings", "Esc"), element("b", "", "Settings")), problem, pages);
 
   const opened = new Set(); // the ones of a list, by name
-  const changes = createChanges({ panel, say(text) {
+  const changes = createChanges({ panel, copy: on.copy, say(text) {
     app.state.notice = text;
     redraw();
   } });
@@ -116,6 +116,7 @@ export function createSettings({ node, app, redraw, on }) {
     if (row.busy) return;
     row.busy = true;
     await changes[act](row.option, act === "pick" ? pressed.choice : pressed, row);
+    await changes.show();
     row.busy = false;
     if (!node.hidden && !node.contains(document.activeElement)) (pressed.isConnected ? pressed : row.querySelector(".control button"))?.focus();
   }
