@@ -67,6 +67,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   white-space: nowrap;
 }
 .button.primary { border-color: transparent; background: var(--accent); color: var(--on); }
+.button.danger { border-color: transparent; background: var(--bad); color: var(--on); }
 .small-button { height: 26px; gap: 5px; padding: 0 9px; border-radius: 7px; font-size: 13px; }
 .button[aria-disabled="true"] { opacity: 0.55; }
 
@@ -75,8 +76,9 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 
 @media (hover: hover) and (pointer: fine) {
   .icon-button:hover { background: var(--hover); color: var(--text); }
-  .button:hover:not(.primary) { background: linear-gradient(var(--hover), var(--hover)) var(--raised); }
+  .button:hover:not(.primary, .danger) { background: linear-gradient(var(--hover), var(--hover)) var(--raised); }
   .button.primary:hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); }
+  .button.danger:hover { background: color-mix(in srgb, var(--bad) 90%, var(--text)); }
 }
 
 .link { flex: none; min-height: 26px; padding: 0 8px; border-radius: 6px; color: var(--quiet); }

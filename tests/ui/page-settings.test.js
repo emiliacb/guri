@@ -1,5 +1,7 @@
 /** The settings in the browser, with the mouse, with the keys and in a narrow window. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createBrowser } from "../browser.js";
 import { addPlugin, createData, createGateway, until } from "../setup.js";
 
@@ -10,6 +12,7 @@ addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((do
 });
 const guri = createGateway(dir);
 const { cdp, close, login, mouse, open, still, value } = createBrowser(guri);
+const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
 const size = (width) => cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
 const find = (selector, text) => `[...document.querySelectorAll('${selector}')].find((one) => one.checkVisibility() && one.textContent.includes('${text}'))`;
 const has = (selector, text = "") => until(() => value(`Boolean(${find(selector, text)})`), `${selector} with ${text}`);
@@ -69,11 +72,22 @@ test("a narrow window shows the list of the sections, and then one", async () =>
     await go(name);
     await gone(".sections");
     expect(await value("document.documentElement.scrollWidth <= innerWidth"), name).toBe(true);
-    expect(await value('[...document.querySelectorAll("#page button")].filter((one) => one.checkVisibility()).every((one) => one.getBoundingClientRect().height >= 40)'), name).toBe(true);
+    expect(await value('[...document.querySelectorAll("#page button:not(.switch)")].filter((one) => one.checkVisibility()).every((one) => one.getBoundingClientRect().height >= 40)'), name).toBe(true);
     await click('#page [aria-label^="All the settings"]');
     await has(".sections");
   }
   await click('#page [aria-label^="Back"]');
   await gone("#page");
   await size(1300);
+});
+
+test("what is turned on or off says when it changes", async () => {
+  await value('location.hash = "#/settings/plugins"');
+  await click('#page [aria-label="Pigeon"]');
+  await click(".dialog button", "Turn it off");
+  await has("#page .setting", "not off yet");
+  expect(config().off).toEqual(["pigeon"]);
+  await click('#page [aria-label="Pigeon"]');
+  await gone("#page .setting", "not off yet");
+  expect(config().off).toBeUndefined();
 });

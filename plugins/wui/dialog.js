@@ -5,7 +5,7 @@ import { icon } from "./icon.js";
 import "./sdk.js";
 
 /** A dialog of UI SDK that is on the page only while it is open. `leave` attends Escape. */
-function openDialog(className, title, leave, ...children) {
+export function openDialog(className, title, leave, ...children) {
   const content = element("ui-dialog-content", `dialog ${className}`, element("ui-dialog-title", "", title), ...children);
   const dialog = element("ui-dialog", "", element("ui-dialog-backdrop", "backdrop"), content);
 
@@ -14,20 +14,20 @@ function openDialog(className, title, leave, ...children) {
   dialog.addEventListener("openchange", (event) => {
     if (event.detail.value || event.detail.reason === "imperative") return;
     event.preventDefault(); // it closes when createNavigation() says that nothing is asked for
-    leave();
+    queueMicrotask(leave); // it cannot be closed while it says this
   });
   dialog.addEventListener("openchangecomplete", ({ detail }) => { if (!detail.value) dialog.remove(); });
   document.body.append(dialog);
   return { dialog, content };
 }
 
-const plain = (className, ...children) => Object.assign(element("button", className, ...children), { type: "button" });
-const wrapped = (tag, ...children) => element(tag, "", ...children);
+export const plain = (className, ...children) => Object.assign(element("button", className, ...children), { type: "button" });
+export const wrapped = (tag, ...children) => element(tag, "", ...children);
 
-/** @param {{ help: string, title: string }[]} items the action, with what it asks, and the way out */
+/** @param {{ help?: string, title: string, about?: string, danger?: boolean }[]} items the action, with what it asks, and the way out. The keys start in what takes nothing away */
 export function questionDialog([action, cancel], answer) {
-  const buttons = [plain("button", cancel.title), plain("button primary", action.title)];
-  const { dialog, content } = openDialog("question", action.help, () => answer(1), element("div", "buttons", ...buttons));
+  const buttons = [plain("button", cancel.title), plain(`button ${action.danger ? "danger" : "primary"}`, action.title)];
+  const { dialog, content } = openDialog("question", action.help, () => answer(1), ...(action.about ? [element("p", "", action.about)] : []), element("div", "buttons", ...buttons));
 
   content.setAttribute("role", "alertdialog");
   buttons.forEach((button, i) => { button.onclick = () => answer(1 - i); });
@@ -37,7 +37,7 @@ export function questionDialog([action, cancel], answer) {
     buttons[document.activeElement === buttons[0] ? 1 : 0].focus();
   });
   dialog.api.open();
-  buttons[1].focus();
+  buttons[action.danger ? 0 : 1].focus();
   return dialog;
 }
 

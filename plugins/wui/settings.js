@@ -1,6 +1,7 @@
 /** The settings, in the place of the chat: the sections at the left, and the options of the one that is open. */
 import { createPanel, when } from "/ui.js";
 import { avatar } from "./avatar.js";
+import { createChanges } from "./change.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { keep } from "./keep.js";
@@ -49,6 +50,10 @@ export function createSettings({ node, app, redraw, on }) {
   const body = element("section", "page", element("div", "top", withHint(up, "All the settings", "Esc"), element("b", "", "Settings")), problem, pages);
 
   const opened = new Set(); // the ones of a list, by name
+  const changes = createChanges({ panel, say(text) {
+    app.state.notice = text;
+    redraw();
+  } });
   let attends = false; // it takes the keys once there is something to give them to
   let inside = false; // the address has a section. A narrow window shows only it, or only the list of them
 
@@ -105,6 +110,16 @@ export function createSettings({ node, app, redraw, on }) {
     });
   }
 
+  /** One change of an option at a time. Then the keys go back to where they were. */
+  async function change(act, pressed) {
+    const row = pressed.closest(".setting");
+    if (row.busy) return;
+    row.busy = true;
+    await changes[act](row.option);
+    row.busy = false;
+    if (!node.hidden && !node.contains(document.activeElement)) (pressed.isConnected ? pressed : row.querySelector(".control button"))?.focus();
+  }
+
   node.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     const { act } = pressed ?? {};
@@ -116,7 +131,7 @@ export function createSettings({ node, app, redraw, on }) {
       const { name } = pressed.parentNode.item;
       if (!opened.delete(name)) opened.add(name);
       redraw();
-    }
+    } else if (changes[act]) change(act, pressed);
   });
 
   const api = {
