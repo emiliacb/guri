@@ -213,6 +213,20 @@ test("a person is invited and removed", async () => {
   await gone("[Remove]");
 });
 
+test("with the mouse: a section, an option, one of its choices and the way back", async () => {
+  await go("profile");
+  await title("Settings › Profile");
+  await terminal.click("Advanced");
+  await title("Settings › Advanced");
+  await terminal.click("Effort");
+  await sees("✓ ");
+  await terminal.click("Escape goes back");
+  await gone("✓ ");
+  await terminal.click("Escape goes back");
+  await terminal.click("Escape goes to the conversation");
+  await until(() => !shown().startsWith(" Settings"));
+});
+
 test("a plugin says what happens and what it waits for, and a number is checked", async () => {
   await go("plugins");
   await chooses("Board");
