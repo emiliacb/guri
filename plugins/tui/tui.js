@@ -6,6 +6,7 @@ import { StringDecoder } from "node:string_decoder";
 import { EMPTY, createApp, createNavigation, machineLines, threadOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { accountRows, drawerRows, inputRows } from "./drawer.js";
+import { hitAt, hitsOf, textOf } from "./hits.js";
 import { attachImages } from "./images.js";
 import { NEWLINE, lineOf, lineRow, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
@@ -70,8 +71,9 @@ function openScreen(app, attach) {
   let pasting = false;
   let pasted; // the text of the paste that is arriving
   let drawn = [];
-  let shown = { rows: [], messages: [], sides: [], left: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, and the sidebars go over them
+  let shown = { rows: [], hits: [], messages: [], sides: [], left: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, and the sidebars go over them
   let selection; // while the mouse drags, and then the screen stays still
+  let pressed; // what the mouse is on, until it lets it go
   let cards = []; // the subchannels on the screen, as messages
   let thread;
   let stale = true;
@@ -117,18 +119,35 @@ function openScreen(app, attach) {
     stdout.write(`\x1b[?2026h\x1b[?25l${changes}${shown.cursor}\x1b[?2026l`);
   }
 
-  /** The left button selects, and letting it go copies. */
+  /** The left button does what is under it, or leaves the keys for the text. A drag selects, and letting it go copies. */
   function mouse(button, column, row, released) {
-    const at = { row: Math.max(0, Math.min(row - 1, shown.rows.length - 1)), column: Math.max(0, column - 1 - shown.left) };
-    if (button === 0 && !released && small) navigation.leave();
-    if (button === 0 && !released) selection = { from: at, to: at, moved: false };
-    else if (selection && (button === 32 || released)) {
-      if (at.row !== selection.to.row || at.column !== selection.to.column) Object.assign(selection, { to: at, moved: true });
-      if (released) {
-        if (selection.moved) navigation.copy(selectedText(shown.rows, selection, shown.messages), copy);
-        selection = undefined;
-      }
+    const at = { row: Math.max(0, Math.min(row - 1, shown.rows.length - 1)), column: column - 1 };
+    const point = { row: at.row, column: Math.max(0, at.column - shown.left) };
+    if (button === 0 && !released) {
+      pressed = hitAt(shown.hits, at, "run");
+      if (small && !pressed?.keeps) navigation.leave();
+      if (!isOnSide(at)) selection = { from: point, to: point, moved: false };
+    } else if (selection && (button === 32 || released)) {
+      if (point.row !== selection.to.row || point.column !== selection.to.column) Object.assign(selection, { to: point, moved: true });
     }
+    if (button === 0 && released) {
+      const { moved } = selection ?? {};
+      if (moved) navigation.copy(selectedText(shown.rows, selection, shown.messages), copy);
+      selection = undefined;
+      if (!moved && pressed) pressed.run();
+      else if (!moved && !isOnSide(at)) navigation.close();
+      pressed = undefined;
+    }
+    redraw();
+  }
+
+  const isOnSide = ({ column }) => shown.sides.some(({ column: from, width }) => column >= from - 1 && column < from - 1 + width);
+
+  /** The wheel is for what is under it. */
+  function wheel(step, column, row) {
+    const hit = settings.isOpen() ? undefined : hitAt(shown.hits, { row: row - 1, column: column - 1 }, "wheel");
+    if (!hit) return scroll(-step * WHEEL_ROWS);
+    hit.wheel(step);
     redraw();
   }
 
@@ -151,13 +170,19 @@ function openScreen(app, attach) {
     redraw();
   }
 
+  /** The wheel on what there is to choose. Without anything chosen, an arrow would be for the text. */
+  function moveChosen(chosen, step) {
+    if (small) navigation.type(line.text, step);
+    else if (chosen >= 0) navigation.press(step < 0 ? "up" : "down");
+  }
+
   function draw() {
     app.look(isFocused());
     if (selection) return show();
     followSmall();
     const columns = stdout.columns || 80;
     if (settings.isOpen()) {
-      shown = { rows: settings.rows(columns, stdout.rows || 24, navigation.done()), messages: [], sides: [], left: 0, cursor: "" };
+      shown = { rows: settings.rows(columns, stdout.rows || 24, navigation.done()), hits: [], messages: [], sides: [], left: 0, cursor: "" };
       return show();
     }
     const left = columns < WIDE.left ? 0 : SIDEBAR;
@@ -173,7 +198,7 @@ function openScreen(app, attach) {
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
-    const options = asking ? accountRows(asking, width).slice(0, Math.max(0, height - size - 2)) : items.length ? drawerRows(items, chosen, height - size - 2, width) : [];
+    const options = asking ? accountRows(asking, width, navigation.press).slice(0, Math.max(0, height - size - 2)) : items.length ? drawerRows(items, chosen, height - size - 2, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : [];
     const room = Math.max(0, height - size - 1 - options.length);
 
     if (stale || thread.width !== width || thread.busy !== Boolean(work)) {
@@ -187,10 +212,10 @@ function openScreen(app, attach) {
         else if (type === "cleared") rows.push("", paint(90, "~".repeat(width)));
         else {
           const { id, person, content: { child } } = message;
-          if (child) opened.push({ id, channel: child.id, start: rows.length + 1 });
-          else if (person) asked.push({ start: rows.length + 1, rows: messageRows(message, width).slice(1) }); // always with the name
+          if (person && !child) asked.push({ start: rows.length + 1, rows: messageRows(message, width).slice(1) }); // always with the name
           const start = rows.length + 1;
           rows.push(...messageRows(message, width, again, id === navigation.picked()));
+          if (child) opened.push({ id, channel: child.id, start, end: rows.length });
           if (message.content.text && !child) written.push({ start, end: rows.length, text: safe(message.content.text) });
         }
       }
@@ -209,10 +234,11 @@ function openScreen(app, attach) {
     const end = all.length - state.scroll;
     const top = Math.max(0, end - room);
     const pinned = pinnedRows(asked, top, room, width);
-    cards = thread.opened.filter(({ start }) => {
-      const row = start > thread.split ? start + extra.length : start;
-      return row >= top + pinned.length && row < end;
+    const onScreen = thread.opened.map((one) => {
+      const by = (one.start > thread.split ? extra.length : 0) - top;
+      return { ...one, start: one.start + by, end: one.end + by };
     });
+    cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const centered = EMPTY.map((text, i) => paint(i ? 90 : 1, " ".repeat(Math.max(0, Math.floor((width - text.length) / 2))) + fit(text, Math.min(width, text.length))));
     const visible = state.channel === null ? [...centered, ...Array(Math.floor(room / 2)).fill("")].slice(0, room) : [...pinned, ...all.slice(top + pinned.length, end)];
     const news = Object.fromEntries(Object.entries(navigation.news()).map(([where, is]) => [where, is && columns < WIDE[where]])); // the sidebars that are hidden
@@ -227,15 +253,19 @@ function openScreen(app, attach) {
       const by = room - visible.length - top + (start > thread.split ? extra.length : 0);
       return { start: start + by, end: last + by, text };
     }).filter((one) => one.start >= room - visible.length + pinned.length && one.end <= room);
-    const rows = [...Array(room - visible.length).fill(""), ...visible, status, ...options, ...box.rows.slice(first, first + size)];
+    const body = [...Array(room - visible.length).fill(""), ...visible, status, ...options, ...box.rows.slice(first, first + size)];
+    const rows = body.map(textOf);
+    const above = room - visible.length;
+    const opens = onScreen.map(({ channel, start, end: last }) => ({ top: above + Math.max(start, pinned.length), bottom: above + Math.min(last, visible.length), from: left, to: left + width, run: () => navigation.open(channel) }));
+    const hits = [...opens, ...hitsOf(body, 0, left)];
 
     const breadth = Math.min(SIDEBAR, columns);
     const lists = ["left", "right"].map((where) => ({ where, list: navigation.sidebar(where, columns >= WIDE[where]) }));
     const focused = lists.some(({ list }) => list.focused);
     const sides = lists.filter(({ where, list }) => columns >= WIDE[where] || list.focused)
-      .map(({ where, list }) => ({ column: where === "left" ? 1 : columns - breadth + 1, rows: sidebarRows(list, where, rows.length, breadth, line) }));
+      .map(({ where, list }) => ({ column: where === "left" ? 1 : columns - breadth + 1, width: breadth, rows: sidebarRows(list, where, rows.length, breadth, line) }));
     const cursor = focused || small ? "" : `\x1b[${room + options.length + 2 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
-    shown = { rows, messages, sides, left, cursor };
+    shown = { rows, hits, messages, sides, left, cursor };
     show();
   }
 
@@ -297,7 +327,7 @@ function openScreen(app, attach) {
       else if (all === "\r") return pasting ? NEWLINE : all;
       else if (!button && !page) return NEWLINE; // Shift+Enter, Alt+Enter or Ctrl+J
       if (page) scroll((page === "5" ? 1 : -1) * Math.floor((stdout.rows || 24) / 2));
-      else if (button === "64" || button === "65") scroll(button === "64" ? WHEEL_ROWS : -WHEEL_ROWS);
+      else if (button === "64" || button === "65") wheel(button === "64" ? -1 : 1, Number(x), Number(y));
       else if (button) mouse(Number(button), Number(x), Number(y), kind === "m");
       return "";
     });

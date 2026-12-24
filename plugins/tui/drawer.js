@@ -1,25 +1,45 @@
 /** How the terminal draws what is written, and what there is to choose over it. */
+import { rowOf } from "./hits.js";
 import { paint, wrap } from "./markdown.js";
 import { clean, fit } from "./text.js";
 
 const DRAWER_ROWS = 10; // commands or channels that it shows at once
 
-/** What asks for the account that a bot needs. The person writes it where the messages go. */
-export function accountRows({ heading, about, label, bot, title, command, connected, problem }, width) {
+/**
+ * What asks for the account that a bot needs. The person writes it where the messages go.
+ * @param {any} asked what navigation.asking() says
+ * @param {number} width
+ * @param {(key: string) => void} press what a click on the name of a key does
+ */
+export function accountRows({ heading, about, label, bot, title, command, connected, problem }, width, press) {
   const line = "─".repeat(width - 2);
-  const texts = heading ? [paint(1, heading), "", about, "", problem ? paint(31, clean(problem)) : paint(90, `Write ${label} and press Enter · Escape cancels`)] : [
+  const room = width - 4;
+  const texts = heading ? [paint(1, heading), "", about, ""] : [
     paint(1, `${connected ? "Change" : "Connect"} your ${title} account to talk to @${bot}`),
     "",
     `1. Run this in a terminal of yours:  ${paint(36, command)}`,
     "2. Paste the token here and press Enter. guri saves it encrypted and only uses it for you",
     "",
-    problem ? paint(31, clean(problem)) : paint(90, "Tab copies the command · Escape cancels"),
   ];
-  return [paint(90, `╭${line}╮`), ...texts.flatMap((text) => wrap(text, width - 4)).map((text) => `${paint(90, "│")} ${fit(text, width - 4)} ${paint(90, "│")}`), paint(90, `╰${line}╯`)];
+  const keys = [heading ? [undefined, `Write ${label} and press Enter`] : ["tab", "Tab copies the command"], ["escape", "Escape cancels"]].map(([key, text]) => ({ text: paint(90, fit(text, Math.min(room, text.length))), run: key && (() => press(key)) }));
+  const isWide = keys.map(({ text }) => Bun.stringWidth(text) + 3).reduce((a, b) => a + b) <= room;
+  const last = isWide ? [keys.flatMap((key, i) => [...(i ? [paint(90, " · ")] : []), key])] : keys.map((key) => [key]);
+  const boxed = (...parts) => {
+    const row = rowOf(...parts);
+    return rowOf(`${paint(90, "│")} `, row, `${" ".repeat(Math.max(0, room - Bun.stringWidth(row.text)))} ${paint(90, "│")}`);
+  };
+  return [paint(90, `╭${line}╮`), ...[...texts, ...(problem ? [paint(31, clean(problem))] : [])].flatMap((text) => wrap(text, room)).map((text) => boxed(text)), ...last.map((parts) => boxed(...parts)), paint(90, `╰${line}╯`)];
 }
 
-/** The items in a box, around the chosen one if there is one. */
-export function drawerRows(items, chosen, room, width) {
+/**
+ * The items in a box, around the chosen one if there is one.
+ * @param {{ title: string, help: string }[]} items
+ * @param {number} chosen
+ * @param {number} room rows
+ * @param {number} width
+ * @param {{ pick: (index: number) => void, move: (step: number) => void }} on
+ */
+export function drawerRows(items, chosen, room, width, on) {
   const size = Math.min(items.length, DRAWER_ROWS, room - 2); // without the borders
   const inner = width - 4;
   if (size < 1 || inner < 10) return [];
@@ -30,7 +50,7 @@ export function drawerRows(items, chosen, room, width) {
   const rows = items.slice(first, first + size).map(({ title, help }, i) => {
     const text = fit(clean(title).padEnd(column) + clean(help), inner);
     const inside = first + i === chosen ? paint(7, ` ${text} `) : ` ${text.slice(0, column)}${paint(90, text.slice(column))} `;
-    return paint(90, "│") + inside + paint(90, "│");
+    return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(first + i), wheel: on.move, keeps: true });
   });
   return [paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
 }
