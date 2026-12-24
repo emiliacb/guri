@@ -5,3 +5,6 @@ export function element(tag, className = "", ...children) {
   node.append(...children);
   return node;
 }
+
+/** Something to click. `act` says what it does to who attends the clicks of its region. */
+export const button = (act, className, ...children) => Object.assign(element("button", className, ...children), { type: "button", act });

@@ -7,24 +7,45 @@
   <!-- Empty on purpose: with it UI SDK adds its styles from the script. Without it, it writes <style>, which the policy of this page stops. -->
   <meta property="csp-nonce">
   <link rel="stylesheet" href="/plugins/wui/page.css">
+  <link rel="stylesheet" href="/plugins/wui/sidebar.css">
+  <link rel="stylesheet" href="/plugins/wui/thread.css">
   <link rel="stylesheet" href="/plugins/wui/markdown.css">
+  <link rel="stylesheet" href="/plugins/wui/composer.css">
+  <link rel="stylesheet" href="/plugins/wui/popups.css">
   <script type="module" src="/plugins/wui/page.js"></script>
 </head>
 <body>
   <main id="chat" hidden>
-    <nav id="left" aria-label="Channels"></nav>
-    <nav id="right" aria-label="Private conversations"></nav>
-    <div id="scroll"><div id="thread"></div></div>
-    <div id="pinned" hidden></div>
-    <footer>
-      <div id="drawer" hidden></div>
-      <div id="status" role="status"></div>
-      <div id="prompt"></div>
-      <div id="writing">
-        <textarea id="field" rows="1" aria-label="Message" autocomplete="off" spellcheck="false"></textarea>
+    <nav id="left" aria-label="Channels">
+      <div class="top"><b>guri</b></div>
+      <div class="tabs"></div>
+      <div class="list"></div>
+    </nav>
+    <section id="conversation">
+      <header id="header"></header>
+      <div id="goal" hidden></div>
+      <div id="routine" class="page" hidden></div>
+      <div id="view">
+        <div id="scroll" tabindex="-1"><div id="thread"></div></div>
+        <button id="pinned" type="button" hidden></button>
+        <button id="latest" type="button" class="button" hidden>Latest messages</button>
       </div>
-    </footer>
+      <footer>
+        <div id="where"></div>
+        <div id="waiting" hidden></div>
+        <div id="box">
+          <textarea id="field" rows="1" aria-label="Message" autocomplete="off" spellcheck="false" enterkeyhint="send"></textarea>
+          <div id="tools"></div>
+        </div>
+      </footer>
+    </section>
+    <nav id="right" aria-label="Direct messages">
+      <div class="top"><b>Direct messages</b></div>
+      <div class="tabs"></div>
+      <div class="list"></div>
+    </nav>
   </main>
+  <main id="page" hidden></main>
   <div id="door"></div>
 </body>
 </html>
