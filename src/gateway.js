@@ -273,20 +273,28 @@ async function signUp(guri, ask) {
 }
 
 /**
- * The API key that a path says it needs, saved in the keychain. If there is none, asks for it and saves it.
- * @param {{ name: string, title: string, url: string }} wanted
+ * The API key that a path says it needs: the one saved in the keychain, the one that the person writes, which is saved, or the one in
+ * the environment. A server can have no keychain, and then only the environment keeps it.
+ * @param {{ name: string, title: string, url: string, env?: string }} wanted
  * @param {Ask} ask
  * @param {boolean} change ask even if there is one saved
  * @returns {Promise<string>} empty if there is none; the commands still work without it
  */
-async function findKey({ name, title, url }, ask, change) {
+export async function findKey({ name, title, url, env = "" }, ask, change) {
   const place = { service: "guri", name };
-  let key = change ? "" : await Bun.secrets.get(place) ?? "";
+  const given = process.env[env] ?? "";
+  let keychain = true;
+  let saved;
+  try { saved = await Bun.secrets.get(place); } catch { keychain = false; }
 
-  if (key || !process.stdin.isTTY) return key;
+  if (saved && !change) return saved;
+  if (!process.stdin.isTTY || (given && !keychain)) return given;
   console.log(`Paste your ${title}. Create one at ${url}`);
-  key = (await ask("Key (Enter to leave it for later): ", true)).trim();
-  if (key) await Bun.secrets.set({ ...place, value: key });
+  const key = (await ask(`Key (Enter to ${given ? `use the one in ${env}` : "leave it for later"}): `, true)).trim();
+  if (!key) return given;
+  try {
+    await Bun.secrets.set({ ...place, value: key });
+  } catch { console.log(`There is no keychain here, so guri forgets it when the gateway closes.${env && ` To keep it, open the gateway with it in ${env}`}`); }
   return key;
 }
 

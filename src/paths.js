@@ -284,7 +284,7 @@ export function createPaths(guri) {
       /** `Program` in gateway.js says what it takes. */
       run: (program) => runProgram(program, {
         folder: workspace,
-        secrets: [...guri.paths.values()].flatMap(({ secrets = [] }) => secrets),
+        secrets: [...guri.paths.values()].flatMap(({ secrets = [], key }) => [...secrets, key?.env ?? ""]),
       }),
     },
     /** Nothing waits for it. */

@@ -164,7 +164,7 @@ const SETTINGS = {
  * @property {string[]} [params] what it takes. For one with a name, what follows the command, in order. One ending in ? is optional
  * @property {{ help?: string, params?: string[] }} [tool] what is different for a bot
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
- * @property {{ name: string, title: string, url: string }} [key] the API key that it needs
+ * @property {{ name: string, title: string, url: string, env?: string }} [key] the API key that it needs, and the environment variable that can have it
  * @property {string} [when] for a plugin: the name in config.json that turns it on. Without a value there, it is as if the plugin did not say this path
  * @property {(input: Record<string, any>, who: Who) => any} run returns a text, or an object with a `text` and what an After has
  */
