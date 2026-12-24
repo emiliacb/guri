@@ -56,7 +56,7 @@ export async function open({ url, unix, openTerminal }) {
 }
 ```
 
-A function gets the input of the path and who asks: `person`, `bot`, `channel`, `call(path, input)` to run any other path for them, and `before(input)`, the path that it replaced. It returns a text, or an object with a `text`.
+A function gets the input of the path and who asks: `person`, `bot`, `channel`, `owner`, the name of the first person, `url`, the address of the gateway for a browser if it has one, `call(path, input)` to run any other path for them, and `before(input)`, the path that it replaced. It returns a text, or an object with a `text`.
 
 - **A provider** is `provider/<name>/ask`. It offers its `models`: a bot creates another one with any of them when a person asks for it, and guri calls the function for each of its steps. To use a tool, return a `tool_use` block with `stop: "tool_use"`: guri runs it and asks again. With `"key": { "name", "title", "url" }` guri asks for that API key when the gateway opens, keeps it in the keychain and passes it in `key`. `"secrets": ["NAME"]` keeps an environment variable away from the commands of the bots.
 - **An agent** is `agent/<name>/ask`: @parrot is there the first time that the gateway opens with the plugin, and the function answers for it. Its model has its name, or the first of its `models`.
