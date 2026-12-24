@@ -5,16 +5,17 @@ import { homedir } from "node:os";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { EMPTY, activityOf, createApp, createNavigation, loadingText, machineLines, threadOf, withoutSpaces } from "guri/ui";
+import { EMPTY, createApp, createNavigation, machineLines, threadOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { NEWLINE, lineOf, lineRow, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
-import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
+import { paint, wrap } from "./markdown.js";
+import { labelOf, loading, messageRows, pinnedRows } from "./message.js";
 import { goOut } from "./out.js";
 import { selectedParts, selectedText } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { NEWS, sidebarRows } from "./sidebar.js";
-import { clean, fit, safe, tint } from "./text.js";
+import { clean, fit, safe } from "./text.js";
 
 const WHEEL_ROWS = 3;
 const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x1b[2J"; // own screen, no automatic wrap, mouse wheel and drags, marked pastes, and when it gets or loses the focus
@@ -24,66 +25,9 @@ const PASTED = "\uE002";
 const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x13": "ctrl+s", "\x14": "ctrl+t" };
 const IDLE_MS = 60_000; // without a key
 const DRAWER_ROWS = 10; // commands or channels that the drawer shows at once
-const PINNED_ROWS = 3; // of the message that stays at the top
 const SIDEBAR = 24; // columns
 const PLACE_FIELD = 36; // columns
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
-
-// ─── Text ───────────────────────────────────────────────────────────────────────────────────────────
-
-const PLACE = "TEXT"; // where the text goes in a prompt
-
-const fill = (style, text, plain) => style.includes(PLACE) ? style.replace(PLACE, () => text) : plain;
-
-/** Draws a prompt with the functions in ~/.zshrc. Detached, so zsh cannot take over the terminal. */
-const zsh = (segments) => new Promise((done) => {
-  const script = `print -rn -- @@; print -rnP -- "$(${segments} && prompt_end)"`;
-  const child = execFile("zsh", ["-ic", script], { detached: true, timeout: 3_000 }, (_error, out) => done(out?.split("@@").pop() ?? ""));
-  child.stdin?.end();
-});
-
-// ─── The conversation ───────────────────────────────────────────────────────────────────────────────
-
-const [name, idle, nowhere] = await Promise.all(["prompt_segment black default TEXT", "prompt_segment black default @%n && prompt_segment blue black TEXT", "prompt_segment black default @%n && prompt_segment black 244 TEXT"].map(zsh));
-const margin = " ".repeat(Math.max(0, Bun.stripANSI(name).indexOf("TEXT"))); // what the prompt leaves before a name, so bots start there too
-
-const loading = (work, ms) => paint(33, loadingText(work, ms));
-
-/** The message that a new subchannel leaves in the one above. Up selects it and Enter goes in. */
-function cardText({ name, ...child }, picked) {
-  const title = picked ? `${paint(7, ` ${name} `)} ${paint(90, "Enter to go in")}` : paint(1, name);
-  return `opened a subchannel\n${paint(90, "╭")} ${title}\n${paint(90, `╰ ${activityOf(child)}`)}`;
-}
-
-/** The rows of a message. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
-function messageRows({ person, author, content, waiting, color }, width, again = false, picked = false) {
-  const called = color ? tint(color, `@${author}`) : `@${author}`;
-  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
-  const text = clean(content.text ?? "");
-  const drawn = content.loading || (content.child && cardText(content.child, picked));
-  const indent = Bun.stringWidth(who);
-  const above = indent > width / 2; // too narrow to indent
-  const room = above ? width : width - indent;
-  const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting);
-
-  if (above) return ["", ...(again ? [] : [who]), ...rows];
-  return ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
-}
-
-/**
- * What covers the top of the conversation: the last message of a person that starts above `first`, cut if it is long.
- * The next one pushes it out.
- */
-function pinnedRows(asked, first, room, width) {
-  const last = asked.findLast(({ start }) => start < first);
-  if (!last || room < 4 * PINNED_ROWS) return [];
-
-  const next = asked.find(({ start }) => start >= first);
-  const more = last.rows.length - PINNED_ROWS;
-  const label = more > 0 ? `… +${more} ` : "";
-  const rows = [...last.rows.slice(0, PINNED_ROWS), paint(90, label + "─".repeat(Math.max(0, width - label.length)))];
-  return rows.slice(0, next ? next.start - first : rows.length);
-}
 
 const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
 
@@ -143,9 +87,6 @@ function drawerRows(items, chosen, room, width) {
   });
   return [paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
 }
-
-/** What goes before the input: the name of the channel, or in gray that there is none. */
-const labelOf = (channel) => channel ? fill(idle, channel, paint(36, `${channel}> `)) : fill(nowhere, "no channel", paint(90, "no channel> "));
 
 /**
  * The rows of the input, and where the cursor goes.
