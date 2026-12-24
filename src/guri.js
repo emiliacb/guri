@@ -35,6 +35,7 @@ import { Db, FIELDS, Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
 import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
+import { Sessions } from "./sessions.js";
 import { EMPTY, askedIn, callsOf, decide, isCommand, reduce } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 
@@ -225,6 +226,7 @@ export class Guri extends Db {
     this.dir = dir;
     this.images = join(dir, "images");
     this.core = createPaths(this);
+    this.sessions = new Sessions(this);
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ channels: { "/": SETTINGS } });
     this.readConfig();
     this.readPaths();
@@ -314,14 +316,27 @@ export class Guri extends Db {
   /** Opens the accounts of a person, who has just logged in. */
   async unlock(person, password) {
     if (this.unlocked.has(person)) return;
-    const { salt = newSalt(), subscriptions } = Object.fromEntries(Object.entries(this.agent(person)).filter(([, value]) => value !== null));
-    const key = await keyOf(password, salt);
-    const accounts = {};
-
+    const salt = this.agent(person).salt ?? newSalt();
     this.sql("UPDATE agents SET salt = ? WHERE name = ?", salt, person);
-    for (const [model, sealed] of Object.entries(subscriptions)) {
+    this.open(person, await keyOf(password, salt));
+  }
+
+  /** Opens the accounts of a person with their key, which comes from their password or from a session of theirs. */
+  open(person, key) {
+    const accounts = {};
+    for (const [model, sealed] of Object.entries(this.agent(person).subscriptions)) {
       try { accounts[model] = unseal(key, `${person}/${model}`, sealed); } catch {} // of another password: it has to be connected again
     }
+    this.unlocked.set(person, { key, accounts });
+  }
+
+  /** A new password is a new key. The accounts that are open are sealed again with it, and the ones that are not are lost. */
+  async rekey(person, password) {
+    const { accounts = {} } = this.unlocked.get(person) ?? {};
+    const salt = newSalt();
+    const key = await keyOf(password, salt);
+    const sealed = Object.fromEntries(Object.entries(accounts).map(([model, account]) => [model, seal(key, `${person}/${model}`, account)]));
+    this.sql("UPDATE agents SET salt = ?, subscriptions = ? WHERE name = ?", salt, JSON.stringify(sealed), person);
     this.unlocked.set(person, { key, accounts });
   }
 
@@ -330,6 +345,7 @@ export class Guri extends Db {
     const { account } = this.models.find(({ name }) => name === model) ?? {};
     if (!account) throw new Fatal(`${model} does not use the account of anybody`);
     const { [model]: _, ...others } = this.agent(person).subscriptions;
+    if (!this.unlocked.has(person)) throw new Fatal("log in again to connect an account", 401);
     const { key, accounts } = this.unlocked.get(person);
 
     if (secret === null) delete accounts[model];

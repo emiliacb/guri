@@ -13,8 +13,13 @@ export const WORKING = "working";
 
 const PRAGMAS = "PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;";
 
-/** An error that retrying will not fix. */
-export class Fatal extends Error {}
+/** An error that retrying will not fix. With a `status`, it is the one of the answer to the request that got it. */
+export class Fatal extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
 
 function checkDeadline(text) {
   if (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(text) || Number.isNaN(Date.parse(text.replace(" ", "T")))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");

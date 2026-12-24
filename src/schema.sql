@@ -8,7 +8,7 @@
 -- without breaking what points to it.
 --
 -- The bots can read this database with bash. So it never has a key, a token or a password that they can read: only
--- the hash of the passwords, and the accounts in subscriptions, which are encrypted.
+-- the hash of the passwords, of the sessions and of the invitations, and the accounts in subscriptions, which are encrypted.
 
 -- The groups of the sidebars, like todo, doing and done. Each person can create the ones they want with /status, and a new
 -- database has none. They are shared: everybody sees the same ones, and they are the same for the channels and for the agents.
@@ -65,7 +65,8 @@ CREATE TABLE IF NOT EXISTS agents (
   -- provider/<name>/ask, or the one of an agent that a plugin brings with agent/<name>/ask. Those paths are in the plugin.json
   -- of the plugins, so there is no table of models. NULL for a person, and that is what tells them apart.
   model TEXT,
-  -- Only for a person: the hash that Bun.password makes. NULL if they cannot log in, like a bot.
+  -- Only for a person: the hash that Bun.password makes. NULL if they cannot log in, like a bot, or like a person who was invited
+  -- and has not chosen it yet, or whose access the owner took away.
   -- The first one who has it is the owner, the person who opened this guri for the first time.
   password TEXT,
   -- JSON, like [1, 5]: the ids of the channels that a person joined. Being in one is being in the ones inside, except for the
@@ -114,6 +115,50 @@ CREATE TABLE IF NOT EXISTS messages (
   -- Only for a bot: the last message it had read when it wrote this one. What arrived later is still waiting for an answer, and
   -- the screens use it to put each answer after its question. NULL for a person.
   read INTEGER REFERENCES messages(id)
+);
+
+-- Where each person is logged in. A screen or a script logs in once, with the name and the password, and gets a token: 32 random
+-- bytes, which go in every request after that and are never saved here or anywhere else in the gateway. A row is deleted when its
+-- person logs out, when they change their password, when the owner takes their access away, and after 30 days without being used.
+CREATE TABLE IF NOT EXISTS sessions (
+  -- What GET /sessions shows and DELETE /sessions/:id takes. It says nothing of the token.
+  id INTEGER PRIMARY KEY,
+  agent INTEGER NOT NULL REFERENCES agents(id),
+  -- The SHA-256 of the token, in hex. The token is random and long, so nobody can go back from here to it, and a slow hash like
+  -- the one of a password would only make every request slow. Whoever reads this column cannot log in with it.
+  token TEXT NOT NULL UNIQUE,
+  -- The key that opens the accounts of this person in agents.subscriptions, which comes from their password and was only in memory
+  -- until now. It is here so that, when the gateway opens again, the screens that were open go on without asking for the password
+  -- and the bots can use those accounts again. It is encrypted as vault.js says, with another key that is made from the token and is
+  -- not its hash: an HMAC of the token, which cannot be computed from this table. So this is safe only because of three things, and
+  -- changing one of them breaks it:
+  --   - The token is never written down by the gateway: not here, not in a log, not in an address. With the database alone, or with
+  --     a backup of it, nobody opens an account. With the database and a token that is still valid, they do: a token is worth as
+  --     much as the password until its session is closed, so a screen must keep it where other programs cannot read it.
+  --   - The row goes away with the session. After a logout, or 30 days without use, the token opens nothing.
+  --   - A new password is a new key, and the accounts are sealed again with it: all the other sessions of that person are deleted
+  --     then, because what they have here is the key of before. The owner taking the access of somebody away deletes them too.
+  -- What this does not protect from is the gateway itself: while it runs it has the key in memory, as it always did.
+  key TEXT NOT NULL,
+  -- What the screen said of where it is, like "terminal on mini" or the name of a browser, so the person can tell their sessions
+  -- apart. It is only a label: anybody can send any text.
+  device TEXT NOT NULL DEFAULT '',
+  -- When they logged in, and the last time that the token was used, to the minute. Both in milliseconds since 1970.
+  created INTEGER NOT NULL,
+  used INTEGER NOT NULL
+);
+
+-- The invitations that nobody has used yet. Only the owner makes one, and gets a code that is shown once: with it a person chooses
+-- their password, and then it is deleted. It lasts a day. Whoever has the code is that person, so it travels like a password would.
+CREATE TABLE IF NOT EXISTS invites (
+  -- The SHA-256 of the code, for the same reason as the token of a session.
+  code TEXT PRIMARY KEY,
+  -- Who it is for: a person that exists, and it also works to give a new password to somebody who lost theirs, who loses the
+  -- accounts they had connected. NULL if whoever uses it chooses a name, which has to be new: it never gives the place of an agent
+  -- that is already there.
+  agent INTEGER REFERENCES agents(id),
+  -- In milliseconds since 1970. After it the code is worth nothing.
+  expires INTEGER NOT NULL
 );
 
 -- Which function does a path, for whoever wants one that is not the usual. It starts empty: what the plugin.json of the plugins
