@@ -1,0 +1,130 @@
+/**
+ * A boat.dev made from what its API says, which never leaves this computer: https://docs.boat.dev/openapi/boat-v1.yaml. Each machine is
+ * a folder, and its commands really run there, except the ones of root, which are only written down.
+ */
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const TIMEOUT = `#!/usr/bin/perl
+my (undef, undef, $seconds, @command) = @ARGV;
+my $pid = fork;
+if (!$pid) { setpgrp; exec @command or do { print STDERR "$command[0]: command not found\\n"; exit 127 } }
+$SIG{ALRM} = sub { kill KILL => -$pid };
+alarm $seconds;
+waitpid $pid, 0;
+exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
+`;
+const QUERY = ["label", "limit", "cursor", "state"];
+
+export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
+  const boxes = [];
+  const requests = []; // with the ones that failed
+  const commands = []; // as they were sent
+  const made = new Map(); // by idempotency key
+  const root = mkdtempSync(join(tmpdir(), "guri-boat-"));
+  /** What the next requests get: it returns nothing, or an error like { status, code, message, retryable, after }, or "lost" to do it and not answer. */
+  const server = { boxes, requests, commands, root, startMs, fail: () => undefined };
+
+  const failure = ({ status, code, message = code, retryable = false, after }) => Response.json({ ok: false, type: "sandbox.error", status, code, message, error: { code, message, status, details: { retryable } } }, { status, headers: after ? { "retry-after": String(after) } : {} });
+  const shown = ({ stopsAt, readyAt, home, ...box }) => box;
+
+  function look(box) {
+    if (box.state === "provisioning" && Date.now() >= box.readyAt) box.state = "ready";
+    if (box.state === "ready" && Date.now() >= box.stopsAt) box.state = "archived";
+    return box;
+  }
+
+  function begin(box, seconds) {
+    Object.assign(box, { state: "provisioning", ttlSeconds: seconds, readyAt: Date.now() + server.startMs, stopsAt: Date.now() + seconds * 1_000 });
+    look(box);
+  }
+
+  function run(box, { command, env, stdin, user, timeoutSeconds = 30, stream }) {
+    if (!stream) throw new Error("this one only knows how to stream");
+    commands.push({ box: box.id, command, env, stdin, user });
+    const frames = new TransformStream();
+    const writer = frames.writable.getWriter();
+    const write = (frame) => writer.write(new TextEncoder().encode(`${JSON.stringify(frame)}\n`));
+
+    (async () => {
+      write({ type: "started", commandId: "cmd_1" });
+      if (user === "root") {
+        mkdirSync(join(box.home, "guri", "workspace"), { recursive: true });
+        write({ type: "exit", exitCode: 0, success: true, timedOut: false });
+        return writer.close();
+      }
+      const proc = Bun.spawn(["/bin/bash", "-c", command.replaceAll("/home/guri", join(box.home, "guri"))], {
+        cwd: box.home, env: { ...env, PATH: `${join(root, "bin")}:/usr/bin:/bin` }, stdin: stdin === undefined ? "ignore" : new Blob([stdin]), stdout: "pipe", stderr: "pipe", timeout: timeoutSeconds * 1_000,
+      });
+      const pass = async (type) => { for await (const chunk of proc[type].pipeThrough(new TextDecoderStream())) write({ type, data: chunk }); };
+      await Promise.all([pass("stdout"), pass("stderr")]);
+      const exitCode = await proc.exited;
+      write({ type: "exit", exitCode, success: exitCode === 0, timedOut: false });
+      writer.close();
+    })();
+    return new Response(frames.readable, { headers: { "content-type": "application/x-ndjson" } });
+  }
+
+  function answer(method, url, body, headers) {
+    const [, , , , id, action] = url.pathname.split("/");
+    if (headers.get("authorization") !== `Bearer ${key}`) return failure({ status: 401, code: "unauthorized" });
+    if (method === "GET" && !id) {
+      const unknown = [...url.searchParams.keys()].find((name) => !QUERY.includes(name));
+      if (unknown) return failure({ status: 400, code: "invalid_query" });
+      const wanted = url.searchParams.getAll("label").map((label) => label.split("="));
+      return Response.json({ ok: true, sandboxes: boxes.map(look).filter(({ labels }) => wanted.every(([name, value]) => labels[name] === value)).map(shown), pageInfo: { hasMore: false } });
+    }
+    if (method === "POST" && !id) {
+      const once = headers.get("idempotency-key");
+      const box = made.get(once) ?? { id: `bx_${String(boxes.length + 2).repeat(8).slice(0, 8)}`, name: body.name, type: body.type, labels: body.labels, monitoring: body.monitoring, noEnv: body.noEnv, createdAt: new Date().toISOString() };
+      if (!boxes.includes(box)) {
+        boxes.push(box);
+        box.home = join(root, box.id);
+        mkdirSync(box.home);
+        begin(box, body.ttlSeconds);
+        made.set(once, box);
+      }
+      return Response.json({ ok: true, type: "sandbox.created", sandbox: shown(box) }, { status: 202 });
+    }
+    const box = boxes.find((one) => one.id === id);
+    if (!box) return failure({ status: 404, code: "not_found" });
+    look(box);
+    if (method === "GET") return Response.json({ ok: true, sandbox: shown(box) });
+    if (method === "PATCH") {
+      Object.assign(box, { ttlSeconds: body.ttlSeconds, stopsAt: Date.now() + body.ttlSeconds * 1_000 });
+      return Response.json({ ok: true, sandbox: shown(box) });
+    }
+    if (action === "resume") {
+      if (box.expired) return failure({ status: 409, code: "snapshot_data_expired" });
+      begin(box, body.ttlSeconds);
+      return Response.json({ ok: true, type: "sandbox.resuming", sandbox: shown(box) }, { status: 202 });
+    }
+    if (action === "commands") return box.state === "ready" ? run(box, body) : failure({ status: 409, code: "sandbox_not_ready" });
+    return failure({ status: 404, code: "not_found" });
+  }
+
+  mkdirSync(join(root, "bin"));
+  server.program = (name, code) => {
+    writeFileSync(join(root, "bin", name), code);
+    chmodSync(join(root, "bin", name), 0o755);
+  };
+  server.program("timeout", TIMEOUT);
+  const http = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    idleTimeout: 0,
+    async fetch(request) {
+      const url = new URL(request.url);
+      const body = request.method === "GET" ? undefined : await request.json();
+      requests.push({ method: request.method, path: url.pathname.replace("/api/v1", ""), body });
+      const failed = server.fail(requests.at(-1));
+      if (failed && failed !== "lost") return failure(failed);
+      const response = answer(request.method, url, body, request.headers);
+      return failed === "lost" ? failure({ status: 503, code: "unavailable", retryable: true }) : response;
+    },
+  });
+  server.url = `http://127.0.0.1:${http.port}/api/v1`;
+  server.close = () => http.stop(true);
+  return server;
+}
