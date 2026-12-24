@@ -8,3 +8,10 @@ export const GIVES = {
   see: { title: "See my calendar", can: "see your calendar", scope: `${SCOPE}calendar.events.owned.readonly`, usual: true },
   change: { title: "Create and change events of my calendar", can: "change your calendar", scope: `${SCOPE}calendar.events.owned` },
 };
+
+/** Where the agents can use an account, by who can read what they answer. */
+export const PLACES = {
+  private: "Only in private",
+  routines: "Also in my routines",
+  all: "Wherever I ask",
+};

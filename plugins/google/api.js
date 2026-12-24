@@ -20,6 +20,7 @@ export function asData(what, text) {
 
 /** Whether nobody but the person can read the channel of the turn, because it is their private conversation with an agent or inside it. */
 const isAlone = ({ path, direct }, person) => direct && path.split("/").slice(0, 2).includes(person);
+const isPlace = (row, person, place) => place === "all" || isAlone(row, person) || (place === "routines" && Boolean(row.content.routine));
 
 /**
  * The account for the turn of an agent, or an error that says to it and to the person what is missing.
@@ -32,7 +33,7 @@ export async function open(who, needed) {
   const account = await read(who, person);
   if (!account) throw new Fatal(`${person} has not connected Gmail and Calendar. Only they can, in ${PLACE}`);
   if (!account.refresh) throw new Fatal(`Google ended the access to the account of ${person}. They connect it again in ${PLACE}`);
-  if (!isAlone(work.rows.find((row) => row.asks), person)) throw new Fatal(`others can read what is said here, and ${person} lets the agents use their account only in private conversations. Do not look for another way: they can ask you there`);
+  if (!isPlace(work.rows.find((row) => row.asks), person, account.place)) throw new Fatal(`others can read what is said here, and ${person} does not let the agents use their account in this place. Do not look for another way: they can ask you in private, or change it in ${PLACE}`);
   if (!account.gives.includes(needed)) throw new Fatal(`${person} did not let the agents do this: ${GIVES[needed].title.split(/[.,]/)[0].toLowerCase()}. Only they can change it, in ${PLACE}`);
 
   async function ask(url, { method = "GET", query = {}, body } = {}) {
