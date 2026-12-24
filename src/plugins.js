@@ -1,5 +1,5 @@
 /**
- * Where the plugins are, and how to load them. The ones in the folder of the data replace the included ones with the same name.
+ * Where the plugins are, what paths each one does, and how to load them. One in the folder of the data replaces the included one with the same name.
  *
  * The included ones are in this project, or inside the binary that build.js makes. A binary writes what it has inside in the folder
  * `included` of the data each time that it opens, so whoever wants to change a plugin has its code to copy.
@@ -53,7 +53,11 @@ export class Plugins {
   }
 
   has = (name) => Boolean(this.folderOf(name));
-  names = () => [...new Set([...list(this.own), ...list(this.included)])].filter(this.has).sort();
+  /** The included ones first: what a plugin of the folder of the data says of a path goes over what they say. */
+  names() {
+    const own = list(this.own).filter(this.has).sort();
+    return [...list(this.included).filter((name) => this.has(name) && !own.includes(name)).sort(), ...own];
+  }
 
   /** @returns {Promise<Record<string, any>>} what a plugin exports */
   async load(name) {
@@ -78,29 +82,19 @@ export class Plugins {
     }
   }
 
-  /** The plugin.json of each one: the `ui` features and the `models` it does, with the functions it exports for them. */
-  manifests = () => this.names().filter((name) => existsSync(join(this.folderOf(name), "plugin.json"))).map((plugin) => {
-    try { return { plugin, ...JSON.parse(readFileSync(join(this.folderOf(plugin), "plugin.json"), "utf8")) }; } catch (error) { throw new guri.Fatal(`plugin.json of ${plugin}: ${error.message}`); }
-  });
-
-  /** The environment variables that a plugin says are not for the commands of the bots. */
-  secrets = () => this.manifests().flatMap(({ secrets = [] }) => secrets);
-
-  /** @returns {{ name: string, plugin: string, function: string, personal?: boolean }[]} the first plugin that has a model keeps it */
-  models() {
-    const all = this.manifests().flatMap(({ plugin, models = {} }) => Object.entries(models).map(([name, model]) => ({ name, plugin, ...model })));
-    return [...new Map(all.toReversed().map((model) => [model.name, model])).values()].reverse();
-  }
-
   /**
-   * @param {string} ui
-   * @param {Row[]} changes the rows of the table ui, which go over what the plugins say
-   * @returns {Row[]} what does each feature
+   * What each plugin.json says: the path, the function of its plugin that does it, and what that path says of itself.
+   * @returns {{ path: string, plugin: string, function: string, [fact: string]: any }[]}
    */
-  rowsOf(ui, changes) {
-    const all = this.manifests().flatMap(({ plugin, ui: screens = {} }) => Object.entries(screens[ui] ?? {}).map(([feature, run]) => ({ ui, feature, plugin, function: run })));
-    return [...new Map([...all.toReversed(), ...changes.filter(({ plugin }) => this.has(plugin))].map((row) => [row.feature, row])).values()];
-  }
+  paths = () => this.names().filter((name) => existsSync(join(this.folderOf(name), "plugin.json"))).flatMap((plugin) => {
+    try {
+      return Object.entries(JSON.parse(readFileSync(join(this.folderOf(plugin), "plugin.json"), "utf8"))).map(([path, one]) => {
+        const facts = typeof one === "string" ? { function: one } : one;
+        if (typeof facts?.function !== "string") throw new Error(`"${path}" has to be a path with the name of the function that does it`);
+        return { ...facts, path, plugin };
+      });
+    } catch (error) { throw new guri.Fatal(`plugin.json of ${plugin}: ${error.message}`); }
+  });
 
   /** @returns {string} the path of each guide and what it is for */
   skills = () => list(join(this.root, "skills")).sort().map((name) => join(this.root, "skills", name, "SKILL.md")).filter(existsSync)

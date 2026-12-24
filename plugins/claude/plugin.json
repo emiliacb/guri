@@ -1,27 +1,10 @@
 {
-  "secrets": [
-    "ANTHROPIC_API_KEY"
-  ],
-  "models": {
-    "opus": {
-      "function": "askApi"
-    },
-    "sonnet": {
-      "function": "askApi"
-    },
-    "haiku": {
-      "function": "askApi"
-    },
-    "fable": {
-      "function": "askApi"
-    },
-    "claude-code": {
-      "function": "askCode",
-      "personal": true,
-      "account": {
-        "title": "Claude",
-        "command": "claude setup-token"
-      }
-    }
-  }
+  "provider/claude/ask": {
+    "function": "askApi",
+    "models": ["opus", "sonnet", "haiku", "fable"],
+    "key": { "name": "anthropic-api-key", "title": "Claude API key", "url": "https://platform.claude.com/settings/keys" },
+    "secrets": ["ANTHROPIC_API_KEY"]
+  },
+  "agent/claude/ask": { "function": "askCode", "models": ["claude-code"], "color": "#d97757" },
+  "agent/claude/account": { "function": "readAccount", "title": "Claude", "command": "claude setup-token" }
 }

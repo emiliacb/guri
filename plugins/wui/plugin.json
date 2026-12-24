@@ -1,17 +1,13 @@
 {
-  "ui": {
-    "wui": {
-      "ui/open": "start",
-      "session/login": "login",
-      "session/quit": "quit",
-      "message/list": "messageNode",
-      "message/write": "promptNodes",
-      "message/copy": "copy",
-      "image/attach": "attachImages",
-      "channel/list": "drawerNodes",
-      "account/connect": "accountNode",
-      "work/show": "loading",
-      "notice/show": "noticeNode"
-    }
-  }
+  "wui/ui/open": "start",
+  "wui/session/login": "login",
+  "wui/session/quit": "quit",
+  "wui/message/list": "messageNode",
+  "wui/message/write": "promptNodes",
+  "wui/message/copy": "copy",
+  "wui/image/attach": "attachImages",
+  "wui/channel/list": "drawerNodes",
+  "wui/account/connect": "accountNode",
+  "wui/work/show": "loading",
+  "wui/notice/show": "noticeNode"
 }

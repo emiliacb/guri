@@ -282,7 +282,7 @@ async function findRows() {
   for (;;) {
     try {
       const { call, close } = await connect(SOCKET);
-      return await call("ui/list", { ui: "wui" }).finally(close);
+      return (await call("path/list", { under: "wui" }).finally(close)).paths;
     } catch {
       door.textContent = "The gateway is not running. Open it in a terminal: guri gateway";
       await new Promise((done) => setTimeout(done, 1_000));
@@ -505,7 +505,7 @@ function openChat(app, ui) {
 // Not with an await up here: the table connects functions of this same file, and importing it would wait for itself.
 async function start() {
   const rows = await findRows();
-  const ui = await connectUi(rows.filter(({ feature }) => feature !== "ui/open"), (plugin) => import(`/plugins/${plugin}/page.js`));
+  const ui = await connectUi(rows, (plugin) => import(`/plugins/${plugin}/page.js`));
   const app = createApp(SOCKET, { state: saved, quit: () => {} });
   const known = saved.token && await app.login({ token: saved.token }).then(() => true, () => false);
   if (!known) await ui["session/login"](door, app.login);

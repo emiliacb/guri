@@ -1,45 +1,47 @@
 /**
- * What every UI needs. First what connects guri with them: a UI is a set of FEATURES, each one done by a function of a plugin,
- * and the plugin.json of that plugin says which. To change a UI, or to add one, add a plugin. The table `ui` goes over them. Then the connection with the gateway, and what the terminal and the browser do the same way.
+ * What every UI needs. First the functions that draw a screen: each one does a path with the name of the UI first, like
+ * tui/message/list, and a plugin.json or the table `ui` say which function of which plugin it is. Then the connection with the gateway,
+ * which is all that a UI made from scratch needs, and what the terminal and the browser do the same way.
  *
  * The browser loads this file too, so it cannot use anything of Bun.
  */
 
-/** @typedef {{ ui: string, feature: string, plugin: string, function: string }} Row */
-
-/** What a UI can do. One without the `optional` features works without them. */
-export const FEATURES = {
-  "ui/open": {}, // opens the UI, and returns what closes it
-  "session/login": {}, // asks for the username and the password
-  "session/quit": {}, // closes the screen of the person
-  "message/list": {}, // draws a message
-  "message/write": {}, // draws what the person is writing
-  "message/copy": { optional: true }, // copies what was selected
-  "image/attach": { optional: true }, // turns pasted images into their marks
-  "channel/list": { optional: true }, // draws the channels, commands or names to choose from
-  "account/connect": { optional: true }, // asks for the account that a bot needs
-  "work/show": { optional: true }, // says what a bot is doing
-  "notice/show": { optional: true }, // draws something that went wrong
-};
+/** @typedef {{ path: string, plugin: string, function: string }} Row what does a path, as path/list gives it */
 
 /**
- * @param {Row[]} rows of one UI
- * @param {(plugin: string) => Promise<Record<string, any>>} load gives what a plugin exports
- * @param {string[]} [wanted] the features to connect, all but the one that opens the UI if there are none
- * @returns {Promise<Record<string, Function>>} the function of each feature
+ * What a screen cannot work without, after its name in the path:
+ *   ui/open          opens the UI, and returns what closes it
+ *   session/login    asks for the username and the password
+ *   session/quit     closes the screen of the person
+ *   message/list     draws a message
+ *   message/write    draws what the person is writing
+ * And what it can have:
+ *   message/copy     copies what was selected
+ *   image/attach     turns pasted images into their marks
+ *   channel/list     draws the channels, commands or names to choose from
+ *   account/connect  asks for the account that a bot needs
+ *   work/show        says what a bot is doing
+ *   notice/show      draws something that went wrong
  */
-export async function connectUi(rows, load, wanted = Object.keys(FEATURES).filter((feature) => feature !== "ui/open")) {
+const NEEDED = ["session/login", "session/quit", "message/list", "message/write"];
+
+/**
+ * @param {Row[]} rows the paths of one UI
+ * @param {(plugin: string) => Promise<Record<string, any>>} load gives what a plugin exports
+ * @param {string} [only] the one to connect, all but the one that opens the UI if there is none
+ * @returns {Promise<Record<string, Function>>} the function of each one, by what follows the name of the UI
+ */
+export async function connectUi(rows, load, only) {
   const connected = {};
 
-  for (const { feature, plugin, function: name } of rows) {
-    if (!Object.hasOwn(FEATURES, feature)) throw new Error(`ui: there is no feature called ${feature}`);
-    if (!wanted.includes(feature)) continue;
-    if (!/^[a-z0-9_-]+$/.test(plugin)) throw new Error(`ui: "${plugin}" is not a valid plugin`);
+  for (const { path, plugin, function: name } of rows) {
+    const feature = path.slice(path.indexOf("/") + 1);
+    if (only ? feature !== only : feature === "ui/open") continue;
     const { [name]: run } = await load(plugin);
-    if (typeof run !== "function") throw new Error(`ui: ${feature} needs ${name}, and the plugin ${plugin} does not export it`);
+    if (typeof run !== "function") throw new Error(`ui: ${path} needs ${name}, and the plugin ${plugin} does not export it`);
     connected[feature] = run;
   }
-  const missing = wanted.find((feature) => !connected[feature] && !FEATURES[feature].optional);
+  const missing = (only ? [only] : NEEDED).find((feature) => !connected[feature]);
   if (missing) throw new Error(`ui: nothing does ${missing}`);
   return connected;
 }
@@ -95,11 +97,10 @@ export function connect(url, onEvent = () => {}, onClose = () => {}) {
 
 /** @returns {[string, object]} the path and the input of what a person wrote */
 function callOf(text, channel) {
-  const [first, target = ""] = text.split(/\s+/);
+  const [first, named = ""] = text.split(/\s+/);
 
-  if (first === "/join") return ["channel/join", { target }];
-  if (first === "/create") return ["channel/create", { target }];
-  return /^[@#]\S+$/.test(text) ? ["channel/enter", { target: text }] : ["message/send", { channel, text }];
+  if (first === "/join" || first === "/create") return [`channel${first}`, { channel: named }];
+  return /^[@#]\S+$/.test(text) ? ["channel/enter", { channel: text }] : ["message/send", { channel, text }];
 }
 
 /**
@@ -176,10 +177,10 @@ export function createApp(url, { state, quit }) {
 
   async function submit(text, channel, before) {
     try {
-      const target = await connection.call(...callOf(text, moves === before ? channel : state.channel)); // what was typed after "@guri" is for guri
-      if (!target) return;
+      const { join } = await connection.call(...callOf(text, moves === before ? channel : state.channel)) ?? {}; // what was typed after "@guri" is for guri
+      if (!join) return;
       moves++;
-      move(target);
+      move(join);
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel);
       else tell(error.message);
@@ -220,12 +221,6 @@ export function createApp(url, { state, quit }) {
 }
 
 // ─── What the UIs do the same way ─────────────────────────────────────────────────────────────────
-
-const OWN_COMMANDS = [ // the ones that callOf() attends, and /quit, which is of each UI
-  { name: "join", params: ["channel"], help: "get into a channel" },
-  { name: "create", params: ["channel"], help: "create a channel, or one inside another like terminal/trip or @guri/trip" },
-  { name: "quit", params: [], help: "exit" },
-];
 
 /** What the screen says while no channel is open. */
 export const EMPTY = ["No channel is open", "← channels · dm →", "# or @ goes to one, / shows the commands"];
@@ -330,7 +325,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     const [, typed, rest] = field.text().match(/^\/([^\s/]*)(\s.*)?$/) ?? [];
     if (typed !== undefined) {
       const accounts = app.accounts().map(({ bot, title, connected }) => ({ name: `@${bot}`, params: [], help: connected ? `change your ${title} account, or remove it with /@${bot} off` : `connect your ${title} account` }));
-      const known = [...app.commands(), ...OWN_COMMANDS, ...(connects ? accounts : [])];
+      const known = [...app.commands(), ...(connects ? accounts : [])];
       const found = known.filter(({ name, params }) => rest === undefined ? name.startsWith(typed) : name === typed && params.length);
       const items = found.map(({ name, params, help }) => ({ word: `/${name}`, title: `/${[name, ...params].join(" ")}`, help, space: params.length > 0 }));
       return { items, typed: `/${typed}`, choosing: rest === undefined && items.length > 0 };
@@ -418,7 +413,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     const [next, last] = [rows[index], rows[index - 1]];
     const into = next && !next.header ? next.status : last?.header ? last.name : last?.status;
     if (last?.header) fold(last, false);
-    edit("channel/edit", { target: row.id, status: into ?? "", before: next && !next.header ? next.id : null });
+    edit("channel/edit", { channel: row.id, status: into ?? "", before: next && !next.header ? next.id : null });
   }
 
   /** Moves a row one place up or down. A status goes over the whole one next to it. */
@@ -438,7 +433,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
   function shortcut(row, key) {
     const status = app.statuses().find((one) => one.key === key);
     if (row.header) edit("status/edit", { name: row.name, key: status?.name === row.name ? "" : key });
-    else if (status) edit("channel/edit", { target: row.id, status: row.status === status.name ? "" : status.name });
+    else if (status) edit("channel/edit", { channel: row.id, status: row.status === status.name ? "" : status.name });
     return row.header || Boolean(status);
   }
 
@@ -456,7 +451,8 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     else if (step) side.id = rows[(at + step + rows.length) % rows.length].id;
     else if (key === app.master()) side.held = !held;
     else if (held) side.held = false;
-    else if (row.header && (key === "enter" || key === " " || key === "right" || (key === "left" && !row.folded))) fold(row, key === "left" || (key !== "right" && !row.folded));    else if (key === "left" && row.inside) side.id = row.inside;
+    else if (row.header && (key === "enter" || key === " " || key === "right" || (key === "left" && !row.folded))) fold(row, key === "left" || (key !== "right" && !row.folded));
+    else if (key === "left" && row.inside) side.id = row.inside;
     else if (key === "left") side = above ? { ...side, above: up?.id, id: above.id } : side;
     else if (key === "right") side = row.more ? { ...side, above: row.id, id: undefined } : side;
     else if (key === "enter" || key === " ") {

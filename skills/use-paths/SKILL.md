@@ -1,9 +1,9 @@
 ---
 name: use-paths
-description: Use what guri does from a script, by path, without a screen
+description: Do from a script or from a plugin anything that guri does, by its path
 ---
 
-The gateway has to be open. Every path takes one object and checks what that person can do.
+Everything that guri does is a path that takes one object. From outside, the gateway has to be open:
 
 ```js
 import { homedir } from "node:os";
@@ -12,19 +12,41 @@ import { connect } from "/path/to/ui.js"; // src/ui.js of the project, or ~/.gur
 const { call, close } = await connect(`ws+unix://${homedir()}/.guri/guri.sock`, (event, data) => {}); // view/changed has the messages
 await call("session/open", { name: process.env.GURI_NAME, password: process.env.GURI_PASSWORD });
 await call("status/edit", { name: "doing", key: "d" });
-await call("channel/edit", { target: "terminal", status: "doing", deadline: "2027-01-31" });
+const { join } = await call("channel/create", { channel: "trip" });
+await call("channel/edit", { channel: join, status: "doing", deadline: "2027-01-31" });
 close();
 ```
 
-| Path | Input |
-|---|---|
-| message/send | channel, text |
-| channel/enter, channel/join, channel/create | target: terminal/trip or @guri/trip |
-| channel/rename | target, and name, the new last part |
-| channel/edit | target, and any of status, goal, description, deadline, before |
-| status/edit | name, and any of pinned, collapsed, key, rename, remove, before |
-| view/open | channel. Its messages arrive in view/changed |
+Who asks is who logged in, never something in the input, and each path checks what they can do. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs any path, as skills/make-plugin says.
 
-A channel can be its path or its id, and what returns a channel returns its id: keep that one, because the path can change. In a private conversation, like @guri, the status is the one of the agent. `before` is the one it goes above, or null for the end. The list is `API` in src/gateway.js: a new path goes there.
+| Path | Who | Input, and its name as a /command and a tool |
+|---|---|---|
+| path/list | guest, person, bot | under: only the ones that start with it. Returns `paths`, with who can reach each one. Before logging in, only the ones of a UI. /help |
+| session/open | guest | name, password |
+| view/open | person | channel, or null for none. Its messages arrive in the event view/changed |
+| message/send | person, bot | channel, text. From a person, a text that starts with / is a command. From a bot it is a task for the bot there |
+| path/call | bot | path, and input as JSON. The tool call: any path that says bot here |
+| image/attach | person | data, in base64. Returns the mark that names it in a message |
+| account/connect | person | model, and secret, or null to remove it |
+| channel/enter | person | channel |
+| channel/join, channel/create | person, bot | channel. /join, /create. A bot creates it in its own name, and the screen goes there only with move |
+| channel/list | bot | Nothing. The channels with what they have, and the statuses |
+| channel/edit | person, bot | channel, and any of status, goal, description, deadline, before. /channel field value |
+| channel/rename | person, bot | name, the new last part, and channel. /rename |
+| status/edit | person, bot | name, and any of pinned, collapsed, key, rename, remove, before. /status name change |
+| agent/create | person, bot | name, and model for a bot. /agent |
+| agent/model, agent/color | person, bot | model, color. /model, /color |
+| agent/forget, agent/compact | person, bot | Only as /clear and /compact, in the channel |
+| config/show | person, bot | /config |
+| session/quit | person, bot | /quit |
+| message/read, message/recall, bash/run | bot | channel, words, command. The tools read, recall and bash |
+| model/ask | code | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model |
+| provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
+| provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
+| <ui>/ui/open and the rest of a UI | code | They run in the screen, not in the gateway |
 
-Never ask for the password in a chat: the person sets it in the environment. A bot does not need this for its own channels, it has the tool `call`, with its paths in src/actions.js.
+A person reaches a path from a screen, or by its name as a /command. A bot uses some as tools, and `call` with any that it can reach. The ones of code spend or give a key or an account, so only guri and the plugins run them.
+
+A channel can be its id, its path, or @name for the private conversation with that agent, and it is the one on the screen if there is none. What moves the screen returns the id of the channel in `join`: keep that one, because the path can change. In a private conversation the status is the one of the agent. `before` is the one it goes above, or null for the end.
+
+The events come on their own: view/changed, with all that a screen shows, channel/move, notice/show and session/quit. The paths of the core are in src/paths.js: a new one goes there, or in a plugin.

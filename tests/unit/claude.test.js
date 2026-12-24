@@ -57,6 +57,6 @@ test("Claude Code answers with the tools of guri, without the key of the API or 
 
 test("only the token of claude setup-token is taken", () => {
   const token = `sk-ant-oat01-${"a".repeat(80)}`;
-  expect(readAccount(`${token.slice(0, 40)}\n  ${token.slice(40)} `)).toBe(token); // as a terminal cuts it
-  for (const other of ["", "hello", `sk-ant-api03-${"a".repeat(80)}`]) expect(() => readAccount(other)).toThrow("sk-ant-oat");
+  expect(readAccount({ text: `${token.slice(0, 40)}\n  ${token.slice(40)} ` })).toBe(token); // as a terminal cuts it
+  for (const other of ["", "hello", `sk-ant-api03-${"a".repeat(80)}`]) expect(() => readAccount({ text: other })).toThrow("sk-ant-oat");
 });

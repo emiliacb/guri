@@ -6,8 +6,7 @@
  * Other pages and programs can reach this port, so nothing answers without the exact address, and nobody is logged in by
  * just being in this browser: the page has to send a token, which a cookie would give to any server on 127.0.0.1.
  */
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 
 const HOST = "127.0.0.1:4821";
@@ -38,10 +37,10 @@ function readFiles(plugins) {
 }
 
 /**
- * @param {object} host what openUi() gives: url, attach, state and plugins
+ * @param {object} host what openUi() gives: url, state and plugins
  * @returns {Promise<() => Promise<void>>} closes it
  */
-export async function start({ url, attach, state, plugins }) {
+export async function start({ url, state, plugins }) {
   try {
     state.files = readFiles(plugins);
   } catch (error) {
@@ -80,14 +79,6 @@ export async function start({ url, attach, state, plugins }) {
     return { output: { ...output, token } };
   }
 
-  function saveImage(base64) {
-    const path = join(tmpdir(), `guri-${crypto.randomUUID()}`);
-    try {
-      writeFileSync(path, Buffer.from(base64, "base64"), { mode: 0o600 });
-      return attach(path);
-    } finally { rmSync(path, { force: true }); }
-  }
-
   function open(socket) {
     const { data } = socket;
     const gateway = new WebSocket(url);
@@ -110,10 +101,6 @@ export async function start({ url, attach, state, plugins }) {
       const { path, input = {} } = message;
       id = message.id;
       await data.ready;
-      if (path === "image/attach") {
-        if (!data.person) return socket.close();
-        return socket.send(JSON.stringify({ id, output: saveImage(input.data) }));
-      }
       if (path === "session/close") return void state.accounts.delete(input.token);
       if (path === "session/open") {
         if (data.login || data.person) return socket.close();

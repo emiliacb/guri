@@ -93,13 +93,16 @@ function watchGateway() {
     timer = setTimeout(check, RELOAD_MS);
   };
   watch(import.meta.dir, (_, name) => { if (/\.(js|sql)$/.test(name)) changed(); });
-  // Of the plugins only the ones that answer for a bot: the screens are not in this process, and open again on their own.
+  // Of the plugins only the ones that have a path that is not of a screen: the screens are not in this process, and open again on their own.
+  const reaches = (manifest) => {
+    try {
+      const paths = Object.keys(JSON.parse(readFileSync(manifest, "utf8")));
+      return paths.some((path) => !paths.includes(`${path.split("/")[0]}/ui/open`));
+    } catch { return existsSync(manifest); } // one that cannot be read is for the check to say
+  };
   for (const place of plugins) {
     mkdirSync(place, { recursive: true });
-    watch(place, { recursive: true }, (_, name) => {
-      const manifest = join(place, name.split("/")[0], "plugin.json");
-      if (existsSync(manifest) && readFileSync(manifest, "utf8").includes('"models"')) changed();
-    });
+    watch(place, { recursive: true }, (_, name) => { if (reaches(join(place, name.split("/")[0], "plugin.json"))) changed(); });
   }
   for (const signal of ["SIGTERM", "SIGHUP"]) process.on(signal, () => gateway ? gateway.kill() : process.exit(0));
   process.on("SIGINT", () => { if (!gateway) process.exit(0); }); // a terminal sends it to the gateway too, and this one ends after it

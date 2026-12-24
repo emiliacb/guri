@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PASSWORD, PORT, ROOT, createGateway, model, until } from "../setup.js";
+import { PASSWORD, PORT, ROOT, createGateway, provider, until } from "../setup.js";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const URL = `http://127.0.0.1:${PORT}`;
@@ -97,7 +97,7 @@ test("it asks for the password", async () => {
 });
 
 test("it shows what people write as text, and the answers", async () => {
-  model.answers = ["the answer"];
+  provider.answers = ["the answer"];
   await write("@guri <b>a question</b><script>window.broken = true</script>");
   await until(() => value('document.querySelector("#thread").innerText.includes("the answer")'), "the answer");
   expect(await value('document.querySelector("#thread").innerText')).toContain("<b>a question</b>");
@@ -190,7 +190,7 @@ test("a status is given with its key, and by dragging", async () => {
 });
 
 test("a channel or a private conversation is under working while a bot answers in it", async () => {
-  const slow = () => { model.answers = [[["bash", { command: "sleep 1" }]], "slow answer"]; };
+  const slow = () => { provider.answers = [[["bash", { command: "sleep 1" }]], "slow answer"]; };
   slow();
   await write("@guri slow");
   await shows("left", "▾ working,#terminal,trip,▾ doing,#sales");
@@ -231,12 +231,12 @@ test("a bot that needs an account asks for it in a pop-up, and the message goes 
 
   await write("hello");
   await until(async () => (await popup(".problem"))?.includes("not a token"), "what is wrong");
-  model.answers = ["with your account"];
+  provider.answers = ["with your account"];
   await cdp("Input.insertText", { text: " token- SEC\xa0R\u{200b}ET " });
   expect(await value('document.querySelector("dialog input").value')).toBe("token-SECRET");
   await press("Enter", "\r");
   await until(() => value('document.querySelector("#thread").innerText.includes("with your account")'), "the answer");
-  expect(model.requests.at(-1).account).toBe("token-SECRET");
+  expect(provider.requests.at(-1).account).toBe("token-SECRET");
   expect(await value('document.querySelector("dialog")')).toBeNull();
   await value('dispatchEvent(new Event("pagehide"))');
   expect(await value("JSON.stringify(sessionStorage) + document.body.innerHTML")).not.toContain("SECRET");

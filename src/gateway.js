@@ -1,6 +1,6 @@
 /**
- * What connects the bots with the outside: the screens, through a WebSocket in a file that only the user who started it can
- * open, and the plugins that answer for the bots and that draw the UIs.
+ * What connects guri with the outside: the screens, through a WebSocket in a file that only the user who started it can open, and what
+ * opens the gateway and a UI. How a call travels is only here: what each path does and who can reach it is in paths.js and guri.js.
  *
  * A screen sends { id, path, input } and gets { id, output } or { id, error }. The events come on their own, as
  * { event, data }: `view/changed`, `channel/move`, `notice/show` and `session/quit`. connect() in ui.js is the other end.
@@ -17,7 +17,6 @@ import { Plugins } from "./plugins.js";
 import { connect, connectUi } from "./ui.js";
 
 const SOCKET = "guri.sock"; // in the folder of the data
-const LOGIN_TRIES = 3; // in one connection
 const MAX_BYTES = 64 * 1024 * 1024; // of a view, or of what waits for a slow screen
 const SCREEN_MESSAGES = 500; // how many the screen shows
 const RELOAD_MS = 300; // without more changes in the code of the screens
@@ -29,7 +28,7 @@ const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 /** @typedef {(label: string, secret?: boolean) => Promise<string>} Ask */
 /** @typedef {{ ask: Ask, close: () => void }} Terminal `ask` ends the process when there is nothing left to read */
 
-// ─── The plugins ──────────────────────────────────────────────────────────────────────────────────
+// ─── The bots ────────────────────────────────────────────────────────────────────────────────────
 
 /** A text and the images of the folder that it names, as blocks. */
 function withImages(text, folder) {
@@ -39,7 +38,7 @@ function withImages(text, folder) {
 }
 
 /**
- * One turn as the messages that a plugin gets.
+ * One turn as the messages that a provider gets.
  * @param {Seen[]} rows
  * @param {boolean} finished then it goes without thinking, which is only valid in the turn that produced it
  * @param {string} images the folder
@@ -55,26 +54,6 @@ export function toChat(rows, finished, images) {
     const results = callsOf(row, rows).map(({ call, row: { content } }) => ({ type: "tool_result", tool_use_id: call.id, content: content.result, is_error: content.failed ?? false }));
     return [{ role: "assistant", content: kept }, { role: "user", content: results }];
   });
-}
-
-/**
- * Gets ready the plugins that answer for the bots. One can export the `key` it needs, and an `agent` to add the first time.
- * @param {Guri} guri
- * @param {Ask} ask
- * @param {boolean} changeKey
- */
-async function openPlugins(guri, ask, changeKey) {
-  for (const plugin of new Set(guri.models.map((model) => model.plugin))) {
-    const { key, agent } = await guri.plugins.load(plugin);
-    if (key) guri.keys[plugin] = await findKey(key, ask, changeKey);
-    if (!agent || guri.agent(agent.name) || guri.exists(agent.name)) continue;
-
-    const bots = [...guri.setting("bots", "/"), agent.name];
-    guri.saveAgent({ name: agent.name, model: agent.model, password: null });
-    guri.sql("UPDATE agents SET color = ? WHERE name = ?", agent.color, agent.name);
-    guri.config.channels["/"] = { ...guri.config.channels["/"], bots };
-    guri.saveConfig(guri.config);
-  }
 }
 
 /**
@@ -163,28 +142,9 @@ function viewOf(guri, channel, person) {
     statuses: guri.statuses(),
     master: guri.master(),
     accounts: guri.accountsFor(person),
-    commands: guri.usable("person").map(({ name, params, help }) => ({ name, params, help })),
+    commands: guri.usable("person").map(({ as, params = [], help }) => ({ name: as, params, help })),
   };
 }
-
-/**
- * What guri offers to a UI, by path. serve() adds the ones about the connection: `ui/list`, `session/open` and `view/open`.
- * A channel can be its id or its path. The ones that return a channel return its id, and the screen that asked goes there.
- * Who asks comes from the connection and never from the input, and each one checks what that person can do.
- */
-const API = {
-  "message/send": (guri, person, { channel, text }) => guri.send(text, { channel, author: person }),
-  "channel/enter": (guri, person, { target }) => {
-    guri.needAccounts(person, [String(target).replace(/^@/, "")]);
-    return guri.enter(target, person);
-  },
-  "channel/join": (guri, person, { target }) => guri.join(target, person),
-  "channel/create": (guri, person, { target }) => guri.create(target, person),
-  "channel/edit": (guri, person, { target, before, ...changes }) => guri.editChannel(guri.enter(target, person), { ...changes, before: before && guri.enter(before, person) }, person),
-  "channel/rename": (guri, person, { target, name }) => guri.rename(guri.enter(target, person), name),
-  "account/connect": (guri, person, { model, secret }) => guri.connect(person, model, secret),
-  "status/edit": (guri, person, { name, ...changes }) => guri.editStatus(name, changes),
-};
 
 /**
  * @param {Guri} guri the only one working on its folder, so a socket file already there is from one that died
@@ -212,34 +172,14 @@ export function serve(guri, path) {
     }
   }
 
-  async function login({ name, password }, socket) {
-    const { data } = socket;
-    const hash = guri.agent(name)?.password;
-
-    if (++data.tries > LOGIN_TRIES) return socket.close();
-    if (!hash || !password || !await Bun.password.verify(password, hash)) throw new Error("Wrong username or password.");
-    await guri.unlock(name, password);
-    data.person = name;
-    sockets.add(socket);
-    show(socket);
-    return { person: name };
-  }
-
   async function attend(path, input, socket) {
-    const { person } = socket.data;
+    const { data } = socket;
+    const output = await guri.reach(path, input, data);
 
-    if (path === "ui/list") return guri.plugins.rowsOf(input.ui, guri.sql("SELECT ui, feature, plugin, function FROM ui WHERE ui = ?", input.ui));
-    if (path === "session/open" && !person) return login(input, socket);
-    if (!person) return socket.close();
-    if (path === "view/open") {
-      socket.data.channel = input.channel;
-      return show(socket);
-    }
-    if (!Object.hasOwn(API, path)) throw new Error(`there is no ${path}`);
-    guri.readConfig(); // it may have been edited by hand
-    const target = await API[path](guri, person, input);
-    show(socket, target ?? input.channel); // before the answer, so whoever waits for it already has the view
-    return target;
+    if (!data.person) return output;
+    sockets.add(socket);
+    show(socket, output?.join ?? input.channel); // before the answer, so whoever waits for it already has the view
+    return output;
   }
 
   async function receive(socket, data) {
@@ -273,7 +213,7 @@ export function serve(guri, path) {
   Bun.serve({
     unix: path,
     fetch: (request, server) => server.upgrade(request, { data: { tries: 0, channel: null } }) ? undefined : new Response("guri", { status: 426 }),
-    websocket: { message: receive, close: (socket) => void sockets.delete(socket), idleTimeout: 0, maxPayloadLength: MAX_BYTES, backpressureLimit: MAX_BYTES },
+    websocket: { open: (socket) => { socket.data.close = () => socket.close(); }, message: receive, close: (socket) => void sockets.delete(socket), idleTimeout: 0, maxPayloadLength: MAX_BYTES, backpressureLimit: MAX_BYTES },
   });
   process.umask(mask);
 }
@@ -322,7 +262,7 @@ async function signUp(guri, ask) {
 }
 
 /**
- * The API key of a plugin, saved in the keychain. If there is none, asks for it and saves it.
+ * The API key that a path says it needs, saved in the keychain. If there is none, asks for it and saves it.
  * @param {{ name: string, title: string, url: string }} wanted
  * @param {Ask} ask
  * @param {boolean} change ask even if there is one saved
@@ -347,7 +287,7 @@ export async function openGateway(guri, changeKey) {
   const terminal = openTerminal();
 
   if (!guri.owner()) await signUp(guri, terminal.ask);
-  await openPlugins(guri, terminal.ask, changeKey);
+  for (const { key } of guri.paths.values()) if (key) guri.keys[key.name] ??= await findKey(key, terminal.ask, changeKey);
   terminal.close();
   serve(guri, join(guri.dir, SOCKET));
   guri.pump();
@@ -356,7 +296,7 @@ export async function openGateway(guri, changeKey) {
 }
 
 /**
- * Checks that this code works, with a copy of the data and without asking anything to a model. It throws if it does not.
+ * Checks that this code works, with a copy of the data and without asking anything to a provider. It throws if it does not.
  * @param {string} dir
  */
 export async function tryOut(dir) {
@@ -370,7 +310,7 @@ export async function tryOut(dir) {
     }
     const guri = new Guri(copy);
     const person = `check-${Date.now()}`;
-    for (const { plugin, function: run } of guri.models) {
+    for (const { plugin, function: run } of new Set(guri.models.map(({ path }) => guri.paths.get(path)))) {
       if (typeof (await guri.plugins.load(plugin))[run] !== "function") throw new Error(`the plugin ${plugin} does not export ${run}`);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
@@ -380,8 +320,8 @@ export async function tryOut(dir) {
     const { call } = await connect(`ws+unix://${join(copy, SOCKET)}`, (event, data) => { if (event === "view/changed") seen.resolve(data); });
     await call("session/open", { name: person, password: person });
     await Promise.race([seen.promise, Bun.sleep(CHECK_MS).then(() => { throw new Error("the screens get nothing"); })]);
-    for (const { ui } of guri.plugins.manifests()) for (const name of Object.keys(ui ?? {})) await call("ui/list", { ui: name });
-    const { failed, text } = await guri.run("person", "help", [], { rows: [], channel: guri.channelId(guri.pathOf(`@${BOT}`, person)) }, BOT);
+    await call("path/list");
+    const { failed, text } = await guri.run("person", "help", [], { rows: [], channel: null }, BOT);
     if (failed) throw new Error(text);
   } finally { rmSync(copy, { recursive: true, force: true }); }
 }
@@ -400,15 +340,17 @@ function runSync(command) {
  * Saves a reduced copy of an image, with the tools of macOS. It is synchronous so that Enter cannot get ahead of it.
  * @param {string} [path] the clipboard if there is none
  * @param {string} folder where the images are
+ * @param {string} [data] the image in base64, when a screen sends it instead of a path
  * @returns {string} the mark that names it in a message
  */
-function attach(path, folder) {
+export function attach(path, folder, data) {
   const base = join(tmpdir(), `guri-${crypto.randomUUID()}`);
   const [copied, reduced] = [`${base}.png`, `${base}.jpg`];
   const source = path ?? copied;
 
   try {
-    if (!path) {
+    if (data) writeFileSync(copied, Buffer.from(data, "base64"), { mode: 0o600 });
+    else if (!path) {
       try {
         runSync(["osascript", "-e", "set picture to the clipboard as «class PNGf»", "-e", `set f to open for access POSIX file "${copied}" with write permission`, "-e", "write picture to f", "-e", "close access f"]);
       } catch {
@@ -444,7 +386,7 @@ async function connectSoon(url) {
 
 /**
  * Opens a UI, and again each time that a plugin or ui.js changes.
- * @param {string} name as it is in the plugin.json that does it
+ * @param {string} name the one of the path <name>/ui/open, which a plugin does
  * @param {string} dir
  */
 export async function openUi(name, dir) {
@@ -456,11 +398,11 @@ export async function openUi(name, dir) {
     const loaded = new Map(); // so a version that worked can start again after its files changed
     const load = (plugin) => loaded.get(plugin) ?? loaded.set(plugin, plugins.load(plugin)).get(plugin);
     const { call, close } = await open(host.url);
-    const rows = await call("ui/list", { ui: name }).finally(close);
+    const { paths: rows } = await call("path/list", { under: name }).finally(close);
 
-    if (!rows.length) throw new Error(`there is no UI called ${name}: no plugin does it`);
     // Only that one: the others can be newer than the ui.js that this process opened with.
-    const { "ui/open": start } = await connectUi(rows.filter(({ feature }) => feature === "ui/open"), load, ["ui/open"]);
+    if (!rows.length) throw new Error(`there is no UI called ${name}: no plugin does ${name}/ui/open`);
+    const { "ui/open": start } = await connectUi(rows, load, "ui/open");
     return () => start({ ...host, rows, load });
   }
 
