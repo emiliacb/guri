@@ -249,7 +249,8 @@ function openScreen(app, attach) {
     followSmall();
     const columns = stdout.columns || 80;
     if (settings.isOpen()) {
-      shown = { rows: settings.rows(columns, stdout.rows || 24, navigation.done()), hits: [], messages: [], sides: [], left: 0, cursor: "" };
+      const rows = settings.rows(columns, stdout.rows || 24, navigation.done());
+      shown = { rows: rows.map(textOf), hits: hitsOf(rows), messages: [], sides: [], left: 0, cursor: "" };
       return show();
     }
     const left = isBeside("left") ? SIDEBAR.left : 0;
