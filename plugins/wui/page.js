@@ -96,15 +96,15 @@ const button = (act, text, title) => Object.assign(element("button", "act", text
 function sidebarNodes({ above, up, rows, current, chosen, held }) {
   const nodes = rows.map((row, i) => {
     const { header, title, folded, count, pinned, collapsed, key, more } = row;
-    const kinds = [header ? "status" : "channel", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
-    const parts = header ? [
+    const kinds = [header ? "status" : "channel", header && row.depth && "below", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
+    const parts = header && row.depth ? [element("small", "", count || "")] : header ? [
       button("pin", pinned ? "unpin" : "pin", "Keep it above the others"),
       button("default", collapsed ? "unfold" : "fold", `Now it is ${collapsed ? "folded" : "unfolded"} when guri opens. Change it`),
       button("key", key ?? "key", "Click and press the key that gives this status to a channel"),
       element("small", "", count || ""),
     ] : more ? [button("inside", "›", "See the channels inside")] : [];
-    if (header && pinned) parts[0].classList.add("on");
-    if (key) parts[2].classList.add("on");
+    if (header && !row.depth && pinned) parts[0].classList.add("on");
+    if (key && !(header && row.depth)) parts[2].classList.add("on");
     const node = Object.assign(element("div", ["row", ...kinds].filter(Boolean).join(" "), element("span", "", header ? `${folded ? "▸" : "▾"} ${title}` : title), ...parts), { row });
     if (row.depth) node.style.paddingLeft = `${10 + 14 * row.depth}px`;
     return node;

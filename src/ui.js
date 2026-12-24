@@ -316,8 +316,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
   state.folded ??= {}; // the statuses that this screen folded or unfolded, by name
 
   function go(channel) {
-    erased.times = 0;
-    Object.assign(state, { channel, scroll: 0 });
+    Object.assign(state, { channel, scroll: (erased.times = 0) });
   }
 
   /**
@@ -377,22 +376,26 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
       depth,
       inside: depth ? parent.id : undefined,
     }));
-    const open = (row) => here.startsWith(`${row.name}/`) ? [row, ...rowsIn(all.find(({ id }) => id === row.id), row.depth + 1).flatMap(open)] : [row];
-    const level = rowsIn(above, 0);
-    const groupOf = (status) => {
-      const channels = level.filter((item) => item.status === status.name);
-      const folded = state.folded[status.name] ?? Boolean(status.collapsed);
-      return [{ ...status, id: `/${status.name}`, title: status.name, header: true, folded, count: channels.length }, ...(folded ? [] : channels.flatMap(open))];
-    };
+    const open = (row) => here.startsWith(`${row.name}/`) ? [row, ...grouped(rowsIn(all.find(({ id }) => id === row.id), row.depth + 1), row.depth + 1, row.id)] : [row];
     const statuses = app.statuses();
-    const rows = [...statuses.filter(({ pinned }) => pinned).flatMap(groupOf), ...level.filter(({ status }) => !status).flatMap(open), ...statuses.filter(({ pinned }) => !pinned).flatMap(groupOf)];
+    /** The rows of a level: each status goes with its channels below. Inside a channel, only the statuses that have some. */
+    function grouped(level, depth, inside) {
+      const groups = (pinned) => statuses.filter((status) => Boolean(status.pinned) === pinned).flatMap((status) => {
+        const channels = level.filter((item) => item.status === status.name);
+        const key = inside ? `${status.name}/${inside}` : status.name; // each level folds its own
+        const folded = state.folded[key] ?? Boolean(status.collapsed);
+        return depth && !channels.length ? [] : [{ ...status, id: `/${key}`, title: status.name, header: true, folded, count: channels.length, depth, inside }, ...(folded ? [] : channels.flatMap(open))];
+      });
+      return [...groups(true), ...level.filter(({ status }) => !status).flatMap(open), ...groups(false)];
+    }
+    const rows = grouped(rowsIn(above, 0), 0);
 
     const current = rows.findLastIndex(({ header, name }) => !header && here.startsWith(`${name}/`));
     const found = rows.findIndex(({ id }) => id === side?.id);
     return { above, up: parentOf(above), rows, current, chosen: focused ? Math.max(0, [found, current, rows.findIndex(({ header }) => !header)].find((at) => at >= 0) ?? 0) : -1, held: focused && Boolean(side.held) };
   }
 
-  const fold = ({ name }, folded) => { state.folded[name] = folded; };
+  const fold = ({ id }, folded) => { state.folded[id.slice(1)] = folded; };
 
   /** The rows that one can change places with: the ones of its level. */
   const lineOf = (rows, { inside }) => rows.filter((one) => one.inside === inside);
@@ -415,7 +418,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     const [next, last] = [rows[index], rows[index - 1]];
     const into = next && !next.header ? next.status : last?.header ? last.name : last?.status;
     if (last?.header) fold(last, false);
-    edit("channel/edit", { target: row.id, status: row.inside ? row.status : into ?? "", before: next && !next.header ? next.id : null });
+    edit("channel/edit", { target: row.id, status: into ?? "", before: next && !next.header ? next.id : null });
   }
 
   /** Moves a row one place up or down. A status goes over the whole one next to it. */
@@ -498,9 +501,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
 
   /** Leaves the keys for the text. */
   function release() {
-    side = undefined;
-    picked = undefined;
-    chosen = 0;
+    [side, picked, chosen] = [undefined, undefined, 0];
   }
 
   /** What the person gave for the account. The message that was waiting for it goes after. */

@@ -155,10 +155,10 @@ function sidebarRows({ above, rows, current, chosen, held }, where, height, widt
   const first = Math.max(0, (chosen < 0 ? current : chosen) - (height - head.length) + 1);
   const list = rows.slice(first).map(({ title, depth, more, header, folded, count, pinned, key }, i) => {
     const at = first + i;
-    const mark = header ? `${folded ? "▸" : "▾"} ` : "  ".repeat(depth);
+    const mark = "  ".repeat(depth) + (header ? `${folded ? "▸" : "▾"} ` : "");
     const end = at === chosen && held ? "↕" : header ? [pinned && "•", key, count].filter(Boolean).join(" ") : more ? "›" : "";
     const text = `${fit(` ${mark}${clean(title)}`, width - 3 - Bun.stringWidth(end))} ${end} `;
-    return paint(at === chosen ? 7 : at === current ? 1 : header ? 36 : 90, text);
+    return paint(at === chosen ? 7 : at === current ? 1 : header && !depth ? 36 : 90, text);
   });
   const all = [...head, ...list];
   return Array.from({ length: height }, (_, i) => {

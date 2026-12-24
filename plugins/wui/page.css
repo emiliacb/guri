@@ -73,6 +73,7 @@ nav > .act { max-width: 100%; overflow: hidden; margin: 4px 6px; font-size: 13px
 .row.dragged { z-index: 1; background: var(--raised); box-shadow: 0 4px 14px rgb(0 0 0 / 0.18); }
 .row.before::before, .row.after::after { content: ""; position: absolute; inset: -1px 6px auto; height: 2px; border-radius: 1px; background: var(--accent); }
 .row.after::after { inset: auto 6px -1px; }
+.status.below { margin-top: 0; color: var(--quiet); font-weight: 400; }
 .channel.current { color: var(--text); font-weight: 600; }
 .row.chosen { background: var(--accent); color: var(--raised); }
 .row.chosen .act { color: inherit; }
