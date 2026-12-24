@@ -31,9 +31,9 @@ export function addPlugin(dir, name, code, manifest) {
 export function createData() {
   const dir = mkdtempSync(join(tmpdir(), "guri-test-"));
   addPlugin(dir, "claude", "export const answer = (request) => globalThis.answerForTests(request); export const readAccount = ({ text }) => { if (!text.startsWith('token-')) throw new Error('that is not a token'); return text.trim(); };", {
-    "provider/claude/ask": { function: "answer", models: ["sonnet"], secrets: ["SECRET_FOR_TESTS"] },
-    "provider/mine/ask": { function: "answer", models: ["mine"] },
-    "provider/mine/account": { function: "readAccount", title: "Mine", command: "get a token" },
+    "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"], secrets: ["SECRET_FOR_TESTS"] },
+    "provider/mine/ask": { function: "answer", help: "answers", models: ["mine"] },
+    "provider/mine/account": { function: "readAccount", help: "reads the token", title: "Mine", command: "get a token" },
   });
   cpSync(join(ROOT, "plugins", "wui"), join(dir, "plugins", "wui"), { recursive: true });
   const wui = join(dir, "plugins", "wui", "wui.js");

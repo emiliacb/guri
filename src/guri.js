@@ -159,8 +159,8 @@ const SETTINGS = {
  * @typedef {object} Path
  * @property {string} [by] who can reach it from outside, with spaces between: a "guest" is a screen that has not logged in, a "person" one that has, and a "bot" uses it as a tool, or with `call`. Without it, only the code of guri and of the plugins
  * @property {string} [as] its name as a /command of a person and as a tool of a bot
- * @property {string} [help]
- * @property {string[]} [params] what follows the name of the command, in order, and what the tool takes. One ending in ? is optional
+ * @property {string} help what it does, in one sentence. One that replaces another keeps the one it had
+ * @property {string[]} [params] what it takes. For one with a name, what follows the command, in order. One ending in ? is optional
  * @property {{ help?: string, params?: string[] }} [tool] what is different for a bot
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
  * @property {(input: Record<string, any>, who: Who) => any} run returns a text, or an object with a `text` and what an After has
@@ -312,11 +312,13 @@ export class Guri extends Db {
    * one before, and keeps what it does not say of itself, like who can reach it.
    */
   readPaths() {
-    const rows = this.sql("SELECT ui || '/' || feature AS path, plugin, function FROM ui").filter(({ plugin }) => this.plugins.has(plugin));
+    const rows = this.sql("SELECT ui || '/' || feature AS path, plugin, function, true AS replaces FROM ui").filter(({ plugin }) => this.plugins.has(plugin));
     const paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
 
-    for (const { path, plugin, function: name, ...facts } of [...this.plugins.paths(), ...rows]) {
+    for (const { path, plugin, function: name, replaces, ...facts } of [...this.plugins.paths(), ...rows]) {
       const before = paths.get(path);
+      if (replaces && !before) continue;
+      if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
       const run = async (input, who = {}) => {
         const { [name]: run } = await this.plugins.load(plugin);
         if (typeof run !== "function") throw new Fatal(`${path} needs ${name}, and the plugin ${plugin} does not export it`);

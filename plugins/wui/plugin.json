@@ -1,13 +1,13 @@
 {
-  "wui/ui/open": "start",
-  "wui/session/login": "login",
-  "wui/session/quit": "quit",
-  "wui/message/list": "messageNode",
-  "wui/message/write": "promptNodes",
-  "wui/message/copy": "copy",
-  "wui/image/attach": "attachImages",
-  "wui/channel/list": "drawerNodes",
-  "wui/account/connect": "accountNode",
-  "wui/work/show": "loading",
-  "wui/notice/show": "noticeNode"
+  "wui/ui/open": { "function": "start", "params": ["url", "openTerminal", "attach", "plugins", "state", "rows", "load"], "help": "opens the browser UI, and returns what closes it" },
+  "wui/session/login": { "function": "login", "params": ["door", "login"], "help": "asks for the username and the password" },
+  "wui/session/quit": { "function": "quit", "params": [], "help": "closes the screen of the person" },
+  "wui/message/list": { "function": "messageNode", "params": ["message", "again?", "picked?"], "help": "draws a message" },
+  "wui/message/write": { "function": "promptNodes", "params": ["person", "channel"], "help": "draws what goes before the text that the person is writing" },
+  "wui/message/copy": { "function": "copy", "params": ["text"], "help": "copies what was selected" },
+  "wui/image/attach": { "function": "attachImages", "params": ["files", "save"], "help": "turns pasted images into their marks" },
+  "wui/channel/list": { "function": "drawerNodes", "params": ["items", "chosen"], "help": "draws the channels, commands or names to choose from" },
+  "wui/account/connect": { "function": "accountNode", "params": ["account", "actions"], "help": "asks for the account that a bot needs" },
+  "wui/work/show": { "function": "loading", "params": ["work", "ms"], "help": "says what a bot is doing" },
+  "wui/notice/show": { "function": "noticeNode", "params": ["text"], "help": "draws something that went wrong" }
 }

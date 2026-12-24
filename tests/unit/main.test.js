@@ -41,7 +41,7 @@ beforeAll(async () => {
     const last = JSON.stringify(messages.at(-1));
     if (last.includes("tool_result")) return { content: [{ type: "text", text: last.includes("EDITED") ? "changed it" : "something else" }], stop: "end_turn" };
     return { content: [{ type: "tool_use", id: "call_1", name: "bash", input: { command: "sed -i.bak 's/this list/the list of a bot/' ${join(code, "src", "paths.js")}; sleep 2; echo EDITED" } }], stop: "tool_use" };
-  };`, { "provider/claude/ask": { function: "answer", models: ["sonnet"] } });
+  };`, { "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"] } });
   close(createGuri(dir));
   gateway = Bun.spawn([process.execPath, main, "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   for (const stream of [gateway.stdout, gateway.stderr]) (async () => { for await (const part of stream) printed += new TextDecoder().decode(part); })();
@@ -85,7 +85,7 @@ test("the check leaves the data as it was, and says what is wrong", () => {
   const before = read();
   const check = () => Bun.spawnSync([process.execPath, main, "check", "--dir", dir]);
   expect(check().stdout.toString()).toContain("works");
-  addPlugin(dir, "claude", "export const other = 1;", { "provider/claude/ask": { function: "answer", models: ["sonnet"] } });
+  addPlugin(dir, "claude", "export const other = 1;", { "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"] } });
   expect(check().stderr.toString()).toContain("does not export answer");
   expect(read()).toEqual(before);
   expect(printed).toContain("The gateway is running");

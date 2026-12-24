@@ -19,9 +19,11 @@ close();
 
 Who asks is who logged in, never something in the input, and each path checks what they can do. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs any path, as skills/make-plugin says.
 
+`path/list` returns every path that there is now, also the ones of the plugins, with its `path`, `by`, `as`, `params`, `help` and `plugin`. A bot gets the same with the tool help, or with `call`. `under` leaves only the ones that start with it. These are the ones of the core, with more detail:
+
 | Path | Who | Input, and its name as a /command and a tool |
 |---|---|---|
-| path/list | guest, person, bot | under: only the ones that start with it. Returns `paths`, with who can reach each one. Before logging in, only the ones of a UI. /help |
+| path/list | guest, person, bot | under. Before logging in, only the ones of a UI. /help |
 | session/open | guest | name, password |
 | view/open | person | channel, or null for none. Its messages arrive in the event view/changed |
 | message/send | person, bot | channel, text. From a person, a text that starts with / is a command. From a bot it is a task for the bot there |

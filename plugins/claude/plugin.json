@@ -1,10 +1,18 @@
 {
   "provider/claude/ask": {
     "function": "askApi",
+    "params": ["key", "model", "system", "messages", "tools", "effort", "maxTokens", "seconds"],
+    "help": "the next step of a bot, from the Claude API",
     "models": ["opus", "sonnet", "haiku", "fable"],
     "key": { "name": "anthropic-api-key", "title": "Claude API key", "url": "https://platform.claude.com/settings/keys" },
     "secrets": ["ANTHROPIC_API_KEY"]
   },
-  "agent/claude/ask": { "function": "askCode", "models": ["claude-code"], "color": "#d97757" },
-  "agent/claude/account": { "function": "readAccount", "title": "Claude", "command": "claude setup-token" }
+  "agent/claude/ask": {
+    "function": "askCode",
+    "params": ["account", "system", "messages", "tools", "effort", "seconds"],
+    "help": "the next step of @claude, from Claude Code with the account of who asks",
+    "models": ["claude-code"],
+    "color": "#d97757"
+  },
+  "agent/claude/account": { "function": "readAccount", "params": ["text"], "help": "the token in what a person pasted, as it is saved", "title": "Claude", "command": "claude setup-token" }
 }
