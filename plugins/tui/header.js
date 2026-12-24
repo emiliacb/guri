@@ -19,8 +19,8 @@ export function headerRow(places, channel, width, { view, page, sides, go, seek,
   const turns = page ? ["page", "messages"].flatMap((one) => [{ text: paint(one === page ? 1 : "4;90", one[0].toUpperCase() + one.slice(1)), ...(one !== page && { run: turn }) }, " "]) : [];
   const end = [...turns, ...(parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : []), ...button("right")];
   let room = width - [...button("left"), ...end].map((one) => Bun.stringWidth(one.text ?? one)).reduce((a, b) => a + b, 0);
-  const cut = (text) => {
-    const shown = room > 1 ? short(clean(text), room) : "";
+  const cut = (text, spare = 0) => {
+    const shown = room - spare > 1 ? short(clean(text), room - spare) : "";
     room -= Bun.stringWidth(shown);
     return shown;
   };
@@ -28,7 +28,7 @@ export function headerRow(places, channel, width, { view, page, sides, go, seek,
     ...(i ? [paint(90, cut("/"))] : []),
     i === parts.length - 1 ? { text: paint(1, cut(title)), ...(!view && { run: seek }) } : { text: paint(90, cut(title)), ...(id && { run: () => go(id) }) },
   ]);
-  const says = [...(goal ? [paint(90, cut(`  ${goal}`))] : []), ...(asked ? [paint(90, cut("  ")), { text: paint("4;90", cut(asked.title)), run: () => go(asked.id) }] : [])];
+  const says = [...(goal ? [paint(90, cut(`  ${goal}`, asked ? Bun.stringWidth(asked.title) + 2 : 0))] : []), ...(asked ? [paint(90, cut("  ")), { text: paint("4;90", cut(asked.title)), run: () => go(asked.id) }] : [])];
   const tabs = (view?.tabs ?? []).flatMap(({ title, path, current, news }) => [paint(90, cut("  ")), { text: paint(current ? 1 : "4;90", cut(`${title}${news ? " ●" : ""}`)), run: () => choose(path) }]);
   return rowOf(...button("left"), ...names, ...tabs, ...says, " ".repeat(Math.max(0, room)), ...end);
 }
