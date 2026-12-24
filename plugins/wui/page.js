@@ -3,6 +3,7 @@ import { EMPTY, activityOf, connect, connectUi, createApp, createNavigation, loa
 import { element } from "./element.js";
 import { icon } from "./icon.js";
 import { keepSideways, markdownNodes, selectedText } from "./markdown.js";
+import { openMenu } from "./menu.js";
 import { addTooltip, withHint } from "./tooltip.js";
 
 const SOCKET = `ws://${location.host}/socket`;
@@ -95,9 +96,9 @@ function sidebarNodes({ tabs, onBar, note, failed, above, up, rows, bottom, curr
     return withHint(Object.assign(button("tab", kinds.filter(Boolean).join(" "), title), { path }), title);
   }));
   const nodes = rows.map((row, i) => {
-    const { header, title, text, actions = [], folded, count, pinned, collapsed, key, more } = row;
+    const { header, title, text, view, actions = [], folded, count, pinned, collapsed, key, more } = row;
     const kinds = [header ? "status" : "channel", i === bottom && "bottom", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
-    const parts = header && row.view ? [element("small", "", count || "")] : header ? [
+    const parts = header && view ? [element("small", "", count || "")] : header ? [
       withHint(button("pin", pinned ? "act on" : "act", icon(pinned ? "unpin" : "pin")), pinned ? "Stop keeping it above the others" : "Keep it above the others"),
       withHint(button("default", "act", icon(collapsed ? "unfold" : "fold")), `Now it is ${collapsed ? "folded" : "unfolded"} when guri opens. Change it`),
       withHint(button("key", key ? "act on" : "act", key ?? icon("key")), "Click and press the key that gives this status to a channel"),
@@ -105,6 +106,7 @@ function sidebarNodes({ tabs, onBar, note, failed, above, up, rows, bottom, curr
     ] : [
       ...(text ? [element("small", "about", text)] : []),
       ...actions.slice(1).map((action, at) => withHint(Object.assign(button("action", "act more", action.key), { action: at + 1 }), action.title)),
+      ...(view ? [] : [withHint(button("menu", "act more", icon("more")), "What to do with it")]),
       ...(more ? [withHint(button("inside", "act", icon("chevron-right")), "See what is inside")] : []),
     ];
     const node = Object.assign(element("div", ["row", ...kinds].filter(Boolean).join(" "), header ? icon(folded ? "chevron-right" : "chevron-down") : "", element("span", "", title), ...parts), { row });
@@ -434,9 +436,31 @@ function openChat(app, ui) {
   function attendSidebar(where, node) {
     let held; // the row, where it was taken, and before which one it would go
 
-    function click({ act, up, id, path, action }, row) {
+    /** Below what was pressed, or where the mouse is. */
+    function showMenu(row, place) {
+      const { id, name } = row;
+      selecting = false; // so letting the button go does not take the keys from the menu
+      openMenu(row, app.statuses(), place, {
+        open: () => navigation.click(where, id),
+        inside: () => navigation.enter(where, id),
+        key: () => navigation.enter(where, undefined, id),
+        edit: (changes) => navigation.edit("status/edit", { name, ...changes }),
+        status: (status) => navigation.edit("channel/edit", { channel: id, status }),
+        create: () => editor.open(`/create ${name.replace("#", "")}/`),
+        rename() {
+          navigation.click(where, id);
+          editor.open(`/rename ${name.replace("#", "").split("/").at(-1)}`);
+        },
+        action: (action) => navigation.click(where, id, { action }),
+        close: () => field.focus({ preventScroll: true }),
+      });
+    }
+
+    function click(target, row) {
+      const { act, up, id, path, action } = target;
       const { name, pinned, collapsed } = row ?? {};
-      if (act === "new") editor.open("/status ");
+      if (act === "menu") showMenu(row, target.getBoundingClientRect());
+      else if (act === "new") editor.open("/status ");
       else if (act === "back") navigation.enter(where, up, id);
       else if (act === "inside") navigation.enter(where, row.id);
       else if (act === "tab") navigation.choose(where, path);
@@ -472,6 +496,12 @@ function openChat(app, ui) {
       drawn[where] = undefined; // the row that was dragged goes back
       redraw();
     });
+    node.addEventListener("contextmenu", (event) => {
+      const row = event.target.closest(".row")?.row;
+      event.preventDefault();
+      held = undefined;
+      if (row) showMenu(row, { x: event.clientX, y: event.clientY, width: 0, height: 0 });
+    });
     node.addEventListener("pointercancel", () => {
       held = undefined;
       drawn[where] = undefined;
@@ -493,7 +523,7 @@ function openChat(app, ui) {
     drawStatus();
     pin();
   });
-  chat.addEventListener("pointerdown", ({ target }) => { selecting = target !== field; });
+  chat.addEventListener("pointerdown", ({ target, button }) => { selecting = target !== field && !(button && target.closest("nav")); });
   addEventListener("pointerup", async () => {
     if (!selecting) return;
     await navigation.copy(selectedText(getSelection(), nodes), ui["message/copy"]);

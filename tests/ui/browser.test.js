@@ -1,89 +1,20 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { URL, createBrowser } from "../browser.js";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { PASSWORD, PORT, ROOT, addViews, createGateway, provider, until, views } from "../setup.js";
+import { PORT, addViews, createGateway, provider, until, views } from "../setup.js";
 
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const URL = `http://127.0.0.1:${PORT}`;
-const CODES = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Backspace: 8, Enter: 13, Escape: 27, Tab: 9 };
 const guri = createGateway();
-const errors = [];
-let server;
-let chrome;
-let cdp; // sends a command to Chrome
-
-/** The value of an expression in the page. */
-const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
-const TITLE = `((row) => ((row.querySelector(":scope > .icon")?.style.getPropertyValue("--icon").match(/right|down/)[0] ?? "").replace("right", "▸ ").replace("down", "▾ ")) + row.querySelector("span").textContent)`;
-/** What is seen, with the row where it is after a ‹ and the chosen one after a >. */
-const rows = (side) => value(`[...document.querySelectorAll("#${side} .back, #${side} .row")].map((row) => row.classList.contains("back") ? "‹" + row.textContent : (row.classList.contains("chosen") ? ">" : "") + ${TITLE}(row)).join()`);
-const shows = (side, text) => until(async () => await rows(side) === text, `${text} at the ${side}`);
-const place = () => value('document.querySelector("#prompt").innerText');
-const opens = (name) => until(async () => (await place()).endsWith(name), `${name} is open`);
-
-async function press(key, text) {
-  await cdp("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key, code: key, windowsVirtualKeyCode: CODES[key], text });
-  await cdp("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: CODES[key] });
-  await Bun.sleep(60);
-}
-
-async function write(text) {
-  await cdp("Input.insertText", { text });
-  await press("Enter", "\r");
-}
-
-const mouse = (type, { x, y }, button = "left") => cdp("Input.dispatchMouseEvent", { type, x, y, button, buttons: type === "mouseReleased" || button === "none" ? 0 : button === "right" ? 2 : 1, clickCount: button === "none" ? 0 : 1 });
-const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
-
-const clickOn = async (selector, text) => {
-  const box = await value(`(() => { const { x, y, width, height } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + Math.min(20, width / 2), y: y + height / 2 }; })()`);
-  await mouse("mousePressed", box);
-  await mouse("mouseReleased", box);
-};
+const { boxOf, cdp, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   guri.config.channels["/"].bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
-  if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
-  server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit" });
-  await until(() => fetch(URL).then(() => true, () => false), "the page is served");
-
-  chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${mkdtempSync(join(tmpdir(), "guri-test-"))}`, "--window-size=1300,760", "--no-first-run", "about:blank"], { stdout: "ignore", stderr: "pipe" });
-  let said = "";
-  for await (const part of chrome.stderr) {
-    said += new TextDecoder().decode(part);
-    if (/DevTools listening on \S+\s/.test(said)) break;
-  }
-  const { host } = new globalThis.URL(said.match(/DevTools listening on (\S+)/)[1]);
-  const { webSocketDebuggerUrl } = await until(async () => (await (await fetch(`http://${host}/json`)).json()).find(({ type }) => type === "page"), "Chrome has a page");
-  const socket = new WebSocket(webSocketDebuggerUrl);
-  const waiting = new Map();
-  await new Promise((done) => { socket.onopen = done; });
-  socket.onmessage = ({ data }) => {
-    const { id, method, params, result, error } = JSON.parse(data);
-    if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description);
-    if (method === "Log.entryAdded" && params.entry.source === "security") errors.push(params.entry.text);
-    waiting.get(id)?.(result ?? error);
-  };
-  cdp = (method, params = {}) => new Promise((done) => {
-    const id = waiting.size + 1;
-    waiting.set(id, done);
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-  await cdp("Runtime.enable");
-  await cdp("Log.enable");
-  await cdp("Page.navigate", { url: URL });
-  await until(() => value('Boolean(document.querySelector("#door input[type=password]"))'), "the login");
+  await open();
 }, 30_000);
 
-afterAll(() => {
-  chrome?.kill();
-  server?.kill();
-});
+afterAll(close);
 
 test("it only answers to its own page", async () => {
   const status = async (path, headers) => (await fetch(URL + path, { headers })).status;
@@ -93,11 +24,7 @@ test("it only answers to its own page", async () => {
 });
 
 test("it asks for the password", async () => {
-  await value('document.querySelector("#door input").focus()');
-  await cdp("Input.insertText", { text: "emilia" });
-  await value('document.querySelector("#door input[type=password]").focus()');
-  await write(PASSWORD);
-  await until(async () => (await place()).includes("no channel"), "the chat");
+  await login();
   expect(await value('document.querySelector(".empty").innerText')).toContain("No channel is open");
   await write("hello");
   await until(() => value('document.querySelector("#status").innerText.includes("go to a channel first")'), "the notice");

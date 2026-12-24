@@ -1,0 +1,101 @@
+/** The page of a gateway in a Chrome without a window, with a person that writes and uses the mouse. */
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PASSWORD, PORT, ROOT, until } from "./setup.js";
+
+const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const URL = `http://127.0.0.1:${PORT}`;
+const CODES = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Backspace: 8, Enter: 13, Escape: 27, Tab: 9 };
+const TITLE = `((row) => ((row.querySelector(":scope > .icon")?.style.getPropertyValue("--icon").match(/right|down/)[0] ?? "").replace("right", "▸ ").replace("down", "▾ ")) + row.querySelector("span").textContent)`;
+
+const PREFERENCES = { credentials_enable_service: false, profile: { password_manager_enabled: false, password_manager_leak_detection: false } }; // its window about the password takes the keys and the mouse from the page
+
+export { URL };
+
+export function createBrowser(guri) {
+  const errors = [];
+  const waiting = new Map(); // what Chrome has to answer
+  let server;
+  let chrome;
+  let socket;
+
+  /** Sends a command to Chrome. */
+  const cdp = (method, params = {}) => new Promise((done) => {
+    const id = waiting.size + 1;
+    waiting.set(id, done);
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+  /** The value of an expression in the page. */
+  const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
+  /** What is seen, with the row where it is after a ‹ and the chosen one after a >. */
+  const rows = (side) => value(`[...document.querySelectorAll("#${side} .back, #${side} .row")].map((row) => row.classList.contains("back") ? "‹" + row.textContent : (row.classList.contains("chosen") ? ">" : "") + ${TITLE}(row)).join()`);
+  const shows = (side, text) => until(async () => await rows(side) === text, `${text} at the ${side}`);
+  const place = () => value('document.querySelector("#prompt").innerText');
+  const opens = (name) => until(async () => (await place()).endsWith(name), `${name} is open`);
+
+  async function press(key, text) {
+    await cdp("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key, code: key, windowsVirtualKeyCode: CODES[key], text });
+    await cdp("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: CODES[key] });
+    await Bun.sleep(60);
+  }
+
+  async function write(text) {
+    await cdp("Input.insertText", { text });
+    await press("Enter", "\r");
+  }
+
+  const mouse = (type, { x, y }, button = "left") => cdp("Input.dispatchMouseEvent", { type, x, y, button, buttons: type === "mouseReleased" || button === "none" ? 0 : button === "right" ? 2 : 1, clickCount: button === "none" ? 0 : 1 });
+  const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
+  /** Clicks on the first one that starts with a text. */
+  async function clickOn(selector, text, button) {
+    const box = await value(`(() => { const { x, y, width, height } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + Math.min(20, width / 2), y: y + height / 2 }; })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, button);
+  }
+
+  async function open() {
+    if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
+    server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit" });
+    await until(() => fetch(URL).then(() => true, () => false), "the page is served");
+
+    const profile = mkdtempSync(join(tmpdir(), "guri-test-"));
+    mkdirSync(join(profile, "Default"));
+    writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify(PREFERENCES));
+    chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", "about:blank"], { stdout: "ignore", stderr: "pipe" });
+    let said = "";
+    for await (const part of chrome.stderr) {
+      said += new TextDecoder().decode(part);
+      if (/DevTools listening on \S+\s/.test(said)) break;
+    }
+    const { host } = new globalThis.URL(said.match(/DevTools listening on (\S+)/)[1]);
+    const { webSocketDebuggerUrl } = await until(async () => (await (await fetch(`http://${host}/json`)).json()).find(({ type }) => type === "page"), "Chrome has a page");
+    socket = new WebSocket(webSocketDebuggerUrl);
+    await new Promise((done) => { socket.onopen = done; });
+    socket.onmessage = ({ data }) => {
+      const { id, method, params, result, error } = JSON.parse(data);
+      if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description);
+      if (method === "Log.entryAdded" && params.entry.source === "security") errors.push(params.entry.text);
+      waiting.get(id)?.(result ?? error);
+    };
+    await cdp("Runtime.enable");
+    await cdp("Log.enable");
+    await cdp("Page.navigate", { url: URL });
+    await until(() => value('Boolean(document.querySelector("#door input[type=password]"))'), "the login");
+  }
+
+  async function login() {
+    await value('document.querySelector("#door input").focus()');
+    await cdp("Input.insertText", { text: "emilia" });
+    await value('document.querySelector("#door input[type=password]").focus()');
+    await write(PASSWORD);
+    await until(async () => (await place()).includes("no channel"), "the chat");
+  }
+
+  async function close() {
+    chrome?.kill();
+    server?.kill();
+    await server?.exited; // the next page has the same port
+  }
+
+  return { boxOf, cdp, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, value, write };
+}
