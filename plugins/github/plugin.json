@@ -2,6 +2,7 @@
   "about": { "title": "GitHub", "help": "Each agent with a GitHub App of its own, for its code, issues and pull requests", "loses": "The agents that you connected to GitHub go back to the login of the computer: what they do there will have your name, and they can reach everything that you can." },
   "GET /github/apps/:agent": { "function": "options", "by": "owner", "settings": "agent", "params": ["agent"], "help": "what an agent has in GitHub" },
   "POST /github/apps/:agent": { "function": "connect", "by": "owner", "params": ["agent", "organization?"], "help": "connect an agent to GitHub: get the link that makes its app, once and for an hour" },
+  "DELETE /github/apps/:agent": { "function": "disconnect", "by": "owner", "params": ["agent"], "help": "disconnect an agent from GitHub, and forget its key" },
   "PUT /github/apps/:agent/people/:person": { "function": "share", "by": "owner", "params": ["agent", "person", "on"], "help": "let a person make an agent use GitHub, or not anymore" },
   "GET /github/connect/:id": { "function": "start", "by": "guest", "params": ["id"], "help": "the page that takes a browser to GitHub to make the app of an agent" },
   "GET /github/callback": { "function": "callback", "by": "guest", "params": ["state?", "code?"], "help": "where a browser comes back from GitHub with the new app" },

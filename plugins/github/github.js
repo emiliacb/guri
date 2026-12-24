@@ -4,7 +4,7 @@
  */
 import { Fatal } from "guri";
 import { end } from "./access.js";
-import { appOf, installLink, nameOf, saveApp } from "./apps.js";
+import { appOf, installLink, nameOf, saveApp, saveKey } from "./apps.js";
 import { NO_ADDRESS } from "./connect.js";
 
 export { choose, environment, status } from "./access.js";
@@ -28,6 +28,7 @@ export async function options({ agent }, { dir, url, call, person: owner }) {
       const change = { path: "PUT /github/apps/:agent/people/:person", input: { agent, person: name }, field: "on" };
       return { name: `people.${name}`, type: "switch", title: `Let @${name} make it use GitHub`, help: `When @${name} asks @${agent} for something, in any channel`, value: on, change, confirm: on ? undefined : `@${name} will be able to make @${agent} read and change every repository of its app` };
     }),
+    { name: "disconnect", type: "action", title: "Disconnect from GitHub", help: "What it did there stays", label: "Disconnect", danger: true, confirm: `@${agent} stops being ${nameOf(app)} and goes back to the login of the computer: what it does in GitHub will have your name. Its key is forgotten, so to connect it again it needs a new app`, change: { path: "DELETE /github/apps/:agent", input: { agent } } },
   ] };
 }
 
@@ -49,4 +50,14 @@ export async function share({ agent, person: name, on }, who) {
   if (!on) await end(who, agent, name);
   who.call("view/refresh", { path: "GET /settings" });
   return { text: `@${name} ${on ? "can" : "cannot"} make @${agent} use GitHub${on ? "" : " anymore"}.` };
+}
+
+/** DELETE /github/apps/:agent. GitHub has no way to delete an app from here. */
+export async function disconnect({ agent }, who) {
+  const app = find(who.dir, agent);
+  saveApp(who.dir, agent);
+  await saveKey(who, agent, null);
+  await end(who, agent);
+  who.call("view/refresh", { path: "GET /settings" });
+  return { text: `@${agent} is not connected to GitHub anymore. The app ${app.slug} is still there, without use: delete it in GitHub, in the settings of ${app.owner.login}, Developer settings, GitHub Apps.` };
 }
