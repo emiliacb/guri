@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Plugins } from "../../src/plugins.js";
@@ -14,11 +14,12 @@ const blocksOf = (skill, ...languages) => languages.map((language) => readFileSy
 test("a folder with the name of an included plugin replaces it", async () => {
   const dir = mkdtempSync(join(tmpdir(), "guri-test-"));
   const plugins = new Plugins(dir);
-  expect(plugins.names()).toEqual(["boat", "claude", "tui", "wui"]);
+  const included = readdirSync(join(ROOT, "plugins")).sort();
+  expect(plugins.names()).toEqual(included);
   expect(plugins.folderOf("tui")).toBe(join(ROOT, "plugins", "tui"));
 
   addPlugin(dir, "tui", "export const start = () => 'mine';", { "tui/ui/open": "start" });
-  expect(plugins.names()).toEqual(["boat", "claude", "wui", "tui"]);
+  expect(plugins.names()).toEqual([...included.filter((name) => name !== "tui"), "tui"]);
   expect((await plugins.load("tui")).start()).toBe("mine");
   writeFileSync(join(dir, "plugins", "tui", "tui.js"), "export const start = () => 'changed';");
   await plugins.forget();
