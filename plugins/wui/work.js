@@ -3,6 +3,7 @@
  * says what the gateway says today: the first agent that works in each channel, with the tool that it uses. The steps of a turn, several
  * agents in one channel, when a turn really started and whether it failed go here too when the gateway sends them.
  */
+import { machineText } from "/ui.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { withHint } from "./tooltip.js";
@@ -91,7 +92,7 @@ export function workNode(stop) {
   return {
     node,
     update(work, ms) {
-      const [now, long] = [doing(work), `· ${lasted(ms)}`];
+      const [now, long] = work.machine ? [machineText(work.machine), ""] : [doing(work), `· ${lasted(ms)}`];
       if (text.textContent !== now) text.textContent = now;
       if (time.textContent !== long) time.textContent = long;
     },
