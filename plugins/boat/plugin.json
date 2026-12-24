@@ -1,0 +1,4 @@
+{
+  "program/run": { "function": "run", "when": "boat", "key": { "name": "boat-api-key", "title": "boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
+  "agent/wake": { "function": "wake", "when": "boat", "key": { "name": "boat-api-key", "title": "boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } }
+}

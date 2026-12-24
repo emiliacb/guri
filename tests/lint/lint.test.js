@@ -46,6 +46,11 @@ test("the core does not know any provider, or its models", () => {
   expect(wrong(files.filter(({ path }) => path.startsWith("src/")), ({ code }) => /claude|anthropic|opus|sonnet|haiku|fable/i.test(code))).toEqual([]);
 });
 
+test("only the plugin that has the machines names them, and it does not know who answers for the bots", () => {
+  expect(wrong(files.filter(({ path }) => /^(src|plugins\/(?!boat\/))/.test(path)), ({ code }) => /\bboat\b/i.test(code))).toEqual([]);
+  expect(wrong(files.filter(({ path }) => path.startsWith("plugins/boat/")), ({ code }) => /claude|anthropic/i.test(code))).toEqual([]);
+});
+
 test("the text is tidy", () => {
   expect(wrong(files, ({ code }) => /[ \t]+$/m.test(code) || /\r|\t/.test(code) || !code.endsWith("\n") || code.endsWith("\n\n"))).toEqual([]);
 });

@@ -14,11 +14,11 @@ const blocksOf = (skill, ...languages) => languages.map((language) => readFileSy
 test("a folder with the name of an included plugin replaces it", async () => {
   const dir = mkdtempSync(join(tmpdir(), "guri-test-"));
   const plugins = new Plugins(dir);
-  expect(plugins.names()).toEqual(["claude", "tui", "wui"]);
+  expect(plugins.names()).toEqual(["boat", "claude", "tui", "wui"]);
   expect(plugins.folderOf("tui")).toBe(join(ROOT, "plugins", "tui"));
 
   addPlugin(dir, "tui", "export const start = () => 'mine';", { "tui/ui/open": "start" });
-  expect(plugins.names()).toEqual(["claude", "wui", "tui"]);
+  expect(plugins.names()).toEqual(["boat", "claude", "wui", "tui"]);
   expect((await plugins.load("tui")).start()).toBe("mine");
   writeFileSync(join(dir, "plugins", "tui", "tui.js"), "export const start = () => 'changed';");
   await plugins.forget();
