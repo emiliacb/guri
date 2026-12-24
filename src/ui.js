@@ -378,13 +378,13 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     }));
     const open = (row) => here.startsWith(`${row.name}/`) ? [row, ...grouped(rowsIn(all.find(({ id }) => id === row.id), row.depth + 1), row.depth + 1, row.id)] : [row];
     const statuses = app.statuses();
-    /** The rows of a level: each status goes with its channels below. Inside a channel, only the statuses that have some. */
+    /** The rows of a level: each status that has some goes with its channels below. */
     function grouped(level, depth, inside) {
       const groups = (pinned) => statuses.filter((status) => Boolean(status.pinned) === pinned).flatMap((status) => {
         const channels = level.filter((item) => item.status === status.name);
         const key = inside ? `${status.name}/${inside}` : status.name; // each level folds its own
         const folded = state.folded[key] ?? Boolean(status.collapsed);
-        return depth && !channels.length ? [] : [{ ...status, id: `/${key}`, title: status.name, header: true, folded, count: channels.length, depth, inside }, ...(folded ? [] : channels.flatMap(open))];
+        return !channels.length ? [] : [{ ...status, id: `/${key}`, title: status.name, header: true, folded, count: channels.length, depth, inside }, ...(folded ? [] : channels.flatMap(open))];
       });
       return [...groups(true), ...level.filter(({ status }) => !status).flatMap(open), ...groups(false)];
     }

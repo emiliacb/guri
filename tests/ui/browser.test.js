@@ -172,7 +172,10 @@ test("two Backspaces with nothing written leave the channel, and holding it down
 
 test("a status is given with its key, and by dragging", async () => {
   for (const name of ["todo", "doing"]) guri.editStatus(name, { key: name[0] });
-  await shows("left", "#sales,#terminal,trip,▾ todo,▾ doing");
+  await press("ArrowLeft");
+  await press("d", "d");
+  await shows("left", "#sales,▾ doing,>#terminal,trip");
+  await press("Escape");
   const drag = async (from, to, below) => {
     const [start, end] = [await boxOf(from), await boxOf(to)];
     await mouse("mousePressed", start);
@@ -180,12 +183,8 @@ test("a status is given with its key, and by dragging", async () => {
     await mouse("mouseMoved", { ...start, y: end.y + below });
     await mouse("mouseReleased", { ...start, y: end.y + below });
   };
-  await drag("#sales", "▾ todo", 10);
-  await shows("left", "#terminal,trip,▾ todo,#sales,▾ doing");
-  await press("Escape");
-  await press("ArrowLeft");
-  await press("d", "d");
-  await shows("left", "▾ todo,#sales,▾ doing,>#terminal,trip");
+  await drag("#sales", "▾ doing", 10);
+  await shows("left", "▾ doing,#sales,#terminal,trip");
   await press("Escape");
 });
 
@@ -193,6 +192,8 @@ test("a click folds a status and opens a channel", async () => {
   const click = async (text) => { const box = await boxOf(text); await mouse("mousePressed", box); await mouse("mouseReleased", box); };
   await click("▾ doing");
   await until(async () => (await rows("left")).endsWith("▸ doing"), "doing is folded");
+  await click("▸ doing");
+  await shows("left", "▾ doing,#sales,#terminal,trip");
   await click("#sales");
   await until(async () => (await place()).includes("#sales"), "#sales is open");
 });
