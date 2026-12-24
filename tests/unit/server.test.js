@@ -41,7 +41,7 @@ test("each path of the core says who can reach it", () => {
   expect(core).toEqual([
     "GET /paths | guest person bot /help help", "GET /health | guest", "POST /sessions | guest", "GET /sessions | person", "DELETE /sessions/:id | person",
     "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "PUT /screens/:screen | person", "view/refresh | code",
-    "path/call | bot call", "GET /messages | person", "POST /messages | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person", "POST /images | person", "GET /images/:name | person",
+    "path/call | bot call", "GET /messages | person", "POST /messages | person bot", "PATCH /messages/:id | person bot", "GET /messages/:id/log | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person", "POST /images | person", "GET /images/:name | person",
     "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | code", "secret/save | code", "PUT /agents/:name/away | person bot",
     "agent/forget | person bot /clear clear", "agent/compact | person bot /compact compact", "agent/model | bot model", "agent/color | bot color", "GET /config | person bot config",
     "GET /settings | person /settings", "PATCH /config | owner", "config/save | code", "PUT /plugins/:name | owner", "POST /links | person", "DELETE /links/:bridge | person",
@@ -66,6 +66,8 @@ const ROUTES = {
   "PUT /screens/999999": [{ channel: "terminal", message: 1 }, 401, 404, 404],
   "GET /messages": [undefined, 401, 200, 200],
   "POST /messages": [{ channel: "terminal", text: "hello" }, 401, 200, 200],
+  "PATCH /messages/999999": [{ text: "x" }, 401, 404, 404],
+  "GET /messages/999999/log": [undefined, 401, 404, 404],
   "DELETE /messages/999999": [undefined, 401, 409, 409],
   "DELETE /channels/terminal/turn": [undefined, 401, 200, 200],
   "POST /images": [{ data: JPEG }, 401, 200, 200],

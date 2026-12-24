@@ -21,7 +21,7 @@ export const SOCKET = "guri.sock"; // in the folder of the data
 const BEAT_MS = 15_000; // a proxy closes a stream that says nothing
 const MAX_PENDING = 10_000; // events that a screen has not read. One that slow connects again
 const MISSED = 1_000; // how many messages a screen that comes back is given. After more it starts from now, and `last` in hello says so
-const TAKEN = 500; // how many messages that were taken back it is told of
+const TAKEN = 500; // how many messages that changed, and how many that were taken back, it is told of
 
 /**
  * @param {import("./guri.js").Guri} guri the only one working on its folder, so a socket file already there is from one that died
@@ -77,7 +77,8 @@ export function serve(guri) {
         stream.controller = controller;
         send(stream, "hello", { person, owner: person === guri.owner(), master: guri.master(), screen: stream.id, last: stream.last });
         if (back) {
-          const { reads } = seenBy(guri, person);
+          const { reads, messages } = seenBy(guri, person);
+          for (const message of messages("m.id IN (SELECT id FROM messages WHERE content -> '$.log' IS NOT NULL AND id <= ? ORDER BY id DESC LIMIT ?)", stream.last, TAKEN)) send(stream, "message", message);
           for (const { id, channel } of guri.sql("SELECT id, channel FROM messages WHERE content ->> '$.text' IS NULL AND author IN (SELECT id FROM agents WHERE model IS NULL) AND id <= ? ORDER BY id DESC LIMIT ?", stream.last, TAKEN)) if (reads(channel)) send(stream, "message", { id, channel, gone: true });
         }
         flush([stream]);

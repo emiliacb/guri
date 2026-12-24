@@ -96,6 +96,14 @@ export function createPaths(guri) {
     return guri.agent(agent.name);
   }
 
+  /** A message that who asks can read. */
+  const messageOf = (id, who) => {
+    const [message] = guri.find("m.id = ?", Number(id));
+    if (!message?.content.text) throw new Fatal("there is no message with that id", 404);
+    channelOf(message.channel, who);
+    return message;
+  };
+
   /** Keeps or forgets a secret that its person writes. The plugin knows before, in its path <plugin>/forget if it has one, like to end a login in the service that gave it. */
   async function giveSecret(person, name, secret) {
     const path = `${name.split("/")[0]}/forget`;
@@ -207,6 +215,15 @@ export function createPaths(guri) {
         return `Sent to ${guri.channelPath(id)}.`;
       },
     },
+    "PATCH /messages/:id": {
+      by: "person bot", params: ["id", "text", "from?"], help: "change a message, also one of somebody else. What it said before is kept, and nobody is told. from is how many versions it had when you read it, 1 if nobody had changed it: if there are more now, yours is not saved",
+      call: "{id, text, from?}: changes the whole text of a message of anybody, in a channel that you can use. read gives its id, and its version if it changed, which goes in from. It wakes nobody.",
+      run({ id, text, from = 1 }, who) {
+        const changed = guri.edit(messageOf(id, who), { text: String(text), from: Number(from), by: who.tool ? who.bot : who.person });
+        return who.tool ? "Changed." : { id: changed.id, edited: changed.edited };
+      },
+    },
+    "GET /messages/:id/log": { by: "person bot", params: ["id"], help: "what a message had before each change, oldest first, with who made it", call: "{id}: what a message had before each change.", run: ({ id }, who) => guri.logOf("messages", messageOf(id, who).id) },
     "DELETE /messages/:id": {
       by: "person", params: ["id"], help: "take back a message of yours that no bot has read yet, to write it again",
       run: ({ id }, { person }) => ({ text: guri.take(Number(id), person) }),
@@ -393,7 +410,7 @@ export function createPaths(guri) {
       get call() { return `{first, every, text}: writes text at that time, in the name of the person, in a new channel inside routines, where the bot that it names with @ answers, or you. first is in UTC, like 09:00 for the next one or 2027-01-31T09:00: turn the time of the person into it. The clock here is ${new Date().toString().slice(25, 33)}. every is once, or like 15m, 2h, 1d or 1w. {stop}: stops the one with that number. {}: the ones of the person.`; },
       run({ first, every, text, stop }, who) {
         const { person, work } = who;
-        if (stop !== undefined) return guri.routines.stop(stop, person);
+        if (stop !== undefined) return guri.routines.stop(stop, person, who.tool ? who.bot : person);
         if (!first) return guri.routines.list(person);
         if (work?.rows.some((row) => row.asks && (!row.person || row.content.routine))) throw new Error("only a person can ask for a routine, and not another routine");
         return guri.routines.create({ first, every, text }, who);
@@ -417,7 +434,7 @@ export function createPaths(guri) {
           .filter((row) => visible.includes(row.path))
           .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
 
-        return found.slice(-20).map((row) => cut(label(row), 500)).join("\n") || "Nothing.";
+        return found.slice(-20).map((row) => cut(label(row, true), 500)).join("\n") || "Nothing.";
       },
     },
     "message/read": {
