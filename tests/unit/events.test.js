@@ -26,7 +26,7 @@ test("a stream starts with who it is for and every row that they see, and then o
   const first = screen.events.map(({ event }) => event);
   expect([first[0], first.at(-1)]).toEqual(["hello", "ready"]);
   expect(screen.of("hello")).toEqual([{ person: "emilia", owner: true, master: "m", screen: expect.any(Number), last: guri.lastId() }]);
-  expect(new Set(first)).toEqual(new Set(["hello", "channel", "agent", "status", "ready"])); // no message from before
+  expect(new Set(first)).toEqual(new Set(["hello", "channel", "agent", "status", "view", "ready"])); // no message from before
   expect(screen.of("channel")).toEqual(await screen.ask("GET /channels"));
   expect(screen.of("agent")).toEqual(await screen.ask("GET /agents"));
   expect(screen.of("status")).toEqual(await screen.ask("GET /statuses"));

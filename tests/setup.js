@@ -69,6 +69,9 @@ export function addViews(guri) {
   guri.onChange();
 }
 
+/** What the plugin routines does, without a path. It imports guri, which has to be there before. */
+export const { routinesOf } = await import("../plugins/routines/routines.js");
+
 const hash = await Bun.password.hash(PASSWORD, { algorithm: "bcrypt", cost: 4 });
 
 /** With emilia, who is the owner, and ana, both in #terminal. */

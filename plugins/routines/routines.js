@@ -1,7 +1,9 @@
 /**
- * The routines: messages that are written later, once or every so often. schema.sql says how each one is saved, and paths.js has the path.
+ * The routines: messages that are written later, once or every so often. Each one is a message in the channel routines, with its first
+ * time in `first`, in UTC, so nobody answers it, how often in `every`, once or a number of m, h, d or w, and `stopped` when it was.
+ * What it writes has its id in `routine`, in a channel inside that one: it is how the plugin knows that this time was done.
  */
-import { Fatal, mentionsOf } from "./guri.js";
+import { Fatal, mentionsOf } from "guri";
 
 const CHANNEL = "routines";
 const UNITS = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 };
@@ -29,10 +31,10 @@ function stateOf(content) {
 }
 
 /** A routine as people and bots read it. */
-export const describe = ({ id, content }) => `routine ${id} · ${stateOf(content)} · ${content.text}`;
+const describe = ({ id, content }) => `routine ${id} · ${stateOf(content)} · ${content.text}`;
 
-/** @param {import("./guri.js").Guri} guri */
-export function createRoutines(guri) {
+/** @param {import("guri").Guri} guri */
+function createRoutines(guri) {
   const scheduled = () => guri.find("m.content ->> '$.first' IS NOT NULL AND m.content ->> '$.stopped' IS NULL");
   let timer;
   let next = Infinity; // when the nearest one is
@@ -49,7 +51,7 @@ export function createRoutines(guri) {
     const words = text.normalize("NFD").replace(/@\S+|\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g) ?? ["routine"];
     const name = `${path}/${words.slice(0, 4).join("-").slice(0, 40)}-${utc(timesOf({ first, every }, now).last).replace(/[-:]/g, "").replace(" ", "-")}`;
     // Together, so closing in the middle does not leave a channel without its message.
-    guri.db.transaction(() => guri.dispatch({ channel: guri.create(guri.exists(name) ? `${name}-${id}` : name, author), author, content: { text, routine: id } }))();
+    guri.db.transaction(() => guri.dispatch({ channel: guri.create(guri.exists(name) ? `${name}-${id}` : name, author), author, content: { text, asked: id, routine: id } }))();
     guri.pump();
   }
 
@@ -62,7 +64,7 @@ export function createRoutines(guri) {
         if (!isLate(routine, now)) continue;
         write(routine, now);
         guri.onChange(routine); // its next time is another one
-      } catch (error) { guri.attention.fail(`the routine ${routine.id} failed: ${error.message}`, { channel: routine.channel, routine: routine.id }); } // with its id this time is done
+      } catch (error) { guri.attention.fail(`the routine ${routine.id} failed: ${error.message}`, { channel: routine.channel, asked: routine.id, routine: routine.id }); } // with its id this time is done
     }
     next = Math.min(...routines.map(({ content }) => timesOf(content, now).next));
     wait();
@@ -126,4 +128,21 @@ export function createRoutines(guri) {
       return `${describe(routine)}\nWhoever is in #${CHANNEL} can read it, and its answers.`;
     },
   };
+}
+
+/** @type {WeakMap<object, ReturnType<typeof createRoutines>>} the ones of each guri, which have the timer */
+const known = new WeakMap();
+export const routinesOf = (guri) => known.get(guri) ?? known.set(guri, createRoutines(guri)).get(guri);
+
+export const attend = (_, { guri }) => routinesOf(guri).attend();
+export const list = (_, { guri, person }) => ({ kind: "list", ...routinesOf(guri).list(person) });
+export const stop = ({ id }, { guri, person }) => ({ text: routinesOf(guri).stop(id, person) });
+
+export function write({ first, every, text, stop: id }, who) {
+  const { guri, person, work } = who;
+  const routines = routinesOf(guri);
+  if (id !== undefined) return routines.stop(id, person, who.tool ? who.bot : person);
+  if (!first) return routines.list(person);
+  if (work?.rows.some((row) => row.asks && (!row.person || row.content.asked))) throw new Error("only a person can ask for a routine, and not another routine");
+  return routines.create({ first, every, text }, who);
 }

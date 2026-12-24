@@ -44,7 +44,7 @@ export function find(dir, person, name) {
 export function personOf({ person, tool, work }, changing = false) {
   const asked = tool && work.rows.find((row) => row.asks);
   if (tool && !asked?.person) throw new Fatal("an MCP server is only used for the person who added it, and here it was a bot who asked");
-  if (changing && asked?.content.routine) throw new Fatal("a routine cannot add or remove an MCP server: its person has to ask for it");
+  if (changing && asked?.content.asked) throw new Fatal("what a plugin writes in the name of a person cannot add or remove an MCP server: its person has to ask for it");
   return person;
 }
 

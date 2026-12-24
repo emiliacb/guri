@@ -74,7 +74,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PUT /statuses/:name | person, bot | Any of pinned, collapsed, key, rename, before |
 | DELETE /statuses/:name | person | |
 | path/call | bot | path, and input as JSON. The tool call: any path that says bot here |
-| GET /routines | person | Their routines, and the channels that those opened. It is the tab Routines |
+| GET /routines | person | Their routines, and the channels that those opened. Of the plugin routines, like the next two |
 | POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in a new channel inside routines, or stop, the number of one. Nothing to see them |
 | DELETE /routines/:id | person | Stops one |
 | agent/forget, agent/compact | person, bot | Only as /clear and /compact, in the channel, and the tools with those names |

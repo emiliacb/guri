@@ -4,7 +4,6 @@
  */
 import { WORKING } from "./db.js";
 import { keptFor } from "./kept.js";
-import { describe } from "./routines.js";
 import { decide } from "./turns.js";
 
 /**
@@ -19,6 +18,10 @@ export function placeName(guri, path, person) {
   const other = second && guri.agentIn(`${first}/${second}`, person);
   return other ? `@${[other.name, ...inside].join("/")}` : `#${path}`;
 }
+
+/** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
+const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "asked"];
+const shownOf = (content) => Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field)));
 
 /** @type {WeakMap<object, { last: number, by: Map<number, { count: number, last: number }> }>} what was counted in each guri */
 const counted = new WeakMap();
@@ -101,6 +104,6 @@ export function seenBy(guri, person) {
     reads: (id) => mine.has(id),
     messages: (where, ...values) => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)
       .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
-      .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: { text: content.first ? describe({ ...row, content }) : content.text, system: content.system, failed: content.failed, child: content.child, routine: content.first ? row.id : content.routine } })),
+      .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(content) })),
   };
 }

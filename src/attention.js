@@ -15,7 +15,7 @@ export function createAttention(guri) {
   const counted = new Map();
   const lastSeen = (person, channel) => guri.sql("SELECT s.message FROM seen s JOIN agents a ON a.id = s.agent WHERE a.name = ? AND s.channel IN (?, 0) ORDER BY s.channel DESC LIMIT 1", person, channel)[0]?.message ?? 0;
 
-  /** Without what nobody has to read: the text of a routine for later, and that there is a subchannel, which would tell it to who cannot see it. */
+  /** Without what nobody has to read: a text for later, and that there is a subchannel, which would tell it to who cannot see it. */
   const count = (person, after, channel = null) => guri.sql(`
     SELECT m.channel, count(*) AS count, sum(m.content ->> '$.failed' IS NOT NULL AND m.content ->> '$.by' IS NOT a.name) AS failed FROM messages m JOIN agents a ON a.name = $person
     WHERE m.id > $after AND ($channel IS NULL OR m.channel = $channel) AND m.author <> a.id AND m.content ->> '$.text' <> '' AND m.content ->> '$.child' IS NULL AND m.content ->> '$.first' IS NULL
@@ -51,10 +51,10 @@ export function createAttention(guri) {
 
   /** Who asked for what a bot wrote: a person, also when the bots gave each other parts of it. */
   function askedBy({ content, read }) {
-    for (let id = content.asked ?? content.routine ?? read, i = 0; id && i < MAX_CHAIN; i++) {
+    for (let id = content.asked ?? read, i = 0; id && i < MAX_CHAIN; i++) {
       const [message] = guri.find("m.id = ?", id);
       if (!message || message.person) return message?.author;
-      id = message.content.asked ?? message.content.routine ?? message.read;
+      id = message.content.asked ?? message.read;
     }
   }
   /** Whether a bot wrote it for another one, or for itself in another channel. */
@@ -67,9 +67,9 @@ export function createAttention(guri) {
    * @returns {"answer" | "failed" | "mention" | "new" | undefined} why it does, as alerts.js says it, or nothing
    */
   function reasonFor(person, message) {
-    const { author, path, content: { text = "", system, failed, sent, child, first, routine, by } } = message;
+    const { author, path, content: { text = "", system, failed, sent, child, first, asked, by } } = message;
     if (!guri.isIn(person, path) || author === person || by === person) return undefined;
-    if (!text.trim() || text.trim() === ACK || child || first || (routine && !failed)) return undefined;
+    if (!text.trim() || text.trim() === ACK || child || first || (message.person && asked)) return undefined;
     const level = levelOf(person, path);
     const named = !system && mentionsOf(text).includes(person);
     if (level === "nothing" || (isTask(message) && !named) || guri.bridges.takes(message, person)) return undefined;
@@ -105,7 +105,7 @@ export function createAttention(guri) {
     /**
      * Saves in its channel that something that a person asked for did not end well, and nothing will try it again. A notice is lost when nobody looks.
      * @param {string} text
-     * @param {{ channel: number, author?: string, asked?: number, routine?: number }} about the bot that says it, or the first one there, and the message that asked for it or the id of the routine
+     * @param {{ channel: number, author?: string, asked?: number, [field: string]: any }} about the bot that says it, or the first one there, the message that asked for it, and the fields of a plugin
      */
     fail(text, { channel, author = guri.botsIn(guri.channelPath(channel)).find(guri.agent), ...cause }) {
       if (!author) return guri.onNotice(channel, text);

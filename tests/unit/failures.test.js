@@ -2,7 +2,7 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { Fatal } from "../../src/guri.js";
 import { seenBy } from "../../src/rows.js";
-import { createGuri, lastRead, provider, say, settle } from "../setup.js";
+import { createGuri, lastRead, provider, routinesOf, say, settle } from "../setup.js";
 
 afterEach(() => setSystemTime());
 const failures = (guri, path = "terminal") => guri.find("c.path = ? AND m.content ->> '$.failed' AND m.content ->> '$.system'", path);
@@ -34,7 +34,7 @@ test("a try that is not the last one leaves nothing in the channel", async () =>
 test("a routine that fails says it once for each time, and does not end what a bot is doing", async () => {
   setSystemTime(new Date("2030-01-01T08:00Z"));
   const guri = createGuri();
-  guri.routines.create({ first: "09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  routinesOf(guri).create({ first: "09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
   const answer = Promise.withResolvers();
   provider.answers = [answer.promise];
   guri.send("@guri something long", { channel: "terminal", author: "emilia" });
@@ -42,7 +42,7 @@ test("a routine that fails says it once for each time, and does not end what a b
   guri.create = () => { throw new Error("the disk is full"); };
   for (const time of ["2030-01-01T09:00Z", "2030-01-01T09:01Z", "2030-01-02T09:00Z"]) {
     setSystemTime(new Date(time));
-    guri.routines.attend();
+    routinesOf(guri).attend();
   }
   guri.create = create;
   expect(failures(guri, "routines").map(({ author, content }) => [author, content.text])).toEqual(Array(2).fill(["guri", expect.stringContaining("failed: the disk is full")]));

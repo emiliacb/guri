@@ -1,7 +1,7 @@
 /** What is new for a person, in the two screens at once. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addPlugin, createGateway, until } from "../setup.js";
+import { addPlugin, createGateway, routinesOf, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, createTerminal, plain } from "../terminal.js";
 
 const guri = createGateway();
@@ -225,7 +225,7 @@ test("a narrow terminal says at which side there is something new, and a folded 
 });
 
 test("what a routine did is new in its tab", async () => {
-  guri.routines.create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
   guri.create("routines/check-mail-1", "emilia");
   terminal.rows.clear();
   terminal.screen.terminal.resize(130, 24);

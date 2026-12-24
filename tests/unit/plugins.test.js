@@ -3,6 +3,7 @@ import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
+import { openServices } from "../../src/gateway.js";
 import { Plugins } from "../../src/plugins.js";
 import { createSidebars, readView } from "../../src/sidebar.js";
 import { PASSWORD, ROOT, addPlugin, ask, client, close, createData, createGateway, createGuri, lastRead, provider, say, until } from "../setup.js";
@@ -318,4 +319,14 @@ test("a plugin knows who the owner is and the address of the gateway", async () 
   const guri = createGateway(dir);
   expect(await (await client(guri).login("ana")).ask("GET /far")).toEqual({ owner: "emilia", url: guri.url });
   guri.close();
+});
+
+test("what a plugin does on its own starts with the gateway, and one that fails does not stop another", async () => {
+  const dir = createData();
+  addPlugin(dir, "broken", "export const open = () => { throw new Error('no'); };", { "service/broken/open": { function: "open", help: "fails" } });
+  addPlugin(dir, "clerk", "export const open = (_, { guri }) => { guri.dispatch({ channel: guri.channelId('terminal'), author: 'emilia', content: { text: 'I am open', mark: 1 } }); };", { "service/clerk/open": { function: "open", help: "writes" } });
+  const guri = createGuri(dir);
+  openServices(guri);
+  await until(() => guri.find("m.content ->> '$.mark' = 1").length);
+  close(guri);
 });
