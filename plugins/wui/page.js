@@ -23,6 +23,7 @@ import { createThread } from "./thread.js";
 import { createToasts } from "./toasts.js";
 import { addTooltip, withHint } from "./tooltip.js";
 import { createWaiting } from "./waiting.js";
+import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
 import { createWork } from "./work.js";
 
@@ -317,6 +318,12 @@ function openChat(app) {
 }
 
 const app = createApp({}, { state: saved, quit });
+app.goOut = (path, input) => goOut(app.call, path, input);
+const back = comeBack(app.call);
 const known = saved.token && await app.login({ token: saved.token }).then(() => true, () => false);
-if (!known) await login(door, app.login);
+if (!known) await login(door, app, back);
 openChat(app);
+if (known) back?.finish().catch(({ message }) => { // it links an account
+  saved.notice = message;
+  app.onChange();
+});
