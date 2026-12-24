@@ -3,5 +3,7 @@
   "POST /mcp/servers": { "function": "add", "by": "person bot", "params": ["name", "url?", "command?", "env?", "key?", "seconds?"], "help": "add an MCP server of yours, with its url or with the command that opens it on the computer of the gateway", "call": "{name, url | command, env?, key?, seconds?}: adds one. key is the name of a header or variable, never its value." },
   "DELETE /mcp/servers/:server": { "function": "remove", "by": "person bot", "params": ["server"], "help": "remove an MCP server of yours", "call": "{server}" },
   "GET /mcp/servers/:server/tools": { "function": "tools", "by": "person bot", "params": ["server", "tool?", "words?"], "help": "the tools of an MCP server of yours: all, one with what it takes, or the ones that have some words", "call": "{server, tool?, words?}" },
-  "POST /mcp/servers/:server/tools/:tool": { "function": "run", "by": "person bot", "params": ["server", "tool", "input?"], "help": "use a tool of an MCP server of yours", "call": "{server, tool, input}" }
+  "POST /mcp/servers/:server/tools/:tool": { "function": "run", "by": "person bot", "params": ["server", "tool", "input?"], "help": "use a tool of an MCP server of yours", "call": "{server, tool, input}" },
+  "GET /mcp/login/:id": { "function": "login", "by": "guest", "params": ["id"], "help": "takes a browser to the login of an MCP server that asked for one" },
+  "GET /mcp/callback": { "function": "callback", "by": "guest", "params": ["state?", "code?", "iss?", "sure?"], "help": "where a browser comes back from the login of an MCP server" }
 }

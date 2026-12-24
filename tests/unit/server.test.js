@@ -100,6 +100,8 @@ const ROUTES = {
   "DELETE /mcp/servers/nothing": [undefined, 401, 404, 404],
   "GET /mcp/servers/nothing/tools": [undefined, 401, 404, 404],
   "POST /mcp/servers/nothing/tools/echo": [undefined, 401, 404, 404],
+  "GET /mcp/login/not-a-login": [undefined, 410, 410, 410],
+  "GET /mcp/callback": [undefined, 410, 410, 410],
   "GET /probe/who": [undefined, 401, 200, 200],
   "POST /probe/inner": [undefined, 401, 200, 200],
   "GET /probe/owner": [undefined, 401, 403, 200],
@@ -116,7 +118,7 @@ test("every route answers each one what they can do", async () => {
       got[request].push(response.status);
       await response.body.cancel();
       if (response.status !== expected[i]) continue;
-      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : "application/json");
+      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : expected[i] === 410 ? "text/html" : "application/json");
     }
   }
   expect(got).toEqual(Object.fromEntries(Object.entries(ROUTES).map(([request, [, ...expected]]) => [request, expected])));
@@ -124,7 +126,7 @@ test("every route answers each one what they can do", async () => {
 });
 
 test("nothing answers without the password, and a wrong one makes the next try wait", async () => {
-  expect((await guest.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "PUT /agents/:name/password"]);
+  expect((await guest.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "PUT /agents/:name/password", "GET /mcp/login/:id", "GET /mcp/callback"]);
   expect((await guest.ask("GET /paths")).text).not.toContain("/agent");
   await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
   await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has
