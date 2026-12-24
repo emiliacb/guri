@@ -1,9 +1,9 @@
 /** What the screens share, with a field that is only a text. */
 import { afterAll, expect, test } from "bun:test";
 import { join } from "node:path";
-import { createApp, createNavigation } from "../../src/ui.js";
+import { createApp, createNavigation, createPanel } from "../../src/ui.js";
 import { SOCKET } from "../../src/server.js";
-import { PASSWORD, createGateway, provider, settle, until } from "../setup.js";
+import { PASSWORD, addPlugin, createGateway, provider, settle, until } from "../setup.js";
 
 const guri = createGateway();
 guri.create("hidden", "ana");
@@ -117,4 +117,16 @@ test("a name with spaces is completed with its quotes, and then Enter goes there
   expect(navigation.press("enter")).toBe(false);
   field.value = "hello @gu";
   expect(navigation.drawer().items.map(({ word }) => word)).toEqual(["@guri"]);
+});
+
+test("another way to log in is linked from the settings, in the browser", async () => {
+  addPlugin(guri.dir, "moon", "export const login = () => ({});", { "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", help: "log in with Moon" } });
+  guri.readPaths();
+  const { app } = await openScreen("emilia");
+  await until(() => app.ways.length);
+  expect(app.ways).toEqual([{ name: "moon", title: "Moon", path: "POST /logins/moon" }]);
+  const went = [];
+  app.goOut = async (...where) => { went.push(where); };
+  await createPanel({ app, redraw() {} }).change({ path: "POST /logins/moon" }, { password: PASSWORD }, "on");
+  expect(went).toEqual([["POST /logins/moon", { password: PASSWORD }, "on"]]);
 });
