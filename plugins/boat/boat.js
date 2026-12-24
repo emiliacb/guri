@@ -1,6 +1,7 @@
 /**
- * One Linux machine of boat.dev for each agent, where its programs run instead of on the machine of the gateway. It starts when somebody
- * asks the agent something, and boat stops it by itself when the agent has been idle for idle_seconds. Its disk stays for the next time.
+ * One Linux machine of boat.dev for each agent in each channel and for each person, where its programs run instead of on the machine of the
+ * gateway. It starts when somebody asks the agent something there, and boat stops it by itself when it has been idle for idle_seconds. Its
+ * disk stays for the next time. An agent that is asked in another channel, or by another person, starts clean: nothing of one machine gets to another.
  *
  * Two users of the machine keep the secrets apart: the commands of the bot run as guri, which cannot become another one, and a program
  * that has a secret runs as user, the one of boat, which has sudo. A secret only travels in `env` and `stdin`, which boat does not save.
@@ -26,29 +27,39 @@ const UP = ["ready", "idle", "running"];
 const PASSING = ["machine_not_running", "sandbox_not_ready", "sandbox_stopping", "sandbox_resuming"]; // nothing was done, and it can be once the machine is there
 
 /**
- * What this process knows of the machine of each agent, by the folder of the data and its name. `last` ends when nothing is starting
+ * What this process knows of each machine, by the folder of the data and its place. `last` ends when nothing is starting
  * it, so two messages at once do not make two. `until` is when boat stops it.
  * @type {Map<string, { last: Promise<any>, id?: string, prepared?: boolean, until: number, expired?: string }>}
  */
 const machines = new Map();
 const settingsOf = ({ settings }) => ({ ...SETTINGS, ...settings });
 
-function machineOf({ dir, bot }) {
-  const name = `${dir} ${bot}`;
+/** What makes a machine another one, as boat keeps it: the channel by its id, because its name can change. */
+const labelsOf = ({ dir, bot, channel, starter, person }) => ({ guri: memoryOf(dir).guri, agent: bot, channel: String(channel), person: starter ?? person });
+
+/** The name of a machine in boat.json. */
+function keyOf({ bot, channel, starter, person }) {
+  if (!bot || !channel || !(starter ?? person)) throw new Fatal("it is not known who a machine is for"); // without all of them, two people could get the same one
+  return `${bot}/${channel}/${starter ?? person}`;
+}
+
+function machineOf(who) {
+  const name = `${who.dir} ${keyOf(who)}`;
   if (!machines.has(name)) machines.set(name, { last: Promise.resolve(), until: 0 });
   return machines.get(name);
 }
 
-/** What is saved in the folder of the data: the id of this guri, which tells its machines from the ones of others with the same key, and the id of the machine of each agent. */
+/** What is saved in the folder of the data: the id of this guri, which tells its machines from the ones of others with the same key, and the id of each machine. */
 function memoryOf(dir) {
   const path = join(dir, "boat.json");
   if (!existsSync(path)) writeFileSync(path, JSON.stringify({ guri: crypto.randomUUID(), machines: {} }));
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
-function remember({ dir, bot }, id) {
-  const memory = memoryOf(dir);
-  if (memory.machines[bot] !== id) writeFileSync(join(dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [bot]: id } }));
+function remember(who, id) {
+  const memory = memoryOf(who.dir);
+  const key = keyOf(who);
+  if (memory.machines[key] !== id) writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: id } }));
 }
 
 // ─── The API ─────────────────────────────────────────────────────────────────────────────────────
@@ -105,9 +116,9 @@ async function execute(who, id, { command, user, env, input, seconds, maxChars =
 
 // ─── The machines ────────────────────────────────────────────────────────────────────────────────
 
-/** The machine of an agent as boat has it, or nothing if there is none. */
+/** The machine of an agent in a channel as boat has it, or nothing if there is none. */
 async function find(who, machine) {
-  const { machines: { [who.bot]: id }, guri } = memoryOf(who.dir);
+  const { machines: { [keyOf(who)]: id } } = memoryOf(who.dir);
   if (id) {
     try {
       return (await ask(who, "GET", `/sandboxes/${id}`)).sandbox;
@@ -115,7 +126,7 @@ async function find(who, machine) {
       if (error.code !== "not_found") throw error;
     }
   }
-  const labels = Object.entries({ guri, agent: who.bot }); // the answer that had the id can have been lost
+  const labels = Object.entries(labelsOf(who)); // the answer that had the id can have been lost
   const { sandboxes } = await ask(who, "GET", `/sandboxes?${labels.map(([name, value]) => `label=${encodeURIComponent(`${name}=${value}`)}`).join("&")}`);
   const [found] = sandboxes
     .filter((box) => labels.every(([name, value]) => box.labels?.[name] === value)) // never the one of somebody else
@@ -160,7 +171,7 @@ async function start(who, machine, ttlSeconds) {
       }
       if (!box) {
         machine.prepared = false;
-        const wanted = { name: `guri ${who.bot}`, type: settingsOf(who).type, labels: { guri: memoryOf(who.dir).guri, agent: who.bot }, ttlSeconds, noEnv: true, monitoring: false }; // nothing of the account goes in, and boat keeps no commands
+        const wanted = { name: `guri ${who.bot} ${who.channel}`, type: settingsOf(who).type, labels: labelsOf(who), ttlSeconds, noEnv: true, monitoring: false }; // nothing of the account goes in, and boat keeps no commands
         remember(who, (await ask(who, "POST", "/sandboxes", wanted, once)).sandbox.id);
       } else if (state === "archived" || state === "error") {
         if (++resumes > 3) throw new Fatal(`the machine of ${who.bot} does not start: ${box.error ?? state}`);
@@ -237,8 +248,8 @@ export const bash = (_, { before }) => before();
 /** agent/place */
 export const place = (_, { bot }) => ({
   text: [
-    `Your commands run in a Linux machine of your own, Ubuntu on x86_64, as the user guri and in ${HOME}/workspace: leave your files there. You have no sudo, so install what you need in your home. The machine starts when somebody writes to you and stops when you have been idle for a while: your home stays, and the programs that you left running end. If nobody writes to you for weeks, you can get an empty one.`,
+    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, as the user guri and in ${HOME}/workspace: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. You have no sudo, so install what you need in your home. The machine starts when somebody writes to you and stops when you have been idle for a while: your home stays, and the programs that you left running end. If nobody writes to you for weeks, you can get an empty one.`,
     "guri itself runs in another machine that you cannot reach: its code, its settings, its messages, its plugins and the images that they attach are not in yours. To see messages use read and recall, and to see the settings use config. You cannot change them with bash: if something of guri has to change, tell the person what and where.",
   ].join("\n\n"),
-  commands: `as guri, in ${HOME}/workspace, in the machine that ${bot} has in boat`,
+  commands: `as guri, in ${HOME}/workspace, in the machine that ${bot} has in boat for this channel and person`,
 });
