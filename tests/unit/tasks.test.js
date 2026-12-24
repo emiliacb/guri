@@ -136,6 +136,22 @@ test("a task starts when the ones that it waits for end, or when a person writes
   close(guri);
 });
 
+test("what was written while a task ended does not leave the others waiting, and another end is told", async () => {
+  const guri = create();
+  const one = Promise.withResolvers();
+  provider.at = { "helper/emilia/one": [one.promise, "ok", [call("task/done", { result: "AGAIN" })], "ok"], "helper/emilia/two": [new Promise(() => {})] };
+  await open(guri, [{ name: "one" }]);
+  await open(guri, [{ name: "two", waits: [idOf(guri, "helper/emilia/one")] }]);
+  write(guri, "and quickly", "helper/emilia/one");
+  const released = Date.now();
+  one.resolve([call("task/done", { result: "R" })]);
+  await until(() => taskOf(guri, "helper/emilia/two").state === "working");
+  expect(taskOf(guri, "helper/emilia/two").since).toBeGreaterThanOrEqual(released);
+  await until(() => provider.requests.some(({ messages }) => JSON.stringify(messages).includes("do two")));
+  await until(() => texts(guri, "terminal").filter((text) => text.startsWith("The task")).length === 2);
+  close(guri);
+});
+
 test("an agent asks, and what the person answers is a message, never a command", async () => {
   const guri = create();
   const questions = [{ text: "Which price?", why: "It changes the page", options: [{ title: "Month", note: "Most do" }, "Year"] }, { text: "Which colors?", many: true }];

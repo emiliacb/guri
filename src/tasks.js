@@ -61,6 +61,9 @@ export function createTasks(guri) {
     return task && (isArchived(task) || heldBy(task, state).length) ? undefined : work;
   }
 
+  /** When a turn could start: one that waited for other tasks, when the last of them ended. */
+  const startOf = ({ at, content: { task } }) => Math.max(at, ...(task?.waits ?? []).map((one) => known.get(one).opening.content.archived?.at ?? lastWord(known.get(one))?.at ?? 0));
+
   /** @returns {TaskRow | undefined} nothing if the channel is not one */
   function rowOf(channel) {
     const task = known.get(channel);
@@ -72,7 +75,7 @@ export function createTasks(guri) {
 
     const state = guri.stateOf(agent, channel);
     const work = next(state);
-    if (work) return row("working", work.type === "tool" ? `Using ${work.open.call.name}` : "Thinking", askedIn(work.rows).at);
+    if (work) return row("working", work.type === "tool" ? `Using ${work.open.call.name}` : "Thinking", startOf(askedIn(work.rows)));
     const after = (waits, since) => row("waiting", `After ${waits.map(nameOf).join(", ")}`, since, { waits });
     const held = heldBy(task, state);
     if (held.length) return after(held, opening.at);
@@ -90,13 +93,11 @@ export function createTasks(guri) {
     return row("needs", "", word.at, { needs: { id: word.id, failed: why !== undefined, text: questions[0].text, questions } });
   }
 
-  /** Tells who opened a task how it ended, once each time that it ends, and starts the ones that waited for it. */
+  /** Tells who opened a task how it ended. */
   function tell(channel, how) {
-    const task = known.get(channel);
-    const { id, content: { task: { from } } } = task.opening;
-    if ((guri.find("m.content ->> '$.ended' = ?", channel).at(-1)?.id ?? 0) > lastAsk(task).id) return;
+    const { agent, opening: { id, content: { task: { from } } } } = known.get(channel);
     const { goal } = guri.channelRows().find((row) => row.id === channel);
-    guri.dispatch({ channel: from, author: task.agent, content: { text: `The task ${nameOf(channel)}, with the goal "${goal}", ${how}`, ended: channel, sent: true, asked: id } });
+    guri.dispatch({ channel: from, author: agent, content: { text: `The task ${nameOf(channel)}, with the goal "${goal}", ${how}`, ended: channel, sent: true, asked: id } });
   }
 
   function open({ agent, goal, text, name, waits = [] }, { bot, starter, channel: from, work }) {
@@ -152,8 +153,11 @@ export function createTasks(guri) {
     openerOf: (channel) => known.get(channel)?.opening.author,
     /** A message was saved or changed. */
     changed({ channel, content }) { if (content.task || (known.has(channel) && content.text !== undefined)) read(channel); },
-    /** The agent of a task said how it ended. */
-    ended(channel, { done }) { if (done !== undefined) tell(channel, `is done: ${done}`); },
+    /** The agent of a task said how it ended. It is told once, and not again because the result of another task came later. */
+    ended({ channel, rows }, { done }) {
+      const isLate = askedIn(rows).content.ended && guri.find("m.content ->> '$.ended' = ?", channel).length;
+      if (done !== undefined && !isLate) tell(channel, `is done: ${done}`);
+    },
   };
 }
 
