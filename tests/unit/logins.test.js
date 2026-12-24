@@ -1,6 +1,6 @@
 /** The other ways to log in, with a service that believes whatever it is told. */
 import { expect, test } from "bun:test";
-import { PASSWORD, addPlugin, client, close, createData, createGateway, createGuri } from "../setup.js";
+import { PASSWORD, addPlugin, client, close, createData, createGateway, createGuri, newPort, provider, settle } from "../setup.js";
 
 const statusOf = (work) => Promise.resolve().then(work).then(() => 200, (error) => error.status);
 
@@ -109,4 +109,52 @@ test("all the screens of a person are told that there is a new way in", async ()
   guri.logins.link("emilia", { way: "moon", account: "7", label: "emi" });
   expect(told).toEqual(["emilia: emi, of moon, can log in as you now. If it was not you, take it away in Accounts of the settings and change your password"]);
   close(guri);
+});
+
+test("a session without the password only opens the accounts with it, once, and nothing is lost", async () => {
+  const dir = withMoon();
+  const first = createGateway(dir);
+  first.saveAgent({ name: "helper", model: "mine", password: null });
+  const emilia = await client(first).login("emilia");
+  await emilia.ask("PUT /agents/emilia/accounts/mine", { secret: "token-SECRET" });
+  await emilia.ask("POST /logins/moon", { account: "7", password: PASSWORD });
+  const { token } = await client(first).ask("POST /logins/moon", { account: "7" });
+  const kept = () => first.sql("SELECT key FROM sessions ORDER BY id DESC LIMIT 1");
+  const moon = client(first, token);
+  await moon.ask("POST /messages", { channel: "@helper", text: "hello" }); // the gateway still has them open
+  await settle(first);
+  expect(provider.requests.at(-1).account).toBe("token-SECRET");
+  expect(kept()).toEqual([{ key: "" }]);
+  await emilia.ask("DELETE /sessions/current");
+  first.close();
+  close(first);
+
+  const second = createGateway(dir, newPort());
+  const before = second.sql("SELECT salt, subscriptions FROM agents WHERE name = 'emilia'");
+  const again = client(second, token);
+  const locked = async (...request) => (await again.raw(...request)).json();
+  const wanted = { error: "write your password to open the accounts that you connected", account: { bot: "helper", title: "Mine", locked: true } };
+  expect(await locked("POST /messages", { channel: "@helper", text: "hello" })).toEqual(wanted);
+  expect(await locked(`GET /channels/${encodeURIComponent("@helper")}`)).toEqual(wanted);
+  expect(await locked("PUT /agents/emilia/accounts/mine", { secret: "token-other" })).toEqual({ error: wanted.error, account: { locked: true } });
+  expect(await again.status("POST /messages", { channel: "terminal", text: "@guri hello" })).toBe(200);
+  await expect(again.ask("PUT /sessions/current/password", { password: "no" })).rejects.toMatchObject({ status: 401 });
+  second.sessions.waits.clear();
+  await again.ask("PUT /sessions/current/password", { password: PASSWORD });
+  await again.ask("POST /messages", { channel: "@helper", text: "hello" });
+  await settle(second);
+  expect(provider.requests.at(-1).account).toBe("token-SECRET");
+  expect(second.sql("SELECT salt, subscriptions FROM agents WHERE name = 'emilia'")).toEqual(before);
+  second.close();
+  close(second);
+
+  const third = createGateway(dir, newPort());
+  await client(third, token).ask("POST /messages", { channel: "@helper", text: "hello" });
+  await settle(third);
+  expect(provider.requests.at(-1).account).toBe("token-SECRET");
+  third.unlocked.clear();
+  third.sql("UPDATE sessions SET key = ''");
+  await client(third, token).ask("DELETE /agents/emilia/accounts/mine"); // taking it away opens nothing
+  expect(third.agent("emilia").subscriptions).toEqual({});
+  third.close();
 });

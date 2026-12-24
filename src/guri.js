@@ -428,10 +428,10 @@ export class Guri extends Db {
   async connect(person, model, secret) {
     const { account } = this.models.find(({ name }) => name === model) ?? {};
     if (!account) throw new Fatal(`${model} does not use the account of anybody`);
-    if (!this.unlocked.has(person)) throw new Fatal("log in again to connect an account", 401);
+    if (secret !== null && !this.unlocked.has(person)) throw new Fatal("log in again to connect an account", 401);
     const whole = secret === null ? null : await this.call(account.path, { text: String(secret) }, { person });
     const { [model]: _, ...others } = this.agent(person).subscriptions; // after the wait: another one can be saved in the middle
-    const { key, accounts } = this.unlocked.get(person);
+    const { key, accounts = {} } = this.unlocked.get(person) ?? {};
 
     if (secret === null) delete accounts[model];
     else {
@@ -463,7 +463,7 @@ export class Guri extends Db {
     for (const end = Date.now() + UNLOCK_MS; this.agent(person).subscriptions[model] && !this.unlocked.has(person) && Date.now() < end; await Bun.sleep(100)) {
       if (this.stopped) throw new Error("the gateway is closing");
     }
-    if (this.agent(person).subscriptions[model] && !this.unlocked.has(person)) throw new Fatal(`the gateway opened again, and it can only use the account of ${person} after they log in. ${person}, log in on a screen of guri and write this again`);
+    if (this.agent(person).subscriptions[model] && !this.unlocked.has(person)) throw new Fatal(`the gateway opened again, and it can only use the account of ${person} after they log in with their password. ${person}, log in on a screen of guri and write this again`);
     const account = this.unlocked.get(person)?.accounts[model];
     if (!account) throw new Fatal(`${person}, write to @${bot} again to connect your account`);
     return account;
@@ -691,6 +691,9 @@ export class Guri extends Db {
     return Boolean(this.pair(path) || names.includes(bot)) && !this.tooManyReplies(message);
   }
 
+  /** The bots that a person makes answer with a text. A command is not one of them. */
+  wakes = (text, path, author) => text.startsWith("/") ? [] : this.botsIn(path).filter((bot) => this.asks(bot, { author, person: true, path, content: { text } }));
+
   /** Between bots. One that spends the account of a person cannot be made to work by a bot, and cannot make others work either. */
   canTalk = (from, to) => ![from, to].some((name) => this.modelOf(name)?.account);
 
@@ -749,7 +752,7 @@ export class Guri extends Db {
     const path = this.channelPath(channel);
     const stranger = text.startsWith("/") && mentionsOf(text).find((name) => !this.botsIn(path).includes(name));
     if (stranger) throw new Fatal(`there is no bot called ${stranger} in ${path}`);
-    if (!text.startsWith("/")) this.needAccounts(author, this.botsIn(path).filter((bot) => this.asks(bot, { author, person: true, path, content: { text } })));
+    this.needAccounts(author, this.wakes(text, path, author));
     const message = this.dispatch({ channel, author, content: { text, via } });
     this.pump();
     return message;
