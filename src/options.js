@@ -15,6 +15,7 @@ export const canRename = ({ view, header, name }) => !view && !header && (name.s
 export function optionsOf(row, statuses, me, on) {
   const inside = row.more ? [{ title: "See what is inside", is: "inside", run: on.inside }] : [];
   const fold = { title: row.folded ? "Unfold" : "Fold", run: on.open };
+  if (row.part && row.header) return [[fold]];
   if (row.view) return (row.header ? [[fold]] : [row.actions.map(({ title, key }, i) => ({ title, key: i ? key : "", run: () => on.action(i) })), inside]).filter((group) => group.length);
   if (row.header) {
     return [[fold], [
@@ -25,6 +26,7 @@ export function optionsOf(row, statuses, me, on) {
   const choices = [{ name: "", title: "No status" }, ...statuses.filter(({ busy }) => !busy).map(({ name, key }) => ({ name, title: name, key }))]
     .map(({ name, title, key }) => ({ title, key, checked: name === (row.status ?? ""), run: () => on.status(name) }));
   const away = awayOptions(me, on.away);
-  return [[{ title: "Open", is: "open", run: on.open }, ...inside], [{ title: "Status", is: "status", inside: choices }, { title: "Notify me of", inside: levelOptions(row, on.alerts) }, ...(away.length ? [{ title: "If I do not see it, tell me", inside: away }] : [])],
+  const task = row.task ? [[...(row.task.state === "working" ? [{ title: "Stop it", is: "stop", run: on.stop }] : []), ...(row.task.state === "done" ? [] : [{ title: "Archive it", is: "archive", run: on.archive }])]].filter((group) => group.length) : [];
+  return [[{ title: "Open", is: "open", run: on.open }, ...inside], ...task, [{ title: "Status", is: "status", inside: choices }, { title: "Notify me of", inside: levelOptions(row, on.alerts) }, ...(away.length ? [{ title: "If I do not see it, tell me", inside: away }] : [])],
     [{ title: "New channel inside…", is: "create", run: on.create }, ...(canRename(row) ? [{ title: "Rename…", is: "rename", run: on.rename }] : [])]];
 }
