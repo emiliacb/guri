@@ -124,9 +124,9 @@ async function attachImages(text, attach) {
 }
 
 /** What asks for the account that a bot needs. The person writes it where the messages go. */
-function accountRows({ bot, title, command, connected, problem }, width) {
+function accountRows({ heading, about, label, bot, title, command, connected, problem }, width) {
   const line = "─".repeat(width - 2);
-  const texts = [
+  const texts = heading ? [paint(1, heading), "", about, "", problem ? paint(31, clean(problem)) : paint(90, `Write ${label} and press Enter · Escape cancels`)] : [
     paint(1, `${connected ? "Change" : "Connect"} your ${title} account to talk to @${bot}`),
     "",
     `1. Run this in a terminal of yours:  ${paint(36, command)}`,
@@ -506,7 +506,8 @@ function openScreen(app, attach) {
     if (small) return typeSmall(text);
     navigation.close();
     state.notice = "";
-    if (navigation.asking()) return keys.write(withoutSpaces(text));
+    const asking = navigation.asking();
+    if (asking) return keys.write(asking.heading ? text : withoutSpaces(text));
     busy++;
     attaching = attaching.then(() => attachImages(text, attach)).catch((error) => {
       state.notice = error.message;
@@ -554,7 +555,7 @@ function openScreen(app, attach) {
       } else if (pasted !== undefined) pasted += part;
       else if (part && part !== "\x03" && settings.isOpen()) settings.press(KEYS[part.replace("O", "[")] ?? part, part); // Ctrl+C closes the screen
       else if (part && small && part !== "\x03") typeSmall(part);
-      else if (part === " " && navigation.asking()) continue;
+      else if (part === " " && navigation.asking() && !navigation.asking().heading) continue;
       else if (part && !navigation.press(KEYS[part.replace("O", "[")] ?? part)) keys.write(part);
     }
   }
@@ -565,7 +566,7 @@ function openScreen(app, attach) {
   stdout.write(ENTER);
   try { draw(); } catch (error) { leave(); editor.close(); throw error; }
 
-  editor.on("line", (line) => navigation.submit(line.replaceAll(NEWLINE, "\n").trim()));
+  editor.on("line", (line) => navigation.submit(navigation.asking()?.heading ? line.replaceAll(NEWLINE, "") : line.replaceAll(NEWLINE, "\n").trim())); // a password is as it was written
   editor.on("history", (history) => {
     if (navigation.asking()) history.shift(); // a secret
     state.history = [...history];

@@ -1,4 +1,4 @@
-/** What is asked for and never stays in a channel: the account that a bot needs, and what a route answers. */
+/** What is asked for and never stays in a channel: the account that a bot needs, the password that opens them, and what a route answers. */
 /** A secret as it was before a terminal or a chat put spaces and line breaks in it, even the ones that cannot be seen. */
 export const withoutSpaces = (text) => text.replace(/[\s\p{Z}\p{C}]+/gu, "");
 
@@ -17,15 +17,21 @@ export function createSecrets({ app, field, edit, copy, redraw }) {
   const { state } = app;
   let asking; // the account, with the message that waits for it in `pending`
 
+  /** What a screen says instead, with these same fields, when a session that began without the password needs it to open that account. */
+  const locked = ({ bot, title }) => ({
+    heading: "Write your password", label: "your password", send: "Open",
+    about: `You logged in without it, and it is what opens the accounts that you connected, like the one of ${title} for @${bot}. This screen asks for it only once.`,
+  });
+
   /** What the person gave for the account. The message that was waiting for it goes after. */
-  async function connectAccount(written) {
-    const secret = withoutSpaces(written);
-    const { model, bot, pending, channel } = asking;
+  async function connect(written) {
+    const { model, bot, pending, channel, heading } = asking;
+    const secret = heading ? written : withoutSpaces(written);
     if (!secret) return cancel();
     try {
-      await app.call("PUT /agents/:name/accounts/:model", { name: state.person, model, secret });
+      await (heading ? app.call("PUT /sessions/current/password", { password: secret }) : app.call("PUT /agents/:name/accounts/:model", { name: state.person, model, secret }));
       asking = undefined;
-      state.notice = pending ? "" : `@${bot} can use your account now`;
+      state.notice = pending || heading ? "" : `@${bot} can use your account now`;
       if (pending) app.send(pending, channel);
     } catch (error) { if (asking) asking.problem = error.message; }
     redraw();
@@ -49,25 +55,25 @@ export function createSecrets({ app, field, edit, copy, redraw }) {
   }
 
   app.onAccount = (account, pending, channel) => {
-    asking = { ...account, pending, channel, problem: "" };
+    asking = { ...account, ...(account.locked && locked(account)), pending, channel, problem: "" };
     redraw();
   };
 
   return {
-    /** The account to ask for: what it is, the `command` that gives it and the `problem` with the last try. What is written is secret then. */
+    /** The account to ask for: what it is, the `command` that gives it and the `problem` with the last try. With a `heading` it is the password. What is written is secret then. */
     asking: () => asking,
-    connect: connectAccount,
+    connect,
     cancel,
     /** What a key does while something is asked for. */
     press(key) {
       if (key === "escape") cancel();
-      else if (key === "tab") copy(asking.command);
+      else if (key === "tab" && asking.command) copy(asking.command);
       return ["escape", "tab", "up", "down"].includes(key);
     },
     /** What was written, on Enter. False if it is not for this. */
     submit(text) {
       if (asking) {
-        connectAccount(text);
+        connect(text);
         return true;
       }
       const [word, ...words] = text.split(/\s+/);
