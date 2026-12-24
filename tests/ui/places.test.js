@@ -23,6 +23,7 @@ test("while there is no channel, its place in the prompt is gray", async () => {
   const colors = () => browser.value('(({ color, backgroundColor }) => [color, backgroundColor, getComputedStyle(document.querySelector("#status")).color].join("|"))(getComputedStyle(document.querySelector("#prompt .place")))');
   const [text, back, quiet] = (await colors()).split("|");
   expect(text).toBe(quiet);
+  await shot("label-none");
   expect(terminal.shown().split("\n").at(-1)).toContain("no channel");
   expect([...terminal.rows].sort(([a], [b]) => a - b).at(-1)[1]).toMatch(/\x1b\[(38;5;244|90)m ?no channel/);
   await browser.write("#terminal");
