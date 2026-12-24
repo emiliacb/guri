@@ -3,7 +3,7 @@
  * with the address, the codes and the scopes. While it is open every request to Google goes there, and one to any other place of Google fails.
  * What each test changes is in `fake`: `email` is the account that accepts, `leaves` the scopes that it leaves out, and `fails` answers instead of an API.
  */
-import { newPort } from "./setup.js";
+import { newPort, provider, say } from "./setup.js";
 
 export const CLIENT = { id: "123-abc.apps.googleusercontent.com", secret: "GOCSPX-THE-SECRET" };
 const HOSTS = ["accounts.google.com", "oauth2.googleapis.com", "gmail.googleapis.com", "www.googleapis.com"];
@@ -65,6 +65,23 @@ export function openGoogle(redirect) {
     return Response.json({});
   }
 
+  const without = ({ scopes }, ...names) => names.some((name) => scopes.includes(SCOPE + name)) ? undefined : problem(403, "Request had insufficient authentication scopes.");
+
+  function gmail(method, path, query, body, pass) {
+    const [, list, id] = path.split("/");
+    if (method === "GET" && list === "messages") {
+      if (without(pass, "gmail.readonly")) return without(pass, "gmail.readonly");
+      const mine = fake.mails.filter(({ of = "emilia@example.com" }) => of === pass.email);
+      const found = mine.find((mail) => mail.id === id);
+      if (id) return found ? Response.json(query.get("format") === "metadata" ? { ...found, payload: { headers: found.payload.headers.filter(({ name }) => query.getAll("metadataHeaders").includes(name)) } } : found) : problem(404, "Requested entity was not found.");
+      const matching = mine.filter(({ snippet }) => snippet.includes(query.get("q") ?? ""));
+      const start = Number(query.get("pageToken") ?? 0);
+      const end = start + Number(query.get("maxResults"));
+      return Response.json({ messages: matching.slice(start, end).map((mail) => ({ id: mail.id, threadId: mail.threadId })), nextPageToken: matching[end] && String(end), resultSizeEstimate: matching.length });
+    }
+    return problem(404, "Not Found");
+  }
+
   async function answer(request) {
     const url = new URL(request.url);
     const [, host, ...rest] = url.pathname.split("/");
@@ -79,6 +96,7 @@ export function openGoogle(redirect) {
     fake.requests.push({ method: request.method, path, query: Object.fromEntries(url.searchParams), body });
     if (!found) return problem(401, "Invalid Credentials");
     if (fake.fails) return fake.fails();
+    if (host === "gmail.googleapis.com") return gmail(request.method, path.replace("/gmail/v1/users/me", ""), url.searchParams, body, found);
     return problem(404, "Not Found");
   }
 
@@ -95,6 +113,14 @@ export function openGoogle(redirect) {
     globalThis.fetch = real;
     server.stop(true);
   } });
+}
+
+/** A mail as Gmail has it. @param {Record<string, any>} more like its `parts`, or `of`, whose it is */
+export function mailOf(id, { from = "Bo <bo@example.com>", subject = "Hello", text = "How are you?", headers = [], parts, ...more } = {}) {
+  const dataOf = (written) => ({ data: Buffer.from(written).toString("base64url") });
+  const all = [{ name: "From", value: from }, { name: "To", value: "emilia@example.com" }, { name: "Subject", value: subject }, { name: "Message-ID", value: `<${id}@example.com>` }, ...headers];
+  const payload = parts ? { mimeType: "multipart/mixed", headers: all, body: {}, parts: parts.map(({ type, written, filename = "", charset = "utf-8" }) => ({ mimeType: type, filename, headers: [{ name: "Content-Type", value: `${type}; charset="${charset}"` }], body: filename ? { attachmentId: "x", size: 5 } : dataOf(written) })) } : { mimeType: "text/plain", filename: "", headers: all, body: dataOf(text) };
+  return { id, threadId: `t${id}`, labelIds: ["INBOX", "UNREAD"], internalDate: String(Date.UTC(2027, 0, 5, 15)), snippet: text.slice(0, 100), payload, ...more };
 }
 
 /** A gateway that has the client of the false Google. */
@@ -118,4 +144,11 @@ export const yesIn = (link, { text }) => new URL(link).origin + text.match(/href
 export async function connect(who, gives) {
   const { copy: link } = await who.ask("POST /google/account", gives);
   return visit(yesIn(link, await goThrough(link)));
+}
+
+/** What an agent gets when it uses a path, asked by a person in a channel. */
+export async function use(guri, path, input = {}, channel = "@guri", person = "emilia") {
+  provider.answers = [[["call", { path, input: JSON.stringify(input) }]], "done"];
+  await say(guri, "@guri do it", channel, person);
+  return provider.requests.at(-1).messages.at(-1).content[0].content;
 }
