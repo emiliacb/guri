@@ -7,8 +7,8 @@ import { PASSWORD, addPlugin, createData, createGateway, until } from "../setup.
 
 const dir = createData();
 const pigeon = (name) => ({ function: name, help: "is for the tests", when: "pigeon" });
-addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((done) => signal.addEventListener('abort', done)); export const send = () => {};", {
-  about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"),
+addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((done) => signal.addEventListener('abort', done)); export const send = () => {}; export const lofts = () => ({ options: [{ name: 'loft', title: 'Loft', type: 'text', value: 'https://example.com/loft' }, { name: 'food', title: 'Food', type: 'text', value: 'javascript:alert(1)' }] });", {
+  about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"), "GET /pigeon/lofts": { ...pigeon("lofts"), by: "owner", settings: "plugins" },
 });
 const guri = createGateway(dir);
 const { cdp, close, errors, login, mouse, open, opens, press, still, value, write } = createBrowser(guri);
@@ -91,6 +91,14 @@ test("what is turned on or off says when it changes", async () => {
   await click('#page [aria-label="Pigeon"]');
   await gone("#page .setting", "not off yet");
   expect(config().off).toBeUndefined();
+});
+
+test("an address opens with a click, and nothing else is a link", async () => {
+  await has("#page .setting", "javascript:alert(1)");
+  expect(await value('[...document.querySelectorAll("#page a")].map((one) => [one.href, one.target, one.rel].join(" ")).join()')).toBe("https://example.com/loft _blank noreferrer");
+  await value('[...document.querySelectorAll("#page .switch")].at(-1).focus()');
+  await press("ArrowDown");
+  await focused("example.com/loft");
 });
 
 test("one of several is chosen", async () => {

@@ -144,7 +144,7 @@ export function createSettings({ node, app, redraw, on }) {
     const { key, target, altKey, ctrlKey, metaKey } = event;
     if (altKey || ctrlKey || metaKey || !key.startsWith("Arrow") || target.closest("input, textarea")) return;
     const isList = list.contains(target);
-    const all = [...(isList ? list : pages).querySelectorAll("button, input, textarea")].filter((one) => one.checkVisibility());
+    const all = [...(isList ? list : pages).querySelectorAll("a, button, input, textarea")].filter((one) => one.checkVisibility());
     const at = all.indexOf(target);
     const next = key === "ArrowRight" && isList ? pages.querySelector("button, input")
       : key === "ArrowLeft" && !isList && !target.matches(".dot-choice") ? list.querySelector(".current button")

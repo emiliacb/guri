@@ -37,7 +37,7 @@ function dots({ title, choices, value, other }) {
 
 /** By type, what goes at the end of the row. */
 const CONTROLS = {
-  text: ({ value }) => [quiet(String(value ?? ""))],
+  text: ({ value }) => [/^https?:\/\/\S+$/.test(value) ? Object.assign(element("a", "value", value), { href: value, target: "_blank", rel: "noreferrer" }) : quiet(String(value ?? ""))],
   write: (option) => option.kind === "long" ? [press("write", "Edit")] : [lineForm(option)],
   choice: (option) => option.choices.length && option.choices.every(({ color }) => color) ? dots(option) : [Object.assign(press("choose", option.choices.find((one) => one.value === option.value)?.title ?? "none", "choose"), { ariaHasPopup: "menu" })],
   switch: ({ title, value, now }) => [...(now === undefined ? [] : [quiet(value ? "not on yet" : "not off yet")]), Object.assign(button("switch", "switch"), { role: "switch", ariaChecked: String(Boolean(value)), ariaLabel: title })],
