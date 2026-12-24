@@ -230,6 +230,13 @@ test("in the terminal a key opens the same field", async () => {
   await terminal.press("\x05\x15");
 });
 
+test("a click on a subchannel opens it", async () => {
+  await browser.write("#terminal");
+  await browser.opens("#terminal");
+  await browser.clickOn(".card", "#terminal/one more");
+  await browser.opens("#terminal/one more");
+});
+
 test("the options of a row are the same in the two screens", async () => {
   guri.editStatus("doing", { key: "d" });
   await browser.write("#sales");

@@ -36,7 +36,6 @@ function messageNode({ person, author, content, waiting, color }, again = false,
   return element("article", Object.keys(kinds).filter((kind) => kinds[kind]).join(" "), who, body);
 }
 
-/** The name of the person and of the channel. */
 /** Where the person is, over what is written: who writes, and the place or the `small` field to go to another one. A narrow page has its sidebars at the sides. */
 function promptNodes(person, channel, small) {
   const side = (where, hint) => withHint(button(where, `act side ${where}`, icon(`panel-${where}`, { size: 16 })), hint);
@@ -487,7 +486,11 @@ function openChat(app) {
   addEventListener("resize", redraw);
   attendSidebar("left", left);
   attendSidebar("right", right);
-  scroll.addEventListener("click", () => navigation.close());
+  scroll.addEventListener("click", ({ target }) => {
+    const card = target.closest(".card");
+    if (card && getSelection().isCollapsed) navigation.open(nodes.find(({ node }) => node.contains(card)).message.content.child.id);
+    else navigation.close();
+  });
   drawer.addEventListener("click", ({ target }) => navigation.pick([...drawer.children].indexOf(target.closest(".option"))));
   prompt.addEventListener("click", ({ target: { act } }) => {
     if (act === "place") navigation.seek();
