@@ -1,8 +1,9 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
-import { activityOf, loadingText } from "guri/ui";
+import { activityOf, lineOf, loadingText } from "guri/ui";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
-import { clean, tint } from "./text.js";
+import { face } from "./sidebar.js";
+import { clean, fit, tint } from "./text.js";
 
 const PINNED_ROWS = 3; // of the message that stays at the top
 const PLACE = "TEXT"; // where the text goes in a prompt
@@ -40,6 +41,16 @@ export function messageRows({ person, author, content, waiting, color }, width, 
 
   if (above) return ["", ...(again ? [] : [who]), ...rows];
   return ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
+}
+
+/** The tasks that an agent opened, one in each row after the first two, with what they need or do. */
+export function tasksRows({ message, tasks, text }, width, colorOf, picked) {
+  const [, first] = messageRows({ ...message, content: { text } }, width);
+  return ["", first, ...tasks.map(({ id, content: { child: { name, task } } }) => {
+    const says = task.state === "working" ? "Working now" : lineOf(task);
+    const title = `${task.state === "done" ? "✓ " : ""}${clean(name.split("/").at(-1))}`;
+    return `${margin} ${face(task.agent, colorOf(task.agent))}${paint(id === picked ? 7 : task.state === "needs" ? 1 : 39, ` ${title} `)} ${paint(90, fit(clean(says).replace(/\n/g, " "), Math.max(1, width - margin.length - 7 - Bun.stringWidth(title))).trimEnd())}`;
+  })];
 }
 
 /**

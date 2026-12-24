@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { headOf, lasted, lineOf, workOf } from "../../src/jobs.js";
+import { headOf, lasted, lineOf, withTasks, workOf } from "../../src/jobs.js";
 
 const agents = [{ name: "emilia", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }, { name: "scout", model: "two" }];
 const place = (id, name, task) => ({ id, name, task: { agent: name.slice(1).split("/")[0], since: id, step: "", ...task } });
@@ -32,6 +32,14 @@ test("a conversation says its goal, and a task where it was asked", () => {
   expect(headOf(all, 10)).toEqual({ parts: [{ title: "@guri" }, { title: "page", id: 10 }], goal: "Goal met, archived: it is out", asked: { id: 1, title: "Asked in #sales" } });
   expect(headOf(all, 11)).toMatchObject({ parts: [{ title: "@guri" }, { title: "page", id: 10 }, { title: "one", id: 11 }], goal: "Archived: one", asked: undefined });
   expect([headOf(all, 1).goal, headOf(all, null).parts]).toEqual(["", []]);
+});
+
+test("the tasks that one opened in a row are one card, with how many are done", () => {
+  const card = (id, author, state) => ({ type: "message", message: { id, author, content: { text: "opened a task", child: { id, task: { state } } } } });
+  const said = (list) => withTasks(list).map(({ type, text, tasks }) => type === "tasks" ? [text, tasks.length] : type);
+  const other = { type: "message", message: { id: 9, author: "guri", content: { text: "hello" } } };
+  expect(said([card(1, "guri", "done"), card(2, "guri", "working"), other, card(3, "guri", "done"), card(4, "guri", "done"), card(5, "claude", "needs"), { type: "reply" }]))
+    .toEqual([["1 of 2 done", 2], "message", ["All done", 2], ["opened a task", 1], "reply"]);
 });
 
 test("a clock has seconds, and then minutes", () => {
