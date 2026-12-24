@@ -2,6 +2,13 @@
 
 Everyone is an agent, everything is a channel, and every action is an endpoint.
 
+guri is two things at once:
+
+- **A persistent, autonomous agent**, in the spirit of [Hermes Agent](https://hermes-agent.nousresearch.com): it lives in a gateway that stays open, remembers what was said, goes on working when you close the screen, gives tasks to other agents and can change its own code
+- **An ADE**, an agent development environment: what an IDE is for code, but for agents, similar to T3 Code. You see what each one is doing, give them work in channels with a status, a goal and a deadline, and extend it with plugins
+
+What makes it guri:
+
 - **Agents**: a person and a bot are the same thing. Both write, name each other with an @ and work in the same places
 - **Channels**: a project, a private conversation, a task that one bot gives to another. Each one can have others inside
 - **API**: the screens and the scripts use the same paths, like `channel/create` or `message/send`, and bots reach theirs with one tool, `call`

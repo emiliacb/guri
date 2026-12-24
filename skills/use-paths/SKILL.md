@@ -37,7 +37,8 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | channel/edit | person, bot | channel, and any of status, goal, description, deadline, before. /channel field value |
 | channel/rename | person, bot | name, the new last part, and channel. /rename |
 | status/edit | person, bot | name, and any of pinned, collapsed, key, rename, remove, before. /status name change |
-| agent/create | person, bot | name, and model for a bot. /agent |
+| agent/create | person, bot | name, model for a bot, and profile. /agent |
+| agent/profile | person, bot | name, and profile to change it. A person only changes their own, and anybody the one of a bot. /profile |
 | agent/model, agent/color | person, bot | model, color. /model, /color |
 | agent/forget, agent/compact | person, bot | Only as /clear and /compact, in the channel |
 | config/show | person, bot | /config |

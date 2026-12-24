@@ -59,6 +59,8 @@ export function createPaths(guri) {
   /** What a bot can use, except the path that does it. */
   const reached = () => [...guri.paths.values()].filter(({ path, by }) => by?.includes("bot") && path !== "path/call");
 
+  const saveProfile = (name, profile) => { if (profile) guri.sql("UPDATE agents SET profile = ? WHERE name = ?", profile === "-" ? null : profile, name); };
+
   const workspace = join(guri.dir, "workspace");
 
   return {
@@ -130,11 +132,23 @@ export function createPaths(guri) {
     },
 
     "agent/create": {
-      by: "person bot", as: "agent", params: ["name", "model?"], help: "create a bot, or a person if there is no model",
-      run({ name, model }) {
+      by: "person bot", as: "agent", params: ["name", "model?", "profile?"], help: "create a bot, or a person if there is no model. The profile says who it is and what it does",
+      tool: { get help() { return `Creates another agent. The model can be ${guri.models.map(({ name }) => name).join(", ")}; without one it is a person. In profile write to it who it is: its personality, what it is for, how it works and what it must not do.`; } },
+      run({ name, model, profile }) {
         if (guri.agent(name)) throw new Error("that name already exists");
         guri.saveAgent({ name, model: model || null, password: null });
+        saveProfile(name, profile);
         return `Created ${name}. Write @${name} alone to talk to it in private${model ? ", or add it to the bots of a channel in config.json" : ""}.`;
+      },
+    },
+    "agent/profile": {
+      by: "person bot", as: "profile", params: ["name", "profile?"], help: "see the profile of an agent, or change it: who a person is, or the personality and the work of a bot. With - it is removed",
+      run({ name, profile }, { person }) {
+        const agent = guri.agent(name.replace(/^@/, ""));
+        if (!agent) throw new Error(`there is no agent called ${name}. Write the name without the @`);
+        if (profile && !agent.model && agent.name !== person) throw new Error(`only ${agent.name} can change their profile`);
+        saveProfile(agent.name, profile);
+        return `${agent.name}: ${guri.agent(agent.name).profile ?? "it has no profile"}`;
       },
     },
     "agent/forget": {
