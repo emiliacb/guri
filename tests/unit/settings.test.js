@@ -160,7 +160,7 @@ test("a plugin waits for the gateway to open again, and until then nothing says 
   await expect(emilia.ask("PUT /plugins/pigeon", { on: true })).rejects.toMatchObject({ status: 409 });
   writeFileSync(path, JSON.stringify({ ...config(), off: ["pigeon"], pigeon: { loft: "roof" } }));
   expect((await change(emilia, await pigeon(), true)).text).toContain("still off");
-  expect(await pigeon()).toMatchObject({ value: true, note: "It is still off. It is on when the gateway opens again, and it waits there, in its terminal, for the Pigeon key" });
+  expect(await pigeon()).toMatchObject({ value: true, note: "It is still off. It is on when the gateway opens again, and it asks there, in its terminal, for the Pigeon key if it does not have it" });
   await emilia.ask("GET /paths");
   expect(guri.bridges.names()).toEqual([]);
 

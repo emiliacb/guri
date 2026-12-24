@@ -297,7 +297,7 @@ export function createSettings({ app, redraw, copy, fit }) {
     const body = isMenu && !seen.error ? [] : dialog ? dialogRows(room, size) : listRows(seen, room, size);
     const shown = Array.from({ length: size }, (_, i) => {
       if (isNarrow) return side[i] ?? body[i] ?? "";
-      return `${side[i] ?? " ".repeat(SECTIONS - 1)}${paint(90, "│")}${body[i] ?? ""}`;
+      return `${side[i] || " ".repeat(SECTIONS - 1)}${paint(90, "│")}${body[i] ?? ""}`;
     });
     return [` ${paint(1, fit(title, columns - 2))}`, paint(90, "─".repeat(columns)), ...shown, ...foot].slice(0, height);
   }

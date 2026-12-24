@@ -263,6 +263,8 @@ test("it fits at any width, also with many agents", async () => {
     const fits = () => {
       expect(rows.size).toBe(height);
       for (const row of rows.values()) expect(Bun.stringWidth(plain(row)), plain(row)).toBeLessThanOrEqual(columns);
+      const seen = shown().split("\n");
+      if (columns > 64) for (const row of seen.slice(2, seen.lastIndexOf(""))) expect(row[19], row).toBe("│");
     };
     for (const section of ["profile", "accounts", "agents", "people", "plugins", "advanced"]) {
       await press(`/settings ${section}\r`, DOWN);
@@ -280,3 +282,12 @@ test("it fits at any width, also with many agents", async () => {
     }
   }
 }, 120_000);
+
+test("logging out here closes the screen", async () => {
+  await resize(80, 40);
+  await press("/settings profile\r", UP);
+  await chooses("Log out");
+  await press("\r", UP, "\r");
+  expect(await terminal.screen.exited).toBe(0);
+  expect(guri.sessions.list("emilia").filter(({ device }) => device.startsWith("a terminal"))).toEqual([]);
+}, 10_000);

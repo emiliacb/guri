@@ -74,7 +74,7 @@ export const isOff = (plugin, config) => [config.off ?? []].flat().includes(plug
  * @param {import("./guri.js").Guri} guri
  * @returns {{ name: string, title: string, help: string, on: boolean, running: boolean, whens: string[], missing: string[], keys: string[], loses: string[] }[]}
  *   `on` is what config.json says, and `running` what is true until the gateway opens again. `missing` is what it needs in config.json, `keys` the titles of the ones that
- *   the gateway asks for, and `loses` what stops without it
+ *   the gateway may ask for, and `loses` what stops without it
  */
 export function pluginsOf(guri) {
   const { config, plugins } = guri;
@@ -107,7 +107,7 @@ export function pluginsOf(guri) {
 /** What waits for the gateway to open again, or nothing. */
 export function waitingOf({ on, running, keys }) {
   if (on === running) return undefined;
-  const asks = on && keys.length ? `, and it waits there, in its terminal, for the ${keys.join(" and the ")}` : "";
+  const asks = on && keys.length ? `, and it asks there, in its terminal, for the ${keys.join(" and the ")} if it does not have it` : "";
   return `It is still ${running ? "on" : "off"}. It is ${on ? "on" : "off"} when the gateway opens again${asks}`;
 }
 
