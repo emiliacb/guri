@@ -18,6 +18,13 @@ function gatewayWith(settings) {
   closing.push(() => other.close());
   return other;
 }
+/** The web of a gateway on a server apart, in another process. */
+async function webOf(far, port) {
+  const server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", far.dir, "--url", `http://${far.config.listen}`], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } });
+  closing.push(() => server.kill());
+  await until(() => fetch(`http://127.0.0.1:${port}`).then(({ ok }) => ok, () => false), "the page is served", 10_000);
+  return server;
+}
 const status = async (url, headers) => (await fetch(url, { headers })).status;
 const waitsOf = (one) => [...one.sessions.waits.keys()].filter((key) => key.startsWith("address")).join();
 const wrong = (to, headers) => client(to).raw("POST /sessions", { name: "nobody", password: "no" }, headers).then((response) => response.status);
@@ -26,7 +33,7 @@ test("the gateway gives the page of the UI for the browser, with only its files 
   const page = await fetch(guri.url);
   expect([page.status, page.headers.get("content-type"), page.headers.get("content-security-policy")]).toEqual([200, "text/html; charset=utf-8", CSP]);
   expect(await page.text()).toContain("/plugins/wui/page.js");
-  for (const file of ["/ui.js", "/client.js", "/sidebar.js", "/places.js", "/markdown.js", "/plugins/wui/page.css", "/plugins/wui/sdk.js", "/plugins/wui/menu.js", "/plugins/wui/tooltip.js", "/plugins/wui/icons/more.svg"]) expect([file, await status(guri.url + file)]).toEqual([file, 200]);
+  for (const file of ["/ui.js", "/client.js", "/sidebar.js", "/places.js", "/secrets.js", "/markdown.js", "/plugins/wui/page.css", "/plugins/wui/sdk.js", "/plugins/wui/menu.js", "/plugins/wui/tooltip.js", "/plugins/wui/icons/more.svg"]) expect([file, await status(guri.url + file)]).toEqual([file, 200]);
   for (const file of ["/guri.js", "/src/guri.js", "/config.json", "/plugins/wui/plugin.json", "/plugins/wui/sdk/package.json", "/plugins/wui/sdk/build.js", "/plugins/../config.json", "/%2e%2e/config.json"]) expect([file, await status(guri.url + file)]).toEqual([file, 404]);
   const api = await fetch(`${guri.url}/health`);
   expect([await api.json(), api.headers.get("content-security-policy"), api.headers.get("x-content-type-options")]).toEqual([{ ok: true }, CSP, "nosniff"]);
@@ -75,13 +82,7 @@ test("the web on a server apart passes on the login, the messages, the images an
   const far = gatewayWith({ proxies: ["127.0.0.1"], wui: { proxies: ["127.0.0.1"] } });
   const port = newPort();
   const web = `http://127.0.0.1:${port}`;
-  let server;
-  const open = async () => {
-    server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", far.dir, "--url", `http://${far.config.listen}`], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } });
-    await until(() => fetch(web).then(({ ok }) => ok, () => false), "the page is served", 10_000);
-  };
-  closing.push(() => server.kill());
-  await open();
+  const server = await webOf(far, port);
   expect((await fetch(web)).headers.get("content-security-policy")).toBe(CSP);
   expect(await status(`${web}/health`, { origin: "http://evil.com" })).toBe(403);
 
@@ -124,9 +125,26 @@ test("the web on a server apart passes on the login, the messages, the images an
   await server.exited;
   await emilia.ended;
   await say(far, "while the web was away");
-  await open();
+  await webOf(far, port);
   await emilia.listen(again);
   await until(() => emilia.of("message").some(({ content }) => content?.text === "while the web was away"), "what it missed again");
   expect(await ana.status("GET /channels")).toBe(200);
   for (const one of [emilia, ana]) one.stop();
 }, 40_000);
+
+test("a stream with nothing to say stays open, with a line every so often, also through the server apart", async () => {
+  const port = newPort();
+  await webOf(guri, port);
+  const { token } = await client(guri).login("ana");
+  const stop = new AbortController();
+  const quiet = async (url) => {
+    let got = "";
+    const response = await fetch(`${url}/events`, { signal: stop.signal, headers: { authorization: `Bearer ${token}` } });
+    for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) if ((got += chunk).includes(": still here\n\n")) return got.match(/^event: /gm).length;
+    return "it was cut";
+  };
+  const rows = await Promise.all([quiet(guri.url), quiet(`http://127.0.0.1:${port}`)]); // Bun closes a silent connection after 10 s, and the line comes after 15
+  expect(rows).toEqual([rows[0], rows[0]]);
+  expect(rows[0]).toBeGreaterThan(2);
+  stop.abort();
+}, 25_000);

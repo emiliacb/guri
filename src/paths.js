@@ -104,7 +104,8 @@ export function createPaths(guri) {
       run({ under }, { person, tool }) {
         if (person || tool) guri.readPaths();
         const chosen = [...guri.paths.values()].filter(({ path, by }) => (!under || path.includes(under)) && (person || tool || by?.includes("guest")));
-        const commands = person ? guri.usable("person").filter((one) => chosen.includes(one)).map(({ as, params = [], help }) => `/${[as, ...params].join(" ")}  ${help}`) : [];
+        const direct = chosen.filter(({ direct, by }) => direct && (by.includes("person") || person === guri.owner())).map(({ direct, help }) => `/${direct}  ${help}`);
+        const commands = person ? [...guri.usable("person").filter((one) => chosen.includes(one)).map(({ as, params = [], help }) => `/${[as, ...params].join(" ")}  ${help}`), ...direct] : [];
         const names = under ? [] : ["@name  go to your private conversation with that agent", "#channel  go to a channel, or create it if there is none. With spaces, #terminal/'new trip'"];
         return {
           text: (tool ? chosen.map(({ path, by = "code", as, params = [], help }) => `${path} (${by}${as ? `, /${as}` : ""}) {${params.join(", ")}}: ${help}`) : [...names, ...commands]).join("\n"),
@@ -120,11 +121,36 @@ export function createPaths(guri) {
     },
     "GET /sessions": { by: "person", help: "where you are logged in", run: (_, { person, screen }) => guri.sessions.list(person).map((row) => ({ ...row, current: row.id === screen?.id })) },
     "DELETE /sessions/:id": {
-      by: "person", params: ["id"], help: "log out: close a session of yours by its id, this one with current, or all the other ones with others",
+      by: "person", direct: "logout id", params: ["id"], help: "log out: close a session of yours by its id, this one with current, or all the other ones with others",
       run({ id }, { person, screen }) {
         const closed = guri.sessions.close(person, id === "others" ? { keep: screen.id } : { id: id === "current" ? screen.id : Number(id) || -1 });
         if (!closed && id !== "others") throw new Fatal("you have no session with that id", 404);
         return { closed };
+      },
+    },
+    "POST /invites": {
+      by: "owner", direct: "invite name?", params: ["name?"],
+      help: "invite a person, or give a new password to one who lost theirs: get what lets them choose it, once and for a day. Whoever can write to a bot can make it run commands on this computer as you, so invite only who could use it",
+      /** The code is not saved, and it is not a command: its answer would stay in a channel, where the bots read. */
+      run({ name }) {
+        const { code, expires } = guri.sessions.invite(name === undefined ? undefined : String(name).replace(/^@/, ""));
+        const link = guri.url && `${guri.url}/#invite=${code}`;
+        return { code, expires, link, text: `For ${name ?? "somebody new"}, once and for a day: ${link ?? `the code ${code}, in guri tui with no password`}. They will be able to make the bots run commands on this computer as you` };
+      },
+    },
+    "PUT /agents/:name/password": {
+      by: "guest person", direct: "password", params: ["name", "password", "code?", "old?"],
+      help: "choose your password with the code of an invitation, or change it with the one that you have, in old. Your other sessions are closed",
+      async run({ name, ...given }, who) {
+        await guri.sessions.setPassword(String(name), given, who);
+        return { text: "Your password changed, and your other sessions were closed." };
+      },
+    },
+    "DELETE /agents/:name/password": {
+      by: "owner", direct: "remove name", params: ["name"], help: "take away the access of a person. What they wrote stays, and an invitation gives it back",
+      run({ name }) {
+        guri.sessions.remove(String(name).replace(/^@/, ""));
+        return { text: `${name} cannot log in anymore.` };
       },
     },
     "GET /events": {

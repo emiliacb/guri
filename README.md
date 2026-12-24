@@ -27,6 +27,10 @@ TOKEN=$($GURI http://guri/sessions -d "{\"name\":\"$GURI_NAME\",\"password\":\"$
 $GURI http://guri/messages -H "Authorization: Bearer $TOKEN" -d '{"channel":"terminal","text":"@guri hello"}'
 ```
 
+**More people.** `/invite ana` gives you a link that works once, for a day, and who opens it chooses their password. `/password` changes yours, `/logout others` closes your other sessions and `/remove ana` takes her access away. Whoever can write to a bot can make it run commands on the computer of the gateway as you, so invite only who could use it. On a server without a terminal, the first person is the one in `GURI_NAME` and `GURI_PASSWORD`, only while there is nobody.
+
+**Another computer.** In `config.json`, `listen` is the address and the port of the gateway, `url` the address that people open, `web: false` leaves the web out of it, and `proxies` are the servers in front that it believes about who asks. `GURI_LISTEN` and `GURI_URL` say the first two for one run. `guri tui --url http://server:4821` is the terminal against it, and `guri wui --url http://server:4821` the web from a server apart, which keeps nothing and has its own `listen`, `url` and `proxies` under `wui`. It is plain HTTP: outside your computer, put TLS in front or keep it in a private network.
+
 With [Bun](https://bun.sh), `bun src/main.js tui` does the same without a binary, and `bun build.js` makes two:
 
 - `dist/guri-core`: without plugins

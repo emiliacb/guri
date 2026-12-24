@@ -12,6 +12,7 @@ import { connect } from "./client.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { Plugins, SHARED } from "./plugins.js";
 import { SOCKET, serve } from "./server.js";
+import { MIN_PASSWORD } from "./sessions.js";
 import { callsOf } from "./turns.js";
 import { serveWeb } from "./web.js";
 
@@ -129,14 +130,15 @@ function openTerminal() {
  * @param {Ask} ask
  * @returns {Promise<string>} their name
  */
-async function signUp(guri, ask) {
-  if (!process.stdin.isTTY) throw new Fatal("there are no users yet. Open guri in a terminal to create yours");
-  console.log("This is the first time. Choose your username and password.");
-  const name = (await ask("Username: ")).trim();
-  const password = await ask("Password: ", true);
+async function signUp(guri, ask, given) {
+  if (!given && !process.stdin.isTTY) throw new Fatal("there are no users yet. Open guri in a terminal to create yours, or with yours in GURI_NAME and GURI_PASSWORD");
+  if (!given) console.log("This is the first time. Choose your username and password.");
+  const name = given?.name ?? (await ask("Username: ")).trim();
+  const password = given ? given.password ?? "" : await ask("Password: ", true);
 
   if (!password) throw new Fatal("the password cannot be empty");
-  if (password !== await ask("Again: ", true)) throw new Fatal("the passwords do not match");
+  if (given && password.length < MIN_PASSWORD) throw new Fatal(`the password needs ${MIN_PASSWORD} characters or more`);
+  if (!given && password !== await ask("Again: ", true)) throw new Fatal("the passwords do not match");
   guri.saveAgent({ name, model: null, password: await Bun.password.hash(password) });
   return name;
 }
@@ -173,8 +175,10 @@ export async function findKey({ name, title, url, env = "" }, ask, change) {
  */
 export async function openGateway(guri, changeKey) {
   const terminal = openTerminal();
+  const { GURI_NAME: name, GURI_PASSWORD: password } = process.env;
 
-  if (!guri.owner()) await signUp(guri, terminal.ask);
+  delete process.env.GURI_PASSWORD; // the commands of the bots get the environment
+  if (!guri.owner()) await signUp(guri, terminal.ask, name && { name, password });
   for (const { key } of guri.paths.values()) if (key) guri.keys[key.name] ??= await findKey(key, terminal.ask, changeKey);
   terminal.close();
   serve(guri);

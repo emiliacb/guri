@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { addViews, createGateway, provider, until, views } from "../setup.js";
+import { PASSWORD, addViews, createGateway, provider, until, views } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
 
 const guri = createGateway();
@@ -441,6 +441,40 @@ test("a whole message is copied as it was written, and a part of one as it is se
   await copies("@guri draw", "**not closed", `@guri draw\n\n@guri ${MARKDOWN}`);
   await copies("First", "not very wide", "First, with a guide (https://example.com/a_b) and a text that is long enough to go on in the next row of any screen that is not very wide");
   await copies("if (a)", "or in a terminal", MARKDOWN.match(/if \(a\)[^]*terminal/)[0]);
+});
+
+test("the owner invites and the password changes without a word of it in a channel, and who was invited chooses theirs", async () => {
+  const before = guri.lastId();
+  await press("/invite bea\r");
+  await sees("For bea, once and for a day");
+  const link = readFileSync(copied, "utf8");
+  expect(link).toStartWith(`${guri.url}/#invite=`);
+
+  await press("/password\r");
+  await sees("Change your password");
+  await sees("Write the password that you have and");
+  await press(`${PASSWORD}\r`);
+  await sees("Write the new password and");
+  await press("a new pass word");
+  await sees("•".repeat("a new pass word".length));
+  await press("\r");
+  await sees("Write the new password again and");
+  await press("another one\r");
+  await sees("the new passwords do not match");
+  await press(`${PASSWORD}\r`, "a new pass word\r", "a new pass word\r");
+  await sees("Your password changed");
+  expect(shown()).not.toContain("a new pass word");
+  expect([guri.lastId(), await guri.sessions.open({ name: "emilia", password: "a new pass word" }).then(({ token }) => token.length)]).toEqual([before, 43]);
+
+  let said = "";
+  const other = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 130, rows: 24, data: (_, data) => { said += plain(new TextDecoder().decode(data)); } }, env: { ...process.env, TERM: "xterm-256color" } });
+  for (const [label, line] of [["Username", "bea"], ["Password", ""], ["Invitation", link.split("=")[1]], ["New password", "the password of bea"], ["Again", "the password of bea"]]) {
+    await until(() => said.includes(label), label);
+    other.terminal.write(`${line}\r`);
+  }
+  await until(() => said.includes("No channel is open"), () => said.slice(-500));
+  expect(said).not.toContain("the password of bea");
+  other.kill();
 });
 
 test("/quit closes it", async () => {

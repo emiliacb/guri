@@ -3,17 +3,16 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, the names of the channels in places.js, and what reads Markdown in markdown.js. The browser loads the five files, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, the names of the channels in places.js, what is asked for in secrets.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { connect } from "./client.js";
 import { readPlace, startOfPlace, writePlace } from "./places.js";
+import { createSecrets } from "./secrets.js";
 import { createSidebars, readView } from "./sidebar.js";
 
 export { parseMarkdown } from "./markdown.js";
+export { withoutSpaces } from "./secrets.js";
 export { connect };
-
-/** A secret as it was before a terminal or a chat put spaces and line breaks in it, even the ones that cannot be seen. */
-export const withoutSpaces = (text) => text.replace(/[\s\p{Z}\p{C}]+/gu, "");
 
 const RECONNECT_MS = 1_000;
 
@@ -127,7 +126,8 @@ export function createApp(where, { state, quit }) {
       last = data.last;
       for (const known of Object.values(rows)) known.clear();
       gateway.call("GET /paths").then(({ paths }) => {
-        commands = paths.filter(({ as, by }) => as && by?.includes("person")).map(({ as, params, help }) => ({ name: as, params, help }));
+        const direct = paths.filter(({ direct, by }) => direct && (data.owner || by.includes("person"))).map(({ direct, help, path }) => ({ name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
+        commands = [...paths.filter(({ as, by }) => as && by?.includes("person")).map(({ as, params, help }) => ({ name: as, params, help })), ...direct];
         changed();
       }, () => {});
       return;
@@ -173,7 +173,10 @@ export function createApp(where, { state, quit }) {
   /** @param {{ name?: string, password?: string, device?: string, token?: string }} attempt the token of a session that is open, or what opens one */
   async function login(attempt) {
     if (attempt.token) gateway.token = attempt.token;
-    else await gateway.call("POST /sessions", attempt);
+    else {
+      if (attempt.code) await gateway.call("PUT /agents/:name/password", attempt);
+      await gateway.call("POST /sessions", attempt);
+    }
     await listen();
     Object.assign(state, { person: hello.person, token: gateway.token });
     if (typeof state.channel !== "number") state.channel = null;
@@ -332,9 +335,9 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
   let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
-  let asking; // for the account that a bot needs, with the message that waits for it in `pending`
 
   const sides = createSidebars({ app, go, edit, tell });
+  const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
 
   function go(channel) {
     Object.assign(state, { channel, scroll: (erased.times = 0) });
@@ -416,28 +419,6 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     [picked, chosen] = [undefined, 0];
   }
 
-  /** What the person gave for the account. The message that was waiting for it goes after. */
-  async function connectAccount(written) {
-    const secret = withoutSpaces(written);
-    const { model, bot, pending, channel } = asking;
-    if (!secret) return cancel();
-    try {
-      await app.call("PUT /agents/:name/accounts/:model", { name: state.person, model, secret });
-      asking = undefined;
-      state.notice = pending ? "" : `@${bot} can use your account now`;
-      if (pending) app.send(pending, channel);
-    } catch (error) { if (asking) asking.problem = error.message; }
-    redraw();
-    return asking?.problem;
-  }
-
-  /** The message goes back to where it was written. */
-  function cancel() {
-    field.set(asking.pending);
-    asking = undefined;
-    redraw();
-  }
-
   /** Two Backspaces with nothing written leave the channel. Holding it down to erase a text does not. */
   function erase() {
     const held = Date.now() - erased.at < HELD_MS;
@@ -467,11 +448,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
 
   function attend(key) {
     if (key !== "backspace") erased.times = 0;
-    if (asking) {
-      if (key === "escape") cancel();
-      else if (key === "tab") api.copy(asking.command, copier);
-      return ["escape", "tab", "up", "down"].includes(key);
-    }
+    if (secrets.asking()) return secrets.press(key);
     if (key === "escape" && !sides.question()) {
       if (!sides.isOpen() && picked === undefined && !matches().items.length && app.work(state.channel)) app.call("DELETE /channels/:channel/turn", { channel: state.channel }).catch(warn);
       release();
@@ -508,15 +485,8 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     },
     /** What was written, on Enter. */
     submit(text) {
-      if (asking) return void connectAccount(text);
-      Object.assign(state, { notice: "", scroll: 0 });
-      const [, named, off] = text.match(/^\/@(\S+)( off)?$/) ?? [];
-      const account = app.accounts().find(({ bot }) => bot === named);
-      if (account && off) return edit("DELETE /agents/:name/accounts/:model", { name: state.person, model: account.model });
-      if (account) {
-        asking = { ...account, pending: "", problem: "" };
-        return redraw();
-      }
+      if (!secrets.asking()) Object.assign(state, { notice: "", scroll: 0 });
+      if (secrets.submit(text)) return;
       if (text === "/quit") return app.quit();
       try {
         const place = readPlace(text);
@@ -537,10 +507,9 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       } catch (error) { state.notice = `could not copy: ${error.message}`; }
       redraw();
     },
-    /** The account to ask for: what it is, the `command` that gives it and the `problem` with the last try. What is written is secret then. */
-    asking: () => asking,
-    connect: connectAccount,
-    cancel,
+    asking: secrets.asking,
+    connect: secrets.connect,
+    cancel: secrets.cancel,
     done: () => done?.text,
     picked: () => picked,
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
@@ -595,10 +564,6 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     close: release,
     /** The channels changed. */
     forget() { names = undefined; },
-  };
-  app.onAccount = (account, pending, channel) => {
-    asking = { ...account, pending, channel, problem: "" };
-    redraw();
   };
   return api;
 }
