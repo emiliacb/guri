@@ -35,7 +35,7 @@ const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
  * @property {string[]} [home] with it the program is not one of the bot, but one that has a secret: it gets nothing else of the environment, and these variables name an empty folder that goes away when it ends. The commands of the bot should not be able to see it
  */
 /** @typedef {{ output: string, errors: string, code?: number, stopped?: number }} Ran `stopped` is after how many seconds, if it did not end */
-/** @typedef {{ ask: Ask, close: () => void }} Terminal `ask` ends the process when there is nothing left to read */
+/** @typedef {{ ask: Ask, close: () => void }} Terminal `ask` ends the process when there is nothing left to read, but not because of `close` */
 
 // ─── The bots ────────────────────────────────────────────────────────────────────────────────────
 
@@ -109,6 +109,7 @@ function openTerminal() {
   /** @type {any} */
   const input = createInterface({ input: process.stdin, output, terminal: process.stdin.isTTY });
   const lines = input[Symbol.asyncIterator]();
+  let closed = false;
 
   async function ask(label, secret = false) {
     input.setPrompt(label);
@@ -118,11 +119,12 @@ function openTerminal() {
     input.output = output;
     if (secret) output.write("\n");
     if (secret) input.history?.shift(); // otherwise the up arrow shows the password
+    if (done && closed) return new Promise(() => {}); // what was asked for does not matter anymore
     if (done) process.exit(0);
     return value;
   }
 
-  return { ask, close: () => input.close() };
+  return { ask, close: () => { closed = true; input.close(); } };
 }
 
 /**
