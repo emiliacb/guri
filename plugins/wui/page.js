@@ -96,7 +96,7 @@ const button = (act, text, title) => Object.assign(element("button", "act", text
 function sidebarNodes({ above, up, rows, current, chosen, held }) {
   const nodes = rows.map((row, i) => {
     const { header, title, folded, count, pinned, collapsed, key, more } = row;
-    const kinds = [header ? "status" : "channel", header && row.depth && "below", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
+    const kinds = [header ? "status" : "channel", header && row.depth && "below", row.bottom && "bottom", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
     const parts = header && row.depth ? [element("small", "", count || "")] : header ? [
       button("pin", pinned ? "unpin" : "pin", "Keep it above the others"),
       button("default", collapsed ? "unfold" : "fold", `Now it is ${collapsed ? "folded" : "unfolded"} when guri opens. Change it`),
@@ -407,7 +407,8 @@ function openChat(app, ui) {
     for (const [where, node] of Object.entries({ left, right })) {
       const list = navigation.sidebar(where);
       node.classList.toggle("focused", list.chosen >= 0);
-      node.replaceChildren(...sidebarNodes(list), button("new", "+ status", "Create a status to group the channels"));
+      node.replaceChildren(...sidebarNodes(list));
+      node.insertBefore(button("new", "+ status", "Create a status to group the channels"), node.querySelector(".bottom"));
       node.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
     }
     drawer.hidden = !items.length;

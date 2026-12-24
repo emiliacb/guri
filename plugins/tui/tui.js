@@ -160,7 +160,10 @@ function sidebarRows({ above, rows, current, chosen, held }, where, height, widt
     const text = `${fit(` ${mark}${clean(title)}`, width - 3 - Bun.stringWidth(end))} ${end} `;
     return paint(at === chosen ? 7 : at === current ? 1 : header && !depth ? 36 : 90, text);
   });
+  const bottom = rows.findIndex((row) => row.bottom);
   const all = [...head, ...list];
+  const space = Array(Math.max(0, height - all.length)).fill(" ".repeat(width - 1));
+  if (bottom >= 0 && space.length) all.splice(head.length + bottom, 0, ...space);
   return Array.from({ length: height }, (_, i) => {
     const row = all[i] ?? " ".repeat(width - 1);
     return where === "left" ? row + paint(90, "│") : paint(90, "│") + row;
