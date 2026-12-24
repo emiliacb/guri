@@ -40,6 +40,7 @@ From the source, guri goes on with the new code each time that it changes, if `g
 
 - `src/`: the core. `main.js` opens it, `guri.js` is the bots, `turns.js` what each one does next, `paths.js` everything that it does, by path, `schema.sql` and `db.js` the tables, `gateway.js` opens it for the bots, `server.js` answers the requests and `web.js` the browser, `sessions.js` knows who logged in, `rows.js` what each person sees, `bridges.js` what people write from another service, `routines.js` writes the scheduled messages, `plugins.js` finds the plugins, `client.js` is the connection of a screen or a script, and `ui.js` what every screen shares, with the sidebars in `sidebar.js` and the Markdown of the messages in `markdown.js`
 - `plugins/`: the included ones. `boat` is off until `config.json` says so: it gives each agent a Linux machine of its own, for a gateway on a small server. `telegram`, `email` and `whatsapp` are off too: with them you talk to the bots from there
+- `plugins/wui/sdk/`: the only dependency, [UI SDK](https://ui-sdk.dev), already made into `plugins/wui/sdk.js`
 - `skills/`: short guides, for you and for the bots
 - `tests/`: `bun test tests/unit`, `bun test tests/ui` (it needs Chrome) and `bun test tests/lint`, or all with `bun test`
 
