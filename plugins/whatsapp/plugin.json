@@ -1,0 +1,3 @@
+{
+  "bridge/whatsapp/send": { "function": "send", "help": "takes an answer to WhatsApp", "when": "whatsapp", "key": { "name": "whatsapp-access-token", "title": "WhatsApp access token", "url": "https://business.facebook.com/latest/settings/system_users", "env": "WHATSAPP_ACCESS_TOKEN" } }
+}
