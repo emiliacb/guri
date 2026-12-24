@@ -84,6 +84,7 @@ export function createGuri(dir = createData()) {
 }
 
 export function close(guri) {
+  guri.stopped = true;
   guri.db.close();
   guri.lock.close();
 }
