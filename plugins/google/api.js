@@ -25,7 +25,7 @@ const isPlace = (row, person, place) => place === "all" || isAlone(row, person) 
 /**
  * The account for the turn of an agent, or an error that says to it and to the person what is missing.
  * @param {string} needed one of GIVES
- * @returns {Promise<{ person: string, gives: string[], ask: (url: string, request?: { method?: string, query?: Record<string, any>, body?: any }) => Promise<any> }>}
+ * @returns {Promise<{ person: string, email: string, gives: string[], ask: (url: string, request?: { method?: string, query?: Record<string, any>, body?: any }) => Promise<any> }>}
  */
 export async function open(who, needed) {
   const { starter: person, work, signal } = who;
@@ -34,7 +34,7 @@ export async function open(who, needed) {
   if (!account) throw new Fatal(`${person} has not connected Gmail and Calendar. Only they can, in ${PLACE}`);
   if (!account.refresh) throw new Fatal(`Google ended the access to the account of ${person}. They connect it again in ${PLACE}`);
   if (!isPlace(work.rows.find((row) => row.asks), person, account.place)) throw new Fatal(`others can read what is said here, and ${person} does not let the agents use their account in this place. Do not look for another way: they can ask you in private, or change it in ${PLACE}`);
-  if (!account.gives.includes(needed)) throw new Fatal(`${person} did not let the agents do this: ${GIVES[needed].title.split(/[.,]/)[0].toLowerCase()}. Only they can change it, in ${PLACE}`);
+  need({ person, gives: account.gives }, needed);
 
   async function ask(url, { method = "GET", query = {}, body } = {}) {
     const address = new URL(url);
@@ -53,7 +53,20 @@ export async function open(who, needed) {
     if (response.status === 404) throw new Fatal("there is nothing with that id in the account");
     throw new Fatal(`Google: ${cut(String(answer.error?.message ?? "it failed"), 300)} (${response.status})${response.status >= 500 ? unsure : ""}`);
   }
-  return { person, gives: account.gives, ask };
+  return { person, email: account.email, gives: account.gives, ask };
+}
+
+/** @param {string | string[]} [value] with commas, or a list @returns {string[]} */
+export function addressesOf(value = []) {
+  const all = [value].flat().flatMap((one) => String(one).split(",")).map((one) => one.trim()).filter(Boolean);
+  const wrong = all.find((one) => !/^[^\s@<>",;:()[\]\\]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(one) || /[^\x21-\x7e]/.test(one));
+  if (wrong) throw new Fatal(`"${cut(wrong, 100)}" is not an address of email. Write only the address, like ana@example.com`);
+  return all;
+}
+
+/** Fails before something reaches others, if the person gave less than it needs. */
+export function need({ person, gives }, needed) {
+  if (!gives.includes(needed)) throw new Fatal(`${person} did not let the agents do this: ${GIVES[needed].title.split(/[.,]/)[0].toLowerCase()}. Only they can change it, in ${PLACE}`);
 }
 
 /** An id goes in the address of a request, so it cannot have anything that leads to another one. */

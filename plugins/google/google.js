@@ -3,5 +3,5 @@
  */
 export { client, saveClient, setup, step } from "./client.js";
 export { callback, connect, login } from "./login.js";
-export { readMail, search } from "./mail.js";
+export { draft, readMail, search, send } from "./mail.js";
 export { account, disconnect, forget, setPlace } from "./person.js";
