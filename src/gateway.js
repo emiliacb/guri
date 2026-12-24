@@ -116,7 +116,7 @@ function placesOf(guri, person) {
 }
 
 /** How a channel is shown to a person: a private conversation has the name of who it is with. */
-function placeName(guri, path, person) {
+export function placeName(guri, path, person) {
   const [first, second, ...inside] = path.split("/");
   const other = second && guri.agentIn(`${first}/${second}`, person);
   return other ? `@${[other.name, ...inside].join("/")}` : `#${path}`;
@@ -221,6 +221,7 @@ export function serve(guri, path) {
   guri.screens = (person, channel) => [...sockets].filter(({ data }) => data.person === person && data.channel === channel).map((socket) => ({
     join: (target) => emit(socket, "channel/move", { channel: target }),
     quit: () => emit(socket, "session/quit"),
+    notice: (text) => emit(socket, "notice/show", { text }),
   }));
 
   rmSync(path, { force: true });
@@ -314,6 +315,7 @@ export async function openGateway(guri, changeKey) {
   terminal.close();
   serve(guri, join(guri.dir, SOCKET));
   guri.pump();
+  guri.bridges.open();
   console.log(`The gateway is running. Leave it open, and in another terminal: guri tui`);
   return guri;
 }
