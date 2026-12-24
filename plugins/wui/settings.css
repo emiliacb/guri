@@ -19,6 +19,7 @@
 
 .choose { min-width: 0; }
 .choose .icon { color: var(--quiet); }
+.takes { color: var(--bad); }
 .line { display: flex; align-items: center; gap: 8px; }
 .line .small { width: 180px; border-color: var(--strong); }
 .line .small:focus { border-color: var(--accent); }

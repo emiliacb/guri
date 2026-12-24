@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createBrowser } from "../browser.js";
-import { addPlugin, createData, createGateway, until } from "../setup.js";
+import { PASSWORD, addPlugin, createData, createGateway, until } from "../setup.js";
 
 const dir = createData();
 const pigeon = (name) => ({ function: name, help: "is for the tests", when: "pigeon" });
@@ -124,4 +124,57 @@ test("a text is written in its place, and what is wrong is said there", async ()
   await write("7");
   await until(() => config().channels?.["/"]?.max_steps === 7);
   await gone("#page .line button");
+});
+
+test("a password has to be written twice, and what the gateway says does not close the dialog", async () => {
+  await go("Profile");
+  await click("#page .setting button", "Change");
+  const fill = async (...texts) => {
+    for (const [i, text] of texts.entries()) {
+      await value(`document.querySelectorAll(".dialog input")[${i}].select()`);
+      await type(text);
+    }
+    await click(".dialog button", "Save");
+  };
+  await fill("not mine", "another one", "a different one");
+  await has(".dialog .problem", "They are not the same");
+  await fill("not mine", "another one", "another one");
+  await until(async () => !["", "They are not the same"].includes(await value('document.querySelector(".dialog .problem").textContent')));
+  await Bun.sleep(1_100); // what the gateway waits after a wrong one
+  await fill(PASSWORD, "another one", "another one");
+  await gone(".dialog");
+  await has(".toast", "password");
+  await focused("Change");
+});
+
+test("a color out of the list is written, and an invitation stays until it is closed", async () => {
+  await click("#page .setting button", "Another");
+  await write("nocolor");
+  await has(".dialog .problem", "I do not know the color");
+  await value('document.querySelector(".dialog input").select()');
+  await write("orange");
+  await gone(".dialog");
+  await until(() => guri.agent("emilia").color !== "#2b7a3d");
+  await go("People");
+  await click("#page .setting button", "Invite");
+  await type("bea");
+  await click(".dialog button", "Invite");
+  await has(".dialog code", "#invite=");
+  await click(".dialog button", "Done");
+  await gone(".dialog");
+  await has("#page .setting", "@bea");
+  await click("#page button.setting", "@ana");
+  await click("#page .setting button", "Remove");
+  await focused("Cancel");
+  await click(".dialog button", "Remove");
+  await until(() => !guri.agent("ana")?.password);
+});
+
+test("logging out from the settings goes back to the door", async () => {
+  await value('location.hash = "#/settings/profile"');
+  await click("#page .setting:last-child button", "Log out");
+  await click(".dialog button", "Log out");
+  await has("#door");
+  await gone("#page");
+  await gone(".dialog");
 });

@@ -25,14 +25,14 @@ function lineForm({ title, value, kind, min, max }) {
   return form;
 }
 
-function dots({ title, choices, value }) {
+function dots({ title, choices, value, other }) {
   const group = element("span", "dots", ...choices.map((choice) => {
     const dot = Object.assign(button("pick", "dot-choice"), { choice, title: choice.title, ariaLabel: choice.title, ariaPressed: String(choice.value === value) });
     dot.style.setProperty("--color", choice.color);
     return dot;
   }));
   Object.assign(group, { role: "group", ariaLabel: title });
-  return [group];
+  return [group, ...(other ? [press("other", "Another…")] : [])];
 }
 
 /** By type, what goes at the end of the row. */
@@ -41,8 +41,8 @@ const CONTROLS = {
   write: (option) => option.kind === "long" ? [press("write", "Edit")] : [lineForm(option)],
   choice: (option) => option.choices.length && option.choices.every(({ color }) => color) ? dots(option) : [Object.assign(press("choose", option.choices.find((one) => one.value === option.value)?.title ?? "none", "choose"), { ariaHasPopup: "menu" })],
   switch: ({ title, value, now }) => [...(now === undefined ? [] : [quiet(value ? "not on yet" : "not off yet")]), Object.assign(button("switch", "switch"), { role: "switch", ariaChecked: String(Boolean(value)), ariaLabel: title })],
-  secret: ({ value }) => [quiet(value ? "set" : "not set")],
-  action: () => [],
+  secret: ({ value, remove }) => [...(remove ? [press("remove", remove.label)] : []), press("secret", value ? "Change" : "Connect")],
+  action: ({ label, danger }) => [press("action", label, danger ? "takes" : "")],
 };
 
 /** @param {Node[]} lead what goes before its title */
