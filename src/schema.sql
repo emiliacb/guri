@@ -1,8 +1,8 @@
 -- The tables of chat.db, where guri keeps everything that is said and who says it. The rest of the data is in files next to it:
 -- the settings in config.json, the images in images/ and the plugins of each person in plugins/.
 --
--- db.js runs this file each time that guri opens. It creates what is missing and does not change a table that already exists:
--- after editing one here, a chat.db that already has it needs the same change by hand, or a new start.
+-- db.js runs this file each time that guri opens. It creates what is missing, with the columns log, and does not change anything else
+-- of a table that already exists: after editing one here, a chat.db that already has it needs the same change by hand, or a new start.
 --
 -- Everything points to a row by its id and never by its name, so a channel, an agent or a status can change its name
 -- without breaking what points to it.
@@ -51,6 +51,9 @@ CREATE TABLE IF NOT EXISTS channels (
   description TEXT,
   -- 2027-01-31, or 2027-01-31 18:00, in the time of this computer. Nothing happens on its own when it passes.
   deadline TEXT,
+  -- What it had before each change, in the JSONB of the messages, oldest first: [{"at": 1798150000000, "by": "emilia", "was": {"goal": "..."}}].
+  -- To read it by hand: SELECT json(log). NULL if nothing changed.
+  log BLOB,
   -- The order inside its level and its status. NULL until somebody moves one, and those go last, by path.
   position INTEGER
 );
