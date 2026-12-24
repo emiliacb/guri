@@ -105,6 +105,17 @@ function accounts(guri, { person }) {
       fields: [{ name: "secret", title: "The token", help: "What the command gives you", type: "secret" }],
       remove: connected ? { label: "Disconnect", confirm: `${bots.join(" and ")} will not answer you until you connect it again`, change: { path: "DELETE /agents/:name/accounts/:model", input: { name: person, model } } } : undefined,
     })) },
+    ...guri.logins.ways().map(({ name, title }) => {
+      const mine = guri.logins.of(person, name);
+      return { title, options: [
+        ...(mine ? [{ name: `login.${name}.who`, type: "text", title: "Linked", help: "Whoever has that account can log in as you", value: mine.name }] : []),
+        {
+          name: `login.${name}.link`, type: "action", title: mine ? "Link another one" : `Log in with ${title}`, help: `Write your password, and then choose your account of ${title} in the browser. From then on you can log in with it, and your password works as always${mine ? ". The one before cannot anymore, and your other sessions are closed" : ""}`, label: "Link",
+          fields: [{ name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" }], change: { path: `POST /logins/${name}` },
+        },
+        ...(mine ? [{ name: `login.${name}.end`, type: "action", title: `Stop logging in with ${title}`, help: "Your password works as always", label: "Unlink", danger: true, confirm: "That account cannot log in as you anymore, and your other sessions are closed", change: { path: "DELETE /logins/:way", input: { way: name } } }] : []),
+      ] };
+    }),
     ...guri.bridges.names().map((bridge) => {
       const { title } = guri.plugins.about(guri.paths.get(`bridge/${bridge}/open`).plugin);
       const linked = links.filter((link) => link.bridge === bridge);
