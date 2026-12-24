@@ -99,9 +99,11 @@ export function createWork(guri) {
     if (work.steps >= limit) throw new Fatal(`reached the limit of ${limit} steps without finishing`);
     const who = { ...askers(work.rows), bot, channel: work.channel };
     if (!work.steps) Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
-    const { content, stop, text } = await ask(bot, work.channel, work.rows, signal);
+    const first = work.rows.find((row) => row.content.blocks);
+    const began = first ? first.content.began ?? first.at : Date.now();
+    const { content, stop, text } = await ask(bot, work.channel, work.rows, signal, began);
     signal.throwIfAborted();
-    if (stop === "tool_use") return void say(bot, work, { blocks: content });
+    if (stop === "tool_use") return void say(bot, work, { blocks: content, began: first ? undefined : began });
 
     const endings = { end_turn: text, refusal: `${bot} cannot answer this request.` };
     const reply = endings[stop] ?? `${text}\n[the reply was cut off: ${stop}]`.trim();
@@ -164,13 +166,13 @@ export function createWork(guri) {
    * @param {Seen[]} rows the current turn
    * @returns {Promise<{ content: Block[], stop: string, text: string }>} `text` is the one in `content`
    */
-  async function ask(bot, channel, rows, signal) {
+  async function ask(bot, channel, rows, signal, began = Date.now()) {
     const path = guri.channelPath(channel);
     const who = { ...askers(rows), bot, channel, signal };
     const { content, stop } = await guri.call("model/ask", {
       model: guri.agent(bot).model,
       system: prompt(bot, (await guri.call("agent/place", {}, who)).text),
-      messages: conversation(bot, channel, rows),
+      messages: conversation(bot, channel, rows, began),
       tools: guri.usable("bot").map(toolSpec),
       effort: guri.setting("effort", path),
       maxTokens: guri.setting("max_tokens", path),
@@ -179,22 +181,31 @@ export function createWork(guri) {
     return { content, stop, text: content.map((block) => block.type === "text" ? block.text : "").join("").trim() };
   }
 
+  /** A message with the text that it had at a time, or with the last one of an author until then. */
+  function textAt(row, time, by) {
+    const isIt = ({ at, author }) => at <= time && (!by || author === by);
+    if (!row.edited || isIt(row.edited)) return row;
+    const { text, author } = guri.versions(row).findLast(isIt);
+    return { ...row, content: { ...row.content, text }, edited: { ...row.edited, author } };
+  }
+
   /**
    * The summary and the previous turns that fit, which only a private conversation has, and the current one. The current turn does not count towards
    * the limit: if it did, history would shrink while it grows and invalidate its thinking.
    * @param {string} bot
    * @param {number} channel
    * @param {Seen[]} rows the current turn
+   * @param {number} began when it began
    * @returns {ChatMessage[]}
    */
-  function conversation(bot, channel, rows) {
+  function conversation(bot, channel, rows, began) {
     const { summary, past } = guri.states.get(bot).places[channel] ?? { summary: "", past: [] };
     const about = guri.about(bot, channel, askedIn(rows).author);
-    const turns = [[...(about ? [{ role: "user", content: about }] : []), ...toChat(rows, false, guri.images)]];
+    const turns = [[...(about ? [{ role: "user", content: about }] : []), ...toChat(rows.map((row) => textAt(row, began, row.author)), false, guri.images)]]; // it does what each one asked in their own words, not in the ones of who changed them
     let size = 0;
 
     for (const turn of past.toReversed()) {
-      const messages = toChat(turn, true, guri.images);
+      const messages = toChat(turn.map((row) => textAt(row, began)), true, guri.images);
       size += JSON.stringify(messages, (_, value) => value?.type === "image" ? "x".repeat(IMAGE_CHARS) : value).length;
       if (size > guri.setting("history_chars", guri.channelPath(channel))) break;
       turns.unshift(messages);
