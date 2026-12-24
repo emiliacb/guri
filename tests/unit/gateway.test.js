@@ -55,7 +55,7 @@ test("what one screen changes, the others see it", async () => {
   await emilia.call("status/edit", { name: "doing", key: "d" });
   await emilia.call("channel/edit", { target: "terminal", status: "doing" });
   await until(() => ana.of("view/changed").at(-1).places.find(({ path }) => path === "terminal").status === "doing");
-  expect(ana.of("view/changed").at(-1).statuses[0]).toMatchObject({ name: "doing", key: "d" });
+  expect(ana.of("view/changed").at(-1).statuses[1]).toMatchObject({ name: "doing", key: "d" });
 });
 
 test("a channel that changes its name does not leave anybody out", async () => {

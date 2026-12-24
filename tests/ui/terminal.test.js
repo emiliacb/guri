@@ -123,6 +123,17 @@ test("the key of a status gives it to a channel, and the master key moves it", a
   await press(ESCAPE);
 });
 
+test("a channel is under working while a bot answers in it", async () => {
+  const listed = () => shown().split("\n").map((row) => row.split("│")[0].replace("›", "").trim()).join();
+  model.answers = [[["bash", { command: "sleep 1" }]], "slow answer"];
+  await press("@guri slow\r");
+  await until(() => /▾ working\s+• 1,#terminal/.test(listed()), `working in ${listed()}`);
+  await sees("slow answer");
+  await until(() => !listed().includes("working"));
+  expect(() => guri.editChannel(1, { status: "working" })).toThrow("only while");
+  expect(() => guri.editStatus("working", { remove: true })).toThrow("always there");
+});
+
 test("Tab goes to the other sidebar, and Space opens channels without leaving it", async () => {
   await press(LEFT, "\t");
   await chooses("@guri");

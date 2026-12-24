@@ -8,6 +8,8 @@ import SCHEMA from "./schema.sql" with { type: "text" };
 
 /** What a channel has besides its messages. */
 export const FIELDS = ["status", "goal", "description", "deadline"];
+/** The status of the channels where a bot is answering. */
+export const WORKING = "working";
 
 const PRAGMAS = "PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;";
 
@@ -100,6 +102,7 @@ export class Db {
   /** @returns {number | null} the id of a status, or nothing without a name */
   statusId(name) {
     if (!name) return null;
+    if (name === WORKING) throw new Fatal(`a channel is ${WORKING} only while a bot answers in it`);
     const [status] = this.sql("SELECT id FROM statuses WHERE name = ?", name);
     if (!status) throw new Fatal(`there is no status called ${name}. Create it with /status ${name}`);
     return status.id;
@@ -136,6 +139,7 @@ export class Db {
    */
   editStatus(name, { pinned, collapsed, key, rename, remove, before }) {
     if (![name, rename ?? name].every((one) => /^[^\s/@#][^\n/]{0,29}$/.test(one))) throw new Fatal("a status needs a name, of up to 30 characters and without /");
+    if (name === WORKING && (remove || (rename && rename !== name))) throw new Fatal(`${WORKING} is always there, with that name`);
     if (key && [...key].length !== 1) throw new Fatal("the key of a status is one character");
     if (rename && rename !== name && this.statuses().some((one) => one.name === rename)) throw new Fatal(`there is already a status called ${rename}`);
     if (remove) this.sql("DELETE FROM statuses WHERE name = ?", name);

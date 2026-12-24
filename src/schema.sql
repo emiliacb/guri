@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS statuses (
   position INTEGER NOT NULL
 );
 
+-- The one that is always there. No row of channels or agents points to it: a channel shows it, over its own status, while a bot is
+-- answering in it. It can have another key, place or fold like the others.
+INSERT OR IGNORE INTO statuses (name, pinned, position) VALUES ('working', 1, 0);
+
 -- Where people and bots talk. There are two kinds, and only the path tells which one it is:
 --   terminal, terminal/trip        a channel. A bot only gets the messages that name it with an @.
 --   guri/emilia, guri/emilia/trip  a private conversation, because the first two names are agents. The bot answers everything.
