@@ -165,16 +165,16 @@ function tabsRow(tabs, onBar, width) {
 function sidebarRows({ tabs, onBar, note, failed, above, rows, bottom, current, chosen, held }, where, height, width) {
   const head = [
     ...(tabs.length ? [tabsRow(tabs, onBar, width - 1), paint(90, "─".repeat(width - 1))] : []),
-    ...(above ? [paint(90, fit(` ${clean(above.name)}`, width - 1))] : []),
+    ...(above ? [paint(above.open ? 1 : 90, fit(` ‹ ${clean(above.name)}`, width - 1))] : []),
     ...(note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, width - 1))) : []),
   ];
   const first = Math.max(0, (chosen < 0 ? current : chosen) - (height - head.length) + 1);
-  const list = rows.slice(first).map(({ title, text, depth, more, header, folded, count, pinned, key }, i) => {
+  const list = rows.slice(first).map(({ title, text, more, header, folded, count, pinned, key }, i) => {
     const at = first + i;
-    const mark = "  ".repeat(depth) + (header ? `${folded ? "▸" : "▾"} ` : "");
+    const mark = header ? `${folded ? "▸" : "▾"} ` : "";
     const end = at === chosen && held ? "↕" : header ? [pinned && "•", key, count].filter(Boolean).join(" ") : [text && short(clean(text), Math.floor(width / 3)), more && "›"].filter(Boolean).join(" ");
     const row = `${fit(` ${mark}${clean(title)}`, width - 3 - Bun.stringWidth(end))} ${end} `;
-    return paint(at === chosen ? 7 : at === current ? 1 : header && !depth ? 36 : 90, row);
+    return paint(at === chosen ? 7 : at === current ? 1 : header ? 36 : 90, row);
   });
   const all = [...head, ...list];
   const space = Array(Math.max(0, height - all.length)).fill(" ".repeat(width - 1));

@@ -569,7 +569,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     /** What the chosen channel has, or the one on the screen, or the keys of the chosen status. */
     about() {
       const { row, text } = sides.chosen();
-      return text ?? channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {});
+      return text ?? (channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {}) || (row ? "Enter opens it · Space opens it and stays here" : ""));
     },
     /** Something was pasted. */
     close: release,

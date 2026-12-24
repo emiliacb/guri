@@ -37,4 +37,4 @@ From the source, guri goes on with the new code each time that it changes, if `g
 
 After cloning it, `git config core.hooksPath .githooks` turns on the check of the commits.
 
-Write `/help` inside to see the commands.
+Write `/help` inside to see the commands. In both screens ← goes to the channels and → to the private conversations, one level at a time: ↑ and ↓ choose, → goes into one and ← goes back, Enter opens it to write there, Space opens it and stays, Tab goes to the other side and Escape back to the text.

@@ -98,9 +98,8 @@ function sidebarNodes({ tabs, onBar, note, failed, above, up, rows, bottom, curr
   const bar = element("div", "tabs", ...tabs.map((tab) => Object.assign(button("tab", tab.title, tab.title), { path: tab.path, className: `act tab${tab.current ? onBar ? " current chosen" : " current" : ""}` })));
   const nodes = rows.map((row, i) => {
     const { header, title, text, actions = [], folded, count, pinned, collapsed, key, more } = row;
-    const plain = row.depth || row.view; // the buttons of a status are where it has all its channels
-    const kinds = [header ? "status" : "channel", header && row.depth && "below", i === bottom && "bottom", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
-    const parts = header && plain ? [element("small", "", count || "")] : header ? [
+    const kinds = [header ? "status" : "channel", i === bottom && "bottom", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
+    const parts = header && row.view ? [element("small", "", count || "")] : header ? [
       button("pin", pinned ? "Stop keeping it above the others" : "Keep it above the others", icon(pinned ? "unpin" : "pin")),
       button("default", `Now it is ${collapsed ? "folded" : "unfolded"} when guri opens. Change it`, icon(collapsed ? "unfold" : "fold")),
       button("key", "Click and press the key that gives this status to a channel", key ?? icon("key")),
@@ -110,15 +109,14 @@ function sidebarNodes({ tabs, onBar, note, failed, above, up, rows, bottom, curr
       ...actions.slice(1).map((action, at) => Object.assign(button("action", action.title, action.key), { action: at + 1, className: "act more" })),
       ...(more ? [button("inside", "See what is inside", icon("chevron-right"))] : []),
     ];
-    if (header && !plain && pinned) parts[0].classList.add("on");
-    if (key && !plain) parts[2].classList.add("on");
+    if (header && !row.view && pinned) parts[0].classList.add("on");
+    if (key && !row.view) parts[2].classList.add("on");
     const node = Object.assign(element("div", ["row", ...kinds].filter(Boolean).join(" "), header ? icon(folded ? "chevron-right" : "chevron-down") : "", element("span", "", title), ...parts), { row });
-    if (row.depth) node.style.paddingLeft = `${10 + 14 * row.depth}px`;
     return node;
   });
   return [
     ...(tabs.length ? [bar] : []),
-    ...(above ? [Object.assign(button("back", "Back", icon("chevron-left"), above.name), { row: up?.id })] : []),
+    ...(above ? [Object.assign(button("back", "Back", icon("chevron-left"), above.name), { up: up?.id ?? null, id: above.id, className: above.open ? "act open" : "act" })] : []),
     ...(note ? [element("p", failed ? "note notice" : "note", note)] : []),
     ...nodes,
   ];
@@ -434,10 +432,11 @@ function openChat(app, ui) {
   function attendSidebar(where, node) {
     let held; // the row, where it was taken, and before which one it would go
 
-    function click({ act, row: above, path, action }, row) {
+    function click({ act, up, id, path, action }, row) {
       const { name, pinned, collapsed } = row ?? {};
       if (act === "new") editor.open("/status ");
-      else if (act === "back" || act === "inside") navigation.enter(where, act === "back" ? above : row.id);
+      else if (act === "back") navigation.enter(where, up, id);
+      else if (act === "inside") navigation.enter(where, row.id);
       else if (act === "tab") navigation.choose(where, path);
       else if (act === "action") navigation.click(where, row.id, { action });
       else if (act === "pin") navigation.edit("status/edit", { name, pinned: !pinned });
