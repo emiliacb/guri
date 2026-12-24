@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS agents (
   -- login that this computer has. A person connects theirs by writing /@ and the name of the bot, which is also how they change it or remove it.
   -- Each one is encrypted, as vault.js says, with a key that comes from the password of that person and from their salt. guri only has
   -- that key in memory, since they log in and until the gateway closes. Without the password nobody can recover it.
+  -- The ones with a / in their name, like {"<plugin>/<what>": "..."}, are secrets that a plugin keeps for that person, as kept.js says.
   subscriptions TEXT NOT NULL DEFAULT '{}',
   -- Random, and another one for each person, so the same password does not give the same key. It is not a secret. NULL until they
   -- log in for the first time. Without it what is in subscriptions cannot be opened.

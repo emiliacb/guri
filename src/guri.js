@@ -393,13 +393,13 @@ export class Guri extends Db {
   async connect(person, model, secret) {
     const { account } = this.models.find(({ name }) => name === model) ?? {};
     if (!account) throw new Fatal(`${model} does not use the account of anybody`);
-    const { [model]: _, ...others } = this.agent(person).subscriptions;
     if (!this.unlocked.has(person)) throw new Fatal("log in again to connect an account", 401);
+    const whole = secret === null ? null : await this.call(account.path, { text: String(secret) }, { person });
+    const { [model]: _, ...others } = this.agent(person).subscriptions; // after the wait: another one can be saved in the middle
     const { key, accounts } = this.unlocked.get(person);
 
     if (secret === null) delete accounts[model];
     else {
-      const whole = await this.call(account.path, { text: String(secret) }, { person });
       accounts[model] = whole;
       others[model] = seal(key, `${person}/${model}`, whole);
     }

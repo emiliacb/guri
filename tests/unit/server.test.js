@@ -43,7 +43,7 @@ test("each path of the core says who can reach it", () => {
     "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "PUT /screens/:screen | person", "view/refresh | code",
     "path/call | bot call", "GET /messages | person", "POST /messages | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person", "POST /images | person", "GET /images/:name | person",
     "bridge/link | person /link",
-    "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "PUT /agents/:name/away | person bot",
+    "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | code", "secret/save | code", "PUT /agents/:name/away | person bot",
     "agent/forget | person bot /clear clear", "agent/compact | person bot /compact compact", "agent/model | person bot /model model", "agent/color | bot color", "GET /config | person bot config",
     "GET /settings | person /settings", "PATCH /config | owner", "PUT /plugins/:name | owner", "POST /links | person", "DELETE /links/:bridge | person",
     "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot", "PUT /channels/:channel/alerts | person bot",
