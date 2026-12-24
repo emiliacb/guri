@@ -79,6 +79,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /routines | person | Their routines, and the channels that those opened. Of the plugin routines, like the next two |
 | POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in a new channel inside routines, or stop, the number of one. Nothing to see them |
 | DELETE /routines/:id | person | Stops one |
+| GET /board | person | Their tasks in four columns, as the `task` of GET /channels says them. Of the plugin board |
 | GET /wiki | person | channel, the one of a page. The tree of the pages and that one, or the first. Of the plugin wiki, like the next one |
 | POST /wiki/pages | person, bot | name, and inside, the page where it goes. Returns its channel in `join` |
 | agent/forget, agent/compact | person, bot | Only as /clear and /compact, in the channel, and the tools with those names |

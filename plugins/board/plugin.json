@@ -1,0 +1,4 @@
+{
+  "about": { "title": "Board", "help": "What the agents are doing for you, in columns" },
+  "GET /board": { "function": "board", "by": "person", "help": "your tasks, in the columns Needs attention, Working now, Waiting and Archived", "view": "Board", "kind": "board", "icon": "board", "place": "center", "order": 0, "tasks": true }
+}
