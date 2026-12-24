@@ -124,9 +124,9 @@ async function attachImages(text, attach) {
 }
 
 /** What asks for the account that a bot needs. The person writes it where the messages go. */
-function accountRows({ bot, title, command, connected, problem }, width) {
+function accountRows({ heading, about, label, bot, title, command, connected, problem }, width) {
   const line = "─".repeat(width - 2);
-  const texts = [
+  const texts = heading ? [paint(1, heading), "", about, "", problem ? paint(31, clean(problem)) : paint(90, `Write ${label} and press Enter · Escape cancels`)] : [
     paint(1, `${connected ? "Change" : "Connect"} your ${title} account to talk to @${bot}`),
     "",
     `1. Run this in a terminal of yours:  ${paint(36, command)}`,

@@ -3,7 +3,7 @@ import { afterAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import { createApp, createNavigation } from "../../src/ui.js";
 import { SOCKET } from "../../src/server.js";
-import { PASSWORD, createGateway, until } from "../setup.js";
+import { PASSWORD, createGateway, provider, settle, until } from "../setup.js";
 
 const guri = createGateway();
 guri.create("hidden", "ana");
@@ -60,6 +60,41 @@ test("a screen whose session was closed can log in again", async () => {
   await expect(screen.login({ token: "a closed one" })).rejects.toMatchObject({ status: 401 });
   await screen.login({ name: "ana", password: PASSWORD });
   expect(again.person).toBe("ana");
+});
+
+test("a session without the password asks for it once, and then goes what waited for it", async () => {
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.saveConfig(guri.config);
+  await guri.connect("emilia", "mine", "token-SECRET");
+  const lock = () => {
+    guri.unlocked.clear();
+    guri.sql("UPDATE sessions SET key = ''");
+  };
+  const asked = (label) => until(() => navigation.asking()?.label === label, () => `${label}, and not ${JSON.stringify(navigation.asking())}`);
+  submit("#terminal");
+  await here("#terminal");
+  lock();
+  submit("@helper hello");
+  await asked("your password");
+  expect(navigation.asking()).toMatchObject({ heading: "Write your password", about: expect.stringContaining("the one of Mine for @helper") });
+  expect(await navigation.connect("a wrong one")).toContain("Wrong");
+  guri.sessions.waits.clear();
+  navigation.submit(PASSWORD);
+  await until(() => !navigation.asking());
+  await until(() => provider.requests.at(-1)?.account === "token-SECRET");
+  await settle(guri);
+
+  await guri.connect("emilia", "mine", null);
+  lock();
+  submit("@helper hello again");
+  await asked("your password");
+  navigation.submit(PASSWORD);
+  await until(() => navigation.asking()?.command); // and now the account, for the same message
+  navigation.submit("token-OTHER");
+  await until(() => provider.requests.at(-1)?.account === "token-OTHER");
+  await settle(guri);
+  expect(guri.unlocked.get("emilia").accounts.mine).toBe("token-OTHER");
 });
 
 test("a quote that is not closed gives the text back, and something after the place is a message", async () => {

@@ -42,23 +42,26 @@ export function questionDialog([action, cancel], answer) {
 }
 
 /**
- * Asks for the account that a bot needs.
+ * Asks for the account that a bot needs, or for what says by itself its `heading` and the rest, as secrets.js explains.
  * @param {object} asking what createNavigation() says of it
  * @param {{ connect: (secret: string) => Promise<string | undefined>, cancel: () => void, copy: (text: string) => Promise<void> }} on `connect` returns what went wrong
  */
-export function accountDialog({ bot, title, command, connected }, on) {
-  const secret = Object.assign(element("input"), { type: "password", autocomplete: "off", required: true });
+export function accountDialog({ heading, about, label, send: goes, problem: wrong, bot, title, command, connected }, on) {
+  const secret = Object.assign(element("input"), { type: "password", autocomplete: heading ? "current-password" : "off", required: true });
   const copyButton = plain("button small-button", icon("copy"), "Copy");
   const cancelButton = plain("button", "Cancel");
-  const send = element("button", "button primary", "Connect");
+  const send = element("button", "button primary", goes ?? "Connect");
   const sending = wrapped("ui-button", send);
-  const problem = Object.assign(element("p", "problem"), { role: "alert" });
-  const form = element("form", "",
+  const problem = Object.assign(element("p", "problem", wrong ?? ""), { role: "alert" });
+  const asks = (text) => element("ui-field", "", element("ui-field-label", "", text), wrapped("ui-input", secret));
+  const fields = heading ? [element("p", "", about), asks(label[0].toUpperCase() + label.slice(1))] : [
     element("p", "", `${bot} answers you with your own account. Run this in a terminal of yours:`),
     element("div", "command", element("code", "", command), copyButton),
-    element("ui-field", "", element("ui-field-label", "", "The token that it gives you"), wrapped("ui-input", secret)),
-    element("p", "", "guri saves it encrypted and only uses it for you."), problem, element("div", "buttons", cancelButton, sending));
-  const { dialog } = openDialog("account", `${connected ? "Change" : "Connect"} your ${title} account`, on.cancel, form);
+    asks("The token that it gives you"),
+    element("p", "", "guri saves it encrypted and only uses it for you."),
+  ];
+  const form = element("form", "", ...fields, problem, element("div", "buttons", cancelButton, sending));
+  const { dialog } = openDialog("account", heading ?? `${connected ? "Change" : "Connect"} your ${title} account`, on.cancel, form);
 
   send.type = "submit";
   copyButton.onclick = async () => {
@@ -67,7 +70,7 @@ export function accountDialog({ bot, title, command, connected }, on) {
     setTimeout(() => { copyButton.replaceChildren(icon("copy"), "Copy"); }, 2_000);
     secret.focus();
   };
-  secret.addEventListener("input", () => {
+  if (!heading) secret.addEventListener("input", () => {
     const whole = withoutSpaces(secret.value);
     if (whole !== secret.value) secret.value = whole;
   });
@@ -98,7 +101,7 @@ export function createDialogs(navigation, on) {
       const asking = navigation.asking();
       const { items } = navigation.drawer();
       const question = !asking && !navigation.small()?.place && items.length > 0 && !items[0].word;
-      const wanted = asking ? "account" : question ? "question" : undefined;
+      const wanted = asking ? asking.heading ?? "account" : question ? "question" : undefined;
       if (wanted === open?.what) return;
       open?.dialog.api.close();
       if (open && !wanted) on.close();
