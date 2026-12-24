@@ -23,7 +23,6 @@ export class Fatal extends Error {
 
 function checkDeadline(text) {
   if (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(text) || Number.isNaN(Date.parse(text.replace(" ", "T")))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
-  return text;
 }
 
 /** Only one process can work on a folder at a time. */
@@ -41,6 +40,7 @@ export class Db {
     if (Bun.semver.order(version, "3.45.0") < 0) throw new Fatal(`the SQLite of this computer is ${version}, and guri needs 3.45 or later. On a Mac it comes with the system: update macOS`);
     this.db.exec(PRAGMAS);
     this.db.exec(SCHEMA);
+    for (const table of ["channels"]) if (!this.sql("SELECT 1 FROM pragma_table_info(?) WHERE name = 'log'", table).length) this.db.exec(`ALTER TABLE ${table} ADD COLUMN log BLOB`);
   }
 
   sql = (query, ...values) => this.db.query(query).all(...values);
@@ -74,7 +74,7 @@ export class Db {
 
   /**
    * Changes a row and says it in its log, in one step: who did it, when, and what the fields that changed had before.
-   * @param {"messages"} table a message has its log inside its content
+   * @param {"messages" | "channels"} table a message has its log inside its content
    * @param {number} id
    * @param {string} by
    * @param {Record<string, any>} before what it has
@@ -166,15 +166,15 @@ export class Db {
   /**
    * @param {number} id of a channel
    * @param {Record<string, any>} changes the FIELDS to change, empty to remove one, and `before`, the id of another channel to put it there, or null for the end
+   * @param {string} by who does it
    */
-  editChannel(id, { before, ...changes }) {
-    for (const field of FIELDS) {
-      if (changes[field] === undefined) continue;
-      let value = String(changes[field] ?? "").trim() || null;
-      if (value && field === "deadline") value = checkDeadline(value);
-      if (field === "status") value = this.statusId(value);
-      this.sql(`UPDATE channels SET ${field} = ? WHERE id = ?`, value, id);
-    }
+  editChannel(id, { before, ...changes }, by) {
+    const after = Object.fromEntries(FIELDS.filter((field) => changes[field] !== undefined).map((field) => [field, String(changes[field] ?? "").trim() || null]));
+    if (after.deadline) checkDeadline(after.deadline);
+    const values = { ...after, ...("status" in after && { status: this.statusId(after.status) }) };
+    this.change("channels", id, by, this.channelRows().find((row) => row.id === id), after, () => {
+      for (const [field, value] of Object.entries(values)) this.sql(`UPDATE channels SET ${field} = ? WHERE id = ?`, value, id);
+    });
     if (before !== undefined) this.place("channels", "id", this.channelRows().map((row) => row.id), id, before);
   }
 

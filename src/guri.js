@@ -464,10 +464,11 @@ export class Guri extends Db {
    * @param {number} id
    * @param {Record<string, any>} changes as in db.js. The status and the place of a private conversation are the ones of the agent it is with
    * @param {string} person who sees it
+   * @param {string} [by] who does it, if it is a bot
    */
-  editChannel(id, { status, before, ...changes }, person) {
+  editChannel(id, { status, before, ...changes }, person, by = person) {
     const other = this.agentIn(this.channelPath(id), person);
-    super.editChannel(id, other ? changes : { status, before, ...changes });
+    super.editChannel(id, other ? changes : { status, before, ...changes }, by);
     if (other) this.editAgent(other.name, { status, before: before && this.agentIn(this.channelPath(before), person)?.name });
     this.onChange();
   }
@@ -487,7 +488,7 @@ export class Guri extends Db {
   }
 
   /** Changes the last name of a channel. Its settings are by path, so they go with it. */
-  rename(id, name) {
+  rename(id, name, by) {
     this.readConfig();
     const [from, before] = [this.channelPath(id), this.config];
     const to = from.includes("/") ? `${parentOf(from)}/${name}` : name;
@@ -498,7 +499,7 @@ export class Guri extends Db {
     const channels = Object.entries(before.channels).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]);
     this.saveConfig(this.config = { ...before, channels: Object.fromEntries(channels) });
     try {
-      this.moveChannel(from, to);
+      this.change("channels", id, by, { name: from.slice(from.lastIndexOf("/") + 1) }, { name }, () => this.moveChannel(from, to));
     } catch (error) {
       this.saveConfig(this.config = before);
       throw error;

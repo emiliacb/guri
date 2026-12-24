@@ -69,6 +69,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | POST /channels | person, bot | channel. A bot creates it in its own name, and the screen goes there only with move |
 | PUT /channels/:channel/members/:name | person, bot | Only themselves |
 | PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before |
+| GET /channels/:channel/log | person, bot | As the one of a message |
 | PUT /channels/:channel/alerts | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one |
 | GET /statuses | person | The ones that group the channels and the agents |
 | PUT /statuses/:name | person, bot | Any of pinned, collapsed, key, rename, before |
