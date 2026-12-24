@@ -737,7 +737,7 @@ export class Guri extends Db {
     const limit = this.setting("max_steps", this.channelPath(work.channel));
     if (work.steps >= limit) throw new Fatal(`reached the limit of ${limit} steps without finishing`);
     const who = { person: askedIn(work.rows).author, bot, channel: work.channel };
-    Promise.resolve().then(() => this.call("agent/wake", {}, who)).catch((error) => this.onNotice(work.channel, `${bot}: ${error.message}`)); // the model does not wait for it
+    if (!work.steps) Promise.resolve().then(() => this.call("agent/wake", {}, who)).catch((error) => this.onNotice(work.channel, `${bot}: ${error.message}`)); // the model does not wait for it
     const { content, stop, text } = await this.ask(bot, work.channel, work.rows);
     if (stop === "tool_use") return void this.say(bot, work, { blocks: content });
 

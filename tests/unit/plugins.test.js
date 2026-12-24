@@ -181,7 +181,7 @@ test("a plugin that runs the bots somewhere else says it in their prompt", async
   expect(lastRead()).toContain("commands: far away");
 });
 
-test("a plugin knows when a bot starts to work, and neither waits for it nor breaks it", async () => {
+test("a plugin knows when a bot starts to work, and neither waits for it nor breaks it, once for each turn", async () => {
   const dir = createData();
   addPlugin(dir, "far", "export async function wake(_, { bot, person }) { (globalThis.woken ??= []).push(`${bot} ${person}`); await new Promise((done) => setTimeout(done, 200)); throw new Error('NOT READY'); }", { "agent/wake": "wake" });
   const guri = createGuri(dir);
@@ -191,7 +191,8 @@ test("a plugin knows when a bot starts to work, and neither waits for it nor bre
   await say(guri, "nobody is named");
   expect(globalThis.woken).toBeUndefined();
   const before = Date.now();
-  expect(await say(guri, "@guri hello")).toBe("ok");
+  provider.answers = [[["config", {}]], [["config", {}]], "done"];
+  expect(await say(guri, "@guri hello")).toBe("done");
   expect(Date.now() - before).toBeLessThan(190);
   expect(globalThis.woken).toEqual(["guri emilia"]);
   await until(() => notices.includes("guri: NOT READY"));
