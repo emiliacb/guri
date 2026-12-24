@@ -170,6 +170,31 @@ test("a color out of the list is written, and an invitation stays until it is cl
   await until(() => !guri.agent("ana")?.password);
 });
 
+test("everything can be done with the keys", async () => {
+  await press("Escape");
+  await gone("#page");
+  await focused("field");
+  await value('location.hash = "#/settings"');
+  await focused("Profile");
+  for (const name of ["Accounts", "Notifications", "Agents"]) {
+    await press("ArrowDown");
+    await has("#page h1", name);
+  }
+  await press("ArrowRight");
+  await focused("@guri");
+  await press("Enter", "\r");
+  await has("#page .inside-item");
+  await press("ArrowDown");
+  await focused("sonnet");
+  await press("Escape");
+  await gone("#page .inside-item");
+  await focused("@guri");
+  await press("ArrowLeft");
+  await focused("Agents");
+  await press("Escape");
+  await gone("#page");
+});
+
 test("logging out from the settings goes back to the door", async () => {
   await value('location.hash = "#/settings/profile"');
   await click("#page .setting:last-child button", "Log out");

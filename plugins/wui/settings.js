@@ -140,6 +140,21 @@ export function createSettings({ node, app, redraw, on }) {
     change("line", event.target.querySelector("input"));
   });
 
+  node.addEventListener("keydown", (event) => {
+    const { key, target, altKey, ctrlKey, metaKey } = event;
+    if (altKey || ctrlKey || metaKey || !key.startsWith("Arrow") || target.closest("input, textarea")) return;
+    const isList = list.contains(target);
+    const all = [...(isList ? list : pages).querySelectorAll("button, input, textarea")].filter((one) => one.checkVisibility());
+    const at = all.indexOf(target);
+    const next = key === "ArrowRight" && isList ? pages.querySelector("button, input")
+      : key === "ArrowLeft" && !isList && !target.matches(".dot-choice") ? list.querySelector(".current button")
+        : key === "ArrowUp" || key === "ArrowDown" || target.matches(".dot-choice") ? all.at((at + (["ArrowUp", "ArrowLeft"].includes(key) ? -1 : 1)) % all.length) : undefined;
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+    if (isList && next.act === "section") on.go(next.section);
+  });
+
   const api = {
     /** @param {string} [name] the section that the address says. Without one, the first */
     update(name) {
@@ -164,8 +179,14 @@ export function createSettings({ node, app, redraw, on }) {
       attends = !current;
       (current ?? back).focus({ preventScroll: true });
     },
-    /** One step back: to the sections in a narrow window, and then to the conversation. */
+    /** One step back: out of what is open in a list, then to the sections in a narrow window, and then to the conversation. */
     escape() {
+      const box = document.activeElement?.closest(".inside-item")?.parentNode;
+      if (box) {
+        box.firstChild.click();
+        box.firstChild.focus();
+        return;
+      }
       app.state.notice = "";
       if (inside && up.checkVisibility()) on.go();
       else on.leave();
