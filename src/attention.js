@@ -11,13 +11,13 @@ const MAX_CHAIN = 50; // messages between what a person asked for and its answer
 
 /** @param {import("./guri.js").Guri} guri */
 export function createAttention(guri) {
-  /** @type {Map<string, { last: number, by: Map<number, number> }>} by person, how many are new in each channel, counted up to `last` */
+  /** @type {Map<string, { last: number, by: Map<number, number>, failed: Map<number, number> }>} by person, how many are new in each channel, and how many of those say that something failed, counted up to `last` */
   const counted = new Map();
   const lastSeen = (person, channel) => guri.sql("SELECT s.message FROM seen s JOIN agents a ON a.id = s.agent WHERE a.name = ? AND s.channel IN (?, 0) ORDER BY s.channel DESC LIMIT 1", person, channel)[0]?.message ?? 0;
 
   /** Without what nobody has to read: the text of a routine for later, and that there is a subchannel, which would tell it to who cannot see it. */
   const count = (person, after, channel = null) => guri.sql(`
-    SELECT m.channel, count(*) AS count FROM messages m JOIN agents a ON a.name = $person
+    SELECT m.channel, count(*) AS count, sum(m.content ->> '$.failed' IS NOT NULL AND m.content ->> '$.by' IS NOT a.name) AS failed FROM messages m JOIN agents a ON a.name = $person
     WHERE m.id > $after AND ($channel IS NULL OR m.channel = $channel) AND m.author <> a.id AND m.content ->> '$.text' <> '' AND m.content ->> '$.child' IS NULL AND m.content ->> '$.first' IS NULL
       AND m.id > (SELECT s.message FROM seen s WHERE s.agent = a.id AND s.channel IN (m.channel, 0) ORDER BY s.channel DESC LIMIT 1)
     GROUP BY m.channel`, { person, after, channel });
@@ -25,15 +25,19 @@ export function createAttention(guri) {
   function mark(person, channel, message) {
     guri.sql("INSERT INTO seen (agent, channel, message) SELECT id, ?, ? FROM agents WHERE name = ? ON CONFLICT (agent, channel) DO UPDATE SET message = max(message, excluded.message)", channel, message, person);
     counted.get(person)?.by.delete(channel);
+    counted.get(person)?.failed.delete(channel);
   }
 
-  /** How many messages of others a person has not seen, by channel. It has every channel: who shows it leaves out the ones where they are not. */
-  function unseen(person) {
-    const known = counted.get(person) ?? { last: 0, by: new Map() };
-    for (const { channel, count: more } of count(person, known.last)) known.by.set(channel, more + (known.by.get(channel) ?? 0));
+  /** How many messages of others a person has not seen, by channel, in `by`, and in `failed` how many of those are failures. They have every channel: who shows it leaves out the ones where they are not. */
+  function newsOf(person) {
+    const known = counted.get(person) ?? { last: 0, by: new Map(), failed: new Map() };
+    for (const { channel, count: more, failed } of count(person, known.last)) {
+      known.by.set(channel, more + (known.by.get(channel) ?? 0));
+      known.failed.set(channel, failed + (known.failed.get(channel) ?? 0));
+    }
     known.last = guri.lastId();
     counted.set(person, known);
-    return known.by;
+    return known;
   }
 
   const ownLevel = (person, path) => guri.sql("SELECT l.level FROM alerts l JOIN agents a ON a.id = l.agent JOIN channels c ON c.id = l.channel WHERE a.name = ? AND c.path = ?", person, path)[0]?.level;
@@ -107,7 +111,8 @@ export function createAttention(guri) {
     },
 
     lastSeen,
-    unseen,
+    newsOf,
+    unseen: (person) => newsOf(person).by,
     /** One was taken back, so all of them are counted again. */
     forget: () => counted.clear(),
 
@@ -115,10 +120,11 @@ export function createAttention(guri) {
     see(person, channel, message) {
       const upTo = Math.min(Number(message) || 0, guri.lastId());
       if (upTo <= lastSeen(person, channel)) return;
-      const known = unseen(person);
+      const known = newsOf(person);
       mark(person, channel, upTo);
       const [left] = count(person, upTo, channel);
-      if (left) known.set(channel, left.count);
+      if (left) known.by.set(channel, left.count);
+      if (left) known.failed.set(channel, left.failed);
       guri.onChange();
     },
     /** What is already there is not new for a person who has just been created. */

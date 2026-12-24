@@ -23,6 +23,7 @@ export const awayOptions = ({ away = "", ways = [] }, choose) => (ways.length ? 
 const REASONS = { answer: "answered in", failed: "could not finish in", mention: "named you in", new: "wrote in" };
 export const sayOf = ({ author, notify, place }) => `${author} ${REASONS[notify]} ${place}`;
 
+const TOGETHER_MS = 150; // what a screen missed during a cut comes in many events
 const MAX_TEXT = 200; // characters of a message in a notification
 
 /**
@@ -39,7 +40,9 @@ export function createAlerts({ call, placeName, notify }) {
   let turn = Promise.resolve(); // in order, so the last one is what stays
 
   function tell() {
-    const [messages, { channel, author, content, notify: reason }] = [arrived, arrived.at(-1)];
+    const messages = arrived.filter(({ channel }) => channel !== looking); // after a cut the gateway does not know yet what is in front
+    if (!messages.length) return void (arrived = []);
+    const { channel, author, content, notify: reason } = messages.at(-1);
     const places = [...new Set(messages.map((message) => placeName(message.channel)))];
     arrived = [];
     if (messages.length > 1) return notify({ channel, title: `${messages.length} new messages`, text: places.join(", ").slice(0, MAX_TEXT) });
@@ -51,7 +54,7 @@ export function createAlerts({ call, placeName, notify }) {
     /** A message came. The gateway already says if it notifies. */
     add(message) {
       if (!message.notify) return;
-      if (!arrived.length) queueMicrotask(tell);
+      if (!arrived.length) setTimeout(tell, TOGETHER_MS);
       arrived.push(message);
     },
     /** There is a stream, and the gateway knows nothing of it yet. */

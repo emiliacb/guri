@@ -1,5 +1,5 @@
 /** The plugin email from an email to its answer, against the server of tests/email.js. It never reaches a real one. */
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, test, setSystemTime } from "bun:test";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
@@ -218,4 +218,21 @@ test("checking the code with the plugin on connects to nothing", async () => {
   guri.saveConfig(guri.config = { ...guri.config, email: mail.settings });
   await tryOut(guri.dir);
   expect([mail.logins, mail.commands]).toEqual([0, []]);
+});
+
+test("it takes what no screen has seen to who asked for it, in the thread of their last email", async () => {
+  await linked();
+  const id = "<9@people.org>";
+  await arrive({ id, subject: "trip", text: "hello" });
+  await until(() => mail.sent.length === 1);
+  guri.attention.away.open();
+  guri.call("PUT /agents/:name/away", { bridge: "email" }, { person: "emilia" });
+  guri.send("@emilia look", { channel: "terminal", author: "ana" });
+  setSystemTime(new Date(Date.now() + 11_000));
+  guri.attention.away.attend();
+  setSystemTime();
+  await until(() => mail.sent.length === 2);
+  const { headers } = split(mail.sent[1].raw);
+  expect([mail.sent[1].to, answers()[1]]).toEqual([["<ana@people.org>"], "ana named you in #terminal"]);
+  expect([decodeHeader(headerOf(headers, "subject")), headerOf(headers, "in-reply-to")]).toEqual(["Re: trip", id]);
 });

@@ -79,7 +79,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
    * Then only one level of it, below the row where it is, `above`, which is `open` if it is the conversation on the screen: the level of that one, or while it has the keys the one where they took it.
    * Its `rows` are the pinned statuses, the ones without a status and the other statuses, each one with its rows below, and then, at the end
    * of the column, the one of who is working and the folded ones, which only show the conversation on the screen. `bottom` is where these
-   * start, or -1. `unseen` is how many messages of its channel are new, and `news` says that there is something new in what a row or a tab hides, or out of the level that `above` is for. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
+   * start, or -1. `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, and `news` says that there is something new in what a row or a tab hides, or out of the level that `above` is for. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
    * A row with `naming` is a field to write a name, in the place of the one that gets it or where the new one will be.
    * @param {"left" | "right"} where
    * @param {boolean} [visible] whether it can be seen now. A view that cannot is not asked for
@@ -95,7 +95,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const focused = side?.where === where;
     const { items: listed, level = null, isOpen = () => false, loaded, error = "" } = path ? app.view(path, visible || focused) : channelsAt(where);
     const opened = listed.map((item) => channelOf(item, path));
-    const items = listed.map((item, i) => ({ ...item, unseen: opened.indexOf(opened[i]) === i ? app.unseen(opened[i]) : 0 })); // two rows can open the same one
+    const items = listed.map((item, i) => ({ ...item, unseen: opened.indexOf(opened[i]) === i ? app.unseen(opened[i]) : 0, failed: app.hasFailed(opened[i]) })); // two rows can open the same one
     const newIn = (id) => items.some((item) => item.parent === id && (item.unseen > 0 || newIn(item.id)));
     const isWithin = ({ id, parent }, row) => id === row.id || (parent != null && isWithin(items.find((one) => one.id === parent), row));
     const parents = new Set(items.map(({ parent }) => parent));

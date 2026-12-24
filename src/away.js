@@ -1,6 +1,7 @@
 /**
  * How a person is told of a message that no screen of theirs has seen: through a bridge that they linked from a screen, and only if
- * they turned it on. The gateway writes the text, which only says who and where, so a bot cannot send anything with it or choose who gets it.
+ * they turned it on. The gateway writes the text, which only says who and where: of what a bot writes only the name of a channel can be in it, and nobody
+ * but the person chooses where it goes.
  *
  * What is left to tell is computed from the messages, the ones after the last one that was told, so it goes on after the gateway opens again.
  */
@@ -28,7 +29,9 @@ export function createAway(guri) {
   let timer;
 
   const rowOf = (person) => guri.sql("SELECT w.bridge, w.message, w.times FROM away w JOIN agents a ON a.id = w.agent WHERE a.name = ?", person)[0];
-  const save = (person, column, value) => guri.sql(`UPDATE away SET ${column} = ? WHERE agent = (SELECT id FROM agents WHERE name = ?)`, value, person);
+  const ofPerson = "WHERE agent = (SELECT id FROM agents WHERE name = ?)";
+  /** It never goes back: the person can turn it off and on while one is being sent. */
+  const pass = (person, message) => guri.sql(`UPDATE away SET message = max(message, ?) ${ofPerson}`, message, person);
 
   function textOf(person, messages) {
     const places = [...new Set(messages.map(({ path }) => cut(placeName(guri, path, person))))];
@@ -40,11 +43,11 @@ export function createAway(guri) {
   /** @returns {Promise<void>} It never fails, and an error is tried again as the bridges do */
   async function send(person, { bridge, to }, messages, times) {
     const last = messages.at(-1).id;
-    const done = () => save(person, "message", last);
+    const done = () => pass(person, last);
     try {
       await guri.call(`bridge/${bridge}/send`, { to, text: textOf(person, messages), id: `away-${person}-${last}` }, { signal: guri.bridges.signal });
       done();
-      save(person, "times", JSON.stringify([...times, Date.now()]));
+      guri.sql(`UPDATE away SET times = ? ${ofPerson}`, JSON.stringify([...times, Date.now()]), person);
       retries.delete(person);
     } catch (error) {
       const { tries = 0 } = retries.get(person) ?? {};
@@ -60,20 +63,19 @@ export function createAway(guri) {
     const now = Date.now();
     const way = guri.bridges.waysOf(person).find((one) => one.bridge === bridge);
     if (!way || sending.has(person) || !guri.agent(person).password) return Infinity;
-
-    const left = guri.find("m.id > ? AND m.content ->> '$.text' <> ''", message)
-      .flatMap((one) => one.id > guri.attention.lastSeen(person, one.channel) ? { ...one, reason: guri.attention.reasonFor(person, one) } : []).filter(({ reason }) => reason);
-    if (!left.length) save(person, "message", guri.lastId()); // so they are not read again
-    const isOpen = guri.screens(person).length > 0;
-    const dueAt = ({ at }) => isOpen ? at + UNSEEN_MS : Math.max(at, (closed.get(person) ?? opened) + CLOSED_MS);
-    const due = left.filter((one) => dueAt(one) <= now);
-    if (!due.length) return left.length ? dueAt(left[0]) : Infinity;
-
     const recent = JSON.parse(times).filter((at) => at > now - HOUR_MS);
     const { at: again = 0 } = retries.get(person) ?? {};
     if (recent.length >= MAX_HOUR) return recent[0] + HOUR_MS;
     if (again > now) return again;
     if (way.until < now) return Infinity; // the service takes nothing until they write there
+
+    const left = guri.find("m.id > ? AND m.content ->> '$.text' <> ''", message)
+      .flatMap((one) => one.id > guri.attention.lastSeen(person, one.channel) ? { ...one, reason: guri.attention.reasonFor(person, one) } : []).filter(({ reason }) => reason);
+    if (!left.length) pass(person, guri.lastId()); // so they are not read again
+    const isOpen = guri.screens(person).length > 0;
+    const dueAt = ({ at }) => isOpen ? at + UNSEEN_MS : Math.max(at, (closed.get(person) ?? opened) + CLOSED_MS);
+    const due = left.filter((one) => dueAt(one) <= now);
+    if (!due.length) return left.length ? dueAt(left[0]) : Infinity;
     sending.add(person);
     guri.jobs.set(`away/${person}`, send(person, way, due, recent).finally(() => { sending.delete(person); soon(); }));
     return Infinity;

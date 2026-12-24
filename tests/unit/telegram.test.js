@@ -1,5 +1,5 @@
 /** The plugin telegram, against the one of tests/telegram.js. It never reaches Telegram. */
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, test, setSystemTime } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "../../src/guri.js";
@@ -215,4 +215,16 @@ test("the format is apart from the text, so no character breaks it", () => {
     entities: [{ type: "bold", offset: 3, length: 4 }, { type: "code", offset: 12, length: 5 }, { type: "pre", offset: 18, length: 5 }],
   });
   for (const text of ["_a* [b](c) <d> \\ & `", "**", "** a **", "```\n```", "2 ** 3 ** 4"]) expect(format(text)).toEqual({ text, entities: [] });
+});
+
+test("it takes what no screen has seen to who asked for it", async () => {
+  await linked();
+  guri.attention.away.open();
+  guri.call("PUT /agents/:name/away", { bridge: "telegram" }, { person: "emilia" });
+  guri.send("@emilia look", { channel: "terminal", author: "ana" });
+  setSystemTime(new Date(Date.now() + 11_000));
+  guri.attention.away.attend();
+  setSystemTime();
+  await until(() => texts().length === 1);
+  expect(telegram.sent()).toMatchObject([{ chat_id: "7", text: "ana named you in #terminal" }]);
 });
