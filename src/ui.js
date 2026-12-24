@@ -294,9 +294,10 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(text: string) => any} options.copier copies a text
  * @param {() => void} options.redraw everything
  * @param {boolean} [options.nested] for createSidebars()
+ * @param {boolean} [options.whole] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, nested, openSettings }) {
+export function createNavigation({ app, field, cards, copier, redraw, nested, whole, openSettings }) {
   const { state } = app;
   let chosen = 0; // in the drawer
   let hidden = false; // the drawer, until something is typed
@@ -306,7 +307,10 @@ export function createNavigation({ app, field, cards, copier, redraw, nested, op
   let taking = false; // a message that waited, to edit it
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
-  const sides = createSidebars({ app, go, edit, tell, redraw, nested, seek: (start) => api.seek(start) });
+  const sides = createSidebars({
+    app, go, edit, tell, redraw, nested, whole, seek: (start) => api.seek(start),
+    mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
+  });
   const seeker = createSeeker({ app, go, redraw, ...(nested && { known: () => withPeople(app) }) });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
 
@@ -499,6 +503,7 @@ export function createNavigation({ app, field, cards, copier, redraw, nested, op
       return { items, chosen: choosing ? chosen : -1 };
     },
     sidebar: sides.sidebar,
+    isEmpty: sides.isEmpty,
     news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
     options: sides.options,
@@ -507,7 +512,7 @@ export function createNavigation({ app, field, cards, copier, redraw, nested, op
       sides.click(...what);
       redraw();
     },
-    ...Object.fromEntries(["enter", "unfold", "choose"].map((name) => [name, (...what) => { sides[name](...what); redraw(); }])),
+    ...Object.fromEntries(["enter", "unfold", "choose", "menu"].map((name) => [name, (...what) => { sides[name](...what); redraw(); }])),
     /** A click on a subchannel. */
     open(channel) {
       release();

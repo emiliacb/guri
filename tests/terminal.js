@@ -18,7 +18,7 @@ export function createTerminal(guri) {
   const shown = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row)).join("\n");
   const chosen = () => [...rows.values()].flatMap((row) => [...row.matchAll(/\x1b\[7m ([^\x1b]*)/g)].map((match) => match[1].trim())).join();
   /** The rows of the left sidebar, without what they have at the end. */
-  const listed = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row.split("\x1b[1G").at(-1)).split("│")[0].replace(/[ ›]+$/, "").trim()).filter(Boolean);
+  const listed = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row.split("\x1b[1G").at(-1)).split("│")[0].replace(/[ …▸▾▴+]+$/, "").trim()).filter(Boolean);
   const sees = (text) => until(() => shown().includes(text), `${text} in:\n${shown()}`);
   const chooses = (text) => until(() => chosen().includes(text), `${text} chosen, and not ${chosen()}, in:\n${shown()}`);
 

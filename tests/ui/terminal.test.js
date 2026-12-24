@@ -33,42 +33,59 @@ test("it sends a message and shows the answer", async () => {
   await sees("the answer");
 });
 
-test("the left arrow opens the channels, the right one the private conversations, and Escape goes back", async () => {
-  await press(LEFT);
-  await chooses("trip");
+test("the left arrow opens the channels and the conversations, and Escape goes back to the text", async () => {
   await press(LEFT);
   await chooses("#terminal");
   await press(RIGHT);
   await chooses("trip");
+  await press(LEFT);
+  await chooses("#terminal");
   await press(ESCAPE, RIGHT);
-  await chooses("@guri");
-  await press(ESCAPE, "text");
-  await until(() => !chosen());
+  await until(() => !chosen()); // there is no work of an agent to show at the right
+  await press("text");
   await sees("text");
   await press("\x15");
 });
 
-test("the sidebar shows one level: what the conversation on the screen has inside, or where it is", async () => {
-  const is = (...wanted) => until(() => listed().join() === wanted.join(), `${wanted} in the sidebar`);
-  await is("‹ #terminal", "trip");
+const AROUND = ["guri", "Go to or", "Channels", "Direct messages", "emilia"]; // what is there with any channels
+const places = () => listed().filter((row) => !AROUND.some((one) => row.startsWith(one)));
+
+test("the sidebar has the channels, with what they have inside below them, and the people before the agents", async () => {
+  const is = (...wanted) => until(() => places().join() === wanted.join(), `${wanted} in the sidebar, and not ${places()}`);
+  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Go to or create", "Channels", "Direct messages", "emilia"]);
+  await is("#sales", "#terminal", "trip", "@ana", "@guri", "@helper");
   await press("#sales\r");
-  await is("#sales", "#terminal");
-  await press("#terminal/trip\r");
-  await is("‹ #terminal/trip", "hotel");
+  await is("#sales", "#terminal", "@ana", "@guri", "@helper");
   await press("#terminal/trip/hotel\r");
-  await is("‹ #terminal/trip", "hotel");
+  await is("#sales", "#terminal", "trip", "hotel", "@ana", "@guri", "@helper");
   await press(LEFT);
   await chooses("hotel");
-  await press(RIGHT);
-  await is("‹ #terminal/trip", "hotel");
   await press(LEFT);
   await chooses("trip");
-  await is("‹ #terminal", "trip");
+  await press(LEFT);
+  await is("#sales", "#terminal", "trip", "@ana", "@guri", "@helper");
   await press(LEFT);
   await chooses("#terminal");
-  await is("#sales", "#terminal");
   await press("\r");
-  await is("‹ #terminal", "trip");
+  await until(() => shown().split("\n").at(-1).includes("#terminal ") && !chosen());
+  expect(shown()).not.toMatch(/doing|working/);
+});
+
+test("the search and the person are rows of the sidebar", async () => {
+  await press(LEFT, UP, UP);
+  await chooses("Go to or create");
+  await press("\r");
+  await sees("Enter goes");
+  await press(ESCAPE, LEFT, UP, UP, UP);
+  await chooses("emilia");
+  await press("\r");
+  await chooses("Settings");
+  await sees("Log out");
+  await press("\r");
+  await sees("Escape goes to the conversation");
+  await press(ESCAPE);
+  await sees("#terminal");
+  await press(ESCAPE);
 });
 
 test("two Backspaces with nothing written leave the channel, and holding it down does not", async () => {
@@ -86,68 +103,27 @@ test("two Backspaces with nothing written leave the channel, and holding it down
   await until(() => !shown().includes("No channel is open"));
 });
 
-test("the key of a status gives it to a channel, and the master key moves it", async () => {
-  guri.editStatus("todo", {});
-  guri.editStatus("doing", { key: "d" });
-  const status = () => guri.channelRows().find(({ path }) => path === "sales").status;
-  await press(LEFT, LEFT, UP);
+test("the master key moves a channel among the ones of its level, and the people stay", async () => {
+  await press(LEFT, UP);
   await chooses("#sales");
-  await press("d");
-  await until(() => status() === "doing");
-  await sees("▾ doing");
-  expect(shown()).not.toContain("todo"); // it has no channels
-  await press("m", UP, "m");
-  await until(() => status() === undefined);
-  await press("d");
-  await until(() => status() === "doing");
+  await press("m", DOWN, "\r");
+  await until(() => places().join().startsWith("#terminal,trip,#sales"));
+  await press("m", UP, "\r");
+  await until(() => places().join().startsWith("#sales,#terminal,trip"));
   await press(ESCAPE);
 });
 
-test("a channel is under working while a bot answers in it", async () => {
-  provider.answers = [[["bash", { command: "sleep 2" }]], "slow answer"];
-  await press("@guri slow\r", LEFT, LEFT);
-  await until(() => /▾ doing[^]*▾ working\s+• 1/.test(listed().join()), "working in the sidebar");
-  await sees("slow answer");
-  await until(() => !listed().join().includes("working"));
-  await press(ESCAPE);
-  expect(() => guri.editChannel(1, { status: "working" })).toThrow("only while");
-  expect(() => guri.editStatus("working", { remove: true })).toThrow("always there");
-});
-
-test("a folded status goes to the end of the column", async () => {
-  const last = () => shown().split("\n").at(-1);
-  await press(LEFT, LEFT);
-  await until(() => /^#terminal,▾ doing +d 1,#sales$/.test(listed().join()));
-  expect(last()).not.toContain("doing");
-  guri.editStatus("doing", { collapsed: true });
-  await until(() => last().includes("▸ doing"));
-  await press(ESCAPE, "#sales\r");
-  await until(() => listed().at(-2).startsWith("▸ doing") && listed().at(-1) === "#sales"); // the one on the screen is always seen
-  await press("#terminal\r", LEFT, LEFT);
-  await until(() => last().includes("▸ doing"));
-  guri.editStatus("doing", { collapsed: false });
-  await until(() => !last().includes("doing"));
-  await sees("▾ doing");
-  await press(ESCAPE);
-});
-
-test("Tab goes to the other sidebar, and Space opens a channel and stays, without the arrows opening others", async () => {
-  await press(LEFT, "\t");
-  await chooses("@guri");
-  await press("\t", LEFT);
-  await chooses("#terminal");
-  await press(DOWN, DOWN, " ");
+test("Space opens a channel and stays, without the arrows opening others", async () => {
+  await press(LEFT, UP, " ");
   await chooses("#sales");
   await until(() => shown().split("\n").at(-1).includes("#sales"));
-  await press(UP, UP);
+  await press(DOWN);
   await chooses("#terminal");
   expect(shown()).not.toContain("the answer");
   await press(" ");
   await sees("the answer");
   await chooses("#terminal");
-  expect(listed()).toContain("#sales");
   await press(ESCAPE);
-  await until(() => listed().join() === "‹ #terminal,trip");
 });
 
 test("a narrow terminal hides the sidebars until an arrow asks for one", async () => {
@@ -155,11 +131,10 @@ test("a narrow terminal hides the sidebars until an arrow asks for one", async (
   terminal.output = "";
   terminal.screen.terminal.resize(80, 24);
   await sees("the answer");
-  expect(shown()).not.toContain("trip ");
+  expect(shown()).not.toContain("Direct messages");
   await press(LEFT);
-  await chooses("trip");
-  await press(LEFT);
-  await sees("#sales");
+  await chooses("#terminal");
+  await sees("Direct messages");
   await press(ESCAPE);
 });
 
@@ -167,13 +142,13 @@ test("a change in ui.js, in sidebar.js or in tui gets to the screen that is open
   await press("a draft");
   await sees("a draft");
   writeFileSync(join(code, "src", "thread.js"), readFileSync(join(code, "src", "thread.js"), "utf8").replace("· last", "· LAST"));
-  writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("any key is its", "ANY key is its"));
+  writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("Enter finds a", "ENTER finds a"));
   await Bun.sleep(1_500);
   await sees("a draft");
   await press("\x15");
   await sees("1 message · LAST");
-  await press(LEFT, LEFT);
-  await until(async () => { await press(UP); return shown().includes("ANY key is its"); });
+  await press(LEFT);
+  await until(async () => { await press(UP); return shown().includes("ENTER finds a"); });
   await press(ESCAPE);
   provider.answers = ["after the change"];
   await press("@guri again\r");
@@ -247,39 +222,12 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
   await press("\x05\x15");
 });
 
-test("the private conversations have the same levels at the right", async () => {
-  const right = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row).split("│").at(-1).replace(/[ ›]+$/, "").trim()).filter(Boolean).join();
-  const is = (wanted) => until(() => right() === wanted, `${wanted} at the right`);
-  terminal.screen.terminal.resize(130, 24);
-  guri.create("@guri/plan", "emilia");
-  await press(RIGHT, "\r");
-  await is("‹ @guri,plan");
-  await press(RIGHT, " ");
-  await chooses("plan");
-  await until(() => shown().split("\n").at(-1).includes("@guri/plan"));
-  await is("‹ @guri,plan");
-  await press(LEFT);
-  await chooses("@guri");
-  await is("@guri,@helper");
-  await press(DOWN);
-  await chooses("@helper");
-  expect(shown().split("\n").at(-1)).toContain("@guri/plan");
-  await press(UP, RIGHT);
-  await chooses("plan");
-  await press(ESCAPE);
-  await is("‹ @guri,plan");
-  await press("#terminal\r");
-  await is("@guri,@helper");
-});
-
 test("the views of the plugins are tabs of the left sidebar, which are only asked for when they are seen", async () => {
   terminal.screen.terminal.resize(130, 24);
   await press("#terminal\r");
-  await sees("‹ #terminal");
-  expect(shown()).not.toContain("Channels");
+  await sees("Channels            +");
   addViews(guri);
-  await sees(" Channels  Notes  Empt…");
-  expect(shown().split("\n").every((row) => Bun.stringWidth(row.split("│")[0]) <= 130)).toBe(true);
+  await sees(" Channels  Notes ›");
   await Bun.sleep(1_000); // the screen opens again, because there is another plugin
   expect(views.asked).toEqual([]);
 
@@ -288,7 +236,7 @@ test("the views of the plugins are tabs of the left sidebar, which are only aske
   await press(RIGHT);
   await chooses("Notes");
   await sees("▾ errands");
-  await sees("milk <b>n… two lit… ›");
+  await sees("milk <b>n… two lit… ▸");
   expect(views.asked).toEqual(["emilia"]);
   await press(LEFT, RIGHT, DOWN);
   await chooses("▾ doing");
@@ -322,11 +270,10 @@ test("the actions of a row are done with their keys, and one that asks waits for
   await until(() => views.done.join() === "emilia taste,emilia throw");
   await press("3");
   await sees("there is no POST /notes/gone");
-  await press(RIGHT);
+  await press(RIGHT, RIGHT);
   await chooses("the brand");
-  await sees("‹ milk <b>now</b>");
   expect([...rows.values()].join("")).not.toContain("\x1b[2J");
-  await press(LEFT);
+  await press(LEFT, LEFT);
   await chooses("milk");
   await press(DOWN, DOWN, "\r");
   await until(() => shown().split("\n").at(-1).includes("#sales"));
@@ -344,48 +291,28 @@ test("a tab that is empty or fails says it, and the keys go on", async () => {
   await chooses("A title that does");
   await sees("no notes today");
   expect(shown()).toContain("‹");
-  await press(RIGHT, "\t");
-  await chooses("@guri");
-  await press("\t");
-  await chooses("A title that does");
   await press("hello");
   await sees("hello");
   await press("\x15", LEFT, LEFT, LEFT, LEFT);
   await chooses("Channels");
   await press("\r");
-  await chooses("trip");
+  await chooses("#terminal");
   await press(LEFT, LEFT, RIGHT);
   await chooses("Notes");
-  await press(ESCAPE);
-});
-
-test("the master key takes a tab to the other side, and the channels stay", async () => {
-  await press(LEFT, LEFT);
-  await chooses("Notes");
-  await press("m", LEFT);
-  await sees("↔");
-  await press(RIGHT);
-  await until(() => shown().split("\n")[0].includes("Private  Notes"));
-  expect(listed()[0]).toBe("Channels  Empty  A ti…");
-  await press("\r", LEFT);
-  await chooses("Private");
-  await press("m", RIGHT);
-  await until(() => !chosen()); // it is for the text: this one stays where it is
-  await press("\x15", RIGHT, LEFT, RIGHT, "m", LEFT);
-  await until(() => listed()[0].startsWith("Channels  Notes"));
-  expect(shown()).not.toContain("Private");
-  await press("m", ESCAPE);
+  await press("m");
+  await until(() => !chosen()); // a view stays where it is, so it is for the text
+  await press("\x15");
 });
 
 test("the routines are in their own tab, and not with the channels", async () => {
   routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
   guri.create("routines/check-mail-1", "emilia");
-  await sees("‹ Routines ");
+  await sees("Routines");
   await press(LEFT, LEFT, LEFT);
   await chooses("Routines");
   await sees("▾ opened");
   await press(DOWN);
-  await chooses("@guri check");
+  await chooses("@guri che");
   await sees("1d · next 2099-01-01 09:00 UTC");
   await press("s");
   await sees("It will not be written again");

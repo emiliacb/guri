@@ -35,16 +35,15 @@ afterAll(async () => {
   await browser.close();
 });
 
-test("the terminal counts what is new next to its channel, and marks the one that hides it", async () => {
+test("the terminal marks the channels with something new, and the one that hides it", async () => {
   write("sales", "one");
   write("sales", "two");
-  await shows(/#sales +2 ›/);
+  await shows(/#sales +● ▸/);
   write("terminal/trip", "three");
-  await shows(/#terminal +● ›/);
+  await shows(/#terminal +● ▸/);
   write("sales/deep", "four");
-  await shows(/#sales +2● ›/);
   guri.send("hello", { channel: "guri/emilia", author: "emilia" });
-  await shows(/@guri +1 /);
+  await shows(/@guri +● /);
 });
 
 test("a channel is seen only while the terminal has the focus", async () => {
@@ -54,8 +53,9 @@ test("a channel is seen only while the terminal has the focus", async () => {
   expect(unseen("sales")).toBe(2);
   await terminal.press(FOCUS);
   await until(() => unseen("sales") === 0);
-  await shows(/‹ #sales +●/); // there is more out of it
-  await shows(/deep +1 /);
+  await shows(/#sales +… ▾/);
+  await shows(/  deep +● /);
+  await shows(/#terminal +● ▸/); // it is of what it has inside
   write("sales", "while it is in front");
   await until(() => unseen("sales") === 0 && terminal.shown().includes("while it is in front"));
   await terminal.press(BLUR);
@@ -66,7 +66,7 @@ test("a channel is seen only while the terminal has the focus", async () => {
 });
 
 test("a report of the focus does not take the keys from a sidebar, or write anything", async () => {
-  await terminal.press(LEFT);
+  await terminal.press(LEFT, DOWN);
   await terminal.chooses("deep");
   await terminal.press(FOCUS, BLUR);
   expect(terminal.chosen()).toContain("deep");
@@ -79,10 +79,7 @@ test("what is read in the browser goes away in the terminal", async () => {
   await browser.write("#terminal/trip");
   await browser.opens("#terminal/trip");
   await until(() => unseen("terminal/trip") === 0);
-  await until(() => rows().some((row) => /‹ #sales/.test(row)));
-  await terminal.press(LEFT, LEFT);
-  await shows(/#terminal +›/);
-  await terminal.press(ESCAPE);
+  await shows(/#terminal +▸/);
 });
 
 test("a hidden page sees nothing", async () => {
@@ -98,9 +95,9 @@ test("a hidden page sees nothing", async () => {
 
 test("what a channel notifies of is chosen in its options, in the terminal and in the browser", async () => {
   const level = () => guri.attention.levels("emilia", "sales").alerts;
-  await terminal.press("#sales\r", LEFT, LEFT);
+  await terminal.press("#sales\r", LEFT);
   await terminal.chooses("#sales");
-  await terminal.press("\x0f", DOWN, DOWN, DOWN);
+  await terminal.press("\x0f", DOWN, DOWN);
   await terminal.chooses("Notify me of");
   await terminal.press("\r");
   await terminal.sees("✓ As usual: only what is for me");
@@ -211,17 +208,11 @@ test("the browser notifies when the person allowed it, and a click goes to the c
   await terminal.press(BLUR, "#sales\r");
 });
 
-test("a narrow terminal says at which side there is something new, and a folded status too", async () => {
+test("a narrow terminal says that there is something new in the sidebar that it hides", async () => {
   terminal.rows.clear();
   terminal.output = "";
   terminal.screen.terminal.resize(80, 24);
-  await shows(/← ● +● →/);
-  guri.editStatus("later", { collapsed: true });
-  guri.editChannel(guri.channelId("terminal"), { status: "later" });
-  write("terminal", "seven");
-  await terminal.press(LEFT, LEFT);
-  await shows(/▸ later +● 1/);
-  await terminal.press(ESCAPE);
+  await shows(/← ●/);
 });
 
 test("what a routine did is new in its tab", async () => {
@@ -233,7 +224,7 @@ test("what a routine did is new in its tab", async () => {
   guri.dispatch({ channel: guri.channelId("routines/check-mail-1"), author: "guri", content: { text: "no mail" } });
   await shows(/Routines ●/);
   await terminal.press(LEFT, LEFT, LEFT, "\x1b[C");
-  await shows(/check-mail-1 +1 /);
+  await shows(/check-mail-1 +● /);
   await terminal.press(ESCAPE);
 });
 
