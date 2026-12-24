@@ -300,11 +300,12 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
 });
 
 test("a bot that needs an account asks for it in a pop-up, and the message goes after", async () => {
-  const popup = (what) => value(`document.querySelector("dialog[open] ${what}")?.textContent`);
-  const clickOn = (label) => value(`[...document.querySelectorAll("dialog button")].find((one) => one.textContent === "${label}").click()`);
+  const popup = (what) => value(`document.querySelector(".account[data-open] ${what}")?.textContent`);
+  const clickOn = (label) => value(`[...document.querySelectorAll(".account button")].find((one) => one.textContent === "${label}").click()`);
   await write("@helper do it");
-  await until(async () => (await popup("h2"))?.includes("Connect your Mine account"), "the pop-up");
+  await until(async () => (await popup("ui-dialog-title"))?.includes("Connect your Mine account"), "the pop-up");
   expect(await popup("code")).toBe("get a token");
+  expect(await value('(() => { const { left, right, top, bottom } = document.querySelector(".account").getBoundingClientRect(); return Math.abs(left + right - innerWidth) < 3 && Math.abs(top + bottom - innerHeight) < 3; })()')).toBe(true);
   await cdp("Browser.grantPermissions", { origin: URL, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
   await clickOn("Copy");
   await until(() => value('navigator.clipboard.readText().then((text) => text === "get a token")'), "the command is copied");
@@ -313,11 +314,11 @@ test("a bot that needs an account asks for it in a pop-up, and the message goes 
   await until(async () => (await popup(".problem"))?.includes("not a token"), "what is wrong");
   provider.answers = ["with your account"];
   await cdp("Input.insertText", { text: " token- SEC\xa0R\u{200b}ET " });
-  expect(await value('document.querySelector("dialog input").value')).toBe("token-SECRET");
+  expect(await value('document.querySelector(".account input").value')).toBe("token-SECRET");
   await press("Enter", "\r");
   await until(() => value('document.querySelector("#thread").innerText.includes("with your account")'), "the answer");
   expect(provider.requests.at(-1).account).toBe("token-SECRET");
-  expect(await value('document.querySelector("dialog")')).toBeNull();
+  await until(() => value('!document.querySelector("ui-dialog, .account, .backdrop")'), "the pop-up is away");
   await value('dispatchEvent(new Event("pagehide"))');
   expect(await value("JSON.stringify(sessionStorage) + document.body.innerHTML")).not.toContain("SECRET");
 });
@@ -326,9 +327,17 @@ test("the pop-up gives the message back when it is cancelled", async () => {
   await guri.connect("emilia", "mine", null);
   await Bun.sleep(200); // the page has to know
   await write("@helper wait");
-  await until(() => value('Boolean(document.querySelector("dialog[open]"))'), "the pop-up");
+  await until(() => value('Boolean(document.querySelector(".account[data-open]"))'), "the pop-up");
+  await cdp("Input.insertText", { text: "half" });
+  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, { x: 20, y: 400 });
+  await Bun.sleep(200);
+  expect(await value('document.querySelector(".account[data-open] input")?.value')).toBe("half");
+  for (let i = 0; i < 6; i++) {
+    await press("Tab");
+    expect(await value('Boolean(document.activeElement.closest(".account"))')).toBe(true);
+  }
   await press("Escape");
-  await until(() => value('!document.querySelector("dialog") && document.activeElement.id === "field"'), "it is closed");
+  await until(() => value('!document.querySelector("ui-dialog") && document.activeElement.id === "field"'), "it is closed");
   expect(await value('document.querySelector("#field").value')).toBe("@helper wait");
   await value('document.querySelector("#field").value = ""');
 });

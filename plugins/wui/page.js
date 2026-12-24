@@ -1,5 +1,6 @@
 /** The page: it draws what the gateway says and attends the keys, with the functions that the plugins say. */
-import { EMPTY, activityOf, connect, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "/ui.js";
+import { EMPTY, activityOf, connect, connectUi, createApp, createNavigation, loadingText, threadOf } from "/ui.js";
+import { accountNode } from "./account.js";
 import { element } from "./element.js";
 import { icon } from "./icon.js";
 import { openMenu } from "./menu.js";
@@ -15,6 +16,7 @@ const HISTORY = 200;
 
 // ─── What the table can connect ─────────────────────────────────────────────────────────────────────
 
+export { accountNode };
 export const loading = loadingText;
 export const noticeNode = (text) => element("span", "notice", text);
 
@@ -39,50 +41,6 @@ export const promptNodes = (person, channel) => [element("span", "me", `@${perso
 /** The lines to choose from. `chosen` is -1 when they are only a reminder. */
 export function drawerNodes(items, chosen) {
   return items.map(({ title, help }, i) => element("div", i === chosen ? "option chosen" : "option", element("span", "", title), element("small", "", help)));
-}
-
-/**
- * The pop-up that asks for the account that a bot needs.
- * @param {object} asking what createNavigation() says of it
- * @param {{ connect: (secret: string) => Promise<string | undefined>, cancel: () => void, copy: (text: string) => Promise<void> }} on `connect` returns what went wrong
- */
-export function accountNode({ bot, title, command, connected }, on) {
-  const secret = Object.assign(element("input"), { type: "password", placeholder: "Paste the token", autocomplete: "off", required: true });
-  const copyButton = Object.assign(element("button", "quiet", icon("copy"), "Copy"), { type: "button" });
-  const cancelButton = Object.assign(element("button", "quiet", "Cancel"), { type: "button" });
-  const send = element("button", "", "Connect");
-  const problem = element("p", "problem");
-  const heading = element("h2", "", `${connected ? "Change" : "Connect"} your ${title} account`);
-  const form = element("form", "", heading, element("p", "", `@${bot} answers you with your own account. Run this in a terminal of yours:`),
-    element("div", "command", element("code", "", command), copyButton), element("p", "", "Then paste here the token that it gives you. guri saves it encrypted and only uses it for you."), secret, problem, element("div", "buttons", cancelButton, send));
-  const dialog = element("dialog", "account", form);
-
-  heading.id = "account-title";
-  dialog.setAttribute("aria-labelledby", heading.id);
-  problem.role = "alert";
-  copyButton.onclick = async () => {
-    await on.copy(command);
-    copyButton.replaceChildren(icon("check"), "Copied");
-    setTimeout(() => { copyButton.replaceChildren(icon("copy"), "Copy"); }, 2_000);
-    secret.focus();
-  };
-  secret.oninput = () => {
-    const whole = withoutSpaces(secret.value);
-    if (whole !== secret.value) secret.value = whole;
-  };
-  cancelButton.onclick = on.cancel;
-  dialog.oncancel = (event) => {
-    event.preventDefault();
-    on.cancel();
-  };
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    send.disabled = true;
-    problem.textContent = await on.connect(secret.value) ?? "";
-    send.disabled = false;
-    secret.select();
-  };
-  return dialog;
 }
 
 /** Something to click in a sidebar. */
@@ -325,10 +283,9 @@ function openChat(app, ui) {
     if (asking) {
       popup = ui["account/connect"](asking, { connect: navigation.connect, cancel: navigation.cancel, copy: (text) => navigation.copy(text, ui["message/copy"]) });
       document.body.append(popup);
-      popup.showModal();
-      popup.querySelector("input").focus();
+      popup.api.open();
     } else {
-      popup.remove();
+      popup.api.close();
       popup = undefined;
       field.focus();
     }

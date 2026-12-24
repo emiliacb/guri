@@ -315,7 +315,12 @@ footer { position: relative; width: var(--column); margin: 0 auto; padding-botto
 #door button:disabled { opacity: 0.6; }
 #door p { min-height: 23px; color: var(--bad); font-size: 13px; }
 
+.backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.35); transition: opacity 200ms var(--ease-out); }
+.backdrop:is([data-starting-style], [data-ending-style]) { opacity: 0; }
 .account {
+  position: fixed;
+  inset: 0;
+  height: fit-content;
   width: min(100% - 40px, 440px);
   margin: auto;
   padding: 22px;
@@ -325,12 +330,12 @@ footer { position: relative; width: var(--column); margin: 0 auto; padding-botto
   color: var(--text);
   box-shadow: 0 16px 50px rgb(0 0 0 / 0.25);
   transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
-  @starting-style { opacity: 0; transform: scale(0.97); }
 }
-.account::backdrop { background: rgb(0 0 0 / 0.35); }
+.account:is([data-starting-style], [data-ending-style]) { opacity: 0; transform: scale(0.97); }
+.account[data-ending-style], .backdrop[data-ending-style] { transition-duration: 120ms; }
 .account form { display: grid; gap: 12px; }
-.account h2 { font-size: 17px; letter-spacing: -0.01em; }
-.account p { color: var(--quiet); font-size: 14px; }
+.account ui-dialog-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.account :is(p, ui-dialog-description) { color: var(--quiet); font-size: 14px; }
 .account .problem { color: var(--bad); }
 .account .problem:empty { display: none; }
 .account .command { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--back); }
@@ -365,7 +370,6 @@ footer { position: relative; width: var(--column); margin: 0 auto; padding-botto
 
 @media (prefers-reduced-motion: reduce) {
   #door button, .account button, .account { transition: opacity 150ms ease; }
-  .account { @starting-style { transform: none; } }
-  .tooltip:is([data-starting-style], [data-ending-style]), .menu:is([data-starting-style], [data-ending-style]) { transform: none; }
+  .account:is([data-starting-style], [data-ending-style]), .tooltip:is([data-starting-style], [data-ending-style]), .menu:is([data-starting-style], [data-ending-style]) { transform: none; }
   #door button:active, .act:active, .account button:active { transform: none; }
 }
