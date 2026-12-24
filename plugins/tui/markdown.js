@@ -1,0 +1,114 @@
+/** The rows of a text with Markdown. */
+import { parseMarkdown } from "guri/ui";
+
+export const HANG = "\x1b[0;0m"; // invisible: after the indent of a row, which is not copied
+export const SOFT = "\x1b[0;0;0m"; // the same, in a row that continues the one above
+const NARROW = 10; // columns that a text keeps, even without its indent
+const CELL = 6; // the narrowest column of a table, and with less each cell goes in a row of its own
+
+export const paint = (code, text) => `\x1b[${code}m${text}\x1b[0m`;
+export const wrap = (text, width) => Bun.wrapAnsi(text, width, { hard: true, trim: false }).split("\n");
+
+/** @typedef {{ lead: string, body: string, soft: boolean }} Row the `lead` is the part of the indent that is not copied */
+
+const row = (body = "", soft = false) => ({ lead: "", body, soft });
+const gap = ({ apart }) => apart ? [row()] : [];
+const indentIn = (width, size) => width - size < NARROW ? 0 : size;
+const largest = (sizes) => sizes.reduce((a, b) => Math.max(a, b), 0);
+const sizeOf = (spans) => Bun.stringWidth(spans.map(({ text }) => text).join(""));
+const bold = (spans) => spans.map((span) => ({ ...span, bold: true }));
+
+/** Each link with its address after it, if its text is another one. */
+const withAddresses = (spans) => spans.flatMap((span, i) => {
+  if (!span.href || spans[i + 1]?.href === span.href) return [span];
+  const first = spans.findLastIndex(({ href }, at) => at < i && href !== span.href) + 1;
+  const label = spans.slice(first, i + 1).map(({ text }) => text).join("");
+  return [span, ...(span.href.replace(/^mailto:/, "") === label.replace(/^mailto:/, "") ? [] : [{ text: ` (${span.href})` }])];
+});
+
+function spanRows(spans, width, gray) {
+  const left = spans.map((span) => ({ ...span }));
+
+  /** The next characters, each one with its style. */
+  function take(size) {
+    let taken = "";
+    while (size > 0 && left.length) {
+      const [{ text, bold: strong, italic, strike, code, href }] = left;
+      const style = [gray ? 90 : code && 36, strong && 1, italic && 3, href && 4, strike && 9].filter(Boolean).join(";");
+      const part = text.slice(0, size);
+      taken += style && part ? paint(style, part) : part;
+      size -= part.length;
+      if (part === text) left.shift();
+      else left[0].text = text.slice(part.length);
+    }
+    return taken;
+  }
+
+  return spans.map(({ text }) => text).join("").split("\n").flatMap((line) => {
+    const rows = wrap(line, width).map((part, i) => row(take(part.length), i > 0));
+    take(1); // the line break
+    return rows;
+  });
+}
+
+function tableRows({ align, rows }, width, gray) {
+  const cells = rows.map((one, i) => one.map((cell) => withAddresses(i ? cell : bold(cell))));
+  const count = largest(cells.map((one) => one.length));
+  const room = width - 3 * (count - 1);
+  if (room < count * CELL) {
+    const [head, ...others] = cells;
+    const records = others.map((one) => one.flatMap((cell, i) => spanRows([...(head[i]?.length ? [...head[i], { text: ": ", bold: true }] : []), ...cell], width, gray)));
+    return others.length ? records.flatMap((record, i) => [...gap({ apart: i > 0 }), ...record]) : head.flatMap((cell) => spanRows(cell, width, gray));
+  }
+
+  const sizes = Array.from({ length: count }, (_, i) => Math.max(1, largest(cells.map((one) => sizeOf(one[i] ?? [])))));
+  for (let extra = sizes.reduce((a, b) => a + b, 0) - room; extra > 0; extra--) sizes[sizes.indexOf(largest(sizes))]--;
+  const drawn = cells.map((one) => sizes.map((size, i) => spanRows(one[i] ?? [], size, gray)));
+  const lined = drawn.some((one) => one.some(({ length }) => length > 1)); // so it is seen where each one ends
+  const line = row(paint(90, sizes.map((size) => "─".repeat(size)).join("─┼─")));
+
+  return drawn.flatMap((one, at) => {
+    const lines = Array.from({ length: largest(one.map(({ length }) => length)) }, (_, i) => row(one.map((cell, column) => {
+      const body = cell[i]?.body ?? "";
+      const free = sizes[column] - Bun.stringWidth(body);
+      const before = { right: free, center: Math.floor(free / 2) }[align[column]] ?? 0;
+      return " ".repeat(before) + body + " ".repeat(free - before);
+    }).join(paint(90, " │ "))));
+    return at === 0 || (lined && at < drawn.length - 1) ? [...lines, line] : lines;
+  });
+}
+
+const DRAW = {
+  paragraph: ({ spans }, width, gray) => spanRows(withAddresses(spans), width, gray),
+  heading: ({ spans }, width, gray) => spanRows(withAddresses(bold(spans)), width, gray),
+  table: tableRows,
+  rule: (_, width) => [row(paint(90, "─".repeat(width)))],
+  code({ language, text }, width, gray) {
+    const indent = indentIn(width, 2);
+    const rows = [...(language ? spanRows([{ text: language }], width - indent, true) : []), ...spanRows([{ text, code: true }], width - indent, gray)];
+    return rows.map((one) => ({ ...one, lead: " ".repeat(indent) }));
+  },
+  quote({ blocks }, width, gray) {
+    const indent = indentIn(width, 2);
+    return rowsOf(blocks, width - indent, gray).map((one) => ({ ...one, lead: (indent ? paint(90, "│ ") : "") + one.lead }));
+  },
+  list: ({ items }, width, gray) => items.flatMap(({ mark, apart, blocks }) => {
+    const label = gray ? paint(90, mark) : mark;
+    const indent = indentIn(width, Bun.stringWidth(mark) + 1);
+    const space = " ".repeat(indent);
+    const [first = row(), ...others] = rowsOf(blocks, width - indent, gray);
+    const start = indent ? [row(`${label} ${first.lead}${first.body}`)] : [row(label), first];
+    return [...gap({ apart }), ...start, ...others.map((one) => one.soft || one.lead ? { ...one, lead: space + one.lead } : { ...one, body: space + one.body })];
+  }),
+};
+
+/** @returns {Row[]} */
+const rowsOf = (blocks, width, gray) => blocks.flatMap((block) => [...gap(block), ...DRAW[block.type](block, width, gray)]);
+
+/**
+ * @param {string} text without control characters
+ * @param {number} width
+ * @param {boolean} [gray] all of it
+ * @returns {string[]} each one with HANG or SOFT where what can be copied starts
+ */
+export const markdownRows = (text, width, gray = false) => rowsOf(parseMarkdown(text), width, gray).map(({ lead, body, soft }) => lead + (soft ? SOFT : HANG) + body);
