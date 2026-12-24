@@ -48,7 +48,7 @@ test("each path of the core says who can reach it", () => {
     "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot", "PUT /channels/:channel/alerts | person bot",
     "GET /statuses | person", "PUT /statuses/:name | person bot", "DELETE /statuses/:name | person",
     "GET /routines | person", "POST /routines | person bot", "DELETE /routines/:id | person", "session/quit | person bot /quit quit",
-    "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "bash/env | code", "program/run | code", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | code", "agent/place | code", "model/ask | code",
+    "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "program/run | code", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | code", "agent/place | code", "model/ask | code",
   ]);
 });
 
@@ -100,6 +100,11 @@ const ROUTES = {
   "GET /google/account": [undefined, 401, 200, 200],
   "PATCH /google/account": [{ place: "private" }, 401, 404, 404],
   "DELETE /google/account": [undefined, 401, 404, 404],
+  "GET /github/apps/guri": [undefined, 401, 403, 200],
+  "POST /github/apps/nobody": [undefined, 401, 403, 404],
+  "GET /github/connect/x": [undefined, 410, 410, 410],
+  "GET /github/callback": [undefined, 410, 410, 410],
+  "GET /github/installed": [undefined, 200, 200, 200],
   "GET /mcp/servers": [undefined, 401, 200, 200],
   "POST /mcp/servers": [{ name: "probe", command: ["no-such-program-for-tests"] }, 401, 403, 400],
   "DELETE /mcp/servers/nothing": [undefined, 401, 404, 404],
@@ -123,7 +128,7 @@ test("every route answers each one what they can do", async () => {
       got[request].push(response.status);
       await response.body.cancel();
       if (response.status !== expected[i]) continue;
-      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : expected[i] === 410 ? "text/html" : "application/json");
+      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : expected[i] === 410 || request === "GET /github/installed" ? "text/html" : "application/json");
     }
   }
   expect(got).toEqual(Object.fromEntries(Object.entries(ROUTES).map(([request, [, ...expected]]) => [request, expected])));
@@ -131,7 +136,7 @@ test("every route answers each one what they can do", async () => {
 });
 
 test("nothing answers without the password, and a wrong one makes the next try wait", async () => {
-  expect((await guest.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "PUT /agents/:name/password", "GET /mcp/login/:id", "GET /mcp/callback"]);
+  expect((await guest.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "PUT /agents/:name/password", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback"]);
   expect((await guest.ask("GET /paths")).text).not.toContain("/agent");
   await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
   await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has
