@@ -59,6 +59,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /settings | person | section. /settings on a screen. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
 | PATCH /config | owner | Any of effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
 | PUT /plugins/:name | owner | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
+| config/save | code | name, values. What config.json has for a plugin under that name, for its own settings. An empty value is taken away |
 | POST /links | person | bridge, channel. Returns the `code` to send from that service, which is not said again |
 | DELETE /links/:bridge | person | Ends their link with it |
 | GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. For a bot, with the statuses |
