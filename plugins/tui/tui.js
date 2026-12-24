@@ -7,16 +7,17 @@ import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { EMPTY, activityOf, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
-import { lineOf, lineRow, typeIn } from "./line.js";
+import { NEWLINE, lineOf, lineRow, typeIn } from "./line.js";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 import { selectedParts, selectedText } from "./selection.js";
+import { createSettings } from "./settings.js";
 
 const WHEEL_ROWS = 3;
 const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x1b[2J"; // own screen, no automatic wrap, mouse wheel and drags, marked pastes, and when it gets or loses the focus
 const LEAVE = "\x1b[?1004l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
-const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x07": "ctrl+g", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x13": "ctrl+s" };
+const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x07": "ctrl+g", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x13": "ctrl+s", "\x14": "ctrl+t" };
 const IDLE_MS = 60_000; // without a key
 const LOGIN_TRIES = 3;
 const DRAWER_ROWS = 10; // commands or channels that the drawer shows at once
@@ -29,7 +30,6 @@ const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is alw
 // ─── Text ───────────────────────────────────────────────────────────────────────────────────────────
 
 const PLACE = "TEXT"; // where the text goes in a prompt
-const NEWLINE = "\uE000"; // a line break inside the editor, which would take a real one as Enter
 
 const safe = (text) => Bun.stripANSI(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "");
 const clean = (text) => safe(text).replace(/\t/g, "  ");
@@ -336,13 +336,15 @@ function openScreen(app, attach) {
     cards: () => cards,
     copier: copy,
     redraw: refresh,
+    openSettings: (section) => settings.open(section),
   });
+  const settings = createSettings({ app, redraw, fit, copy: (text) => navigation.copy(text, copy) });
 
   state.scroll ??= 0; // rows below the visible part
   state.focus ??= { on: true, typed: Date.now() }; // `on` is what the terminal said last, and `known` that it says it
 
-  /** Whether the person has this terminal in front. One that does not say it has them while they write. */
-  const isFocused = () => state.focus.known ? state.focus.on : Date.now() - state.focus.typed < IDLE_MS;
+  /** Whether the person has the conversation of this terminal in front, and not its settings. One that does not say it has them while they write. */
+  const isFocused = () => !settings.isOpen() && (state.focus.known ? state.focus.on : Date.now() - state.focus.typed < IDLE_MS);
 
   /** Writes the rows that changed, with the selection over them. */
   function show() {
@@ -396,6 +398,10 @@ function openScreen(app, attach) {
     if (selection) return show();
     followSmall();
     const columns = stdout.columns || 80;
+    if (settings.isOpen()) {
+      shown = { rows: settings.rows(columns, stdout.rows || 24, navigation.done()), messages: [], sides: [], left: 0, cursor: "" };
+      return show();
+    }
     const left = columns < WIDE.left ? 0 : SIDEBAR;
     const width = columns - left - (columns < WIDE.right ? 0 : SIDEBAR);
     const height = stdout.rows || 24;
@@ -486,12 +492,14 @@ function openScreen(app, attach) {
 
   function scroll(rows) {
     selection = undefined;
+    if (settings.isOpen()) return settings.move(-rows);
     state.scroll += rows;
     redraw();
   }
 
   /** An image is saved in the gateway before its mark is written, and the keys wait, so that Enter cannot get ahead of it. */
   function paste(text) {
+    if (settings.isOpen()) return settings.paste(text);
     if (small) return typeSmall(text);
     navigation.close();
     state.notice = "";
@@ -541,7 +549,8 @@ function openScreen(app, attach) {
         paste(pasted ?? "");
         pasted = undefined;
       } else if (pasted !== undefined) pasted += part;
-      else if (part && small && part !== "\x03") typeSmall(part); // Ctrl+C closes the screen
+      else if (part && part !== "\x03" && settings.isOpen()) settings.press(KEYS[part.replace("O", "[")] ?? part, part); // Ctrl+C closes the screen
+      else if (part && small && part !== "\x03") typeSmall(part);
       else if (part === " " && navigation.asking()?.model) continue;
       else if (part && !navigation.press(KEYS[part.replace("O", "[")] ?? part)) keys.write(part);
     }

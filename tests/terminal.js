@@ -6,7 +6,7 @@ import { PASSWORD, ROOT, until } from "./setup.js";
 
 export const [UP, DOWN, RIGHT, LEFT] = ["A", "B", "C", "D"].map((letter) => `\x1b[${letter}`);
 export const ESCAPE = "\x1b";
-export const plain = (text) => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "");
+export const plain = (text) => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07/g, ""); // a notification is in no row
 
 export function createTerminal(guri) {
   const code = mkdtempSync(join(tmpdir(), "guri-test-")); // a copy, because a test changes it

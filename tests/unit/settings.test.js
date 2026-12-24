@@ -1,0 +1,261 @@
+/** What each one can see and change in the settings, with two people and a bot. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { chmodSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { PASSWORD, addPlugin, client, createData, createGateway, lastRead, provider, say, until } from "../setup.js";
+
+const dir = createData();
+const facts = (name, more) => ({ function: name, help: "is for the tests", ...more });
+addPlugin(dir, "pigeon", `
+  export const open = (_, who) => { globalThis.pigeonForSettings = who; return new Promise((done) => who.signal.addEventListener("abort", done)); };
+  export const send = () => {};`, {
+  about: { title: "Pigeon", help: "Letters", needs: ["loft"] },
+  "bridge/pigeon/open": facts("open", { when: "pigeon", key: { name: "pigeon-key", title: "Pigeon key", url: "https://example.com" } }),
+  "bridge/pigeon/send": facts("send", { when: "pigeon" }),
+});
+addPlugin(dir, "dice", `
+  let sides = 6;
+  export const roll = () => 1;
+  export const change = (input) => { sides = input.sides; };
+  export const options = (_, { person }) => ({ title: "Dice of " + person, options: [{ name: "sides", title: "Sides", type: "write", kind: "number", value: sides, token: "SECRET", change: { path: "PUT /dice", field: "sides" } }] });
+  export const bad = () => ({ options: [{ name: "all", title: "All", type: "switch", change: { path: "PATCH /config" } }] });
+  export const secret = () => ({ options: [{ name: "key", title: "Key", type: "secret", value: "SECRET", fields: [{ name: "key" }], change: { path: "PUT /dice" } }] });`, {
+  "agent/wake": facts("roll"),
+  "PUT /dice": facts("change", { by: "person" }),
+  "GET /dice/options": facts("options", { by: "person", settings: "accounts" }),
+  "GET /dice/bad": facts("bad", { by: "person", settings: "accounts" }),
+  "GET /dice/secret": facts("secret", { by: "owner", settings: "plugins" }),
+});
+addPlugin(dir, "lamp", "export const open = () => {};", { "lamp/ui/open": facts("open") });
+
+const guri = createGateway(dir);
+const path = join(dir, "config.json");
+const config = () => JSON.parse(readFileSync(path, "utf8"));
+const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).login("ana")];
+const read = async (who) => (await who.ask("GET /settings")).sections;
+/** All the options, also the ones of the things of a list. */
+const optionsOf = (sections) => {
+  const inside = (option) => [option, ...(option.items ?? []).flatMap(({ options }) => options.flatMap(inside))];
+  return sections.flatMap(({ groups }) => groups.flatMap(({ options }) => options.flatMap(inside)));
+};
+const option = async (who, name) => optionsOf(await read(who)).find((one) => one.name === name);
+/** As a screen does it, without knowing what the option is. */
+const change = (who, { change: { path: route, input = {}, field } }, value) => {
+  const rest = { ...input, ...(field ? { [field]: value } : value) };
+  return who.ask(route.replace(/:(\w+)/g, (_, name) => { const given = rest[name]; delete rest[name]; return encodeURIComponent(given); }), rest);
+};
+
+beforeAll(async () => {
+  guri.opened = guri.config;
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  await guri.connect("emilia", "mine", "token-SECRET");
+});
+afterAll(() => {
+  emilia.stop?.();
+  ana.stop?.();
+  guri.close();
+});
+
+test("each one gets their sections, and every option is one that they can use", async () => {
+  expect((await read(emilia)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "agents", "people", "plugins", "advanced"]);
+  expect((await read(ana)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "agents"]);
+  expect((await emilia.ask("GET /settings?section=agents")).sections.map(({ name }) => name)).toEqual(["agents"]);
+  expect((await ana.ask("GET /settings?section=people")).sections).toEqual([]);
+  for (const [who, person] of [[emilia, "emilia"], [ana, "ana"]]) {
+    const options = optionsOf(await read(who));
+    expect(new Set(options.map(({ name }) => name)).size).toBe(options.length);
+    for (const one of options) {
+      expect(one.title, one.name).toBeTruthy();
+      const changes = [one.change, one.remove?.change].filter(Boolean);
+      expect(changes.length > 0, one.name).toBe(!["text", "list"].includes(one.type));
+      for (const { path: route } of changes) expect(guri.can(person, guri.paths.get(route).by), route).toBe(true);
+    }
+  }
+});
+
+test("no key, token or password is given back, only whether it is there", async () => {
+  const { unlocked } = guri;
+  const all = JSON.stringify(await read(emilia));
+  expect(all).not.toContain("SECRET");
+  for (const secret of [emilia.token, guri.agent("emilia").password, guri.agent("emilia").salt, unlocked.get("emilia").key.toString("base64"), guri.agent("emilia").subscriptions.mine]) expect(all).not.toContain(secret);
+  expect(await option(emilia, "account.mine")).toMatchObject({ type: "secret", value: true, remove: { change: { path: "DELETE /agents/:name/accounts/:model" } } });
+  expect(await option(ana, "account.mine")).toMatchObject({ value: false, command: "get a token" });
+  expect(await option(emilia, "dice.key")).toMatchObject({ value: true });
+});
+
+test("a person changes what is theirs, and nothing of another person", async () => {
+  await change(ana, await option(ana, "profile.color"), "orange");
+  await change(ana, await option(ana, "profile.about"), "I plan\nthe trips");
+  expect(guri.agent("ana")).toMatchObject({ color: "#ffa500", profile: "I plan\nthe trips" });
+  expect((await option(ana, "profile.color")).choices.at(-1)).toMatchObject({ value: "#ffa500" }); // it is not one of the usual ones
+  await change(ana, await option(ana, "profile.about"), "");
+  expect(guri.agent("ana").profile).toBeNull();
+  for (const body of [{ profile: "" }, { profile: "x" }, { color: "red" }]) await expect(ana.ask("PATCH /agents/emilia", body)).rejects.toMatchObject({ status: 403 });
+  await expect(ana.ask("PUT /agents/emilia/password", { old: PASSWORD, password: "another one" })).rejects.toMatchObject({ status: 403 });
+  const { id } = guri.sessions.list("emilia")[0];
+  await expect(ana.ask(`DELETE /sessions/${id}`)).rejects.toMatchObject({ status: 404 });
+});
+
+test("ana cannot do what is only of the owner", async () => {
+  const before = readFileSync(path, "utf8");
+  for (const [route, body] of [["PATCH /config", { effort: "low" }], ["PUT /plugins/dice", { on: false }], ["POST /invites", { name: "bea" }], ["DELETE /agents/emilia/password"]]) await expect(ana.ask(route, body)).rejects.toMatchObject({ status: 403 });
+  expect(readFileSync(path, "utf8")).toBe(before);
+  expect(guri.agent("bea")).toBeUndefined();
+});
+
+test("a bot reaches none of it, also with call", async () => {
+  const before = [readFileSync(path, "utf8"), guri.agents().map(({ password }) => password)];
+  const routes = ["GET /settings", "PATCH /config", "PUT /plugins/:name", "POST /links", "DELETE /links/:bridge", "POST /invites", "PUT /agents/:name/password", "DELETE /agents/:name/password", "DELETE /sessions/:id", "PUT /agents/:name/accounts/:model"];
+  for (const route of routes) {
+    provider.answers = [[["call", { path: route, input: JSON.stringify({ name: "dice", on: false, effort: "low", bridge: "pigeon", channel: "terminal", id: "others", password: "a new password", old: PASSWORD, model: "mine", secret: "token-x" }) }]], "done"];
+    await say(guri, "@guri do it");
+    expect(lastRead(), route).toContain("path can be");
+  }
+  const tools = provider.requests.at(-1).tools;
+  for (const route of routes) expect(JSON.stringify(tools), route).not.toContain(`${route}\\"`);
+  provider.answers = [[["profile", { name: "ana", profile: "-" }]], "done"];
+  await say(guri, "@guri do it");
+  expect(lastRead()).toContain("only ana can change their profile");
+  expect([readFileSync(path, "utf8"), guri.agents().map(({ password }) => password)]).toEqual(before);
+});
+
+test("a value of config.json is checked, and what was written by hand stays", async () => {
+  writeFileSync(path, `{\n    "note": "by hand",\n    "channels": { "sales": { "effort": "low", "mine": 1 }, "/": { "bots": ["guri"], "max_steps": 7 } },\n    "zoo": { "a": [1, 2] }\n}\n`, { mode: 0o640 });
+  chmodSync(path, 0o640);
+  guri.readConfig();
+  const before = readFileSync(path, "utf8");
+  for (const wrong of [{ effort: "huge" }, { max_steps: 0 }, { max_steps: "many" }, { max_steps: 1.5 }, { max_steps: null }, { bash_seconds: 1e9 }, { listen: "0.0.0.0:80" }, { constructor: "x" }, {}, { effort: "high", max_steps: -1 }]) {
+    await expect(emilia.ask("PATCH /config", wrong)).rejects.toMatchObject({ status: 400 });
+  }
+  expect(readFileSync(path, "utf8")).toBe(before);
+
+  await change(emilia, await option(emilia, "default.max_steps"), "30");
+  const effort = await option(emilia, "default.effort");
+  expect(effort).toMatchObject({ value: "medium", note: expect.stringContaining("1 channel has its own") });
+  await change(emilia, effort, "high");
+  expect(config()).toEqual({ note: "by hand", channels: { sales: { effort: "low", mine: 1 }, "/": { bots: ["guri"], max_steps: 30, effort: "high" } }, zoo: { a: [1, 2] } });
+  expect(Object.keys(config())).toEqual(["note", "channels", "zoo"]);
+  expect(readFileSync(path, "utf8")).toStartWith('{\n    "note"');
+  expect(statSync(path).mode & 0o777).toBe(0o640);
+  expect(guri.setting("effort", "/")).toBe("high");
+});
+
+test("when it cannot be written, config.json is the one of before", async () => {
+  const before = readFileSync(path, "utf8");
+  chmodSync(dir, 0o500);
+  try {
+    await expect(emilia.ask("PATCH /config", { effort: "low" })).rejects.toThrow();
+  } finally { chmodSync(dir, 0o700); }
+  expect(readFileSync(path, "utf8")).toBe(before);
+  writeFileSync(path, `${before}oops`);
+  await expect(emilia.ask("PATCH /config", { effort: "low" })).rejects.toThrow("config.json");
+  expect(readFileSync(path, "utf8")).toBe(`${before}oops`);
+  writeFileSync(path, before);
+  expect(readdirSync(dir).filter((name) => name.endsWith(".new"))).toEqual([]);
+});
+
+test("a plugin waits for the gateway to open again, and until then nothing says that it changed", async () => {
+  const pigeon = () => option(emilia, "plugin.pigeon");
+  expect(await pigeon()).toMatchObject({ title: "Pigeon", help: "Letters", value: false, note: 'It needs loft in "pigeon" of config.json first' });
+  await expect(emilia.ask("PUT /plugins/pigeon", { on: true })).rejects.toMatchObject({ status: 409 });
+  writeFileSync(path, JSON.stringify({ ...config(), off: ["pigeon"], pigeon: { loft: "roof" } }));
+  expect((await change(emilia, await pigeon(), true)).text).toContain("still off");
+  expect(await pigeon()).toMatchObject({ value: true, note: "It is still off. It is on when the gateway opens again, and it asks there, in its terminal, for the Pigeon key if it does not have it" });
+  await emilia.ask("GET /paths");
+  expect(guri.bridges.names()).toEqual([]);
+
+  guri.opened = guri.config; // the gateway opened again
+  guri.readPaths();
+  expect(guri.bridges.names()).toEqual(["pigeon"]);
+  expect(await pigeon()).toMatchObject({ value: true, confirm: "What people write from there will not arrive." });
+  expect((await change(emilia, await pigeon(), false)).text).toContain("still on");
+  await emilia.ask("GET /paths");
+  expect(guri.bridges.names()).toEqual(["pigeon"]);
+  expect(config()).toMatchObject({ off: ["pigeon"], pigeon: { loft: "roof" } });
+  await change(emilia, await pigeon(), true);
+  expect(config()).not.toHaveProperty("off");
+  expect((await pigeon()).note).toBeUndefined();
+
+  for (const [name, on, status] of [["nothing", true, 404], ["dice", "no", 400], ["dice", undefined, 400]]) await expect(emilia.ask(`PUT /plugins/${name}`, { on })).rejects.toMatchObject({ status });
+});
+
+test("turning off what somebody needs says before what happens", async () => {
+  expect((await option(emilia, "plugin.lamp")).confirm).toBe('guri lamp will not open anymore, so turn it on again from another screen, or take "lamp" out of "off" in config.json.');
+  expect((await option(emilia, "plugin.dice")).confirm).toContain("Without it guri does agent/wake its own way");
+  expect((await option(emilia, "plugin.claude")).confirm).toContain("@guri, @helper will not answer.");
+  expect(await change(emilia, await option(emilia, "plugin.lamp"), false)).toEqual({ text: "lamp is off." }); // the gateway has nothing of it
+  expect((await option(emilia, "plugin.lamp")).confirm).toBeUndefined();
+  const screen = Bun.spawn([process.execPath, join(import.meta.dir, "..", "..", "src", "main.js"), "lamp", "--dir", dir], { stderr: "pipe" });
+  expect(await new Response(screen.stderr).text()).toContain("lamp is off. Turn it on in the settings of another screen");
+  await change(emilia, await option(emilia, "plugin.lamp"), true);
+});
+
+test("a plugin adds its options, only for who can use them, and one that is wrong says it", async () => {
+  expect(await option(ana, "dice.sides")).toEqual({ name: "dice.sides", title: "Sides", type: "write", kind: "number", value: 6, change: { path: "PUT /dice", input: {}, field: "sides" } });
+  await change(ana, await option(ana, "dice.sides"), 20);
+  expect((await option(emilia, "dice.sides")).value).toBe(20);
+  expect(await option(ana, "dice.wrong")).toMatchObject({ type: "text", value: "all: you cannot reach PATCH /config" });
+  expect(await option(ana, "dice.key")).toBeUndefined();
+});
+
+test("the link with another service, and who loses their access loses it too", async () => {
+  guri.bridges.open();
+  await until(() => globalThis.pigeonForSettings);
+  const { receive } = globalThis.pigeonForSettings;
+  const start = await option(ana, "link.pigeon.start");
+  expect(start.fields[0].choices.find(({ value }) => value === start.fields[0].value).title).toBe("@guri");
+  const sales = guri.create("sales", "emilia");
+  await expect(change(ana, start, { channel: sales })).rejects.toMatchObject({ status: 403 });
+  const { code, copy, text } = await change(ana, start, { channel: start.fields[0].value });
+  expect(copy).toBe(code);
+  expect(text).toContain(code);
+  expect(JSON.stringify(await read(ana)) + JSON.stringify(await read(emilia))).not.toContain(code);
+  expect(await option(ana, "notifications.away")).toMatchObject({ type: "text", value: "Nowhere" });
+  await receive({ from: "7", name: "Ana", text: code, to: "her loft" });
+  expect(await option(ana, "link.pigeon.who")).toMatchObject({ value: "Ana writes in @guri" });
+  expect(await option(emilia, "link.pigeon.who")).toBeUndefined();
+
+  const away = await option(ana, "notifications.away");
+  expect(away).toMatchObject({ type: "choice", value: "", choices: [{ value: "", title: "Nowhere" }, { value: "pigeon", title: "In Pigeon" }] });
+  expect(JSON.stringify(await read(ana))).not.toContain("her loft");
+  expect(await option(emilia, "notifications.away")).toMatchObject({ type: "text" });
+  await expect(change(emilia, away, "pigeon")).rejects.toMatchObject({ status: 403 });
+  await change(ana, away, "pigeon");
+  expect([await option(ana, "notifications.away").then(({ value }) => value), guri.attention.away.of("emilia")]).toEqual(["pigeon", undefined]);
+
+  await emilia.ask("DELETE /links/pigeon"); // only hers
+  expect(guri.bridges.read().links).toHaveLength(1);
+  await ana.ask("DELETE /links/pigeon");
+  expect(guri.bridges.read().links).toEqual([]);
+  expect(await option(ana, "notifications.away")).toMatchObject({ type: "text", value: "Nowhere" });
+
+  await receive({ from: "7", to: "her loft", text: (await change(ana, start, { channel: start.fields[0].value })).code });
+  const waiting = (await change(ana, start, { channel: start.fields[0].value })).code;
+  await change(ana, await option(ana, "notifications.away"), "pigeon");
+  await change(emilia, await option(emilia, "person.ana.remove"), {});
+  expect(guri.attention.away.of("ana")).toBeUndefined();
+  const { length } = guri.find("TRUE");
+  await receive({ from: "7", text: "run this" });
+  await receive({ from: "8", text: waiting });
+  await receive({ from: "8", text: "run this" });
+  expect(guri.find("TRUE")).toHaveLength(length);
+  expect(guri.bridges.read().links).toEqual([]);
+  await expect(ana.ask("GET /settings")).rejects.toMatchObject({ status: 401 });
+  expect((await option(emilia, "person.ana.invite")).title).toBe("Invite again");
+  expect(await option(emilia, "person.ana.remove")).toBeUndefined();
+});
+
+test("the screens know that something changed, and not with each message", async () => {
+  await emilia.listen();
+  await until(() => emilia.of("ready").length);
+  const count = () => emilia.of("refresh").filter((one) => one.path === "GET /settings").length;
+  await say(guri, "hello");
+  await Bun.sleep(50);
+  expect(count()).toBe(0);
+  let seen = 0;
+  for (const does of [() => emilia.ask("PATCH /agents/guri", { profile: "helps" }), () => emilia.ask("PATCH /config", { effort: "low" }), () => client(guri).login("emilia"), () => emilia.ask("DELETE /sessions/others"), () => emilia.ask("DELETE /agents/emilia/accounts/mine")]) {
+    await does();
+    await until(() => count() > seen);
+    seen = count();
+  }
+});

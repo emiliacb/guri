@@ -55,6 +55,11 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PUT, DELETE /agents/:name/accounts/:model | person | secret. Their own account for the bots with that model |
 | PUT /agents/:name/away | person, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
 | GET /config | person, bot | The settings, the channels, the agents and where everything is. The tool config |
+| GET /settings | person | section. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
+| PATCH /config | owner | Any of effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
+| PUT /plugins/:name | owner | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
+| POST /links | person | bridge, channel. Returns the `code` to send from that service, which is not said again |
+| DELETE /links/:bridge | person | Ends their link with it |
 | GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. For a bot, with the statuses |
 | GET /channels/:channel | person | Returns its id in `join` |
 | POST /channels | person, bot | channel. A bot creates it in its own name, and the screen goes there only with move |
@@ -90,6 +95,7 @@ A channel can be its id, its path, or @name for the private conversation with th
 
 - `channel`, `agent`, `status`, `work` and `view`: a row that changed, whole, as the GET of its list gives it, or `{ id, gone: true }` when it is not there anymore. `work` is what the bots owe in a channel
 - `message`: a new one, with its id as the id of the event, and in `notify` why the person has to be told of it, `answer`, `failed`, `mention` or `new`, if they have to: it is already decided, with what they chose for the channel and what their other screens have in front. Or `{ id, channel, gone: true }` for one that was taken back
+- `refresh`, with the path `GET /settings`, when something of the settings changed
 - `notice`, with a `text` and maybe a `channel`; `move`, which takes the screens that show `from` to `to`; `quit`, which closes them; and `refresh`, with the `path` of a view to ask for again
 
 After a cut, send the id of the last message in `Last-Event-ID` and what was missed comes before `ready`. After more than 1000 messages it starts from now: `last` in hello is then another one, and `GET /messages` has the rest. A line that starts with a colon comes every 15 seconds, so nothing in the middle closes it.

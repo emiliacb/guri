@@ -1,4 +1,5 @@
 {
+  "about": { "title": "Telegram", "help": "Write to the agents from Telegram" },
   "bridge/telegram/open": { "function": "open", "when": "telegram", "help": "reads what people write to the bot of Telegram", "key": { "name": "telegram-bot-token", "title": "Telegram bot token", "url": "https://t.me/BotFather", "env": "TELEGRAM_BOT_TOKEN" } },
   "bridge/telegram/send": { "function": "send", "when": "telegram", "help": "writes an answer in a chat of Telegram", "key": { "name": "telegram-bot-token", "title": "Telegram bot token", "url": "https://t.me/BotFather", "env": "TELEGRAM_BOT_TOKEN" } },
   "bridge/telegram/typing": { "function": "typing", "when": "telegram", "help": "shows in a chat of Telegram that a bot is on it", "key": { "name": "telegram-bot-token", "title": "Telegram bot token", "url": "https://t.me/BotFather", "env": "TELEGRAM_BOT_TOKEN" } }

@@ -117,6 +117,7 @@ export function createAway(guri) {
       guri.sql("INSERT INTO away (agent, bridge, message) SELECT id, ?, ? FROM agents WHERE name = ? ON CONFLICT (agent) DO UPDATE SET bridge = excluded.bridge, message = excluded.message", bridge, guri.lastId(), person);
       retries.delete(person);
       guri.onChange();
+      guri.onSettings();
     },
   };
 }

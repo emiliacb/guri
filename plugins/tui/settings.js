@@ -1,0 +1,330 @@
+/**
+ * The settings in the terminal, in the place of the conversation: the sections at the left, or first when it is narrow, and the options of the one
+ * that is chosen. It draws each option by its type and never knows what it is for. What is being written lives only here, and not in `state`,
+ * because it can be a password.
+ */
+import { createPanel, when } from "guri/ui";
+import { areaRows, lineOf, lineRow, moveIn, typeIn } from "./line.js";
+import { paint, wrap } from "./markdown.js";
+
+const NARROW = 64; // columns below which there is one thing at a time
+const SECTIONS = 20; // columns
+const MAX_WIDTH = 84; // of the options, so a value is not far from its title
+const AREA = 12; // rows of a long text
+
+const clean = (text) => Bun.stripANSI(String(text ?? "")).replace(/\t/g, "  ").replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, "");
+const oneLine = (text) => clean(text).replace(/\s*\n\s*/g, " ");
+const tint = (color, text) => {
+  const code = color && Bun.color(color, "ansi-16m");
+  return code ? `${code}${text}\x1b[39m` : text;
+};
+
+/**
+ * @param {object} options
+ * @param {any} options.app
+ * @param {() => void} options.redraw
+ * @param {(text: string) => any} options.copy
+ * @param {(text: string, width: number) => string} options.fit makes a text exactly that wide
+ */
+export function createSettings({ app, redraw, copy, fit }) {
+  const { state } = app;
+  const panel = createPanel({ app, redraw });
+  let dialog; // what is asked for now, over the options: its `type` is choose, form or answer
+  let width = 80; // of the options, the last time
+
+  // What there is
+
+  /** Where the person is: the section, the thing of a list that is open inside it, and the rows that can be chosen there. */
+  function look() {
+    const { settings } = state;
+    const { sections, error, loading } = panel.read();
+    const found = sections.findIndex(({ name }) => name === settings.section);
+    if (found < 0 && settings.section && sections.length) {
+      state.notice = `there are no settings called ${settings.section}`;
+      Object.assign(settings, { section: undefined, focus: "sections", inside: [] });
+    }
+    const at = Math.max(0, found);
+    const section = sections[at];
+    let groups = section?.groups ?? [];
+    const path = [];
+    for (const name of settings.inside) {
+      const item = groups.flatMap(({ options }) => options).flatMap(({ name: list, items = [] }) => items.map((one) => ({ ...one, key: `${list}/${one.name}` }))).find(({ key }) => key === name);
+      if (!item) break;
+      path.push(item);
+      groups = [{ options: item.options }];
+    }
+    if (section) settings.inside.length = path.length; // the rest is gone
+    const rows = groups.flatMap(({ title, options }) => [
+      ...(title ? [{ title }] : []),
+      ...options.flatMap((option) => option.type === "list" ? [...(option.title === section.title ? [] : [{ title: option.title }]), ...option.items.map((item) => ({ key: `${option.name}/${item.name}`, item }))] : [{ key: option.name, option }]),
+    ]);
+    const keys = rows.flatMap(({ key }) => key ?? []);
+    const known = keys.indexOf(settings.key);
+    const chosen = known < 0 ? Math.max(0, Math.min(settings.index, keys.length - 1)) : known;
+    return { sections, at, section, path, rows, keys, chosen, row: rows.find(({ key }) => key && key === keys[chosen]), error, loading };
+  }
+
+  const choose = (key, index) => Object.assign(state.settings, { key, index });
+
+  // What is asked for
+
+  const ask = (one) => { dialog = { problem: "", ...one }; };
+
+  /** Sends a change. With an error, what was asked for is `back` to write it again. */
+  async function send(option, change, given, back) {
+    const mine = dialog = { type: "answer", waiting: true, text: "…" };
+    try {
+      const { text, copy: shown } = await panel.change(change, given);
+      if (dialog !== mine) return;
+      dialog = undefined;
+      if (shown) copy(shown);
+      if (text && (shown || ["action", "secret"].includes(option.type))) ask({ type: "answer", text, shown });
+    } catch ({ message }) { if (dialog === mine) ask(back ? { ...back, problem: message } : { type: "answer", text: message, failed: true }); }
+    redraw();
+  }
+
+  /** Runs it after a yes, if there is something to ask. What takes something away starts in the no. */
+  function sure({ title, confirm, label, danger }, run) {
+    if (!confirm) return run();
+    ask({ type: "choose", title, text: confirm, at: danger ? 1 : 0, choices: [{ title: label, danger, run }, { title: "Cancel", run: () => { dialog = undefined; } }] });
+  }
+
+  /** Asks for the fields, one after the other, and gives what was written by its name, with what to ask again if it is wrong. */
+  function fill({ title, help, command }, fields, after) {
+    const all = fields.flatMap((field) => field.again ? [field, { ...field, title: `${field.title}, again`, help: "", same: true }] : [field]);
+    const form = (i, given, problem = "", text = all[i].value) => ({
+      type: "form", title, help, command, label: all[i].title, hint: all[i].help, hidden: all[i].type === "secret", line: lineOf(all[i].type === "secret" ? "" : text), problem,
+      done(written) {
+        if (!written && !all[i].optional) return ask(form(i, given, "write it first"));
+        if (all[i].same && written !== given[i - 1]) return ask(form(i - 1, given.slice(0, i - 1), "they are not the same"));
+        step(i + 1, [...given, written]);
+      },
+    });
+    function step(i, given) {
+      const field = all[i];
+      if (!field) return after(Object.fromEntries(given.map((value, at) => [all[at].name, value]).filter(([, value]) => value !== "")), all[0].type === "choice" ? undefined : form(0, [], "", given[0]));
+      if (field.type !== "choice") return ask(form(i, given));
+      ask({ type: "choose", title, text: field.title, now: field.value, at: Math.max(0, field.choices.findIndex(({ value }) => value === field.value)), choices: field.choices.map((one) => ({ ...one, run: () => step(i + 1, [...given, one.value]) })) });
+    }
+    step(0, []);
+  }
+
+  /** What Enter does with an option. */
+  function use(option) {
+    const { type, title, help, value, change, choices, remove } = option;
+    const save = (given, back) => send(option, change, given, back);
+    if (type === "text") ask({ type: "answer", title, text: value });
+    else if (type === "write") {
+      const long = option.kind === "long";
+      const edit = (line) => ({ type: "form", title, help, long, hint: option.kind === "number" ? `From ${option.min} to ${option.max}` : "", line, done: (text) => save(text, edit({ text, at: text.length })) });
+      ask(edit({ ...lineOf(clean(value)), ...(long && { selected: false }) }));
+    } else if (type === "choice") {
+      const other = option.other ? [{ title: "Another one…", run: () => fill(option, [{ name: "other", title: `Write ${option.other}`, type: "write" }], ({ other: given }, back) => save(given, back)) }] : [];
+      ask({ type: "choose", title, text: help, now: value, at: Math.max(0, choices.findIndex((one) => one.value === value)), choices: [...choices.map((one) => ({ ...one, run: () => save(one.value) })), ...other] });
+    } else if (type === "switch") sure({ ...option, label: value ? "Turn it off" : "Turn it on", danger: true }, () => save(!value));
+    else if (type === "action") {
+      const run = (given, back) => sure(option, () => save(given, back));
+      if (option.fields?.length) fill(option, option.fields, run);
+      else run({});
+    } else if (type === "secret") {
+      const write = () => fill(option, option.fields, save);
+      if (!remove) return write();
+      ask({ type: "choose", title, text: help, at: 0, choices: [{ title: "Change it", run: write }, { title: remove.label, danger: true, run: () => sure({ title, ...remove, danger: true }, () => send(option, remove.change, {})) }] });
+    }
+  }
+
+  // The keys
+
+  function leave() {
+    if (dialog) dialog = undefined;
+    else if (state.settings.inside.length) choose(state.settings.inside.pop(), 0);
+    else if (state.settings.focus === "options") state.settings.focus = "sections";
+    else state.settings = undefined;
+  }
+
+  function dialogKey(key, raw) {
+    const { type, line, long, choices, at, waiting, command = dialog.shown } = dialog;
+    const step = { up: -1, down: 1 }[key];
+    if (key === "escape") return leave();
+    if (waiting) return;
+    if (key === "tab") return command && copy(command);
+    if (type === "answer") {
+      if (key === "enter") leave();
+    } else if (type === "choose") {
+      if (step) dialog.at = (at + step + choices.length) % choices.length;
+      else if (key === "enter") choices[at].run();
+      else if (key === "left") leave();
+    } else if (key === "enter") dialog.done(line.text);
+    else if (step) dialog.line = long ? moveIn(line, step, width - 5) : line;
+    else dialog.line = typeIn(line, raw, long);
+  }
+
+  function press(key, raw) {
+    state.notice = "";
+    if (dialog) return dialogKey(key, raw);
+    const { sections, at, keys, chosen, row } = look();
+    const { settings } = state;
+    const step = { up: -1, down: 1 }[key];
+    const enters = key === "enter" || key === "right" || key === " ";
+    if (key === "escape" || (key === "left" && settings.focus === "options")) leave();
+    else if (settings.focus === "sections") {
+      if (step && sections.length) Object.assign(settings, { section: sections[(at + step + sections.length) % sections.length].name, key: undefined, index: 0 });
+      else if (enters && keys.length) Object.assign(settings, { section: sections[at].name, focus: "options" });
+    } else if (step && keys.length) {
+      const next = (chosen + step + keys.length) % keys.length;
+      choose(keys[next], next);
+    } else if (enters && row?.item) {
+      settings.inside.push(row.key);
+      choose(undefined, 0);
+    } else if (enters && row && (key !== "right" || row.option.type !== "switch")) {
+      choose(row.key, chosen);
+      use(row.option);
+    }
+  }
+
+  // How it looks
+
+  /** What an option has, in a few words. */
+  function valueOf({ type, value, now, kind, choices, label, danger }) {
+    if (type === "switch" && now !== undefined) return paint(33, value ? "◐ not on yet" : "◐ not off yet");
+    if (type === "switch") return value ? paint(32, "● on") : paint(90, "○ off");
+    if (type === "secret") return value ? paint(32, "● set") : paint(90, "○ not set");
+    if (type === "action") return paint(danger ? 31 : 36, `[${oneLine(label)}]`);
+    if (type === "choice") {
+      const found = choices.find((one) => one.value === value);
+      return found ? `${found.color ? `${tint(found.color, "●")} ` : ""}${oneLine(found.title)}` : paint(90, "none");
+    }
+    return oneLine(value) || (kind === "long" ? paint(90, "nothing yet") : "");
+  }
+
+  /** A title with what it has at the end, which gets half of the row or more if it needs it. */
+  function headRow(title, value, room, isChosen) {
+    const most = Math.max(room - Bun.stringWidth(title) - 2, Math.floor(room / 2));
+    const end = Bun.stringWidth(value) > most ? `${fit(value, most).trimEnd()}\x1b[39m` : value;
+    const row = `${fit(title, room - Bun.stringWidth(end) - 1)} ${end}`;
+    return isChosen ? paint(7, ` ${Bun.stripANSI(row)} `) : ` ${row} `;
+  }
+
+  const words = (text, room, color, margin = " ") => text ? wrap(clean(text), room).map((row) => `${margin}${color ? paint(color, row.trim()) : row.trim()}`) : [];
+
+  function optionRows({ title, option, item }, room, isChosen) {
+    if (title) return [` ${paint("1;36", fit(oneLine(title), room))}`];
+    if (option) return [headRow(oneLine(option.title), valueOf(option), room, isChosen), ...words(option.help, room - 2, 90, "   "), ...words(option.note, room - 2, 33, "   ")];
+    const about = [oneLine(item.help), item.at && when(item.at)].filter(Boolean).join(" · ");
+    return [headRow(tint(item.color, oneLine(item.title)), `${paint(90, about)} ›`, room, isChosen)];
+  }
+
+  function dialogRows(room, height) {
+    const { type, title, text, help, command, label, hint, hidden, line, long, problem, choices, at, now, failed } = dialog;
+    const wrong = problem ? ["", ...words(problem, room, 31)] : [];
+    const head = [...(title ? ["", ` ${paint(1, fit(oneLine(title), room))}`] : []), ...words(help, room, 90), ""];
+    if (type === "answer") return [...head, ...words(text, room, failed && 31)];
+    if (type === "choose") {
+      const above = [...head, ...words(text, room), ...(text ? [""] : [])];
+      const size = Math.max(1, height - above.length - wrong.length);
+      const first = Math.max(0, Math.min(at - Math.floor(size / 2), choices.length - size));
+      const list = choices.slice(first, first + size).map((one, i) => {
+        const row = fit(`${now !== undefined && one.value === now ? "✓" : " "} ${oneLine(one.title)}`, room);
+        return first + i === at ? paint(7, ` ${row} `) : ` ${one.danger ? paint(31, row) : tint(one.color, row)}`;
+      });
+      return [...above, ...list, ...wrong];
+    }
+    const dots = (part) => "•".repeat([...part].length);
+    const field = hidden ? { text: dots(line.text), at: dots(line.text.slice(0, line.at)).length } : line;
+    const above = [...head, ...(command ? [...words("Run this in a terminal of yours, and paste here what it gives you:", room), ...words(command, room, 36), ""] : []), ...words(label, room)];
+    const below = [...words(hint, room, 90), ...wrong];
+    const box = long ? areaRows(field, room - 2, Math.max(1, Math.min(AREA, height - above.length - below.length))) : [lineRow(field, room - 2)];
+    return [...above, ...box.map((row) => ` ${paint(90, "│")} ${row}`), ...below];
+  }
+
+  function keysText({ row }) {
+    if (dialog?.type === "answer") return dialog.waiting ? "Escape goes back" : `${dialog.shown ? "Tab copies it again · " : ""}Enter goes back`;
+    if (dialog?.type === "choose") return "Enter chooses · ↑ ↓ move · Escape goes back";
+    if (dialog) return `Enter goes on${dialog.long ? " · Ctrl+J a new line" : ""}${dialog.command ? " · Tab copies the command" : ""} · Escape goes back`;
+    if (state.settings.focus === "sections") return "Enter opens · ↑ ↓ move · Escape goes to the conversation";
+    if (!row) return "Escape goes back";
+    const { type, value } = row.option ?? {};
+    const does = { text: "reads it whole", write: "changes it", choice: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", action: "does it" }[type] ?? "opens";
+    return `Enter ${does} · ↑ ↓ move · Escape goes back`;
+  }
+
+  /** The sections, under the name that some of them share. With `wide` they are alone on the screen, with what each one is. */
+  function sectionRows({ sections, at }, room, height, wide) {
+    const rows = [];
+    let current = 0;
+    for (const [i, { title, help, part }] of sections.entries()) {
+      if (part !== sections[i - 1]?.part) rows.push("", ` ${paint(90, fit(oneLine(part), room))} `);
+      if (i === at) current = rows.length;
+      const row = ` ${fit(oneLine(title), room)} `;
+      rows.push(i !== at ? row : paint(wide || (state.settings.focus === "sections" && !dialog) ? 7 : 1, row));
+      if (wide) rows.push(...words(help, room - 2, 90, "   "));
+    }
+    return rows.slice(Math.max(0, Math.min(current - Math.floor(height / 2), rows.length - height)));
+  }
+
+  /** The options of where the person is, from the first one that lets the chosen one be seen whole. */
+  function listRows({ section, path, rows, row, error, loading }, room, height) {
+    if (error) return ["", ...words(error, room, 31)];
+    if (loading && !section) return ["", paint(90, " …")];
+    const all = path.length ? [] : ["", ...words(section?.help, room, 90)];
+    let [start, end] = [0, 0];
+    for (const [i, one] of rows.entries()) {
+      const isChosen = state.settings.focus === "options" && one === row;
+      const before = rows[i - 1];
+      if (!before?.title && !(one.item && before?.item)) all.push("");
+      if (isChosen) start = all.length;
+      all.push(...optionRows(one, room, isChosen));
+      if (isChosen) end = all.length;
+      if (isChosen && end <= height && one === rows.find(({ key }) => key)) start = 0; // with what is said above it
+    }
+    const first = Math.min(start, Math.max(end - height, state.settings.top ?? 0));
+    state.settings.top = Math.max(0, Math.min(first, all.length - height));
+    return all.slice(state.settings.top);
+  }
+
+  /** @returns {string[]} the screen, with exactly that many rows */
+  function rows(columns, height, done) {
+    const seen = look();
+    const isNarrow = columns < NARROW;
+    const isMenu = isNarrow && state.settings.focus === "sections" && !dialog; // nothing else fits
+    width = Math.min(MAX_WIDTH, columns - (isNarrow ? 0 : SECTIONS));
+    const room = width - 2;
+
+    const title = ["Settings", ...(isMenu ? [] : [seen.section?.title, ...seen.path.map((one) => one.title)])].filter(Boolean).map(oneLine).join(" › ");
+    const said = state.notice ? words(oneLine(state.notice), columns - 2, 31) : [done ? ` ${paint(32, clean(done))}` : ""];
+    const foot = [...said, ...words(keysText(seen), columns - 2, 90)];
+    const size = Math.max(1, height - foot.length - 2);
+    const side = isNarrow && !isMenu ? [] : sectionRows(seen, isMenu ? columns - 2 : SECTIONS - 3, size, isMenu);
+    const body = isMenu && !seen.error ? [] : dialog ? dialogRows(room, size) : listRows(seen, room, size);
+    const shown = Array.from({ length: size }, (_, i) => {
+      if (isNarrow) return side[i] ?? body[i] ?? "";
+      return `${side[i] || " ".repeat(SECTIONS - 1)}${paint(90, "│")}${body[i] ?? ""}`;
+    });
+    return [` ${paint(1, fit(title, columns - 2))}`, paint(90, "─".repeat(columns)), ...shown, ...foot].slice(0, height);
+  }
+
+  return {
+    isOpen: () => Boolean(state.settings),
+    /** @param {string} [section] the name of one. Without it the person chooses */
+    open(section) {
+      dialog = undefined;
+      state.settings = { section: section?.toLowerCase() || undefined, focus: section ? "options" : "sections", inside: [], key: undefined, index: 0 };
+      redraw();
+    },
+    press(key, raw) {
+      press(key, raw);
+      redraw();
+    },
+    /** Something was pasted. */
+    paste(text) {
+      if (dialog?.type === "form") dialog.line = typeIn(dialog.line, text, dialog.long);
+      redraw();
+    },
+    /** The wheel and the page keys. */
+    move(step) {
+      if (!dialog || dialog.type === "choose") press(step < 0 ? "up" : "down");
+      redraw();
+    },
+    rows,
+  };
+}

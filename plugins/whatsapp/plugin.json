@@ -1,4 +1,5 @@
 {
+  "about": { "title": "WhatsApp", "help": "Write to the agents from WhatsApp", "needs": ["phone_id"] },
   "bridge/whatsapp/open": { "function": "open", "help": "listens to WhatsApp", "when": "whatsapp", "key": { "name": "whatsapp-app-secret", "title": "WhatsApp app secret", "url": "https://developers.facebook.com/apps (App settings, Basic)", "env": "WHATSAPP_APP_SECRET" } },
   "bridge/whatsapp/send": { "function": "send", "help": "takes an answer to WhatsApp", "hours": 23, "when": "whatsapp", "key": { "name": "whatsapp-access-token", "title": "WhatsApp access token", "url": "https://business.facebook.com/latest/settings/system_users", "env": "WHATSAPP_ACCESS_TOKEN" } },
   "bridge/whatsapp/typing": { "function": "typing", "help": "shows in WhatsApp that a bot is on it", "when": "whatsapp", "key": { "name": "whatsapp-access-token", "title": "WhatsApp access token", "url": "https://business.facebook.com/latest/settings/system_users", "env": "WHATSAPP_ACCESS_TOKEN" } },
