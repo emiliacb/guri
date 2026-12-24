@@ -160,20 +160,3 @@ CREATE TABLE IF NOT EXISTS invites (
   -- In milliseconds since 1970. After it the code is worth nothing.
   expires INTEGER NOT NULL
 );
-
--- Which function does a path, for whoever wants one that is not the usual. It starts empty: what the plugin.json of the plugins
--- say is read from their folders, and a row here goes over it. For example, to draw the messages of the terminal, which is the
--- path tui/message/list, with the function myRows of the plugin mine: ('tui', 'message/list', 'mine', 'myRows').
--- It is the same for a path that is not of a screen, like ('channel', 'rename', 'mine', 'rename'). Who can reach the path stays.
--- A row whose plugin is not there, or whose path is not in any plugin.json or in the core, is ignored. Whoever can write here decides which code runs as you.
-CREATE TABLE IF NOT EXISTS ui (
-  -- The first name of the path. For a screen it is its own, as in `guri tui` or `guri wui`.
-  ui TEXT NOT NULL,
-  -- The rest of the path, like message/list. ui.js has the ones of a screen.
-  feature TEXT NOT NULL,
-  -- A folder of plugins/, with a file of the same name.
-  plugin TEXT NOT NULL,
-  -- One that the file exports. For the browser the file is page.js.
-  function TEXT NOT NULL,
-  PRIMARY KEY (ui, feature)
-);

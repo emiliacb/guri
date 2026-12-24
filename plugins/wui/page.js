@@ -1,8 +1,8 @@
-/** The page: it draws what the gateway says and attends the keys, with the functions that the plugins say. */
-import { EMPTY, activityOf, connect, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "/ui.js";
+/** The page: it draws what the gateway says and attends the keys. It only talks to the server that gave it. */
+import { EMPTY, activityOf, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "/ui.js";
 import { icon } from "./icon.js";
 
-const SOCKET = `ws://${location.host}/socket`;
+const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 const PINNED_LINES = 3; // of the message that stays at the top
 const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "tabs", "sides"]; // of the state, when the page is loaded again
 const [chat, left, right, scroll, thread, pinned, drawer, status, prompt, field, door] = ["chat", "left", "right", "scroll", "thread", "pinned", "drawer", "status", "prompt", "field", "door"].map((id) => document.getElementById(id));
@@ -10,7 +10,7 @@ const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const KEYS = { Backspace: "backspace", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Tab: "tab", Escape: "escape" };
 const HISTORY = 200;
 
-// ─── What the table can connect ─────────────────────────────────────────────────────────────────────
+// ─── What it draws ──────────────────────────────────────────────────────────────────────────────────
 
 /** Text always goes in as text, never as HTML: whoever writes in a channel could write a script. */
 function element(tag, className = "", ...children) {
@@ -20,11 +20,10 @@ function element(tag, className = "", ...children) {
   return node;
 }
 
-export const loading = loadingText;
-export const noticeNode = (text) => element("span", "notice", text);
+const noticeNode = (text) => element("span", "notice", text);
 
 /** A reply on its way has `loading` instead of text. With `again` the name is not seen. */
-export function messageNode({ person, author, content, waiting, color }, again = false, picked = false) {
+function messageNode({ person, author, content, waiting, color }, again = false, picked = false) {
   const { system, child, loading: progress, text } = content;
   const who = element("div", "who", person || !system ? `@${author}` : "system");
   const body = element("div", "text", progress ?? (child ? "opened a subchannel" : text?.trim() || "(no reply)"));
@@ -39,10 +38,10 @@ export function messageNode({ person, author, content, waiting, color }, again =
 }
 
 /** The name of the person and of the channel. */
-export const promptNodes = (person, channel) => [element("span", "me", `@${person}`), element("span", "place", channel)];
+const promptNodes = (person, channel) => [element("span", "me", `@${person}`), element("span", "place", channel)];
 
 /** The lines to choose from. `chosen` is -1 when they are only a reminder. */
-export function drawerNodes(items, chosen) {
+function drawerNodes(items, chosen) {
   return items.map(({ title, help }, i) => element("div", i === chosen ? "option chosen" : "option", element("span", "", title), element("small", "", help)));
 }
 
@@ -51,7 +50,7 @@ export function drawerNodes(items, chosen) {
  * @param {object} asking what createNavigation() says of it
  * @param {{ connect: (secret: string) => Promise<string | undefined>, cancel: () => void, copy: (text: string) => Promise<void> }} on `connect` returns what went wrong
  */
-export function accountNode({ bot, title, command, connected }, on) {
+function accountNode({ bot, title, command, connected }, on) {
   const secret = Object.assign(element("input"), { type: "password", placeholder: "Paste the token", autocomplete: "off", required: true });
   const copyButton = Object.assign(element("button", "quiet", icon("copy"), "Copy"), { type: "button" });
   const cancelButton = Object.assign(element("button", "quiet", "Cancel"), { type: "button" });
@@ -122,20 +121,36 @@ function sidebarNodes({ tabs, onBar, note, failed, above, up, rows, bottom, curr
   ];
 }
 
-export const copy = (text) => navigator.clipboard.writeText(text);
+const copy = (text) => navigator.clipboard.writeText(text);
+
+/** An image as POST /images takes it: reduced here when the browser can read it, and whole if not, for the gateway to do it. */
+async function imageData(file) {
+  let reduced;
+  try {
+    const picture = await createImageBitmap(file);
+    const scale = Math.min(1, IMAGE_SIDE / Math.max(picture.width, picture.height));
+    const canvas = Object.assign(element("canvas"), { width: Math.round(picture.width * scale), height: Math.round(picture.height * scale) });
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff"; // a JPEG has nothing transparent
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    reduced = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+  } catch {}
+  return new Uint8Array(await (reduced ?? file).arrayBuffer()).toBase64();
+}
 
 /**
  * @param {File[]} files
  * @param {(data: string) => Promise<string>} attach saves one, in base64, and returns its mark
  */
-export async function attachImages(files, attach) {
+async function attachImages(files, attach) {
   const marks = [];
-  for (const file of files) marks.push(`${await attach(new Uint8Array(await file.arrayBuffer()).toBase64())} `);
+  for (const file of files) marks.push(`${await attach(await imageData(file))} `);
   return marks.join("");
 }
 
 /** Asks until the gateway says yes. */
-export function login(door, open) {
+function login(door, open) {
   const name = Object.assign(element("input"), { placeholder: "Username", autocomplete: "username", autocapitalize: "off", required: true });
   const password = Object.assign(element("input"), { placeholder: "Password", type: "password", autocomplete: "current-password", required: true });
   const button = element("button", "", "Log in");
@@ -151,7 +166,7 @@ export function login(door, open) {
       button.disabled = true;
       problem.textContent = "";
       try {
-        done(await open({ name: name.value.trim(), password: password.value }));
+        done(await open({ name: name.value.trim(), password: password.value, device: `a browser on ${navigator.platform}` }));
       } catch (error) {
         problem.textContent = error.message;
         password.select();
@@ -161,8 +176,11 @@ export function login(door, open) {
   });
 }
 
+let leaving = false;
+
 /** A page cannot close its tab, so it goes back to the door. */
-export function quit() {
+function quit() {
+  leaving = true; // what it kept is not saved again
   sessionStorage.clear();
   location.reload();
 }
@@ -286,20 +304,7 @@ function createEditor(field, state, on) {
 
 // ─── The page ───────────────────────────────────────────────────────────────────────────────────────
 
-/** Waits for the gateway, and says so. */
-async function findRows() {
-  for (;;) {
-    try {
-      const { call, close } = await connect(SOCKET);
-      return (await call("path/list", { under: "wui" }).finally(close)).paths;
-    } catch {
-      door.textContent = "The gateway is not running. Open it in a terminal: guri gateway";
-      await new Promise((done) => setTimeout(done, 1_000));
-    }
-  }
-}
-
-function openChat(app, ui) {
+function openChat(app) {
   const { state } = app;
   let shown; // the channel on the screen
   let nodes = []; // of the messages on it
@@ -313,20 +318,15 @@ function openChat(app, ui) {
     press: (key) => navigation.press(key),
     submit: (text) => navigation.submit(text),
     paste: () => navigation.close(),
-    quit,
+    quit: app.quit,
     page: (direction) => scroll.scrollBy(0, direction * scroll.clientHeight / 2),
-    attach: ui["image/attach"] && ((files) => ui["image/attach"](files, (data) => app.call("image/attach", { data }))),
+    attach: (files) => attachImages(files, async (data) => (await app.call("POST /images", { data })).text),
     redraw,
   });
-  const navigation = createNavigation({ app, field: editor, cards, lists: Boolean(ui["channel/list"]), connects: Boolean(ui["account/connect"]), copier: ui["message/copy"], redraw });
-
-  function quit() {
-    removeEventListener("pagehide", save);
-    app.call("session/close", { token: state.token }).catch(() => {});
-    ui["session/quit"]();
-  }
+  const navigation = createNavigation({ app, field: editor, cards, copier: copy, redraw });
 
   function save() {
+    if (leaving) return;
     state.draft = field.value;
     sessionStorage.setItem("guri", JSON.stringify(Object.fromEntries(KEPT.map((key) => [key, state[key]]))));
   }
@@ -335,7 +335,7 @@ function openChat(app, ui) {
     const asking = navigation.asking();
     if (Boolean(asking) === Boolean(popup)) return;
     if (asking) {
-      popup = ui["account/connect"](asking, { connect: navigation.connect, cancel: navigation.cancel, copy: (text) => navigation.copy(text, ui["message/copy"]) });
+      popup = accountNode(asking, { connect: navigation.connect, cancel: navigation.cancel, copy: (text) => navigation.copy(text, copy) });
       document.body.append(popup);
       popup.showModal();
       popup.querySelector("input").focus();
@@ -366,7 +366,7 @@ function openChat(app, ui) {
     if (pinned.hidden) return;
     const more = Math.round(last.node.querySelector(".text").offsetHeight / line) - PINNED_LINES;
     const next = asked.find(({ node }) => node.offsetTop >= scroll.scrollTop);
-    pinned.replaceChildren(ui["message/list"](last.message), more > 0 ? element("small", "", `… +${more}`) : "");
+    pinned.replaceChildren(messageNode(last.message), more > 0 ? element("small", "", `… +${more}`) : "");
     const room = next ? next.node.offsetTop - scroll.scrollTop : Infinity;
     pinned.style.transform = `translateY(${Math.min(0, room - pinned.offsetHeight)}px)`;
   }
@@ -375,14 +375,14 @@ function openChat(app, ui) {
     status.replaceChildren(...[
       state.scroll > 1 && element("span", "", icon("arrow-down"), "more below"),
       navigation.copied() && element("span", "copied", "copied"),
-      state.notice ? ui["notice/show"]?.(state.notice) : !(state.scroll > 1) && element("span", "", navigation.about()),
+      state.notice ? noticeNode(state.notice) : !(state.scroll > 1) && element("span", "", navigation.about()),
     ].filter(Boolean));
-    prompt.replaceChildren(...ui["message/write"](state.person, app.placeName(state.channel) || "no channel"));
+    prompt.replaceChildren(...promptNodes(state.person, app.placeName(state.channel) || "no channel"));
   }
 
   function drawThread(work) {
     const place = scroll.scrollTop;
-    const loading = () => ui["work/show"]?.(work, Date.now() - since) ?? "…";
+    const loading = () => loadingText(work, Date.now() - since);
     nodes = [];
     progress = undefined;
     if (state.channel === null) {
@@ -392,12 +392,12 @@ function openChat(app, ui) {
     thread.replaceChildren(...threadOf(app.messages(state.channel), Boolean(work)).flatMap(({ type, message, again }) => {
       if (type === "cleared") return element("div", "cleared");
       if (type === "message") {
-        const node = ui["message/list"](message, again, message.id === navigation.picked());
+        const node = messageNode(message, again, message.id === navigation.picked());
         nodes.push({ message, node });
         return node;
       }
       if (!work) return [];
-      const node = ui["message/list"]({ author: work.bot, color: work.color, content: { system: work.type === "command", loading: loading() } });
+      const node = messageNode({ author: work.bot, color: work.color, content: { system: work.type === "command", loading: loading() } });
       progress = () => { node.querySelector(".text").textContent = loading(); };
       return node;
     }));
@@ -422,7 +422,7 @@ function openChat(app, ui) {
       node.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
     }
     drawer.hidden = !items.length;
-    drawer.replaceChildren(...(items.length ? ui["channel/list"](items, chosen) : []));
+    drawer.replaceChildren(...drawerNodes(items, chosen));
     drawer.children[chosen]?.scrollIntoView({ block: "nearest" });
     drawThread(work);
     pin();
@@ -439,8 +439,8 @@ function openChat(app, ui) {
       else if (act === "inside") navigation.enter(where, row.id);
       else if (act === "tab") navigation.choose(where, path);
       else if (act === "action") navigation.click(where, row.id, { action });
-      else if (act === "pin") navigation.edit("status/edit", { name, pinned: !pinned });
-      else if (act === "default") navigation.edit("status/edit", { name, collapsed: !collapsed });
+      else if (act === "pin") navigation.edit("PUT /statuses/:name", { name, pinned: !pinned });
+      else if (act === "default") navigation.edit("PUT /statuses/:name", { name, collapsed: !collapsed });
       else if (act === "key") navigation.enter(where, undefined, row.id);
       else if (row) navigation.click(where, row.id);
     }
@@ -489,7 +489,7 @@ function openChat(app, ui) {
   chat.addEventListener("pointerdown", ({ target }) => { selecting = target !== field; });
   addEventListener("pointerup", async () => {
     if (!selecting) return;
-    await navigation.copy(getSelection().toString(), ui["message/copy"]);
+    await navigation.copy(getSelection().toString(), copy);
     selecting = false;
     field.focus({ preventScroll: true });
     redraw();
@@ -501,7 +501,6 @@ function openChat(app, ui) {
   drawer.addEventListener("click", ({ target }) => navigation.pick([...drawer.children].indexOf(target.closest(".option"))));
   prompt.addEventListener("click", ({ target }) => navigation.enter(target.className === "me" ? "right" : "left")); // where a narrow page has them hidden
   addEventListener("pagehide", save);
-  app.quit = quit;
   app.onReconnect = () => location.reload(); // the code of the page may be another one
   app.onChange = () => {
     navigation.forget();
@@ -515,14 +514,7 @@ function openChat(app, ui) {
   draw();
 }
 
-// Not with an await up here: the table connects functions of this same file, and importing it would wait for itself.
-async function start() {
-  const rows = await findRows();
-  const ui = await connectUi(rows, (plugin) => import(`/plugins/${plugin}/page.js`));
-  const app = createApp(SOCKET, { state: saved, quit: () => {} });
-  const known = saved.token && await app.login({ token: saved.token }).then(() => true, () => false);
-  if (!known) await ui["session/login"](door, app.login);
-  openChat(app, ui);
-}
-
-start().catch((error) => { door.textContent = error.message; });
+const app = createApp({}, { state: saved, quit });
+const known = saved.token && await app.login({ token: saved.token }).then(() => true, () => false);
+if (!known) await login(door, app.login);
+openChat(app);

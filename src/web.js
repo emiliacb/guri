@@ -1,0 +1,86 @@
+/**
+ * A server on a port, for the browsers: it gives the page of the UI that says it is for one, and what is not a file of the page goes
+ * to whatever answers the API. The gateway opens one, and the UI can open another one apart, which passes the API on to a gateway.
+ *
+ * Other pages and programs can reach a port, so nothing answers without the exact address, and nobody is logged in by just being
+ * in a browser: a page has to send its token, which a cookie would give to any server on the same address. The page is code of
+ * whoever has the folder of the plugins, and what people write is never part of it.
+ */
+import { extname, join } from "node:path";
+import { SHARED } from "./plugins.js";
+
+export const PORT = 4821;
+const MAX_BODY = 16 * 1024 * 1024; // of a request: an image, mostly
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml" };
+const HEADERS = {
+  "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "cache-control": "no-store",
+};
+
+/** An answer that is not a file: always JSON, and an error is { error } with its status. */
+export const json = (body, status = 200) => Response.json(body, { status });
+
+/**
+ * @param {object} where the `unix` file, or the `hostname` and the `port`
+ * @param {(request: Request, address: string) => Promise<Response>} answer `address` is where the request comes from
+ * @param {() => string[]} [proxies] the addresses of the servers that pass requests on, which say for whom in X-Forwarded-For. Anybody
+ *   else could write there the address of another one, to make it wait after wrong passwords. On a file it is this user who asks
+ */
+export function listen(where, answer, proxies = () => []) {
+  return Bun.serve({
+    ...where,
+    maxRequestBodySize: 2 * MAX_BODY,
+    async fetch(request, server) {
+      if (Number(request.headers.get("content-length")) > MAX_BODY) return json({ error: "that is too large" }, 413);
+      const peer = server.requestIP(request)?.address.replace(/^::ffff:/, "");
+      const forwarded = request.headers.get("x-forwarded-for")?.split(",").at(-1).trim();
+      const response = await answer(request, forwarded && (!peer || proxies().includes(peer)) ? forwarded : peer ?? "this computer");
+      if (response.headers.get("content-type")?.startsWith("text/event-stream")) server.timeout(request, 0); // Bun closes a connection that is silent for 10 s
+      return response;
+    },
+  });
+}
+
+/** The files that a page can ask for, by their path in the address: what the screens share, and the code and the icons of the plugins. */
+function filesOf(plugins, { plugin, browser }) {
+  const files = new Map(SHARED.map((name) => [`/${name}`, join(plugins.root, "src", name)]));
+  for (const name of plugins.names()) {
+    const folder = plugins.folderOf(name);
+    for (const glob of ["*.{html,css,js}", "icons/*.svg"]) for (const file of new Bun.Glob(glob).scanSync(folder)) files.set(`/plugins/${name}/${file}`, join(folder, file));
+  }
+  return files.set("/", files.get(`/plugins/${plugin}/${browser}`));
+}
+
+/**
+ * @param {object} options
+ * @param {string} options.listen the address and the port, like 127.0.0.1:4821
+ * @param {string | string[]} [options.url] the public addresses, like https://guri.example.com, when a proxy or another name leads here
+ * @param {import("./plugins.js").Plugins} options.plugins
+ * @param {{ plugin: string, browser: string }} [options.page] the path of the UI for the browser. Without it there is no page, only the API
+ * @param {(request: Request, address: string) => Promise<Response>} options.api answers what is not a file
+ * @param {() => string[]} [options.proxies] as listen() takes them
+ * @returns {{ url: string, stop: Function }} with the address to open
+ */
+export function serveWeb({ listen: address, url = [], plugins, page, api, proxies }) {
+  const at = address.lastIndexOf(":");
+  const [hostname, port] = at < 0 ? ["127.0.0.1", address] : [address.slice(0, at), address.slice(at + 1)];
+  const local = /^(0\.0\.0\.0|\[::\])$/.test(hostname) ? "127.0.0.1" : hostname; // open to every address of the computer
+  const origins = [`http://${local}:${port}`, ...[url].flat().map((one) => new URL(one).origin)];
+  const hosts = origins.map((origin) => new URL(origin).host);
+
+  async function answer(request, from) {
+    const { pathname } = new URL(request.url);
+    const origin = request.headers.get("origin");
+    // Another name that points here, or a page of another site, could use what this browser is allowed to reach.
+    const known = hosts.includes(request.headers.get("host")) && (!origin || origins.includes(origin));
+    const file = known && page && request.method === "GET" && (pathname === "/" || extname(pathname) in TYPES) && filesOf(plugins, page).get(pathname);
+    const caching = pathname.endsWith(".svg") ? { "cache-control": "max-age=3600" } : {}; // the sidebars are drawn again all the time, and the icons would blink
+    const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403) : file ? new Response(Bun.file(file), { headers: { ...caching, "content-type": TYPES[extname(file)] } }) : await api(request, from);
+    for (const [name, value] of Object.entries(HEADERS)) if (!response.headers.has(name)) response.headers.set(name, value);
+    return response;
+  }
+  const server = listen({ hostname: hostname.replace(/^\[|\]$/g, ""), port: Number(port) }, answer, proxies);
+  return { url: origins.at(-1), stop: () => server.stop(true) };
+}

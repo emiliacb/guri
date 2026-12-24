@@ -2,10 +2,11 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PASSWORD, PORT, ROOT, addViews, createGateway, provider, until, views } from "../setup.js";
+import { PASSWORD, ROOT, addViews, createGateway, newPort, provider, until, views } from "../setup.js";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const URL = `http://127.0.0.1:${PORT}`;
+const PORT = newPort();
+const URL = `http://127.0.0.1:${PORT}`; // of the server apart, which passes everything on to the gateway
 const CODES = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Backspace: 8, Enter: 13, Escape: 27, Tab: 9 };
 const guri = createGateway();
 const errors = [];
@@ -42,10 +43,11 @@ beforeAll(async () => {
   guri.config.channels["/"].bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
-  server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit" });
+  server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${PORT}` } });
   await until(() => fetch(URL).then(() => true, () => false), "the page is served");
 
-  chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${mkdtempSync(join(tmpdir(), "guri-test-"))}`, "--window-size=1300,760", "--no-first-run", "about:blank"], { stdout: "ignore", stderr: "pipe" });
+  // Incognito: after a login Chrome offers to save the password, and in a headless one that takes the keys from the page.
+  chrome = Bun.spawn([CHROME, "--headless=new", "--incognito", "--remote-debugging-port=0", `--user-data-dir=${mkdtempSync(join(tmpdir(), "guri-test-"))}`, "--window-size=1300,760", "--no-first-run", "about:blank"], { stdout: "ignore", stderr: "pipe" });
   let said = "";
   for await (const part of chrome.stderr) {
     said += new TextDecoder().decode(part);
@@ -79,7 +81,8 @@ afterAll(() => {
 test("it only answers to its own page", async () => {
   const status = async (path, headers) => (await fetch(URL + path, { headers })).status;
   expect(await status("/", { host: `evil.com:${PORT}` })).toBe(403);
-  expect(await status("/socket", { origin: "http://evil.com" })).toBe(403);
+  expect(await status("/health", { origin: "http://evil.com" })).toBe(403);
+  expect(await status("/health", { origin: URL })).toBe(200);
   for (const path of ["/guri.js", "/src/guri.js", "/.env", "/plugins/../.env", "/%2e%2e/.env"]) expect(await status(path)).toBe(404);
 });
 

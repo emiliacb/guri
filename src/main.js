@@ -15,9 +15,10 @@ const HELP = `guri: everyone is an agent, everything is a channel, and every act
 
   guri gateway     keeps the bots working, leave it open
   guri tui         a screen to talk to them in the terminal, as many as you want
-  guri wui         the same in the browser
+  guri wui         the same in the browser, from a server apart. The gateway already has it on http://127.0.0.1:4821
 
   --dir <folder>   where the data lives (~/.guri)
+  --url <address>  with tui or wui, a gateway on another computer, like http://server:4821
   --key            ask again for the API keys, with gateway
 
   guri check       says if the code works, without opening anything`;
@@ -27,9 +28,9 @@ const CHANGED = 75; // how the gateway ends when it has to open again
 const RELOAD_MS = 300; // without more changes in the code
 const STEADY_MS = 10_000; // one that ends before was broken from the start, and opening it again would be useless
 
-const { values: { dir: folder, key, help }, positionals: [command] } = parseArgs({
+const { values: { dir: folder, key, help, url }, positionals: [command] } = parseArgs({
   allowPositionals: true,
-  options: { help: { type: "boolean" }, key: { type: "boolean" }, dir: { type: "string", default: join(homedir(), ".guri") } },
+  options: { help: { type: "boolean" }, key: { type: "boolean" }, url: { type: "string" }, dir: { type: "string", default: join(homedir(), ".guri") } },
 });
 const dir = resolve(folder);
 
@@ -116,7 +117,7 @@ async function main() {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(0)); // so what a bot was running ends too
   if (command === "gateway" || command === "run-gateway") return runGateway();
   const { openUi, tryOut } = await import("./gateway.js");
-  if (command !== "check") return openUi(command, dir);
+  if (command !== "check") return openUi(command, dir, url);
   await tryOut(dir);
   console.log("This code works.");
   process.exit(0);

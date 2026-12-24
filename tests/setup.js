@@ -1,12 +1,15 @@
 /** A guri with its data in a temporary folder, and a provider that says what each test wants. It never uses a real account, key or port. */
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { serve } from "../src/gateway.js";
 import { Guri } from "../src/guri.js";
+import { SOCKET, serve } from "../src/server.js";
 
 export const ROOT = join(import.meta.dir, "..");
-export const PORT = 20_000 + (process.pid % 20_000); // so two runs do not get in the way
+const PORT = 20_000 + (process.pid % 20_000); // so two runs do not get in the way
+let ports = 0;
+/** A port that nothing else in this run uses. */
+export const newPort = () => PORT + ports++;
 export const PASSWORD = "secret";
 
 /** What the bots were asked, and what they answer next: a text, or calls like [["bash", { command: "ls" }]]. Without more answers they say "ok". */
@@ -28,7 +31,7 @@ export function addPlugin(dir, name, code, manifest) {
   writeFileSync(join(dir, "plugins", name, "plugin.json"), JSON.stringify(manifest));
 }
 
-/** A folder where the plugins claude and wui are replaced, as anybody can do. */
+/** A folder where the plugin claude is replaced, as anybody can do. */
 export function createData() {
   const dir = mkdtempSync(join(tmpdir(), "guri-test-"));
   addPlugin(dir, "claude", "export const answer = (request, who) => globalThis.answerForTests(request, who); export const readAccount = ({ text }) => { if (!text.startsWith('token-')) throw new Error('that is not a token'); return text.trim(); };", {
@@ -36,9 +39,6 @@ export function createData() {
     "provider/mine/ask": { function: "answer", help: "answers", models: ["mine"] },
     "provider/mine/account": { function: "readAccount", help: "reads the token", title: "Mine", command: "get a token" },
   });
-  cpSync(join(ROOT, "plugins", "wui"), join(dir, "plugins", "wui"), { recursive: true });
-  const wui = join(dir, "plugins", "wui", "wui.js");
-  writeFileSync(wui, readFileSync(wui, "utf8").replace("4821", String(PORT)));
   return dir;
 }
 
@@ -53,17 +53,17 @@ export function addViews(guri) {
     const { asked, done } = globalThis.viewsForTests ?? {};
     const notes = [
       { id: "milk", title: "milk\\n<b>now</b>\\x1b[2J", text: "two liters of it", status: "doing", inside: [{ id: 1, title: "the brand" }], actions: [
-        { title: "taste", path: "notes/do", input: { what: "taste" } }, { title: "throw away", key: "x", path: "notes/do", input: { what: "throw" }, confirm: "Is it\\x1b[2J over?" }, { title: "fail", path: "notes/gone" }] },
-      { id: "sales", title: "go to sales", status: "errands", actions: [{ title: "go", path: "channel/enter", input: { channel: "sales" } }] },
+        { title: "taste", path: "POST /notes/do", input: { what: "taste" } }, { title: "throw away", key: "x", path: "POST /notes/do", input: { what: "throw" }, confirm: "Is it\\x1b[2J over?" }, { title: "fail", path: "POST /notes/gone" }] },
+      { id: "sales", title: "go to sales", status: "errands", actions: [{ title: "go", path: "GET /channels/:channel", input: { channel: "sales" } }] },
     ];
     export const list = (_, { person }) => { asked.push(person); return { title: "Notes " + asked.length, rows: notes }; };
     export const act = ({ what }, { person }) => { done.push(person + " " + what); };
     export const none = () => ({ rows: [] });
     export const broken = () => { throw new Error("no notes\\x1b[2J today"); };`, {
-    "notes/list": facts("list", "Notes"),
-    "notes/none": facts("none", "Empty"),
-    "notes/broken": facts("broken", "A title that does not fit in any sidebar"),
-    "notes/do": facts("act"),
+    "GET /notes": facts("list", "Notes"),
+    "GET /notes/none": facts("none", "Empty"),
+    "GET /notes/broken": facts("broken", "A title that does not fit in any sidebar"),
+    "POST /notes/do": facts("act"),
   });
   guri.readPaths();
   guri.onChange();
@@ -88,11 +88,60 @@ export function close(guri) {
   guri.lock.close();
 }
 
-/** Opens the socket that the screens use. */
-export function createGateway(dir) {
+/** Opens the file and the port that the screens use: `guri.url` is the address of the port, and `guri.close()` ends both. */
+export function createGateway(dir, port = newPort()) {
   const guri = createGuri(dir);
-  serve(guri, join(guri.dir, "guri.sock"));
+  guri.saveConfig(guri.config = { ...guri.config, listen: `127.0.0.1:${port}` });
+  guri.close = serve(guri);
   return guri;
+}
+
+/**
+ * The gateway as a script uses it, with nothing of ui.js: `ask("PATCH /channels/3", { goal })` returns what it answers, or throws the
+ * error with its `status`. `events` is what its stream brought since `listen()`.
+ * @param {Guri | string} to a guri, by its file, or the address of a port
+ */
+export function client(to, token) {
+  const [base, unix] = typeof to === "string" ? [to] : ["http://guri", join(to.dir, SOCKET)];
+  const me = { token, events: [], of: (event) => me.events.filter((one) => one.event === event).map(({ data }) => data) };
+
+  me.raw = (route, body, headers = {}) => {
+    const [method, path] = route.split(" ");
+    return fetch(base + path, { unix, method, headers: { ...(me.token && { authorization: `Bearer ${me.token}` }), ...headers }, body: body === undefined || typeof body === "string" ? body : JSON.stringify(body) });
+  };
+  me.status = async (...request) => (await me.raw(...request)).status;
+  me.ask = async (...request) => {
+    const response = await me.raw(...request);
+    const output = await response.json();
+    if (!response.ok) throw Object.assign(new Error(output.error), { status: response.status });
+    return output;
+  };
+  me.login = async (name, password = PASSWORD) => {
+    me.token = (await me.ask("POST /sessions", { name, password, device: "a test" })).token;
+    return me;
+  };
+  /** @param {number} [after] the id of the last message that it had, as a screen that comes back says it */
+  me.listen = async (after) => {
+    const stop = new AbortController();
+    const response = await fetch(`${base}/events`, { unix, signal: stop.signal, headers: { authorization: `Bearer ${me.token}`, ...(after !== undefined && { "last-event-id": String(after) }) } });
+    if (!response.ok) throw Object.assign(new Error((await response.json()).error), { status: response.status });
+    me.ended = (async () => {
+      let pending = "";
+      try {
+        for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+          const parts = (pending + chunk).split("\n\n");
+          pending = parts.pop();
+          for (const part of parts) {
+            const { event, data, id } = Object.fromEntries(part.split("\n").filter((line) => !line.startsWith(":")).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 2)]));
+            if (event) me.events.push({ event, data: JSON.parse(data), id: id && Number(id) });
+          }
+        }
+      } catch {} // it was stopped
+    })();
+    me.stop = () => stop.abort();
+    return me;
+  };
+  return me;
 }
 
 export async function settle(guri) {

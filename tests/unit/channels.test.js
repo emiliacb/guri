@@ -27,7 +27,7 @@ test("a channel has a status, a goal, a description and a deadline", async () =>
 test("a bot knows what its channel has, and can change it", async () => {
   const guri = createChannels();
   await say(guri, "/channel goal FINISH", "a");
-  provider.answers = [[["call", { path: "channel/edit", input: '{"channel":"b","goal":"START"}' }]], "done"];
+  provider.answers = [[["call", { path: "PATCH /channels/:channel", input: '{"channel":"b","goal":"START"}' }]], "done"];
   await say(guri, "@guri change b", "a");
   expect(lastRead()).toContain("FINISH");
   expect(row(guri, "b").goal).toBe("START");
@@ -107,7 +107,7 @@ test("some names cannot be changed, or used", () => {
 test("a bot can rename the channel where it answers, and the answer goes there", async () => {
   const guri = createGuri();
   const id = guri.create("@guri/hello", "emilia");
-  provider.answers = [[["call", { path: "channel/rename", input: '{"name":"testing"}' }]], "done"];
+  provider.answers = [[["call", { path: "PATCH /channels/:channel", input: '{"name":"testing"}' }]], "done"];
   guri.send("another name for this", { channel: id, author: "emilia" });
   await settle(guri);
   expect(guri.channels().filter((path) => path.startsWith("guri/emilia/"))).toEqual(["guri/emilia/testing"]);

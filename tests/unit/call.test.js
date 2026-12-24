@@ -5,7 +5,7 @@ const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
 
 test("a bot creates subchannels as itself and gives itself a task in each", async () => {
   const guri = createGuri();
-  provider.answers.push([call("channel/create", { channel: "@guri/one" })], [call("message/send", { channel: "@guri/one", text: "draw it" })], "done", "a tree");
+  provider.answers.push([call("POST /channels", { channel: "@guri/one" })], [call("POST /messages", { channel: "@guri/one", text: "draw it" })], "done", "a tree");
   expect(await say(guri, "do it", "@guri")).toBe("done");
   const inside = guri.find("c.path = ?", "guri/emilia/one").filter((row) => row.content.text);
   expect(inside.map((row) => [row.author, row.content.text])).toEqual([["guri", "draw it"], ["guri", "a tree"]]);
@@ -23,7 +23,7 @@ test("a 👍 from a bot wakes nobody", () => {
 
 test("call reaches the paths of a bot, and not the ones of a person or of the code", async () => {
   const guri = createGuri();
-  const refused = ["model/ask", "provider/mine/account", "account/connect", "view/open", "session/open", "path/call", "nothing"];
+  const refused = ["model/ask", "provider/mine/account", "PUT /agents/:name/accounts/:model", "GET /events", "POST /sessions", "path/call", "nothing"];
   provider.answers.push([...refused.map((path) => call(path, {})), call("bash/run", {}), call("bash/run", { command: "echo FROM-CALL" })], "done");
   await say(guri, "do it", "@guri");
   expect(lastRead().match(/Error: path can be/g)).toHaveLength(refused.length);
@@ -37,7 +37,7 @@ test("a bot reaches only the channels that everybody there can read, and moves t
   guri.create("hidden", "emilia");
   guri.config.channels.hidden = { private: true };
   guri.saveConfig(guri.config);
-  provider.answers.push([call("channel/edit", { channel: "hidden", goal: "x" }), call("message/send", { channel: "hidden", text: "x" }), call("channel/create", { channel: "terminal/a" }), call("channel/create", { channel: "terminal/b", move: true }), call("message/send", { channel: "terminal", text: "x" })], "done");
+  provider.answers.push([call("PATCH /channels/:channel", { channel: "hidden", goal: "x" }), call("POST /messages", { channel: "hidden", text: "x" }), call("POST /channels", { channel: "terminal/a" }), call("POST /channels", { channel: "terminal/b", move: true }), call("POST /messages", { channel: "terminal", text: "x" })], "done");
   await say(guri, "@guri do it");
   expect(lastRead().match(/you cannot use hidden here/g)).toHaveLength(2);
   expect(lastRead()).toContain("Created terminal/a.");
@@ -50,7 +50,7 @@ test("a bot reaches only the channels that everybody there can read, and moves t
 test("a task that a bot gave itself cannot send another one", async () => {
   const guri = createGuri();
   guri.create("@guri/one", "emilia");
-  provider.answers.push([call("message/send", { channel: "@guri/one", text: "go" })], "sent", [call("message/send", { channel: "guri/emilia", text: "again" })], "end");
+  provider.answers.push([call("POST /messages", { channel: "@guri/one", text: "go" })], "sent", [call("POST /messages", { channel: "guri/emilia", text: "again" })], "end");
   await say(guri, "do it", "@guri");
   expect(JSON.stringify(provider.requests.map(({ messages }) => messages))).toContain("a task cannot send another one");
   close(guri);
@@ -70,7 +70,7 @@ test("a bot does not read a private channel inside the one where it answers", as
   await say(guri, "@guri read them", "terminal", "ana");
   expect(results().slice(0, 2)).toEqual(Array(2).fill("Error: you cannot use terminal/secret here"));
   for (const text of results().slice(2)) expect(text).toContain("PUBLIC");
-  provider.answers.push([call("message/send", { channel: "@guri/one", text: "PRIVATE TASK" })], "sent", "did it");
+  provider.answers.push([call("POST /messages", { channel: "@guri/one", text: "PRIVATE TASK" })], "sent", "did it");
   await say(guri, "do it", "@guri");
   provider.answers.push(read("@guri/one"), "done");
   await say(guri, "read it", "@guri");

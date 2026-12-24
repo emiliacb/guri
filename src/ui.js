@@ -1,134 +1,100 @@
 /**
- * What every UI needs. First the functions that draw a screen: each one does a path with the name of the UI first, like
- * tui/message/list, and a plugin.json or the table `ui` say which function of which plugin it is. Then the connection with the gateway,
- * which is all that a UI made from scratch needs, and what the terminal and the browser do the same way.
+ * What every UI needs: the connection with the gateway, which is in client.js and is all that a UI made from scratch needs, and what
+ * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
+ * createNavigation().
  *
- * The sidebars are in sidebar.js. The browser loads both files, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js. The browser loads the three files, so they cannot use anything of Bun.
  */
 
+import { connect } from "./client.js";
 import { createSidebars, readView } from "./sidebar.js";
 
-/** @typedef {{ path: string, plugin: string, function: string }} Row what does a path, as path/list gives it */
-
-/**
- * What a screen cannot work without, after its name in the path:
- *   ui/open          opens the UI, and returns what closes it
- *   session/login    asks for the username and the password
- *   session/quit     closes the screen of the person
- *   message/list     draws a message
- *   message/write    draws what the person is writing
- * And what it can have:
- *   message/copy     copies what was selected
- *   image/attach     turns pasted images into their marks
- *   channel/list     draws the channels, commands or names to choose from
- *   account/connect  asks for the account that a bot needs
- *   work/show        says what a bot is doing
- *   notice/show      draws something that went wrong
- */
-const NEEDED = ["session/login", "session/quit", "message/list", "message/write"];
-
-/**
- * @param {Row[]} rows the paths of one UI
- * @param {(plugin: string) => Promise<Record<string, any>>} load gives what a plugin exports
- * @param {string} [only] the one to connect, all but the one that opens the UI if there is none
- * @returns {Promise<Record<string, Function>>} the function of each one, by what follows the name of the UI
- */
-export async function connectUi(rows, load, only) {
-  const connected = {};
-
-  for (const { path, plugin, function: name } of rows) {
-    const feature = path.slice(path.indexOf("/") + 1);
-    if (only ? feature !== only : feature === "ui/open") continue;
-    const { [name]: run } = await load(plugin);
-    if (typeof run !== "function") throw new Error(`ui: ${path} needs ${name}, and the plugin ${plugin} does not export it`);
-    connected[feature] = run;
-  }
-  const missing = (only ? [only] : NEEDED).find((feature) => !connected[feature]);
-  if (missing) throw new Error(`ui: nothing does ${missing}`);
-  return connected;
-}
+export { connect };
 
 /** A secret as it was before a terminal or a chat put spaces and line breaks in it, even the ones that cannot be seen. */
 export const withoutSpaces = (text) => text.replace(/[\s\p{Z}\p{C}]+/gu, "");
 
-// ─── The connection ──────────────────────────────────────────────────────────────────────────────
-
 const RECONNECT_MS = 1_000;
 
-/**
- * @param {string} url
- * @param {(event: string, data: any) => void} [onEvent]
- * @param {() => void} [onClose]
- * @returns {Promise<{ call: (path: string, input?: object) => Promise<any>, close: () => void }>}
- */
-export function connect(url, onEvent = () => {}, onClose = () => {}) {
-  return new Promise((resolve, reject) => {
-    const socket = new WebSocket(url);
-    const waiting = new Map(); // who waits for each answer, by id
-    let open = false;
-    let id = 0;
+/** @returns {[string, object]} the route and the input of what a person wrote */
+function callOf(text, channel, person) {
+  const [first, named] = text.split(/\s+/);
 
-    function call(path, input = {}) {
-      return new Promise((done, fail) => {
-        if (socket.readyState !== WebSocket.OPEN) return fail(new Error("the gateway is not running, so nothing was sent"));
-        waiting.set(++id, { done, fail });
-        socket.send(JSON.stringify({ id, path, input }));
-      });
-    }
-
-    socket.onopen = () => {
-      open = true;
-      resolve({ call, close: () => socket.close() });
-    };
-    socket.onmessage = ({ data }) => {
-      const message = JSON.parse(data);
-      if (message.event) return onEvent(message.event, message.data);
-      const { done, fail } = waiting.get(message.id) ?? {};
-      waiting.delete(message.id);
-      if (message.error) fail?.(Object.assign(new Error(message.error), { account: message.account }));
-      else done?.(message.output);
-    };
-    socket.onclose = () => {
-      if (!open) return reject(new Error("the gateway is not running. Open it in another terminal: guri gateway"));
-      for (const { fail } of waiting.values()) fail(new Error("the gateway stopped. Check if your last message arrived"));
-      onClose();
-    };
-    socket.onerror = () => {}; // it closes after an error
-  });
-}
-
-/** @returns {[string, object]} the path and the input of what a person wrote */
-function callOf(text, channel) {
-  const [first, named = ""] = text.split(/\s+/);
-
-  if (first === "/join" || first === "/create") return [`channel${first}`, { channel: named }];
-  return /^[@#]\S+$/.test(text) ? ["channel/enter", { channel: text }] : ["message/send", { channel, text }];
+  if (first === "/join" && named) return ["PUT /channels/:channel/members/:name", { channel: named, name: person }];
+  if (first === "/create" && named) return ["POST /channels", { channel: named }];
+  return /^[@#]\S+$/.test(text) ? ["GET /channels/:channel", { channel: text }] : ["POST /messages", { channel, text }];
 }
 
 /**
- * What a UI shows and does, over a connection that opens again on its own.
- * @param {string} url
+ * What a UI shows and does, over a stream that opens again on its own. The gateway sends rows, and this keeps them: a UI reads all of
+ * it at once, each time that something changes, so it is what has already arrived.
+ * @param {{ url?: string, unix?: string }} where the gateway, as connect() takes it
  * @param {{ state: Record<string, any>, quit: () => void }} options `state` is what the UI keeps when it is loaded again
  */
-export function createApp(url, { state, quit }) {
-  const views = new Map(); // the last one of each channel
+export function createApp(where, { state, quit }) {
+  const gateway = connect(where);
+  const rows = { channel: new Map(), agent: new Map(), status: new Map(), work: new Map(), view: new Map() }; // what the gateway said last, by id
+  const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
+  const taken = new Set(); // the messages that were taken back, which an answer on its way can still bring
   const lists = new Map(); // what each view of a plugin returned, by its path
-  let latest; // view, of any channel
-  let looking; // the channel the gateway was asked for
-  let connection;
-  let live = false; // logged in
-  let account;
+  const made = new Map(); // what the UI asked for since the last change, to make it once
+  let hello = {}; // who the stream is for
+  let commands = [];
+  let last; // the id of the last message that arrived
+  let arrived = () => {}; // everything that the stream has to say first
+  let waiters = []; // who waits for a message to arrive
+  let looking; // the channel that the UI asked for last
+  let live = false; // logged in, with the stream open
+  let closed = false;
   let turn = Promise.resolve(); // the lines go one at a time
   let moves = 0; // how many of them changed the channel
 
-  /** A UI reads all this at once, so it is what has already arrived. */
-  function viewOf(channel) {
+  const memo = (key, make) => made.has(key) ? made.get(key) : made.set(key, make()).get(key);
+  const sorted = (name) => memo(name, () => [...rows[name].values()].sort((a, b) => a.order - b.order));
+  const colorOf = (name) => rows.agent.get(name)?.color ?? undefined;
+
+  function changed() {
+    made.clear();
+    app.onChange();
+  }
+
+  function tell(text) {
+    state.notice = text;
+    changed();
+  }
+
+  function move(channel) {
+    Object.assign(state, { channel, scroll: 0 });
+    changed();
+  }
+
+  /** Asks for the messages of a channel, once. If they are not for this person, the screen leaves it. */
+  function load(channel) {
+    if (channel === null || threads.has(channel)) return threads.get(channel)?.loaded;
+    const thread = { messages: new Map() };
+    threads.set(channel, thread);
+    return thread.loaded = gateway.call("GET /messages", { channel }).then((found) => {
+      for (const message of found) if (!taken.has(message.id)) thread.messages.set(message.id, message);
+    }, ({ message }) => {
+      threads.delete(channel);
+      if (state.channel !== channel) return;
+      state.channel = null;
+      tell(message);
+    }).then(changed);
+  }
+
+  function messagesOf(channel) {
     if (channel !== looking && live) {
       looking = channel;
       for (const list of lists.values()) list.stale = true; // it can be of the channel
-      connection.call("view/open", { channel }).catch(() => {});
     }
-    return views.get(channel);
+    if (live) load(channel);
+    return memo(`messages ${channel}`, () => {
+      const waiting = new Set(rows.work.get(channel)?.waiting);
+      return [...threads.get(channel)?.messages.values() ?? []].sort((a, b) => a.id - b.id)
+        .filter(({ content }) => !content.child || rows.channel.has(content.child))
+        .map((message) => ({ ...message, color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
+    });
   }
 
   /** What a view of a plugin returned. With `ask` it is asked for if there is something new, also after an error, and only once at a time. */
@@ -137,76 +103,88 @@ export function createApp(url, { state, quit }) {
     lists.set(path, list);
     if (!ask || !list.stale || list.asked || !live) return list;
     Object.assign(list, { stale: false, asked: true });
-    connection.call(path)
+    gateway.call(path, { channel: state.channel ?? undefined })
       .then((data) => Object.assign(list, { error: "" }, readView(data)))
       .catch(({ message }) => Object.assign(list, { items: [], error: message }))
       .finally(() => {
         Object.assign(list, { loaded: true, asked: false });
-        app.onChange();
+        changed();
       });
     return list;
   }
 
   function refresh(path) {
     listOf(path).stale = true;
-    app.onChange();
+    changed();
   }
 
-  function tell(text) {
-    state.notice = text;
-    app.onChange();
-  }
-
-  function move(channel) {
-    Object.assign(state, { channel, scroll: 0 });
-    app.onChange();
-  }
-
-  function onEvent(event, data) {
-    if (event === "session/quit") app.quit();
-    else if (event === "channel/move") move(data.channel);
-    else if (event === "notice/show") tell(data.text);
-    else if (event === "view/refresh") refresh(data.path);
-    else if (event === "view/changed") {
-      latest = data;
-      views.set(data.channel, data);
-      app.onChange();
+  function onEvent(event, data, id) {
+    if (id) last = id;
+    if (event === "hello") {
+      hello = data;
+      if (data.last !== last) threads.clear(); // it missed too much to be told, so each channel is asked for again
+      last = data.last;
+      for (const known of Object.values(rows)) known.clear();
+      gateway.call("GET /paths").then(({ paths }) => {
+        commands = paths.filter(({ as, by }) => as && by?.includes("person")).map(({ as, params, help }) => ({ name: as, params, help }));
+        changed();
+      }, () => {});
+      return;
     }
+    if (event === "ready") arrived();
+    else if (event === "quit") return data.from === state.channel && app.quit();
+    else if (event === "move") return data.from === state.channel && load(data.to).then(() => move(data.to));
+    else if (event === "refresh") return refresh(data.path);
+    else if (event === "notice") state.notice = data.channel === undefined || data.channel === state.channel ? data.text : state.notice;
+    else if (event === "message") {
+      const { messages } = threads.get(data.channel) ?? {};
+      if (data.gone) taken.add(data.id);
+      if (data.gone) messages?.delete(data.id);
+      else messages?.set(data.id, data);
+    } else if (data.gone) {
+      rows[event]?.delete(data.id);
+      if (event === "channel") threads.delete(data.id); // if it is still on the screen it is asked for again, and that says why not
+    } else rows[event]?.set(data.id, data);
+    waiters = waiters.filter(({ id: wanted, done }) => wanted > last || done());
+    if (live) changed();
   }
 
+  /** Opens the stream and waits for all that it has to say first. When it is cut, it opens again. */
+  async function listen() {
+    const all = new Promise((done) => { arrived = done; });
+    const { cut } = await gateway.listen(onEvent, last);
+    await Promise.race([all, cut.then(() => { throw new Error("the gateway stopped"); })]);
+    live = true;
+    cut.then(async () => {
+      live = false;
+      for (const { done } of waiters.splice(0)) done();
+      if (closed) return;
+      tell("the gateway stopped, waiting for it");
+      while (!live && !closed) {
+        await new Promise((done) => setTimeout(done, RECONNECT_MS));
+        await listen().catch(({ status }) => status === 401 && app.quit()); // the session was closed
+      }
+      tell("");
+      app.onReconnect();
+    });
+  }
+
+  /** @param {{ name?: string, password?: string, device?: string, token?: string }} attempt the token of a session that is open, or what opens one */
   async function login(attempt) {
-    const mine = await connect(url, onEvent, () => { if (live && connection === mine) reconnect(); });
-    try {
-      const { person, token } = await mine.call("session/open", attempt);
-      connection = mine;
-      account = token ? { token } : attempt;
-      looking = undefined;
-      lists.clear();
-      live = true;
-      Object.assign(state, { person, token });
-      if (typeof state.channel !== "number") state.channel = null;
-    } catch (error) {
-      mine.close();
-      throw error;
-    }
-  }
-
-  async function reconnect() {
-    live = false;
-    tell("the gateway stopped, waiting for it");
-    while (!live) {
-      await new Promise((done) => setTimeout(done, RECONNECT_MS));
-      await login(account).catch(() => {});
-    }
-    tell("");
-    app.onReconnect();
+    if (attempt.token) gateway.token = attempt.token;
+    else await gateway.call("POST /sessions", attempt);
+    await listen();
+    Object.assign(state, { person: hello.person, token: gateway.token });
+    if (typeof state.channel !== "number") state.channel = null;
   }
 
   async function submit(text, channel, before) {
     try {
-      const { join } = await connection.call(...callOf(text, moves === before ? channel : state.channel)) ?? {}; // what was typed after "@guri" is for guri
+      const { join, id } = await gateway.call(...callOf(text, moves === before ? channel : state.channel, state.person)); // what was typed after "@guri" is for guri
+      if (id > last && live) await new Promise((done) => waiters.push({ id, done })); // so whoever waits for this already sees the message
       if (!join) return;
       moves++;
+      await load(join);
       move(join);
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel);
@@ -217,30 +195,40 @@ export function createApp(url, { state, quit }) {
   const app = {
     state,
     login,
-    quit,
+    /** Closes the session and the screen. */
+    quit() {
+      closed = true;
+      gateway.close();
+      return gateway.call("DELETE /sessions/:id", { id: "current" }).catch(() => {}).then(quit);
+    },
     onChange: () => {},
     onReconnect: () => {},
     onAccount: undefined, // gets the account that a message needs, and the message, which was not sent
-    /** Another createApp takes its place, with the same person and the same state. */
+    /** Another createApp takes its place, with the same session and the same state. */
     async replace(createOther) {
-      const other = createOther(url, { state, quit });
-      await other.login(account);
-      live = false;
-      connection.close();
+      const other = createOther(where, { state, quit });
+      await other.login({ token: gateway.token });
+      closed = true;
+      gateway.close();
       return other;
     },
-    call: (path, input) => connection.call(path, input),
-    messages: (channel) => viewOf(channel)?.messages ?? [],
-    work: (channel) => viewOf(channel)?.work,
-    views: () => latest.views,
+    call: gateway.call,
+    messages: messagesOf,
+    /** What a bot is doing in a channel: who, the `type` of step and the `tool` that it uses. */
+    work(channel) {
+      const work = rows.work.get(channel);
+      return work?.bot ? { ...work, color: colorOf(work.bot) } : undefined;
+    },
+    views: () => sorted("view"),
     view: listOf,
     refresh,
-    places: () => latest.places,
-    placeName: (channel) => latest.places.find(({ id }) => id === channel)?.name ?? views.get(channel)?.name ?? "",
-    commands: () => latest.commands,
-    accounts: () => latest.accounts,
-    statuses: () => latest.statuses,
-    master: () => latest.master,
+    places: () => sorted("channel"),
+    placeName: (channel) => rows.channel.get(channel)?.name ?? "",
+    commands: () => commands,
+    accounts: () => memo("accounts", () => sorted("agent").flatMap(({ account }) => account ?? [])),
+    statuses: () => sorted("status"),
+    master: () => hello.master,
+    isOwner: () => Boolean(hello.owner),
     /** @returns {Promise<void>} when it was attended */
     send: (text, channel) => {
       const before = moves;
@@ -270,7 +258,7 @@ export function channelText({ status, deadline, goal, description }) {
 export const activityOf = ({ count, last }) => count ? `${count} message${count === 1 ? "" : "s"} · last ${when(last)}` : "no messages yet";
 
 /** What a bot is doing, with a mark that moves. */
-export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.open ? `using ${work.open.call.name}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s · Esc stops it`;
+export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.tool ? `using ${work.tool}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s · Esc stops it`;
 
 /** Each reply goes after the last message it had read, and not after the ones that arrived while it was made. */
 function inOrder(messages) {
@@ -322,12 +310,10 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {{ text: () => string, before: () => string, replace: (typed: string, word: string) => void, set: (text: string) => void }} options.field where the
  *   person writes: all the text, the part before the cursor, and how to put a word where there was the start of one
  * @param {() => { id: number, channel: number }[]} options.cards the messages that can be seen and opened a subchannel
- * @param {boolean} options.lists whether the UI can show lists to choose from
- * @param {boolean} options.connects whether the UI can ask for an account
  * @param {(text: string) => any} options.copier copies a text
  * @param {() => void} options.redraw everything
  */
-export function createNavigation({ app, field, cards, lists, connects = false, copier, redraw }) {
+export function createNavigation({ app, field, cards, copier, redraw }) {
   const { state } = app;
   let chosen = 0; // in the drawer
   let hidden = false; // the drawer, until something is typed
@@ -350,12 +336,12 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
    */
   function matches() {
     const none = { items: [], choosing: false };
-    if (hidden || !lists) return none;
+    if (hidden) return none;
 
     const [, typed, rest] = field.text().match(/^\/([^\s/]*)(\s.*)?$/) ?? [];
     if (typed !== undefined) {
       const accounts = app.accounts().map(({ bot, title, connected }) => ({ name: `@${bot}`, params: [], help: connected ? `change your ${title} account, or remove it with /@${bot} off` : `connect your ${title} account` }));
-      const known = [...app.commands(), ...(connects ? accounts : [])];
+      const known = [...app.commands(), ...accounts];
       const found = known.filter(({ name, params }) => rest === undefined ? name.startsWith(typed) : name === typed && params.length);
       const items = found.map(({ name, params, help }) => ({ word: `/${name}`, title: `/${[name, ...params].join(" ")}`, help, space: params.length > 0 }));
       return { items, typed: `/${typed}`, choosing: rest === undefined && items.length > 0 };
@@ -420,7 +406,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     const { model, bot, pending, channel } = asking;
     if (!secret) return cancel();
     try {
-      await app.call("account/connect", { model, secret });
+      await app.call("PUT /agents/:name/accounts/:model", { name: state.person, model, secret });
       asking = undefined;
       state.notice = pending ? "" : `@${bot} can use your account now`;
       if (pending) app.send(pending, channel);
@@ -457,7 +443,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     const last = !field.text() && app.messages(state.channel).findLast(({ waiting, author }) => waiting && author === state.person);
     if (!last) return false;
     taking = true;
-    app.call("message/take", { id: last.id })
+    app.call("DELETE /messages/:id", { id: last.id })
       .then(({ text }) => field.set([text, field.text()].filter(Boolean).join("\n")), warn) // something can have been typed meanwhile
       .finally(() => { taking = false; redraw(); });
     return true;
@@ -471,7 +457,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
       return ["escape", "tab", "up", "down"].includes(key);
     }
     if (key === "escape" && !sides.question()) {
-      if (!sides.isOpen() && picked === undefined && !matches().items.length && app.work(state.channel)) app.call("turn/stop", { channel: state.channel }).catch(warn);
+      if (!sides.isOpen() && picked === undefined && !matches().items.length && app.work(state.channel)) app.call("DELETE /channels/:channel/turn", { channel: state.channel }).catch(warn);
       release();
       hidden = true;
       return true;
@@ -509,8 +495,8 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
       if (asking) return void connectAccount(text);
       Object.assign(state, { notice: "", scroll: 0 });
       const [, named, off] = text.match(/^\/@(\S+)( off)?$/) ?? [];
-      const account = connects && app.accounts().find(({ bot }) => bot === named);
-      if (account && off) return edit("account/connect", { model: account.model, secret: null });
+      const account = app.accounts().find(({ bot }) => bot === named);
+      if (account && off) return edit("DELETE /agents/:name/accounts/:model", { name: state.person, model: account.model });
       if (account) {
         asking = { ...account, pending: "", problem: "" };
         return redraw();
@@ -576,7 +562,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     /** The channels changed. */
     forget() { names = undefined; },
   };
-  if (connects) app.onAccount = (account, pending, channel) => {
+  app.onAccount = (account, pending, channel) => {
     asking = { ...account, pending, channel, problem: "" };
     redraw();
   };

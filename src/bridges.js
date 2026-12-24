@@ -16,7 +16,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
-import { placeName } from "./gateway.js";
+import { placeName } from "./rows.js";
 import { askedIn } from "./turns.js";
 
 const CODE_MS = 10 * 60_000;
@@ -120,7 +120,7 @@ export class Bridges {
     const marks = [];
     for (const image of images) {
       try {
-        marks.push(await guri.call("image/attach", { data: await image() }, { person: link.person }));
+        marks.push(await guri.call("POST /images", { data: await image() }, { person: link.person }));
       } catch (error) {
         if (!said) return tell(`I could not read the image, so nobody got this message: ${error.message}`);
         marks.push("[it came with an image that guri could not read]");
@@ -142,7 +142,7 @@ export class Bridges {
   /** Changes where what they write goes, with @name or #channel alone, as on a screen. */
   async goTo(target, link, tell) {
     try {
-      const { join: channel } = await this.guri.call("channel/enter", { channel: target }, { person: link.person });
+      const { join: channel } = await this.guri.call("GET /channels/:channel", { channel: target }, { person: link.person });
       this.save({ links: this.read().links.map((one) => one.bridge === link.bridge && one.from === link.from ? { ...one, channel } : one) });
       return tell(`You write in ${target} now.`);
     } catch (error) { return tell(`${error.message}${error.account ? ". Do it on a screen of guri, never here" : ""}`); }

@@ -1,9 +1,6 @@
 /**
- * What connects guri with the outside: the screens, through a WebSocket in a file that only the user who started it can open, and what
- * opens the gateway and a UI. How a call travels is only here: what each path does and who can reach it is in paths.js and guri.js.
- *
- * A screen sends { id, path, input } and gets { id, output } or { id, error }. The events come on their own, as
- * { event, data }: `view/changed`, `view/refresh`, `channel/move`, `notice/show` and `session/quit`. connect() in ui.js is the other end.
+ * What guri needs from the computer it is on: the programs of the bots, the terminal, the keychain, the images, and what opens the
+ * gateway and a UI. server.js is how the screens reach the gateway.
  */
 import { Database } from "bun:sqlite";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
@@ -11,18 +8,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
-import { WORKING } from "./db.js";
+import { connect } from "./client.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { Plugins, SHARED } from "./plugins.js";
-import { callsOf, decide } from "./turns.js";
-import { connect, connectUi } from "./ui.js";
+import { SOCKET, serve } from "./server.js";
+import { callsOf } from "./turns.js";
+import { serveWeb } from "./web.js";
 
-const SOCKET = "guri.sock"; // in the folder of the data
-const MAX_BYTES = 64 * 1024 * 1024; // of a view, or of what waits for a slow screen
-const SCREEN_MESSAGES = 500; // how many the screen shows
 const RELOAD_MS = 300; // without more changes in the code of the screens
 const CHECK_MS = 5_000;
-const RETRIES = 20; // half a second each, while the gateway opens again
+const MAX_IMAGE = 4 * 1024 * 1024; // bytes of one that is already reduced
 const IMAGE_MARK = /\[image ([0-9a-f]{16}\.jpg)\]/g; // how the text of a message names an image of the images folder
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 
@@ -101,139 +96,6 @@ export async function runProgram({ command, env, input, seconds, maxChars = Infi
     signal?.removeEventListener("abort", kill);
     if (empty) rmSync(empty, { recursive: true, force: true });
   }
-}
-
-// ─── The screens ─────────────────────────────────────────────────────────────────────────────────
-
-/**
- * The channels a person is in and their private conversations, with one for each bot even if it is empty, in their order.
- * @returns {{ id: number, path: string, last?: Message }[]} with what each one has, and the last message that has text
- */
-function placesOf(guri, person) {
-  for (const { name, model } of guri.agents()) if (model) guri.channelId(guri.pathOf(`@${name}`, person));
-  const last = "c.id = ? AND m.id = (SELECT max(id) FROM messages WHERE channel = c.id AND json_extract(content, '$.text') <> '')";
-  return guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path)).map((row) => ({ ...row, last: guri.find(last, row.id)[0] }));
-}
-
-/** How a channel is shown to a person: a private conversation has the name of who it is with. */
-export function placeName(guri, path, person) {
-  const [first, second, ...inside] = path.split("/");
-  const other = second && guri.agentIn(`${first}/${second}`, person);
-  return other ? `@${[other.name, ...inside].join("/")}` : `#${path}`;
-}
-
-/** What the message that opened a channel shows of it, and when it had its last message. */
-function cardOf(guri, id, person) {
-  const [counted] = guri.sql("SELECT count(*) AS count, max(at) AS last FROM messages WHERE channel = ? AND content ->> '$.text' <> ''", id);
-  return { id, name: placeName(guri, guri.channelPath(id), person), ...counted };
-}
-
-/** Whether a person can see the channel that a message opened. */
-function canSee(guri, id, person) {
-  const path = guri.channelPath(id);
-  return Boolean(path) && guri.isIn(person, path);
-}
-
-/**
- * @param {Guri} guri
- * @param {number | null} channel one the person is in, or none
- * @param {string} person
- */
-function viewOf(guri, channel, person) {
-  const colors = Object.fromEntries(guri.agents().map(({ name, color }) => [name, color ?? undefined]));
-  const message = ({ content: { text, system, child }, channel: _, path: _path, ...row }) => ({ ...row, content: { text, system, child: child && cardOf(guri, child, person) }, color: colors[row.author] });
-  const rows = guri.find("c.id = ? AND json_extract(m.content, '$.text') IS NOT NULL", channel).slice(-SCREEN_MESSAGES);
-  const waiting = new Set([...guri.states].flatMap(([bot, state]) => state.waiting.filter(({ asks, id }) => asks && id > (guri.reading.get(bot) ?? 0))).map(({ id }) => id));
-  const works = [...guri.states].map(([bot, state]) => ({ bot, ...decide(state) }));
-  const work = works.find((found) => found.channel === channel && found.type);
-  const busy = new Set(works.filter(({ type }) => type && type !== "command").map((found) => found.channel));
-
-  return {
-    channel,
-    name: channel === null ? "" : placeName(guri, guri.channelPath(channel), person),
-    messages: rows.filter(({ content: { child } }) => !child || canSee(guri, child, person)).map((row) => ({ ...message(row), waiting: waiting.has(row.id) })),
-    work: work && { bot: work.bot, type: work.type, color: colors[work.bot], open: work.open && { call: { name: work.open.call.name } } },
-    places: placesOf(guri, person).map(({ last, ...row }) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), last: last && message({ ...last, content: { ...last.content, child: undefined } }) })),
-    statuses: guri.statuses().map((one) => ({ ...one, busy: one.name === WORKING })),
-    views: guri.views(),
-    master: guri.master(),
-    accounts: guri.accountsFor(person),
-    commands: guri.usable("person").map(({ as, params = [], help }) => ({ name: as, params, help })),
-  };
-}
-
-/**
- * @param {Guri} guri the only one working on its folder, so a socket file already there is from one that died
- * @param {string} path of the socket
- */
-export function serve(guri, path) {
-  const sockets = new Set(); // the ones that logged in
-  let queued;
-
-  const send = (socket, message) => socket.send(JSON.stringify(message));
-  const emit = (socket, event, data = {}) => send(socket, { event, data });
-
-  function show(socket, channel = socket.data.channel) {
-    const { person } = socket.data;
-    try {
-      const id = channel === null ? null : guri.enter(channel, person);
-      if (channel === socket.data.channel) socket.data.channel = id; // it can be a path
-      emit(socket, "view/changed", viewOf(guri, id, person));
-    } catch (error) {
-      if (channel !== null && channel === socket.data.channel) {
-        socket.data.channel = null;
-        emit(socket, "channel/move", { channel: null });
-      }
-      emit(socket, "notice/show", { text: error.message });
-    }
-  }
-
-  async function attend(path, input, socket) {
-    const { data } = socket;
-    const output = await guri.reach(path, input, data);
-
-    if (!data.person) return output;
-    sockets.add(socket);
-    show(socket, Number.isInteger(output?.join) ? output.join : undefined); // before the answer, so whoever waits for it already has the view
-    return output;
-  }
-
-  async function receive(socket, data) {
-    let id;
-    try {
-      const message = JSON.parse(data);
-      id = message.id;
-      send(socket, { id, output: await attend(message.path, message.input ?? {}, socket) });
-    } catch (error) {
-      send(socket, { id, error: error.message, account: error.account });
-    }
-  }
-
-  guri.onChange = () => {
-    queued ??= setImmediate(() => {
-      queued = undefined;
-      for (const socket of sockets) show(socket);
-    });
-  };
-  guri.onNotice = (channel, text) => {
-    console.error(text);
-    for (const socket of sockets) if (channel === undefined || socket.data.channel === channel) emit(socket, "notice/show", { text });
-  };
-  guri.onRefresh = (path) => { for (const socket of sockets) emit(socket, "view/refresh", { path }); };
-  guri.screens = (person, channel) => [...sockets].filter(({ data }) => data.person === person && data.channel === channel).map((socket) => ({
-    join: (target) => emit(socket, "channel/move", { channel: target }),
-    quit: () => emit(socket, "session/quit"),
-    notice: (text) => emit(socket, "notice/show", { text }),
-  }));
-
-  rmSync(path, { force: true });
-  const mask = process.umask(0o177); // the file is created already closed to everybody else
-  Bun.serve({
-    unix: path,
-    fetch: (request, server) => server.upgrade(request, { data: { tries: 0, channel: null } }) ? undefined : new Response("guri", { status: 426 }),
-    websocket: { open: (socket) => { socket.data.close = () => socket.close(); }, message: receive, close: (socket) => void sockets.delete(socket), idleTimeout: 0, maxPayloadLength: MAX_BYTES, backpressureLimit: MAX_BYTES },
-  });
-  process.umask(mask);
 }
 
 // ─── Opening it ──────────────────────────────────────────────────────────────────────────────────
@@ -315,10 +177,10 @@ export async function openGateway(guri, changeKey) {
   if (!guri.owner()) await signUp(guri, terminal.ask);
   for (const { key } of guri.paths.values()) if (key) guri.keys[key.name] ??= await findKey(key, terminal.ask, changeKey);
   terminal.close();
-  serve(guri, join(guri.dir, SOCKET));
+  serve(guri);
   guri.pump();
   guri.bridges.open();
-  console.log(`The gateway is running. Leave it open, and in another terminal: guri tui`);
+  console.log(`The gateway is running. Leave it open, and in another terminal: guri tui${guri.url ? `. Or open ${guri.url}` : ""}`);
   return guri;
 }
 
@@ -341,15 +203,24 @@ export async function tryOut(dir) {
       if (typeof (await guri.plugins.load(plugin))[run] !== "function") throw new Error(`the plugin ${plugin} does not export ${run}`);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
-    serve(guri, join(copy, SOCKET));
-
-    const seen = Promise.withResolvers();
-    const { call } = await connect(`ws+unix://${join(copy, SOCKET)}`, (event, data) => { if (event === "view/changed") seen.resolve(data); });
-    await call("session/open", { name: person, password: person });
-    await Promise.race([seen.promise, Bun.sleep(CHECK_MS).then(() => { throw new Error("the screens get nothing"); })]);
-    await call("path/list");
-    const { failed, text } = await guri.run("person", "help", [], { rows: [], channel: null }, BOT);
-    if (failed) throw new Error(text);
+    guri.config = { ...guri.config, web: false, listen: undefined }; // only its file: the port is of the gateway that is running
+    delete process.env.GURI_LISTEN;
+    const close = serve(guri);
+    try {
+      const ask = async (path, options) => {
+        const response = await fetch(`http://guri${path}`, { unix: join(copy, SOCKET), signal: AbortSignal.timeout(CHECK_MS), ...options });
+        if (!response.ok) throw new Error(`${path}: ${(await response.json()).error}`);
+        return response;
+      };
+      const { token } = await (await ask("/sessions", { method: "POST", body: JSON.stringify({ name: person, password: person }) })).json();
+      const headers = { authorization: `Bearer ${token}` };
+      const events = (await ask("/events", { headers })).body.getReader();
+      if (!new TextDecoder().decode((await events.read()).value).startsWith("event: hello")) throw new Error("the screens get nothing");
+      await events.cancel();
+      await ask("/paths", { headers });
+      const { failed, text } = await guri.run("person", "help", [], { rows: [], channel: null }, BOT);
+      if (failed) throw new Error(text);
+    } finally { close(); }
   } finally { rmSync(copy, { recursive: true, force: true }); }
 }
 
@@ -364,19 +235,19 @@ function runSync(command) {
 }
 
 /**
- * Saves a reduced copy of an image, with the tools of macOS. It is synchronous so that Enter cannot get ahead of it.
+ * A reduced copy of an image, as JPEG, with the tools of macOS. It is synchronous so that Enter cannot get ahead of it.
  * @param {string} [path] the clipboard if there is none
- * @param {string} folder where the images are
- * @param {string} [data] the image in base64, when a screen sends it instead of a path
- * @returns {string} the mark that names it in a message
+ * @param {Buffer} [given] the image itself, instead of a path
+ * @returns {Buffer}
  */
-export function attach(path, folder, data) {
+export function reduce(path, given) {
   const base = join(tmpdir(), `guri-${crypto.randomUUID()}`);
   const [copied, reduced] = [`${base}.png`, `${base}.jpg`];
   const source = path ?? copied;
 
   try {
-    if (data) writeFileSync(copied, Buffer.from(data, "base64"), { mode: 0o600 });
+    if (!Bun.which("sips")) throw new Error(path || given ? "this computer cannot reduce an image: send a JPEG that is not large" : "there is no image in the clipboard");
+    if (given) writeFileSync(copied, given, { mode: 0o600 });
     else if (!path) {
       try {
         runSync(["osascript", "-e", "set picture to the clipboard as «class PNGf»", "-e", `set f to open for access POSIX file "${copied}" with write permission`, "-e", "write picture to f", "-e", "close access f"]);
@@ -388,52 +259,52 @@ export function attach(path, folder, data) {
     if (sides.length < 2) throw new Error("that file is not an image");
     const resize = Math.max(...sides) > IMAGE_SIDE ? ["-Z", String(IMAGE_SIDE)] : []; // -Z would also enlarge
     runSync(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "85", ...resize, source, "--out", reduced]);
-
-    const bytes = readFileSync(reduced);
-    const name = `${new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 16)}.jpg`;
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, name), bytes);
-    return `[image ${name}]`;
+    return readFileSync(reduced);
   } finally {
     for (const file of [copied, reduced]) rmSync(file, { force: true });
   }
 }
 
-/** The gateway opens again when its code changes, so it can be away for a moment. */
-async function connectSoon(url) {
-  for (let i = 1; ; i++) {
-    try {
-      return await connect(url);
-    } catch (error) {
-      if (i === RETRIES) throw error;
-      await Bun.sleep(500);
-    }
-  }
+/**
+ * Saves an image that a request brings. Where it was attached reduces it when it can, and otherwise it is done here.
+ * @param {string} folder where the images are
+ * @param {string} data in base64
+ * @returns {string} the mark that names it in a message
+ */
+export function keep(folder, data) {
+  const given = Buffer.from(String(data), "base64");
+  const bytes = given.length <= MAX_IMAGE && given.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ? given : reduce(undefined, given);
+  const name = `${new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 16)}.jpg`;
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, name), bytes);
+  return `[image ${name}]`;
 }
 
 /**
  * Opens a UI, and again each time that a plugin or what the screens share changes.
  * @param {string} name the one of the path <name>/ui/open, which a plugin does
  * @param {string} dir
+ * @param {string} [url] of a gateway on another computer, like http://server:4821. Without it, the one of this folder, by its file
  */
-export async function openUi(name, dir) {
+export async function openUi(name, dir, url) {
   const plugins = new Plugins(dir);
-  const host = { plugins, url: `ws+unix://${join(dir, SOCKET)}`, attach: (path) => attach(path, join(dir, "images")), openTerminal, state: {} }; // `state` is what the plugin keeps when it is loaded again
+  const config = existsSync(join(dir, "config.json")) ? JSON.parse(readFileSync(join(dir, "config.json"), "utf8")) : {};
+  /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
+  const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
+  // `state` is what the plugin keeps when it is loaded again.
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: config[name] ?? {}, image, serveWeb, openTerminal, state: {} };
   let timer;
 
-  async function prepare(open = connectSoon) {
-    const loaded = new Map(); // so a version that worked can start again after its files changed
-    const load = (plugin) => loaded.get(plugin) ?? loaded.set(plugin, plugins.load(plugin)).get(plugin);
-    const { call, close } = await open(host.url);
-    const { paths: rows } = await call("path/list", { under: name }).finally(close);
-
-    // Only that one: the others can be newer than the ui.js that this process opened with.
-    if (!rows.length) throw new Error(`there is no UI called ${name}: no plugin does ${name}/ui/open`);
-    const { "ui/open": start } = await connectUi(rows, load, "ui/open");
-    return () => start({ ...host, rows, load });
+  async function prepare() {
+    const page = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`);
+    if (!page) throw new Error(`there is no UI called ${name}: no plugin does ${name}/ui/open`);
+    const { [page.function]: open } = await plugins.load(page.plugin);
+    if (typeof open !== "function") throw new Error(`${name}/ui/open needs ${page.function}, and the plugin ${page.plugin} does not export it`);
+    return () => open({ ...host, page });
   }
 
-  let open = await prepare(connect);
+  await connect(host).call("GET /health");
+  let open = await prepare();
   let stop = await open();
 
   async function reload() {

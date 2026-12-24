@@ -1,0 +1,84 @@
+/** The connection with a gateway, which is all that a UI made from scratch needs. The browser loads this file, so it cannot use anything of Bun. */
+
+const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
+
+/**
+ * A gateway, as a screen or a script reaches it: the other end of server.js.
+ * @param {{ url?: string, unix?: string }} [where] its address, which is the one of this page if there is none, or its file when it is on this computer
+ */
+export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
+  let stream; // what stops the one that is open
+
+  async function request(method, path, body, more = {}) {
+    try {
+      return await fetch(url + path, { unix, method, body, ...more, headers: { ...(gateway.token && { authorization: `Bearer ${gateway.token}` }), ...more.headers } });
+    } catch {
+      throw new Error(method === "POST" && path === "/messages" ? "the gateway did not answer. Check if your last message arrived" : "the gateway is not running. Open it in another terminal: guri gateway");
+    }
+  }
+  /** Throws what the gateway says that went wrong, with its `status`. */
+  async function checked(response) {
+    if (response.ok) return response;
+    const { error, account } = await response.json().catch(() => ({ error: `the gateway answered ${response.status}` }));
+    throw Object.assign(new Error(error), { status: response.status, account });
+  }
+
+  const gateway = {
+    /** @type {string | undefined} the one of the session, which POST /sessions gives and goes in every request after it. Never in an address */
+    token: undefined,
+    /**
+     * @param {string} route like "PATCH /channels/:channel". What it names with a colon is taken from the input
+     * @param {Record<string, any>} [input] the rest goes in the address of a GET, and in the body of the others
+     */
+    async call(route, input = {}) {
+      const [method, pattern] = route.split(" ");
+      const rest = { ...input };
+      const path = pattern.replace(/:(\w+)/g, (_, name) => {
+        const value = rest[name];
+        delete rest[name];
+        return encodeURIComponent(value);
+      });
+      const query = new URLSearchParams(Object.entries(rest).filter(([, value]) => value !== undefined)).toString();
+      const response = await request(method, method === "GET" && query ? `${path}?${query}` : path, method === "GET" ? undefined : JSON.stringify(rest));
+      const output = await (await checked(response)).json();
+      if (route === "POST /sessions") gateway.token = output.token;
+      return output;
+    },
+    /**
+     * Opens GET /events. It throws if the gateway does not give it.
+     * @param {(event: string, data: any, id?: number) => void} onEvent
+     * @param {number} [after] the id of the last message that arrived, for what was missed since
+     * @returns {Promise<{ cut: Promise<void> }>} once it is open, with what ends when it is cut
+     */
+    async listen(onEvent, after) {
+      const stop = new AbortController();
+      const response = await checked(await request("GET", "/events", undefined, { signal: stop.signal, headers: after === undefined ? {} : { "last-event-id": String(after) } }));
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let pending = "";
+      let silent;
+
+      stream = stop;
+      const read = async () => {
+        try {
+          for (;;) {
+            clearTimeout(silent);
+            silent = setTimeout(() => stop.abort(), SILENT_MS);
+            const { value, done } = await reader.read();
+            if (done) break;
+            const parts = (pending + decoder.decode(value, { stream: true })).split("\n\n");
+            pending = parts.pop();
+            for (const part of parts) {
+              const { event, data, id } = Object.fromEntries(part.split("\n").filter((line) => !line.startsWith(":")).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 2)]));
+              if (event) onEvent(event, JSON.parse(data), id && Number(id));
+            }
+          }
+        } catch {} // it was cut
+        clearTimeout(silent);
+      };
+      return { cut: read() };
+    },
+    close: () => stream?.abort(),
+  };
+  return gateway;
+}
