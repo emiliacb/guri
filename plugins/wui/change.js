@@ -18,7 +18,22 @@ export function createChanges({ panel, say, copy }) {
       const { text, copy: shown } = await panel.change(change, given);
       if (shown) answered = () => answerDialog(title, text, shown, copy);
       else if (text && ["action", "secret"].includes(type)) say(text);
-    } catch ({ message }) { return message; }
+    } catch ({ message, account }) {
+      if (!account?.locked) return message;
+      return await unlock(message) ? send({ title, type }, change, given) : message;
+    }
+  }
+
+  /** A session that began with another service does not have the key of the accounts, which only the password gives. */
+  async function unlock(help) {
+    let opened = false;
+    await formDialog({ title: "Write your password", help, label: "Go on", fields: [{ name: "password", title: "Your password", type: "secret" }] }, { copy, async save(given) {
+      try {
+        await panel.change({ path: "PUT /sessions/current/password" }, given);
+        opened = true;
+      } catch ({ message }) { return message; }
+    } });
+    return opened;
   }
 
   /** For what has no field to say it next to. */
