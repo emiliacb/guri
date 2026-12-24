@@ -55,7 +55,7 @@ const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
 const UNLOCK_MS = 15_000; // for the screens to connect again after the gateway opens
 const RETRY_MS = [5_000, 30_000, 120_000];
 const MAX_BOT_REPLIES = 10; // in a row without using tools, so 5 round trips
-const ACK = "👍"; // a bot that answers only this wakes nobody
+export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
 
 /** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. */

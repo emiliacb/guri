@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS messages (
   author INTEGER NOT NULL REFERENCES agents(id),
   -- JSON. The type Content in guri.js explains each field. These are the usual ones:
   --   {"text": "hello"}                                         what somebody said
+  --   {"text": "@helper look for it", "sent": true, "asked": 8}  what a bot wrote in another channel, with the id of the message that made it do it
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
   --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z", "every": "1d"}
   --                                                             a routine: a message for later, which wakes nobody while it is only this. first is

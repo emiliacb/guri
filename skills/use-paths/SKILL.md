@@ -88,7 +88,7 @@ A channel can be its id, its path, or @name for the private conversation with th
 `GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
 
 - `channel`, `agent`, `status`, `work` and `view`: a row that changed, whole, as the GET of its list gives it, or `{ id, gone: true }` when it is not there anymore. `work` is what the bots owe in a channel
-- `message`: a new one, with its id as the id of the event, or `{ id, channel, gone: true }` for one that was taken back
+- `message`: a new one, with its id as the id of the event, and in `notify` why the person has to be told of it, `answer`, `failed`, `mention` or `new`, if they have to: it is already decided, with what they chose for the channel and what their other screens have in front. Or `{ id, channel, gone: true }` for one that was taken back
 - `notice`, with a `text` and maybe a `channel`; `move`, which takes the screens that show `from` to `to`; `quit`, which closes them; and `refresh`, with the `path` of a view to ask for again
 
 After a cut, send the id of the last message in `Last-Event-ID` and what was missed comes before `ready`. After more than 1000 messages it starts from now: `last` in hello is then another one, and `GET /messages` has the rest. A line that starts with a colon comes every 15 seconds, so nothing in the middle closes it.

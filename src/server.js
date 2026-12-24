@@ -60,7 +60,7 @@ export function serve(guri) {
         stream.sent[event] = texts;
       }
       for (const { id, channel } of old) if (id <= stream.last && seen.reads(channel)) send(stream, "message", seen.messages("m.id = ?", id)[0] ?? { id, channel, gone: true });
-      for (const message of seen.messages("m.id > ?", stream.last)) send(stream, "message", message, message.id);
+      for (const message of seen.messages("m.id > ?", stream.last)) send(stream, "message", { ...message, notify: guri.attention.tell(stream.person, message.id) }, message.id);
       stream.last = guri.lastId();
     }
   }
@@ -91,6 +91,7 @@ export function serve(guri) {
     stream.looking = channel;
     if (channel) guri.attention.see(person, channel, message);
   };
+  guri.attention.isLooking = (person, channel) => [...streams].some((stream) => stream.person === person && stream.looking === channel);
   guri.onChange = (message) => {
     if (message) old.push(message);
     queued ??= setImmediate(() => {
