@@ -133,17 +133,18 @@ function notifications(guri, { person }) {
   }] }];
 }
 
-function agents(guri) {
+async function agents(guri, who) {
   const models = guri.models.map(({ name }) => ({ value: name, title: name }));
   return [{ options: [{
-    name: "agents", type: "list", title: "Agents", items: guri.agents().filter(({ model }) => model).map(({ name, model, color, profile: about }) => {
+    name: "agents", type: "list", title: "Agents", items: await Promise.all(guri.agents().filter(({ model }) => model).map(async ({ name, model, color, profile: about }) => {
       const change = (field) => ({ path: "PATCH /agents/:name", input: { name }, field });
       return { name, title: `@${name}`, help: model, color: color ?? undefined, options: [
         { name: `agent.${name}.model`, type: "choice", title: "Model", help: "The one that answers, for everybody", value: model, choices: withNow(models, model, `${model}, which is not there now`), change: change("model") },
         { name: `agent.${name}.color`, type: "text", title: "Color", help: "Each agent chooses its own: ask it for another one", value: color ?? "the usual one" },
         { name: `agent.${name}.profile`, type: "write", kind: "long", title: "Profile", help: "Its personality, what it is for and how it works", value: about ?? "", change: change("profile") },
+        ...(await added(guri, who, "agent", name)).flatMap(({ options }) => options),
       ] };
-    }),
+    })),
   }] }];
 }
 
@@ -212,14 +213,15 @@ function checked(guri, { person }, plugin, option) {
   return { name: `${plugin}.${name}`, title: String(title), type, help, note, value: type === "secret" ? Boolean(value) : value, ...facts, ...(["text", "list"].includes(type) ? {} : { change: reach(change) }) };
 }
 
-/** The options that the plugins add to a section, a group for each path. What is wrong with one is said in its place. */
-const added = (guri, who, section) => Promise.all([...guri.paths.values()].filter(({ settings, by }) => settings === section && guri.can(who.person, by)).map(async ({ path, plugin }) => {
+/** The options that the plugins add to a section, or to an agent of the section of the agents, a group for each path. What is wrong with one is said in its place. */
+const added = (guri, who, section, agent) => Promise.all([...guri.paths.values()].filter(({ settings, by }) => settings === section && guri.can(who.person, by)).map(async ({ path, plugin }) => {
+  const prefix = agent ? `agent.${agent}.${plugin}` : plugin;
   let title = plugin;
   try {
     title = guri.plugins.about(plugin).title;
-    const given = await Promise.race([guri.call(path, {}, who), Bun.sleep(PLUGIN_MS).then(() => { throw new Error("it did not answer"); })]);
-    return { title: String(given.title ?? title), options: given.options.map((option) => checked(guri, who, plugin, option)) };
-  } catch (error) { return { title, options: [{ name: `${plugin}.wrong`, type: "text", title: "Its options cannot be shown", value: error.message }] }; }
+    const given = await Promise.race([guri.call(path, { agent }, who), Bun.sleep(PLUGIN_MS).then(() => { throw new Error("it did not answer"); })]);
+    return { title: String(given.title ?? title), options: given.options.map((option) => checked(guri, who, prefix, option)) };
+  } catch (error) { return { title, options: [{ name: `${prefix}.wrong`, type: "text", title: agent ? `The options of ${title} cannot be shown` : "Its options cannot be shown", value: error.message }] }; }
 }));
 
 /** @returns {Promise<{ sections: Section[] }>} what a person can see and change, in order */
@@ -227,7 +229,7 @@ async function settingsFor(guri, who, wanted) {
   const isOwner = who.person === guri.owner();
   const mine = SECTIONS.filter(({ name, owner }) => (isOwner || !owner) && (!wanted || name === wanted));
   const sections = await Promise.all(mine.map(async ({ owner: _, ...section }) => {
-    const groups = [...section.groups(guri, who), ...await added(guri, who, section.name)];
+    const groups = [...await section.groups(guri, who), ...await added(guri, who, section.name)];
     return { ...section, groups: groups.filter(({ options }) => options.length) };
   }));
   return { sections: sections.filter(({ groups }) => groups.length) };
