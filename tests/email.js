@@ -1,12 +1,12 @@
 /** A mail server with a mailbox, IMAP and SMTP, only on this computer. Its certificate is made each time and only the tests trust it. */
-import { mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "node:tls";
+import { newFolder } from "./folders.js";
 
 /** @param {string} [host] the only one that the certificate is for */
 export function createCertificate(host = "localhost") {
-  const dir = mkdtempSync(join(tmpdir(), "guri-email-"));
+  const dir = newFolder();
   const [key, cert] = [join(dir, "key.pem"), join(dir, "cert.pem")];
   const { success, stderr } = Bun.spawnSync(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", `/CN=${host}`, "-addext", `subjectAltName=DNS:${host}`, "-keyout", key, "-out", cert]);
   if (!success) throw new Error(stderr.toString());

@@ -1,7 +1,7 @@
 /** tui in a terminal that is not on any screen, with a person that writes. */
-import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { newFolder } from "./folders.js";
 import { PASSWORD, ROOT, until } from "./setup.js";
 
 export const [UP, DOWN, RIGHT, LEFT] = ["A", "B", "C", "D"].map((letter) => `\x1b[${letter}`);
@@ -9,7 +9,7 @@ export const ESCAPE = "\x1b";
 export const plain = (text) => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07/g, ""); // a notification is in no row
 
 export function createTerminal(guri) {
-  const code = mkdtempSync(join(tmpdir(), "guri-test-")); // a copy, because a test changes it
+  const code = newFolder(); // a copy, because a test changes it
   const copied = join(code, "copied"); // instead of the clipboard of who runs this
   const rows = new Map(); // what each one shows, by number
   const decoder = new TextDecoder(); // only one: a character can arrive in two parts
