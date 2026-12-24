@@ -4,7 +4,7 @@ One Linux machine of [boat.dev](https://docs.boat.dev) for each agent. Without t
 
 - A machine starts when a message asks something to its agent: an @, a private conversation or a task from another bot. A /command does not start it, and an agent that nobody writes to has none.
 - `bash`, and an agent that is a program, like a coding CLI, run in it. If boat fails the bot gets the error: nothing runs on the machine of the gateway instead.
-- It stops when the agent has been idle for a while, and starts again with the same disk on the next message. What was running in the background ends when it stops.
+- It stops when the agent has been idle for `idle_seconds`, or for half of it if the last thing that it did was a command, and starts again with the same disk on the next message. What was running in the background ends when it stops.
 
 ## Turning it on
 
@@ -31,7 +31,7 @@ A plan also limits how many machines start: 12 per minute, 60 per hour and 200 p
 ## Who can read what
 
 - The commands of a bot run as the user `guri`, without sudo or docker. If that user could become another one, the machine is not used.
-- A program that gets a secret, like the token of a person, runs as `user`, the one of boat. The secret goes in the environment of that program and nowhere else, and its home is an empty folder that goes away. Linux does not let `guri` read the environment of a program of another user, also from something that was left in the background by the turn of somebody else.
+- A program that gets a secret, like the token of a person, runs as `user`, the one of boat. The secret goes through the API of boat to the environment of that program, never in its arguments or in a file of guri, and its home is an empty folder that goes away. So the token that each person connects is given to boat. Linux does not let `guri` read the environment of a program of another user, also from something that was left in the background by the turn of somebody else. What nobody has checked in a real machine is if `guri` can act as `user` through what boat itself has there, like its agent in the port 8911 or the desktop.
 - The machines are created with `noEnv`, so nothing of the boat account is inside, and with `monitoring` off, so boat does not keep the commands or what they print.
 - All the people who talk to an agent share its machine, so what one asks it to save, another can ask it to read.
 

@@ -20,6 +20,7 @@ const MAX_INPUT = 5_000_000; // bytes that boat takes for a program
 const START_MS = 180_000;
 const REQUEST_MS = 60_000;
 const POLL_MS = 500;
+const LATE_MS = 1_000; // what the news of the start of a command can take
 const KILLED = 137; // how a program ends when it is stopped by force
 const UP = ["ready", "idle", "running"];
 const PASSING = ["machine_not_running", "sandbox_not_ready", "sandbox_stopping", "sandbox_resuming"]; // nothing was done, and it can be once the machine is there
@@ -96,7 +97,7 @@ async function execute(who, id, { command, user, env, input, seconds, maxChars =
       if (type === "stdout") ran.output = (ran.output + data).slice(-maxChars);
       if (type === "stderr") ran.errors = (ran.errors + data).slice(-maxChars);
       if (type === "error") throw problem({ code: error, message, retryable });
-      if (type === "exit") return (exitCode ?? KILLED) === KILLED && Date.now() - began >= seconds * 1_000 ? { ...ran, stopped: seconds } : { ...ran, code: exitCode ?? KILLED };
+      if (type === "exit") return (exitCode ?? KILLED) === KILLED && Date.now() - began >= seconds * 1_000 - LATE_MS ? { ...ran, stopped: seconds } : { ...ran, code: exitCode ?? KILLED };
     }
   }
   throw new Error("boat cut the connection before the command ended. It may have been done: check it before you do it again");
