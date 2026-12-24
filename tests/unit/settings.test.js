@@ -19,11 +19,13 @@ addPlugin(dir, "dice", `
   export const change = (input) => { sides = input.sides; };
   export const options = (_, { person }) => ({ title: "Dice of " + person, options: [{ name: "sides", title: "Sides", type: "write", kind: "number", value: sides, token: "SECRET", change: { path: "PUT /dice", field: "sides" } }] });
   export const bad = () => ({ options: [{ name: "all", title: "All", type: "switch", change: { path: "PATCH /config" } }] });
+  export const lucky = ({ agent }) => { if (agent === "helper") throw new Error("no luck"); return { options: [{ name: "lucky", title: "Lucky", type: "text", value: agent }] }; };
   export const secret = () => ({ options: [{ name: "key", title: "Key", type: "secret", value: "SECRET", fields: [{ name: "key" }], change: { path: "PUT /dice" } }] });`, {
   "agent/wake": facts("roll"),
   "PUT /dice": facts("change", { by: "person" }),
   "GET /dice/options": facts("options", { by: "person", settings: "accounts" }),
   "GET /dice/bad": facts("bad", { by: "person", settings: "accounts" }),
+  "GET /dice/lucky/:agent": facts("lucky", { by: "owner", settings: "agent" }),
   "GET /dice/secret": facts("secret", { by: "owner", settings: "plugins" }),
 });
 addPlugin(dir, "lamp", "export const open = () => {};", { "lamp/ui/open": facts("open") });
@@ -205,6 +207,13 @@ test("a plugin adds its options, only for who can use them, and one that is wron
   expect((await option(emilia, "dice.sides")).value).toBe(20);
   expect(await option(ana, "dice.wrong")).toMatchObject({ type: "text", value: "all: you cannot reach PATCH /config" });
   expect(await option(ana, "dice.key")).toBeUndefined();
+});
+
+test("a plugin adds options to each agent, only for who can use them", async () => {
+  const agents = async (who) => optionsOf(await read(who)).find(({ name }) => name === "agents").items;
+  expect((await agents(emilia)).find(({ name }) => name === "guri").options.at(-1)).toEqual({ name: "agent.guri.dice.lucky", title: "Lucky", type: "text", value: "guri" });
+  expect(await option(emilia, "agent.helper.dice.wrong")).toMatchObject({ title: "The options of dice cannot be shown", value: "no luck" });
+  expect((await agents(ana)).flatMap(({ options }) => options).filter(({ name }) => name.includes("dice"))).toEqual([]);
 });
 
 test("the link with another service, and who loses their access loses it too", async () => {
