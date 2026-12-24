@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { PORT, URL, createBrowser } from "../browser.js";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { addViews, createGateway, provider, until, views } from "../setup.js";
+import { addViews, createGateway, provider, routinesOf, until, views } from "../setup.js";
 
 const guri = createGateway();
 const { boxOf, cdp, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, still, value, write } = createBrowser(guri);
@@ -287,7 +287,7 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
 }, 15_000);
 
 test("the routines are in their own tab, and not with the channels", async () => {
-  guri.routines.create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
   guri.create("routines/check-mail-1", "emilia");
   await until(() => value('document.querySelector("#left").textContent.includes("Routines")'), "the tab");
   expect(await rows("left")).not.toContain("#routines");

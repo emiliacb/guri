@@ -43,7 +43,6 @@ import { Db, FIELDS, Fatal } from "./db.js";
 import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
 import { Sessions } from "./sessions.js";
-import { createRoutines } from "./routines.js";
 import { NAMES, isPath } from "./places.js";
 import { EMPTY, amended, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
@@ -66,17 +65,16 @@ const SETTINGS = { bots: [BOT], ...FIRST };
 /** @typedef {{ name: string, model: string | null, password: string | null, channels?: string[], profile?: string | null, color?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot, and the paths of the channels it joined */
 
 /**
- * What a message holds, without its text when the person took it back before any bot read it:
+ * What a message holds. A field that is not here is of a plugin, and the screens get it as it is. Without its text when the person took it back before any bot read it:
  *   - `text`: what somebody said. From a bot it also ends its turn, and it is empty when it chose not to answer.
  *   - `system`: comes with the `text` that answers a command, or that says what went wrong. The bot saves it, but it is not the bot who speaks.
  *   - `failed`: comes with a `system` text when what a person asked for did not end well, or with a `result`.
  *   - `by`: comes with a `failed` text. The person who stopped the bot.
- *   - `asked`: comes with `sent`. The id of the message that made the bot write it, which can be in another channel.
+ *   - `asked`: the id of the message that made a bot write this one, which can be in another channel. In one of a person, they did not write it now: a plugin did, in their name.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `log`: what it had before each change, as change() in db.js writes it. Nobody gets it with the message: logOf() reads it.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
- *   - `first`, `every`, `stopped`: come with a `text`. It is a routine, so nobody answers it: routines.js writes the text again at its times.
- *   - `routine`: comes with a `text`. The id of the routine that wrote it.
+ *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
@@ -90,9 +88,6 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @property {boolean} [sent]
  * @property {number} [child]
  * @property {string} [first]
- * @property {string} [every]
- * @property {boolean} [stopped]
- * @property {number} [routine]
  * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
  * @property {Block[]} [blocks]
  * @property {number} [began]
@@ -176,7 +171,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
 
 /**
  * Something that guri does. The function of a plugin also gets in `who` a `call(path, input)` that runs another path for the same one
- * who asks, `before(input)`, the path that it replaced, `dir`, the folder of the data, `owner`, the name of the first person, `url`, the address of
+ * who asks, `guri`, the program itself, for what no path does, `before(input)`, the path that it replaced, `dir`, the folder of the data, `owner`, the name of the first person, `url`, the address of
  * the gateway for a browser if it has one, `key`, the API key that the path says it needs, and
  * `settings`, what config.json says of the name in `when`.
  * @typedef {object} Path
@@ -289,7 +284,6 @@ export class Guri extends Db {
     this.core = createPaths(this);
     this.sessions = new Sessions(this);
     this.attention = createAttention(this);
-    this.routines = createRoutines(this);
     this.bridges = new Bridges(this);
     Object.assign(this, createWork(this));
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ channels: { "/": SETTINGS } });
@@ -324,7 +318,7 @@ export class Guri extends Db {
       const run = async (input, who = {}) => {
         const { [name]: run } = await this.plugins.load(plugin);
         if (typeof run !== "function") throw new Fatal(`${path} needs ${name}, and the plugin ${plugin} does not export it`);
-        return run(input, { ...who, key: key && this.keys[key.name], settings: this.config[when] ?? this.opened?.[when], dir: this.dir, owner: this.owner(), url: this.url, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
+        return run(input, { ...who, guri: this, key: key && this.keys[key.name], settings: this.config[when] ?? this.opened?.[when], dir: this.dir, owner: this.owner(), url: this.url, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
       };
       paths.set(path, { ...before, ...facts, path, plugin, function: name, run });
     }
@@ -728,7 +722,7 @@ export class Guri extends Db {
     return changed;
   }
 
-  /** Takes back a message that no bot has started with. Its row stays without the text, because without a row the next message could get the same id, and a routine would be written again. */
+  /** Takes back a message that no bot has started with. Its row stays without the text, because without a row the next message could get the same id, and a plugin that wrote it would do it again. */
   take(id, person) {
     const [message] = this.find("m.id = ?", id);
     const bots = [...this.states].filter(([bot]) => message?.author === person && message.content.text && this.asks(bot, message));

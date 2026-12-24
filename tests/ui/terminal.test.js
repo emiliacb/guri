@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { addViews, createGateway, provider, until, views } from "../setup.js";
+import { addViews, createGateway, provider, routinesOf, until, views } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
 
 const guri = createGateway();
@@ -378,7 +378,7 @@ test("the master key takes a tab to the other side, and the channels stay", asyn
 });
 
 test("the routines are in their own tab, and not with the channels", async () => {
-  guri.routines.create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
   guri.create("routines/check-mail-1", "emilia");
   await sees("‹ Routines ");
   await press(LEFT, LEFT, LEFT);

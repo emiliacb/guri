@@ -170,6 +170,11 @@ export async function findKey({ name, title, url, env = "" }, ask, change) {
   return key;
 }
 
+/** Runs what the plugins do on their own, without waiting for it. */
+export function openServices(guri) {
+  for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) Promise.resolve().then(() => guri.call(path)).catch(({ message }) => console.error(`${path}: ${message}`));
+}
+
 /**
  * @param {Guri} guri
  * @param {boolean} changeKey
@@ -187,7 +192,7 @@ export async function openGateway(guri, changeKey) {
   guri.pump();
   guri.bridges.open();
   guri.attention.away.open();
-  guri.routines.attend();
+  openServices(guri);
   console.log(`The gateway is running. Leave it open, and in another terminal: guri tui${guri.url ? `. Or open ${guri.url}` : ""}`);
   return guri;
 }

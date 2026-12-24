@@ -1,7 +1,7 @@
 /** Which messages notify each person, and why. */
 import { afterAll, expect, test } from "bun:test";
 import { Fatal } from "../../src/guri.js";
-import { addPlugin, client, createGateway, createGuri, provider, say, settle, until } from "../setup.js";
+import { addPlugin, client, createGateway, createGuri, provider, routinesOf, say, settle, until } from "../setup.js";
 
 /** Why each message of a channel notifies a person, or a - for the ones that do not. */
 const reasons = (guri, path, person = "emilia", after = 0) => guri.find("c.path = ? AND m.id > ? AND m.content ->> '$.text' IS NOT NULL", path, after).map((message) => guri.attention.reasonFor(person, message) ?? "-").join(" ");
@@ -58,16 +58,16 @@ test("steps, thumbs up, empty answers, new channels and names do not", async () 
 
 test("what a routine answers notifies, and what it writes to start does not, for anybody", async () => {
   const guri = createGuri();
-  guri.routines.create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
   guri.join("routines", "ana");
   setLevel(guri, "routines", "all", "ana");
   const [{ id }] = guri.find("c.path = 'routines'");
   const channel = guri.create("routines/check", "emilia");
-  guri.dispatch({ channel, author: "emilia", content: { text: "@guri check the mail", routine: id } });
+  guri.dispatch({ channel, author: "emilia", content: { text: "@guri check the mail", asked: id, routine: id } });
   guri.pump();
   await settle(guri);
   expect([reasons(guri, "routines"), reasons(guri, "routines/check"), reasons(guri, "routines/check", "ana")]).toEqual(["- -", "- answer", "- new"]);
-  guri.attention.fail("the routine failed", { channel: guri.channelId("routines"), routine: id });
+  guri.attention.fail("the routine failed", { channel: guri.channelId("routines"), asked: id, routine: id });
   expect([reasons(guri, "routines"), reasons(guri, "routines", "ana")]).toEqual(["- - failed", "- - -"]);
 });
 

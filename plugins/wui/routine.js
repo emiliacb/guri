@@ -5,7 +5,7 @@ import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 
-export const ROUTINES = "GET /routines"; // the view of the core with them
+export const ROUTINES = "GET /routines"; // the view of the plugin with them
 const UNITS = { m: "minute", h: "hour", d: "day", w: "week" };
 
 /** What a row of the view says. The gateway gives the times as a text, so what does not fit is left as it came. */
@@ -21,6 +21,9 @@ export function readRoutine({ id, title, text = "" }) {
 
 /** Only the ones that are still written: the view also has the channels that they opened. */
 export const isRoutine = ({ view, id, header }) => view === ROUTINES && !header && typeof id === "number";
+
+/** The id of the routine that a message is, or that wrote it. */
+export const routineOf = ({ id, content }) => content.routine ?? (content.first ? id : undefined);
 
 export const clock = (size = "") => element("span", `clock ${size}`, icon("clock", { size: size ? 20 : 15 }));
 

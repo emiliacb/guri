@@ -114,15 +114,13 @@ CREATE TABLE IF NOT EXISTS messages (
   --                                                             one that changed: what it says now, and in log, for each change, who made it, when
   --                                                             and what the fields that changed had before. Its at and its author stay the same
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
-  --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z", "every": "1d"}
-  --                                                             a routine: a message for later, which wakes nobody while it is only this. first is
-  --                                                             its first time, in UTC, and every is once, or a number of m, h, d or w. It has
-  --                                                             "stopped": true when it was stopped. It is in the channel routines
-  --   {"text": "@guri check the mail", "routine": 12}           what a routine wrote when its time came, with its id, in a channel inside that one.
-  --                                                             It is how guri knows that this time was done
+  --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z"}
+  --                                                             for later, so nobody answers it: a plugin, like routines, writes it again when
+  --                                                             its time comes. The other fields that it has are of the plugin
+  --   {"text": "@guri check the mail", "asked": 12}             what a plugin wrote in the name of a person, with the id of the message that made it
   --   {"text": "guri could not finish: ...", "system": true, "failed": true}
   --                                                             what guri says of something that a person asked for and did not end well. It also has
-  --                                                             "asked" or "routine", the id of what asked for it, when no bot was answering
+  --                                                             "asked", the id of what asked for it, when no bot was answering
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
   --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away

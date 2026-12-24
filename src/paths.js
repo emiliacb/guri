@@ -124,7 +124,7 @@ export function createPaths(guri) {
         const chosen = [...guri.paths.values()].filter(({ path, by }) => (!under || path.includes(under)) && (person || tool || by?.includes("guest")));
         const direct = chosen.filter(({ direct, by }) => direct && (by.includes("person") || person === guri.owner())).map(({ direct, help }) => `/${direct}  ${help}`);
         const commands = person ? [...guri.usable("person").filter((one) => chosen.includes(one)).map(({ slash, params = [], help }) => `/${[slash, ...params].join(" ")}  ${help}`), ...direct] : [];
-        const names = under ? [] : ["@name  go to your private conversation with that agent", "#channel  go to a channel, or create it if there is none. With spaces, #terminal/'new trip'", "For everything else, like statuses, routines, profiles or colors, ask an agent in your own words"];
+        const names = under ? [] : ["@name  go to your private conversation with that agent", "#channel  go to a channel, or create it if there is none. With spaces, #terminal/'new trip'", "For everything else, like statuses, profiles or colors, ask an agent in your own words"];
         return {
           text: (tool ? chosen.map(({ path, by = "code", slash, params = [], help }) => `${path} (${by}${slash ? `, /${slash}` : ""}) {${params.join(", ")}}: ${help}`) : [...names, ...commands]).join("\n"),
           paths: chosen.map(({ run, ...facts }) => ({ params: [], ...facts })),
@@ -398,25 +398,6 @@ export function createPaths(guri) {
       },
     },
     "DELETE /statuses/:name": { by: "person", params: ["name"], help: "delete a status. Its channels and its agents stay, without one", run: ({ name }) => guri.editStatus(name, { remove: true }) },
-    "GET /routines": {
-      by: "person", help: "your routines, and the channels that they opened",
-      /** The tab is there since somebody has the first one. */
-      get view() { return guri.exists("routines") ? "Routines" : undefined; },
-      run: (_, { person }) => guri.routines.list(person),
-    },
-    "POST /routines": {
-      by: "person bot", params: ["first?", "every?", "text?", "stop?"],
-      help: "write a text at a time, and again after a while, in a channel of its own where a bot does it. With nothing, your routines",
-      get call() { return `{first, every, text}: writes text at that time, in the name of the person, in a new channel inside routines, where the bot that it names with @ answers, or you. first is in UTC, like 09:00 for the next one or 2027-01-31T09:00: turn the time of the person into it. The clock here is ${new Date().toString().slice(25, 33)}. every is once, or like 15m, 2h, 1d or 1w. {stop}: stops the one with that number. {}: the ones of the person.`; },
-      run({ first, every, text, stop }, who) {
-        const { person, work } = who;
-        if (stop !== undefined) return guri.routines.stop(stop, person, who.tool ? who.bot : person);
-        if (!first) return guri.routines.list(person);
-        if (work?.rows.some((row) => row.asks && (!row.person || row.content.routine))) throw new Error("only a person can ask for a routine, and not another routine");
-        return guri.routines.create({ first, every, text }, who);
-      },
-    },
-    "DELETE /routines/:id": { by: "person", params: ["id"], help: "stop a routine of yours", run: ({ id }, { person }) => ({ text: guri.routines.stop(id, person) }) },
     "session/quit": {
       by: "person bot", slash: "quit", as: "quit", help: "close your screen", tool: { help: "close the screen of the person. The bots keep working" },
       run(_, who) {

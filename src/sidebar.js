@@ -60,7 +60,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   function channelsAt(where) {
     const known = nested ? withPeople(app).sort((a, b) => Number(isDirect(a)) - Number(isDirect(b))) : app.places();
     const places = state.channel === null || known.some(({ id }) => id === state.channel) ? known : [...known, { id: state.channel, name: app.placeName(state.channel) }];
-    const all = places.filter(({ name }) => sideOf(name) === where && !isRoutine({ name })); // those are in their own tab
+    const all = places.filter(({ name }) => sideOf(name) === where && !viewOf({ name })); // those are in their own view
     const here = `${app.placeName(state.channel)}/`;
     const items = all.map((item) => {
       const [parent] = all.filter(({ name }) => item.name.startsWith(`${name}/`)).sort((a, b) => b.name.length - a.name.length);
@@ -73,7 +73,8 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
 
   const isDirect = ({ name }) => name.startsWith("@");
   const sideOf = (name) => isDirect({ name }) && !nested ? "right" : "left";
-  const isRoutine = ({ name }) => /^#routines(\/|$)/.test(name);
+  /** The view that keeps a channel, if one does. */
+  const viewOf = ({ name }) => app.views().find(({ channel }) => channel && `${name}/`.startsWith(`#${channel}/`));
   const isNew = ({ id }) => app.unseen(id) > 0;
   /** The channel that a row opens. One of a view says it in its first action. */
   const channelOf = ({ id, actions: [first] = [] }, view) => !view ? id : first?.path === "GET /channels/:channel" ? first.input?.channel : undefined;
@@ -118,11 +119,8 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   function sidebar(where, visible = false) {
     const all = tabsAt(where);
     const path = pathAt(where);
-    const news = {
-      channels: () => app.places().some((one) => sideOf(one.name) === where && !isRoutine(one) && isNew(one)),
-      "GET /routines": () => app.places().some((one) => isRoutine(one) && isNew(one)),
-    };
-    const tabs = all.length > (nested && where === "right" ? 0 : 1) ? all.map((tab) => ({ ...tab, current: tab.path === path, news: tab.path !== path && Boolean(news[tab.path ?? "channels"]?.()) })) : [];
+    const hasNews = (tab) => app.places().some((one) => isNew(one) && viewOf(one)?.path === tab && (tab || sideOf(one.name) === where));
+    const tabs = all.length > (nested && where === "right" ? 0 : 1) ? all.map((tab) => ({ ...tab, current: tab.path === path, news: tab.path !== path && hasNews(tab.path) })) : [];
     const focused = side?.where === where;
     const { items: listed, level = null, isOpen = () => false, loaded, error = "" } = path ? app.view(path, visible || focused) : channelsAt(where);
     const opened = listed.map((item) => channelOf(item, path));
@@ -426,7 +424,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     sidebar,
     /** Whether there is something new at each side, for a UI that hides it. */
     news() {
-      const at = app.places().filter(isNew).map((one) => isRoutine(one) ? state.sides["GET /routines"] ?? "left" : sideOf(one.name));
+      const at = app.places().filter(isNew).map((one) => viewOf(one) ? state.sides[viewOf(one).path] ?? "left" : sideOf(one.name));
       return { left: at.includes("left"), right: at.includes("right") };
     },
     press,

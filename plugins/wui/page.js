@@ -15,7 +15,7 @@ import { openMenu } from "./menu.js";
 import { askToNotify, notifyState, showNotifications } from "./notify.js";
 import { createPeeks } from "./peek.js";
 import { createPlaces } from "./places.js";
-import { ROUTINES, createRoutinePage, isRoutine } from "./routine.js";
+import { ROUTINES, createRoutinePage, isRoutine, routineOf } from "./routine.js";
 import { createSettings } from "./settings.js";
 import { createSidebar } from "./sidebar.js";
 import { createSides } from "./sides.js";
@@ -255,7 +255,7 @@ function openChat(app) {
     waiting.update();
     composer.update();
     if (!selecting && !full) conversation.update(); // after what is below it has its height
-    if (conversation.messages().some(({ message }) => message.content.routine)) app.view(ROUTINES, true); // so a click finds them
+    if (conversation.messages().some(({ message }) => routineOf(message))) app.view(ROUTINES, true); // so a click finds them
     words.update();
     places.update();
     dialogs.update();
