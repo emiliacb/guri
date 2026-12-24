@@ -4,8 +4,7 @@
     "params": ["key", "model", "system", "messages", "tools", "effort", "maxTokens", "seconds"],
     "help": "the next step of a bot, from the Claude API",
     "models": ["opus", "sonnet", "haiku", "fable"],
-    "key": { "name": "anthropic-api-key", "title": "Claude API key", "url": "https://platform.claude.com/settings/keys" },
-    "secrets": ["ANTHROPIC_API_KEY"]
+    "key": { "name": "anthropic-api-key", "title": "Claude API key", "url": "https://platform.claude.com/settings/keys", "env": "ANTHROPIC_API_KEY" }
   },
   "agent/claude/ask": {
     "function": "askCode",
