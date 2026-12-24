@@ -3,9 +3,10 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, what a plugin shows in view.js, the work of the agents in jobs.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
+import { createCenter } from "./center.js";
 import { connect } from "./client.js";
 import { readPlace, startOfPlace, writePlace } from "./places.js";
 import { createSecrets, waysOf } from "./secrets.js";
@@ -64,7 +65,7 @@ export function createApp(where, { state, quit }) {
   }
 
   function move(channel) {
-    Object.assign(state, { channel, scroll: 0 });
+    Object.assign(state, { channel, scroll: 0, center: undefined });
     changed();
   }
 
@@ -309,13 +310,14 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
     app, go, edit, tell, redraw, whole, seek: (start) => api.seek(start),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
+  const center = createCenter({ app, act: sides.act, edit, go, seek: (start) => api.seek(start), redraw });
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
 
   /** To a channel, or to the conversation with a person that is not there yet. */
   function go(channel) {
     if (typeof channel === "string") return void app.visit(channel).catch((error) => { state.notice = error.message; }).finally(redraw);
-    Object.assign(state, { channel, scroll: (erased.times = 0) });
+    Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined });
   }
 
   /**
@@ -429,6 +431,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
       openSettings();
       return true;
     }
+    if (key === "escape" && !sides.isOpen() && !matches().items.length && center.leave()) return true;
     if (key === "escape" && !sides.question()) {
       if (!sides.isOpen() && picked === undefined && !matches().items.length && app.work(state.channel)) app.call("DELETE /channels/:channel/turn", { channel: state.channel }).catch(warn);
       release();
@@ -436,9 +439,15 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
       return true;
     }
     if (sides.isOpen()) return sides.press(key);
+    const attended = center.press(key);
+    if (attended !== undefined) return attended;
+    if (key === "ctrl+x") {
+      center.pick();
+      return true;
+    }
     if (key === "backspace" && erase()) return true;
     if (key === "left" || key === "right") {
-      if (field.text()) return false;
+      if (field.text() && !center.covers()) return false;
       release();
       sides.enter(key);
       state.notice = "";
@@ -501,6 +510,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
       return { items, chosen: choosing ? chosen : -1 };
     },
     sidebar: sides.sidebar,
+    /** What is there instead of a conversation, as createCenter() says. */
+    center,
     isEmpty: sides.isEmpty,
     news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
@@ -529,7 +540,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
     },
     edit,
     /** The small field that is open, apart from the one of the messages: the `start` of its text, a `hint`, and whether it is for the `place`. It is the same object until it is closed. */
-    small: () => sides.naming() ?? seeker.asked(),
+    small: () => sides.naming() ?? center.naming() ?? seeker.asked(),
     /** What is written in it now, or a step up or down in what fits. */
     type(text, step = 0) {
       if (!seeker.asked()) return;
@@ -540,11 +551,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
     /** Enter in it. It stays open if something is wrong. */
     finish(text) {
       if (seeker.asked()) seeker.finish();
-      else sides.giveName(text).then(redraw);
+      else (center.naming() ? center : sides).giveName(text).then(redraw);
       redraw();
     },
     leave() {
       sides.leaveName();
+      center.leaveName();
       seeker.leave();
       redraw();
     },
@@ -560,6 +572,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
     /** What the keys do with what is chosen, and what that channel has, or the one on the screen. */
     about() {
       if (seeker.asked()) return "Enter goes · ↑ ↓ choose · Escape cancels";
+      if (!sides.isOpen() && center.hint()) return center.hint();
       const { row, text, keys } = sides.chosen();
       const { goal, ...open } = app.places().find(({ id }) => id === state.channel) ?? {}; // its goal is over the conversation
       const info = channelText(row ?? open);

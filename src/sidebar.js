@@ -143,7 +143,8 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       rows.splice(at < 0 ? rows.length : at, 1, { id: NAMING, name: "", title: "", naming });
     }
 
-    const current = rows.findLastIndex((row) => state.center ? row.link === state.center.path : !row.header && !row.naming && !row.apart && isOpen(row));
+    const center = state.center?.path ?? viewOf(app.views().filter(isCenter), app.placeName(state.channel))?.path;
+    const current = rows.findLastIndex((row) => center ? row.link === center : !row.header && !row.naming && !row.apart && isOpen(row));
     const found = rows.findIndex(({ id }) => id === side?.id);
     const onBar = focused && tabs.length > 0 && (side.id === BAR || (!list.length && found < 0));
     const note = error || (path && !list.length ? loaded ? "Nothing here yet" : "…" : "");
@@ -220,7 +221,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   /** Does an action of a view, for the person. One with a `confirm` asks it before, and unless it `stays` the sidebar gives up the keys. */
   function act(view, action, stays) {
     if (action.confirm) {
-      side.asking = { view, action, no: false };
+      side = { ...(side ?? { clicked: true }), asking: { view, action, no: false } };
       return;
     }
     if (!stays) side = undefined;
@@ -299,6 +300,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   function answer(key) {
     const { view, action, no } = side.asking;
     side.asking = key === "up" || key === "down" ? { view, action, no: !no } : undefined;
+    if (side.clicked && !side.asking) side = undefined;
     if (key === "enter" && !no) act(view, { ...action, confirm: "" }, true);
     return true;
   }
@@ -409,6 +411,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       const items = options(where, id).flat();
       side = items.length ? { where, id, clicked: true, choosing: [{ items, chosen: 0 }] } : undefined;
     },
+    act,
     isEmpty,
     enter,
     /** Shows what a row has inside, or not. */
