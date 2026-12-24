@@ -9,10 +9,10 @@ addPlugin(dir, "probe", `
   export const who = (input, { person, bot, tool }) => JSON.stringify({ person, tool: tool ? bot : undefined, input });
   export const key = () => "THE KEY";
   export const inner = (_, { call }) => call("probe/key");`, {
-  "probe/who": { function: "who", by: "person bot", as: "who", params: ["person?"] },
-  "probe/people": { function: "key", by: "person", as: "people" },
-  "probe/key": "key",
-  "probe/inner": { function: "inner", by: "person" },
+  "probe/who": { function: "who", by: "person bot", as: "who", params: ["person?"], help: "says who asks" },
+  "probe/people": { function: "key", by: "person", as: "people", help: "is for people" },
+  "probe/key": { function: "key", help: "gives a key" },
+  "probe/inner": { function: "inner", by: "person", help: "runs another" },
 });
 const guri = createGateway(dir);
 const url = `ws+unix://${join(guri.dir, "guri.sock")}`;

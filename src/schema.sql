@@ -116,7 +116,7 @@ CREATE TABLE IF NOT EXISTS messages (
 -- say is read from their folders, and a row here goes over it. For example, to draw the messages of the terminal, which is the
 -- path tui/message/list, with the function myRows of the plugin mine: ('tui', 'message/list', 'mine', 'myRows').
 -- It is the same for a path that is not of a screen, like ('channel', 'rename', 'mine', 'rename'). Who can reach the path stays.
--- A row whose plugin is not there is ignored. Whoever can write here decides which code runs as you.
+-- A row whose plugin is not there, or whose path is not in any plugin.json or in the core, is ignored. Whoever can write here decides which code runs as you.
 CREATE TABLE IF NOT EXISTS ui (
   -- The first name of the path. For a screen it is its own, as in `guri tui` or `guri wui`.
   ui TEXT NOT NULL,

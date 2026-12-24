@@ -55,21 +55,24 @@ export function createPaths(guri) {
 
   return {
     "path/list": {
-      by: "guest person bot", as: "help", help: "this list",
+      by: "guest person bot", as: "help", params: ["under?"], help: "this list, or only what starts with a name, like channel",
+      tool: { help: "every path that guri and its plugins have: who can use it, what it takes and what it does. With under only the ones that start with it, like channel" },
       /** It also reads them again, so a screen that opens finds what the plugins say now. Before logging in it only gives what a screen is made of, and what a guest can reach. */
       run({ under }, { person, tool }) {
         guri.readPaths();
         const all = person || tool || guri.paths.has(`${under}/ui/open`);
-        const commands = person || tool ? guri.usable("person").map(({ as, params = [], help }) => `/${[as, ...params].join(" ")}  ${help}`) : [];
+        const chosen = [...guri.paths.values()].filter(({ path, by }) => (!under || path.startsWith(`${under}/`)) && (all || by?.includes("guest")));
+        const commands = person ? guri.usable("person").filter((one) => chosen.includes(one)).map(({ as, params = [], help }) => `/${[as, ...params].join(" ")}  ${help}`) : [];
+        const names = under ? [] : ["@name  go to your private conversation with that agent", "#channel  go to a channel you are in"];
         return {
-          text: ["@name  go to your private conversation with that agent", "#channel  go to a channel you are in", ...commands].join("\n"),
-          paths: [...guri.paths.values()].filter(({ path, by }) => (!under || path.startsWith(`${under}/`)) && (all || by?.includes("guest"))).map(({ run, ...facts }) => facts),
+          text: (tool ? chosen.map(({ path, by = "code", as, params = [], help }) => `${path} (${by}${as ? `, /${as}` : ""}) {${params.join(", ")}}: ${help}`) : [...names, ...commands]).join("\n"),
+          paths: chosen.map(({ run, ...facts }) => ({ params: [], ...facts })),
         };
       },
     },
 
     "session/open": {
-      by: "guest",
+      by: "guest", params: ["name", "password"], help: "log in",
       async run({ name, password }, { screen }) {
         const hash = guri.agent(name)?.password;
         if (++screen.tries > LOGIN_TRIES) return void screen.close();
@@ -79,10 +82,10 @@ export function createPaths(guri) {
         return { person: name };
       },
     },
-    "view/open": { by: "person", run: ({ channel }, { screen }) => { screen.channel = channel; } },
+    "view/open": { by: "person", params: ["channel?"], help: "choose the channel that the screen shows, or none", run: ({ channel }, { screen }) => { screen.channel = channel; } },
     "path/call": {
-      by: "bot", as: "call", params: ["path", "input?"],
-      get help() { return `Uses the app by its paths, with input as JSON. It is you who acts, not the person. ${reached().filter(({ path }) => !guri.usable("bot").some((tool) => tool.path === path)).map(({ path, call, help = "", params = [] }) => `${path} ${call ?? `{${params.join(", ")}}: ${help}`}`).join(" ")}`; },
+      by: "bot", as: "call", params: ["path", "input?"], help: "use any path that a bot can reach, with its input as JSON",
+      tool: { get help() { return `Uses the app by its paths, with input as JSON. It is you who acts, not the person. ${reached().filter(({ path }) => !guri.usable("bot").some((tool) => tool.path === path)).map(({ path, call, help = "", params = [] }) => `${path} ${call ?? `{${params.join(", ")}}: ${help}.`}`).join(" ")}`; } },
       run({ path, input = "{}" }, who) {
         const found = reached().find((one) => one.path === path);
         if (!found) throw new Error(`path can be ${reached().map((one) => one.path).join(", ")}`);
@@ -93,7 +96,7 @@ export function createPaths(guri) {
       },
     },
     "message/send": {
-      by: "person bot",
+      by: "person bot", params: ["channel", "text"], help: "write in a channel. From a person, what starts with / is a command",
       call: "{channel, text}: writes in another channel. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
       run({ channel, text }, who) {
         if (!who.tool) return guri.send(text, { channel, author: who.person });
@@ -107,10 +110,10 @@ export function createPaths(guri) {
         return `Sent to ${guri.channelPath(id)}.`;
       },
     },
-    "image/attach": { by: "person", run: ({ data }) => attach(undefined, guri.images, String(data)) },
-    "account/connect": { by: "person", run: ({ model, secret }, { person }) => guri.connect(person, model, secret) },
+    "image/attach": { by: "person", params: ["data"], help: "save an image, in base64, and get the mark that names it in a message", run: ({ data }) => attach(undefined, guri.images, String(data)) },
+    "account/connect": { by: "person", params: ["model", "secret?"], help: "connect the account that a model uses, or remove it without a secret", run: ({ model, secret }, { person }) => guri.connect(person, model, secret) },
     "channel/enter": {
-      by: "person",
+      by: "person", params: ["channel"], help: "go to a channel you are in, or to your private conversation with an agent",
       run({ channel }, { person }) {
         guri.needAccounts(person, [String(channel).replace(/^@/, "")]);
         return { join: guri.enter(channel, person) };
@@ -199,7 +202,7 @@ export function createPaths(guri) {
       },
     },
     "channel/list": {
-      by: "bot", call: "{}: the channels with what they have, and the statuses.",
+      by: "bot", help: "the channels with what they have, and the statuses",
       run: (_, { person, bot, channel }) => JSON.stringify({ statuses: listStatuses(), channels: guri.channelsOf(person).filter(({ path }) => guri.visible(bot, guri.channelPath(channel)).includes(path)) }),
     },
     "channel/edit": {
@@ -234,7 +237,7 @@ export function createPaths(guri) {
       },
     },
     "session/quit": {
-      by: "person bot", as: "quit", help: "exit", tool: { help: "close the screen of the person. The bots keep working" },
+      by: "person bot", as: "quit", help: "close your screen", tool: { help: "close the screen of the person. The bots keep working" },
       run(_, who) {
         checkScreen(who);
         return { text: "Closing the screen.", quit: true };
@@ -270,7 +273,8 @@ export function createPaths(guri) {
     },
 
     "model/ask": {
-      /** The next step of a bot, from the provider or the agent that has its model, with the key or the account that its path says it needs. */
+      params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds"], help: "the next step of a bot, from the provider or the agent that has its model",
+      /** With the key or the account that its path says it needs. */
       async run({ model, ...request }, who) {
         const { path, account } = guri.models.find(({ name }) => name === model) ?? {};
         if (!path) throw new Fatal(`no provider offers the model ${model}`);

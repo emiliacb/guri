@@ -5,15 +5,15 @@ description: Add a provider, an agent, a path of your own or a UI to guri, or re
 
 A plugin is a folder, `~/.guri/plugins/<name>/`, with `<name>.js` and `plugin.json`. guri reads it from there, and works the same without it.
 
-Everything that guri does is a path, like `channel/rename`: skills/use-paths has them all. `plugin.json` says which function of the plugin does each path, and a plugin can have any number of them, of any kind. `echo/plugin.json`:
+Everything that guri does is a path, like `channel/rename`: skills/use-paths has them all. `plugin.json` says which function of the plugin does each path, and a plugin can have any number of them, of any kind. Each one needs a `help`, one short sentence that says what it does, and its `params`, so path/list has them all. One that replaces another keeps what it had. `echo/plugin.json`:
 
 ```json
 {
-  "provider/echo/ask": { "function": "ask", "models": ["echo"] },
-  "agent/parrot/ask": { "function": "ask", "color": "#22aa66" },
+  "provider/echo/ask": { "function": "ask", "help": "says how much it read", "models": ["echo"] },
+  "agent/parrot/ask": { "function": "ask", "help": "the same, as an agent", "color": "#22aa66" },
   "dice/roll": { "function": "roll", "by": "person bot", "as": "roll", "help": "roll a die", "params": ["sides?"] },
   "channel/rename": "rename",
-  "lines/ui/open": "open"
+  "lines/ui/open": { "function": "open", "help": "opens a UI that prints lines" }
 }
 ```
 
@@ -52,7 +52,7 @@ A function gets the input of the path and who asks: `person`, `bot`, `channel`, 
 
 - **A provider** is `provider/<name>/ask`. It offers its `models`: `/agent bot echo` creates a bot with one, and guri calls the function for each of its steps. To use a tool, return a `tool_use` block with `stop: "tool_use"`: guri runs it and asks again. With `"key": { "name", "title", "url" }` guri asks for that API key when the gateway opens, keeps it in the keychain and passes it in `key`. `"secrets": ["NAME"]` keeps an environment variable away from the commands of the bots.
 - **An agent** is `agent/<name>/ask`: @parrot is there the first time that the gateway opens with the plugin, and the function answers for it. Its model has its name, or the first of its `models`.
-- **The account of each person**, instead of a key: add next to `ask` a path `account`, like `"agent/parrot/account": { "function": "read", "title": "Parrot", "command": "parrot login" }`. guri asks each person for theirs, the function gets what they pasted in `text` and returns the account or throws what is wrong, and each step gets in `account` the one of who asks. An error with `badAccount` makes guri ask for it again. plugins/claude is an example.
+- **The account of each person**, instead of a key: add next to `ask` a path `account`, like `"agent/parrot/account": { "function": "read", "help": "reads the account", "title": "Parrot", "command": "parrot login" }`. guri asks each person for theirs, the function gets what they pasted in `text` and returns the account or throws what is wrong, and each step gets in `account` the one of who asks. An error with `badAccount` makes guri ask for it again. plugins/claude is an example.
 - **A path of your own**, like `dice/roll`. `by` says who reaches it from outside: a `person` from any screen, and with `as` also by writing `/roll 20`; a `bot` as the tool `roll`; a `guest` before logging in. Without `by` only the code of guri and of the plugins can run it: leave it out of anything that gives or spends a key or an account.
 - **Replacing a path**: say it again. The last one wins, your plugins after the included ones, and it keeps what you do not say, like `by`.
 - **A UI** is `<name>/ui/open`, and `guri lines` opens it. It gets `url`, `openTerminal`, `attach`, `plugins` and `state`, and returns the function that closes it: with it guri loads the UI again when its code changes, and `state` is what it keeps. The one above is made from scratch, with only the paths, and it never returns, so it has to be opened again. To change a part of tui or wui, replace one of theirs, like `"tui/message/list": "myRows"`: src/ui.js lists them. The ones of wui go in `page.js`, because they run in the browser. A row of the table `ui` of chat.db does the same.

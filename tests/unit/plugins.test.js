@@ -85,12 +85,33 @@ test("a plugin.json that does not say which function does a path is not read", (
   expect(() => createGuri(dir)).toThrow('plugin.json of old: "models" has to be a path');
 });
 
+test("every path says what it does, and a plugin with one that does not is refused", async () => {
+  const guri = createGuri(mkdtempSync(join(tmpdir(), "guri-test-"))); // with the included plugins as they are
+  const { paths } = guri.call("path/list", {}, { person: "emilia" });
+  expect(paths.map(({ plugin }) => plugin)).toEqual(expect.arrayContaining([undefined, "claude", "tui", "wui"]));
+  for (const { path, help, params } of paths) expect([path, /^\S.{5,}/.test(help), Array.isArray(params)]).toEqual([path, true, true]);
+  addPlugin(guri.dir, "dice", "", { "dice/roll": "roll" });
+  expect(() => guri.readPaths()).toThrow('dice/roll, of the plugin dice, needs a "help"');
+  close(guri);
+});
+
+test("a bot can get the list of all the paths", async () => {
+  const guri = createGuri();
+  provider.answers = [[["help", { under: "channel" }], ["call", { path: "path/list", input: "{}" }]], "done"];
+  await say(guri, "@guri what can be done?");
+  const [some, all] = provider.requests.at(-1).messages.at(-1).content.map(({ content }) => content);
+  expect(some).toContain("channel/rename (person bot, /rename) {name, channel?}: change the name");
+  expect(some).not.toContain("bash/run");
+  expect(all.split("\n")).toHaveLength(guri.paths.size);
+  expect(all).toContain("model/ask (code)");
+});
+
 test("a plugin is there while its folder is, and the table ui goes over what it says", () => {
   const dir = createData();
   const guri = createGuri(dir);
   const found = () => rowsOf(guri, "board").map(({ path, plugin, function: run }) => `${path}: ${plugin}.${run}`).join();
   expect(found()).toBe("");
-  addPlugin(dir, "board", "", { "board/ui/open": "start" });
+  addPlugin(dir, "board", "", { "board/ui/open": { function: "start", help: "opens it" } });
   expect(found()).toBe("board/ui/open: board.start");
   guri.sql("INSERT INTO ui VALUES ('board', 'ui/open', 'tui', 'mine'), ('board', 'other', '../../etc', 'mine')");
   expect(found()).toBe("board/ui/open: tui.mine");
@@ -132,7 +153,7 @@ test("the binaries carry what they say", async () => {
       process.exit(0);
     }`;
   const guri = createGateway();
-  addPlugin(guri.dir, "probe", code, { "probe/ui/open": "start" });
+  addPlugin(guri.dir, "probe", code, { "probe/ui/open": { function: "start", help: "opens it" } });
   const probe = Bun.spawn([join(folder, "dist", "guri-core"), "probe", "--dir", guri.dir]);
   expect((await new Response(probe.stdout).text()).trim()).toBe("true,1,3,x");
 }, 60_000);

@@ -1,13 +1,13 @@
 {
-  "tui/ui/open": "start",
-  "tui/session/login": "login",
-  "tui/session/quit": "quit",
-  "tui/message/list": "messageRows",
-  "tui/message/write": "inputRows",
-  "tui/message/copy": "copy",
-  "tui/image/attach": "attachImages",
-  "tui/channel/list": "drawerRows",
-  "tui/account/connect": "accountRows",
-  "tui/work/show": "loading",
-  "tui/notice/show": "notice"
+  "tui/ui/open": { "function": "start", "params": ["url", "openTerminal", "attach", "plugins", "state", "rows", "load"], "help": "opens the terminal UI, and returns what closes it" },
+  "tui/session/login": { "function": "login", "params": ["terminal", "login"], "help": "asks for the username and the password" },
+  "tui/session/quit": { "function": "quit", "params": [], "help": "closes the screen of the person" },
+  "tui/message/list": { "function": "messageRows", "params": ["message", "width", "again?", "picked?"], "help": "draws a message" },
+  "tui/message/write": { "function": "inputRows", "params": ["channel", "text", "cursor", "width"], "help": "draws what the person is writing" },
+  "tui/message/copy": { "function": "copy", "params": ["text"], "help": "copies what was selected" },
+  "tui/image/attach": { "function": "attachImages", "params": ["text", "attach"], "help": "turns pasted images into their marks" },
+  "tui/channel/list": { "function": "drawerRows", "params": ["items", "chosen", "height", "width"], "help": "draws the channels, commands or names to choose from" },
+  "tui/account/connect": { "function": "accountRows", "params": ["account", "width"], "help": "asks for the account that a bot needs" },
+  "tui/work/show": { "function": "loading", "params": ["work", "ms"], "help": "says what a bot is doing" },
+  "tui/notice/show": { "function": "notice", "params": ["text"], "help": "draws something that went wrong" }
 }
