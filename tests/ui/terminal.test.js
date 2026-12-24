@@ -167,13 +167,13 @@ test("a change in ui.js, in sidebar.js or in tui gets to the screen that is open
   await press("a draft");
   await sees("a draft");
   writeFileSync(join(code, "src", "ui.js"), readFileSync(join(code, "src", "ui.js"), "utf8").replace("connect your", "CONNECT your"));
-  writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("key becomes", "KEY becomes"));
+  writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("any key is its", "ANY key is its"));
   await Bun.sleep(1_500);
   await sees("a draft");
   await press("\x15", "/@");
   await sees("CONNECT your Mine account");
   await press("\x15", LEFT, LEFT);
-  await until(async () => { await press(UP); return shown().includes("KEY becomes"); });
+  await until(async () => { await press(UP); return shown().includes("ANY key is its"); });
   await press(ESCAPE);
   provider.answers = ["after the change"];
   await press("@guri again\r");

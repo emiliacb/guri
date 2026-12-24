@@ -12,7 +12,9 @@ const said = () => browser.value('document.querySelector("#status").innerText');
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip"]) guri.create(path, "emilia");
-  await Promise.all([terminal.open(), browser.open().then(browser.login)]);
+  await terminal.open(); // one after the other: the gateway makes a second login of the same person wait while the first one is checked
+  await browser.open();
+  await browser.login();
 }, 30_000);
 afterAll(async () => {
   terminal.screen.kill();
