@@ -38,11 +38,13 @@ Your data is in `~/.guri`, and your plugins in `~/.guri/plugins`. One with the n
 
 From the source, guri goes on with the new code each time that it changes, if `guri check` says that it works.
 
-- `src/`: the core. `main.js` opens it, `guri.js` is the bots, `turns.js` what each one does next, `paths.js` everything that it does, by path, `schema.sql` and `db.js` the tables, `gateway.js` opens it for the bots, `server.js` answers the requests and `web.js` the browser, `sessions.js` knows who logged in, `rows.js` what each person sees, `bridges.js` what people write from another service, `plugins.js` finds the plugins, `client.js` is the connection of a screen or a script, and `ui.js` what every screen shares, with the sidebars in `sidebar.js`
+- `src/`: the core. `main.js` opens it, `guri.js` is the bots, `turns.js` what each one does next, `paths.js` everything that it does, by path, `schema.sql` and `db.js` the tables, `gateway.js` opens it for the bots, `server.js` answers the requests and `web.js` the browser, `sessions.js` knows who logged in, `rows.js` what each person sees, `bridges.js` what people write from another service, `routines.js` writes the scheduled messages, `plugins.js` finds the plugins, `client.js` is the connection of a screen or a script, and `ui.js` what every screen shares, with the sidebars in `sidebar.js` and the Markdown of the messages in `markdown.js`
 - `plugins/`: the included ones. `boat` is off until `config.json` says so: it gives each agent a Linux machine of its own, for a gateway on a small server. `telegram`, `email` and `whatsapp` are off too: with them you talk to the bots from there
 - `skills/`: short guides, for you and for the bots
 - `tests/`: `bun test tests/unit`, `bun test tests/ui` (it needs Chrome) and `bun test tests/lint`, or all with `bun test`
 
 After cloning it, `git config core.hooksPath .githooks` turns on the check of the commits.
+
+Write `/routine 09:00 1d check the mail` to have it done each day at that time, in UTC, in a channel of its own. They are all in the tab Routines.
 
 Write `/help` inside to see the commands. In both screens ← goes to the channels and → to the private conversations, one level at a time: ↑ and ↓ choose, → goes into one and ← goes back, Enter opens it to write there, Space opens it and stays, Tab goes to the other side and Escape back to the text. With tabs, ← from the first level or ↑ from the first row goes to them.

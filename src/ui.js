@@ -3,12 +3,12 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js. The browser loads the three files, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, and what reads Markdown in markdown.js. The browser loads the four files, so they cannot use anything of Bun.
  */
-
 import { connect } from "./client.js";
 import { createSidebars, readView } from "./sidebar.js";
 
+export { parseMarkdown } from "./markdown.js";
 export { connect };
 
 /** A secret as it was before a terminal or a chat put spaces and line breaks in it, even the ones that cannot be seen. */

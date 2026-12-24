@@ -3,6 +3,7 @@
  * time that one changes. Every row has an `id`, and none is of a channel that the person is not in.
  */
 import { WORKING } from "./db.js";
+import { describe } from "./routines.js";
 import { decide } from "./turns.js";
 
 /** How a channel is shown to a person: a private conversation has the name of who it is with. */
@@ -74,6 +75,6 @@ export function seenBy(guri, person) {
     reads: (id) => mine.has(id),
     messages: (where, ...values) => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)
       .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
-      .map(({ path: _, content: { text, system, child }, ...row }) => ({ ...row, content: { text, system, child } })),
+      .map(({ path: _, content, ...row }) => ({ ...row, content: { text: content.first ? describe({ ...row, content }) : content.text, system: content.system, child: content.child } })),
   };
 }

@@ -1,6 +1,8 @@
 /** The page: it draws what the gateway says and attends the keys. It only talks to the server that gave it. */
 import { EMPTY, activityOf, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "/ui.js";
+import { element } from "./element.js";
 import { icon } from "./icon.js";
+import { keepSideways, markdownNodes, selectedText } from "./markdown.js";
 
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 const PINNED_LINES = 3; // of the message that stays at the top
@@ -12,21 +14,13 @@ const HISTORY = 200;
 
 // ─── What it draws ──────────────────────────────────────────────────────────────────────────────────
 
-/** Text always goes in as text, never as HTML: whoever writes in a channel could write a script. */
-function element(tag, className = "", ...children) {
-  const node = document.createElement(tag);
-  node.className = className;
-  node.append(...children);
-  return node;
-}
-
 const noticeNode = (text) => element("span", "notice", text);
 
 /** A reply on its way has `loading` instead of text. With `again` the name is not seen. */
 function messageNode({ person, author, content, waiting, color }, again = false, picked = false) {
   const { system, child, loading: progress, text } = content;
   const who = element("div", "who", person || !system ? `@${author}` : "system");
-  const body = element("div", "text", progress ?? (child ? "opened a subchannel" : text?.trim() || "(no reply)"));
+  const body = element("div", "text", ...(progress === undefined && !child ? markdownNodes(text?.trim() ? text : "(no reply)") : [progress ?? "opened a subchannel"]));
   const kinds = { message: true, person, system: system && !person, waiting, again, loading: progress !== undefined };
 
   if (color && !kinds.system) who.style.color = color;
@@ -382,6 +376,7 @@ function openChat(app) {
 
   function drawThread(work) {
     const place = scroll.scrollTop;
+    const putSideways = keepSideways(thread);
     const loading = () => loadingText(work, Date.now() - since);
     nodes = [];
     progress = undefined;
@@ -401,6 +396,7 @@ function openChat(app) {
       progress = () => { node.querySelector(".text").textContent = loading(); };
       return node;
     }));
+    if (shown === state.channel) putSideways();
     if (state.scroll > 1 && shown === state.channel) scroll.scrollTop = place; // what is being read stays still
     else scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight - (state.scroll ?? 0);
     shown = state.channel;
@@ -489,7 +485,7 @@ function openChat(app) {
   chat.addEventListener("pointerdown", ({ target }) => { selecting = target !== field; });
   addEventListener("pointerup", async () => {
     if (!selecting) return;
-    await navigation.copy(getSelection().toString(), copy);
+    await navigation.copy(selectedText(getSelection(), nodes), copy);
     selecting = false;
     field.focus({ preventScroll: true });
     redraw();

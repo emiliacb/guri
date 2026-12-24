@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const CORE = ["src/ui.js", "src/client.js", "src/sidebar.js", "src/schema.sql", "skills/**/*"]; // what a browser, a script or a bot reads as a file
+const CORE = ["src/ui.js", "src/client.js", "src/sidebar.js", "src/markdown.js", "src/schema.sql", "skills/**/*"]; // what a browser, a script or a bot reads as a file
 const BINARIES = { "guri-core": CORE, "guri-full": [...CORE, "plugins/**/*"] };
 
 for (const [name, globs] of Object.entries(BINARIES)) {

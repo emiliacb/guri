@@ -59,6 +59,9 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PUT /statuses/:name | person, bot | Any of pinned, collapsed, key, rename, before. /status name change |
 | DELETE /statuses/:name | person | |
 | path/call | bot | path, and input as JSON. The tool call: any path that says bot here |
+| GET /routines | person | Their routines, and the channels that those opened. It is the tab Routines |
+| POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in a new channel inside routines. Nothing to see them. /routine 09:00 1d check the mail, /routine stop 12 |
+| DELETE /routines/:id | person | Stops one |
 | channel/rename, bridge/link, bridge/unlink | person | Only as /rename, /link and /unlink |
 | agent/forget, agent/compact, agent/model, agent/color | person, bot | Only as /clear, /compact, /model and /color, in the channel |
 | session/quit | person, bot | /quit |

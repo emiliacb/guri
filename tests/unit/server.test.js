@@ -45,7 +45,8 @@ test("each path of the core says who can reach it", () => {
     "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person",
     "agent/forget | person bot clear", "agent/compact | person bot compact", "agent/model | person bot model", "agent/color | person bot color", "GET /config | person bot config",
     "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot join", "POST /channels | person bot create", "PATCH /channels/:channel | person bot channel", "channel/rename | person rename",
-    "GET /statuses | person", "PUT /statuses/:name | person bot status", "DELETE /statuses/:name | person", "session/quit | person bot quit",
+    "GET /statuses | person", "PUT /statuses/:name | person bot status", "DELETE /statuses/:name | person",
+    "GET /routines | person", "POST /routines | person bot routine", "DELETE /routines/:id | person", "session/quit | person bot quit",
     "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "program/run | code", "agent/wake | code", "agent/place | code", "model/ask | code",
   ]);
 });
@@ -78,6 +79,9 @@ const ROUTES = {
   "GET /statuses": [undefined, 401, 200, 200],
   "PUT /statuses/doing": [{ key: "d" }, 401, 200, 200],
   "DELETE /statuses/doing": [undefined, 401, 200, 200],
+  "GET /routines": [undefined, 401, 200, 200],
+  "POST /routines": [undefined, 401, 200, 200],
+  "DELETE /routines/999999": [undefined, 401, 404, 404],
   "GET /probe/who": [undefined, 401, 200, 200],
   "POST /probe/inner": [undefined, 401, 200, 200],
   "GET /probe/owner": [undefined, 401, 403, 200],

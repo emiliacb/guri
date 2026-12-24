@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MARKDOWN, WORDS } from "../markdown.js";
 import { PASSWORD, ROOT, addViews, createGateway, newPort, provider, until, views } from "../setup.js";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -36,6 +37,12 @@ async function write(text) {
 
 const mouse = (type, { x, y }) => cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
 const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
+
+const clickOn = async (selector, text) => {
+  const box = await value(`(() => { const { x, y, width, height } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + Math.min(20, width / 2), y: y + height / 2 }; })()`);
+  await mouse("mousePressed", box);
+  await mouse("mouseReleased", box);
+};
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
@@ -301,11 +308,6 @@ test("the private conversations have the same levels at the right", async () => 
 test("the views of the plugins are tabs of the left sidebar, with the mouse and with the keys", async () => {
   const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
   const tabs = () => value('[...document.querySelectorAll("#left .tab")].map((tab) => (tab.classList.contains("current") ? ">" : "") + tab.textContent).join()');
-  const clickOn = async (selector, text) => {
-    const box = await value(`(() => { const { x, y, width, height } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + Math.min(20, width / 2), y: y + height / 2 }; })()`);
-    await mouse("mousePressed", box);
-    await mouse("mouseReleased", box);
-  };
   await write("#sales");
   expect(await tabs()).toBe("");
   addViews(guri);
@@ -354,6 +356,20 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
   await until(async () => (await rows("left")).includes("#sales"), "the channels");
 }, 15_000);
 
+test("the routines are in their own tab, and not with the channels", async () => {
+  guri.routines.create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  guri.create("routines/check-mail-1", "emilia");
+  await until(() => value('document.querySelector("#left").textContent.includes("Routines")'), "the tab");
+  expect(await rows("left")).not.toContain("#routines");
+  await clickOn("#left .tab", "Routines");
+  await shows("left", "@guri check the mail,▾ opened,check-mail-1");
+  if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/routines.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
+  await clickOn("#left .channel", "check-mail-1");
+  await opens("#routines/check-mail-1");
+  await clickOn("#left .tab", "Channels");
+  await press("Escape");
+});
+
 test("a narrow page hides the sidebars", async () => {
   const widths = () => value('["left", "right"].map((id) => document.getElementById(id).offsetWidth > 0).join()');
   expect(await widths()).toBe("true,true");
@@ -361,6 +377,51 @@ test("a narrow page hides the sidebars", async () => {
   await until(async () => await widths() === "false,false", "no sidebars");
   await press("ArrowRight");
   await until(async () => await widths() === "false,true", "the right one");
+});
+
+test("it draws the Markdown of a message, with no HTML in it and without a wider page", async () => {
+  const last = (what) => value(`((text) => ${what})([...document.querySelectorAll("#thread .text")].at(-1))`);
+  const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
+  provider.answers = [MARKDOWN];
+  await press("Escape");
+  await write("#terminal");
+  await write("@guri draw");
+  await until(() => last('text.innerText.includes("not closed")'), "the message");
+  expect((await last("text.innerText")).replace(/\s+/g, " ")).toBe(WORDS);
+  expect(await last('[...text.querySelectorAll("a")].map(({ href, target, rel }) => [href, target, rel].join(" ")).join()')).toBe("https://example.com/a_b _blank noreferrer,https://example.com/x_y _blank noreferrer");
+  expect(await last('text.querySelectorAll("img, b, script").length')).toBe(0);
+
+  for (const width of [1300, 380]) {
+    await cdp("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 2, mobile: false });
+    for (const theme of ["light", "dark"]) {
+      await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+      await Bun.sleep(200);
+      await shot(`markdown-${width}-${theme}`);
+    }
+  }
+  expect(await value('document.querySelector("#scroll").scrollWidth === document.querySelector("#scroll").clientWidth')).toBe(true);
+  expect(await last('text.querySelector("pre").scrollWidth > text.querySelector("pre").clientWidth + 100')).toBe(true);
+  await last('text.querySelector("pre").scrollLeft = 90');
+  await cdp("Input.insertText", { text: "a letter" });
+  await Bun.sleep(100);
+  expect(await last('text.querySelector("pre").scrollLeft')).toBe(90);
+  await value('document.querySelector("#field").value = ""');
+});
+
+test("a whole message is copied as it was written, and a part of one as it is seen", async () => {
+  const ends = (index) => value(`((text) => { const range = document.createRange(); range.selectNodeContents(text); const boxes = [...range.getClientRects()].filter(({ width }) => width); const [first, last] = [boxes[0], boxes.at(-1)]; return [{ x: first.left + 1, y: first.top + 5 }, { x: last.right - 1, y: last.bottom - 5 }]; })([...document.querySelectorAll("#thread .text")].at(${index}))`);
+  const copies = async (from, to, text) => {
+    await mouse("mousePressed", from);
+    await mouse("mouseMoved", to);
+    await mouse("mouseReleased", to);
+    await until(() => value(`navigator.clipboard.readText().then((copied) => copied === ${JSON.stringify(text)})`), text);
+  };
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1300, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await Bun.sleep(200);
+  const [[asked], [start, end]] = [await ends(-2), await ends(-1)];
+  await copies(start, end, MARKDOWN);
+  await copies(asked, end, `@guri draw\n@guri\n${MARKDOWN}`);
+  await copies(start, { x: start.x + 300, y: start.y }, "The plan");
 });
 
 test("nothing failed in the page", () => expect(errors).toEqual([]));

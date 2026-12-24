@@ -30,7 +30,7 @@ const TAKEN = 500; // how many messages that were taken back it is told of
 export function serve(guri) {
   const streams = new Set(); // the ones of GET /events, each with its `person`, its `session`, the rows it has in `sent` and the `last` message
   const encoder = new TextEncoder();
-  let taken = []; // the messages that were taken back since the last time
+  let old = []; // the messages that changed or were taken back since the last time
   let queued;
 
   function write(stream, text) {
@@ -58,7 +58,7 @@ export function serve(guri) {
         for (const id of sent.keys()) if (!texts.has(id)) send(stream, event, { id, gone: true });
         stream.sent[event] = texts;
       }
-      for (const { id, channel } of taken) if (seen.reads(channel)) send(stream, "message", { id, channel, gone: true });
+      for (const { id, channel } of old) if (id <= stream.last && seen.reads(channel)) send(stream, "message", seen.messages("m.id = ?", id)[0] ?? { id, channel, gone: true });
       for (const message of seen.messages("m.id > ?", stream.last)) send(stream, "message", message, message.id);
       stream.last = guri.lastId();
     }
@@ -73,7 +73,7 @@ export function serve(guri) {
         send(stream, "hello", { person, owner: person === guri.owner(), master: guri.master(), last: stream.last });
         if (back) {
           const { reads } = seenBy(guri, person);
-          for (const { id, channel } of guri.sql("SELECT id, channel FROM messages WHERE content = '{}' AND id <= ? ORDER BY id DESC LIMIT ?", stream.last, TAKEN)) if (reads(channel)) send(stream, "message", { id, channel, gone: true });
+          for (const { id, channel } of guri.sql("SELECT id, channel FROM messages WHERE content ->> '$.text' IS NULL AND author IN (SELECT id FROM agents WHERE model IS NULL) AND id <= ? ORDER BY id DESC LIMIT ?", stream.last, TAKEN)) if (reads(channel)) send(stream, "message", { id, channel, gone: true });
         }
         flush([stream]);
         send(stream, "ready", {});
@@ -83,13 +83,13 @@ export function serve(guri) {
     });
     return new Response(body, { headers: { "content-type": "text/event-stream" } });
   };
-  guri.onChange = (gone) => {
-    if (gone) taken.push(gone);
+  guri.onChange = (message) => {
+    if (message) old.push(message);
     queued ??= setImmediate(() => {
       queued = undefined;
-      if (taken.length) countsOf(guri, true);
+      if (old.length) countsOf(guri, true);
       flush();
-      taken = [];
+      old = [];
     });
   };
   guri.onNotice = (channel, text) => {
