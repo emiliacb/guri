@@ -107,7 +107,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 /* There is something new for the person: the only mark of the sidebars. */
 .news { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .side { position: relative; }
-.side .news { position: absolute; top: 5px; right: 4px; box-shadow: 0 0 0 2px var(--back); }
+.side .news { position: absolute; top: calc(50% - 12px); right: calc(50% - 13px); box-shadow: 0 0 0 2px var(--back); }
 
 .avatar.person { border-radius: 50%; }
 
@@ -155,6 +155,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   :root { --icon-button: 40px; }
   .button { height: 40px; padding: 0 14px; }
   .small-button { height: 40px; }
+  .find kbd { display: none; }
   .small { height: 40px; font-size: 16px; }
 }
 @media (max-width: 759.98px) { :root { --column: calc(100% - 28px); } }

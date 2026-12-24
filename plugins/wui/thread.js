@@ -122,7 +122,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     const talk = agents.map(({ id, name: agent }) => Object.assign(button("open", "button", avatar(app, agent), agent.slice(1)), { channel: id }));
     empty.replaceChildren(...(state.channel === null ? [
       element("h2", "", "No channel is open"),
-      element("p", "", "Channels are where people and agents work on the same thing. A conversation with one agent is private."),
+      element("p", "", "Channels are where people and agents work on the same thing. A direct message is private."),
       element("div", "choices", find, ...talk),
     ] : name.startsWith("@") ? [
       avatar(app, name, "big"),
