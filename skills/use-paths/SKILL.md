@@ -52,7 +52,8 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /agents | person | Everybody, with the account that each bot needs from them |
 | POST /agents | person, bot | name, model for a bot, and profile. The tool agent |
 | PATCH /agents/:name | person, bot | Any of profile, model, color, status, before. A person only changes their own profile and color, and anybody the ones of a bot. The tool profile |
-| PUT, DELETE /agents/:name/accounts/:model | person | secret. Their own account for the bots with that model |
+| PUT, DELETE /agents/:name/accounts/:model | person | secret. Their own account for the bots with that model, or a secret that a plugin asked for |
+| secret/read, secret/save | code | name, like `<plugin>/<what>`, and secret. What a plugin keeps for the person who asks |
 | PUT /agents/:name/away | person, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
 | GET /config | person, bot | The settings, the channels, the agents and where everything is. The tool config |
 | GET /settings | person | section. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
