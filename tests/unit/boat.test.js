@@ -1,8 +1,10 @@
 /** The plugin boat, against the one of tests/boat.js. It never reaches boat.dev. */
 import { afterEach, expect, test } from "bun:test";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
 import { openBoat } from "../boat.js";
-import { close, createData, createGuri, provider, say, until } from "../setup.js";
+import { PASSWORD, close, createData, createGuri, lastRead, provider, say, until } from "../setup.js";
 
 let boat;
 afterEach(() => boat.close());
@@ -139,3 +141,105 @@ test("checking the code with the plugin on asks nothing to boat", async () => {
   expect(boat.requests).toEqual([]);
   close(guri);
 });
+
+/** What a bot reads after some commands. */
+async function bash(guri, commands, bot = "guri") {
+  provider.answers = [commands.map((command) => ["bash", { command }]), "done"];
+  await say(guri, `@${bot} run it`);
+  return provider.requests.at(-1).messages.at(-1).content.map(({ content }) => content);
+}
+
+test("the commands of a bot run in its machine, with the same limits and texts", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  Object.assign(guri.config.channels["/"], { bash_seconds: 2, bash_chars: 3_000 });
+  guri.saveConfig(guri.config);
+  const results = await bash(guri, ["echo \"it's\" 'mine' > note; pwd; exit 3", "cat note", "true", "echo out; echo err >&2", "echo begins; sleep 77.7 & sleep 77.8", "head -c 200000 /dev/zero | tr '\\0' x; echo; echo END", "sleep 78.1 >/dev/null 2>&1 & echo left"]);
+  expect(results[0]).toMatch(/guri\/workspace\n\[ended with code 3\]$/);
+  expect(results.slice(1, 5)).toEqual(["it's mine", "(no output)", "out\nerr", "begins\n[stopped after 2 s]"]);
+  expect(results[5]).toMatch(/^\[long output: this is only the end\]\nx+\nEND$/);
+  expect(results[6]).toBe("left");
+  expect(Bun.spawnSync(["pgrep", "-f", "sleep 77"]).stdout.toString()).toBe("");
+  expect(Bun.spawnSync(["pkill", "-f", "sleep 78.1"]).exitCode).toBe(0); // in the background it goes on
+  expect(existsSync(join(guri.dir, "workspace"))).toBe(false);
+
+  expect(await bash(guri, ["cat note; ls"], "helper")).toEqual(["cat: note: No such file or directory"]);
+  expect(boat.boxes).toHaveLength(2);
+  expect(new Set(boat.commands.map(({ user }) => user))).toEqual(new Set(["root", "guri"]));
+  close(guri);
+}, 20_000);
+
+test("the machine never sends more output than what is kept", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  let sent = 0;
+  const { fetch } = globalThis;
+  globalThis.fetch = async (...request) => {
+    const response = await fetch(...request);
+    return new Response(response.body.pipeThrough(new TransformStream({ transform(chunk, to) { sent += chunk.length; to.enqueue(chunk); } })), response);
+  };
+  try { await bash(guri, ["head -c 5000000 /dev/zero | tr '\\0' x"]); } finally { globalThis.fetch = fetch; }
+  expect(sent).toBeLessThan(300_000);
+  close(guri);
+});
+
+test("a command never runs on this machine when boat fails", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  const mark = join(guri.dir, "mark");
+  boat.fail = () => ({ status: 403, code: "forbidden", message: "not with this key" });
+  expect(await bash(guri, [`touch ${mark}`])).toEqual(["Error: boat: not with this key (forbidden)"]);
+  boat.fail = ({ path }) => path.endsWith("/commands") ? { status: 500, code: "internal", message: "broken" } : undefined;
+  expect(await bash(guri, [`touch ${mark}`])).toEqual(["Error: boat: broken (internal)"]);
+  boat.close();
+  expect((await bash(guri, [`touch ${mark}`]))[0]).toMatch(/^Error: boat does not answer/);
+  expect(existsSync(mark)).toBe(false);
+  close(guri);
+}, 20_000);
+
+test("a bot knows that it is in another machine", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  provider.answers = [[["config", {}]], "done"];
+  await say(guri, "@guri where are you?");
+  const [{ system, tools }] = provider.requests;
+  expect(system).toContain("a Linux machine of your own");
+  for (const wrong of [guri.dir, "chat.db", "SKILL.md"]) expect(system).not.toContain(wrong);
+  expect(tools.find(({ name }) => name === "bash").description).toContain("it ends when the machine stops");
+  expect(lastRead()).toContain("in the machine that guri has in boat");
+  close(guri);
+});
+
+test("a program that has the token of a person runs apart from the commands of the bot, and the token is only in its environment", async () => {
+  boat = openBoat();
+  const token = `sk-ant-oat01-${"t".repeat(40)}`;
+  const step = (content) => `echo '${JSON.stringify({ type: "result", structured_output: content })}'`;
+  boat.program("claude", `#!/bin/bash
+cat > "${boat.root}/input"
+[ "$CLAUDE_CODE_OAUTH_TOKEN" = "${token}" ] && [ -d "$HOME" ] && [ "$HOME" = "$CLAUDE_CONFIG_DIR" ] || { echo "not logged in" >&2; exit 1; }
+echo "$HOME" > "${boat.root}/home"; echo "$CLAUDE_CODE_OAUTH_TOKEN" > "$HOME/saved"
+if grep -q "result of" "${boat.root}/input"; then ${step({ text: "finished", calls: [] })}
+else ${step({ text: "", calls: [{ name: "bash", input: { command: "env" } }] })}; fi`);
+  const dir = createData();
+  rmSync(join(dir, "plugins", "claude"), { recursive: true }); // so it is the included one
+  const guri = createOn({}, dir);
+  const logs = [];
+  const { error, log } = console;
+  console.error = console.log = (...parts) => logs.push(parts.join(" "));
+  guri.onNotice = (_, text) => logs.push(text);
+  try {
+    await guri.unlock("emilia", PASSWORD);
+    await guri.connect("emilia", "claude-code", token);
+    expect(await say(guri, "what do you have?", "claude/emilia")).toBe("finished");
+  } finally { Object.assign(console, { error, log }); }
+
+  expect(boat.boxes.map(({ labels }) => labels.agent)).toEqual(["claude"]);
+  expect(boat.commands.map(({ user }) => user)).toEqual(["root", "user", "guri", "user"]);
+  expect(boat.commands.map(({ env }) => env?.CLAUDE_CODE_OAUTH_TOKEN)).toEqual([undefined, token, undefined, token]);
+  for (const { command, stdin = "" } of boat.commands) expect(command + stdin).not.toContain(token);
+  expect(JSON.stringify([logs, guri.find("TRUE"), boat.boxes])).not.toContain(token);
+  expect(readFileSync(join(boat.root, "input"), "utf8")).toContain("HOME="); // what bash saw
+  expect(readFileSync(join(boat.root, "input"), "utf8")).not.toContain(token);
+  expect(existsSync(readFileSync(join(boat.root, "home"), "utf8").trim())).toBe(false);
+  close(guri);
+}, 20_000);

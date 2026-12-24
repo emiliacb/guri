@@ -1,4 +1,10 @@
 {
   "program/run": { "function": "run", "when": "boat", "key": { "name": "boat-api-key", "title": "boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
-  "agent/wake": { "function": "wake", "when": "boat", "key": { "name": "boat-api-key", "title": "boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } }
+  "agent/wake": { "function": "wake", "when": "boat", "key": { "name": "boat-api-key", "title": "boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
+  "agent/place": { "function": "place", "when": "boat" },
+  "bash/run": {
+    "function": "bash",
+    "when": "boat",
+    "help": "Runs a bash command in your machine and returns its output. Each call starts from scratch in the same folder: a cd does not last until the next one. It is stopped after the seconds that bash_seconds says in the settings, up to 590. What takes longer can go in the background with its output to a file, but it ends when the machine stops, a while after your last message."
+  }
 }
