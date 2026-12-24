@@ -52,7 +52,9 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
      */
     async listen(onEvent, after) {
       const stop = new AbortController();
-      const response = await checked(await request("GET", "/events", undefined, { signal: stop.signal, headers: after === undefined ? {} : { "last-event-id": String(after) } }));
+      const given = await request("GET", "/events", undefined, { signal: stop.signal, headers: after === undefined ? {} : { "last-event-id": String(after) } });
+      if (given.status === 401) gateway.token = undefined; // with one that is closed the gateway does not answer, not even to the next login
+      const response = await checked(given);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let pending = "";
