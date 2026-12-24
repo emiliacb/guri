@@ -109,14 +109,17 @@ test("two Backspaces with nothing written leave the channel, and holding it down
 test("the key of a status gives it to a channel, and the master key moves it", async () => {
   guri.editStatus("todo", {});
   guri.editStatus("doing", { key: "d" });
-  await sees("▾ doing");
   const status = () => guri.channelRows().find(({ path }) => path === "sales").status;
   await press(LEFT, UP);
   await chooses("#sales");
   await press("d");
   await until(() => status() === "doing");
+  await sees("▾ doing");
+  expect(shown()).not.toContain("todo"); // it has no channels
   await press("m", UP, "m");
-  await until(() => status() === "todo");
+  await until(() => status() === undefined);
+  await press("d");
+  await until(() => status() === "doing");
   await press(ESCAPE);
 });
 
