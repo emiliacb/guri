@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { newFolder } from "../folders.js";
 import { findKey } from "../../src/gateway.js";
 import { ROOT, until } from "../setup.js";
 
@@ -47,7 +47,7 @@ test("without a keychain the key comes from the environment, or lasts until the 
 });
 
 test("the first person can be created where there is no keychain", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "guri-test-"));
+  const dir = newFolder();
   const preload = join(dir, "preload.js");
   writeFileSync(preload, "const fail = async () => { throw new Error('no keychain'); }; Bun.secrets = { get: fail, set: fail };");
   let output = "";
