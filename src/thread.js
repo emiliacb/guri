@@ -1,0 +1,63 @@
+/** What a conversation shows, the same way in every screen. The browser loads this file too. */
+import { machineText } from "./machines.js";
+
+/** What the screen says while no channel is open. */
+export const EMPTY = ["No channel is open", "← channels · dm →", "# goes to one or creates it · @ goes to an agent · / shows the commands"];
+
+/** When something was: the time, and the day too if it was not today. */
+export const when = (at) => new Date(at).toLocaleString("en-GB", { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" });
+
+/** What a channel has, in a line. */
+export function channelText({ status, deadline, goal, description }) {
+  const [day, hour = "23:59"] = deadline?.split(" ") ?? [];
+  const end = new Date(`${day}T${hour}`);
+  const due = day && `${end < new Date() ? "was due" : "due"} ${end.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}${deadline.includes(" ") ? ` ${hour}` : ""}`;
+  return [status, due, goal, description].filter(Boolean).join(" · ");
+}
+
+/** What the message that a new subchannel leaves in the one above says of it. */
+export const activityOf = ({ count, last }) => count ? `${count} message${count === 1 ? "" : "s"} · last ${when(last)}` : "no messages yet";
+
+/** What a bot is doing, with a mark that moves. */
+export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.machine ? machineText(work.machine) : `${work.tool ? `using ${work.tool}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s`} · Esc stops it`;
+
+/** Each reply goes after the last message it had read, and not after the ones that arrived while it was made. */
+function inOrder(messages) {
+  const sorted = [];
+  for (const message of messages) {
+    const late = message.person || message.read == null ? -1 : sorted.findIndex((other) => other.person && other.id > message.read);
+    sorted.splice(late < 0 ? sorted.length : late, 0, message);
+  }
+  return sorted;
+}
+
+/**
+ * What a conversation shows, from top to bottom. The `reply` is where the one on its way goes: before the messages that wait.
+ * With `again` a message has the same author as the one above, and `cleared` is the line below the last /clear.
+ * @param {any[]} messages
+ * @param {boolean} busy whether there is a reply on its way
+ * @returns {{ type: "message" | "reply" | "cleared", message?: any, again?: boolean }[]}
+ */
+export function threadOf(messages, busy) {
+  const sorted = inOrder(messages);
+  // What /clear answers. Only the last one gets a line: the bots do not see what is above it.
+  const cleared = sorted.findLast(({ content }) => content.system && /starts? fresh\. The messages are still saved/.test(content.text));
+  const items = [];
+  let previous;
+  let replied = false;
+
+  for (const message of sorted) {
+    if (message.waiting && !replied) {
+      items.push({ type: "reply" });
+      replied = true;
+      if (busy) previous = undefined;
+    }
+    items.push({ type: "message", message, again: message.person && message.author === previous });
+    previous = message.author;
+    if (message === cleared) {
+      items.push({ type: "cleared" });
+      previous = undefined; // the name again, below the line
+    }
+  }
+  return replied ? items : [...items, { type: "reply" }];
+}
