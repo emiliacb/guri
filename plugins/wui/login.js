@@ -2,6 +2,8 @@
 import { element } from "./element.js";
 import "./sdk.js";
 
+const SYSTEMS = { MacIntel: "a Mac", Win32: "Windows", iPhone: "an iPhone", iPad: "an iPad" }; // as people call what the browser says
+
 function labeled(label, input) {
   return element("ui-field", "", element("ui-field-label", "", label), element("ui-input", "", Object.assign(input, { required: true })));
 }
@@ -27,7 +29,7 @@ export function login(door, open) {
       sending.setAttribute("disabled", "");
       problem.textContent = "";
       try {
-        await open({ name: name.value.trim(), password: password.value, code, device: `a browser on ${navigator.platform}` });
+        await open({ name: name.value.trim(), password: password.value, code, device: `a browser on ${SYSTEMS[navigator.platform] ?? navigator.platform.split(" ")[0]}` });
         history.replaceState(null, "", location.pathname);
         done();
       } catch (error) {
