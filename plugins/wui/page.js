@@ -15,7 +15,7 @@ const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "tabs"
 const [chat, left, right, scroll, thread, pinned, drawer, status, prompt, field, door] = ["chat", "left", "right", "scroll", "thread", "pinned", "drawer", "status", "prompt", "field", "door"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const KEYS = { Backspace: "backspace", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Tab: "tab", Escape: "escape" };
-const CONTROL = ["g", "o", "r", "s"]; // with Ctrl. Only the first one is for any moment, and the other ones for what is chosen in a sidebar
+const CONTROL = ["o", "r", "s"]; // with Ctrl, for what is chosen in a sidebar
 const HISTORY = 200;
 
 // ─── What it draws ──────────────────────────────────────────────────────────────────────────────────
@@ -40,7 +40,7 @@ function messageNode({ person, author, content, waiting, color }, again = false,
 /** Where the person is, over what is written: who writes, and the place or the `small` field to go to another one. A narrow page has its sidebars at the sides. */
 function promptNodes(person, channel, small) {
   const side = (where, hint) => withHint(button(where, `act side ${where}`, icon(`panel-${where}`, { size: 16 })), hint);
-  const place = small ?? withHint(button("place", channel ? "place" : "place none", channel || "no channel"), "Go to another place, Ctrl+G");
+  const place = small ?? withHint(button("place", channel ? "place" : "place none", channel || "no channel"), "Go to another place");
   return [side("left", "Channels"), element("span", "me", `@${person}`), place, side("right", "Private conversations")];
 }
 
@@ -258,7 +258,7 @@ function openChat(app) {
     press: (key) => navigation.press(key),
     control(key) {
       const side = [left, right].find((node) => node.classList.contains("focused"));
-      if (key !== "ctrl+o" || !side) return (key === "ctrl+g" || side) && navigation.press(key);
+      if (key !== "ctrl+o" || !side) return side && navigation.press(key);
       const row = side.querySelector(".row.chosen");
       const { x, bottom } = row?.getBoundingClientRect() ?? {};
       row?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: x + 10, clientY: bottom }));
