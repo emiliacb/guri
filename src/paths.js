@@ -62,6 +62,9 @@ export function createPaths(guri) {
     return name;
   };
 
+  /** Who asks a bot can be another bot, which has nobody to notify. */
+  const needPerson = ({ person }) => { if (!person || guri.agent(person).model) throw new Fatal("only a person can ask for that", 403); };
+
   /** What a bot can use, except the path that does it. */
   const reached = () => [...guri.paths.values()].filter(({ path, by }) => by?.includes("bot") && path !== "path/call");
 
@@ -304,7 +307,7 @@ export function createPaths(guri) {
     "GET /channels": {
       by: "person bot", help: "the channels that you are in and your private conversations, in the order of the sidebar, with what each one has",
       call: "{}: the channels with what they have, and the statuses.",
-      run: (_, { person, bot, channel, tool }) => tool ? JSON.stringify({ statuses: listStatuses(), channels: guri.channelsOf(person).filter(({ path }) => guri.visible(bot, guri.channelPath(channel)).includes(path)) }) : seenBy(guri, person).rows.channel,
+      run: (_, { person, bot, channel, tool }) => tool ? JSON.stringify({ statuses: listStatuses(), channels: guri.channelsOf(person).filter(({ path }) => guri.visible(bot, guri.channelPath(channel)).includes(path)).map((row) => ({ ...row, notifies: guri.attention.levelOf(person, row.path) })) }) : seenBy(guri, person).rows.channel,
     },
     "GET /channels/:channel": {
       by: "person", params: ["channel"], help: "a channel that you are in, or your private conversation with an agent, as @name: its id is in join",
@@ -342,6 +345,16 @@ export function createPaths(guri) {
         if (name) guri.rename(id, String(name));
         guri.editChannel(id, { ...given, before: who.tool ? undefined : before && guri.enter(before, who.person) }, who.person);
         return show(id, who.person);
+      },
+    },
+    "PUT /channels/:channel/alerts": {
+      by: "person bot", params: ["channel?", "level?"], help: "choose what you are notified of in a channel and in the ones inside it: all, mentions, which is when somebody names you or a bot answers you, or nothing, which only counts. Empty for the usual one",
+      call: '{channel?, level}: chooses what the person who asks is notified of in a channel and in the ones inside it, only for them: all, mentions, which is when they are named or a bot answers them, nothing, or "" for the usual one.',
+      run({ channel, level }, who) {
+        needPerson(who);
+        const id = channelOf(channel, who);
+        guri.attention.setLevel(who.person, id, level);
+        return { text: `${guri.channelPath(id)}: ${guri.attention.levelOf(who.person, guri.channelPath(id))}` };
       },
     },
     "GET /statuses": { by: "person", help: "the statuses that group the channels and the agents in the sidebars, in their order", run: (_, { person }) => seenBy(guri, person).rows.status },

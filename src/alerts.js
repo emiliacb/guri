@@ -1,4 +1,15 @@
-/** What a screen tells the gateway of what is in front of the person. The browser loads this file too, so it cannot use anything of Bun. */
+/** What a person is notified of, as the screens say it, and what a screen tells the gateway of what is in front of them. The browser loads this file too, so it cannot use anything of Bun. */
+
+/** What a person can choose for each channel, and how it is called. */
+export const LEVELS = { all: "All messages", mentions: "Only what is for me", nothing: "Nothing, only the count" };
+
+/**
+ * The options for a row of a channel, the first one to have what the channel above has.
+ * @param {{ alerts?: string, usual: string }} row
+ * @param {(level: string) => void} choose
+ */
+export const levelOptions = ({ alerts = "", usual }, choose) => Object.entries({ "": `As usual: ${LEVELS[usual].toLowerCase()}`, ...LEVELS })
+  .map(([level, title]) => ({ title, checked: level === alerts, run: () => choose(level) }));
 
 /** @param {(route: string, input: object) => Promise<any>} call asks the gateway */
 export function createAlerts(call) {
