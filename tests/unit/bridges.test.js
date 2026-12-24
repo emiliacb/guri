@@ -4,7 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
 import { Fatal } from "../../src/guri.js";
-import { PASSWORD, addPlugin, close, codeFor, createData, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
+import { PASSWORD, addPlugin, client, close, codeFor, createData, createGateway, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
 
 const CODE = `
   export const open = (_, who) => { pigeon.opened.push(who); return pigeon.open(who); };
@@ -95,15 +95,28 @@ test("a code is only for its bridge, expires, and has few tries", async () => {
   expect(guri.bridges.read().links).toEqual([]);
 });
 
-test("only the settings of a person give a code, for a channel where they are", async () => {
+test("only a screen that looks at the channel can link", async () => {
   const guri = await linked();
-  guri.create("sales", "emilia");
-  await expect(codeFor(guri, "raven")).rejects.toMatchObject({ status: 404, message: "there is no bridge called raven. It can be pigeon" });
-  await expect(codeFor(guri, "pigeon", "sales", "ana")).rejects.toMatchObject({ status: 403 });
+  expect(await say(guri, "/link pigeon")).toContain("only a screen");
+  expect(await say(guri, "/link raven")).toContain("no bridge called raven. It can be pigeon");
+  expect(await say(guri, "/link")).toContain("pigeon: Emi (7) writes in @guri");
+  guri.screens = () => [{ notice: (text) => guri.notices.push(text) }];
   await arrive(guri, { text: "/link pigeon" });
-  await arrive(guri, { text: "/settings" });
-  expect(texts()).toEqual([expect.stringContaining("/link does not exist"), "The settings do not open from here. Open them on a screen of guri"]);
+  expect(texts().at(-1)).toContain("only a screen");
   expect(guri.bridges.codes.size).toBe(0);
+});
+
+test("a screen gets the code and others in the channel do not", async () => {
+  const guri = createOn(createData(), createGateway);
+  const enter = async (name) => (await client(guri).login(name)).listen();
+  const [emilia, ana] = [await enter("emilia"), await enter("ana")];
+  await emilia.ask("POST /messages", { channel: "terminal", text: "/link pigeon" });
+  await until(() => emilia.of("notice").some(({ text }) => text.startsWith("guri-")));
+  await ana.ask("GET /paths");
+  expect(ana.of("notice")).toEqual([]);
+  emilia.stop();
+  ana.stop();
+  guri.close();
 });
 
 test("what they write goes where they linked it, and to another place when they say it", async () => {
@@ -125,7 +138,7 @@ test("an answer goes only where the question came from", async () => {
   await say(guri, "@guri from ana", "terminal", "ana");
   expect(pigeon.sent).toEqual([]);
   await arrive(guri, { text: "/help", to: { chat: 9 } });
-  expect(pigeon.sent).toMatchObject([{ to: { chat: 9 }, text: expect.stringContaining("/clear") }]);
+  expect(pigeon.sent).toMatchObject([{ to: { chat: 9 }, text: expect.stringContaining("/link") }]);
   provider.answers = [[["bash", { command: "echo 1" }]], "done"];
   await arrive(guri, { text: "use a tool" });
   expect(texts().slice(1)).toEqual(["done"]);
@@ -198,28 +211,15 @@ test("an answer that was left is sent once when guri opens again", async () => {
   expect(pigeon.tried).toEqual([]);
 });
 
-test("without the link nothing goes in or out", async () => {
+test("after /link remove nothing goes in or out", async () => {
   const guri = await linked();
   provider.answers = [new Promise((done) => setTimeout(done, 100, "late"))];
   await pigeon.opened[0].receive({ from: "7", text: "hello" });
-  await guri.call("DELETE /links/:bridge", { bridge: "pigeon" }, { person: "emilia" });
+  guri.call("bridge/link", { bridge: "remove pigeon" }, { person: "emilia" });
   await settle(guri);
   await arrive(guri, { text: "hello again" });
   expect(texts()).toEqual([]);
-  expect((await guri.call("DELETE /links/:bridge", { bridge: "pigeon" }, { person: "emilia" })).text).toContain("nothing linked");
-});
-
-test("/unlink ends it from the service, only for who is linked, and never as something that they forward", async () => {
-  const guri = await linked();
-  const before = count(guri);
-  await arrive(guri, { from: "8", text: "/unlink" });
-  await arrive(guri, { text: "/unlink", refuse: "I do not read what is forwarded" });
-  expect(guri.bridges.read().links).toHaveLength(1);
-  await arrive(guri, { text: "/unlink" });
-  await arrive(guri, { text: "/unlink" });
-  await arrive(guri, { text: "hello" });
-  expect(texts()).toEqual(["I do not read what is forwarded", "Done. What arrives from your pigeon is ignored now."]);
-  expect([guri.bridges.read().links, count(guri)]).toEqual([[], before]);
+  expect(await say(guri, "/link remove pigeon")).toContain("nothing linked");
 });
 
 test("what cannot be done is told only to who is linked", async () => {

@@ -88,7 +88,7 @@ test("a provider that uses the account of each person only answers with the one 
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   await guri.unlock("emilia", PASSWORD);
   await guri.connect("emilia", "mine", "token-emilia");
-  await expect(say(guri, "hello", "helper/ana", "ana")).rejects.toThrow("connect your Mine account first, in the accounts of your settings");
+  await expect(say(guri, "hello", "helper/ana", "ana")).rejects.toThrow("/@helper");
   expect(provider.requests).toHaveLength(0);
   expect(await say(guri, "hello", "helper/emilia")).toBe("ok");
   expect(provider.requests[0].account).toBe("token-emilia");

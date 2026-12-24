@@ -167,9 +167,15 @@ export async function ask(guri, path, input = {}, channel = "terminal", person =
   } catch (error) { return `Error: ${error.message}`; }
 }
 
-/** What the settings give to who asks for a code. @returns {Promise<string>} the code, to send it from the service */
-export async function codeFor(guri, bridge, channel = "guri/emilia", person = "emilia") {
-  return (await guri.call("POST /links", { bridge, channel }, { person })).code;
+/** Writes /link on a screen that looks at the channel. @returns {Promise<string>} the code that it shows, to send it from the service */
+export async function codeFor(guri, bridge, channel = "guri/emilia", author = "emilia") {
+  const { screens } = guri;
+  const notices = [];
+  guri.screens = () => [{ notice: (text) => notices.push(text) }];
+  const answer = await say(guri, `/link ${bridge}`, channel, author);
+  guri.screens = screens;
+  if (!notices.length) throw new Error(answer);
+  return notices[0].split(" ")[0];
 }
 
 /** What the provider got in its last request. */
