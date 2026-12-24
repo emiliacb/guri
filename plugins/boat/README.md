@@ -7,6 +7,12 @@ One Linux machine of [boat.dev](https://docs.boat.dev) for each agent in each ch
 - `bash`, and an agent that is a program, like a coding CLI, run in it. If boat fails the bot gets the error: nothing runs on the machine of the gateway instead.
 - It stops when the agent has been idle for `idle_seconds`, or for half of it if the last thing that it did was a command, and starts again with the same disk on the next message. What was running in the background ends when it stops.
 
+## What the screens say
+
+Each person sees what the machines of their agents do in the channel that is open, and never the ones of another person: that one starts for the first time, that it wakes up with its files, that it is asleep, or why it did not start and what to do, like when too many were started, there is no money left in boat or the key is wrong. If boat deleted its files, because nobody used it for weeks, it says so until it goes to sleep.
+
+The plugin knows when boat stops each machine, and saves it, so it asks boat nothing to say it, also when the gateway opens again. If somebody stops or deletes a machine in the dashboard of boat, the screens say it the next time that its agent is asked.
+
 ## Turning it on
 
 Add this to `config.json`, and open the gateway again:
@@ -38,4 +44,4 @@ A plan also limits how many machines start: 12 per minute, 60 per hour and 200 p
 
 The bot cannot install packages of the system, because it has no sudo.
 
-`boat.json`, in the folder of the data, has the id of this guri and of each machine. Turning the plugin off does not delete the machines: do it in the dashboard of boat.
+`boat.json`, in the folder of the data, has the id of this guri, and of each machine with when boat stops it. Turning the plugin off does not delete the machines: do it in the dashboard of boat.

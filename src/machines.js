@@ -4,7 +4,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const ORDER = ["failed", "starting", "waking", "on"];
 
-const inTime = (ms) => ms < MINUTE ? `${Math.ceil(ms / 1_000)}s` : ms < HOUR ? `${Math.ceil(ms / MINUTE)} min` : `${Math.ceil(ms / HOUR)} h`;
+const inTime = (ms) => ms < MINUTE ? `${Math.ceil(ms / 1_000)}s` : ms < 2 * HOUR ? `${Math.ceil(ms / MINUTE)} min` : `${Math.ceil(ms / HOUR)} h`;
 
 /** The sentence of a machine, which `Machine` in rows.js describes. The one that starts has its seconds. */
 export function machineText({ bot, state, at = Date.now(), text, again }) {
