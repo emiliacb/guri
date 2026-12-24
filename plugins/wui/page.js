@@ -6,7 +6,7 @@ import { addTooltip, withHint } from "./tooltip.js";
 
 const SOCKET = `ws://${location.host}/socket`;
 const PINNED_LINES = 3; // of the message that stays at the top
-const KEPT = ["channel", "scroll", "draft", "history", "token"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "tabs", "sides"]; // of the state, when the page is loaded again
 const [chat, left, right, scroll, thread, pinned, drawer, status, prompt, field, door] = ["chat", "left", "right", "scroll", "thread", "pinned", "drawer", "status", "prompt", "field", "door"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const KEYS = { Backspace: "backspace", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Tab: "tab", Escape: "escape" };
@@ -87,22 +87,34 @@ export function accountNode({ bot, title, command, connected }, on) {
 /** Something to click in a sidebar. */
 const button = (act, className, ...children) => Object.assign(element("button", className, ...children), { tabIndex: -1, act });
 
-/** One level of channels, below the name of the one they are in and grouped by status. */
-function sidebarNodes({ above, up, rows, bottom, current, chosen, held }) {
+/** The tabs of a side, and one level of what it shows, below the name of the row it is in and grouped by status. */
+function sidebarNodes({ tabs, onBar, note, failed, above, up, rows, bottom, current, chosen, held }) {
+  const bar = element("div", "tabs", ...tabs.map(({ title, path, current }) => {
+    const kinds = ["act tab", current && "current", current && onBar && "chosen", current && onBar && held && "held"];
+    return withHint(Object.assign(button("tab", kinds.filter(Boolean).join(" "), title), { path }), title);
+  }));
   const nodes = rows.map((row, i) => {
-    const { header, title, folded, count, pinned, collapsed, key, more } = row;
-    const kinds = [header ? "status" : "channel", header && row.depth && "below", i === bottom && "bottom", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
-    const parts = header && row.depth ? [element("small", "", count || "")] : header ? [
+    const { header, title, text, actions = [], folded, count, pinned, collapsed, key, more } = row;
+    const kinds = [header ? "status" : "channel", i === bottom && "bottom", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
+    const parts = header && row.view ? [element("small", "", count || "")] : header ? [
       withHint(button("pin", pinned ? "act on" : "act", icon(pinned ? "unpin" : "pin")), pinned ? "Stop keeping it above the others" : "Keep it above the others"),
       withHint(button("default", "act", icon(collapsed ? "unfold" : "fold")), `Now it is ${collapsed ? "folded" : "unfolded"} when guri opens. Change it`),
       withHint(button("key", key ? "act on" : "act", key ?? icon("key")), "Click and press the key that gives this status to a channel"),
       element("small", "", count || ""),
-    ] : more ? [withHint(button("inside", "act", icon("chevron-right")), "See the channels inside")] : [];
+    ] : [
+      ...(text ? [element("small", "about", text)] : []),
+      ...actions.slice(1).map((action, at) => withHint(Object.assign(button("action", "act more", action.key), { action: at + 1 }), action.title)),
+      ...(more ? [withHint(button("inside", "act", icon("chevron-right")), "See what is inside")] : []),
+    ];
     const node = Object.assign(element("div", ["row", ...kinds].filter(Boolean).join(" "), header ? icon(folded ? "chevron-right" : "chevron-down") : "", element("span", "", title), ...parts), { row });
-    if (row.depth) node.style.paddingLeft = `${10 + 14 * row.depth}px`;
     return node;
   });
-  return above ? [Object.assign(button("back", "act line", icon("chevron-left"), above.name), { channel: up?.id }), ...nodes] : nodes;
+  return [
+    ...(tabs.length ? [bar] : []),
+    ...(above ? [withHint(Object.assign(button("back", above.open ? "act line back open" : "act line back", icon("chevron-left"), above.name), { up: up?.id ?? null, id: above.id }), "Back")] : []),
+    ...(note ? [element("p", failed ? "note notice" : "note", note)] : []),
+    ...nodes,
+  ];
 }
 
 export const copy = (text) => navigator.clipboard.writeText(text);
@@ -399,13 +411,13 @@ function openChat(app, ui) {
     drawPopup();
     drawStatus();
     for (const [where, node] of Object.entries({ left, right })) {
-      const list = navigation.sidebar(where);
+      const list = navigation.sidebar(where, node.offsetWidth > 0);
       const now = JSON.stringify(list, (key, value) => key === "last" ? undefined : value); // the last message is not seen here
-      node.classList.toggle("focused", list.chosen >= 0);
+      node.classList.toggle("focused", list.focused);
       if (drawn[where] === now) continue; // drawing it again would close the hint under the mouse
       drawn[where] = now;
       node.replaceChildren(...sidebarNodes(list));
-      node.insertBefore(withHint(button("new", "act line", icon("plus"), "status"), "Create a status to group the channels"), node.querySelector(".bottom"));
+      if (!list.path) node.insertBefore(withHint(button("new", "act line", icon("plus"), "status"), "Create a status to group the channels"), node.querySelector(".bottom"));
       node.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
     }
     drawer.hidden = !items.length;
@@ -419,10 +431,13 @@ function openChat(app, ui) {
   function attendSidebar(where, node) {
     let held; // the row, where it was taken, and before which one it would go
 
-    function click({ act, channel }, row) {
+    function click({ act, up, id, path, action }, row) {
       const { name, pinned, collapsed } = row ?? {};
       if (act === "new") editor.open("/status ");
-      else if (act === "back" || act === "inside") navigation.enter(where, act === "back" ? channel : row.id);
+      else if (act === "back") navigation.enter(where, up, id);
+      else if (act === "inside") navigation.enter(where, row.id);
+      else if (act === "tab") navigation.choose(where, path);
+      else if (act === "action") navigation.click(where, row.id, { action });
       else if (act === "pin") navigation.edit("status/edit", { name, pinned: !pinned });
       else if (act === "default") navigation.edit("status/edit", { name, collapsed: !collapsed });
       else if (act === "key") navigation.enter(where, undefined, row.id);
@@ -435,7 +450,7 @@ function openChat(app, ui) {
       node.setPointerCapture(event.pointerId);
     });
     node.addEventListener("pointermove", ({ clientY }) => {
-      if (!held?.node || held.target.act || (held.index === undefined && Math.abs(clientY - held.y) < 4)) return;
+      if (!held?.node || held.node.row.view || held.target.act || (held.index === undefined && Math.abs(clientY - held.y) < 4)) return;
       const rows = [...node.querySelectorAll(".row")];
       const below = rows.findIndex((one) => one !== held.node && one.getBoundingClientRect().top + one.offsetHeight / 2 > clientY);
       held.index = below < 0 ? rows.length : below;
@@ -449,7 +464,7 @@ function openChat(app, ui) {
     node.addEventListener("pointerup", () => {
       const { target, node: one, index } = held ?? {};
       held = undefined;
-      if (index !== undefined) navigation.click(where, one.row.id, index);
+      if (index !== undefined) navigation.click(where, one.row.id, { index });
       else if (target) click(target, one?.row);
       drawn[where] = undefined; // the row that was dragged goes back
       redraw();
@@ -487,6 +502,7 @@ function openChat(app, ui) {
   attendSidebar("left", left);
   attendSidebar("right", right);
   scroll.addEventListener("click", () => navigation.close());
+  drawer.addEventListener("click", ({ target }) => navigation.pick([...drawer.children].indexOf(target.closest(".option"))));
   prompt.addEventListener("click", ({ target }) => navigation.enter(target.className === "me" ? "right" : "left")); // where a narrow page has them hidden
   addEventListener("pagehide", save);
   app.quit = quit;

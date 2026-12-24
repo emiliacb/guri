@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, wri
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Plugins } from "../../src/plugins.js";
+import { createSidebars, readView } from "../../src/sidebar.js";
 import { connectUi } from "../../src/ui.js";
 import { PASSWORD, ROOT, addPlugin, close, createData, createGateway, createGuri, lastRead, provider, say, until } from "../setup.js";
 
@@ -30,7 +31,7 @@ test("a folder with the name of an included plugin replaces it", async () => {
   for (const name of ["../tui", "nothing", ""]) expect(plugins.has(name)).toBe(false);
 });
 
-test("the plugin of the guide does it all at once: a provider, an agent, a path of its own, one that it replaces and a UI from scratch", async () => {
+test("the plugin of the guide does it all at once: a provider, an agent, a path of its own, a view, one that it replaces and a UI from scratch", async () => {
   const [manifest, code] = blocksOf("make-plugin", "json", "js");
   const dir = createData();
   addPlugin(dir, "echo", code, JSON.parse(manifest));
@@ -47,6 +48,16 @@ test("the plugin of the guide does it all at once: a provider, an agent, a path 
   await say(guri, "@guri roll it");
   expect(lastRead()).toContain("emilia got a 1");
 
+  const refreshed = [];
+  guri.onRefresh = (path) => refreshed.push(path);
+  expect(guri.views()).toEqual([{ path: "dice/rolls", title: "Dice" }]);
+  const seen = async () => readView(await guri.reach("dice/rolls", {}, { person: "emilia", channel: null })).items;
+  const [{ actions: [action] }, ...rolls] = await seen();
+  expect(rolls.map(({ title, status }) => `${title}, ${status}`)).toEqual(["emilia got a 1, rolled", "emilia got a 1, rolled"]);
+  await guri.reach(action.path, action.input ?? {}, { person: "emilia", channel: null });
+  expect(refreshed).toEqual(["dice/rolls"]);
+  expect(await seen()).toHaveLength(4);
+
   guri.create("trip", "emilia");
   expect(await say(guri, "/rename ab", "trip")).toBe("Error: that name is too short");
   expect(await say(guri, "/rename journey", "trip")).toBe("This is journey now.");
@@ -59,6 +70,31 @@ test("the plugin of the guide does it all at once: a provider, an agent, a path 
   await until(() => printed.includes("emilia: from a new screen") && printed.split("parrot: I read").length === 3, () => `the answer in: ${printed}`, 10_000);
   screen.kill();
 }, 20_000);
+
+test("the rows of a view go in one list, with a key for each action, and what is wrong is said", () => {
+  const { title, items } = readView({ title: " a\nb ", rows: [{ id: 1, title: "one", inside: [{ id: 2, title: "two" }], actions: [{ title: "x", path: "a/b" }, { title: "y", path: "a/c", key: "long" }] }] });
+  expect(title).toBe("a b");
+  expect(items.map(({ id, parent }) => [id, parent])).toEqual([[1, undefined], [2, 1]]);
+  expect(items[0].actions.map(({ key }) => key)).toEqual(["1", "2"]);
+  expect(readView(undefined).items).toEqual([]);
+  expect(() => readView({ rows: "text" })).toThrow("have to be a list");
+  expect(() => readView({ rows: [{ title: "no id" }] })).toThrow("needs an id and a title");
+});
+
+test("a sidebar goes back to the first level when what was inside a row is gone", () => {
+  let inside = [{ id: "b", title: "b" }];
+  const app = { state: { channel: null }, views: () => [{ path: "x/y", title: "X" }], view: () => readView({ rows: [{ id: "a", title: "a", inside }, { id: "c", title: "c" }] }), statuses: () => [], places: () => [], placeName: () => "", master: () => "m", refresh() {} };
+  const sides = createSidebars({ app, go() {}, edit: async () => {} });
+  const seen = () => { const { above, rows } = sides.sidebar("left"); return [above?.title, ...rows.map(({ title }) => title)]; };
+  sides.choose("left", "x/y");
+  sides.enter("left", "a");
+  expect(seen()).toEqual(["a", "b"]);
+  inside = [];
+  expect(seen()).toEqual([undefined, "a", "c"]);
+  sides.press("down");
+  sides.press("up");
+  expect(sides.chosen().row.title).toBe("a");
+});
 
 test("the script of the guide uses the paths from outside", async () => {
   const guri = createGateway();

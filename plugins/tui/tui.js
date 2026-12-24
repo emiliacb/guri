@@ -40,7 +40,7 @@ const zsh = (segments) => new Promise((done) => {
 
 /** Exactly that wide: cut or filled with spaces. */
 function fit(text, width) {
-  const short = Bun.stringWidth(text) > width ? `${wrap(text, width - 1)[0]}…` : text;
+  const short = Bun.stringWidth(text) > width ? `${Bun.wrapAnsi(text, width - 1, { hard: true, trim: false, wordWrap: false }).split("\n")[0]}…` : text;
   return short + " ".repeat(Math.max(0, width - Bun.stringWidth(short)));
 }
 
@@ -142,23 +142,39 @@ export function drawerRows(items, chosen, room, width) {
   const column = Math.max(...items.map(({ title }) => title.length)) + 2;
   const line = "─".repeat(width - 2);
   const rows = items.slice(first, first + size).map(({ title, help }, i) => {
-    const text = fit(title.padEnd(column) + clean(help), inner);
+    const text = fit(clean(title).padEnd(column) + clean(help), inner);
     const inside = first + i === chosen ? paint(7, ` ${text} `) : ` ${text.slice(0, column)}${paint(90, text.slice(column))} `;
     return paint(90, "│") + inside + paint(90, "│");
   });
   return [paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
 }
 
-/** One level of channels, below the name of the one they are in and grouped by status, with the current one in bold. */
-function sidebarRows({ above, rows, bottom, current, chosen, held }, where, height, width) {
-  const head = above ? [paint(90, fit(` ${clean(above.name)}`, width - 1))] : [];
+/** Cut if it is wider than that. */
+const short = (text, width) => fit(text, Math.min(width, Bun.stringWidth(text)));
+
+/** The titles of the tabs in one row, from the first one that lets the current one be seen. */
+function tabsRow(tabs, onBar, held, width) {
+  const at = tabs.findIndex(({ current }) => current);
+  const titles = tabs.map(({ title, current }) => ` ${short(clean(title), width - (held ? 6 : 4))}${current && held ? " ↔" : ""} `);
+  let first = 0;
+  while (first < at && Bun.stringWidth(titles.slice(first, at + 1).join("")) + (first ? 2 : 1) > width) first++;
+  return fit(paint(90, first ? "‹" : "") + titles.slice(first).map((title, i) => paint(first + i !== at ? 90 : onBar ? 7 : 1, title)).join(""), width);
+}
+
+/** The tabs of a side, and one level of what it shows, below the name of the row it is in and grouped by status, with the current one in bold. */
+function sidebarRows({ tabs, onBar, note, failed, above, rows, bottom, current, chosen, held }, where, height, width) {
+  const head = [
+    ...(tabs.length ? [tabsRow(tabs, onBar, held && onBar, width - 1), paint(90, "─".repeat(width - 1))] : []),
+    ...(above ? [paint(above.open ? 1 : 90, fit(` ‹ ${clean(above.name)}`, width - 1))] : []),
+    ...(note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, width - 1))) : []),
+  ];
   const first = Math.max(0, (chosen < 0 ? current : chosen) - (height - head.length) + 1);
-  const list = rows.slice(first).map(({ title, depth, more, header, folded, count, pinned, key }, i) => {
+  const list = rows.slice(first).map(({ title, text, more, header, folded, count, pinned, key }, i) => {
     const at = first + i;
-    const mark = "  ".repeat(depth) + (header ? `${folded ? "▸" : "▾"} ` : "");
-    const end = at === chosen && held ? "↕" : header ? [pinned && "•", key, count].filter(Boolean).join(" ") : more ? "›" : "";
-    const text = `${fit(` ${mark}${clean(title)}`, width - 3 - Bun.stringWidth(end))} ${end} `;
-    return paint(at === chosen ? 7 : at === current ? 1 : header && !depth ? 36 : 90, text);
+    const mark = header ? `${folded ? "▸" : "▾"} ` : "";
+    const end = at === chosen && held ? "↕" : header ? [pinned && "•", key, count].filter(Boolean).join(" ") : [text && short(clean(text), Math.floor(width / 3)), more && "›"].filter(Boolean).join(" ");
+    const row = `${fit(` ${mark}${clean(title)}`, width - 3 - Bun.stringWidth(end))} ${end} `;
+    return paint(at === chosen ? 7 : at === current ? 1 : header ? 36 : 90, row);
   });
   const all = [...head, ...list];
   const space = Array(Math.max(0, height - all.length)).fill(" ".repeat(width - 1));
@@ -433,9 +449,9 @@ function openScreen(app, ui, attach) {
     const rows = [...Array(room - visible.length).fill(""), ...visible, status, ...options, ...box.rows.slice(first, first + size)];
 
     const breadth = Math.min(SIDEBAR, columns);
-    const lists = ["left", "right"].map((where) => ({ where, list: navigation.sidebar(where) }));
-    const focused = lists.some(({ list }) => list.chosen >= 0);
-    const sides = lists.filter(({ where, list }) => columns >= WIDE[where] || list.chosen >= 0)
+    const lists = ["left", "right"].map((where) => ({ where, list: navigation.sidebar(where, columns >= WIDE[where]) }));
+    const focused = lists.some(({ list }) => list.focused);
+    const sides = lists.filter(({ where, list }) => columns >= WIDE[where] || list.focused)
       .map(({ where, list }) => ({ column: where === "left" ? 1 : columns - breadth + 1, rows: sidebarRows(list, where, rows.length, breadth) }));
     const cursor = focused ? "" : `\x1b[${room + options.length + 2 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
     shown = { rows, sides, left, cursor };
