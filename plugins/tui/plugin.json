@@ -1,0 +1,17 @@
+{
+  "ui": {
+    "tui": {
+      "ui/open": "start",
+      "session/login": "login",
+      "session/quit": "quit",
+      "message/list": "messageRows",
+      "message/write": "inputRows",
+      "message/copy": "copy",
+      "image/attach": "attachImages",
+      "channel/list": "drawerRows",
+      "account/connect": "accountRows",
+      "work/show": "loading",
+      "notice/show": "notice"
+    }
+  }
+}

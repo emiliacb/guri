@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>guri</title>
+  <link rel="stylesheet" href="/plugins/wui/page.css">
+  <script type="module" src="/plugins/wui/page.js"></script>
+</head>
+<body>
+  <main id="chat" hidden>
+    <nav id="left" aria-label="Channels"></nav>
+    <nav id="right" aria-label="Private conversations"></nav>
+    <div id="scroll"><div id="thread"></div></div>
+    <div id="pinned" hidden></div>
+    <footer>
+      <div id="drawer" hidden></div>
+      <div id="status" role="status"></div>
+      <div id="writing">
+        <div id="prompt"></div>
+        <textarea id="field" rows="1" aria-label="Message" autocomplete="off" spellcheck="false"></textarea>
+      </div>
+    </footer>
+  </main>
+  <div id="door"></div>
+</body>
+</html>

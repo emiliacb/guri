@@ -1,0 +1,125 @@
+import { expect, test } from "bun:test";
+import { decide } from "../../src/guri.js";
+import { PASSWORD, close, createGuri, lastRead, model, say, settle } from "../setup.js";
+
+test("in a channel a bot only gets the message that names it, and can read the rest", async () => {
+  const guri = createGuri();
+  await say(guri, "the trip is on monday");
+  await say(guri, "@guri hello");
+  expect(model.requests).toHaveLength(1);
+  expect(lastRead()).not.toContain("monday");
+
+  model.answers = [[["read", {}]], "on monday"];
+  expect(await say(guri, "@guri when is it?")).toBe("on monday");
+  expect(lastRead()).toContain("the trip is on monday");
+});
+
+test("in private it answers everything and remembers it, also in the channels inside", async () => {
+  const guri = createGuri();
+  await say(guri, "my cat is called Tom", "guri/emilia");
+  await say(guri, "and now?", "guri/emilia");
+  expect(lastRead()).toContain("Tom");
+
+  expect(guri.channelPath(guri.create("@guri/trip", "emilia"))).toBe("guri/emilia/trip");
+  model.answers = ["without an @"];
+  expect(await say(guri, "hello", "guri/emilia/trip")).toBe("without an @");
+  expect(lastRead()).not.toContain("Tom");
+  expect(() => guri.enter("guri/emilia/trip", "ana")).toThrow("private");
+});
+
+test("it never finds what somebody in the channel could not read", async () => {
+  const guri = createGuri();
+  guri.create("hidden", "emilia");
+  guri.config.channels.hidden = { private: true };
+  guri.saveConfig(guri.config);
+  await say(guri, "word PUBLIC");
+  await say(guri, "word HIDDEN", "hidden");
+  await say(guri, "word DIRECT", "guri/emilia");
+  const search = async (channel, author) => {
+    model.answers = [[["recall", { palabras: "word" }], ["read", { canal: "hidden" }], ["config", {}]], "done"];
+    await say(guri, "@guri search", channel, author);
+    return ["PUBLIC", "HIDDEN", "DIRECT"].filter((word) => lastRead().split("tool_result").slice(1).join().includes(word)).join();
+  };
+
+  expect(await search("terminal", "emilia")).toBe("PUBLIC");
+  expect(await search("hidden", "emilia")).toBe("PUBLIC,HIDDEN");
+  expect(await search("guri/ana", "ana")).toBe("PUBLIC");
+  expect(await search("guri/emilia", "emilia")).toBe("PUBLIC,HIDDEN,DIRECT");
+});
+
+test("/clear and /compact change only that conversation", async () => {
+  const guri = createGuri();
+  await say(guri, "ONE", "guri/emilia");
+  await say(guri, "ONE", "guri/ana", "ana");
+  model.answers = ["SUMMARY"];
+  expect(await say(guri, "/compact", "guri/emilia")).toContain("SUMMARY");
+  await say(guri, "two", "guri/emilia");
+  expect(lastRead()).toContain("SUMMARY");
+  expect(lastRead()).not.toContain("ONE");
+
+  await say(guri, "/clear", "guri/emilia");
+  await say(guri, "three", "guri/emilia");
+  expect(lastRead()).not.toContain("SUMMARY");
+  await say(guri, "two", "guri/ana", "ana");
+  expect(lastRead()).toContain("ONE");
+});
+
+test("what arrives while it works waits, and goes together for each person", async () => {
+  const guri = createGuri();
+  model.answers = [[["bash", { comando: "sleep 0.2" }]], "first", "second", "third"];
+  guri.send("@guri a", { channel: "terminal", author: "emilia" });
+  await Bun.sleep(60);
+  for (const [text, author] of [["@guri b", "emilia"], ["@guri c", "emilia"], ["@guri d", "ana"]]) guri.send(text, { channel: "terminal", author });
+  await settle(guri);
+  expect(model.requests).toHaveLength(4);
+  expect(JSON.stringify(model.requests[2].messages)).toMatch(/@guri b.*@guri c/);
+});
+
+test("a personal model only answers with the account of who asks", async () => {
+  const guri = createGuri();
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  await guri.unlock("emilia", PASSWORD);
+  await guri.connect("emilia", "mine", "token-emilia");
+  await expect(say(guri, "hello", "helper/ana", "ana")).rejects.toThrow("/@helper");
+  expect(model.requests).toHaveLength(0);
+  expect(await say(guri, "hello", "helper/emilia")).toBe("ok");
+  expect(model.requests[0].account).toBe("token-emilia");
+  await say(guri, "@guri hello");
+  expect(model.requests[1].account).toBeUndefined();
+});
+
+test("bash does not get the variables that a plugin keeps secret", async () => {
+  const guri = createGuri();
+  Object.assign(process.env, { SECRET_FOR_TESTS: "HIDDEN", OTHER_FOR_TESTS: "SEEN" });
+  model.answers = [[["bash", { comando: "echo $SECRET_FOR_TESTS $OTHER_FOR_TESTS" }]], "done"];
+  await say(guri, "@guri run it");
+  delete process.env.SECRET_FOR_TESTS;
+  delete process.env.OTHER_FOR_TESTS;
+  const asked = JSON.stringify(model.requests.at(-1).messages);
+  expect(asked).toContain("SEEN");
+  expect(asked).not.toContain("HIDDEN");
+});
+
+test("bash runs in the workspace, and what takes too long is cut", async () => {
+  const guri = createGuri();
+  guri.config.channels["/"].bash_seconds = 1;
+  guri.saveConfig(guri.config);
+  model.answers = [[["bash", { comando: "echo HELLO; pwd; exit 3" }], ["bash", { comando: "sleep 77.5 & sleep 77.6" }]], "done"];
+  await say(guri, "@guri run it");
+  expect(lastRead()).toMatch(/HELLO.*workspace.*código 3/);
+  expect(lastRead()).toContain("cortado a los 1 s");
+  expect(Bun.spawnSync(["pgrep", "-f", "sleep 77"]).stdout.toString()).toBe("");
+});
+
+test("it opens again as it was", async () => {
+  const guri = createGuri();
+  model.answers = [[["bash", { comando: "echo hi" }]], "done"];
+  await say(guri, "@guri run it");
+  await say(guri, "hello", "guri/emilia");
+  const before = JSON.stringify([...guri.states]);
+  close(guri);
+  const again = createGuri(guri.dir);
+  expect(JSON.stringify([...again.states])).toBe(before);
+  expect([...again.states.values()].some((state) => decide(state))).toBe(false);
+  expect(() => createGuri(guri.dir)).toThrow("another guri");
+});

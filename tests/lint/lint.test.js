@@ -1,0 +1,51 @@
+/** The rules of this code that a machine can check. */
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ROOT } from "../setup.js";
+
+const MAX_LINES = 500; // of code, without the blank ones and the comments
+const paths = ["*.{js,md}", ...["src", "plugins", "skills", "tests"].map((folder) => `${folder}/**/*.{js,css,html,sql,json,md}`)].flatMap((glob) => [...new Bun.Glob(glob).scanSync(ROOT)]).sort();
+const files = paths.map((path) => ({ path, code: readFileSync(join(ROOT, path), "utf8") }));
+const scripts = files.filter(({ path }) => path.endsWith(".js"));
+
+const withoutComments = (code) => code.replace(/^\s*\/\*[\s\S]*?\*\/\s*$/gm, "").replace(/^\s*(\/\/|--).*$/gm, "");
+const importsOf = (code) => [...code.matchAll(/^import (.+?) from "(.+?)"/gm)].map(([, names, from]) => ({ names, from }));
+/** The files where something is wrong, to see them all at once. */
+const wrong = (list, check) => list.filter(check).map(({ path }) => path);
+
+test("every script can be read", () => {
+  expect(paths).toContain("src/guri.js");
+  for (const { path, code } of scripts) expect(() => new Bun.Transpiler({ loader: "js" }).scan(code), path).not.toThrow();
+});
+
+test(`no file has more than ${MAX_LINES} lines of code`, () => {
+  expect(wrong(files, ({ code }) => withoutComments(code).split("\n").filter((line) => line.trim()).length > MAX_LINES)).toEqual([]);
+});
+
+test("nothing is imported or declared without using it", () => {
+  const unused = scripts.flatMap(({ path, code }) => {
+    const body = withoutComments(code);
+    const imported = importsOf(body).flatMap(({ names }) => names.replace(/\w+ as /g, "").match(/\w+/g));
+    const declared = [...body.matchAll(/^(?:const|let|function|async function|class) (\w+)/gm)].map((match) => match[1]);
+    return [...imported, ...declared].filter((name) => body.match(new RegExp(`\\b${name}\\b`, "g")).length < 2).map((name) => `${path}: ${name}`);
+  });
+  expect(unused).toEqual([]);
+});
+
+test("there are no dependencies", () => {
+  expect(wrong(scripts, ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/ui\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
+});
+
+test("the core does not need any plugin, and a plugin only imports guri", () => {
+  expect(wrong(scripts.filter(({ path }) => path.startsWith("src/")), ({ code }) => importsOf(code).some(({ from }) => from.includes("plugins/")))).toEqual([]);
+  expect(wrong(scripts.filter(({ path }) => path.startsWith("plugins/")), ({ code }) => importsOf(code).some(({ from }) => from.startsWith("../")))).toEqual([]);
+});
+
+test("the core does not know which models there are", () => {
+  expect(wrong(files.filter(({ path }) => path.startsWith("src/")), ({ code }) => /claude|anthropic|opus|sonnet|haiku|fable/i.test(code))).toEqual([]);
+});
+
+test("the text is tidy", () => {
+  expect(wrong(files, ({ code }) => /[ \t]+$/m.test(code) || /\r|\t/.test(code) || !code.endsWith("\n") || code.endsWith("\n\n"))).toEqual([]);
+});

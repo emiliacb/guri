@@ -1,0 +1,125 @@
+#!/usr/bin/env bun
+/**
+ * The command `guri`. When it runs from the source, `guri gateway` is two processes: this one watches the code, and the other one
+ * has all of guri. When the code changes this one checks the new version apart, and if it works it closes the other and opens it again
+ * with it. So this file imports nothing of guri up here: it would stay with the version that was there when it opened.
+ *
+ * Nothing is lost in between: the gateway finishes the step it is on, everything else is in the database, and the screens connect again.
+ */
+import { existsSync, mkdirSync, readFileSync, watch } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+
+const HELP = `guri: agents that talk in channels, and your data in one folder.
+
+  guri gateway     keeps the bots working, leave it open
+  guri tui         a screen to talk to them in the terminal, as many as you want
+  guri wui         the same in the browser
+
+  --dir <folder>   where the data lives (~/.guri)
+  --key            ask again for the API keys, with gateway
+
+  guri check       says if the code works, without opening anything`;
+
+const PACKED = typeof FILES !== "undefined"; // inside a binary, where the code cannot change
+const CHANGED = 75; // how the gateway ends when it has to open again
+const RELOAD_MS = 300; // without more changes in the code
+const STEADY_MS = 10_000; // one that ends before was broken from the start, and opening it again would be useless
+
+const { values: { dir: folder, key, help }, positionals: [command] } = parseArgs({
+  allowPositionals: true,
+  options: { help: { type: "boolean" }, key: { type: "boolean" }, dir: { type: "string", default: join(homedir(), ".guri") } },
+});
+const dir = resolve(folder);
+
+/** The gateway, in the process that has all of guri. */
+async function runGateway() {
+  const [{ Guri }, { openGateway }] = await Promise.all([import("./guri.js"), import("./gateway.js")]);
+  const guri = new Guri(dir);
+
+  process.on("disconnect", () => process.exit(0)); // the one that watches is not there anymore
+  await openGateway(guri, Boolean(key));
+  process.on("message", async ({ failed }) => {
+    if (failed) return guri.onNotice(undefined, `the new code does not work, so the one before goes on: ${failed}`);
+    await guri.stop();
+    process.exit(CHANGED);
+  });
+}
+
+/** Opens the gateway in another process, and again each time that the code changes. */
+function watchGateway() {
+  const plugins = [join(dir, "plugins"), join(import.meta.dir, "..", "plugins")];
+  let gateway;
+  let opened;
+  let timer;
+  let checking = false;
+  let again = false; // the code changed while the last change was checked
+  let changes = 0;
+
+  function open(...more) {
+    opened = Date.now();
+    gateway = Bun.spawn([process.execPath, import.meta.path, "run-gateway", "--dir", dir, ...more], { stdio: ["inherit", "inherit", "inherit"], ipc() {}, onExit: (_, code) => ended(code) });
+  }
+
+  function ended(code) {
+    gateway = undefined;
+    if (code === CHANGED || (code && Date.now() - opened > STEADY_MS)) open();
+    else if (!code || !changes) process.exit(code ?? 0);
+    else console.error("The gateway cannot open. It tries again when the code changes.");
+  }
+
+  async function check() {
+    if (checking) {
+      again = true;
+      return;
+    }
+    checking = true;
+    const { exited, stderr } = Bun.spawn([process.execPath, import.meta.path, "check", "--dir", dir], { stdin: "ignore", stdout: "ignore", stderr: "pipe" });
+    const [code, error] = await Promise.all([exited, new Response(stderr).text()]);
+    checking = false;
+    if (again) {
+      again = false;
+      return check();
+    }
+    changes++;
+    if (code) console.error(error.trim());
+    if (gateway) gateway.send(code ? { failed: error.trim().split("\n").at(-1) } : {});
+    else if (!code) open();
+  }
+
+  const changed = () => {
+    clearTimeout(timer);
+    timer = setTimeout(check, RELOAD_MS);
+  };
+  watch(import.meta.dir, (_, name) => { if (/\.(js|sql)$/.test(name)) changed(); });
+  // Of the plugins only the ones that answer for a bot: the screens are not in this process, and open again on their own.
+  for (const place of plugins) {
+    mkdirSync(place, { recursive: true });
+    watch(place, { recursive: true }, (_, name) => {
+      const manifest = join(place, name.split("/")[0], "plugin.json");
+      if (existsSync(manifest) && readFileSync(manifest, "utf8").includes('"models"')) changed();
+    });
+  }
+  for (const signal of ["SIGTERM", "SIGHUP"]) process.on(signal, () => gateway ? gateway.kill() : process.exit(0));
+  process.on("SIGINT", () => { if (!gateway) process.exit(0); }); // a terminal sends it to the gateway too, and this one ends after it
+  open(...(key ? ["--key"] : []));
+}
+
+async function main() {
+  if (!command || help) return console.log(HELP);
+  if (command === "gateway" && !PACKED) return watchGateway();
+
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(0)); // so what a bot was running ends too
+  if (command === "gateway" || command === "run-gateway") return runGateway();
+  const { openUi, tryOut } = await import("./gateway.js");
+  if (command !== "check") return openUi(command, dir);
+  await tryOut(dir);
+  console.log("This code works.");
+  process.exit(0);
+}
+
+main().catch((error) => {
+  console.error(`guri: ${error.message}`);
+  process.exit(1);
+});

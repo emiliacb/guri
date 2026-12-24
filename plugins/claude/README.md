@@ -1,0 +1,29 @@
+# claude
+
+Claude for guri, in two ways:
+
+- **Models `opus`, `sonnet`, `haiku` and `fable`**: the Claude API, with the key of this guri.
+- **Model `claude-code`**, the one of `@claude`: Claude Code, with the account of whoever writes to it.
+
+## What @claude is
+
+A way for each person to talk to their own Claude from a chat, like `@Claude` in Slack. It is not another product with Claude hidden behind: it has the name of Claude, it runs the Claude Code that Anthropic publishes, without changes, and each person uses the account they already have.
+
+- Nobody uses the account of somebody else. Without one connected, `@claude` does not answer.
+- It never uses the login of the computer where the gateway runs.
+- Other bots cannot make it work.
+
+## Connecting an account
+
+Write `@claude` and guri asks for the token of `claude setup-token`. `/@claude` changes it and `/@claude off` removes it.
+
+The token is saved encrypted, with a key that comes from the password and the salt of that person (`src/vault.js`), and is given to Claude Code in `CLAUDE_CODE_OAUTH_TOKEN`. While `@claude` thinks, a command of any bot on the same machine could see it.
+
+## Why saving the token is fine
+
+guri is for internal use: a team talks to its bots, and each person to their own Claude. It is not a service for others.
+
+- The [official guide for GitHub](https://code.claude.com/docs/en/github-actions) does the same: it saves the token of `claude setup-token` as a secret of the repository, and Claude answers when somebody mentions `@claude`.
+- The [legal page](https://code.claude.com/docs/en/legal-and-compliance) says that developers may not "collect, store, or intermediate Claude.ai credentials or session tokens", nor route requests through the plans of their users. We read it as a rule for those who offer a product or a service to others. Here nobody does: each person gets their token with `claude setup-token`, and it is only used for them.
+
+To keep it that way, do not share a token between people, do not charge for the use of Claude, and do not change Claude Code.

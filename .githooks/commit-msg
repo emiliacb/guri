@@ -1,0 +1,6 @@
+#!/bin/sh
+# Rejects a commit that has Claude as a co-author.
+if grep -iqE '^[[:space:]]*co-authored-by:.*(claude|anthropic)' "$1"; then
+  echo 'commit rejected: take out the Co-Authored-By line of Claude' >&2
+  exit 1
+fi

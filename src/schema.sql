@@ -1,0 +1,123 @@
+-- The tables of chat.db, where guri keeps everything that is said and who says it. The rest of the data is in files next to it:
+-- the settings in config.json, the images in images/ and the plugins of each person in plugins/.
+--
+-- db.js runs this file each time that guri opens. It creates what is missing and does not change a table that already exists:
+-- to change one, edit it here for the new databases, and add a step to UPGRADES in db.js for the others.
+--
+-- Everything points to a row by its id and never by its name, so a channel, an agent or a status can change its name
+-- without breaking what points to it.
+--
+-- The bots can read this database with bash. So it never has a key, a token or a password that they can read: only
+-- the hash of the passwords, and the accounts in subscriptions, which are encrypted.
+
+-- The groups of the sidebars, like todo, doing and done. Each person can create the ones they want with /status, and a new
+-- database has none. They are shared: everybody sees the same ones, and they are the same for the channels and for the agents.
+CREATE TABLE IF NOT EXISTS statuses (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  -- One character. Pressing it on a row of a sidebar gives this status to that channel or agent, and pressing it again takes it
+  -- away. NULL if it has none. It cannot be the master_key of config.json, which is the one that moves the rows.
+  key TEXT UNIQUE,
+  -- 1 to have it above everything. Below the pinned ones go the rows without a status, and then the other statuses.
+  pinned INTEGER NOT NULL DEFAULT 0,
+  -- 1 if its rows are hidden when a screen opens. Each screen can fold and unfold it later, and that is not saved here.
+  collapsed INTEGER NOT NULL DEFAULT 0,
+  -- The order among the ones that are pinned, or among the ones that are not. Lower goes first.
+  position INTEGER NOT NULL
+);
+
+-- Where people and bots talk. There are two kinds, and only the path tells which one it is:
+--   terminal, terminal/trip        a channel. A bot only gets the messages that name it with an @.
+--   guri/emilia, guri/emilia/trip  a private conversation, because the first two names are agents. The bot answers everything.
+--                                  On the screen of emilia they are @guri and @guri/trip.
+-- A channel is also a task: that is what the status, the goal and the deadline are for.
+CREATE TABLE IF NOT EXISTS channels (
+  -- What the messages, the agents and the screens keep.
+  id INTEGER PRIMARY KEY,
+  -- The names from the first level to this one, with a / between them. What is above a channel is what is before the last /.
+  -- /rename changes it here, in the ones inside, and in config.json, which has the settings of each channel by its path.
+  -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
+  path TEXT NOT NULL UNIQUE,
+  -- Where it is in the sidebar on the left. Deleting a status leaves its channels without one. The first level of a private
+  -- conversation does not use this one, but the status of the agent it is with.
+  status INTEGER REFERENCES statuses(id) ON DELETE SET NULL,
+  -- What has to be true for it to be done. The bots get this and the rest of the row each time that they answer in the channel.
+  goal TEXT,
+  -- Anything else that is good to know about it.
+  description TEXT,
+  -- 2027-01-31, or 2027-01-31 18:00, in the time of this computer. Nothing happens on its own when it passes.
+  deadline TEXT,
+  -- The order inside its level and its status. NULL until somebody moves one, and those go last, by path.
+  position INTEGER
+);
+
+-- Everybody who can write: people and bots are the same, except for what they have in model and password.
+CREATE TABLE IF NOT EXISTS agents (
+  id INTEGER PRIMARY KEY,
+  -- What goes after the @. Lowercase letters, numbers, - and _. It cannot be the first name of a channel, because then
+  -- nobody could tell a channel from a private conversation.
+  name TEXT NOT NULL UNIQUE,
+  -- Only for a bot: the model that answers for it, by its name. It is one of the `models` in the plugin.json
+  -- of a plugin, so there is no table of models. NULL for a person, and that is what tells them apart.
+  model TEXT,
+  -- Only for a person: the hash that Bun.password makes. NULL if they cannot log in, like a bot.
+  -- The first one who has it is the owner, the person who opened this guri for the first time.
+  password TEXT,
+  -- JSON, like [1, 5]: the ids of the channels that a person joined. Being in one is being in the ones inside, except for the
+  -- private ones. The private conversations are not here, because their path already says who is in them.
+  channels TEXT NOT NULL DEFAULT '[]',
+  -- Of the name on the screen, as #rrggbb. NULL for the usual one.
+  color TEXT,
+  -- JSON, like {"<model>": "..."}: the accounts that a person connected, by personal model. A personal model spends the account
+  -- of who asks and not the key of this guri, so a bot that has one only answers to the people who have it here. guri never uses the
+  -- login that this computer has. A person connects theirs by writing /@ and the name of the bot, which is also how they change it or remove it.
+  -- Each one is encrypted, as vault.js says, with a key that comes from the password of that person and from their salt. guri only has
+  -- that key in memory, since they log in and until the gateway closes. Without the password nobody can recover it.
+  subscriptions TEXT NOT NULL DEFAULT '{}',
+  -- Random, and another one for each person, so the same password does not give the same key. It is not a secret. NULL until they
+  -- log in for the first time. Without it what is in subscriptions cannot be opened.
+  salt TEXT,
+  -- Where it is in the sidebar on the right, with the same statuses as the channels. It is one for everybody: if emilia puts
+  -- guri in doing, ana sees it there too.
+  status INTEGER REFERENCES statuses(id) ON DELETE SET NULL,
+  -- The order in that sidebar. NULL until somebody moves one, and those go last, from the oldest to the newest.
+  position INTEGER
+);
+
+-- What everybody said and did, each thing once. Nothing is deleted from here: /clear and /compact only add a message that says
+-- from where the bot starts again. What a bot remembers, and what it still has to answer, is computed from this table when guri
+-- opens, so it can be closed at any moment.
+CREATE TABLE IF NOT EXISTS messages (
+  -- Also the order: a higher one was saved later.
+  id INTEGER PRIMARY KEY,
+  -- When, in milliseconds since 1970.
+  at INTEGER NOT NULL,
+  channel INTEGER NOT NULL REFERENCES channels(id),
+  author INTEGER NOT NULL REFERENCES agents(id),
+  -- JSON. The type Content in guri.js explains each field. These are the usual ones:
+  --   {"text": "hello"}                                         what somebody said
+  --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
+  --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
+  --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
+  -- The people only see the ones that have a text.
+  content TEXT NOT NULL,
+  -- Only for a bot: the last message it had read when it wrote this one. What arrived later is still waiting for an answer, and
+  -- the screens use it to put each answer after its question. NULL for a person.
+  read INTEGER REFERENCES messages(id)
+);
+
+-- Which function draws or does each part of a screen, for whoever wants one that is not the usual. It starts empty: what
+-- the plugin.json of the plugins say is read from their folders, and a row here goes over it. For example, to draw the messages of
+-- the terminal with the function myRows of the plugin mine: ('tui', 'message/list', 'mine', 'myRows').
+-- A row whose plugin is not there is ignored. Whoever can write here decides which code runs as you.
+CREATE TABLE IF NOT EXISTS ui (
+  -- The screen, as in `guri tui` or `guri wui`.
+  ui TEXT NOT NULL,
+  -- The part, one of FEATURES in ui.js, like message/list.
+  feature TEXT NOT NULL,
+  -- A folder of plugins/, with a file of the same name.
+  plugin TEXT NOT NULL,
+  -- One that the file exports. For the browser the file is page.js.
+  function TEXT NOT NULL,
+  PRIMARY KEY (ui, feature)
+);

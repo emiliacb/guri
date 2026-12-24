@@ -1,0 +1,162 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PASSWORD, ROOT, createGateway, model, until } from "../setup.js";
+
+const [UP, RIGHT, LEFT] = ["A", "C", "D"].map((letter) => `\x1b[${letter}`);
+const ESCAPE = "\x1b";
+const guri = createGateway();
+const code = mkdtempSync(join(tmpdir(), "guri-test-")); // a copy, because a test changes it
+const rows = new Map(); // what each one shows, by number
+let output = "";
+let screen;
+
+const plain = (text) => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "");
+const shown = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row)).join("\n");
+const chosen = () => [...rows.values()].flatMap((row) => [...row.matchAll(/\x1b\[7m ([^\x1b]*)/g)].map((match) => match[1].trim())).join();
+const sees = (text) => until(() => shown().includes(text), `${text} in:\n${shown()}`);
+const chooses = (text) => until(() => chosen().includes(text), `${text} chosen, and not ${chosen()}, in:\n${shown()}`);
+
+/** tui draws whole rows: it goes to the start of one, cleans it and writes it. */
+function read(data) {
+  output += new TextDecoder().decode(data);
+  for (const [, row, text] of output.matchAll(/\x1b\[(\d+);1H\x1b\[0m\x1b\[2K(.*?)(?=\x1b\[\d+;\d+H|$)/gs)) rows.set(Number(row), text);
+}
+
+async function press(...keys) {
+  for (const key of keys) {
+    screen.terminal.write(key);
+    await Bun.sleep(120); // an Escape and what follows would be one key
+  }
+}
+
+beforeAll(async () => {
+  for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
+  for (const path of ["terminal/trip", "terminal/trip/hotel", "sales"]) guri.create(path, "emilia");
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.saveConfig(guri.config);
+  screen = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 130, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, TERM: "xterm-256color" } });
+  await until(() => plain(output).includes("Username"));
+  await press("emilia\r");
+  await until(() => plain(output).includes("Password"));
+  await press(`${PASSWORD}\r`);
+  await sees("#sales");
+});
+afterAll(() => screen.kill());
+
+test("it sends a message and shows the answer", async () => {
+  model.answers = ["the answer"];
+  await press("@guri a question\r");
+  await sees("the answer");
+});
+
+test("the left arrow opens the channels, the right one the private conversations, and Escape goes back", async () => {
+  await press(LEFT);
+  await chooses("#terminal");
+  await press(RIGHT);
+  await chooses("trip");
+  await press(LEFT);
+  await chooses("#terminal");
+  await press(ESCAPE, RIGHT);
+  await chooses("@guri");
+  await press(ESCAPE, "text");
+  await until(() => !chosen());
+  await sees("text");
+  await press("\x15");
+});
+
+test("the key of a status gives it to a channel, and the master key moves it", async () => {
+  guri.editStatus("todo", {});
+  guri.editStatus("doing", { key: "d" });
+  await sees("▾ doing");
+  const status = () => guri.channelRows().find(({ path }) => path === "sales").status;
+  await press(LEFT, UP);
+  await chooses("#sales");
+  await press("d");
+  await until(() => status() === "doing");
+  await press(" ", UP, " ");
+  await until(() => status() === "todo");
+  await press(ESCAPE);
+});
+
+test("a narrow terminal hides the sidebars until an arrow asks for one", async () => {
+  rows.clear();
+  output = "";
+  screen.terminal.resize(80, 24);
+  await sees("the answer");
+  expect(shown()).not.toContain("#sales");
+  await press(LEFT);
+  await sees("#sales");
+  await press(ESCAPE);
+});
+
+test("a change in ui.js or in tui gets to the screen that is open", async () => {
+  await press("a draft");
+  await sees("a draft");
+  guri.sql("INSERT INTO ui (ui, feature, plugin, function) VALUES ('tui', 'new/one', 'tui', 'loading')"); // the process that is open does not know it
+  writeFileSync(join(code, "src", "ui.js"), readFileSync(join(code, "src", "ui.js"), "utf8").replace("Enter folds", "Enter FOLDS").replace('"ui/open": {},', '"ui/open": {}, "new/one": { optional: true },'));
+  await Bun.sleep(1_500);
+  await sees("a draft");
+  await press("\x15", LEFT, UP);
+  await until(async () => { await press(UP); return shown().includes("FOLDS"); });
+  await press(ESCAPE);
+  model.answers = ["after the change"];
+  await press("@guri again\r");
+  await sees("after the change");
+}, 20_000);
+
+test("a bot that needs an account asks for it, and the message goes after", async () => {
+  await press("@helper do it\r");
+  await sees("Connect your Mine account to talk to @helper");
+  await sees("get a token");
+  await press("hello\r");
+  await sees("that is not a token");
+  model.answers = ["with your account"];
+  output = "";
+  await press("\x1b[200~ token-\r\n  SEC\xa0R\u{200b}ET \x1b[201~", " ");
+  await sees("••••••••••••");
+  expect(shown()).not.toContain("•".repeat("token-SECRET".length + 1));
+  await press("\r");
+  await sees("with your account");
+  expect(model.requests.at(-1).account).toBe("token-SECRET");
+  await press(UP);
+  await Bun.sleep(200);
+  expect(shown() + output).not.toContain("SECRET");
+  await press("\x05\x15");
+});
+
+test("the pop-up also opens in the private conversation, and with only the name", async () => {
+  await guri.connect("emilia", "mine", null);
+  await press("@helper\r");
+  await sees("Connect your Mine account");
+  await press("token-SECRET\r");
+  await until(() => guri.agent("emilia").subscriptions.mine);
+  await Bun.sleep(300);
+  await guri.connect("emilia", "mine", null);
+  await press("hola\r");
+  await sees("Connect your Mine account");
+  model.answers = ["in private"];
+  await press("token-SECRET\r");
+  await sees("in private");
+  expect(guri.find("c.path = 'helper/emilia'").map(({ content }) => content.text).join()).not.toContain("could not finish");
+  await press("#terminal\r");
+  await sees("with your account");
+});
+
+test("without an account Escape gives the message back", async () => {
+  await guri.connect("emilia", "mine", null);
+  await Bun.sleep(200); // the screen has to know
+  await press("@helper wait\r");
+  await sees("Connect your Mine account");
+  await press("something", ESCAPE);
+  await until(() => !shown().includes("Connect your Mine account"));
+  await sees("@helper wait");
+  await press("\x05\x15");
+});
+
+test("/quit closes it", async () => {
+  await press("/quit\r");
+  expect(await screen.exited).toBe(0);
+});

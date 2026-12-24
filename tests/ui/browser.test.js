@@ -1,0 +1,183 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PASSWORD, PORT, ROOT, createGateway, model, until } from "../setup.js";
+
+const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const URL = `http://127.0.0.1:${PORT}`;
+const CODES = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Enter: 13, Escape: 27, Tab: 9 };
+const guri = createGateway();
+const errors = [];
+let server;
+let chrome;
+let cdp; // sends a command to Chrome
+
+/** The value of an expression in the page. */
+const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
+const rows = (side) => value(`[...document.querySelectorAll("#${side} .row")].map((row) => (row.classList.contains("chosen") ? ">" : "") + row.querySelector("span").textContent).join()`);
+const shows = (side, text) => until(async () => await rows(side) === text, `${text} at the ${side}`);
+const place = () => value('document.querySelector("#prompt").innerText');
+
+async function press(key, text) {
+  await cdp("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key, code: key, windowsVirtualKeyCode: CODES[key], text });
+  await cdp("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: CODES[key] });
+  await Bun.sleep(60);
+}
+
+async function write(text) {
+  await cdp("Input.insertText", { text });
+  await press("Enter", "\r");
+}
+
+const mouse = (type, { x, y }) => cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => row.querySelector("span").textContent === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
+
+beforeAll(async () => {
+  for (const path of ["sales", "terminal/trip"]) guri.create(path, "emilia");
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.saveConfig(guri.config);
+  if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
+  server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit" });
+  await until(() => fetch(URL).then(() => true, () => false), "the page is served");
+
+  chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${mkdtempSync(join(tmpdir(), "guri-test-"))}`, "--window-size=1300,760", "--no-first-run", "about:blank"], { stdout: "ignore", stderr: "pipe" });
+  let said = "";
+  for await (const part of chrome.stderr) {
+    said += new TextDecoder().decode(part);
+    if (/DevTools listening on \S+\s/.test(said)) break;
+  }
+  const { host } = new globalThis.URL(said.match(/DevTools listening on (\S+)/)[1]);
+  const { webSocketDebuggerUrl } = await until(async () => (await (await fetch(`http://${host}/json`)).json()).find(({ type }) => type === "page"), "Chrome has a page");
+  const socket = new WebSocket(webSocketDebuggerUrl);
+  const waiting = new Map();
+  await new Promise((done) => { socket.onopen = done; });
+  socket.onmessage = ({ data }) => {
+    const { id, method, params, result, error } = JSON.parse(data);
+    if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description);
+    waiting.get(id)?.(result ?? error);
+  };
+  cdp = (method, params = {}) => new Promise((done) => {
+    const id = waiting.size + 1;
+    waiting.set(id, done);
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+  await cdp("Runtime.enable");
+  await cdp("Page.navigate", { url: URL });
+  await until(() => value('Boolean(document.querySelector("#door input[type=password]"))'), "the login");
+}, 30_000);
+
+afterAll(() => {
+  chrome?.kill();
+  server?.kill();
+});
+
+test("it only answers to its own page", async () => {
+  const status = async (path, headers) => (await fetch(URL + path, { headers })).status;
+  expect(await status("/", { host: `evil.com:${PORT}` })).toBe(403);
+  expect(await status("/socket", { origin: "http://evil.com" })).toBe(403);
+  for (const path of ["/guri.js", "/src/guri.js", "/.env", "/plugins/../.env", "/%2e%2e/.env"]) expect(await status(path)).toBe(404);
+});
+
+test("it asks for the password", async () => {
+  await value('document.querySelector("#door input").focus()');
+  await cdp("Input.insertText", { text: "emilia" });
+  await value('document.querySelector("#door input[type=password]").focus()');
+  await write(PASSWORD);
+  await until(async () => (await place()).includes("#terminal"), "the chat");
+});
+
+test("it shows what people write as text, and the answers", async () => {
+  model.answers = ["the answer"];
+  await write("@guri <b>a question</b><script>window.broken = true</script>");
+  await until(() => value('document.querySelector("#thread").innerText.includes("the answer")'), "the answer");
+  expect(await value('document.querySelector("#thread").innerText')).toContain("<b>a question</b>");
+  expect(await value("window.broken")).toBeUndefined();
+});
+
+test("the arrows move between the sidebars and their levels", async () => {
+  await shows("left", "#sales,#terminal");
+  await press("ArrowLeft");
+  await shows("left", "#sales,>#terminal");
+  await press("ArrowRight");
+  await shows("left", ">trip");
+  await press("ArrowLeft");
+  await press("Escape");
+  await press("ArrowRight");
+  await shows("right", ">@guri,@helper");
+  await press("Escape");
+  expect(await value("document.activeElement.id")).toBe("field");
+});
+
+test("a status is given with its key, and by dragging", async () => {
+  for (const name of ["todo", "doing"]) guri.editStatus(name, { key: name[0] });
+  await shows("left", "#sales,#terminal,▾ todo,▾ doing");
+  const drag = async (from, to, below) => {
+    const [start, end] = [await boxOf(from), await boxOf(to)];
+    await mouse("mousePressed", start);
+    await mouse("mouseMoved", { ...start, y: start.y + 8 });
+    await mouse("mouseMoved", { ...start, y: end.y + below });
+    await mouse("mouseReleased", { ...start, y: end.y + below });
+  };
+  await drag("#sales", "▾ todo", 10);
+  await shows("left", "#terminal,▾ todo,#sales,▾ doing");
+  await press("Escape");
+  await press("ArrowLeft");
+  await press("d", "d");
+  await shows("left", "▾ todo,#sales,▾ doing,>#terminal");
+  await press("Escape");
+});
+
+test("a click folds a status and opens a channel", async () => {
+  const click = async (text) => { const box = await boxOf(text); await mouse("mousePressed", box); await mouse("mouseReleased", box); };
+  await click("▾ doing");
+  await until(async () => (await rows("left")).endsWith("▸ doing"), "doing is folded");
+  await click("#sales");
+  await until(async () => (await place()).includes("#sales"), "#sales is open");
+});
+
+test("a bot that needs an account asks for it in a pop-up, and the message goes after", async () => {
+  const popup = (what) => value(`document.querySelector("dialog[open] ${what}")?.textContent`);
+  const clickOn = (label) => value(`[...document.querySelectorAll("dialog button")].find((one) => one.textContent === "${label}").click()`);
+  await write("@helper do it");
+  await until(async () => (await popup("h2"))?.includes("Connect your Mine account"), "the pop-up");
+  expect(await popup("code")).toBe("get a token");
+  await cdp("Browser.grantPermissions", { origin: URL, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
+  await clickOn("Copy");
+  await until(() => value('navigator.clipboard.readText().then((text) => text === "get a token")'), "the command is copied");
+
+  await write("hello");
+  await until(async () => (await popup(".problem"))?.includes("not a token"), "what is wrong");
+  model.answers = ["with your account"];
+  await cdp("Input.insertText", { text: " token- SEC\xa0R\u{200b}ET " });
+  expect(await value('document.querySelector("dialog input").value')).toBe("token-SECRET");
+  await press("Enter", "\r");
+  await until(() => value('document.querySelector("#thread").innerText.includes("with your account")'), "the answer");
+  expect(model.requests.at(-1).account).toBe("token-SECRET");
+  expect(await value('document.querySelector("dialog")')).toBeNull();
+  await value('dispatchEvent(new Event("pagehide"))');
+  expect(await value("JSON.stringify(sessionStorage) + document.body.innerHTML")).not.toContain("SECRET");
+});
+
+test("the pop-up gives the message back when it is cancelled", async () => {
+  await guri.connect("emilia", "mine", null);
+  await Bun.sleep(200); // the page has to know
+  await write("@helper wait");
+  await until(() => value('Boolean(document.querySelector("dialog[open]"))'), "the pop-up");
+  await press("Escape");
+  await until(() => value('!document.querySelector("dialog") && document.activeElement.id === "field"'), "it is closed");
+  expect(await value('document.querySelector("#field").value')).toBe("@helper wait");
+  await value('document.querySelector("#field").value = ""');
+});
+
+test("a narrow page hides the sidebars", async () => {
+  const widths = () => value('["left", "right"].map((id) => document.getElementById(id).offsetWidth > 0).join()');
+  expect(await widths()).toBe("true,true");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 700, height: 600, deviceScaleFactor: 1, mobile: false });
+  await until(async () => await widths() === "false,false", "no sidebars");
+  await press("ArrowRight");
+  await until(async () => await widths() === "false,true", "the right one");
+});
+
+test("nothing failed in the page", () => expect(errors).toEqual([]));

@@ -1,0 +1,18 @@
+{
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/check.sh\"",
+            "asyncRewake": true,
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}

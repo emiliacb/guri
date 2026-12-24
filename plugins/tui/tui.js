@@ -1,0 +1,541 @@
+/** The full-screen terminal UI. openUi() loads it again when it changes, and `state` survives. */
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { createInterface } from "node:readline";
+import { PassThrough, Writable } from "node:stream";
+import { StringDecoder } from "node:string_decoder";
+import { activityOf, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "guri/ui";
+
+const WHEEL_ROWS = 3;
+const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[2J"; // own screen, no automatic wrap, mouse wheel and drags, marked pastes
+const LEAVE = "\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
+const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
+const PASTED = "\uE002";
+const KEYS = { "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape" };
+const LOGIN_TRIES = 3;
+const DRAWER_ROWS = 10; // commands or channels that the drawer shows at once
+const PINNED_ROWS = 3; // of the message that stays at the top
+const SIDEBAR = 24; // columns
+const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
+
+// ─── Text ───────────────────────────────────────────────────────────────────────────────────────────
+
+const PLACE = "TEXT"; // where the text goes in a prompt
+const HANG = "\x1b[0;0m"; // invisible: after the indent of a row, which is not copied
+const SOFT = "\x1b[0;0;0m"; // the same, in a row that continues the one above
+const NEWLINE = "\uE000"; // a line break inside the editor, which would take a real one as Enter
+
+const paint = (code, text) => `\x1b[${code}m${text}\x1b[0m`;
+const clean = (text) => Bun.stripANSI(text).replace(/\t/g, "  ").replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, "");
+const wrap = (text, width) => Bun.wrapAnsi(text, width, { hard: true, trim: false }).split("\n");
+const fill = (style, text, plain) => style.includes(PLACE) ? style.replace(PLACE, () => text) : plain;
+
+/** Draws a prompt with the functions in ~/.zshrc. Detached, so zsh cannot take over the terminal. */
+const zsh = (segments) => new Promise((done) => {
+  const script = `print -rn -- @@; print -rnP -- "$(${segments} && prompt_end)"`;
+  const child = execFile("zsh", ["-ic", script], { detached: true, timeout: 3_000 }, (_error, out) => done(out?.split("@@").pop() ?? ""));
+  child.stdin?.end();
+});
+
+/** Exactly that wide: cut or filled with spaces. */
+function fit(text, width) {
+  const short = Bun.stringWidth(text) > width ? `${wrap(text, width - 1)[0]}…` : text;
+  return short + " ".repeat(Math.max(0, width - Bun.stringWidth(short)));
+}
+
+// ─── The conversation ───────────────────────────────────────────────────────────────────────────────
+
+const name = await zsh("prompt_segment black default TEXT");
+const margin = " ".repeat(Math.max(0, Bun.stripANSI(name).indexOf("TEXT"))); // what the prompt leaves before a name, so bots start there too
+
+const tint = (color, text) => `${Bun.color(color, "ansi-16m")}${text}\x1b[39m`;
+
+export const loading = (work, ms) => paint(33, loadingText(work, ms));
+
+/** The message that a new subchannel leaves in the one above. Up selects it and Enter goes in. */
+function cardText({ name, ...child }, picked) {
+  const title = picked ? `${paint(7, ` ${name} `)} ${paint(90, "Enter to go in")}` : paint(1, name);
+  return `opened a subchannel\n${paint(90, "╭")} ${title}\n${paint(90, `╰ ${activityOf(child)}`)}`;
+}
+
+/** The rows of a message. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
+export function messageRows({ person, author, content, waiting, color }, width, again = false, picked = false) {
+  const called = color ? tint(color, `@${author}`) : `@${author}`;
+  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(90, "system") : paint(color ? 1 : "1;32", called)} `;
+  const plain = clean(content.text ?? "") || "(no reply)";
+  const text = content.loading ? content.loading : content.child ? cardText(content.child, picked) : waiting ? plain.split("\n").map((row) => paint(90, row)).join("\n") : plain;
+  const indent = Bun.stringWidth(who);
+
+  if (indent > width / 2) return ["", ...wrap(again ? text : who + text, width)]; // too narrow to indent
+  const rows = text.split("\n").flatMap((line) => wrap(line, width - indent).map((row, i) => (i ? SOFT : HANG) + row));
+  return ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
+}
+
+/**
+ * What covers the top of the conversation: the last message of a person that starts above `first`, cut if it is long.
+ * The next one pushes it out.
+ */
+function pinnedRows(asked, first, room, width) {
+  const last = asked.findLast(({ start }) => start < first);
+  if (!last || room < 4 * PINNED_ROWS) return [];
+
+  const next = asked.find(({ start }) => start >= first);
+  const more = last.rows.length - PINNED_ROWS;
+  const label = more > 0 ? `… +${more} ` : "";
+  const rows = [...last.rows.slice(0, PINNED_ROWS), paint(90, label + "─".repeat(Math.max(0, width - label.length)))];
+  return rows.slice(0, next ? next.start - first : rows.length);
+}
+
+// ─── Writing and choosing ───────────────────────────────────────────────────────────────────────────
+
+const idle = await zsh("prompt_segment black default @%n && prompt_segment blue black TEXT");
+
+export const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
+
+/** The images in a paste that is only paths, as a terminal writes the files dropped on it. Otherwise none. */
+function imagePaths(text) {
+  const isImage = (path) => /^\/.*\.(png|jpe?g|gif|webp|heic|tiff?|bmp)$/i.test(path) && existsSync(path);
+  const full = (path) => {
+    try { return path.startsWith("file://") ? decodeURIComponent(path.slice(7)) : path.replace(/^~(?=\/)/, homedir()); } catch { return path; }
+  };
+  const whole = full(text.trim());
+  if (isImage(whole)) return [whole];
+
+  // Only a plain space separates: the names of the screenshots of macOS have other kinds.
+  const words = [...text.matchAll(/'([^']*)'|"([^"]*)"|((?:\\.|[^ \n\uE000\\])+)/g)];
+  const paths = words.map(([, single, double, bare]) => full(single ?? double ?? bare.replace(/\\(.)/g, "$1")));
+  return paths.every(isImage) ? paths : [];
+}
+
+/**
+ * The marks of the images in a paste, or its text. An empty one is what a terminal sends when the clipboard has no text.
+ * @param {string} text
+ * @param {(path?: string) => string} attach saves the image of a file, or the one in the clipboard, and returns its mark
+ */
+export function attachImages(text, attach) {
+  const paths = text ? imagePaths(text) : [undefined];
+  return paths.length ? paths.map((path) => `${attach(path)} `).join("") : text;
+}
+
+/** What asks for the account that a bot needs. The person writes it where the messages go. */
+export function accountRows({ bot, title, command, connected, problem }, width) {
+  const line = "─".repeat(width - 2);
+  const texts = [
+    paint(1, `${connected ? "Change" : "Connect"} your ${title} account to talk to @${bot}`),
+    "",
+    `1. Run this in a terminal of yours:  ${paint(36, command)}`,
+    "2. Paste the token here and press Enter. guri saves it encrypted and only uses it for you",
+    "",
+    problem ? paint(31, clean(problem)) : paint(90, "Tab copies the command · Escape cancels"),
+  ];
+  return [paint(90, `╭${line}╮`), ...texts.flatMap((text) => wrap(text, width - 4)).map((text) => `${paint(90, "│")} ${fit(text, width - 4)} ${paint(90, "│")}`), paint(90, `╰${line}╯`)];
+}
+
+/** The items in a box, around the chosen one if there is one. */
+export function drawerRows(items, chosen, room, width) {
+  const size = Math.min(items.length, DRAWER_ROWS, room - 2); // without the borders
+  const inner = width - 4;
+  if (size < 1 || inner < 10) return [];
+
+  const first = Math.max(0, chosen - size + 1);
+  const column = Math.max(...items.map(({ title }) => title.length)) + 2;
+  const line = "─".repeat(width - 2);
+  const rows = items.slice(first, first + size).map(({ title, help }, i) => {
+    const text = fit(title.padEnd(column) + clean(help), inner);
+    const inside = first + i === chosen ? paint(7, ` ${text} `) : ` ${text.slice(0, column)}${paint(90, text.slice(column))} `;
+    return paint(90, "│") + inside + paint(90, "│");
+  });
+  return [paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
+}
+
+/** One level of channels, below the name of the one they are in and grouped by status, with the current one in bold. */
+function sidebarRows({ above, rows, current, chosen, held }, where, height, width) {
+  const head = above ? [paint(90, fit(` ${clean(above.name)}`, width - 1))] : [];
+  const first = Math.max(0, (chosen < 0 ? current : chosen) - (height - head.length) + 1);
+  const list = rows.slice(first).map(({ title, more, header, folded, count, pinned, key }, i) => {
+    const at = first + i;
+    const mark = header ? `${folded ? "▸" : "▾"} ` : "";
+    const end = at === chosen && held ? "↕" : header ? [pinned && "•", key, count].filter(Boolean).join(" ") : more ? "›" : "";
+    const text = `${fit(` ${mark}${clean(title)}`, width - 3 - Bun.stringWidth(end))} ${end} `;
+    return paint(at === chosen ? 7 : at === current ? 1 : header ? 36 : 90, text);
+  });
+  const all = [...head, ...list];
+  return Array.from({ length: height }, (_, i) => {
+    const row = all[i] ?? " ".repeat(width - 1);
+    return where === "left" ? row + paint(90, "│") : paint(90, "│") + row;
+  });
+}
+
+/**
+ * The rows of the input, and where the cursor goes.
+ * @param {string} channel the name of the current one
+ * @param {string} line
+ * @param {number} cursor
+ * @param {number} width
+ */
+export function inputRows(channel, line, cursor, width) {
+  const label = fill(idle, channel, paint(36, `${channel}> `));
+  const rows = [label];
+  const start = Bun.stringWidth(label);
+  const indent = start <= width / 2 ? start : 0;
+  let column = start;
+  let at = 0;
+  let place;
+
+  function next() {
+    rows.push(" ".repeat(indent));
+    column = indent;
+  }
+
+  for (const { segment } of new Intl.Segmenter().segment(line)) {
+    const size = Bun.stringWidth(segment);
+    if (column + size > width || (at >= cursor && column >= width)) next();
+    if (!place && at >= cursor) place = { row: rows.length - 1, column };
+    if (segment === "\n") next();
+    else {
+      rows[rows.length - 1] += segment;
+      column += size;
+    }
+    at += segment.length;
+  }
+  if (!place && column >= width) next();
+  return { rows, place: place ?? { row: rows.length - 1, column } };
+}
+
+// ─── The mouse and the clipboard ────────────────────────────────────────────────────────────────────
+
+/** The part of a row between two columns, without colors. A wide character counts if it starts inside. */
+function columns(row, from, to) {
+  let column = 0;
+  let text = "";
+  let start;
+  for (const { segment } of new Intl.Segmenter().segment(Bun.stripANSI(row))) {
+    if (column >= from && column < to) {
+      start ??= column;
+      text += segment;
+    }
+    column += Bun.stringWidth(segment);
+  }
+  return { text, start: start ?? from };
+}
+
+/** What the mouse selected in each row, from one point to the other, both included. */
+function selectedParts(rows, { from, to }) {
+  const [a, b] = from.row < to.row || (from.row === to.row && from.column <= to.column) ? [from, to] : [to, from];
+  return rows.slice(a.row, b.row + 1).map((row, i) => {
+    const mark = [SOFT, HANG].find((one) => row.includes(one));
+    const before = mark ? Bun.stripANSI(row.slice(0, row.indexOf(mark))) : "";
+    const indent = before.trim() ? 0 : before.length; // a name can be copied
+    const start = Math.max(indent, i ? 0 : a.column);
+    return { row: a.row + i, soft: mark === SOFT, ...columns(row, start, a.row + i === b.row ? b.column + 1 : Infinity) };
+  });
+}
+
+/** The selected text, with the lines that the width had cut in one piece again. */
+const selectedText = (parts) => parts.map(({ text, soft }, i) => (i && !soft ? "\n" : "") + text).join("").replace(/[ \t]+$/gm, "");
+
+/** @returns {Promise<void>} */
+export const copy = (text) => new Promise((done, fail) => {
+  const child = execFile("pbcopy", { env: { ...process.env, LC_ALL: "en_US.UTF-8" } }, (error) => error ? fail(error) : done());
+  child.stdin?.on("error", () => {}); // the callback already tells
+  child.stdin?.end(text);
+});
+
+// ─── Getting in and out ─────────────────────────────────────────────────────────────────────────────
+
+export const quit = () => process.exit(0);
+
+/** Asks until the gateway says yes. */
+export async function login(terminal, open) {
+  for (let tries = 1; ; tries++) {
+    const attempt = { name: (await terminal.ask("Username: ")).trim(), password: await terminal.ask("Password: ", true) };
+    try {
+      return await open(attempt);
+    } catch (error) {
+      if (!error.message.startsWith("Wrong") || tries === LOGIN_TRIES) throw error;
+      console.log(error.message);
+    }
+  }
+}
+
+/** One line at a time. */
+async function chat(app, ask) {
+  const { state } = app;
+  const shown = new Map(); // the last message of each channel that was already there or was printed
+  let line = "";
+
+  function print() {
+    const messages = app.messages(state.channel);
+    if (state.notice) console.error(state.notice);
+    state.notice = "";
+    for (const { id, author, person, content } of messages) {
+      if (!person && id > (shown.get(state.channel) ?? Infinity)) console.log(`\n${content.system ? "system" : author}: ${content.text || "(no reply)"}\n`);
+    }
+    shown.set(state.channel, messages.at(-1)?.id ?? 0);
+  }
+
+  app.onChange = print;
+  print();
+  while (line !== "/quit") {
+    if (line) await app.send(line, state.channel);
+    while (app.work(state.channel) || app.messages(state.channel).some(({ waiting }) => waiting)) await Bun.sleep(20);
+    line = (await ask(`${app.placeName(state.channel)}> `)).trim();
+  }
+  app.quit();
+}
+
+// ─── The screen ─────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * @param {object} host what openUi() gives: url, attach, openTerminal, rows, load and state
+ * @returns {Promise<() => void>} closes the screen
+ */
+export async function start({ url, attach, openTerminal, rows, load, state }) {
+  const ui = await connectUi(rows, load);
+
+  if (!state.app) {
+    const terminal = openTerminal();
+    const app = createApp(url, { state: {}, quit: ui["session/quit"] });
+    await ui["session/login"](terminal, app.login);
+    if (!process.stdin.isTTY || !process.stdout.isTTY) return chat(app, terminal.ask);
+    terminal.close();
+    state.app = app;
+  } else if (state.createApp !== createApp) state.app = await state.app.replace(createApp); // ui.js changed
+  state.createApp = createApp;
+  return openScreen(state.app, ui, attach);
+}
+
+function openScreen(app, ui, attach) {
+  const { state } = app;
+  const { stdin, stdout } = process;
+  const keys = new PassThrough();
+  const editor = createInterface({ input: keys, output: new Writable({ write: (_c, _e, done) => done() }), terminal: true, history: state.history ?? [], historySize: 200 });
+  const decoder = new StringDecoder("utf8");
+  const { error: logError } = console;
+  let pending = "";
+  let pasting = false;
+  let pasted; // the text of the paste that is arriving
+  let drawn = [];
+  let shown = { rows: [], sides: [], left: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, and the sidebars go over them
+  let selection; // while the mouse drags, and then the screen stays still
+  let cards = []; // the subchannels on the screen, as messages
+  let thread;
+  let stale = true;
+  let closed = false;
+  let since = 0;
+  let queued = false;
+  const navigation = createNavigation({
+    app,
+    field: {
+      text: () => editor.line.replaceAll(NEWLINE, "\n"),
+      before: () => editor.line.slice(0, editor.cursor).replaceAll(NEWLINE, "\n"),
+      replace: (typed, word) => keys.write("\x7f".repeat(typed.length) + word), // backspaces over what was typed
+      set: (text) => keys.write(`\x05\x15${text.replaceAll("\n", NEWLINE)}`), // to the end, and everything before out
+    },
+    cards: () => cards,
+    lists: Boolean(ui["channel/list"]),
+    connects: Boolean(ui["account/connect"]),
+    copier: ui["message/copy"],
+    redraw: refresh,
+  });
+
+  state.scroll ??= 0; // rows below the visible part
+
+  /** Writes the rows that changed, with the selection over them. */
+  function show() {
+    const parts = selection?.moved ? selectedParts(shown.rows, selection) : [];
+    const { sides, left } = shown;
+    const over = (i) => sides.map(({ column, rows: side }) => `\x1b[0m\x1b[${column}G${side[i]}`).join("");
+    const rows = shown.rows.map((row, i) => (left ? `\x1b[${left + 1}G` : "") + row + over(i));
+    for (const { row, start, text } of parts) if (text) rows[row] += `\x1b[${row + 1};${left + start + 1}H${paint(7, text)}`;
+    const changes = rows.map((row, i) => row === drawn[i] ? "" : `\x1b[${i + 1};1H\x1b[0m\x1b[2K${row}\x1b[0m`).join("");
+
+    drawn = rows;
+    stdout.write(`\x1b[?2026h\x1b[?25l${changes}${shown.cursor}\x1b[?2026l`);
+  }
+
+  /** The left button selects, and letting it go copies. */
+  function mouse(button, column, row, released) {
+    const at = { row: Math.max(0, Math.min(row - 1, shown.rows.length - 1)), column: Math.max(0, column - 1 - shown.left) };
+    if (button === 0 && !released) selection = { from: at, to: at, moved: false };
+    else if (selection && (button === 32 || released)) {
+      if (at.row !== selection.to.row || at.column !== selection.to.column) Object.assign(selection, { to: at, moved: true });
+      if (released) {
+        if (selection.moved) navigation.copy(selectedText(selectedParts(shown.rows, selection)), ui["message/copy"]);
+        selection = undefined;
+      }
+    }
+    redraw();
+  }
+
+  function draw() {
+    if (selection) return show();
+    const columns = stdout.columns || 80;
+    const left = columns < WIDE.left ? 0 : SIDEBAR;
+    const width = columns - left - (columns < WIDE.right ? 0 : SIDEBAR);
+    const height = stdout.rows || 24;
+    const work = app.work(state.channel);
+    since = work ? since || Date.now() : 0;
+
+    const asking = navigation.asking();
+    const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
+    const box = ui["message/write"](asking ? "token" : app.placeName(state.channel), written, editor.cursor, width);
+    const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
+    const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
+    const { items, chosen } = navigation.drawer();
+    const options = asking ? ui["account/connect"](asking, width).slice(0, Math.max(0, height - size - 2)) : items.length ? ui["channel/list"](items, chosen, height - size - 2, width) : [];
+    const room = Math.max(0, height - size - 1 - options.length);
+
+    if (stale || thread.width !== width || thread.busy !== Boolean(work)) {
+      const rows = [];
+      const asked = []; // where the messages of people are
+      const opened = []; // where the ones of the subchannels are
+      let split = 0; // where the reply on its way goes
+      for (const { type, message, again } of threadOf(app.messages(state.channel), Boolean(work))) {
+        if (type === "reply") split = rows.length;
+        else if (type === "cleared") rows.push("", paint(90, "~".repeat(width)));
+        else {
+          const { id, person, content: { child } } = message;
+          if (child) opened.push({ id, channel: child.id, start: rows.length + 1 });
+          else if (person) asked.push({ start: rows.length + 1, rows: ui["message/list"](message, width).slice(1) }); // always with the name
+          rows.push(...ui["message/list"](message, width, again, id === navigation.picked()));
+        }
+      }
+      thread = { rows, asked, opened, split, busy: Boolean(work), width, total: thread?.width === width ? thread.total : undefined };
+      stale = false;
+    }
+    const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: ui["work/show"]?.(work, Date.now() - since) ?? "…" } };
+    const extra = reply ? ui["message/list"](reply, width) : [];
+    const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
+    const asked = thread.asked.map((one) => one.start > thread.split ? { ...one, start: one.start + extra.length } : one);
+    if (state.scroll && thread.total !== undefined) state.scroll += all.length - thread.total; // what is being read stays still
+    thread.total = all.length;
+    state.scroll = Math.max(0, Math.min(state.scroll, all.length - room));
+    const end = all.length - state.scroll;
+    const top = Math.max(0, end - room);
+    const pinned = pinnedRows(asked, top, room, width);
+    cards = thread.opened.filter(({ start }) => {
+      const row = start > thread.split ? start + extra.length : start;
+      return row >= top + pinned.length && row < end;
+    });
+    const visible = [...pinned, ...all.slice(top + pinned.length, end)];
+    const more = "↓ more below";
+    const space = state.notice ? 0 : Math.max(0, Math.floor((width - Bun.stringWidth(more)) / 2)); // a notice needs the room
+    const status = [
+      state.scroll && " ".repeat(space) + paint(2, more),
+      navigation.copied() && paint(32, "copied"),
+      state.notice ? ui["notice/show"]?.(state.notice) : !state.scroll && paint(90, fit(clean(navigation.about()), width).trimEnd()),
+    ].filter(Boolean).join("  ");
+    const rows = [...Array(room - visible.length).fill(""), ...visible, status, ...options, ...box.rows.slice(first, first + size)];
+
+    const breadth = Math.min(SIDEBAR, columns);
+    const lists = ["left", "right"].map((where) => ({ where, list: navigation.sidebar(where) }));
+    const focused = lists.some(({ list }) => list.chosen >= 0);
+    const sides = lists.filter(({ where, list }) => columns >= WIDE[where] || list.chosen >= 0)
+      .map(({ where, list }) => ({ column: where === "left" ? 1 : columns - breadth + 1, rows: sidebarRows(list, where, rows.length, breadth) }));
+    const cursor = focused ? "" : `\x1b[${room + options.length + 2 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
+    shown = { rows, sides, left, cursor };
+    show();
+  }
+
+  function redraw() {
+    if (queued) return;
+    queued = true;
+    setImmediate(() => { queued = false; if (!closed) draw(); });
+  }
+  /** The messages changed. */
+  function refresh() {
+    stale = true;
+    redraw();
+  }
+
+  function scroll(rows) {
+    selection = undefined;
+    state.scroll += rows;
+    redraw();
+  }
+
+  function paste(text) {
+    let result = text;
+
+    navigation.close();
+    state.notice = "";
+    try {
+      result = navigation.asking() ? withoutSpaces(text) : ui["image/attach"]?.(text, attach) ?? text;
+    } catch (error) { state.notice = error.message; }
+    if (result) keys.write(result);
+    redraw();
+  }
+
+  /** Takes the wheel, the page keys, the line breaks and the pastes, and leaves the rest to the editor. */
+  function onData(chunk) {
+    pending += decoder.write(chunk);
+    const half = pending.match(/\x1b\[[<\d;]*$/)?.[0] ?? ""; // a sequence that has not arrived whole
+    const text = pending.slice(0, pending.length - half.length).replace(/\x1b\[<(\d+);(\d+);(\d+)([Mm])|\x1b\[([56])~|\x1b\[(20[01])~|\x1b\[27;\d+;13~|\x1b\[13;[2-8]u|\x1b\r|\r\n|[\r\n\t\x16]/g, (all, button, x, y, kind, page, edge) => {
+      if (edge) {
+        pasting = edge === "200";
+        return pasting ? PASTE : PASTED;
+      }
+      if (all === "\x16") return pasting ? "" : PASTE + PASTED; // Ctrl+V
+      if (all === "\t") return pasting ? "  " : all;
+      else if (all === "\r") return pasting ? NEWLINE : all;
+      else if (!button && !page) return NEWLINE; // Shift+Enter, Alt+Enter or Ctrl+J
+      if (page) scroll((page === "5" ? 1 : -1) * Math.floor((stdout.rows || 24) / 2));
+      else if (button === "64" || button === "65") scroll(button === "64" ? WHEEL_ROWS : -WHEEL_ROWS);
+      else if (button) mouse(Number(button), Number(x), Number(y), kind === "m");
+      return "";
+    });
+    pending = half;
+    if (text) selection = undefined; // typing gives up the selection
+    for (const part of text.split(/([\uE001\uE002\t\r]|\x1b[[O][ABCD]|^\x1b$)/)) {
+      if (part === PASTE) pasted = "";
+      else if (part === PASTED) {
+        paste(pasted ?? "");
+        pasted = undefined;
+      } else if (pasted !== undefined) pasted += part;
+      else if (part === " " && navigation.asking()) continue;
+      else if (part && !navigation.press(KEYS[part.replace("O", "[")] ?? part)) keys.write(part);
+    }
+  }
+  const onResize = () => { selection = undefined; drawn = []; stdout.write("\x1b[2J"); redraw(); };
+  const leave = () => stdout.write(LEAVE);
+
+  if (state.draft) editor.write(state.draft);
+  stdout.write(ENTER);
+  try { draw(); } catch (error) { leave(); editor.close(); throw error; }
+
+  editor.on("line", (line) => navigation.submit(line.replaceAll(NEWLINE, "\n").trim()));
+  editor.on("history", (history) => {
+    if (navigation.asking()) history.shift(); // a secret
+    state.history = [...history];
+  });
+  editor.on("close", app.quit); // Ctrl+C and Ctrl+D
+  editor.on("SIGTSTP", () => {});
+  keys.on("keypress", redraw);
+  stdin.setRawMode(true);
+  stdin.on("data", onData);
+  stdin.resume();
+  stdout.on("resize", onResize);
+  process.on("exit", leave);
+  console.error = (...parts) => { state.notice = parts.join(" "); redraw(); };
+  app.onChange = () => {
+    navigation.forget();
+    refresh();
+  };
+  const timer = setInterval(() => { if (since || app.work(state.channel)) draw(); }, 100);
+
+  return () => {
+    if (closed) return;
+    closed = true;
+    state.draft = navigation.asking() ? "" : editor.line;
+    clearInterval(timer);
+    editor.off("close", app.quit);
+    editor.close();
+    stdin.off("data", onData);
+    stdout.off("resize", onResize);
+    process.off("exit", leave);
+    console.error = logError;
+    leave();
+  };
+}

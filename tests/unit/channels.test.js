@@ -1,0 +1,116 @@
+import { expect, test } from "bun:test";
+import { createGuri, lastRead, model, say, settle } from "../setup.js";
+
+const names = (guri) => guri.statuses().map(({ name }) => name).join();
+const row = (guri, path) => guri.channelRows().find((one) => one.path === path);
+
+function createChannels() {
+  const guri = createGuri();
+  for (const path of ["a", "b", "c"]) guri.create(path, "emilia");
+  return guri;
+}
+
+test("a channel has a status, a goal, a description and a deadline", async () => {
+  const guri = createChannels();
+  await say(guri, "/status doing");
+  await say(guri, "/channel status doing", "a");
+  await say(guri, "/channel goal finish the sidebar", "a");
+  await say(guri, "/channel deadline 2027-01-31 18:00", "a");
+  expect(row(guri, "a")).toEqual({ id: guri.channelId("a"), path: "a", status: "doing", goal: "finish the sidebar", deadline: "2027-01-31 18:00" });
+
+  expect(await say(guri, "/channel status nothing", "a")).toContain("no status called nothing");
+  expect(await say(guri, "/channel deadline tomorrow", "a")).toContain("like 2027-01-31");
+  await say(guri, "/channel deadline", "a");
+  expect(row(guri, "a").deadline).toBeUndefined();
+});
+
+test("a bot knows what its channel has, and can change it", async () => {
+  const guri = createChannels();
+  await say(guri, "/channel goal FINISH", "a");
+  model.answers = [[["channel", { canal: "b", goal: "START" }]], "done"];
+  await say(guri, "@guri change b", "a");
+  expect(lastRead()).toContain("FINISH");
+  expect(row(guri, "b").goal).toBe("START");
+});
+
+test("the statuses have an order, a key and a pin", async () => {
+  const guri = createChannels();
+  for (const text of ["/status todo", "/status doing key d", "/status done collapse"]) await say(guri, text);
+  guri.editStatus("done", { before: "todo" });
+  expect(names(guri)).toBe("done,todo,doing");
+  await say(guri, "/status doing pin");
+  expect(names(guri)).toBe("doing,done,todo");
+  await say(guri, "/status todo key d");
+  expect(guri.statuses().map(({ key }) => key)).toEqual([null, null, "d"]);
+  expect(() => guri.editStatus("todo", { key: " " })).toThrow("master key");
+});
+
+test("deleting a status keeps its channels", async () => {
+  const guri = createChannels();
+  await say(guri, "/status todo");
+  guri.editChannel(guri.channelId("a"), { status: "todo" });
+  await say(guri, "/status todo delete");
+  expect(row(guri, "a")).toEqual({ id: guri.channelId("a"), path: "a" });
+});
+
+test("the channels can be moved", () => {
+  const guri = createChannels();
+  const order = () => guri.channelRows().map(({ path }) => path).filter((path) => path.length === 1).join("");
+  guri.editChannel(guri.channelId("c"), { before: guri.channelId("a") });
+  expect(order()).toBe("cab");
+  guri.editChannel(guri.channelId("c"), { before: null });
+  expect(order()).toBe("abc");
+});
+
+test("the agents have a status and an order too, the same ones as the channels", async () => {
+  const guri = createChannels();
+  await say(guri, "/status doing");
+  expect(await say(guri, "/channel status doing", "guri/emilia")).toContain("status: doing");
+  expect(guri.agent("guri").status).toBe("doing");
+  const [mine, hers] = ["emilia", "ana"].map((name) => guri.channelsOf(name).find(({ path }) => path === `guri/${name}`) ?? guri.enter("@guri", name));
+  expect(mine.status).toBe("doing");
+  expect(guri.channelsOf("ana").find(({ id }) => id === hers).status).toBe("doing");
+
+  await say(guri, "hello", "ana/emilia");
+  guri.editChannel(guri.channelId("ana/emilia"), { before: guri.channelId("guri/emilia") }, "emilia");
+  expect(guri.channelsOf("emilia").map(({ path }) => path).filter((path) => path.endsWith("/emilia"))).toEqual(["ana/emilia", "guri/emilia"]);
+  await say(guri, "/status doing delete");
+  expect(guri.agent("guri").status).toBeUndefined();
+});
+
+test("renaming a channel takes its messages, what is inside and its settings", async () => {
+  const guri = createChannels();
+  for (const path of ["a_b", "a_b/in", "a_b/in/deep", "axb", "axb/in"]) guri.create(path, "emilia");
+  guri.config.channels["a_b/in"] = { private: true };
+  guri.saveConfig(guri.config);
+  const id = guri.channelId("a_b/in");
+  await say(guri, "remember", "a_b/in");
+  expect(await say(guri, "/rename trip", "a_b")).toContain("trip");
+
+  expect(guri.channels().filter((path) => /^(a_b|axb|trip)/.test(path))).toEqual(["axb", "axb/in", "trip", "trip/in", "trip/in/deep"]);
+  expect(guri.channelPath(id)).toBe("trip/in");
+  expect(guri.find("c.id = ?", id).map(({ content }) => content.text)).toContain("remember");
+  expect(guri.isPrivate("trip/in")).toBe(true);
+  expect(() => guri.join("trip/in", "ana")).toThrow("private");
+  expect(guri.find("m.content ->> '$.child' = ?", id)[0].path).toBe("trip");
+});
+
+test("some names cannot be changed, or used", () => {
+  const guri = createChannels();
+  const rename = (path, name) => () => guri.rename(guri.channelId(path), name);
+  for (const path of ["terminal", "guri/emilia"]) expect(rename(path, "other")).toThrow("cannot have another name");
+  for (const name of ["x/y", "With Spaces", ""]) expect(rename("a", name)).toThrow("lowercase");
+  for (const name of ["b", "ana", "terminal"]) expect(rename("a", name)).toThrow("already");
+  expect(guri.channels()).toContain("a");
+});
+
+test("a bot can rename the channel where it answers, and the answer goes there", async () => {
+  const guri = createGuri();
+  const id = guri.create("@guri/hello", "emilia");
+  model.answers = [[["rename", { nombre: "testing" }]], "done"];
+  guri.send("another name for this", { channel: id, author: "emilia" });
+  await settle(guri);
+  expect(guri.channels().filter((path) => path.startsWith("guri/emilia/"))).toEqual(["guri/emilia/testing"]);
+  expect(guri.find("c.id = ?", id).at(-1)).toMatchObject({ path: "guri/emilia/testing", content: { text: "done" } });
+  expect(lastRead()).toContain("en guri/emilia/hello,"); // what it had read cannot change in the middle of a turn
+});

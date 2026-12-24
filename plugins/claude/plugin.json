@@ -1,0 +1,27 @@
+{
+  "secrets": [
+    "ANTHROPIC_API_KEY"
+  ],
+  "models": {
+    "opus": {
+      "function": "askApi"
+    },
+    "sonnet": {
+      "function": "askApi"
+    },
+    "haiku": {
+      "function": "askApi"
+    },
+    "fable": {
+      "function": "askApi"
+    },
+    "claude-code": {
+      "function": "askCode",
+      "personal": true,
+      "account": {
+        "title": "Claude",
+        "command": "claude setup-token"
+      }
+    }
+  }
+}
