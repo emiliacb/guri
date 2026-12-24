@@ -4,7 +4,8 @@ import { icon } from "./icon.js";
 import "./sdk.js";
 
 /**
- * The pop-up that asks for the account that a bot needs, a dialog of UI SDK. The page opens and closes it.
+ * The pop-up that asks for the account that a bot needs, a dialog of UI SDK. The page adds it, opens it with `api.open()` and closes it with
+ * `api.close()`, and it takes itself away after that. Another plugin that does this path has to return something with the same.
  * @param {object} asking what createNavigation() says of it
  * @param {{ connect: (secret: string) => Promise<string | undefined>, cancel: () => void, copy: (text: string) => Promise<void> }} on `connect` returns what went wrong
  */
