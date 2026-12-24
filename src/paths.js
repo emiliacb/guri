@@ -297,7 +297,7 @@ export function createPaths(guri) {
         const { channel, rows } = privateTurnOf(who, "compact");
         const { bot } = who;
         if (!guri.stateOf(bot, channel).past.length) return "There is nothing to compact.";
-        const { stop, text } = await guri.ask(bot, channel, [{ ...rows.findLast((row) => row.asks), content: { text: COMPACT } }], who.signal);
+        const { stop, text } = await guri.ask(bot, channel, [{ ...rows.findLast((row) => row.asks), content: { text: COMPACT }, edited: undefined }], who.signal);
 
         if (stop !== "end_turn" || !text) throw new Error(`${bot} did not finish the summary (${stop}). Nothing changed`);
         return { text: `Done. From now on ${bot} sees this summary instead of the earlier messages, which are still saved:\n\n${text}`, start: text };
