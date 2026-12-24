@@ -28,10 +28,11 @@ const TAKEN = 500; // how many messages that were taken back it is told of
  * @returns {() => void} closes it
  */
 export function serve(guri) {
-  const streams = new Set(); // the ones of GET /events, each with its `person`, its `session`, the rows it has in `sent` and the `last` message
+  const streams = new Set(); // the ones of GET /events, each with its `id`, its `person`, its `session`, the rows it has in `sent`, the `last` message and the channel that it is `looking` at
   const encoder = new TextEncoder();
   let old = []; // the messages that changed or were taken back since the last time
   let queued;
+  let opened = 0; // how many streams there were
 
   function write(stream, text) {
     try {
@@ -66,11 +67,11 @@ export function serve(guri) {
 
   guri.events = ({ person, screen }, { after }) => {
     const back = guri.lastId() - Number(after) <= MISSED; // the ids only grow
-    const stream = { person, session: screen.id, sent: {}, last: back ? Number(after) : guri.lastId() };
+    const stream = { id: ++opened, person, session: screen.id, sent: {}, last: back ? Number(after) : guri.lastId() };
     const body = new ReadableStream({
       start(controller) {
         stream.controller = controller;
-        send(stream, "hello", { person, owner: person === guri.owner(), master: guri.master(), last: stream.last });
+        send(stream, "hello", { person, owner: person === guri.owner(), master: guri.master(), screen: stream.id, last: stream.last });
         if (back) {
           const { reads } = seenBy(guri, person);
           for (const { id, channel } of guri.sql("SELECT id, channel FROM messages WHERE content ->> '$.text' IS NULL AND author IN (SELECT id FROM agents WHERE model IS NULL) AND id <= ? ORDER BY id DESC LIMIT ?", stream.last, TAKEN)) if (reads(channel)) send(stream, "message", { id, channel, gone: true });
@@ -82,6 +83,13 @@ export function serve(guri) {
       cancel: () => void streams.delete(stream),
     });
     return new Response(body, { headers: { "content-type": "text/event-stream" } });
+  };
+  /** It is also when the person has seen the channel. A computer that sleeps with a channel open says nothing, so what arrives then is still new. */
+  guri.look = (person, id, channel, message) => {
+    const stream = [...streams].find((one) => one.id === id && one.person === person);
+    if (!stream) throw new Fatal("you have no screen with that number", 404);
+    stream.looking = channel;
+    if (channel) guri.attention.see(person, channel, message);
   };
   guri.onChange = (message) => {
     if (message) old.push(message);

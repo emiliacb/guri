@@ -21,7 +21,7 @@
  *
  * This file is the bots, and it treats them all the same. What answers for each one is the path of a provider, which offers models,
  * or the path of an agent that a plugin brings: `Ask` says what it gets and returns. server.js lets the screens reach the paths, sessions.js
- * says who logs in, and ui.js is what the screens share. db.js reads and changes the tables, which are in schema.sql,
+ * says who logs in, attention.js what each person has not seen yet, and ui.js is what the screens share. db.js reads and changes the tables, which are in schema.sql,
  * and bridges.js is what lets a person write from another service.
  *
  * Security:
@@ -36,6 +36,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
 import { Db, FIELDS, Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
@@ -250,6 +251,8 @@ export class Guri extends Db {
   onChange = () => {};
   /** @type {(who: Who, input: { after?: string }) => Response} the stream of GET /events, which the server gives */
   events = () => { throw new Fatal("the gateway is not open", 503); };
+  /** @type {(person: string, screen: number, channel?: number, message?: number) => void} a screen says what it has in front of the person */
+  look = () => {};
   /** @type {(channel: number, text: string) => void} called when something goes wrong in a channel and there is no message about it */
   onNotice = () => {};
   /** @type {(path: string) => void} called when what a view returns is not the same anymore */
@@ -272,6 +275,7 @@ export class Guri extends Db {
     this.images = join(dir, "images");
     this.core = createPaths(this);
     this.sessions = new Sessions(this);
+    this.attention = createAttention(this);
     this.routines = createRoutines(this);
     this.bridges = new Bridges(this);
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ channels: { "/": SETTINGS } });
@@ -347,6 +351,7 @@ export class Guri extends Db {
     const models = this.models.map((one) => one.name);
     if (model && !models.includes(model)) throw new Fatal(`the model can be ${models.join(", ")}`);
     this.sql("INSERT INTO agents (name, model, password) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password);
+    this.attention.start(name);
     if (model && !this.states.has(name)) this.load(name);
   }
 
@@ -569,6 +574,7 @@ export class Guri extends Db {
   join = (target, author) => this.enter(target, author, true);
 
   addMember(path, name) {
+    this.attention.join(name, path);
     this.sql("UPDATE agents SET channels = json_insert(channels, '$[#]', ?) WHERE name = ?", this.channelId(path), name);
     this.onChange();
   }
@@ -688,6 +694,7 @@ export class Guri extends Db {
     if (!bots.length || !bots.every(([bot, { waiting }]) => id > (this.reading.get(bot) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
     this.sql("UPDATE messages SET content = json_remove(content, '$.text') WHERE id = ?", id);
     for (const [bot, state] of bots) this.states.set(bot, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
+    this.attention.forget();
     this.onChange({ id, channel: message.channel });
     return message.content.text;
   }
