@@ -28,7 +28,7 @@ test("read and recall give the last version with its id, and a bot changes it", 
   expect(lastRead().split(`changed by emilia, message ${id}, version 2] we meet on tuesday`)).toHaveLength(3);
   expect(lastRead()).not.toContain("meet on monday");
   expect(guri.find("m.id = ?", id)[0]).toMatchObject({ author: "ana", content: { text: "we meet on friday" }, edited: { author: "guri", versions: 3 } });
-  expect(guri.states.get("guri").turn).toEqual([]);
+  expect(guri.stateOf("guri", guri.channelId("terminal")).turn).toEqual([]);
   close(guri);
 });
 

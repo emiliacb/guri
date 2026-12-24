@@ -72,7 +72,7 @@ test("each person stops the bot that they asked, when there are two in the chann
   stop(guri, "ana", "terminal");
   await Bun.sleep(20);
   expect(texts(guri, "terminal").at(-1)).toBe("ana stopped helper.");
-  expect([...guri.turns.keys()]).toEqual(["guri"]);
+  expect([...guri.turns.values()].map(({ bot }) => bot)).toEqual(["guri"]);
 });
 
 test("a turn that was stopped is still so when guri opens again", async () => {

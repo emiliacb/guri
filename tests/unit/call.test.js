@@ -5,12 +5,13 @@ const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
 
 test("a bot creates subchannels as itself and gives itself a task in each", async () => {
   const guri = createGuri();
-  provider.answers.push([call("POST /channels", { channel: "@guri/one" })], [call("POST /messages", { channel: "@guri/one", text: "draw it" })], "done", "a tree");
+  provider.at = { "guri/emilia/one": ["a tree"] };
+  provider.answers.push([call("POST /channels", { channel: "@guri/one" })], [call("POST /messages", { channel: "@guri/one", text: "draw it" })], "done");
   expect(await say(guri, "do it", "@guri")).toBe("done");
   const inside = guri.find("c.path = ?", "guri/emilia/one").filter((row) => row.content.text);
   expect(inside.map((row) => [row.author, row.content.text])).toEqual([["guri", "draw it"], ["guri", "a tree"]]);
   expect(guri.find("m.content ->> '$.child' IS NOT NULL")[0].author).toBe("guri");
-  expect(guri.states.get("guri").turn).toEqual([]);
+  expect(guri.stateOf("guri", guri.channelId("guri/emilia")).turn).toEqual([]);
   close(guri);
 });
 
@@ -50,7 +51,8 @@ test("a bot reaches only the channels that everybody there can read, and moves t
 test("a task that a bot gave itself cannot send another one", async () => {
   const guri = createGuri();
   guri.create("@guri/one", "emilia");
-  provider.answers.push([call("POST /messages", { channel: "@guri/one", text: "go" })], "sent", [call("POST /messages", { channel: "guri/emilia", text: "again" })], "end");
+  provider.at = { "guri/emilia/one": [[call("POST /messages", { channel: "guri/emilia", text: "again" })], "end"] };
+  provider.answers.push([call("POST /messages", { channel: "@guri/one", text: "go" })], "sent");
   await say(guri, "do it", "@guri");
   expect(JSON.stringify(provider.requests.map(({ messages }) => messages))).toContain("a task cannot send another one");
   close(guri);

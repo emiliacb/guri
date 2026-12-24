@@ -116,7 +116,7 @@ test("a person who stops the bot does not wait for a tool that hangs", async () 
   provider.answers = [[call("POST /mcp/servers/:server/tools/:tool", { server, tool: "hang" })], "done"];
   const id = guri.enter("terminal", "emilia");
   guri.send("@guri wait for it", { channel: id, author: "emilia" });
-  await until(() => guri.turns.get("guri")?.work.type === "tool");
+  await until(() => [...guri.turns.values()][0]?.work.type === "tool");
   await Bun.sleep(100);
   await guri.call("DELETE /channels/:channel/turn", { channel: "terminal" }, emilia);
   await until(() => !guri.turns.size);
@@ -140,9 +140,10 @@ test("only its person uses a server, and only who has this computer adds a progr
 test("a bot that asks another one brings nobody's servers, and a routine uses them but does not add one", async () => {
   const server = await add("good");
   const uses = call("POST /mcp/servers/:server/tools/:tool", { server, tool: "echo", input: { said: "x" } });
-  provider.answers = [[call("POST /channels", { channel: "@guri/task" }), call("POST /messages", { channel: "@guri/task", text: "use it" })], "sent", [uses], "done"];
+  provider.answers = [[call("POST /channels", { channel: "@guri/task" }), call("POST /messages", { channel: "@guri/task", text: "use it" })], "sent"];
+  provider.at = { "guri/emilia/task": [[uses], "done"] };
   await say(guri, "give yourself a task", "@guri");
-  expect(JSON.stringify(provider.requests.at(-1).messages)).toContain("here it was a bot who asked");
+  expect(JSON.stringify(provider.requests.map(({ messages }) => messages))).toContain("here it was a bot who asked");
 
   provider.answers = [[uses, call("POST /mcp/servers", { name: "more", command: command("good") }), call("DELETE /mcp/servers/:server", { server })], "done"];
   guri.dispatch({ channel: guri.enter("terminal", "emilia"), author: "emilia", content: { text: "@guri use it", asked: 1 } });

@@ -127,7 +127,8 @@ CREATE TABLE IF NOT EXISTS messages (
   -- The people only see the ones that have a text.
   content BLOB NOT NULL,
   -- Only for a bot: the last message it had read when it wrote this one. What arrived later is still waiting for an answer, and
-  -- the screens use it to put each answer after its question. NULL for a person.
+  -- the screens use it to put each answer after its question. A bot works in several channels at once, and what it had not answered
+  -- in the others is in "open", inside content. NULL for a person.
   read INTEGER REFERENCES messages(id)
 );
 

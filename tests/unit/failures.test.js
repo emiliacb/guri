@@ -26,7 +26,7 @@ test("a try that is not the last one leaves nothing in the channel", async () =>
   await Bun.sleep(50);
   expect(notices).toEqual(["guri failed in terminal, retrying: no wind"]);
   expect(failures(guri)).toEqual([]);
-  guri.turns.get("guri").stop.abort("emilia");
+  [...guri.turns.values()][0].stop.abort("emilia");
   await settle(guri);
   expect(failures(guri)).toMatchObject([{ content: { text: "emilia stopped guri.", by: "emilia" } }]);
 });

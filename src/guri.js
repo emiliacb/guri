@@ -44,7 +44,7 @@ import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath } from "./places.js";
-import { EMPTY, amended, isCommand, reduce, saidIn } from "./turns.js";
+import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 import { createWork } from "./work.js";
 
@@ -80,6 +80,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
  *   - `began`: comes with the first `blocks` of a turn. When it began: the whole turn has the texts of then, or its provider would find other ones before what it said.
  *   - `call`: one of those tools, by id. Without a `result` it has started but not finished.
+ *   - `open`: comes with what a bot does in its turn. The messages up to `read` that it still has to answer in other channels: it is done with the rest.
  *   - `after`: comes with a `result`. What has to happen when the turn ends, and not in the middle of it.
  * @typedef {object} Content
  * @property {string} [text]
@@ -96,6 +97,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @property {boolean} [failed]
  * @property {string} [by]
  * @property {number} [asked]
+ * @property {number[]} [open]
  * @property {After} [after]
  */
 
@@ -116,13 +118,15 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  */
 
 /** @typedef {{ join: (channel: number) => void, quit: () => void }} Screen */
-/** @typedef {{ own: boolean, asks: boolean, direct: boolean }} Role `own`: this bot wrote it. `asks`: this bot has to attend it. `direct`: in a private conversation */
+/** @typedef {{ own: boolean, asks: boolean, direct: boolean, starter?: string }} Role `own`: this bot wrote it. `asks`: this bot has to attend it, for the person in `starter`. `direct`: in a private conversation */
 /** @typedef {Message & Role} Seen a message as one bot sees it */
 /** @typedef {{ id?: number, channel: number, author: string, content: Content, read?: number }} Draft with `id` it updates that message */
 
 /**
- * What one bot knows.
+ * What one bot knows in one channel. It works in all of them at the same time, and in each one it knows nothing of the others.
  * @typedef {object} State
+ * @property {string} bot
+ * @property {number} channel
  * @property {string} summary of what came before `past`
  * @property {Seen[][]} past finished turns
  * @property {Seen[]} turn the unfinished one: what it read and what it did so far
@@ -228,6 +232,9 @@ export const mentionsOf = (text) => [...text.toLowerCase().matchAll(/(?<![\w.@/-
 /** A message as a bot reads it. With `named` it also says its id, to change it. */
 export const label = ({ id, author, path, at, content, edited }, named = false) => `[${[`${content.system ? "system" : author} in ${path}`, new Date(at).toLocaleString("sv"), edited && edited.author !== author && `changed by ${edited.author}`, named && `message ${id}`, named && edited && `version ${edited.versions}`].filter(Boolean).join(", ")}] ${content.text}`;
 
+/** Of what a bot has in a channel. */
+export const stateKey = (bot, channel) => `${bot} ${channel}`;
+
 /** Throws if the input lacks something that a path needs. */
 export function need({ params = [], tool }, input, bot = false) {
   const missing = (bot ? tool?.params ?? params : params).find((param) => !param.endsWith("?") && [undefined, null, ""].includes(input[param]));
@@ -238,18 +245,20 @@ export function need({ params = [], tool }, input, bot = false) {
 
 /**
  * Takes what people write in the channels and makes each bot answer: asks its provider for the next step,
- * runs the tools it asks for and saves the reply. Each bot does one thing at a time.
+ * runs the tools it asks for and saves the reply. Each bot does one thing at a time in each channel.
  *
  * Only one Guri can work on a folder at a time. It does not start until `pump()` is called, and it can be killed safely.
  */
 export class Guri extends Db {
-  /** @type {Map<string, State>} by bot */
+  /** the bots whose messages were read */
+  bots = new Set();
+  /** @type {Map<string, State>} by stateKey(), only where the bot has something */
   states = new Map();
-  /** @type {Map<string, Promise<void>>} the work of each bot, one thing after another */
+  /** @type {Map<string, Promise<void>>} the work of each bot in each channel, one thing after another, and what has to end before the gateway closes */
   jobs = new Map();
-  /** @type {Map<string, number>} the last message each bot has read, counting the step it is on */
+  /** @type {Map<string, number>} the last message that each bot has read in each channel, counting the step it is on */
   reading = new Map();
-  /** @type {Map<string, { work: Work, stop: AbortController }>} what each bot is doing now */
+  /** @type {Map<string, { bot: string, work: Work, stop: AbortController }>} what each bot is doing now in each channel */
   turns = new Map();
   /** @type {(old?: { id: number, channel: number }) => void} called when there is something new to show, with the message that the screens may already have if it changed or was taken back */
   onChange = () => {};
@@ -297,7 +306,7 @@ export class Guri extends Db {
       this.sql("UPDATE agents SET color = ? WHERE name = ?", this.paths.get(path).color ?? null, agent);
       this.saveConfig(this.config = { ...this.config, channels: { ...this.config.channels, "/": { ...this.config.channels["/"], bots: [...this.setting("bots", "/"), agent] } } });
     }
-    for (const { name, model } of this.agents()) if (model) this.load(name);
+    for (const { name, model } of this.agents()) if (model && !this.bots.has(name)) this.load(name);
   }
 
   // The paths
@@ -364,7 +373,7 @@ export class Guri extends Db {
     if (model && !models.includes(model)) throw new Fatal(`the model can be ${models.join(", ")}`);
     this.sql("INSERT INTO agents (name, model, password) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password);
     this.attention.start(name);
-    if (model && !this.states.has(name)) this.load(name);
+    if (model && !this.bots.has(name)) this.load(name);
     this.onSettings();
   }
 
@@ -622,7 +631,7 @@ export class Guri extends Db {
 
   /** @param {string} bot */
   load(bot) {
-    this.states.set(bot, EMPTY);
+    this.bots.add(bot);
     this.find("TRUE").forEach((message) => this.show(bot, message));
   }
 
@@ -633,8 +642,21 @@ export class Guri extends Db {
     const own = message.author === bot && !sent; // what it sent to another channel can be a task for itself
     const asks = !own && Boolean(message.content.text) && this.asks(bot, message);
     const direct = Boolean(this.pair(message.path));
-    if (own || asks) this.states.set(bot, reduce(this.states.get(bot), { ...message, own, asks, direct }));
+    if (!own && !asks) return;
+    const starter = asks ? this.attention.starterOf(message) : undefined;
+    this.states.set(stateKey(bot, message.channel), reduce(this.stateOf(bot, message.channel), { ...message, own, asks, direct, starter }));
+    if (own) this.pass(bot, message);
   }
+
+  /** What a bot had read when it wrote something is done in the other channels too, unless it says that it was open. A message that asks it now may have not when it arrived, like when the bot was not in the channel. */
+  pass(bot, { channel, read, content: { open = [] } }) {
+    for (const [key, state] of this.states) {
+      const isDone = ({ id }) => id <= read && !open.includes(id);
+      if (state.bot === bot && state.channel !== channel && state.waiting.some(isDone)) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => !isDone(row)) });
+    }
+  }
+
+  stateOf = (bot, channel) => this.states.get(stateKey(bot, channel)) ?? emptyState(bot, channel);
 
   /** Whether a bot has to answer a message of somebody else. The rule is the same for people and bots, except that only people give commands. */
   asks(bot, message) {
@@ -682,7 +704,7 @@ export class Guri extends Db {
     const { person, author, channel, path, content } = message;
 
     if (content.text !== undefined) this.refreshViewOf(path);
-    for (const bot of this.states.keys()) this.show(bot, message);
+    for (const bot of this.bots) this.show(bot, message);
     if (!person && content.text && !content.system) {
       const others = this.botsIn(path).filter((bot) => bot !== author && mentionsOf(content.text).includes(bot) && this.canTalk(author, bot));
       if (others.length && this.tooManyReplies(message)) this.attention.fail(`the bots stopped after ${MAX_BOT_REPLIES} messages in a row`, { channel, author, asked: message.id });
@@ -733,10 +755,10 @@ export class Guri extends Db {
   /** Takes back a message that no bot has started with. Its row stays without the text, because without a row the next message could get the same id, and a plugin that wrote it would do it again. */
   take(id, person) {
     const [message] = this.find("m.id = ?", id);
-    const bots = [...this.states].filter(([bot]) => message?.author === person && message.content.text && this.asks(bot, message));
-    if (!bots.length || !bots.every(([bot, { waiting }]) => id > (this.reading.get(bot) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
+    const bots = [...this.states].filter(([, { bot, channel }]) => message?.author === person && message.channel === channel && message.content.text && this.asks(bot, message));
+    if (!bots.length || !bots.every(([key, { waiting }]) => id > (this.reading.get(key) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
     this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text', '$.log') WHERE id = ?", id);
-    for (const [bot, state] of bots) this.states.set(bot, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
+    for (const [key, state] of bots) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
     this.attention.forget();
     this.refreshViewOf(message.path);
     this.onChange({ id, channel: message.channel });
