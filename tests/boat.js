@@ -2,9 +2,9 @@
  * A boat.dev made from what its API says, which never leaves this computer: https://docs.boat.dev/openapi/boat-v1.yaml. Each machine is
  * a folder, and its commands really run there, except the ones of root, which are only written down.
  */
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { newFolder } from "./folders.js";
 
 const TIMEOUT = `#!/usr/bin/perl
 my (undef, undef, $seconds, @command) = @ARGV;
@@ -22,7 +22,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
   const requests = []; // with the ones that failed
   const commands = []; // as they were sent
   const made = new Map(); // by idempotency key
-  const root = mkdtempSync(join(tmpdir(), "guri-boat-"));
+  const root = newFolder();
   /** What the next requests get: it returns nothing, or an error like { status, code, message, retryable, after }, or "lost" to do it and not answer. */
   const server = { boxes, requests, commands, root, startMs, fail: () => undefined };
 
