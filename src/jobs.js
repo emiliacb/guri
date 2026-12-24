@@ -15,6 +15,19 @@ export function lineOf({ state, step, needs, result }) {
   return state === "done" ? result ? "Goal met" : "Archived" : step ?? "";
 }
 
+/**
+ * What goes over a conversation: its name in `parts`, each one with the channel that it opens, its `goal`, and where a task was `asked`.
+ * @returns {{ parts: { title: string, id?: number }[], goal: string, asked?: { id: number, title: string } }}
+ */
+export function headOf(places, channel) {
+  const { name = "", goal = "", task } = places.find(({ id }) => id === channel) ?? {};
+  const names = name ? name.split("/") : [];
+  const parts = names.map((title, i) => ({ title, id: places.find((one) => one.name === names.slice(0, i + 1).join("/"))?.id }));
+  const from = task && places.find(({ id }) => id === task.from);
+  const says = task?.state !== "done" ? "Goal" : task.result ? "Goal met, archived" : "Archived";
+  return { parts, goal: goal && `${says}: ${goal}`, asked: from && { id: from.id, title: `Asked in ${from.name}` } };
+}
+
 /** How long something takes, as the clock of a task that works. */
 export function lasted(ms) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
