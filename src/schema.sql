@@ -61,8 +61,9 @@ CREATE TABLE IF NOT EXISTS agents (
   -- What goes after the @. Lowercase letters, numbers, - and _. It cannot be the first name of a channel, because then
   -- nobody could tell a channel from a private conversation.
   name TEXT NOT NULL UNIQUE,
-  -- Only for a bot: the model that answers for it, by its name. It is one of the `models` in the plugin.json
-  -- of a plugin, so there is no table of models. NULL for a person, and that is what tells them apart.
+  -- Only for a bot: the model it has, by its name. It is one of the `models` that a provider offers in its path
+  -- provider/<name>/ask, or the one of an agent that a plugin brings with agent/<name>/ask. Those paths are in the plugin.json
+  -- of the plugins, so there is no table of models. NULL for a person, and that is what tells them apart.
   model TEXT,
   -- Only for a person: the hash that Bun.password makes. NULL if they cannot log in, like a bot.
   -- The first one who has it is the owner, the person who opened this guri for the first time.
@@ -72,8 +73,9 @@ CREATE TABLE IF NOT EXISTS agents (
   channels TEXT NOT NULL DEFAULT '[]',
   -- Of the name on the screen, as #rrggbb. NULL for the usual one.
   color TEXT,
-  -- JSON, like {"<model>": "..."}: the accounts that a person connected, by personal model. A personal model spends the account
-  -- of who asks and not the key of this guri, so a bot that has one only answers to the people who have it here. guri never uses the
+  -- JSON, like {"<model>": "..."}: the accounts that a person connected, by the model of the bots that use each one. A provider
+  -- or an agent that has a path `account` next to its `ask` spends the account of who asks and not the key of this guri, so its bots
+  -- only answer to the people who have theirs here. guri never uses the
   -- login that this computer has. A person connects theirs by writing /@ and the name of the bot, which is also how they change it or remove it.
   -- Each one is encrypted, as vault.js says, with a key that comes from the password of that person and from their salt. guri only has
   -- that key in memory, since they log in and until the gateway closes. Without the password nobody can recover it.
@@ -110,14 +112,15 @@ CREATE TABLE IF NOT EXISTS messages (
   read INTEGER REFERENCES messages(id)
 );
 
--- Which function draws or does each part of a screen, for whoever wants one that is not the usual. It starts empty: what
--- the plugin.json of the plugins say is read from their folders, and a row here goes over it. For example, to draw the messages of
--- the terminal with the function myRows of the plugin mine: ('tui', 'message/list', 'mine', 'myRows').
+-- Which function does a path, for whoever wants one that is not the usual. It starts empty: what the plugin.json of the plugins
+-- say is read from their folders, and a row here goes over it. For example, to draw the messages of the terminal, which is the
+-- path tui/message/list, with the function myRows of the plugin mine: ('tui', 'message/list', 'mine', 'myRows').
+-- It is the same for a path that is not of a screen, like ('channel', 'rename', 'mine', 'rename'). Who can reach the path stays.
 -- A row whose plugin is not there is ignored. Whoever can write here decides which code runs as you.
 CREATE TABLE IF NOT EXISTS ui (
-  -- The screen, as in `guri tui` or `guri wui`.
+  -- The first name of the path. For a screen it is its own, as in `guri tui` or `guri wui`.
   ui TEXT NOT NULL,
-  -- The part, one of FEATURES in ui.js, like message/list.
+  -- The rest of the path, like message/list. ui.js has the ones of a screen.
   feature TEXT NOT NULL,
   -- A folder of plugins/, with a file of the same name.
   plugin TEXT NOT NULL,

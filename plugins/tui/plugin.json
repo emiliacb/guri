@@ -1,17 +1,13 @@
 {
-  "ui": {
-    "tui": {
-      "ui/open": "start",
-      "session/login": "login",
-      "session/quit": "quit",
-      "message/list": "messageRows",
-      "message/write": "inputRows",
-      "message/copy": "copy",
-      "image/attach": "attachImages",
-      "channel/list": "drawerRows",
-      "account/connect": "accountRows",
-      "work/show": "loading",
-      "notice/show": "notice"
-    }
-  }
+  "tui/ui/open": "start",
+  "tui/session/login": "login",
+  "tui/session/quit": "quit",
+  "tui/message/list": "messageRows",
+  "tui/message/write": "inputRows",
+  "tui/message/copy": "copy",
+  "tui/image/attach": "attachImages",
+  "tui/channel/list": "drawerRows",
+  "tui/account/connect": "accountRows",
+  "tui/work/show": "loading",
+  "tui/notice/show": "notice"
 }

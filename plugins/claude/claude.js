@@ -1,6 +1,7 @@
 /**
- * Claude, in the two ways that a bot can use it: through its API, or through Claude Code, with the account that the
- * person who asks connected: the token that `claude setup-token` gives them. It never uses the login that this computer has: that would share the account of one person with the others. `Ask` in guri.js says what each function gets and returns.
+ * Claude as a provider, whose models any bot can have, through its API and with the key of this guri. And the agent @claude, which is
+ * Claude Code with the account that the person who asks connected: the token that `claude setup-token` gives them. It never uses the
+ * login that this computer has: that would share the account of one person with the others. `Ask` in guri.js says what each function gets and returns.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,9 +12,6 @@ const API_URL = "https://api.anthropic.com/v1/messages";
 const API_VERSION = "2026-10-21";
 const API_BETAS = "server-side-fallback-2026-07-01,thinking-binding-controls-2026-08-01";
 const API_MODELS = { opus: "claude-opus-5-6", sonnet: "claude-sonnet-5-6", haiku: "claude-haiku-5-5", fable: "claude-fable-5-2" };
-
-/** What the gateway has to ask for and keep in the keychain. */
-export const key = { name: "anthropic-api-key", title: "Claude API key", url: "https://platform.claude.com/settings/keys" };
 
 /** @type {import("guri").Ask} */
 export async function askApi({ key, model, system, messages, tools, effort, maxTokens, seconds }) {
@@ -42,11 +40,8 @@ export async function askApi({ key, model, system, messages, tools, effort, maxT
   throw new (passing ? Error : Fatal)(`Claude answered ${response.status}: ${cut(error?.message ?? "something I do not understand", 300)}`);
 }
 
-/** The bot to add the first time. */
-export const agent = { name: "claude", model: "claude-code", color: "#d97757" };
-
 /** The token in what a person pasted to connect their account. A terminal can cut it in lines. */
-export function readAccount(text) {
+export function readAccount({ text }) {
   const token = text.replace(/\s+/g, "");
   if (!/^sk-ant-oat[\w-]{20,}$/.test(token)) throw new Fatal("that is not the token of claude setup-token. It starts with sk-ant-oat");
   return token;

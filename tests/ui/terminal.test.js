@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PASSWORD, ROOT, createGateway, model, until } from "../setup.js";
+import { PASSWORD, ROOT, createGateway, provider, until } from "../setup.js";
 
 const [UP, RIGHT, LEFT] = ["A", "C", "D"].map((letter) => `\x1b[${letter}`);
 const ESCAPE = "\x1b";
@@ -56,7 +56,7 @@ test("it starts without a channel, and a message has nowhere to go", async () =>
 afterAll(() => screen.kill());
 
 test("it sends a message and shows the answer", async () => {
-  model.answers = ["the answer"];
+  provider.answers = ["the answer"];
   await press("@guri a question\r");
   await sees("the answer");
 });
@@ -125,7 +125,7 @@ test("the key of a status gives it to a channel, and the master key moves it", a
 
 test("a channel is under working while a bot answers in it", async () => {
   const listed = () => shown().split("\n").map((row) => row.split("│")[0].replace("›", "").trim()).join();
-  model.answers = [[["bash", { command: "sleep 1" }]], "slow answer"];
+  provider.answers = [[["bash", { command: "sleep 1" }]], "slow answer"];
   await press("@guri slow\r");
   await until(() => /▾ working\s+• 1,#terminal/.test(listed()), `working in ${listed()}`);
   await sees("slow answer");
@@ -172,14 +172,14 @@ test("a narrow terminal hides the sidebars until an arrow asks for one", async (
 test("a change in ui.js or in tui gets to the screen that is open", async () => {
   await press("a draft");
   await sees("a draft");
-  guri.sql("INSERT INTO ui (ui, feature, plugin, function) VALUES ('tui', 'new/one', 'tui', 'loading')"); // the process that is open does not know it
-  writeFileSync(join(code, "src", "ui.js"), readFileSync(join(code, "src", "ui.js"), "utf8").replace("Enter folds", "Enter FOLDS").replace('"ui/open": {},', '"ui/open": {}, "new/one": { optional: true },'));
+  guri.sql("INSERT INTO ui (ui, feature, plugin, function) VALUES ('tui', 'new/one', 'tui', 'loading')"); // a path that the screen does not use
+  writeFileSync(join(code, "src", "ui.js"), readFileSync(join(code, "src", "ui.js"), "utf8").replace("Enter folds", "Enter FOLDS"));
   await Bun.sleep(1_500);
   await sees("a draft");
   await press("\x15", LEFT, UP);
   await until(async () => { await press(UP); return shown().includes("FOLDS"); });
   await press(ESCAPE);
-  model.answers = ["after the change"];
+  provider.answers = ["after the change"];
   await press("@guri again\r");
   await sees("after the change");
 }, 20_000);
@@ -190,14 +190,14 @@ test("a bot that needs an account asks for it, and the message goes after", asyn
   await sees("get a token");
   await press("hello\r");
   await sees("that is not a token");
-  model.answers = ["with your account"];
+  provider.answers = ["with your account"];
   output = "";
   await press("\x1b[200~ token-\r\n  SEC\xa0R\u{200b}ET \x1b[201~", " ");
   await sees("••••••••••••");
   expect(shown()).not.toContain("•".repeat("token-SECRET".length + 1));
   await press("\r");
   await sees("with your account");
-  expect(model.requests.at(-1).account).toBe("token-SECRET");
+  expect(provider.requests.at(-1).account).toBe("token-SECRET");
   await press(UP);
   await Bun.sleep(200);
   expect(shown() + output).not.toContain("SECRET");
@@ -214,7 +214,7 @@ test("the pop-up also opens in the private conversation, and with only the name"
   await guri.connect("emilia", "mine", null);
   await press("hello\r");
   await sees("Connect your Mine account");
-  model.answers = ["in private"];
+  provider.answers = ["in private"];
   await press("token-SECRET\r");
   await sees("in private");
   expect(guri.find("c.path = 'helper/emilia'").map(({ content }) => content.text).join()).not.toContain("could not finish");

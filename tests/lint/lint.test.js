@@ -42,7 +42,7 @@ test("the core does not need any plugin, and a plugin only imports guri", () => 
   expect(wrong(scripts.filter(({ path }) => path.startsWith("plugins/")), ({ code }) => importsOf(code).some(({ from }) => from.startsWith("../")))).toEqual([]);
 });
 
-test("the core does not know which models there are", () => {
+test("the core does not know any provider, or its models", () => {
   expect(wrong(files.filter(({ path }) => path.startsWith("src/")), ({ code }) => /claude|anthropic|opus|sonnet|haiku|fable/i.test(code))).toEqual([]);
 });
 

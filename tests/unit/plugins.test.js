@@ -3,10 +3,13 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Plugins } from "../../src/plugins.js";
-import { FEATURES, connectUi } from "../../src/ui.js";
-import { ROOT, addPlugin, createData, createGateway, createGuri, say } from "../setup.js";
+import { connectUi } from "../../src/ui.js";
+import { PASSWORD, ROOT, addPlugin, close, createData, createGateway, createGuri, lastRead, provider, say, until } from "../setup.js";
 
-const rowsOf = (guri, ui) => guri.plugins.rowsOf(ui, guri.sql("SELECT * FROM ui WHERE ui = ?", ui));
+/** What does each path of a UI, as a screen asks for it. */
+const rowsOf = (guri, ui) => guri.call("path/list", { under: ui }).paths;
+/** The blocks of code of a guide, by language. */
+const blocksOf = (skill, ...languages) => languages.map((language) => readFileSync(join(ROOT, "skills", skill, "SKILL.md"), "utf8").match(new RegExp(`\`\`\`${language}\n(.*?)\`\`\``, "s"))[1]);
 
 test("a folder with the name of an included plugin replaces it", async () => {
   const dir = mkdtempSync(join(tmpdir(), "guri-test-"));
@@ -14,7 +17,8 @@ test("a folder with the name of an included plugin replaces it", async () => {
   expect(plugins.names()).toEqual(["claude", "tui", "wui"]);
   expect(plugins.folderOf("tui")).toBe(join(ROOT, "plugins", "tui"));
 
-  addPlugin(dir, "tui", "export const start = () => 'mine';", { ui: { tui: { "ui/open": "start" } } });
+  addPlugin(dir, "tui", "export const start = () => 'mine';", { "tui/ui/open": "start" });
+  expect(plugins.names()).toEqual(["claude", "wui", "tui"]);
   expect((await plugins.load("tui")).start()).toBe("mine");
   writeFileSync(join(dir, "plugins", "tui", "tui.js"), "export const start = () => 'changed';");
   await plugins.forget();
@@ -25,40 +29,86 @@ test("a folder with the name of an included plugin replaces it", async () => {
   for (const name of ["../tui", "nothing", ""]) expect(plugins.has(name)).toBe(false);
 });
 
-test("the example of the skill works", async () => {
-  const skill = readFileSync(join(ROOT, "skills", "make-plugin", "SKILL.md"), "utf8");
-  const [code, manifest] = ["js", "json"].map((language) => skill.match(new RegExp(`\`\`\`${language}\n(.*?)\`\`\``, "s"))[1]);
+test("the plugin of the guide does it all at once: a provider, an agent, a path of its own, one that it replaces and a UI from scratch", async () => {
+  const [manifest, code] = blocksOf("make-plugin", "json", "js");
   const dir = createData();
   addPlugin(dir, "echo", code, JSON.parse(manifest));
-  const guri = createGuri(dir);
-  await say(guri, "/agent parrot echo");
+  const guri = createGateway(dir);
+
+  expect(guri.agent("parrot")).toMatchObject({ model: "parrot", color: "#22aa66" });
+  expect(guri.setting("bots", "/")).toEqual(["guri", "parrot"]);
   expect(await say(guri, "hello", "parrot/emilia")).toBe("I read 1 messages");
+  await say(guri, "/agent other echo");
+  expect(await say(guri, "hello", "other/emilia")).toBe("I read 1 messages");
+
+  expect(await say(guri, "/roll 1")).toBe("emilia got a 1");
+  provider.answers = [[["roll", { sides: "1" }]], "done"];
+  await say(guri, "@guri roll it");
+  expect(lastRead()).toContain("emilia got a 1");
+
+  guri.create("trip", "emilia");
+  expect(await say(guri, "/rename ab", "trip")).toBe("Error: that name is too short");
+  expect(await say(guri, "/rename journey", "trip")).toBe("This is journey now.");
+
+  const screen = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "lines", "--dir", dir], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
+  let printed = "";
+  (async () => { for await (const part of screen.stdout) printed += new TextDecoder().decode(part); })();
+  screen.stdin.write(`emilia\n${PASSWORD}\nfrom a new screen\n`);
+  screen.stdin.flush();
+  await until(() => printed.includes("emilia: from a new screen") && printed.split("parrot: I read").length === 3, () => `the answer in: ${printed}`, 10_000);
+  screen.kill();
+}, 20_000);
+
+test("the script of the guide uses the paths from outside", async () => {
+  const guri = createGateway();
+  const [code] = blocksOf("use-paths", "js");
+  const script = join(guri.dir, "script.js");
+  writeFileSync(script, code.replace("/path/to/ui.js", join(ROOT, "src", "ui.js")).replace("${homedir()}/.guri", guri.dir));
+  const run = Bun.spawn([process.execPath, script], { env: { ...process.env, GURI_NAME: "emilia", GURI_PASSWORD: PASSWORD }, stderr: "pipe" });
+  expect(await new Response(run.stderr).text()).toBe("");
+  expect(await run.exited).toBe(0);
+  expect(guri.channelRows().find(({ path }) => path === "trip")).toMatchObject({ status: "doing", deadline: "2027-01-31" });
+  expect(guri.statuses().at(-1)).toMatchObject({ name: "doing", key: "d" });
+});
+
+test("the last plugin that says a path keeps it, with what the one before said of it", async () => {
+  const dir = createData();
+  addPlugin(dir, "zeta", "export const loud = async (request, { before }) => { const step = await before(); step.content[0].text += '!'; return step; };", { "provider/claude/ask": "loud" });
+  const guri = createGuri(dir);
+  expect(guri.paths.get("provider/claude/ask")).toMatchObject({ plugin: "zeta", function: "loud", models: ["sonnet"], secrets: ["SECRET_FOR_TESTS"] });
+  expect(await say(guri, "@guri hello")).toBe("ok!");
+});
+
+test("a plugin.json that does not say which function does a path is not read", () => {
+  const dir = createData();
+  addPlugin(dir, "old", "export const answer = () => {};", { models: { echo: { function: "answer" } } });
+  expect(() => createGuri(dir)).toThrow('plugin.json of old: "models" has to be a path');
 });
 
 test("a plugin is there while its folder is, and the table ui goes over what it says", () => {
   const dir = createData();
   const guri = createGuri(dir);
-  const found = () => rowsOf(guri, "board").map(({ plugin, function: run }) => `${plugin}.${run}`).join();
+  const found = () => rowsOf(guri, "board").map(({ path, plugin, function: run }) => `${path}: ${plugin}.${run}`).join();
   expect(found()).toBe("");
-  addPlugin(dir, "board", "", { ui: { board: { "ui/open": "start" } } });
-  expect(found()).toBe("board.start");
-  guri.sql("INSERT INTO ui VALUES ('board', 'ui/open', 'tui', 'mine')");
-  expect(found()).toBe("tui.mine");
+  addPlugin(dir, "board", "", { "board/ui/open": "start" });
+  expect(found()).toBe("board/ui/open: board.start");
+  guri.sql("INSERT INTO ui VALUES ('board', 'ui/open', 'tui', 'mine'), ('board', 'other', '../../etc', 'mine')");
+  expect(found()).toBe("board/ui/open: tui.mine");
   guri.sql("UPDATE ui SET plugin = 'gone'");
-  expect(found()).toBe("board.start");
+  expect(found()).toBe("board/ui/open: board.start");
   rmSync(join(dir, "plugins", "board"), { recursive: true });
   expect(found()).toBe("");
 });
 
-test("every feature of tui is connected, and a wrong row is explained", async () => {
+test("every path of tui is connected, and a wrong row is explained", async () => {
   const guri = createGuri();
   const rows = rowsOf(guri, "tui");
-  const change = (feature, changes) => connectUi(rows.map((row) => row.feature === feature ? { ...row, ...changes } : row), (name) => guri.plugins.load(name));
-  expect(Object.keys(await change())).toHaveLength(Object.keys(FEATURES).length - 1);
-  expect(change("work/show", { function: "nothing" })).rejects.toThrow("work/show needs nothing");
-  expect(change("work/show", { plugin: "../../etc" })).rejects.toThrow("not a valid plugin");
-  expect(change("work/show", { feature: "x/y" })).rejects.toThrow("no feature called x/y");
-  expect(change("message/list", { feature: "work/show" })).rejects.toThrow("nothing does message/list");
+  const change = (path, changes) => connectUi(rows.map((row) => row.path === path ? { ...row, ...changes } : row), (name) => guri.plugins.load(name));
+  expect(Object.keys(await change())).toHaveLength(rows.length - 1);
+  expect(Object.keys(await connectUi(rows, () => ({ start() {} }), "ui/open"))).toEqual(["ui/open"]);
+  expect(change("tui/work/show", { function: "nothing" })).rejects.toThrow("tui/work/show needs nothing");
+  expect(change("tui/message/list", { path: "tui/work/show" })).rejects.toThrow("nothing does message/list");
+  close(guri);
 });
 
 test("the binaries carry what they say", async () => {
@@ -71,6 +121,7 @@ test("the binaries carry what they say", async () => {
   const has = (name, path) => existsSync(join(folder, name, "included", path));
   expect(["skills/make-plugin/SKILL.md", "src/ui.js"].every((path) => has("guri-core", path) && has("guri-full", path))).toBe(true);
   expect([has("guri-core", "plugins"), has("guri-full", "plugins/tui/tui.js")]).toEqual([false, true]);
+  expect(run("guri-core", "check")).toBe(""); // with no plugin at all: no provider, no agent and no screen
 
   // The core does not use these, so they could have been left out.
   const code = `import { Fatal } from "guri";
@@ -81,7 +132,7 @@ test("the binaries carry what they say", async () => {
       process.exit(0);
     }`;
   const guri = createGateway();
-  addPlugin(guri.dir, "probe", code, { ui: { probe: { "ui/open": "start" } } });
+  addPlugin(guri.dir, "probe", code, { "probe/ui/open": "start" });
   const probe = Bun.spawn([join(folder, "dist", "guri-core"), "probe", "--dir", guri.dir]);
   expect((await new Response(probe.stdout).text()).trim()).toBe("true,1,3,x");
 }, 60_000);

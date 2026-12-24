@@ -45,7 +45,7 @@ export class Db {
     .map((row) => ({ ...row, status: row.status ?? undefined, channels: JSON.parse(row.channels), subscriptions: JSON.parse(row.subscriptions) }));
   /** @returns {Member | undefined} */
   agent = (name) => this.agents().find((agent) => agent.name === name);
-  /** Whoever created this guri, and whose accounts the personal models spend. */
+  /** Whoever created this guri. */
   owner = () => this.sql("SELECT name FROM agents WHERE password IS NOT NULL ORDER BY id LIMIT 1")[0]?.name;
 
   /**

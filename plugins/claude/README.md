@@ -1,9 +1,9 @@
 # claude
 
-Claude for guri, in two ways:
+Claude for guri, as two things:
 
-- **Models `opus`, `sonnet`, `haiku` and `fable`**: the Claude API, with the key of this guri.
-- **Model `claude-code`**, the one of `@claude`: Claude Code, with the account of whoever writes to it.
+- **A provider**, in the path `provider/claude/ask`: the Claude API, with the key of this guri. Any bot can have one of its models: `opus`, `sonnet`, `haiku` and `fable`.
+- **An agent**, `@claude`, in the path `agent/claude/ask`: Claude Code, with the account of whoever writes to it.
 
 ## What @claude is
 

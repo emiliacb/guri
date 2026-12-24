@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createGuri, lastRead, model, say, settle } from "../setup.js";
+import { createGuri, lastRead, provider, say, settle } from "../setup.js";
 
 const names = (guri) => guri.statuses().map(({ name }) => name).filter((name) => name !== "working").join();
 const row = (guri, path) => guri.channelRows().find((one) => one.path === path);
@@ -27,7 +27,7 @@ test("a channel has a status, a goal, a description and a deadline", async () =>
 test("a bot knows what its channel has, and can change it", async () => {
   const guri = createChannels();
   await say(guri, "/channel goal FINISH", "a");
-  model.answers = [[["call", { path: "channel/edit", input: '{"target":"b","goal":"START"}' }]], "done"];
+  provider.answers = [[["call", { path: "channel/edit", input: '{"channel":"b","goal":"START"}' }]], "done"];
   await say(guri, "@guri change b", "a");
   expect(lastRead()).toContain("FINISH");
   expect(row(guri, "b").goal).toBe("START");
@@ -107,10 +107,10 @@ test("some names cannot be changed, or used", () => {
 test("a bot can rename the channel where it answers, and the answer goes there", async () => {
   const guri = createGuri();
   const id = guri.create("@guri/hello", "emilia");
-  model.answers = [[["call", { path: "channel/rename", input: '{"name":"testing"}' }]], "done"];
+  provider.answers = [[["call", { path: "channel/rename", input: '{"name":"testing"}' }]], "done"];
   guri.send("another name for this", { channel: id, author: "emilia" });
   await settle(guri);
   expect(guri.channels().filter((path) => path.startsWith("guri/emilia/"))).toEqual(["guri/emilia/testing"]);
   expect(guri.find("c.id = ?", id).at(-1)).toMatchObject({ path: "guri/emilia/testing", content: { text: "done" } });
-  expect(lastRead()).toContain("en guri/emilia/hello,"); // what it had read cannot change in the middle of a turn
+  expect(lastRead()).toContain("in guri/emilia/hello,"); // what it had read cannot change in the middle of a turn
 });
