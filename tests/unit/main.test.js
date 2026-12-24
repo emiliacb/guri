@@ -1,13 +1,13 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { newFolder } from "../folders.js";
 import { connect } from "../../src/client.js";
 import { PASSWORD, ROOT, addPlugin, close, createData, createGuri, newPort, until } from "../setup.js";
 
 // A copy of guri, because these tests change its code.
-const code = mkdtempSync(join(tmpdir(), "guri-test-"));
+const code = newFolder();
 const dir = createData();
 const main = join(code, "src", "main.js");
 const unix = join(dir, "guri.sock");
