@@ -35,7 +35,7 @@ export function createData() {
     "provider/mine/ask": { function: "answer", help: "answers", models: ["mine"] },
     "provider/mine/account": { function: "readAccount", help: "reads the token", title: "Mine", command: "get a token" },
   });
-  cpSync(join(ROOT, "plugins", "wui"), join(dir, "plugins", "wui"), { recursive: true });
+  cpSync(join(ROOT, "plugins", "wui"), join(dir, "plugins", "wui"), { recursive: true, filter: (path) => !path.endsWith("node_modules") });
   const wui = join(dir, "plugins", "wui", "wui.js");
   writeFileSync(wui, readFileSync(wui, "utf8").replace("4821", String(PORT)));
   return dir;

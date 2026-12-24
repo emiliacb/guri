@@ -5,12 +5,13 @@ import { join } from "node:path";
 import { ROOT } from "../setup.js";
 
 const MAX_LINES = 500; // of code, without the blank ones and the comments
-const paths = ["*.{js,md}", ...["src", "plugins", "skills", "tests"].map((folder) => `${folder}/**/*.{js,css,html,sql,json,md}`)].flatMap((glob) => [...new Bun.Glob(glob).scanSync(ROOT)]).sort();
+const paths = ["*.{js,md}", ...["src", "plugins", "skills", "tests"].map((folder) => `${folder}/**/*.{js,css,html,sql,json,md}`)].flatMap((glob) => [...new Bun.Glob(glob).scanSync(ROOT)]).filter((path) => !path.includes("node_modules/")).sort();
+const MADE = "plugins/wui/sdk.js"; // by plugins/wui/sdk/build.js, from the packages of its package.json
 const files = paths.map((path) => ({ path, code: readFileSync(join(ROOT, path), "utf8") }));
-const scripts = files.filter(({ path }) => path.endsWith(".js"));
+const scripts = files.filter(({ path }) => path.endsWith(".js") && path !== MADE);
 
 const withoutComments = (code) => code.replace(/^\s*\/\*[\s\S]*?\*\/\s*$/gm, "").replace(/^\s*(\/\/|--).*$/gm, "");
-const importsOf = (code) => [...code.matchAll(/^import (.+?) from "(.+?)"/gm)].map(([, names, from]) => ({ names, from }));
+const importsOf = (code) => [...code.matchAll(/^import (?:(.+?) from )?"(.+?)"/gm)].map(([, names = "", from]) => ({ names, from }));
 /** The files where something is wrong, to see them all at once. */
 const wrong = (list, check) => list.filter(check).map(({ path }) => path);
 
@@ -26,15 +27,25 @@ test(`no file has more than ${MAX_LINES} lines of code`, () => {
 test("nothing is imported or declared without using it", () => {
   const unused = scripts.flatMap(({ path, code }) => {
     const body = withoutComments(code);
-    const imported = importsOf(body).flatMap(({ names }) => names.replace(/\w+ as /g, "").match(/\w+/g));
+    const imported = importsOf(body).flatMap(({ names }) => names.replace(/\w+ as /g, "").match(/\w+/g) ?? []);
     const declared = [...body.matchAll(/^(?:const|let|function|async function|class) (\w+)/gm)].map((match) => match[1]);
     return [...imported, ...declared].filter((name) => body.match(new RegExp(`\\b${name}\\b`, "g")).length < 2).map((name) => `${path}: ${name}`);
   });
   expect(unused).toEqual([]);
 });
 
-test("there are no dependencies", () => {
-  expect(wrong(scripts, ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/ui\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
+test("there are no dependencies, but the one of the web, which stays in its folder", () => {
+  expect(wrong(scripts.filter(({ path }) => path !== "plugins/wui/sdk/entry.js"), ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/ui\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
+});
+
+test("the library of the web is only UI SDK, and the one that was made is of those versions", () => {
+  const read = (path) => readFileSync(join(ROOT, "plugins/wui", path), "utf8");
+  const { dependencies } = JSON.parse(read("sdk/package.json"));
+  const versions = Object.entries(dependencies).map(([name, version]) => `${name}@${version}`);
+  expect(Object.keys(dependencies)).toEqual(["@ui-sdk/core", "@ui-sdk/web"]);
+  expect(importsOf(read("sdk/entry.js")).filter(({ from }) => !from.startsWith("@ui-sdk/web/"))).toEqual([]);
+  expect(read("sdk.js")).toStartWith(`/* ${versions.join(" ")}, `);
+  for (const version of versions) expect(read("sdk/bun.lock")).toContain(`["${version}", ""`);
 });
 
 test("the core does not need any plugin, and a plugin only imports guri", () => {
