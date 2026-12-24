@@ -123,6 +123,53 @@ test("what a channel notifies of is chosen in its options, in the terminal and i
   await browser.press("Escape");
 });
 
+test("the terminal notifies of what is not in front, and a message cannot write a sequence in it", async () => {
+  await browser.write("#terminal/trip");
+  await terminal.press("#terminal\r", FOCUS);
+  await until(() => guri.attention.isLooking("emilia", guri.channelId("terminal")));
+  terminal.output = "";
+  write("terminal", "@emilia here");
+  await terminal.sees("@emilia here");
+  guri.attention.setLevel("emilia", guri.channelId("sales"), "");
+  write("sales", "not for her");
+  write("sales", "@emilia\x1b]0;broken\x07 look");
+  await until(() => terminal.output.includes("\x1b]777;notify;ana named you in #sales;@emilia look\x07"), () => JSON.stringify(terminal.output.slice(-900)));
+  expect(terminal.output.match(/\x1b\]777/g)).toHaveLength(1);
+  expect(terminal.output).not.toContain("\x1b]0;");
+  await terminal.press(BLUR);
+  write("terminal", "@emilia again");
+  await until(() => terminal.output.includes("ana named you in #terminal;@emilia again"));
+});
+
+test("the browser notifies when the person allowed it, and a click goes to the channel", async () => {
+  await browser.value(`window.told = []; window.Notification = class {
+    static permission = "default";
+    static requestPermission = async () => { this.permission = "granted"; };
+    constructor(title, { body, tag }) { told.push(this); Object.assign(this, { title, body, tag }); }
+    close() { this.closed = true; this.onclose?.(); }
+  }; import("/plugins/wui/notify.js").then((all) => { window.notify = all; })`);
+  const told = () => browser.value("told.map(({ title, body, closed }) => [title, body, Boolean(closed)])");
+  await until(() => browser.value("Boolean(window.notify)"));
+  write("sales", "@emilia first");
+  await until(() => unseen("sales") >= 3);
+  await Bun.sleep(200);
+  expect([await told(), await browser.value("notify.notifyState()")]).toEqual([[], "ask"]);
+  expect(await browser.value("notify.askToNotify()")).toBe("on");
+  write("sales", "@emilia <b>second</b>");
+  await until(async () => (await told()).length);
+  expect(await told()).toEqual([["ana named you in #sales", "@emilia <b>second</b>", false]]);
+  await browser.value("told[0].onclick()");
+  await browser.opens("#sales");
+  await until(() => unseen("sales") === 0);
+  write("terminal/trip", "@emilia third");
+  await until(async () => (await told()).length === 2);
+  await terminal.press("#terminal/trip\r", FOCUS);
+  await until(async () => (await told())[1][2], "it goes away when it is read in the terminal");
+  await browser.value('Notification.permission = "denied"');
+  expect(await browser.value("notify.notifyState()")).toBe("blocked");
+  await terminal.press(BLUR, "#sales\r");
+});
+
 test("a narrow terminal says at which side there is something new, and a folded status too", async () => {
   terminal.rows.clear();
   terminal.output = "";

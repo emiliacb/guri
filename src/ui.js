@@ -30,7 +30,7 @@ export function createApp(where, { state, quit }) {
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were taken back, which an answer on its way can still bring
   const lists = new Map(); // what each view of a plugin returned, by its path
-  const alerts = createAlerts(gateway.call);
+  const alerts = createAlerts({ call: gateway.call, placeName: (channel) => app.placeName(channel), notify: (one) => app.onNotify(one) });
   const made = new Map(); // what the UI asked for since the last change, to make it once
   let hello = {}; // who the stream is for
   let commands = [];
@@ -137,6 +137,7 @@ export function createApp(where, { state, quit }) {
       if (data.gone) taken.add(data.id);
       if (data.gone) messages?.delete(data.id);
       else messages?.set(data.id, data);
+      alerts.add(data);
     } else if (data.gone) {
       rows[event]?.delete(data.id);
       if (event === "channel") threads.delete(data.id); // if it is still on the screen it is asked for again, and that says why not
@@ -214,6 +215,8 @@ export function createApp(where, { state, quit }) {
     },
     onChange: () => {},
     onReconnect: () => {},
+    /** Gets the `channel`, `title` and `text` of a notification. A UI shows it as it can, and only that: what notifies is decided already. */
+    onNotify: () => {},
     onAccount: undefined, // gets the account that a message needs, and the message, which was not sent
     /** Another createApp takes its place, with the same session and the same state. */
     async replace(createOther) {

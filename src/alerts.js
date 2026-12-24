@@ -15,14 +15,37 @@ export const levelOptions = ({ alerts = "", usual }, choose) => Object.entries({
 const REASONS = { answer: "answered in", failed: "could not finish in", mention: "named you in", new: "wrote in" };
 export const sayOf = ({ author, notify, place }) => `${author} ${REASONS[notify]} ${place}`;
 
-/** @param {(route: string, input: object) => Promise<any>} call asks the gateway */
-export function createAlerts(call) {
+const MAX_TEXT = 200; // characters of a message in a notification
+
+/**
+ * @param {object} options
+ * @param {(route: string, input: object) => Promise<any>} options.call asks the gateway
+ * @param {(channel: number) => string} options.placeName
+ * @param {(notification: { channel: number, title: string, text: string }) => void} options.notify shows one. Its texts have what somebody wrote: a UI takes out what its screen would obey
+ */
+export function createAlerts({ call, placeName, notify }) {
+  let arrived = []; // the messages that notify and came together, after a cut for example, which are told in one
   let screen; // the number that the gateway gave to the stream
   let told = ""; // the last thing that it was told
   let looking; // the channel in front of the person
   let turn = Promise.resolve(); // in order, so the last one is what stays
 
+  function tell() {
+    const [messages, { channel, author, content, notify: reason }] = [arrived, arrived.at(-1)];
+    const places = [...new Set(messages.map((message) => placeName(message.channel)))];
+    arrived = [];
+    if (messages.length > 1) return notify({ channel, title: `${messages.length} new messages`, text: places.join(", ").slice(0, MAX_TEXT) });
+    const text = content.text.replace(/\s+/g, " ").trim();
+    notify({ channel, title: sayOf({ author, notify: reason, place: places[0] }), text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text });
+  }
+
   return {
+    /** A message came. The gateway already says if it notifies. */
+    add(message) {
+      if (!message.notify) return;
+      if (!arrived.length) queueMicrotask(tell);
+      arrived.push(message);
+    },
     /** There is a stream, and the gateway knows nothing of it yet. */
     open(number) { [screen, told] = [number, ""]; },
     /** What is in front of the person now, with the last message there. It only says what changed, so a screen can call it each time that it draws. */
