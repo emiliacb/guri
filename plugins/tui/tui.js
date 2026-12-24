@@ -66,7 +66,7 @@ function cardText({ name, ...child }, picked) {
 /** The rows of a message. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
 function messageRows({ person, author, content, waiting, color }, width, again = false, picked = false) {
   const called = color ? tint(color, `@${author}`) : `@${author}`;
-  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(content.failed ? 31 : 90, "system") : paint(color ? 1 : "1;32", called)} `;
+  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
   const text = clean(content.text ?? "");
   const drawn = content.loading || (content.child && cardText(content.child, picked));
   const indent = Bun.stringWidth(who);
