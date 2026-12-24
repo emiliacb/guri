@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { runProgram } from "../../src/gateway.js";
 import { Fatal } from "../../src/guri.js";
 import { askApi, askCode, readAccount } from "../../plugins/claude/claude.js";
 
@@ -10,6 +11,7 @@ const { fetch } = globalThis;
 const { PATH } = process.env;
 const folder = mkdtempSync(join(tmpdir(), "guri-test-"));
 let sent;
+const who = { call: (_, program) => runProgram(program, { folder, secrets: [] }) };
 
 const answer = (status, body) => { globalThis.fetch = async (url, { headers, body: text }) => { sent = { url, headers, body: JSON.parse(text) }; return Response.json(body, { status }); }; };
 
@@ -44,15 +46,16 @@ test("only what can pass is tried again", async () => {
 });
 
 test("Claude Code answers with the tools of guri, without the key of the API or the login of this computer", async () => {
-  const { content, stop } = await askCode(REQUEST);
+  const { content, stop } = await askCode(REQUEST, who);
   expect(stop).toBe("tool_use");
   expect(content).toMatchObject([{ type: "text", text: "I run it" }, { type: "tool_use", name: "bash", input: { command: "ls" } }]);
   const env = readFileSync(join(folder, "env"), "utf8");
   expect(env).not.toContain("NOT THIS");
   expect(env).not.toContain(`HOME=${homedir()}\n`); // where the login of this computer is
   expect(env).toContain("CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-test\n");
-  expect(env).toMatch(/^CLAUDE_CONFIG_DIR=.*guri-claude-/m);
-  expect(askCode({ ...REQUEST, messages: [{ role: "user", content: "FAIL" }] })).rejects.toThrow("not logged in");
+  expect(env).toMatch(/^CLAUDE_CONFIG_DIR=.*guri-home-/m);
+  expect(existsSync(env.match(/^HOME=(.*)$/m)[1])).toBe(false);
+  await expect(askCode({ ...REQUEST, messages: [{ role: "user", content: "FAIL" }] }, who)).rejects.toThrow("not logged in");
 });
 
 test("only the token of claude setup-token is taken", () => {
