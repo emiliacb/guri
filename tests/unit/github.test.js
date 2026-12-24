@@ -173,6 +173,9 @@ test("a token that ends soon is changed for another one, and when GitHub fails t
   const made = github.tokens.size;
   await uses([bash("true")]);
   expect(github.tokens.size).toBe(made + 1);
+  const last = [...github.tokens.keys()].at(-1);
+  await uses([needs("notes")]);
+  expect(github.tokens.has(last)).toBe(false); // the one of before is not needed anymore
   github.fail = () => Response.json({ message: "broken" }, { status: 500 });
   const [failed, asked, clone] = await uses([bash("echo fine; echo $GH_TOKEN"), call("GET /github"), bash(`git clone ${github.url}/emilia-gh/notes.git`)]);
   Object.assign(github, { hours: 1, fail: () => undefined });
@@ -217,11 +220,33 @@ test("in a machine of its own it is the same, only for the owner, also when anot
     for (const { command, stdin = "" } of boat.commands) expect(command + stdin).not.toContain(token);
 
     const [asked, hers] = await uses([needs("site"), print], { person: "ana" });
-    expect(asked).toContain("guri only uses GitHub when emilia asks");
-    expect(hers).toContain("none\nguri only uses GitHub when emilia asks");
+    expect(asked).toContain("emilia does not let ana make guri use GitHub");
+    expect(hers).toContain("none\nemilia does not let ana make guri use GitHub");
     provider.answers = ["@guri do it", [needs("site"), print], "done"];
     await say(guri, "@helper ask guri", "terminal", "ana");
-    expect(JSON.stringify(provider.requests.at(-1).messages)).toContain("none\\nguri only uses GitHub when emilia asks");
+    expect(JSON.stringify(provider.requests.at(-1).messages)).toContain("none\\nemilia does not let ana make guri use GitHub");
+  });
+}, 20_000);
+
+test("the owner lets another person make an agent use it, and takes it back", async () => {
+  const route = "PUT /github/apps/guri/people/ana";
+  for (const [who, body, status] of [[ana, { on: true }, 403], [emilia, { on: "yes" }, 400]]) await expect(who.ask(route, body)).rejects.toMatchObject({ status });
+  await expect(emilia.ask("PUT /github/apps/guri/people/helper", { on: true })).rejects.toMatchObject({ status: 404 });
+  const share = async () => (await optionsOf(emilia, "guri")).find(({ name }) => name.endsWith("people.ana"));
+  expect(await share()).toMatchObject({ type: "switch", value: false, confirm: expect.stringContaining("@ana will be able") });
+  await emilia.ask(route, { on: true });
+  expect(await share()).toMatchObject({ value: true });
+
+  await withMachines(async (boat) => {
+    const print = bash("echo $GH_TOKEN | cut -c1-5");
+    expect((await uses([needs("site"), print], { person: "ana" }))[1]).toBe("ghs_1");
+    const token = boat.commands.at(-1).env.GH_TOKEN;
+    expect((await uses([needs("site")], { bot: "helper", person: "ana" }))[0]).toContain("does not let ana make helper use GitHub"); // only that agent
+    await uses([print]);
+    const mine = boat.commands.at(-1).env.GH_TOKEN;
+    await emilia.ask(route, { on: false });
+    expect([github.tokens.has(token), github.tokens.has(mine)]).toEqual([false, true]);
+    expect((await uses([print], { person: "ana" }))[0]).toBe("none");
   });
 }, 20_000);
 

@@ -23,7 +23,8 @@ function allowed(who) {
   const { dir, bot, owner } = who;
   const app = appOf(dir, bot);
   if (!app) throw new Fatal(`${bot} is not connected to GitHub. ${owner} can connect it in the settings, in Agents`);
-  if (askerOf(who) !== owner) throw new Fatal(`${bot} only uses GitHub when ${owner} asks`);
+  const asker = askerOf(who);
+  if (asker !== owner && !app.people?.includes(asker)) throw new Fatal(`${owner} does not let ${asker} make ${bot} use GitHub. They can change it in the settings, in Agents`);
   return app;
 }
 
@@ -50,6 +51,15 @@ function tokenOf(who, app, use) {
   });
   use.ready.catch(() => {});
   return use.ready;
+}
+
+const revoke = async (who, use) => { try { await ask(who, "DELETE", "/installation/token", { token: await use.ready }); } catch {} }; // without it, it ends on its own in an hour
+
+/** Forgets the tokens of an agent, or only the ones for a person. GitHub ends them too, also where a command still has one. */
+export async function end(who, agent, person) {
+  const over = [...uses].filter(([, use]) => use.dir === who.dir && use.agent === agent && (!person || use.person === person));
+  for (const [id] of over) uses.delete(id);
+  await Promise.all(over.map(([, use]) => revoke(who, use)));
 }
 
 /** GET /github */
@@ -79,7 +89,9 @@ export async function choose({ repositories }, who) {
     if (error.code === 422) throw new Fatal(`you cannot use all of them: ${error.message} GET /github says which ones you can. ${who.owner} chooses them in ${installLink(who.dir, app)}`);
     throw error;
   }
+  const before = uses.get(idOf(who));
   uses.set(idOf(who), use);
+  if (before) await revoke(who, before);
   return { text: `git and gh work now in ${use.repositories.map((name) => `${app.owner.login}/${name}`).join(", ")}, in this channel, as ${nameOf(app)}.` };
 }
 

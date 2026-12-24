@@ -10,7 +10,7 @@ import { Fatal, cut } from "guri";
 const REQUEST_MS = 10_000;
 const API_VERSION = "2026-03-10";
 
-/** @typedef {{ slug: string, client: string, owner: { login: string, id: number }, user?: number }} App `owner` is the account of GitHub that has it, and `user` the number of its bot there */
+/** @typedef {{ slug: string, client: string, owner: { login: string, id: number }, user?: number, people?: string[] }} App `owner` is the account of GitHub that has it, `user` the number of its bot there, and `people` who else can make the agent use it */
 
 const fileOf = (dir) => join(dir, "github.json");
 const read = (dir) => existsSync(fileOf(dir)) ? JSON.parse(readFileSync(fileOf(dir), "utf8")) : {};
