@@ -40,7 +40,7 @@ function messageNode({ person, author, content, waiting, color }, again = false,
 /** Where the person is, over what is written: who writes, and the place or the `small` field to go to another one. A narrow page has its sidebars at the sides. */
 function promptNodes(person, channel, small) {
   const side = (where, hint) => withHint(button(where, `act side ${where}`, icon(`panel-${where}`, { size: 16 })), hint);
-  const place = small ?? withHint(button("place", channel ? "place" : "place none", channel || "no channel"), "Go to another place");
+  const place = small ?? withHint(button("place", channel ? "place" : "place none", channel || "no channel"), "Switch or create a channel");
   return [side("left", "Channels"), element("span", "me", `@${person}`), place, side("right", "Private conversations")];
 }
 
