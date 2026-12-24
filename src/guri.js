@@ -43,6 +43,7 @@ import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
 import { Sessions } from "./sessions.js";
 import { createRoutines } from "./routines.js";
+import { NAMES, isPath } from "./places.js";
 import { EMPTY, askedIn, callsOf, decide, isCommand, reduce } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 
@@ -206,7 +207,6 @@ const SETTINGS = {
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────
 
 export const cut = (value, max) => value.length <= max ? value : `${value.slice(0, max)}\n[cut: ${value.length - max} more characters]`;
-const isPath = (path) => /^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/.test(path);
 /** "/" is above every first level. */
 const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";
 /** The names written with an @. */
@@ -339,7 +339,7 @@ export class Guri extends Db {
 
   /** @param {Member} agent */
   saveAgent({ name, model, password }) {
-    if (!isPath(name) || name.includes("/")) throw new Fatal("a name can only have lowercase letters, numbers, - and _");
+    if (!isPath(name) || /[/ ]/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
     if (!this.agent(name) && this.channels().some((path) => path.split("/")[0] === name)) throw new Fatal(`there is already a channel called ${name}`, 409);
     const models = this.models.map((one) => one.name);
     if (model && !models.includes(model)) throw new Fatal(`the model can be ${models.join(", ")}`);
@@ -461,7 +461,7 @@ export class Guri extends Db {
     const [from, before] = [this.channelPath(id), this.config];
     const to = from.includes("/") ? `${parentOf(from)}/${name}` : name;
 
-    if (!isPath(name) || name.includes("/")) throw new Fatal("a name can only have lowercase letters, numbers, - and _");
+    if (!isPath(name) || name.includes("/")) throw new Fatal(`a name can only have ${NAMES}`);
     if (this.agentIn(from)) throw new Fatal(`${from} cannot have another name`);
     if (this.exists(to) || this.agent(to)) throw new Fatal(`there is already something called ${to}`, 409);
     const channels = Object.entries(before.channels).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]);
@@ -540,7 +540,7 @@ export class Guri extends Db {
     const pair = pairs.find((candidate) => this.channels().some((path) => `${path}/`.startsWith(`${candidate}/`))) ?? pairs[0];
     const path = name ? [pair, ...inside].join("/") : target.replace(/^#/, "");
 
-    if (!isPath(path)) throw new Fatal(`"${target}" is not a valid channel`);
+    if (!isPath(path)) throw new Fatal(`"${target}" is not a valid channel. A name can only have ${NAMES}`);
     if (name && !this.agent(name)) throw new Fatal(`there is nobody called ${name}`, 404);
     return path;
   }
