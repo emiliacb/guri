@@ -4,7 +4,6 @@
  */
 import { WORKING } from "./db.js";
 import { keptFor } from "./kept.js";
-import { decide } from "./turns.js";
 
 /**
  * What a machine of a bot does: `starting` is a new one, and `waking` one that starts again with its files. `at` is since when, `text` why it
@@ -67,7 +66,7 @@ function workRows(guri) {
   const rowOf = (channel) => rows.get(channel) ?? rows.set(channel, { id: channel, waiting: [] }).get(channel);
   for (const [key, state] of guri.states) {
     for (const { id, asks, channel } of state.waiting) if (asks && id > (guri.reading.get(key) ?? 0)) rowOf(channel).waiting.push(id);
-    const work = decide(state);
+    const work = guri.tasks.next(state);
     if (!work) continue;
     const row = rowOf(work.channel);
     if (!row.bot) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name });

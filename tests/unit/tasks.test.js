@@ -109,6 +109,24 @@ test("two tasks that end at once are both heard, also with a bot that gives them
   close(guri);
 });
 
+test("a task starts when the ones that it waits for end, or when a person writes in it", async () => {
+  const guri = create();
+  const one = Promise.withResolvers();
+  provider.at = { "helper/emilia/one": [one.promise, "ok"] };
+  await open(guri, [{ name: "one" }]);
+  const first = idOf(guri, "helper/emilia/one");
+  await open(guri, [{ name: "two", waits: [first] }, { name: "three", waits: [first] }, { name: "wrong", waits: [99] }]);
+  expect(JSON.stringify(guri.find("m.content ->> '$.failed' IS NOT NULL").map(({ content }) => content))).toContain("99 is not a task");
+  expect(taskOf(guri, "helper/emilia/two")).toMatchObject({ state: "waiting", step: "After one", waits: [first] });
+  write(guri, "start now", "helper/emilia/three");
+  await rest();
+  expect(taskOf(guri, "helper/emilia/three").state).toBe("needs");
+  one.resolve([call("task/done", {})]);
+  await settle(guri);
+  expect(taskOf(guri, "helper/emilia/two")).toMatchObject({ state: "needs", needs: { text: "ok", failed: false, questions: [{ text: "ok", options: [] }] } });
+  close(guri);
+});
+
 test("an agent that waits for the tasks that it opened says it, and one that a person stopped too", async () => {
   const guri = create();
   provider.at = { "helper/emilia/big": [[call("POST /tasks", { goal: "part", text: "a part", agent: "guri" })], "it is on its way", "all done"], "guri/emilia/part": [new Promise(() => {})] };

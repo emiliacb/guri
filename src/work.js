@@ -5,7 +5,7 @@
 import { Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
 import { stateKey, label } from "./guri.js";
-import { askedIn, callsOf, decide } from "./turns.js";
+import { askedIn, callsOf } from "./turns.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
 const RETRY_MS = [5_000, 30_000, 120_000];
@@ -26,7 +26,7 @@ export function createWork(guri) {
 
   /** Makes every bot attend what it has pending. */
   function pump() {
-    for (const [key, state] of guri.states) if (decide(state)) guri.jobs.set(key, Promise.resolve(guri.jobs.get(key)).then(() => attend(key)));
+    for (const [key, state] of guri.states) if (guri.tasks.next(state)) guri.jobs.set(key, Promise.resolve(guri.jobs.get(key)).then(() => attend(key)));
   }
 
   /** Finishes the steps that are on their way and starts no more. What is left is still in the messages. */
@@ -41,7 +41,7 @@ export function createWork(guri) {
     const { bot } = guri.states.get(key);
     let tries = 0;
 
-    for (let work = decide(guri.states.get(key)); work && !guri.stopped; work = decide(guri.states.get(key))) {
+    for (let work = guri.tasks.next(guri.states.get(key)); work && !guri.stopped; work = guri.tasks.next(guri.states.get(key))) {
       const stop = new AbortController();
       const { signal } = stop;
       const cut = new Promise((done) => signal.addEventListener("abort", done));

@@ -50,6 +50,16 @@ export function createTasks(guri) {
     return !decide(guri.stateOf(task.agent, channel)) && lastWord(task)?.content.end?.done !== undefined;
   }
 
+  /** The tasks that one still waits for before it starts. What a person writes in it starts it anyway. */
+  const heldBy = (task, { waiting }) => lastAsk(task) === task.opening && waiting.some(({ id }) => id === task.opening.id) ? task.opening.content.task.waits.filter((one) => !isDone(one)) : [];
+
+  /** What a bot does next in a channel, as decide() says it, but nothing in a task that waits for others. */
+  function next(state) {
+    const work = decide(state);
+    const task = work && known.get(state.channel);
+    return task && heldBy(task, state).length ? undefined : work;
+  }
+
   /** @returns {TaskRow | undefined} nothing if the channel is not one */
   function rowOf(channel) {
     const task = known.get(channel);
@@ -59,9 +69,11 @@ export function createTasks(guri) {
     const row = (state, step, since, more) => ({ agent, by: opening.author, from, state, step, since, waits: [], result: "", ...more });
 
     const state = guri.stateOf(agent, channel);
-    const work = decide(state);
+    const work = next(state);
     if (work) return row("working", work.type === "tool" ? `Using ${work.open.call.name}` : "Thinking", askedIn(work.rows).at);
     const after = (waits, since) => row("waiting", `After ${waits.map(nameOf).join(", ")}`, since, { waits });
+    const held = heldBy(task, state);
+    if (held.length) return after(held, opening.at);
 
     const word = lastWord(task);
     if (!word) return row("waiting", "Not started", opening.at);
@@ -76,7 +88,7 @@ export function createTasks(guri) {
     return row("needs", "", word.at, { needs: { id: word.id, failed: why !== undefined, text: questions[0].text, questions } });
   }
 
-  /** Tells who opened a task how it ended, once each time that it ends. */
+  /** Tells who opened a task how it ended, once each time that it ends, and starts the ones that waited for it. */
   function tell(channel, how) {
     const task = known.get(channel);
     const { id, content: { task: { from } } } = task.opening;
@@ -85,11 +97,14 @@ export function createTasks(guri) {
     guri.dispatch({ channel: from, author: task.agent, content: { text: `The task ${nameOf(channel)}, with the goal "${goal}", ${how}`, ended: channel, sent: true, asked: id } });
   }
 
-  function open({ agent, goal, text, name }, { bot, starter, channel: from, work }) {
+  function open({ agent, goal, text, name, waits = [] }, { bot, starter, channel: from, work }) {
     const doer = String(agent ?? bot).replace(/^@/, "");
     if (!starter) throw new Fatal("only what a person asked for can have tasks");
     if (!guri.agent(doer)?.model) throw new Fatal(`there is no bot called ${doer}`);
     guri.needAccounts(starter, [doer]);
+    const before = [...new Set([waits].flat().map(Number))];
+    const wrong = before.find((one) => !known.has(one) || one === from || !guri.isIn(starter, guri.channelPath(one)));
+    if (wrong !== undefined) throw new Fatal(`${wrong} is not a task that it can wait for`);
     const { id: asked } = askedIn(work.rows);
     if (chainOf(asked) >= MAX_CHAIN) throw new Fatal(`${MAX_CHAIN} tasks led to this one. Ask the person before you go on`);
 
@@ -103,7 +118,7 @@ export function createTasks(guri) {
       const id = guri.channelId(path);
       guri.sql("UPDATE channels SET goal = ? WHERE id = ?", String(goal), id);
       guri.dispatch({ channel: from, author: bot, content: { text: "opened a task", child: id } });
-      guri.dispatch({ channel: id, author: bot, content: { text: String(text), sent: true, asked, task: { from } } });
+      guri.dispatch({ channel: id, author: bot, content: { text: String(text), sent: true, asked, task: { from, waits: before } } });
       return id;
     })();
     guri.pump();
@@ -118,7 +133,7 @@ export function createTasks(guri) {
   }
 
   return {
-    rowOf, open,
+    next, rowOf, open,
     has: (channel) => known.has(channel),
     /** Who has to know how a task ended. */
     openerOf: (channel) => known.get(channel)?.opening.author,
@@ -146,8 +161,8 @@ export function tasksPaths(guri) {
   };
   return {
     "POST /tasks": {
-      by: "bot", params: ["goal", "text", "agent?", "name?"], help: "open a task for an agent",
-      call: '{goal, text, agent?, name?}: opens a task for an agent, or for yourself without one, in a channel of its own that the person who asks sees. goal is what has to be true to end it, in one sentence. text is all that it needs to know: whoever does it is new there and knows nothing of this conversation. name is of two or three words. Its result comes back here as a message when it ends, so end your answer and do not wait for it.',
+      by: "bot", params: ["goal", "text", "agent?", "name?", "waits?"], help: "open a task for an agent",
+      call: '{goal, text, agent?, name?, waits?}: opens a task for an agent, or for yourself without one, in a channel of its own that the person who asks sees. goal is what has to be true to end it, in one sentence. text is all that it needs to know: whoever does it is new there and knows nothing of this conversation. name is of two or three words. waits has the ids of the tasks that have to end before, like [12]. Its result comes back here as a message when it ends, so end your answer and do not wait for it.',
       run(input, who) {
         const { channel, path } = guri.tasks.open(input, who);
         return `Opened ${path}, with the id ${channel}.`;
