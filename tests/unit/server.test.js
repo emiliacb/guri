@@ -43,7 +43,7 @@ test("each path of the core says who can reach it", () => {
     "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "PUT /screens/:screen | person", "view/refresh | code",
     "path/call | bot call", "GET /messages | person", "POST /messages | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person", "POST /images | person", "GET /images/:name | person",
     "bridge/link | person /link",
-    "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "PUT /agents/:name/away | person bot",
+    "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | code", "secret/save | code", "PUT /agents/:name/away | person bot",
     "agent/forget | person bot /clear clear", "agent/compact | person bot /compact compact", "agent/model | person bot /model model", "agent/color | bot color", "GET /config | person bot config",
     "GET /settings | person /settings", "PATCH /config | owner", "PUT /plugins/:name | owner", "POST /links | person", "DELETE /links/:bridge | person",
     "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot", "PUT /channels/:channel/alerts | person bot",
@@ -95,6 +95,13 @@ const ROUTES = {
   "GET /routines": [undefined, 401, 200, 200],
   "POST /routines": [undefined, 401, 200, 200],
   "DELETE /routines/999999": [undefined, 401, 404, 404],
+  "GET /mcp/servers": [undefined, 401, 200, 200],
+  "POST /mcp/servers": [{ name: "probe", command: ["no-such-program-for-tests"] }, 401, 403, 400],
+  "DELETE /mcp/servers/nothing": [undefined, 401, 404, 404],
+  "GET /mcp/servers/nothing/tools": [undefined, 401, 404, 404],
+  "POST /mcp/servers/nothing/tools/echo": [undefined, 401, 404, 404],
+  "GET /mcp/login/not-a-login": [undefined, 410, 410, 410],
+  "GET /mcp/callback": [undefined, 410, 410, 410],
   "GET /probe/who": [undefined, 401, 200, 200],
   "POST /probe/inner": [undefined, 401, 200, 200],
   "GET /probe/owner": [undefined, 401, 403, 200],
@@ -111,7 +118,7 @@ test("every route answers each one what they can do", async () => {
       got[request].push(response.status);
       await response.body.cancel();
       if (response.status !== expected[i]) continue;
-      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : "application/json");
+      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : expected[i] === 410 ? "text/html" : "application/json");
     }
   }
   expect(got).toEqual(Object.fromEntries(Object.entries(ROUTES).map(([request, [, ...expected]]) => [request, expected])));
@@ -119,7 +126,7 @@ test("every route answers each one what they can do", async () => {
 });
 
 test("nothing answers without the password, and a wrong one makes the next try wait", async () => {
-  expect((await guest.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "PUT /agents/:name/password"]);
+  expect((await guest.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "PUT /agents/:name/password", "GET /mcp/login/:id", "GET /mcp/callback"]);
   expect((await guest.ask("GET /paths")).text).not.toContain("/agent");
   await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
   await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has

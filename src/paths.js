@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { FIELDS } from "./db.js";
 import { keep, runProgram } from "./gateway.js";
 import { Fatal, cut, label, need } from "./guri.js";
+import { isKept, read, save } from "./kept.js";
 import { seenBy } from "./rows.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
@@ -251,10 +252,12 @@ export function createPaths(guri) {
       },
     },
     "PUT /agents/:name/accounts/:model": {
-      by: "person", params: ["name", "model", "secret"], help: "connect your account for the bots that have that model",
-      run: ({ name, model, secret }, who) => guri.connect(own(name, who), model, withoutSpaces(String(secret))),
+      by: "person", params: ["name", "model", "secret"], help: "connect your account for the bots that have that model, or give a secret that a plugin asked you for",
+      run: ({ name, model, secret }, who) => isKept(guri, own(name, who), model) ? save(guri, name, model, withoutSpaces(String(secret))) : guri.connect(name, model, withoutSpaces(String(secret))),
     },
-    "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model", run: ({ name, model }, who) => guri.connect(own(name, who), model, null) },
+    "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? save(guri, name, model, null) : guri.connect(name, model, null) },
+    "secret/read": { params: ["name"], help: "a secret that a plugin keeps for the person who asks, by its name, like <plugin>/<what>, or nothing if there is none", run: ({ name }, { person }) => read(guri, person, name) },
+    "secret/save": { params: ["name", "secret?"], help: "keep a secret for the person who asks. Without it, their screens let them write it, and with null it is forgotten", run: ({ name, secret = "" }, { person }) => save(guri, person, name, secret) },
     "PUT /agents/:name/away": {
       by: "person bot", params: ["name?", "bridge?"], help: "choose where you are told of what no screen of yours has seen: the name of a service that you linked with /link, or empty for nowhere. It only says who wrote and where",
       call: '{bridge}: chooses where the person who asks is told of what no screen of theirs has seen: the name of a service that they linked, or "" for nowhere. It only says who wrote and where, and you cannot write in it.',

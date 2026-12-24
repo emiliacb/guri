@@ -6,9 +6,11 @@ import { ROOT } from "../setup.js";
 
 const MAX_LINES = 500; // of code, without the blank ones and the comments
 const paths = ["*.{js,md}", ...["src", "plugins", "skills", "tests"].map((folder) => `${folder}/**/*.{js,css,html,sql,json,md}`)].flatMap((glob) => [...new Bun.Glob(glob).scanSync(ROOT)]).filter((path) => !path.includes("node_modules/")).sort();
-const MADE = "plugins/wui/sdk.js"; // by plugins/wui/sdk/build.js, from the packages of its package.json
+/** The plugins with a library, which their sdk/build.js makes from the packages of its package.json. */
+const LIBRARIES = { "plugins/wui": ["@ui-sdk/core", "@ui-sdk/web"], "plugins/mcp": ["@modelcontextprotocol/client"] };
+const made = (path) => Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk.js`);
 const files = paths.map((path) => ({ path, code: readFileSync(join(ROOT, path), "utf8") }));
-const scripts = files.filter(({ path }) => path.endsWith(".js") && path !== MADE);
+const scripts = files.filter(({ path }) => path.endsWith(".js") && !made(path));
 
 const withoutComments = (code) => code.replace(/^\s*\/\*[\s\S]*?\*\/\s*$/gm, "").replace(/^\s*(\/\/|--).*$/gm, "");
 const importsOf = (code) => [...code.matchAll(/^import (?:(.+?) from )?"(.+?)"/gm)].map(([, names = "", from]) => ({ names, from }));
@@ -34,16 +36,17 @@ test("nothing is imported or declared without using it", () => {
   expect(unused).toEqual([]);
 });
 
-test("there are no dependencies, but the one of the web, which stays in its folder", () => {
-  expect(wrong(scripts.filter(({ path }) => path !== "plugins/wui/sdk/entry.js"), ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/ui\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
+test("there are no dependencies, but the library of a plugin, which stays in its folder", () => {
+  expect(wrong(scripts.filter(({ path }) => !Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk/entry.js`)), ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/ui\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
 });
 
-test("the library of the web is only UI SDK, and the one that was made is of those versions", () => {
-  const read = (path) => readFileSync(join(ROOT, "plugins/wui", path), "utf8");
+test.each(Object.entries(LIBRARIES))("the library of %s has only its packages, and the one that was made is of those versions", (plugin, packages) => {
+  const read = (path) => readFileSync(join(ROOT, plugin, path), "utf8");
   const { dependencies } = JSON.parse(read("sdk/package.json"));
   const versions = Object.entries(dependencies).map(([name, version]) => `${name}@${version}`);
-  expect(Object.keys(dependencies)).toEqual(["@ui-sdk/core", "@ui-sdk/web"]);
-  expect(importsOf(read("sdk/entry.js")).filter(({ from }) => !from.startsWith("@ui-sdk/web/"))).toEqual([]);
+  expect(Object.keys(dependencies)).toEqual(packages);
+  expect(versions.filter((version) => !/@\d[\w.-]*$/.test(version))).toEqual([]);
+  expect([...read("sdk/entry.js").matchAll(/(?:from|import) "(.+?)"/g)].filter(([, from]) => !packages.some((name) => `${from}/`.startsWith(`${name}/`)))).toEqual([]);
   expect(read("sdk.js")).toStartWith(`/* ${versions.join(" ")}, `);
   for (const version of versions) expect(read("sdk/bun.lock")).toContain(`["${version}", ""`);
 });

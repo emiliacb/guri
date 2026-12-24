@@ -171,7 +171,8 @@ const SETTINGS = { bots: [BOT], ...FIRST };
 
 /**
  * Something that guri does. The function of a plugin also gets in `who` a `call(path, input)` that runs another path for the same one
- * who asks, `before(input)`, the path that it replaced, `dir`, the folder of the data, `key`, the API key that the path says it needs, and
+ * who asks, `before(input)`, the path that it replaced, `dir`, the folder of the data, `owner`, the name of the first person, `url`, the address of
+ * the gateway for a browser if it has one, `key`, the API key that the path says it needs, and
  * `settings`, what config.json says of the name in `when`.
  * @typedef {object} Path
  * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, and a "bot" uses it as a tool, or with `call`. Without it, only the code of guri and of the plugins
@@ -311,7 +312,7 @@ export class Guri extends Db {
       const run = async (input, who = {}) => {
         const { [name]: run } = await this.plugins.load(plugin);
         if (typeof run !== "function") throw new Fatal(`${path} needs ${name}, and the plugin ${plugin} does not export it`);
-        return run(input, { ...who, key: key && this.keys[key.name], settings: this.config[when] ?? this.opened?.[when], dir: this.dir, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
+        return run(input, { ...who, key: key && this.keys[key.name], settings: this.config[when] ?? this.opened?.[when], dir: this.dir, owner: this.owner(), url: this.url, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
       };
       paths.set(path, { ...before, ...facts, path, plugin, function: name, run });
     }
@@ -393,13 +394,13 @@ export class Guri extends Db {
   async connect(person, model, secret) {
     const { account } = this.models.find(({ name }) => name === model) ?? {};
     if (!account) throw new Fatal(`${model} does not use the account of anybody`);
-    const { [model]: _, ...others } = this.agent(person).subscriptions;
     if (!this.unlocked.has(person)) throw new Fatal("log in again to connect an account", 401);
+    const whole = secret === null ? null : await this.call(account.path, { text: String(secret) }, { person });
+    const { [model]: _, ...others } = this.agent(person).subscriptions; // after the wait: another one can be saved in the middle
     const { key, accounts } = this.unlocked.get(person);
 
     if (secret === null) delete accounts[model];
     else {
-      const whole = await this.call(account.path, { text: String(secret) }, { person });
       accounts[model] = whole;
       others[model] = seal(key, `${person}/${model}`, whole);
     }
