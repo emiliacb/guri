@@ -307,7 +307,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
   const sides = createSidebars({
-    app, go, edit, tell, redraw, whole, seek: (start) => api.seek(start),
+    app, go, edit, tell, redraw, whole, seek: (start) => api.seek(start), ...(whole && { view: (path) => center.open(path) }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const center = createCenter({ app, act: sides.act, edit, go, seek: (start) => api.seek(start), redraw });

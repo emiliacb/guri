@@ -1,0 +1,117 @@
+/** What opens in the center of the terminal, with the keys and with the mouse. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { addPlugin, createGateway, routinesOf, until } from "../setup.js";
+import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
+
+const guri = createGateway();
+const terminal = createTerminal(guri);
+const { chooses, click, listed, press, seen, sees } = terminal;
+const place = () => seen().split("\n").at(-1);
+const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
+
+/** To a row of the left sidebar, with the keys. */
+async function opens(link) {
+  await press(ESCAPE, LEFT);
+  await until(async () => { await press(UP); return terminal.chosen().includes(link); });
+  await press("\r");
+}
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  guri.create("sales", "emilia");
+  addPlugin(guri.dir, "board", `export const read = () => ({ kind: "board", title: "Board", columns: [
+    { title: "Needs attention", cards: [{ id: 1, title: "prices", text: "the page", note: "Which one do people see first?", agent: "claude", mark: true, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "sales" } }] }] },
+    { title: "Working now", cards: [{ id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "terminal" } }] }] },
+    { title: "Waiting" }, { title: "Archived" }] });`, { "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
+  guri.readPaths();
+  await terminal.open();
+});
+afterAll(() => terminal.screen.kill());
+
+test("a list opens in the center, over the conversation, and its rows do what they say", async () => {
+  await press("#sales\r");
+  await opens("Routines");
+  await sees("Nothing here yet. Ask an agent for it");
+  expect(place()).not.toContain("#sales");
+  routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  await chooses("@guri check the mail");
+  await press("s");
+  await sees("It will not be written again");
+  await press(ESCAPE);
+  await sees("@guri check the mail");
+  await click("stop", { after: "check the mail" });
+  await click("stop", { after: "╭" });
+  await sees("Nothing here yet");
+  await press(ESCAPE);
+  await goes("#sales");
+});
+
+test("a board has its columns, a tab for each agent, and the arrows go from one card to another", async () => {
+  await click("Board");
+  await chooses("prices");
+  await sees("Which one do people");
+  await sees("1m 0");
+  await press(RIGHT);
+  await chooses("header");
+  await click("guri", { after: "Board" });
+  await until(() => !seen().includes("prices"));
+  await click("All", { after: "guri" });
+  await press(LEFT);
+  await chooses("prices");
+  await press("\r");
+  await goes("#sales");
+  await click("Board");
+  await click("the logo and");
+  await goes("#terminal");
+});
+
+test("a page is written in the input, and its links go to other pages, or make them", async () => {
+  await opens("Wiki");
+  await sees("What you write below is the first part");
+  await goes("#wiki");
+  await press("the plan is in [[Lisbon trip]]\r");
+  await sees("the plan is in Lisbon trip");
+  await press("\x18");
+  await until(async () => { await press(DOWN); return seen().includes("Enter goes to Lisbon trip"); });
+  await press("\r");
+  await goes("#wiki/lisbon trip");
+  await click("Wiki", { after: "+ New page" });
+  await sees("the plan is in Lisbon trip");
+  await click("Lisbon trip", { after: "the plan is in" });
+  await goes("#wiki/lisbon trip");
+  expect(listed()).not.toContain("#wiki");
+});
+
+test("a new page gets its name in the list of the pages, and the other side of a page has its messages", async () => {
+  await click("+ New page");
+  await press("museums\r");
+  await goes("#wiki/museums");
+  await press("the tile one\r");
+  await sees("the tile one");
+  await click("Messages");
+  await until(() => !seen().includes("New page"));
+  await sees("the tile one");
+  await click("Page");
+  await sees("New page");
+});
+
+test("a page opens at its start, wherever the other one was left", async () => {
+  for (const name of ["museums", "lisbon trip"]) guri.save({ channel: guri.channelId(`wiki/${name}`), author: "emilia", content: { text: Array.from({ length: 60 }, (_, i) => `${name} ${i}.`).join("\n\n") } });
+  await press("#'wiki/lisbon trip'\r");
+  await sees("lisbon trip 0.");
+  await press("\x1b[6~", "\x1b[6~");
+  await until(() => !seen().includes("lisbon trip 0."));
+  await press("#wiki/museums\r");
+  await sees("museums 0.");
+});
+
+test("in a narrow terminal the pages go over the text, and the columns one below the other", async () => {
+  terminal.rows.clear();
+  terminal.screen.terminal.resize(80, 24);
+  await until(() => seen().includes("+ New page") && seen().includes("the tile one"));
+  await click("◧");
+  await click("Board");
+  await sees("Which one do people see first?");
+  await press(DOWN);
+  await sees("Nothing");
+});
