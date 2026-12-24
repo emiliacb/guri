@@ -1,6 +1,6 @@
 /**
  * One Linux machine of boat.dev for each agent, where its programs run instead of on the machine of the gateway. It starts when somebody
- * asks the agent something, and boat stops it by itself after an hour. Its disk stays for the next time.
+ * asks the agent something, and boat stops it by itself when the agent has been idle for idle_seconds. Its disk stays for the next time.
  *
  * Two users of the machine keep the secrets apart: the commands of the bot run as guri, which cannot become another one, and a program
  * that has a secret runs as user, the one of boat, which has sudo. A secret only travels in `env` and `stdin`, which boat does not save.
@@ -12,12 +12,11 @@ import { join } from "node:path";
 import { Fatal, cut } from "guri";
 
 /** What "boat" can change in config.json. */
-const SETTINGS = { url: "https://boat.dev/api/v1", type: "small" };
+const SETTINGS = { url: "https://boat.dev/api/v1", type: "small", idle_seconds: 1_800 };
 const HOME = "/home/guri"; // boat saves all of /home when a machine stops
 const MAX_SECONDS = 590; // boat gives a command 600 at most, and the machine has to stop it before
 const SPARE_SECONDS = 10;
 const MAX_INPUT = 5_000_000; // bytes that boat takes for a program
-const HOUR = 3_600; // seconds
 const START_MS = 180_000;
 const REQUEST_MS = 60_000;
 const POLL_MS = 500;
@@ -190,9 +189,10 @@ async function start(who, machine, ttlSeconds) {
  */
 function up(who, seconds, again) {
   const machine = machineOf(who);
+  const { idle_seconds: idle } = settingsOf(who);
   const next = () => {
-    const enough = Date.now() + Math.max(seconds, HOUR / 2) * 1_000; // so each command does not have to ask for more time
-    return !again && machine.prepared && machine.until > enough ? machine.id : start(who, machine, Math.max(seconds, HOUR));
+    const enough = Date.now() + Math.max(seconds, idle / 2) * 1_000; // so each command does not have to ask for more time
+    return !again && machine.prepared && machine.until > enough ? machine.id : start(who, machine, Math.max(seconds, idle));
   };
   machine.last = machine.last.then(next, next);
   return machine.last;

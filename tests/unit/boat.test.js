@@ -243,3 +243,37 @@ else ${step({ text: "", calls: [{ name: "bash", input: { command: "env" } }] })}
   expect(existsSync(readFileSync(join(boat.root, "home"), "utf8").trim())).toBe(false);
   close(guri);
 }, 20_000);
+
+test("a machine stops when its agent is idle, and starts again with its disk", async () => {
+  boat = openBoat();
+  const guri = createOn({ idle_seconds: 1_000 });
+  await bash(guri, ["echo kept > note"]);
+  const [box] = boat.boxes;
+  const left = () => Math.round((box.stopsAt - Date.now()) / 1_000);
+  expect(left()).toBeWithin(995, 1_001);
+
+  const asked = boat.requests.length;
+  await guri.call("bash/run", { command: "true" }, { bot: "guri", channel: guri.channelId("terminal") });
+  expect(boat.requests.length - asked).toBe(1); // there is time left, so only the command
+  box.stopsAt = Date.now() + 400_000;
+  await say(guri, "@guri hello");
+  await until(() => left() > 990);
+
+  box.stopsAt = 0; // boat stops it
+  expect(await bash(guri, ["cat note"])).toEqual(["kept"]);
+  box.stopsAt = 0; // and now in the middle of a turn
+  expect(await guri.call("bash/run", { command: "cat note" }, { bot: "guri", channel: guri.channelId("terminal") })).toBe("kept");
+  expect(boat.requests.filter(({ path }) => path.endsWith("/resume"))).toHaveLength(2);
+  expect(boat.boxes).toHaveLength(1);
+  close(guri);
+}, 20_000);
+
+test("a machine is there for as long as a command can take, even if its idle time is short", async () => {
+  boat = openBoat();
+  const guri = createOn({ idle_seconds: 1 });
+  await wake(guri);
+  expect(boat.boxes[0].ttlSeconds).toBe(1);
+  await bash(guri, ["true"]);
+  expect(boat.boxes[0].ttlSeconds).toBe(120);
+  close(guri);
+});
