@@ -1,16 +1,23 @@
 /** What there is before the screen: the login, and a conversation line by line when there is no terminal to draw on. */
 import { hostname } from "node:os";
+import { createWays } from "./ways.js";
 
 const LOGIN_TRIES = 3;
 
 /** Asks until the gateway says yes. */
-export async function login(terminal, open) {
+export async function login(terminal, app) {
+  const device = `a terminal of ${hostname()}`;
+  const ways = await createWays(terminal, app, device);
   for (let tries = 1; ; tries++) {
-    const attempt = { name: (await terminal.ask("Username: ")).trim(), password: await terminal.ask("Password: ", true), device: `a terminal of ${hostname()}` };
+    const name = (await terminal.ask("Username: ")).trim();
+    if (ways.has(name) && await ways.enter(name)) return;
+    if (ways.has(name)) continue;
+    const attempt = { name, password: await terminal.ask("Password: ", true), device };
     try {
       if (!attempt.password) Object.assign(attempt, { code: (await terminal.ask("Invitation: ", true)).trim(), password: await terminal.ask("New password: ", true) });
       if (attempt.code && attempt.password !== await terminal.ask("Again: ", true)) throw new Error("Wrong: the passwords do not match");
-      return await open(attempt);
+      await app.login(attempt);
+      return attempt.code && await ways.offer(attempt.password);
     } catch (error) {
       if (!error.message.startsWith("Wrong") || tries === LOGIN_TRIES) throw error;
       console.log(error.message);

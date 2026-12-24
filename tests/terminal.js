@@ -11,6 +11,7 @@ export const plain = (text) => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07
 export function createTerminal(guri) {
   const code = newFolder(); // a copy, because a test changes it
   const copied = join(code, "copied"); // instead of the clipboard of who runs this
+  const opened = join(code, "opened"); // the last address, instead of the browser of who runs this
   const rows = new Map(); // what each one shows, by number
   const decoder = new TextDecoder(); // only one: a character can arrive in two parts
 
@@ -34,17 +35,23 @@ export function createTerminal(guri) {
     }
   }
 
-  async function open() {
+  /** Until it asks who it is. */
+  async function start() {
     for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
     writeFileSync(join(code, "pbcopy"), `#!/bin/sh\ncat > '${copied}'\n`, { mode: 0o755 });
-    terminal.screen = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 130, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", KITTY_WINDOW_ID: "", TMUX: "" } });
+    for (const name of ["open", "xdg-open"]) writeFileSync(join(code, name), `#!/bin/sh\nprintf %s "$1" > '${opened}'\n`, { mode: 0o755 });
+    terminal.screen = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 130, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
     await until(() => plain(terminal.output).includes("Username"));
+  }
+
+  async function open() {
+    await start();
     await press("emilia\r");
     await until(() => plain(terminal.output).includes("Password"));
     await press(`${PASSWORD}\r`);
     await sees("#sales");
   }
 
-  const terminal = { output: "", screen: undefined, chooses, chosen, code, copied, listed, open, press, rows, sees, shown };
+  const terminal = { output: "", screen: undefined, chooses, chosen, code, copied, listed, open, opened, press, rows, sees, shown, start };
   return terminal;
 }
