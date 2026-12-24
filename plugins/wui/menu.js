@@ -1,4 +1,4 @@
-/** The options of a row of a sidebar, in a menu of UI SDK. */
+/** The menus of the page, of UI SDK: what can be done with a row or with the channel that is open, and the one of the person. */
 import { element } from "./element.js";
 import { icon } from "./icon.js";
 import "./sdk.js";
@@ -31,14 +31,14 @@ function choices({ title, inside }) {
 
   group.setAttribute("default-value", String(inside.findIndex(({ checked }) => checked)));
   const content = part("sub-content", "menu", [group]);
-  if (innerWidth < 860) content.setAttribute("side", "bottom"); // at the side it would go out of a narrow window
+  if (innerWidth < 760) content.setAttribute("side", "bottom"); // at the side it would go out of a narrow window
   return part("sub", "", [part("sub-trigger", "item", [element("span", "", title), icon("chevron-right", { size: 12 })]), content]);
 }
 
 function itemNode(option) {
-  const { title, key, checked, inside, run } = option;
+  const { title, key, image, checked, inside, run } = option;
   if (inside) return choices(option);
-  if (checked === undefined) return part("item", "item", [element("span", "", title), element("small", "", key ?? "")], "select", run);
+  if (checked === undefined) return part("item", "item", [...(image ? [icon(image, { size: 16 })] : []), element("span", "", title), element("small", "", key ?? "")], "select", run);
   const node = marked("checkbox-item", option);
   node.setAttribute("value", title);
   node.addEventListener("checkedchange", run);
@@ -46,21 +46,22 @@ function itemNode(option) {
 }
 
 /**
- * @param {string} title the name of the row
- * @param {any[][]} groups what createNavigation() says that can be done with it
- * @param {{ x: number, y: number, width: number, height: number }} place where it goes, below
- * @param {() => void} close what to do when it is closed
+ * @param {string} title the name of what it is for
+ * @param {any[][]} groups of options, as options.js says them, and with an `image` if they have an icon
+ * @param {Element | { x: number, y: number, width: number, height: number }} place where it goes, below
+ * @param {{ close: () => void, side?: string, from?: Element }} on what to do when it is closed, and the node that it was opened from
  */
-export function openMenu(title, groups, { x, y, width, height }, close) {
+export function openMenu(title, groups, place, { close, side = "bottom", from }) {
   if (!groups.length) return;
   const items = groups.flatMap((group, i) => [...(i ? [part("separator", "separator", [])] : []), ...group.map(itemNode)]);
   const content = part("content", "menu", [part("group", "", [part("group-label", "label", [title]), ...items])]);
   const menu = element("ui-menu", "", content);
 
-  content.setAttribute("align", "start");
+  content.setAttribute("side", side);
+  content.setAttribute("align", place.x < innerWidth / 2 || from?.getBoundingClientRect().x < innerWidth / 2 ? "start" : "end");
   content.setAttribute("final-focus", "none");
   menu.addEventListener("openchange", ({ detail }) => { if (!detail.value) close(); });
   menu.addEventListener("openchangecomplete", ({ detail }) => { if (!detail.value) menu.remove(); });
-  document.body.append(menu);
-  menu.api.open({ focus: "popup", anchor: { getBoundingClientRect: () => new DOMRect(x, y, width, height) } });
+  (from?.closest("ui-drawer-content") ?? document.body).append(menu); // outside it, an open drawer would take the keys back
+  menu.api.open({ focus: "popup", anchor: place instanceof Element ? place : { getBoundingClientRect: () => new DOMRect(place.x, place.y, place.width, place.height) } });
 }

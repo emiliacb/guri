@@ -8,7 +8,7 @@ const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PORT = newPort();
 const URL = `http://127.0.0.1:${PORT}`; // of the server apart, which passes everything on to the gateway
 const CODES = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Backspace: 8, Enter: 13, Escape: 27, Tab: 9 };
-const TITLE = `((row) => ((row.querySelector(":scope > .icon")?.style.getPropertyValue("--icon").match(/right|down/)[0] ?? "").replace("right", "▸ ").replace("down", "▾ ")) + row.querySelector("span").textContent)`;
+const TITLE = `((row) => (row.matches(".status") ? row.matches(".folded") ? "▸ " : "▾ " : "") + (row.querySelector(".name")?.textContent ?? ""))`;
 
 const PREFERENCES = { credentials_enable_service: false, profile: { password_manager_enabled: false, password_manager_leak_detection: false } }; // its window about the password takes the keys and the mouse from the page
 
@@ -29,10 +29,13 @@ export function createBrowser(guri) {
   });
   /** The value of an expression in the page. */
   const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
-  /** What is seen, with the row where it is after a ‹ and the chosen one after a >. */
-  const rows = (side) => value(`[...document.querySelectorAll("#${side} .back, #${side} .row")].map((row) => row.classList.contains("back") ? "‹" + row.textContent : (row.classList.contains("chosen") ? ">" : "") + ${TITLE}(row)).join()`);
-  const shows = (side, text) => until(async () => await rows(side) === text, `${text} at the ${side}`);
-  const place = () => value('document.querySelector("#prompt").innerText');
+  /** What is seen, with the row that the keys chose after a >, and a · for each one that a row is inside of. The titles are not rows. The private conversations of the left are apart, in "direct". */
+  const rows = (side) => value(`[...document.querySelectorAll("#${side === "right" ? "right" : "left"} .row:not(.plain)")].filter(({ row }) => (!row.view && (row.name ?? "").startsWith("@")) === ${side === "direct"}).map((row) => (row.classList.contains("chosen") ? ">" : "") + "·".repeat(row.row.depth ?? 0) + ${TITLE}(row)).join()`);
+  const shows = (side, text) => {
+    let seen;
+    return until(async () => (seen = await rows(side)) === text, () => `${text} at the ${side}, and not ${seen}`);
+  };
+  const place = () => value('document.querySelector("#where")?.innerText.replace(/\\s+/g, " ").trim() ?? ""');
   const opens = (name) => until(async () => (await place()).endsWith(name), `${name} is open`);
 
   async function press(key, text) {
@@ -47,12 +50,15 @@ export function createBrowser(guri) {
   }
 
   const mouse = (type, { x, y }, button = "left") => cdp("Input.dispatchMouseEvent", { type, x, y, button, buttons: type === "mouseReleased" || button === "none" ? 0 : button === "right" ? 2 : 1, clickCount: button === "none" ? 0 : 1 });
-  const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
+  const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row:not(.plain)")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
   /** Clicks on the first one that starts with a text. */
   async function clickOn(selector, text, button) {
     const box = await value(`(() => { const { x, y, width, height } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + Math.min(20, width / 2), y: y + height / 2 }; })()`);
     for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, button);
   }
+
+  /** Waits until nothing moves, because what moves is not where a click would go. */
+  const still = () => until(() => value('document.getAnimations().every((one) => one.effect.getTiming().iterations === Infinity || one.playState !== "running")'), "nothing moves");
 
   async function open() {
     if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
@@ -99,5 +105,5 @@ export function createBrowser(guri) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, value, write };
+  return { boxOf, cdp, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, still, value, write };
 }

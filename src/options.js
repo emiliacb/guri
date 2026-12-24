@@ -5,7 +5,7 @@ import { awayOptions, levelOptions } from "./alerts.js";
 export const canRename = ({ view, header, name }) => !view && !header && (name.startsWith("#") || name.includes("/"));
 
 /**
- * @typedef {{ title: string, key?: string, checked?: boolean, inside?: Option[], run?: () => void }} Option with `inside`, one of those is the one that it has now
+ * @typedef {{ title: string, is?: string, key?: string, checked?: boolean, inside?: Option[], run?: () => void }} Option with `inside`, one of those is the one that it has now. `is` names the ones that a screen can do its own way
  * @param {any} row what sidebar() says of it
  * @param {any[]} statuses
  * @param {any} me the row of the person who looks
@@ -13,7 +13,7 @@ export const canRename = ({ view, header, name }) => !view && !header && (name.s
  * @returns {Option[][]} in groups
  */
 export function optionsOf(row, statuses, me, on) {
-  const inside = row.more ? [{ title: "See what is inside", run: on.inside }] : [];
+  const inside = row.more ? [{ title: "See what is inside", is: "inside", run: on.inside }] : [];
   const fold = { title: row.folded ? "Unfold" : "Fold", run: on.open };
   if (row.view) return (row.header ? [[fold]] : [row.actions.map(({ title, key }, i) => ({ title, key: i ? key : "", run: () => on.action(i) })), inside]).filter((group) => group.length);
   if (row.header) {
@@ -25,6 +25,6 @@ export function optionsOf(row, statuses, me, on) {
   const choices = [{ name: "", title: "No status" }, ...statuses.filter(({ busy }) => !busy).map(({ name, key }) => ({ name, title: name, key }))]
     .map(({ name, title, key }) => ({ title, key, checked: name === (row.status ?? ""), run: () => on.status(name) }));
   const away = awayOptions(me, on.away);
-  return [[{ title: "Open", run: on.open }, ...inside], [{ title: "Status", inside: choices }, { title: "Notify me of", inside: levelOptions(row, on.alerts) }, ...(away.length ? [{ title: "If I do not see it, tell me", inside: away }] : [])],
-    [{ title: "New channel inside…", run: on.create }, ...(canRename(row) ? [{ title: "Rename…", run: on.rename }] : [])]];
+  return [[{ title: "Open", is: "open", run: on.open }, ...inside], [{ title: "Status", is: "status", inside: choices }, { title: "Notify me of", inside: levelOptions(row, on.alerts) }, ...(away.length ? [{ title: "If I do not see it, tell me", inside: away }] : [])],
+    [{ title: "New channel inside…", is: "create", run: on.create }, ...(canRename(row) ? [{ title: "Rename…", is: "rename", run: on.rename }] : [])]];
 }

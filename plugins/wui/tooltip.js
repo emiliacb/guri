@@ -4,10 +4,10 @@ import "./sdk.js";
 
 const TOOLTIP = "hint";
 
-/** The button with a hint, which is also its name if it only shows an icon or a key. */
-export function withHint(button, text) {
+/** The button with a hint, and the key that does the same. The hint is also its name if it only shows an icon. */
+export function withHint(button, text, key) {
   if ([...button.textContent].length < 2) button.setAttribute("aria-label", text);
-  const trigger = Object.assign(element("ui-tooltip-trigger", "", button), { payload: text });
+  const trigger = Object.assign(element("ui-tooltip-trigger", "", button), { payload: { text, key } });
   trigger.setAttribute("for", TOOLTIP);
   return trigger;
 }
@@ -18,6 +18,9 @@ export function addTooltip() {
 
   content.setAttribute("side", "bottom");
   content.setAttribute("side-offset", "6");
-  tooltip.addEventListener("payloadchange", ({ detail }) => { content.textContent = detail.value ?? ""; });
+  tooltip.addEventListener("payloadchange", ({ detail }) => {
+    const { text = "", key } = detail.value ?? {};
+    content.replaceChildren(text, ...(key ? [element("kbd", "", key)] : []));
+  });
   document.body.append(tooltip);
 }

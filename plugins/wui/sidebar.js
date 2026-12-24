@@ -1,0 +1,289 @@
+/** A sidebar: its tabs, and what the one on the screen shows, with what each row has inside below it. It only draws what createNavigation() says, and tells it what the mouse does. */
+import { avatar } from "./avatar.js";
+import { button, element } from "./element.js";
+import { attend, smallField } from "./field.js";
+import { icon } from "./icon.js";
+import { isNew, keep } from "./keep.js";
+import { withHint } from "./tooltip.js";
+import { ROUTINES, clock, isRoutine, readRoutine } from "./routine.js";
+import "./sdk.js";
+
+const CHANNELS = "channels"; // the value of the first tab, which has no path
+const DRAGGED = 4; // pixels, before it is not a click
+
+const keyOf = ({ naming, id }) => naming ?? id;
+
+/** What goes before the name: the icon of a channel, or who a private conversation is with. One inside another has none. */
+function leadOf(row, app) {
+  const { view, name, more, depth } = row;
+  if (isRoutine(row)) return clock();
+  if (view) return view === ROUTINES ? icon("hash", { size: 15 }) : more || depth ? "" : element("span", "dot");
+  if (depth) return "";
+  return name.startsWith("@") ? avatar(app, name) : icon(row.private ? "lock" : "hash", { size: 15 });
+}
+
+/** The title of a group of a view. */
+function headerNode() {
+  const open = button("open", "open", icon("chevron-down", { size: 13 }), element("span", "name"), element("small", "total"));
+  return element("div", "row status", open);
+}
+
+function updateHeader(node, { title, folded, count }) {
+  const [open] = node.children;
+  open.querySelector(".name").textContent = title;
+  open.querySelector(".total").textContent = folded ? count : "";
+  open.setAttribute("aria-expanded", String(!folded));
+  node.classList.toggle("folded", Boolean(folded));
+}
+
+/** What is above the channels, and above the private conversations. */
+function sectionNode({ section, title, hint, start }, on) {
+  const write = button("seek", "act", icon("plus", { size: 15 }));
+  write.addEventListener("click", () => on.seek(write, start));
+  return Object.assign(element("div", "row plain", element("h2", "", title), withHint(write, hint)), { section });
+}
+const SECTIONS = [
+  { id: "page/channels", page: true, section: "channels", title: "Channels", hint: "Go to or create a channel", start: "#" },
+  { id: "page/direct", page: true, section: "direct", title: "Direct messages", hint: "Write to somebody", start: "@" },
+];
+
+/** The only mark of the sidebars: there is something new here for the person. */
+export const newsDot = () => Object.assign(element("span", "news"), { role: "img", ariaLabel: "Something new" });
+
+function channelNode() {
+  return element("div", "row channel", button("open", "open", element("span", "lead"), element("span", "name"), element("small", "about")), element("span", "acts"), newsDot());
+}
+
+function updateChannel(node, row, app) {
+  const { title, actions = [], view, more, depth = 0, unfolded, name: place } = row;
+  const [open, acts, dot] = node.children;
+  const hasNews = Boolean(row.unseen > 0 || (row.news && !unfolded));
+  const routine = isRoutine(row) ? readRoutine(row) : undefined;
+  const text = (routine ? routine.often : row.text) ?? "";
+  const name = routine?.asks ?? (view || depth ? title : title.replace(/^[@#]/, "")); // the icon says it
+
+  if (isNew(node, "lead", [place, row.private, more, depth, app.colorOf(place?.slice(1))])) open.children[0].replaceChildren(leadOf(row, app));
+  open.children[1].textContent = name;
+  open.children[2].textContent = text;
+  open.title = [name, text].filter(Boolean).join(" · ");
+  node.style.setProperty("--depth", depth);
+  node.classList.toggle("nested", depth > 0);
+  node.classList.toggle("two", Boolean(routine));
+  node.classList.toggle("unseen", hasNews);
+  dot.hidden = !hasNews;
+  if (isNew(node, "acts", [routine ? [] : actions, view, more, row.empty])) acts.replaceChildren(
+    ...(routine ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
+    ...(row.empty ? [] : [withHint(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it", "⌃O")]),
+    ...(more ? [withHint(button("unfold", "act turn", icon("chevron-right", { size: 15 })), "What is inside", "→")] : []),
+  );
+  acts.querySelector(".turn")?.setAttribute("aria-expanded", String(Boolean(unfolded)));
+}
+
+/**
+ * @param {object} options
+ * @param {"left" | "right"} options.where
+ * @param {HTMLElement} options.tabs
+ * @param {HTMLElement} options.list
+ * @param {any} options.app
+ * @param {any} options.navigation
+ * @param {{ menu: (row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, routine: (id: number) => void, leave: () => void, close: () => void, taken: () => void, focus: () => void, seek: (from: Element, start: string) => void, redraw: () => void }} options.on `routine` opens the page of one, and `leave` goes back from it
+ */
+export function createSidebar({ where, tabs, list, app, navigation, on }) {
+  const note = element("p", "note");
+  const rows = element("div", "rows");
+  let shown; // what navigation.sidebar() said last
+  let adding; // the field that only the page has, for a channel `inside` another one
+  let attended; // the field that already has the keys
+  let held; // the row that is dragged
+  let dropped = false;
+
+  list.append(note, rows);
+
+  // ─── What it draws ────────────────────────────────────────────────────────────────────────────────
+
+  function drawTabs({ tabs: all }) {
+    if (isNew(tabs, "tabs", all.map(({ path, title }) => [path, title]))) {
+      const bar = element("ui-tabs-list", "bar", ...all.map(({ path = CHANNELS, title }) => {
+        const tab = element("ui-tabs-tab", "", Object.assign(element("button", "tab", title), { title }));
+        tab.setAttribute("value", path);
+        return tab;
+      }));
+      const root = element("ui-tabs", "", bar);
+      bar.setAttribute("aria-label", where === "left" ? "Views" : "More views");
+      root.addEventListener("valuechange", ({ detail }) => {
+        on.taken();
+        navigation.choose(where, detail.value === CHANNELS ? undefined : detail.value);
+      });
+      root.addEventListener("click", ({ detail }) => { if (detail) on.focus(); }); // UI SDK gives the keys to the tab, and with the mouse they stay in the field
+      tabs.replaceChildren(...(all.length ? [root] : []));
+    }
+    if (!all.length) return;
+    const current = all.find((tab) => tab.current);
+    tabs.firstChild.value = current.path ?? CHANNELS;
+    for (const [i, tab] of [...tabs.querySelectorAll(".tab")].entries()) {
+      tab.classList.toggle("current", all[i] === current);
+      tab.classList.toggle("unseen", Boolean(all[i].news));
+      tab.classList.toggle("chosen", all[i] === current && shown.onBar);
+      tab.classList.toggle("held", all[i] === current && shown.onBar && shown.held);
+    }
+  }
+
+  /** The rows, with the ones that only the page has: the titles, and the field for a new channel. */
+  function itemsOf({ rows, path }) {
+    const items = [...rows];
+    const at = adding ? items.findIndex(({ id }) => id === adding.inside.id) : -1;
+    if (at >= 0) {
+      const { depth } = items[at];
+      const next = items.findIndex((row, i) => i > at && row.depth <= depth);
+      items.splice(next < 0 ? items.length : next, 0, { id: "page/adding", page: true, naming: adding, depth: depth + 1 });
+    }
+    if (path || where === "right") return items;
+    const first = rows.find(({ name }) => name.startsWith("@"));
+    return [SECTIONS[0], ...items.toSpliced(first ? items.indexOf(first) : items.length, 0, SECTIONS[1])];
+  }
+
+  /**
+   * @param {boolean} visible
+   * @param {number} [opened] the routine whose page is on the screen
+   */
+  function update(visible, opened) {
+    shown = navigation.sidebar(where, visible);
+    if (held) return;
+    drawTabs(shown);
+    note.hidden = !shown.note;
+    note.textContent = shown.note;
+    note.classList.toggle("failed", shown.failed);
+    keep(rows, itemsOf(shown), {
+      key: keyOf,
+      make(row) {
+        if (row.naming) return element("div", "row naming", smallField(row.naming, row.naming === adding ? fieldOfPage : navigation));
+        return row.section ? sectionNode(row, on) : row.header ? headerNode() : channelNode();
+      },
+      update(node, row) {
+        const at = shown.rows.indexOf(row);
+        node.row = row;
+        node.style.setProperty("--depth", row.depth ?? 0);
+        if (row.naming || row.section) return;
+        const isOpen = isRoutine(row) ? row.id === opened : row.view === ROUTINES ? row.id === `#${app.state.channel}` && opened === undefined : at >= 0 && at === shown.current && opened === undefined;
+        node.classList.toggle("current", isOpen);
+        node.classList.toggle("chosen", at >= 0 && at === shown.chosen);
+        node.classList.toggle("held", at >= 0 && at === shown.chosen && shown.held);
+        node.firstChild.ariaCurrent = isOpen ? "page" : null;
+        if (row.header) updateHeader(node, row);
+        else updateChannel(node, row, app);
+      },
+    });
+
+    const field = rows.querySelector(".small");
+    if (field && field !== attended) attend(field);
+    attended = field;
+    if (isNew(rows, "chosen", shown.focused && shown.rows[shown.chosen]?.id)) rows.querySelector(".chosen, .naming")?.scrollIntoView({ block: "nearest" });
+  }
+
+  // ─── What the mouse does ──────────────────────────────────────────────────────────────────────────
+
+  const fieldOfPage = {
+    small: () => adding,
+    type: () => {},
+    async finish(name) {
+      const mine = adding;
+      if (!name.trim() || mine.sent) return;
+      mine.sent = true;
+      const done = await on.add(name.trim(), mine.inside);
+      mine.sent = false;
+      if (done && adding === mine) adding = undefined;
+      on.redraw();
+    },
+    leave() {
+      adding = undefined;
+      on.redraw();
+    },
+  };
+
+  function open({ row }) {
+    if (isRoutine(row)) return on.routine(row.id);
+    if (!row.header) on.leave();
+    if (row.id === app.state.channel) on.close(); // nothing else would take the drawer away
+    navigation.click(where, row.id);
+  }
+
+  const click = {
+    open,
+    menu: ({ row }, target) => on.menu(row, target, target),
+    unfold: ({ row }) => navigation.unfold(where, row.id),
+    action: ({ row }, { action }) => navigation.click(where, row.id, { action }),
+  };
+
+  list.addEventListener("click", ({ target }) => {
+    const pressed = target.closest("button");
+    if (dropped || !click[pressed?.act]) return;
+    on.taken();
+    click[pressed.act](pressed.closest(".row") ?? {}, pressed);
+  });
+
+  list.addEventListener("contextmenu", (event) => {
+    const { row } = event.target.closest(".row") ?? {};
+    if (!row || row.page || row.naming || row.empty) return;
+    event.preventDefault();
+    held = undefined;
+    on.menu(row, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
+  });
+
+  /** The rows that have a place, without the ones that only the page has. */
+  const placed = () => [...rows.children].filter(({ row }) => !row.page);
+
+  rows.addEventListener("pointerdown", ({ button: pressed, pointerType, target, clientY, pointerId }) => {
+    const node = target.closest(".row");
+    dropped = false;
+    if (pressed || pointerType === "touch" || !node || node.row.view || node.row.page || node.row.naming || (node.row.name.startsWith("@") && !node.row.depth)) return; // a finger moves the list
+    held = { node, y: clientY, pointerId };
+  });
+  rows.addEventListener("pointermove", ({ clientY }) => {
+    if (!held || (held.index === undefined && Math.abs(clientY - held.y) < DRAGGED)) return;
+    if (held.index === undefined) rows.setPointerCapture(held.pointerId); // not before, because then the click would not be of the button
+    const all = placed();
+    const below = all.findIndex((one) => one !== held.node && one.getBoundingClientRect().top + one.offsetHeight / 2 > clientY);
+    held.index = below < 0 ? all.length : below;
+    held.node.classList.add("dragged");
+    held.node.style.transform = `translateY(${clientY - held.y}px)`;
+    for (const [i, one] of all.entries()) {
+      one.classList.toggle("before", i === held.index);
+      one.classList.toggle("after", i === all.length - 1 && held.index === all.length);
+    }
+  });
+
+  function letGo() {
+    const { node, index } = held ?? {};
+    const next = placed()[index]?.row;
+    held = undefined;
+    if (index === undefined) return undefined;
+    node.classList.remove("dragged");
+    node.style.transform = "";
+    for (const one of placed()) one.classList.remove("before", "after");
+    return { row: node.row, index: next ? shown.rows.indexOf(next) : shown.rows.length };
+  }
+  rows.addEventListener("pointerup", () => {
+    const { row, index } = letGo() ?? {};
+    dropped = row !== undefined;
+    if (dropped) navigation.click(where, row.id, { index });
+    on.redraw();
+  });
+  rows.addEventListener("pointercancel", () => {
+    letGo();
+    on.redraw();
+  });
+
+  return {
+    update,
+    /** The row that the keys chose, with its node. */
+    chosen: () => rows.querySelector(".chosen"),
+    focused: () => Boolean(shown?.focused),
+    isEmpty: () => where === "right" && !shown?.tabs.length,
+    /** Opens the field for a channel inside this row. */
+    addInside(row) {
+      if (row.more && !row.unfolded) navigation.unfold(where, row.id);
+      adding = { inside: row, start: "", hint: row.name.startsWith("@") ? "new conversation" : "new subchannel" };
+      on.redraw();
+    },
+  };
+}

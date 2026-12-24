@@ -73,10 +73,3 @@ export function selectedText(selection, messages) {
   read(rest);
   return parts.filter(Boolean).join("\n");
 }
-
-/** Where the boxes that scroll sideways are, to leave the new ones at the same place after drawing them again. */
-export function keepSideways(node) {
-  const boxes = () => [...node.querySelectorAll(".wide")];
-  const places = boxes().map(({ scrollLeft }) => scrollLeft);
-  return () => boxes().forEach((box, i) => { if (places[i]) box.scrollLeft = places[i]; });
-}

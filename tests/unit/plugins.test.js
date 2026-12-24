@@ -98,6 +98,33 @@ test("a sidebar goes back to the first level when what was inside a row is gone"
   expect(sides.chosen().row.title).toBe("a");
 });
 
+test("a nested sidebar has what is inside a row below it, and the way to the conversation on the screen is open", () => {
+  const state = { channel: 3 };
+  const names = { 1: "#a", 2: "#a/b", 3: "#a/b/c", 4: "#z" };
+  const places = () => Object.entries(names).map(([id, name]) => ({ id: Number(id), name, usual: "mentions" }));
+  const app = { state, views: () => [], statuses: () => [], me: () => ({}), agents: () => [{ name: "guri", model: "one" }, { name: "ana", model: null }], places, placeName: (id) => names[id] ?? "", work() {}, unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {} };
+  const sides = createSidebars({ app, go() {}, edit: async () => {}, nested: true });
+  const seen = () => sides.sidebar("left").rows.filter(({ name }) => name.startsWith("#")).map(({ title, depth }) => "·".repeat(depth) + title).join();
+  expect(seen()).toBe("#a,·b,··c,#z");
+  sides.unfold("left", 1);
+  expect(seen()).toBe("#a,#z");
+  state.channel = 4;
+  expect(seen()).toBe("#a,#z");
+  state.channel = 2;
+  expect(seen()).toBe("#a,·b,··c,#z"); // it was closed for another conversation
+  sides.enter("left", null, 2);
+  sides.press("left");
+  expect(seen()).toBe("#a,·b,#z");
+  sides.press("left");
+  expect(sides.chosen().row.id).toBe(1);
+  names[5] = "@guri";
+  expect(sides.sidebar("left").rows.map(({ id }) => id)).toEqual([1, 2, 4, "@ana", 5]); // the channels, the people and the agents. Nothing was written to ana yet
+  expect([sides.sidebar("right").rows, sides.sidebar("right").tabs]).toEqual([[], []]);
+  sides.close();
+  sides.enter("right");
+  expect(sides.isOpen()).toBe(false);
+});
+
 test("the script of the guide uses the paths from outside", async () => {
   const guri = createGateway();
   const [code] = blocksOf("use-paths", "js");

@@ -10,7 +10,7 @@ import { connect } from "./client.js";
 import { readPlace, startOfPlace, writePlace } from "./places.js";
 import { createSecrets } from "./secrets.js";
 import { createSeeker } from "./seek.js";
-import { createSidebars, readView } from "./sidebar.js";
+import { createSidebars, readView, withPeople } from "./sidebar.js";
 
 export { parseMarkdown } from "./markdown.js";
 export { withoutSpaces } from "./secrets.js";
@@ -252,9 +252,12 @@ export function createApp(where, { state, quit }) {
     placeName: (channel) => rows.channel.get(channel)?.name ?? "",
     commands: () => commands,
     accounts: () => memo("accounts", () => sorted("agent").flatMap(({ account }) => account ?? [])),
+    /** The people and the bots, which have a `model`. */
+    agents: () => sorted("agent"),
     /** The row of the person, with `ways`, the services where they can be told of what no screen has seen, and `away`, the one that they chose. */
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     statuses: () => sorted("status"),
+    colorOf,
     master: () => hello.master,
     isOwner: () => Boolean(hello.owner),
     /** @returns {Promise<void>} when it was attended */
@@ -340,9 +343,10 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => { id: number, channel: number }[]} options.cards the messages that can be seen and opened a subchannel
  * @param {(text: string) => any} options.copier copies a text
  * @param {() => void} options.redraw everything
+ * @param {boolean} [options.nested] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, openSettings }) {
+export function createNavigation({ app, field, cards, copier, redraw, nested, openSettings }) {
   const { state } = app;
   let chosen = 0; // in the drawer
   let hidden = false; // the drawer, until something is typed
@@ -352,11 +356,13 @@ export function createNavigation({ app, field, cards, copier, redraw, openSettin
   let taking = false; // a message that waited, to edit it
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
-  const sides = createSidebars({ app, go, edit, tell, redraw, seek: (start) => api.seek(start) });
-  const seeker = createSeeker({ app, go, redraw });
+  const sides = createSidebars({ app, go, edit, tell, redraw, nested, seek: (start) => api.seek(start) });
+  const seeker = createSeeker({ app, go, redraw, ...(nested && { known: () => withPeople(app) }) });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
 
+  /** To a channel, or to the conversation with a person that is not there yet. */
   function go(channel) {
+    if (typeof channel === "string") return void app.visit(channel).catch((error) => { state.notice = error.message; }).finally(redraw);
     Object.assign(state, { channel, scroll: (erased.times = 0) });
   }
 
@@ -384,6 +390,7 @@ export function createNavigation({ app, field, cards, copier, redraw, openSettin
     names ??= app.places().map(({ name }) => name);
     const items = names
       .filter((name) => name.startsWith(place?.name ?? typed) && (place || !name.includes("/")))
+      .sort((a, b) => Number(b === place?.name) - Number(a === place?.name)) // so a whole name goes there, and not to what is inside
       .map((name) => ({ word: writePlace(name), title: name, help: "", space: !place }));
     return { items, typed, whole: place && !place.open ? writePlace(place.name) : typed, choosing: items.length > 0 };
   }
@@ -551,25 +558,21 @@ export function createNavigation({ app, field, cards, copier, redraw, openSettin
       sides.click(...what);
       redraw();
     },
-    enter(...what) {
-      sides.enter(...what);
-      redraw();
-    },
-    choose(...what) {
-      sides.choose(...what);
-      redraw();
-    },
+    ...Object.fromEntries(["enter", "unfold", "choose"].map((name) => [name, (...what) => { sides[name](...what); redraw(); }])),
     /** A click on a subchannel. */
     open(channel) {
       release();
       go(channel);
       redraw();
     },
-    /** A click on one of the things in the drawer, which only a question, the options of a row and the field of the place attend. */
+    /** A click on one of the things in the drawer: the answer to a question, an option of a row, a place, or a word to complete. */
     pick(index) {
-      if (seeker.asked() && index >= 0) return void seeker.finish(index);
-      if (!sides.question() || index < 0) return;
-      sides.pick(index);
+      if (index < 0) return;
+      if (!sides.question() && seeker.asked()) return void seeker.finish(index);
+      const { items, typed } = matches();
+      chosen = 0;
+      if (sides.question()) sides.pick(index);
+      else if (items[index]) field.replace(typed, items[index].word + (items[index].space ? " " : ""));
       redraw();
     },
     edit,

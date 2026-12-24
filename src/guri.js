@@ -575,6 +575,7 @@ export class Guri extends Db {
     if (isHidden || !this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
     if (!inside && !joining) throw new Fatal(`you are not in #${path}. Ask an agent to get you in`, 403);
     if (!inside) this.addMember(path, author);
+    if (!this.channels().includes(path)) queueMicrotask(() => this.onChange()); // a private conversation that no screen knows until it is opened
     return this.channelId(path);
   }
 

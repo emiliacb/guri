@@ -8,17 +8,18 @@ const nameOf = (text) => text.replace(/['"]/g, "").trim();
  * @param {any} options.app what createApp() gives
  * @param {(channel: number) => void} options.go
  * @param {() => void} options.redraw
+ * @param {() => any[]} [options.known] the places that there are
  */
-export function createSeeker({ app, go, redraw }) {
+export function createSeeker({ app, go, redraw, known = app.places }) {
   const { state } = app;
   let seeking; // the field that is open
 
   /** All of them until something is written, then the ones that have it, and at the end the one that would be created. */
   function items() {
     const { text, start } = seeking;
-    const places = app.places();
+    const places = known();
     const name = nameOf(text);
-    if (!name || (text === start && !name.endsWith("/"))) return places.map(({ id, name: title }) => ({ id, title, help: "" }));
+    if (!name || (text === start && !/[@#/]$/.test(name))) return places.map(({ id, name: title }) => ({ id, title, help: "" }));
 
     const word = name.toLowerCase();
     const full = /^[@#]/.test(name) ? name : `#${name}`;
@@ -32,8 +33,8 @@ export function createSeeker({ app, go, redraw }) {
     asked: () => seeking,
     /** @param {string} [start] what is already written, like #trips/ */
     open(start = app.placeName(state.channel) || "") {
-      const chosen = app.places().findIndex(({ id }) => id === state.channel);
-      seeking = { place: true, start, text: start, hint: "channel or @agent", chosen: start.endsWith("/") ? 0 : chosen };
+      const chosen = known().findIndex(({ id }) => id === state.channel);
+      seeking = { place: true, start, text: start, hint: "channel or @agent", chosen: /[@#/]$/.test(start) ? 0 : chosen };
       state.notice = "";
     },
     leave() { seeking = undefined; },

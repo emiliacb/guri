@@ -1,117 +1,38 @@
-/** The page: it draws what the gateway says and attends the keys. It only talks to the server that gave it. */
-import { EMPTY, activityOf, createApp, createNavigation, loadingText, threadOf } from "/ui.js";
-import { element } from "./element.js";
-import { attend, smallField } from "./field.js";
-import { accountNode, login } from "./forms.js";
+/** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
+import { createApp, createNavigation } from "/ui.js";
+import { createAddress } from "./address.js";
+import { avatar } from "./avatar.js";
+import { createComposer } from "./composer.js";
+import { createDialogs } from "./dialog.js";
+import { createEditor } from "./editor.js";
+import { button, element } from "./element.js";
+import { createHeader } from "./header.js";
 import { icon } from "./icon.js";
-import { keepSideways, markdownNodes, selectedText } from "./markdown.js";
+import { attachImages } from "./images.js";
+import { isNew } from "./keep.js";
+import { login } from "./login.js";
+import { selectedText } from "./markdown.js";
 import { openMenu } from "./menu.js";
-import { showNotifications } from "./notify.js";
+import { askToNotify, notifyState, showNotifications } from "./notify.js";
+import { createPeeks } from "./peek.js";
+import { createPlaces } from "./places.js";
+import { ROUTINES, createRoutinePage, isRoutine } from "./routine.js";
+import { createSidebar } from "./sidebar.js";
+import { createSides } from "./sides.js";
+import { createThread } from "./thread.js";
+import { createToasts } from "./toasts.js";
 import { addTooltip, withHint } from "./tooltip.js";
+import { createWaiting } from "./waiting.js";
+import { createWords } from "./words.js";
+import { createWork } from "./work.js";
 
-const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
-const PINNED_LINES = 3; // of the message that stays at the top
-const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "tabs", "sides"]; // of the state, when the page is loaded again
-const [chat, left, right, scroll, thread, pinned, drawer, status, prompt, field, door] = ["chat", "left", "right", "scroll", "thread", "pinned", "drawer", "status", "prompt", "field", "door"].map((id) => document.getElementById(id));
+const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "unfolded", "tabs", "sides"]; // of the state, when the page is loaded again
+const PAGES = {}; // what draws the ones that take all the place of the chat, by the name in their address
+const [chat, page, door, field] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
-const KEYS = { Backspace: "backspace", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Tab: "tab", Escape: "escape" };
-const CONTROL = ["o", "r", "s"]; // with Ctrl, for what is chosen in a sidebar
-const HISTORY = 200;
-
-// ─── What it draws ──────────────────────────────────────────────────────────────────────────────────
-
-const noticeNode = (text) => element("span", "notice", text);
-
-/** A reply on its way has `loading` instead of text. With `again` the name is not seen. */
-function messageNode({ person, author, content, waiting, color }, again = false, picked = false) {
-  const { system, child, loading: progress, text } = content;
-  const who = element("div", "who", person || !system ? `@${author}` : "system");
-  const body = element("div", "text", ...(progress === undefined && !child ? markdownNodes(text?.trim() ? text : "(no reply)") : [progress ?? "opened a subchannel"]));
-  const kinds = { message: true, person, system: system && !person, waiting, again, loading: progress !== undefined };
-
-  if (color && !kinds.system) who.style.color = color;
-  if (child) {
-    const title = element("div", "", element("strong", "", child.name), picked ? "  Enter to go in" : "");
-    body.append(element("div", picked ? "card picked" : "card", title, element("small", "", activityOf(child))));
-  }
-  return element("article", Object.keys(kinds).filter((kind) => kinds[kind]).join(" "), who, body);
-}
-
-/** Where the person is, over what is written: who writes, and the place or the `small` field to go to another one. A narrow page has its sidebars at the sides. */
-function promptNodes(person, channel, small) {
-  const side = (where, hint) => withHint(button(where, `act side ${where}`, icon(`panel-${where}`, { size: 16 })), hint);
-  const place = small ?? withHint(button("place", channel ? "place" : "place none", channel || "no channel"), "Switch or create a channel");
-  return [side("left", "Channels"), element("span", "me", `@${person}`), place, side("right", "Private conversations")];
-}
-
-/** The lines to choose from. `chosen` is -1 when they are only a reminder. */
-function drawerNodes(items, chosen) {
-  return items.map(({ title, help }, i) => element("div", i === chosen ? "option chosen" : "option", element("span", "", title), element("small", "", help)));
-}
-
-/** Something to click in a sidebar. */
-const button = (act, className, ...children) => Object.assign(element("button", className, ...children), { tabIndex: -1, act });
-
-/** The tabs of a side, and one level of what it shows, below the name of the row it is in and grouped by status. `fieldFor` makes a small field. */
-function sidebarNodes({ tabs, onBar, note, failed, above, up, rows, bottom, current, chosen, held }, fieldFor) {
-  const bar = element("div", "tabs", ...tabs.map(({ title, path, current }) => {
-    const kinds = ["act tab", current && "current", current && onBar && "chosen", current && onBar && held && "held"];
-    return withHint(Object.assign(button("tab", kinds.filter(Boolean).join(" "), title), { path }), title);
-  }));
-  const nodes = rows.map((row, i) => {
-    if (row.naming) return element("div", "row naming", fieldFor(row.naming));
-    const { header, title, text, view, actions = [], folded, count, pinned, collapsed, key, more } = row;
-    const kinds = [header ? "status" : "channel", i === bottom && "bottom", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
-    const parts = header && view ? [element("small", "", count || "")] : header ? [
-      withHint(button("pin", pinned ? "act on" : "act", icon(pinned ? "unpin" : "pin")), pinned ? "Stop keeping it above the others" : "Keep it above the others"),
-      withHint(button("default", "act", icon(collapsed ? "unfold" : "fold")), `Now it is ${collapsed ? "folded" : "unfolded"} when guri opens. Change it`),
-      withHint(button("key", key ? "act on" : "act", key ?? icon("key")), "Click and press the key that gives this status to a channel"),
-      element("small", "", count || ""),
-    ] : [
-      ...(text ? [element("small", "about", text)] : []),
-      ...actions.slice(1).map((action, at) => withHint(Object.assign(button("action", "act more", action.key), { action: at + 1 }), action.title)),
-      ...(view ? [] : [withHint(button("menu", "act more", icon("more")), "What to do with it")]),
-      ...(more ? [withHint(button("inside", "act", icon("chevron-right")), "See what is inside")] : []),
-    ];
-    const node = Object.assign(element("div", ["row", ...kinds].filter(Boolean).join(" "), header ? icon(folded ? "chevron-right" : "chevron-down") : "", element("span", "", title), ...parts), { row });
-    return node;
-  });
-  return [
-    ...(tabs.length ? [bar] : []),
-    ...(above ? [withHint(Object.assign(button("back", above.open ? "act line back open" : "act line back", icon("chevron-left"), above.name), { up: up?.id ?? null, id: above.id }), "Back")] : []),
-    ...(note ? [element("p", failed ? "note notice" : "note", note)] : []),
-    ...nodes,
-  ];
-}
+const touch = matchMedia("(pointer: coarse)");
 
 const copy = (text) => navigator.clipboard.writeText(text);
-
-/** An image as POST /images takes it: reduced here when the browser can read it, and whole if not, for the gateway to do it. */
-async function imageData(file) {
-  let reduced;
-  try {
-    const picture = await createImageBitmap(file);
-    const scale = Math.min(1, IMAGE_SIDE / Math.max(picture.width, picture.height));
-    const canvas = Object.assign(element("canvas"), { width: Math.round(picture.width * scale), height: Math.round(picture.height * scale) });
-    const context = canvas.getContext("2d");
-    context.fillStyle = "#fff"; // a JPEG has nothing transparent
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(picture, 0, 0, canvas.width, canvas.height);
-    reduced = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
-  } catch {}
-  return new Uint8Array(await (reduced ?? file).arrayBuffer()).toBase64();
-}
-
-/**
- * @param {File[]} files
- * @param {(data: string) => Promise<string>} attach saves one, in base64, and returns its mark
- */
-async function attachImages(files, attach) {
-  const marks = [];
-  for (const file of files) marks.push(`${await attach(await imageData(file))} `);
-  return marks.join("");
-}
-
 let leaving = false;
 
 /** A page cannot close its tab, so it goes back to the door. */
@@ -121,145 +42,49 @@ function quit() {
   location.reload();
 }
 
-// ─── The box where the person writes ────────────────────────────────────────────────────────────────
-
-/**
- * @param {HTMLTextAreaElement} field
- * @param {Record<string, any>} state keeps the draft and the history
- * @param {object} on what to do with each thing: press, control, submit, paste, quit, page, attach and redraw
- */
-function createEditor(field, state, on) {
-  let at = -1; // in the history, from the last one
-  let search = ""; // what was typed before looking in it
-  let attaching = Promise.resolve();
-
-  state.history ??= [];
-
-  function resize() {
-    field.style.height = "auto";
-    field.style.height = `${field.scrollHeight}px`;
-  }
-
-  function insert(text) {
-    if (text) document.execCommand("insertText", false, text); // the only way that undo knows about
-    else document.execCommand("delete");
-  }
-
-  function put(text) {
-    field.value = text;
-    field.setSelectionRange(text.length, text.length);
-    resize();
-  }
-
-  /** The next one that starts with what was typed, back in time or forward. */
-  function look(step) {
-    if (at < 0) search = field.value.slice(0, field.selectionStart);
-    let next = at + step;
-    while (state.history[next] !== undefined && (!state.history[next].startsWith(search) || state.history[next] === field.value)) next += step;
-    if (next >= state.history.length || (step < 0 && at < 0)) return;
-    at = Math.max(-1, next);
-    put(at < 0 ? search : state.history[at]);
-  }
-
-  async function submit() {
-    await attaching; // an image that is on its way goes too
-    const text = field.value.trim();
-    if (text && text !== state.history[0]) state.history = [text, ...state.history].slice(0, HISTORY);
-    at = -1;
-    put("");
-    on.submit(text);
-  }
-
-  function attach(files) {
-    attaching = attaching.then(async () => {
-      try {
-        insert(await on.attach(files));
-      } catch (error) { state.notice = error.message; }
-      on.redraw();
-    });
-  }
-
-  /** Takes the images, and the text without what a line of it cannot have. */
-  function take(event, { files, types }, text) {
-    const images = [...files].filter(({ type }) => type.startsWith("image/"));
-    if (!types.length) return;
-    event.preventDefault();
-    on.paste();
-    state.notice = "";
-    if (images.length && on.attach) attach(images);
-    else insert(text.replace(/\r\n?/g, "\n").replace(/\t/g, "  "));
-    on.redraw();
-  }
-
-  field.addEventListener("keydown", (event) => {
-    const { key, shiftKey, altKey, ctrlKey, metaKey, isComposing } = event;
-    const name = KEYS[key];
-    const cursor = field.selectionStart;
-
-    if (isComposing || ["Shift", "Control", "Alt", "Meta"].includes(key)) return;
-    if ((key === "Enter" && (shiftKey || altKey || ctrlKey || metaKey)) || (ctrlKey && key === "j")) insert("\n");
-    else if (key === "PageUp" || key === "PageDown") on.page(key === "PageUp" ? -1 : 1);
-    else if (ctrlKey && key === "d" && !field.value) on.quit();
-    else if (ctrlKey && (key === "u" || key === "w")) {
-      const kept = key === "u" ? 0 : field.value.slice(0, cursor).search(/\S+\s*$/);
-      if (cursor) field.setSelectionRange(Math.max(0, kept), cursor);
-      if (cursor) insert("");
-    } else if (ctrlKey && !metaKey && !altKey && !shiftKey && CONTROL.includes(key.toLowerCase())) {
-      if (!on.control(`ctrl+${key.toLowerCase()}`)) return;
-    } else if (metaKey || ctrlKey || (name && (shiftKey || altKey))) return; // of the browser
-    else if (on.press(name ?? key)) {}
-    else if (key === "Enter") submit();
-    else if (key === "ArrowUp" || key === "ArrowDown") look(key === "ArrowUp" ? 1 : -1);
-    else if (key !== "Tab") return;
-    event.preventDefault();
-  });
-  field.addEventListener("input", () => {
-    at = -1;
-    resize();
-    on.redraw();
-  });
-  field.addEventListener("paste", (event) => take(event, event.clipboardData, event.clipboardData.getData("text/plain")));
-  addEventListener("dragover", (event) => event.preventDefault());
-  addEventListener("drop", (event) => {
-    field.focus();
-    take(event, event.dataTransfer, event.dataTransfer.getData("text/plain"));
-  });
-
-  return {
-    text: () => field.value,
-    before: () => field.value.slice(0, field.selectionStart),
-    replace(typed, word) {
-      field.setSelectionRange(field.selectionStart - typed.length, field.selectionStart);
-      insert(word);
-    },
-    set: put,
-    open(text) {
-      put(text);
-      field.focus();
-    },
-  };
+/** Whether the person uses the keys or the mouse now: the keys do not animate anything, and only they need to see what is chosen. */
+function followKeys() {
+  const set = (by) => { document.documentElement.dataset.by = by; };
+  addEventListener("keydown", ({ key }) => { if (!["Shift", "Control", "Alt", "Meta"].includes(key)) set("keys"); }, { capture: true });
+  addEventListener("pointerdown", () => set("pointer"), { capture: true });
+  set("pointer");
+  return { are: () => document.documentElement.dataset.by === "keys", use: () => set("keys") };
 }
-
-// ─── The page ───────────────────────────────────────────────────────────────────────────────────────
 
 function openChat(app) {
   const { state } = app;
-  let shown; // the channel on the screen
-  let nodes = []; // of the messages on it
-  let progress; // the text of the reply on its way
-  let since = 0;
-  let selecting = false; // while the mouse drags, and then the screen stays still
+  const keys = followKeys();
+  const [scroll, thread, pinned, latest, header, goal, box] = ["scroll", "thread", "pinned", "latest", "header", "goal", "box"].map((id) => document.getElementById(id));
+  const nodes = { left: document.getElementById("left"), right: document.getElementById("right") };
+  let selecting = false; // while the mouse drags over the messages, and then they stay still
   let queued = false;
-  let popup; // the one that asks for an account
-  let small; // the small field that is open
-  const drawn = {}; // what each sidebar has
+  let taken = false; // the mouse gave the keys to a sidebar, which the person does not see
+  let channel; // the one on the screen
 
   const editor = createEditor(field, state, {
-    press: (key) => navigation.press(key),
+    press(key) {
+      if (taken) release();
+      const row = key === "enter" && Object.values(sidebars).find((one) => one.focused())?.chosen()?.row;
+      if (row && isRoutine(row)) {
+        navigation.close();
+        openRoutine(row.id);
+        return true;
+      }
+      if ((key === "enter" || key === "escape") && address.at().name && !Object.values(sidebars).some((one) => one.focused())) { // the field is not seen
+        address.leave();
+        return true;
+      }
+      if (key === "escape" && sides.close()) {
+        redraw();
+        return true;
+      }
+      return navigation.press(key);
+    },
     control(key) {
-      const side = [left, right].find((node) => node.classList.contains("focused"));
+      if (taken) release();
+      const side = Object.values(sidebars).find((one) => one.focused());
       if (key !== "ctrl+o" || !side) return side && navigation.press(key);
-      const row = side.querySelector(".row.chosen");
+      const row = side.chosen();
       const { x, bottom } = row?.getBoundingClientRect() ?? {};
       row?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: x + 10, clientY: bottom }));
       return true;
@@ -267,11 +92,124 @@ function openChat(app) {
     submit: (text) => navigation.submit(text),
     paste: () => navigation.close(),
     quit: app.quit,
-    page: (direction) => scroll.scrollBy(0, direction * scroll.clientHeight / 2),
+    page: (direction) => conversation.page(direction),
     attach: (files) => attachImages(files, async (data) => (await app.call("POST /images", { data })).text),
+    write: () => composer?.update(),
     redraw,
   });
-  const navigation = createNavigation({ app, field: editor, cards, copier: copy, redraw });
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, nested: true });
+
+  function release() {
+    taken = false;
+    navigation.close();
+  }
+
+  /** Gives the keys to the field of the messages, but a phone would open its keyboard with that. */
+  function focusField() {
+    if (!touch.matches || keys.are()) field.focus({ preventScroll: true });
+  }
+
+  const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
+
+  function goTo(from, start) {
+    places.from(from);
+    sides.close();
+    navigation.seek(start);
+  }
+
+  /**
+   * The options of a row, in the way of this page: what is inside and the statuses are not for it, and the names are written in their place.
+   * @param {any} own what opens the fields: `create` and `rename`, if it does not leave it to createNavigation()
+   */
+  function showMenu(title, options, place, from, own) {
+    const ways = {
+      create: ({ run }) => ({ run: own.create ?? run }),
+      rename: ({ run }) => own.rename ? { run: own.rename } : { key: "⌃R", run },
+    };
+    const groups = options.map((group) => group.filter(({ is }) => !["inside", "status"].includes(is)).map((option) => ({ ...option, ...ways[option.is]?.(option) }))).filter((group) => group.length);
+    const levels = groups.flat().flatMap(({ inside = [] }) => inside);
+    for (const level of levels) level.title = level.title.replace(/, only the count$/, ""); // there are no counts here
+    openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
+  }
+
+  /** Creates a channel inside another one, or goes to the one that has that name. */
+  async function add(name, above) {
+    try {
+      await app.visit(`${above.name}/${name}`);
+    } catch (error) {
+      state.notice = error.message;
+      return false;
+    }
+    return true;
+  }
+
+  /** @returns {boolean} false if it is not known, because it was stopped or it is of another person */
+  function openRoutine(id) {
+    if (!app.view(ROUTINES, true).items.some((one) => one.id === id)) return false;
+    sides.close();
+    address.go("routines", id);
+    return true;
+  }
+
+  /** Takes back a message that nobody read, to write it again or to forget it. */
+  async function takeBack(id, edits) {
+    const taken = await navigation.edit("DELETE /messages/:id", { id });
+    if (taken && edits) editor.open([taken.text, field.value].filter(Boolean).join("\n"));
+  }
+
+  const address = createAddress(redraw);
+  const routine = createRoutinePage(document.getElementById("routine"), app, navigation, { leave: address.leave, close: focusField });
+  const work = createWork(app, redraw);
+  const waiting = createWaiting(document.getElementById("waiting"), app, work, takeBack);
+  const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });
+  const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
+    where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
+    on: { menu: (row, place, from) => showMenu(row.title, navigation.options(where, row.id), place, from, { create: () => sidebars[where].addInside(row) }), add, routine: openRoutine, leave: address.leave, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
+  })]));
+  const top = createHeader({
+    header, goal, app, navigation,
+    on: {
+      side: sides.toggle,
+      menu(id, from) {
+        const options = navigation.options(undefined, id).map((group) => group.filter(({ is }) => is !== "open"));
+        showMenu(app.placeName(id), options, from, from, { rename: () => top.rename(id) });
+      },
+      redraw,
+    },
+  });
+  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: createPeeks(app, redraw), on: { stop, routine: openRoutine, say: navigation.submit, find: (from) => goTo(from, ""), mention } });
+  const composer = createComposer({
+    where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
+    on: { place: (from) => goTo(from), attach: editor.attach, mention, send: editor.submit, stop },
+  });
+  const places = createPlaces({ app, navigation, anchor: () => composer.place.offsetWidth ? composer.place : header, close() { address.leave(); focusField(); } });
+  const words = createWords({ field, box, app, navigation });
+  const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
+  const toasts = createToasts(state, navigation);
+
+  function mention() {
+    release();
+    navigation.press("@"); // so a list that Escape closed can open again
+    editor.mention();
+  }
+
+  function fillSidebars() {
+    const find = button("find", "find", icon("search", { size: 15 }), element("span", "", "Go to or create…"));
+    const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), icon("chevrons-up-down", { size: 15 }));
+    for (const [where, text] of [["left", "Hide the left sidebar"], ["right", "Hide the right sidebar"]]) { // a drawer is over the header, with the button that is there
+      const hide = button("hide", "icon-button hide", icon(`panel-${where}`, { size: 17 }));
+      hide.addEventListener("click", () => sides.toggle(where));
+      nodes[where].querySelector(".top").append(withHint(hide, text));
+    }
+    find.addEventListener("click", () => goTo(find, ""));
+    me.setAttribute("aria-haspopup", "menu");
+    me.addEventListener("click", () => openMenu(state.person, [
+      ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
+      [{ title: "Log out", image: "log-out", run: app.quit }],
+    ], me, { side: "top", from: me, close: focusField }));
+    nodes.left.querySelector(".top").after(find);
+    nodes.left.append(me);
+  }
 
   const clearRead = showNotifications(app, navigation.open);
 
@@ -281,187 +219,31 @@ function openChat(app) {
     sessionStorage.setItem("guri", JSON.stringify(Object.fromEntries(KEPT.map((key) => [key, state[key]]))));
   }
 
-  function drawPopup() {
-    const asking = navigation.asking();
-    if (Boolean(asking) === Boolean(popup)) return;
-    if (asking) {
-      popup = accountNode(asking, { connect: navigation.connect, cancel: navigation.cancel, copy: (text) => navigation.copy(text, copy) });
-      document.body.append(popup);
-      popup.showModal();
-      popup.querySelector("input").focus();
-    } else {
-      popup.remove();
-      popup = undefined;
-      field.focus();
-    }
-  }
-
-  /** The subchannels that can be seen, as messages. */
-  function cards() {
-    const top = scroll.getBoundingClientRect().top + pinned.offsetHeight;
-    const bottom = scroll.getBoundingClientRect().bottom;
-    return nodes.filter(({ message, node }) => {
-      const box = node.getBoundingClientRect();
-      return message.content.child && box.top + 20 > top && box.top < bottom;
-    }).map(({ message }) => ({ id: message.id, channel: message.content.child.id }));
-  }
-
-  /** The last message of a person that starts above the screen, cut if it is long. The next one pushes it out. */
-  function pin() {
-    const asked = nodes.filter(({ message }) => message.person && !message.content.child);
-    const last = asked.findLast(({ node }) => node.offsetTop < scroll.scrollTop);
-    const line = parseFloat(getComputedStyle(scroll).lineHeight);
-
-    pinned.hidden = !last || scroll.clientHeight < 4 * PINNED_LINES * line;
-    if (pinned.hidden) return;
-    const more = Math.round(last.node.querySelector(".text").offsetHeight / line) - PINNED_LINES;
-    const next = asked.find(({ node }) => node.offsetTop >= scroll.scrollTop);
-    pinned.replaceChildren(messageNode(last.message), more > 0 ? element("small", "", `… +${more}`) : "");
-    const room = next ? next.node.offsetTop - scroll.scrollTop : Infinity;
-    pinned.style.transform = `translateY(${Math.min(0, room - pinned.offsetHeight)}px)`;
-  }
-
-  function drawStatus() {
-    status.replaceChildren(...[
-      state.scroll > 1 && element("span", "", icon("arrow-down"), "more below"),
-      navigation.done() && element("span", "done", navigation.done()),
-      state.notice ? noticeNode(state.notice) : !(state.scroll > 1) && element("span", "", navigation.about()),
-    ].filter(Boolean));
-    drawPrompt();
-  }
-
-  function drawPrompt() {
-    const asked = navigation.small();
-    const channel = app.placeName(state.channel);
-    const now = asked?.place ? asked : channel;
-    if (drawn.prompt === now) return; // drawing it again would close the hint under the mouse, or the field where somebody writes
-    drawn.prompt = now;
-    prompt.replaceChildren(...promptNodes(state.person, channel, asked?.place && openSmall(asked)));
-    if (asked?.place) attend(small);
-  }
-
-  function drawThread(work) {
-    const place = scroll.scrollTop;
-    const putSideways = keepSideways(thread);
-    const loading = () => loadingText(work, Date.now() - since);
-    nodes = [];
-    progress = undefined;
-    if (state.channel === null) {
-      shown = null;
-      return thread.replaceChildren(element("div", "empty", ...EMPTY.map((text) => element("p", "", text))));
-    }
-    thread.replaceChildren(...threadOf(app.messages(state.channel), Boolean(work)).flatMap(({ type, message, again }) => {
-      if (type === "cleared") return element("div", "cleared");
-      if (type === "message") {
-        const node = messageNode(message, again, message.id === navigation.picked());
-        nodes.push({ message, node });
-        return node;
-      }
-      if (!work) return [];
-      const node = messageNode({ author: work.bot, color: work.color, content: { system: work.type === "command", loading: loading() } });
-      progress = () => { node.querySelector(".text").textContent = loading(); };
-      return node;
-    }));
-    if (shown === state.channel) putSideways();
-    if (state.scroll > 1 && shown === state.channel) scroll.scrollTop = place; // what is being read stays still
-    else scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight - (state.scroll ?? 0);
-    shown = state.channel;
-  }
-
-  const openSmall = (asked) => small = smallField(asked, navigation);
-
   function draw() {
     app.look(!document.hidden && document.hasFocus());
-    if (selecting) return;
-    const work = app.work(state.channel);
-    const { items, chosen } = navigation.drawer();
-
-    since = work ? since || Date.now() : 0;
-    if (small && small.asked !== navigation.small()) {
-      small = undefined;
-      field.focus({ preventScroll: true });
-    }
-    drawPopup();
-    drawStatus();
-    for (const [where, node] of Object.entries({ left, right })) {
-      const list = navigation.sidebar(where, node.offsetWidth > 0);
-      const now = JSON.stringify(list, (key, value) => key === "last" ? undefined : value); // the last message is not seen here
-      node.classList.toggle("focused", list.focused);
-      if (drawn[where] === now || (small && node.contains(small))) continue; // drawing it again would close the hint under the mouse, or the field where somebody writes
-      drawn[where] = now;
-      node.replaceChildren(...sidebarNodes(list, openSmall));
-      if (!list.path && list.rows.every(({ naming }) => !naming || naming.id !== undefined)) node.insertBefore(withHint(button("new", "act line", icon("plus"), "status"), "Create a status to group the channels"), node.querySelector(".bottom"));
-      node.querySelector(".chosen, .naming")?.scrollIntoView({ block: "nearest" });
-      if (small && node.contains(small)) attend(small);
-    }
-    drawer.hidden = !items.length;
-    drawer.replaceChildren(...drawerNodes(items, chosen));
-    drawer.children[chosen]?.scrollIntoView({ block: "nearest" });
-    drawThread(work);
-    pin();
-  }
-
-  /** The clicks and the drags in a sidebar. The screen stays still until the button goes up. */
-  function attendSidebar(where, node) {
-    let held; // the row, where it was taken, and before which one it would go
-
-    /** Below what was pressed, or where the mouse is. */
-    function showMenu({ id, name }, place) {
-      selecting = false; // so letting the button go does not take the keys from the menu
-      openMenu(name, navigation.options(where, id), place, () => { if (!navigation.small()) field.focus({ preventScroll: true }); });
-    }
-
-    function click(target, row) {
-      const { act, up, id, path, action } = target;
-      const { name, pinned, collapsed } = row ?? {};
-      if (act === "menu") showMenu(row, target.getBoundingClientRect());
-      else if (act === "new") navigation.askName(where);
-      else if (act === "back") navigation.enter(where, up, id);
-      else if (act === "inside") navigation.enter(where, row.id);
-      else if (act === "tab") navigation.choose(where, path);
-      else if (act === "action") navigation.click(where, row.id, { action });
-      else if (act === "pin") navigation.edit("PUT /statuses/:name", { name, pinned: !pinned });
-      else if (act === "default") navigation.edit("PUT /statuses/:name", { name, collapsed: !collapsed });
-      else if (act === "key") navigation.enter(where, undefined, row.id);
-      else if (row) navigation.click(where, row.id);
-    }
-
-    node.addEventListener("pointerdown", (event) => {
-      if (event.button || event.target === small) return;
-      held = { target: event.target, node: event.target.closest(".row"), y: event.clientY };
-      node.setPointerCapture(event.pointerId);
-    });
-    node.addEventListener("pointermove", ({ clientY }) => {
-      if (!held?.node || held.node.row.view || held.target.act || (held.index === undefined && Math.abs(clientY - held.y) < 4)) return;
-      const rows = [...node.querySelectorAll(".row")];
-      const below = rows.findIndex((one) => one !== held.node && one.getBoundingClientRect().top + one.offsetHeight / 2 > clientY);
-      held.index = below < 0 ? rows.length : below;
-      held.node.classList.add("dragged");
-      held.node.style.transform = `translateY(${clientY - held.y}px)`;
-      for (const [i, one] of rows.entries()) {
-        one.classList.toggle("before", i === held.index);
-        one.classList.toggle("after", i === rows.length - 1 && held.index === rows.length);
-      }
-    });
-    node.addEventListener("pointerup", () => {
-      const { target, node: one, index } = held ?? {};
-      held = undefined;
-      if (index !== undefined) navigation.click(where, one.row.id, { index });
-      else if (target) click(target, one?.row);
-      drawn[where] = undefined; // the row that was dragged goes back
-      redraw();
-    });
-    node.addEventListener("contextmenu", (event) => {
-      const row = event.target.closest(".row")?.row;
-      event.preventDefault();
-      held = undefined;
-      if (row) showMenu(row, { x: event.clientX, y: event.clientY, width: 0, height: 0 });
-    });
-    node.addEventListener("pointercancel", () => {
-      held = undefined;
-      drawn[where] = undefined;
-      redraw();
-    });
+    const hadField = document.activeElement?.matches(".small");
+    if (channel !== state.channel) sides.close();
+    if (channel !== undefined && channel !== state.channel) address.leave();
+    channel = state.channel;
+    const { name, of } = address.at();
+    const opened = name === "routines" ? Number(of) : undefined;
+    const drawPage = PAGES[name];
+    if (isNew(page, "name", drawPage && name)) page.replaceChildren(...(drawPage ? [drawPage()] : []));
+    [page.hidden, chat.hidden] = [!drawPage, Boolean(drawPage)];
+    chat.classList.toggle("paged", opened !== undefined);
+    routine.update(opened);
+    work.follow();
+    for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()), opened);
+    top.update(sides.update(sidebars), opened === undefined ? undefined : "Routines");
+    waiting.update();
+    composer.update();
+    if (!selecting) conversation.update(); // after what is below it has its height
+    if (conversation.messages().some(({ message }) => message.content.routine)) app.view(ROUTINES, true); // so a click finds them
+    words.update();
+    places.update();
+    dialogs.update();
+    toasts.update(Boolean(navigation.small()?.place));
+    if (hadField && document.activeElement === document.body) focusField();
   }
 
   function redraw() {
@@ -473,34 +255,30 @@ function openChat(app) {
     });
   }
 
-  scroll.addEventListener("scroll", () => {
-    state.scroll = Math.max(0, scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop);
-    drawStatus();
-    pin();
+  addEventListener("mousedown", (event) => { // the keys stay in the field, but where a text is written or selected
+    const { target } = event;
+    if (!target.closest("input, textarea, #thread, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
-  chat.addEventListener("pointerdown", ({ target, button }) => { selecting = target !== field && target !== small && !target.closest("#prompt, #drawer") && !(button && target.closest("nav")); });
-  for (const node of [prompt, drawer]) node.addEventListener("mousedown", (event) => { if (event.target !== small) event.preventDefault(); }); // the keys stay where they are
+  thread.addEventListener("pointerdown", ({ pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed; });
   addEventListener("pointerup", async () => {
     if (!selecting) return;
-    await navigation.copy(selectedText(getSelection(), nodes), copy);
+    const text = selectedText(getSelection(), conversation.messages());
     selecting = false;
-    field.focus({ preventScroll: true });
+    await navigation.copy(text, copy);
+    if (!navigation.small()) focusField();
     redraw();
   });
   for (const event of ["resize", "focus", "blur"]) addEventListener(event, redraw);
   document.addEventListener("visibilitychange", redraw);
-  attendSidebar("left", left);
-  attendSidebar("right", right);
   scroll.addEventListener("click", ({ target }) => {
-    const card = target.closest(".card");
-    if (card && getSelection().isCollapsed) navigation.open(nodes.find(({ node }) => node.contains(card)).message.content.child.id);
-    else navigation.close();
+    if (target.closest("button, a")) return;
+    navigation.close();
+    if (getSelection().isCollapsed) focusField();
   });
-  drawer.addEventListener("click", ({ target }) => navigation.pick([...drawer.children].indexOf(target.closest(".option"))));
-  prompt.addEventListener("click", ({ target: { act } }) => {
-    if (act === "place") navigation.seek();
-    else if (act) navigation.enter(act);
+  addEventListener("keydown", (event) => { // when nothing has the keys
+    if (event.key === "Escape" && document.activeElement === document.body) address.leave();
   });
+  field.addEventListener("input", address.leave); // who writes wants to see it
   addEventListener("pagehide", save);
   app.onReconnect = () => location.reload(); // the code of the page may be another one
   app.onChange = () => {
@@ -508,11 +286,11 @@ function openChat(app) {
     clearRead();
     redraw();
   };
-  setInterval(() => progress?.(), 100);
 
   door.remove();
   addTooltip();
-  chat.hidden = false;
+  fillSidebars();
+  chat.hidden = false; // before the field gets its height
   editor.open(state.draft ?? "");
   draw();
 }

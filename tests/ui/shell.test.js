@@ -1,0 +1,212 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createBrowser } from "../browser.js";
+import { createGateway, provider, until } from "../setup.js";
+
+const guri = createGateway();
+const { cdp, clickOn, close, errors, login, mouse, open, opens, press, rows, shows, still, value, write } = createBrowser(guri);
+const type = (text) => cdp("Input.insertText", { text });
+const has = (selector, text = "") => until(() => value(`[...document.querySelectorAll('${selector}')].some((one) => one.checkVisibility() && one.textContent.includes('${text}'))`), `${selector} with ${text}`);
+const gone = (selector) => until(() => value(`![...document.querySelectorAll('${selector}')].some((one) => one.checkVisibility())`), `no ${selector}`);
+const thread = () => value('document.querySelector("#thread").innerText');
+const says = (text, channel = "sales") => guri.send(text, { channel: guri.channelId(channel), author: "emilia" });
+async function middleOf(selector, text) {
+  await has(selector, text);
+  await still();
+  return value(`(() => { const { x, y, width, height } = [...document.querySelectorAll('${selector}')].find((one) => one.checkVisibility() && one.textContent.includes('${text}')).getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);
+}
+/** Goes over it first, because some buttons are seen only then, and presses it. */
+async function click(selector, text = "") {
+  const at = await middleOf(selector, text);
+  await mouse("mouseMoved", at, "none");
+  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at);
+}
+async function tap(selector, text = "") {
+  await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [await middleOf(selector, text)] });
+  await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+const slow = (seconds) => { provider.answers = [[["bash", { command: `sleep ${seconds}` }]], "it is done", "and the other one"]; };
+
+beforeAll(async () => {
+  for (const path of ["sales", "terminal/trip"]) guri.create(path, "emilia");
+  guri.editStatus("doing", { key: "d" }); // it is of the terminal
+  await open();
+  await login();
+}, 30_000);
+
+afterAll(close);
+
+test("everything can be done with only the mouse", async () => {
+  await click(".find");
+  await has(".places .small");
+  await type("new place");
+  await click(".places .option", "Create #new place");
+  await opens("#new place");
+  await click("#left .channel .open", "terminal");
+  await opens("#terminal");
+  await click(".card", "trip");
+  await opens("#terminal/trip");
+  await click("#header .up", "terminal");
+  await until(async () => await value('document.querySelector("#header .last").textContent') === "terminal", "it goes up");
+
+  provider.answers = ["hello, person"];
+  await click('#tools [aria-label="Name somebody"]');
+  await click(".option", "guri");
+  await type("hi");
+  await click("#tools .send");
+  await until(async () => (await thread()).includes("hello, person"), "the answer");
+
+  await click('#header [aria-label^="What to do"]');
+  await click(".menu .item", "Rename");
+  await has("#header .small");
+  await type("console");
+  await press("Enter", "\r");
+  await until(() => guri.exists("console"), "it has the name");
+
+  await gone("#header .small");
+});
+
+test("the button stops the work, and what waits can be written again or removed", async () => {
+  slow(20);
+  await write("@guri slow");
+  await has("#thread .work", "bash");
+  await write("@guri one more");
+  await has("#waiting", "one more");
+  await click("#waiting button", "Edit");
+  await until(() => value('document.querySelector("#field").value === "@guri one more"'), "it is in the field");
+  await press("Enter", "\r");
+  await has("#waiting", "one more");
+  await click("#waiting button", "Remove");
+  await gone("#waiting button");
+  await click("#tools .send");
+  await gone("#thread .work");
+});
+
+test("a message that arrives changes nothing in what is open", async () => {
+  await write("#sales");
+  await opens("#sales");
+  await click("#where .place");
+  await has(".places .small");
+  await value("document.activeElement.select()");
+  await type("tri");
+  says("while the field of the place is open");
+  await until(async () => (await thread()).includes("the place is open"), "the message");
+  expect(await value('document.activeElement.matches(".places .small") && document.activeElement.value')).toBe("tri");
+  await press("Escape");
+  await gone(".places .small");
+
+  await click(".me");
+  await has(".menu .item", "Log out");
+  await value('window.menu = document.querySelector(".menu")');
+  says("while the menu is open");
+  await until(async () => (await thread()).includes("the menu is open"), "the message");
+  expect(await value('window.menu === document.querySelector(".menu") && window.menu.checkVisibility()')).toBe(true);
+  await press("Escape");
+  await gone(".menu");
+});
+
+test("the conversation stays where the person reads", async () => {
+  for (let i = 0; i < 40; i++) says(`line ${i}`);
+  await until(async () => (await thread()).includes("line 39"), "the messages");
+  await until(() => value('(({ scrollTop, clientHeight, scrollHeight }) => scrollTop + clientHeight > scrollHeight - 4)(document.querySelector("#scroll"))'), "it is at the end");
+  await value('document.querySelector("#scroll").scrollTop = 300');
+  await has("#latest");
+  says("the new one");
+  await until(async () => (await thread()).includes("the new one"), "it arrived");
+  expect(await value('Math.round(document.querySelector("#scroll").scrollTop)')).toBe(300);
+  await click("#latest");
+  await until(() => value('(({ scrollTop, clientHeight, scrollHeight }) => scrollTop + clientHeight > scrollHeight - 4)(document.querySelector("#scroll"))'), "it goes to the end");
+});
+
+test("a letter after a click in a sidebar is for the text", async () => {
+  await click("#left .channel .open", "sales");
+  await press("d", "d");
+  expect(await value('document.querySelector("#field").value')).toBe("d");
+  await value('document.querySelector("#field").value = ""');
+});
+
+test("people go before the agents, in a circle, also the ones with nothing written, and a dot says that there is something new", async () => {
+  guri.saveAgent({ name: "ana", model: null, password: "x" });
+  await shows("direct", "ana,guri");
+  expect(await value('[...document.querySelectorAll("#left .list .avatar")].map((one) => one.classList.contains("person")).join()')).toBe("true,false");
+  await click("#left .channel .open", "ana");
+  await opens("@ana");
+  await write("#sales");
+  await opens("#sales");
+  const dots = () => value(`[...document.querySelectorAll("#left .row .news")].filter((one) => one.checkVisibility()).map((one) => one.parentNode.querySelector(".name").textContent).join()`);
+  expect(await dots()).toBe("");
+  guri.send("hello", { channel: guri.pathOf("@emilia", "ana"), author: "ana" });
+  await until(async () => await dots() === "ana", "the dot");
+  guri.join("console/trip", "ana");
+  guri.send("inside", { channel: guri.channelId("console/trip"), author: "ana" });
+  await until(async () => await dots() === "console,ana", "the dot of what is inside");
+  await write("@ana");
+  await until(async () => await dots() === "console", "it was seen");
+  await click('#left [aria-label="Write to somebody"]');
+  await has(".places .option", "ana");
+  expect(await value('[...document.querySelectorAll(".places .option")].every((one) => !one.textContent.includes("sales"))')).toBe(true);
+  await press("Escape");
+  await gone(".places .small");
+  await click('#left [aria-label="Go to or create a channel"]');
+  await has(".places .option", "sales");
+  expect(await value('[...document.querySelectorAll(".places .option")].every((one) => one.textContent !== "Aana")')).toBe(true);
+  await type("from the title");
+  await click(".places .option", "Create #from the title");
+  await opens("#from the title");
+});
+
+test("a routine has a page with an address, and what it asks is a line", async () => {
+  guri.routines.create({ first: "2099-01-01T09:00", every: "2h", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  await write("#routines");
+  await click("#thread .event .asks", "check the mail");
+  await has("#routine h1", "check the mail");
+  await cdp("Page.reload");
+  await has("#routine", "Every 2 hours");
+  await press("Escape");
+  await gone("#routine");
+  await has("#thread .event", "a routine of emilia");
+  expect(await value('document.querySelector("#thread .event .author")?.checkVisibility() ?? false')).toBe(false);
+});
+
+test("a hidden sidebar is still hidden after the page is loaded again", async () => {
+  const side = () => value('[...document.querySelectorAll("#header .side")].filter((one) => one.checkVisibility()).map((one) => [one.ariaLabel, one.querySelector(".news").checkVisibility()].join()).join(" · ")'); // the right one has nothing to show
+  await write("#sales");
+  await opens("#sales");
+  expect(await side()).toBe("Hide the left sidebar,false"); // what is new is next to its name
+  await click('#header [aria-label="Hide the left sidebar"]');
+  await gone("#left");
+  guri.send("are you there?", { channel: guri.pathOf("@emilia", "ana"), author: "ana" });
+  await until(async () => await side() === "Show the left sidebar,true", "the dot");
+  await cdp("Page.reload");
+  await has("#header .side");
+  await until(async () => await side() === "Show the left sidebar,true", "it is still hidden");
+  expect(await value('document.querySelector("#left").checkVisibility()')).toBe(false);
+  await click('#header [aria-label="Show the left sidebar"]');
+  await has("#left .row", "ana");
+});
+
+test("on a phone everything to press is big enough, and nothing is out of the page", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await gone("#left");
+  const small = () => value('[...document.querySelectorAll("button")].filter((one) => one.checkVisibility({ visibilityProperty: true }) && !one.closest(".message")).map((one) => [one.className, one.offsetWidth, one.offsetHeight]).filter(([, width, height]) => Math.min(width, height) < 40).join(" · ")');
+  expect(await small()).toBe("");
+  await tap('#header [aria-label="Show the left sidebar"]');
+  await has("#left .channel");
+  await still();
+  expect(await small()).toBe("");
+  await until(() => value('Math.round(document.querySelector("#left").getBoundingClientRect().left) === 0'), "the drawer is in its place");
+  await tap("#left .channel .open", "sales");
+  await opens("#sales");
+  await gone("#left");
+  expect(await value("document.documentElement.scrollWidth")).toBe(390);
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await cdp("Emulation.clearDeviceMetricsOverride");
+});
+
+test("the person leaves from their menu", async () => {
+  await click(".me");
+  await click(".menu .item", "Log out");
+  await has('input[type="password"]');
+});
+
+test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

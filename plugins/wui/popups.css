@@ -1,0 +1,131 @@
+.tooltip {
+  max-width: 320px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+  font-size: 12.5px;
+  line-height: 1.45;
+  pointer-events: none;
+  transform-origin: var(--transform-origin);
+  transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out);
+}
+.tooltip kbd { margin-left: 8px; }
+.tooltip:is([data-starting-style], [data-ending-style]) { opacity: 0; transform: scale(0.97); }
+.tooltip[data-instant] { transition-duration: 0ms; }
+
+.menu, .popup {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  outline: 0;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--floating);
+  user-select: none;
+  transform-origin: var(--transform-origin);
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+:is(.menu, .popup):is([data-starting-style], [data-ending-style]) { opacity: 0; transform: scale(0.97); }
+:is(.menu, .popup)[data-ending-style] { transition-duration: 100ms; }
+[data-by="keys"] :is(.menu, .popup, .dialog, .backdrop), .words { transition-duration: 0ms !important; }
+
+.menu { min-width: 200px; max-width: min(300px, 100vw - 16px); max-height: var(--available-height); overflow: hidden auto; padding: 5px; }
+.label { display: block; padding: 4px 9px 5px; color: var(--quiet); font-size: 12.5px; overflow-wrap: anywhere; }
+.item { position: relative; display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 4px 9px; border-radius: 7px; outline: 0; }
+.item > .icon { color: var(--quiet); }
+.item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item small { color: var(--quiet); font-size: 12px; }
+.item[data-highlighted], .item[data-open] { background: var(--hover); }
+.item.marked { padding-left: 30px; }
+.marked ui-menu-item-indicator { position: absolute; left: 9px; }
+.separator { display: block; height: 1px; margin: 5px 4px; background: var(--line); }
+
+/* ─── What fits, over the field, and the place to go to ─── */
+
+.words { width: var(--anchor-width); }
+.words .options { max-height: min(320px, var(--space, 320px)); }
+.places { width: min(400px, 100vw - 16px); }
+.places .options { max-height: 320px; }
+.options { display: block; overflow: hidden auto; padding: 5px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
+.option { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 9px; border-radius: 7px; }
+.option > .icon { width: 20px; color: var(--quiet); mask-size: var(--size); }
+.option span:not(.avatar) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.option small { flex: 1; min-width: 0; overflow: hidden; color: var(--quiet); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.option:is(.chosen, [data-highlighted]) { background: var(--hover); }
+.places .option { scroll-margin: 5px; }
+.seek { display: flex; align-items: center; gap: 9px; padding: 0 14px; border-bottom: 1px solid var(--line); color: var(--quiet); }
+.seek .small { height: 42px; padding: 0; border: 0; border-radius: 0; background: none; }
+.places .problem { padding: 8px 14px 0; }
+@media (hover: hover) and (pointer: fine) { .words .option:hover { background: var(--hover); } }
+
+/* ─── Dialogs ─── */
+
+.backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.32); }
+ui-dialog-backdrop { transition: opacity 200ms var(--ease-out); }
+ui-dialog-backdrop:is([data-starting-style], [data-ending-style]) { opacity: 0; }
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: min(100vw - 32px, 420px);
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  outline: 0;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 16px 50px rgb(0 0 0 / 0.25);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+.dialog:is([data-starting-style], [data-ending-style]) { opacity: 0; transform: scale(0.97); }
+:is(.dialog, ui-dialog-backdrop)[data-ending-style] { transition-duration: 125ms; }
+ui-dialog-title { display: block; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.dialog form { display: grid; gap: 14px; margin-top: 8px; }
+.dialog p:not(.problem) { color: var(--quiet); }
+.dialog .command { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--back); }
+.dialog code { flex: 1; min-width: 0; overflow-x: auto; font: 13px ui-monospace, monospace; user-select: all; white-space: nowrap; }
+.command .button { min-width: 82px; }
+.buttons { display: flex; justify-content: end; gap: 8px; margin-top: 4px; }
+.question .buttons { margin-top: 20px; }
+
+/* ─── What just happened ─── */
+
+.toasts { z-index: 10; width: min(400px, 100vw - 24px); height: var(--toast-front-height); margin-top: 60px; }
+.toast {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: calc(100 - var(--toast-index));
+  display: flex;
+  align-items: start;
+  gap: 9px;
+  padding: 10px 8px 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--floating);
+  font-size: 13.5px;
+  translate: var(--toast-swipe-x, 0px) calc(var(--toast-offset, 0px) + var(--toast-index) * 8px + var(--toast-swipe-y, 0px));
+  transition: translate 200ms var(--ease-out), opacity 200ms var(--ease-out);
+}
+.toast > .icon { margin-top: 2px; color: var(--good); }
+.toast:not([data-type="success"]) > .icon { display: none; }
+.toast ui-toast-title { flex: 1; min-width: 0; max-height: 40dvh; overflow: hidden auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+.toast .icon-button { --icon-button: 24px; margin: -2px 0; }
+.toast[data-starting-style] { opacity: 0; translate: 0 -12px; }
+.toast[data-ending-style] { opacity: 0; transition-duration: 125ms; }
+.toast[data-swiping] { transition: none; }
+
+@media (max-width: 759.98px), (pointer: coarse) {
+  .item, .option { min-height: 42px; }
+  .toast .icon-button { --icon-button: 40px; margin: -10px -4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tooltip, .menu, .popup, .dialog, .toast { transition-property: opacity; }
+  :is(.tooltip, .menu, .popup, .dialog):is([data-starting-style], [data-ending-style]) { transform: none; }
+}
