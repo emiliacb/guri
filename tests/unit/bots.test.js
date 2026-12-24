@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { decide } from "../../src/guri.js";
+import { decide } from "../../src/turns.js";
 import { PASSWORD, close, createGuri, lastRead, provider, say, settle } from "../setup.js";
 
 test("in a channel a bot only gets the message that names it, and can read the rest", async () => {
@@ -62,6 +62,14 @@ test("/clear and /compact change only that conversation", async () => {
   expect(lastRead()).not.toContain("SUMMARY");
   await say(guri, "two", "guri/ana", "ana");
   expect(lastRead()).toContain("ONE");
+});
+
+test("/clear and /compact say in a channel that they only work in private", async () => {
+  const guri = createGuri();
+  await say(guri, "@guri hello");
+  for (const name of ["clear", "compact"]) expect(await say(guri, `/${name}`)).toBe(`Error: /${name} only works in a private conversation. Write @guri alone to go to yours`);
+  expect(await say(guri, "/compact", "guri/emilia")).toBe("There is nothing to compact.");
+  expect(provider.requests).toHaveLength(1);
 });
 
 test("what arrives while it works waits, and goes together for each person", async () => {

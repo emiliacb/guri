@@ -8,11 +8,15 @@ const dir = createData();
 addPlugin(dir, "probe", `
   export const who = (input, { person, bot, tool }) => JSON.stringify({ person, tool: tool ? bot : undefined, input });
   export const key = () => "THE KEY";
-  export const inner = (_, { call }) => call("probe/key");`, {
+  export const inner = (_, { call }) => call("probe/key");
+  export const show = (_, { person }) => ({ rows: [{ id: 1, title: "of " + person }] });
+  export const touch = (_, { call }) => { call("view/refresh", { path: "probe/show" }); return ["a", "list"]; };`, {
   "probe/who": { function: "who", by: "person bot", as: "who", params: ["person?"], help: "says who asks" },
   "probe/people": { function: "key", by: "person", as: "people", help: "is for people" },
   "probe/key": { function: "key", help: "gives a key" },
   "probe/inner": { function: "inner", by: "person", help: "runs another" },
+  "probe/show": { function: "show", by: "person", help: "shows something", view: "Probe" },
+  "probe/touch": { function: "touch", by: "person", help: "changes it" },
 });
 const guri = createGateway(dir);
 const url = `ws+unix://${join(guri.dir, "guri.sock")}`;
@@ -42,7 +46,7 @@ test("nothing answers without the password", async () => {
 test("each path of the core says who can reach it", () => {
   const core = [...guri.paths.values()].filter(({ plugin }) => !plugin).map(({ path, by = "code", as = "" }) => `${path} ${by} ${as}`.trim());
   expect(core).toEqual([
-    "path/list guest person bot help", "session/open guest", "view/open person", "path/call bot call", "message/send person bot", "image/attach person", "account/connect person", "channel/enter person",
+    "path/list guest person bot help", "session/open guest", "view/open person", "view/refresh code", "path/call bot call", "message/send person bot", "message/take person", "turn/stop person", "image/attach person", "account/connect person", "channel/enter person",
     "agent/create person bot agent", "agent/profile person bot profile", "agent/forget person bot clear", "agent/compact person bot compact", "agent/model person bot model", "agent/color person bot color", "config/show person bot config",
     "channel/join person bot join", "channel/create person bot create", "channel/list bot", "channel/edit person bot channel", "channel/rename person bot rename", "status/edit person bot status", "routine/edit person bot routine", "session/quit person bot quit",
     "message/recall bot recall", "message/read bot read", "bash/run bot bash", "program/run code", "agent/wake code", "agent/place code", "model/ask code",
@@ -59,7 +63,7 @@ test("a screen reaches only the paths for people, and before logging in only the
 
   const emilia = await enter("emilia");
   const { paths } = await emilia.call("path/list", { under: "probe" });
-  expect(paths.map(({ path, by = "code" }) => `${path} ${by}`)).toEqual(["probe/who person bot", "probe/people person", "probe/key code", "probe/inner person"]);
+  expect(paths.map(({ path, by = "code" }) => `${path} ${by}`)).toEqual(["probe/who person bot", "probe/people person", "probe/key code", "probe/inner person", "probe/show person", "probe/touch person"]);
   const input = { text: "token-x", command: "echo hi", model: "sonnet", messages: [] };
   for (const path of ["probe/key", "model/ask", "provider/claude/ask", "provider/mine/account", "bash/run", "message/recall", "tui/ui/open", "no/path"]) await expect(emilia.call(path, input)).rejects.toThrow(`there is no ${path}`);
   await expect(emilia.call("agent/forget")).rejects.toThrow("as a /command");
@@ -77,6 +81,21 @@ test("who asks is who logged in or who wrote, whatever the input says, and a bot
   const results = JSON.parse(lastRead()).at(-1).content.map(({ content }) => content);
   expect(results).toEqual([JSON.stringify({ person: "ana", tool: "guri", input: { person: "emilia" } }), 'Error: "people" does not exist', 'Error: "key" does not exist']);
   expect(guri.usable("bot").map(({ as }) => as).join()).toBe("help,call,agent,profile,clear,compact,model,color,config,quit,recall,read,bash,who");
+});
+
+test("a screen knows the views that there are, and when one changes, and what a path takes or gives does not move it", async () => {
+  const [emilia, ana] = [await enter("emilia"), await enter("ana")];
+  expect(ana.of("view/changed").at(-1).views).toEqual([{ path: "probe/show", title: "Probe" }]);
+  expect(await ana.call("probe/show")).toEqual({ rows: [{ id: 1, title: "of ana" }] });
+  expect(await emilia.call("probe/touch", { channel: "of another app" })).toEqual(["a", "list"]);
+  await until(() => ana.of("view/refresh").length);
+  expect(ana.of("view/refresh")).toEqual([{ path: "probe/show" }]);
+  await expect(ana.call("view/refresh", { path: "probe/show" })).rejects.toThrow("there is no view/refresh");
+  expect(["channel/move", "notice/show"].flatMap(emilia.of)).toEqual([]);
+  addPlugin(guri.dir, "closed", "", { "closed/show": { function: "show", help: "shows it", view: "Closed" } });
+  expect(() => guri.readPaths()).toThrow('is a view, so it needs "by": "person"');
+  addPlugin(guri.dir, "closed", "", {});
+  guri.readPaths();
 });
 
 test("a private conversation does not get to anybody else", async () => {

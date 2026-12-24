@@ -36,6 +36,7 @@ import { toChat } from "./gateway.js";
 import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
 import { createRoutines } from "./routines.js";
+import { EMPTY, askedIn, callsOf, decide, isCommand, reduce } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 
 export const BOT = "guri";
@@ -44,7 +45,6 @@ const RECENT_MESSAGES = 30; // how many a bot gets when it reads a channel
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
 const UNLOCK_MS = 15_000; // for the screens to connect again after the gateway opens
 const RETRY_MS = [5_000, 30_000, 120_000];
-const MAX_TURNS = 200; // finished turns a bot keeps in memory
 const MAX_BOT_REPLIES = 10; // in a row without using tools, so 5 round trips
 const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
@@ -67,7 +67,7 @@ const SETTINGS = {
 /** @typedef {{ name: string, model: string | null, password: string | null, channels?: string[], profile?: string | null, color?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot, and the paths of the channels it joined */
 
 /**
- * What a message holds:
+ * What a message holds, which is nothing when the person took it back before any bot read it:
  *   - `text`: what somebody said. From a bot it also ends its turn, and it is empty when it chose not to answer.
  *   - `system`: comes with the `text` that answers a command. The bot saves it, but it is not the bot who speaks.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
@@ -158,6 +158,7 @@ const SETTINGS = {
  * @property {number | null} [channel] where they are
  * @property {Work} [work] the turn of the command or the tool
  * @property {any} [screen] the connection of the screen
+ * @property {AbortSignal} [signal] it is aborted when a person stops the turn. What takes long should end then, because nobody waits for it anymore
  */
 
 /**
@@ -173,7 +174,23 @@ const SETTINGS = {
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
  * @property {{ name: string, title: string, url: string, env?: string }} [key] the API key that it needs, and the environment variable that can have it
  * @property {string} [when] for a plugin: the name in config.json that turns it on. Without a value there, it is as if the plugin did not say this path
+ * @property {string} [view] its title, if what it returns is a View. A person has to be able to reach it
  * @property {(input: Record<string, any>, who: Who) => any} run returns a text, or an object with a `text` and what an After has
+ */
+
+/**
+ * What a path with `view` returns: a list that any UI can show, as it wants. `title` goes over the one of the path. It is plain data, and its texts are only text.
+ * @typedef {{ title?: string, rows: ViewRow[] }} View
+ */
+/**
+ * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it.
+ * @typedef {{ id: string | number, title: string, text?: string, status?: string, inside?: ViewRow[], actions?: ViewAction[] }} ViewRow
+ */
+/**
+ * Something to do with a row: the first one is what Enter or a click does. It runs `path` for the person who is looking, so it has to be
+ * one that they can reach, and if it returns the id of a channel in `join` their screen goes there. `key` is one character, and
+ * `confirm` what to ask them before.
+ * @typedef {{ title: string, path: string, input?: Record<string, any>, key?: string, confirm?: string }} ViewAction
  */
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────
@@ -182,87 +199,15 @@ export const cut = (value, max) => value.length <= max ? value : `${value.slice(
 const isPath = (path) => /^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/.test(path);
 /** "/" is above every first level. */
 const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";
-const isCommand = (message) => message.person && message.content.text.startsWith("/");
 /** The names written with an @. */
 export const mentionsOf = (text) => [...text.toLowerCase().matchAll(/(?<![\w.@/-])@([a-z0-9_-]+)/g)].map((match) => match[1]);
 /** A message as a bot reads it. */
 export const label = ({ author, path, at, content }) => `[${content.system ? "system" : author} in ${path}, ${new Date(at).toLocaleString("sv")}] ${content.text}`;
-/** Who started a turn, and with what. */
-export const askedIn = (rows) => rows.find((row) => row.asks);
 
 /** A path as a provider gets it, to offer it as a tool. */
 function toolSpec(path) {
   const { as, help, params = [] } = { ...path, ...path.tool };
   return { name: as, description: help, input_schema: { type: "object", properties: Object.fromEntries(params.map((param) => [param.replace("?", ""), { type: "string" }])), required: params.filter((param) => !param.endsWith("?")) } };
-}
-
-// ─── The state ───────────────────────────────────────────────────────────────────────────────────
-// Pure functions: they never change what they receive.
-
-/** @type {State} */
-const EMPTY = { places: {}, turn: [], waiting: [] };
-
-/**
- * @param {State} state
- * @param {Seen} row
- * @returns {State}
- */
-function reduce(state, row) {
-  if (!row.own) return { ...state, waiting: [...state.waiting, row] };
-
-  const { text, start } = row.content;
-  // A message can arrive while the bot works, so its place is where it was read and not where it was saved.
-  const read = state.waiting.filter((other) => other.id <= row.read);
-  const waiting = state.waiting.filter((other) => other.id > row.read);
-  const turn = [...state.turn.filter((other) => other.id !== row.id), ...read, row];
-
-  if (text === undefined) return { ...state, turn, waiting };
-  if (!row.direct) return { ...state, turn: [], waiting };
-
-  const before = state.places[row.channel] ?? { summary: "", past: [] };
-  const place = start === undefined
-    ? { ...before, past: [...before.past, turn].slice(-MAX_TURNS) }
-    : { summary: start, past: [] };
-  return { places: { ...state.places, [row.channel]: place }, turn: [], waiting };
-}
-
-/**
- * The tools the model asked for in one step.
- * @returns {OpenCall[]}
- */
-export const callsOf = (step, rows) => step.content.blocks.filter(({ type }) => type === "tool_use")
-  .map((call) => ({ call, row: rows.find((row) => row.content.call === call.id) }));
-
-/**
- * The messages to answer together: those of one person in one channel, up to the first of another. A command goes alone.
- * @param {Seen[]} waiting
- * @returns {Seen[]}
- */
-function nextBatch(waiting) {
-  const first = waiting.find((row) => row.asks);
-  const other = (row) => row.channel !== first.channel || row.author !== first.author || isCommand(row) || isCommand(first);
-  const end = waiting.find((row) => row.asks && row !== first && other(row));
-
-  return first ? waiting.filter((row) => !end || row.id < end.id) : [];
-}
-
-/**
- * @param {State} state
- * @returns {Work | undefined} nothing when the bot has nothing to do
- */
-function decide({ turn, waiting }) {
-  const rows = turn.length ? turn : nextBatch(waiting);
-  const asked = rows.find((row) => row.asks);
-  const steps = rows.filter((row) => row.content.blocks);
-  const read = turn.at(-1)?.read ?? rows.at(-1)?.id;
-  const work = { channel: asked?.channel, read, rows, steps: steps.length };
-
-  if (!asked) return undefined;
-  if (isCommand(asked)) return { type: "command", ...work };
-  for (const open of steps.flatMap((step) => callsOf(step, rows))) {
-    if (open.row?.content.result === undefined) return { type: "tool", ...work, open };
-  }
-  return { type: "step", ...work };
 }
 
 // ─── The program ─────────────────────────────────────────────────────────────────────────────────
@@ -280,10 +225,14 @@ export class Guri extends Db {
   jobs = new Map();
   /** @type {Map<string, number>} the last message each bot has read, counting the step it is on */
   reading = new Map();
+  /** @type {Map<string, { work: Work, stop: AbortController }>} what each bot is doing now */
+  turns = new Map();
   /** called when there is something new to show */
   onChange = () => {};
   /** @type {(channel: number, text: string) => void} called when something goes wrong in a channel and there is no message about it */
   onNotice = () => {};
+  /** @type {(path: string) => void} called when what a view returns is not the same anymore */
+  onRefresh = () => {};
   /** @type {(person: string, channel: number) => Screen[]} the ones that person has open in the channel */
   screens = () => [];
   /** @type {Map<string, { key: Buffer, accounts: Record<string, string> }>} the people who logged in, with the accounts they connected, by model */
@@ -331,7 +280,8 @@ export class Guri extends Db {
       const before = paths.get(path);
       if (replaces && !before) continue;
       if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
-      const { key } = { ...before, ...facts };
+      const { key, view, by } = { ...before, ...facts };
+      if (view && !by?.includes("person")) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person"`);
       const run = async (input, who = {}) => {
         const { [name]: run } = await this.plugins.load(plugin);
         if (typeof run !== "function") throw new Fatal(`${path} needs ${name}, and the plugin ${plugin} does not export it`);
@@ -370,6 +320,9 @@ export class Guri extends Db {
 
   /** The paths that have a name, which a "person" writes as /commands and a "bot" uses as tools. The ones with `call` a bot only reaches with the tool of that name. */
   usable = (by) => [...this.paths.values()].filter((one) => one.as && one.by?.includes(by) && !(by === "bot" && one.call));
+
+  /** What the plugins have to show, besides the channels. */
+  views = () => [...this.paths.values()].filter(({ view }) => view).map(({ path, view }) => ({ path, title: view }));
 
   // The agents and the settings
 
@@ -695,6 +648,17 @@ export class Guri extends Db {
     this.pump();
   }
 
+  /** Takes back a message that no bot has started with. Its row stays empty, because without it the next message could get the same id. */
+  take(id, person) {
+    const [message] = this.find("m.id = ?", id);
+    const bots = [...this.states].filter(([bot]) => message?.author === person && message.content.text && this.asks(bot, message));
+    if (!bots.length || !bots.every(([bot, { waiting }]) => id > (this.reading.get(bot) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read");
+    this.sql("UPDATE messages SET content = '{}' WHERE id = ?", id);
+    for (const [bot, state] of bots) this.states.set(bot, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
+    this.onChange();
+    return message.content.text;
+  }
+
   // The work of the bots
 
   /** Makes every bot attend what it has pending. */
@@ -714,18 +678,35 @@ export class Guri extends Db {
     let tries = 0;
 
     for (let work = decide(this.states.get(bot)); work && !this.stopped; work = decide(this.states.get(bot))) {
+      const stop = new AbortController();
+      const { signal } = stop;
+      const cut = new Promise((done) => signal.addEventListener("abort", done));
+      this.turns.set(bot, { work, stop });
       try {
         this.reading.set(bot, work.read);
         this.onChange();
-        await this[work.type](bot, work); // command, step or tool
+        await Promise.race([this[work.type](bot, work, signal), cut]); // command, step or tool. Each one saves nothing after the signal
         tries = 0;
       } catch (error) {
         const wait = error instanceof Fatal ? undefined : RETRY_MS[tries++];
         this.onNotice(work.channel, `${bot} failed in ${this.channelPath(work.channel)}${wait ? ", retrying" : ""}: ${error.message}`);
-        if (wait) await Promise.race([Bun.sleep(wait), this.stopping.promise]);
+        if (wait) await Promise.race([Bun.sleep(wait), this.stopping.promise, cut]);
         else this.say(bot, work, { text: `I could not finish: ${error.message}` });
       }
+      if (!signal.aborted) continue;
+      tries = 0;
+      this.cutShort(bot, work, signal.reason);
     }
+    this.turns.delete(bot);
+  }
+
+  /** Ends a turn that a person stopped. Every tool that it asked for needs a result, or no provider takes the conversation again. */
+  cutShort(bot, work, person) {
+    const { turn } = this.states.get(bot);
+    for (const { call, row } of turn.filter((one) => one.content.blocks).flatMap((step) => callsOf(step, turn))) {
+      if (row?.content.result === undefined) this.say(bot, work, { call: call.id, result: `Error: ${person} stopped it${row ? " halfway, and it may have been done" : " before it started"}`, failed: true }, row?.id);
+    }
+    this.say(bot, work, { text: `${person} stopped ${bot}.`, system: true });
   }
 
   /** With an `id` it updates that message. */
@@ -738,19 +719,21 @@ export class Guri extends Db {
     }
   }
 
-  async command(bot, work) {
+  async command(bot, work, signal) {
     const [name, ...words] = askedIn(work.rows).content.text.slice(1).trim().split(/\s+/);
-    const { text, start, ...after } = await this.run("person", name, words.filter((word) => word.toLowerCase() !== `@${bot}`), work, bot);
+    const { text, start, ...after } = await this.run("person", name, words.filter((word) => word.toLowerCase() !== `@${bot}`), work, bot, signal);
+    signal.throwIfAborted();
     this.say(bot, work, { text, start, system: true });
     this.move(work, after);
   }
 
-  async step(bot, work) {
+  async step(bot, work, signal) {
     const limit = this.setting("max_steps", this.channelPath(work.channel));
     if (work.steps >= limit) throw new Fatal(`reached the limit of ${limit} steps without finishing`);
     const who = { person: askedIn(work.rows).author, bot, channel: work.channel };
     if (!work.steps) Promise.resolve().then(() => this.call("agent/wake", {}, who)).catch((error) => this.onNotice(work.channel, `${bot}: ${error.message}`)); // the model does not wait for it
-    const { content, stop, text } = await this.ask(bot, work.channel, work.rows);
+    const { content, stop, text } = await this.ask(bot, work.channel, work.rows, signal);
+    signal.throwIfAborted();
     if (stop === "tool_use") return void this.say(bot, work, { blocks: content });
 
     const endings = { end_turn: text, refusal: `${bot} cannot answer this request.` };
@@ -763,14 +746,15 @@ export class Guri extends Db {
     this.move(work, after);
   }
 
-  async tool(bot, work) {
+  async tool(bot, work, signal) {
     const { call, row } = work.open;
     /** @type {Outcome} */
     let outcome = { text: "Error: it was interrupted halfway and may have been done. Check it before you do it again", failed: true };
     // Saved before running, so a crash in the middle leaves a trace that it had started.
     const { id } = row ?? this.say(bot, work, { call: call.id });
 
-    if (!row) outcome = await this.run("bot", call.name, call.input, work, bot);
+    if (!row) outcome = await this.run("bot", call.name, call.input, work, bot, signal);
+    signal.throwIfAborted();
     const { text, failed, ...after } = outcome;
     const later = Object.keys(after).length > 0;
     this.say(bot, work, { call: call.id, result: later ? `${text}\n[it applies when this answer ends]` : text, failed, after: later ? after : undefined }, id);
@@ -783,7 +767,7 @@ export class Guri extends Db {
    * @param {string[] | Record<string, any>} input by position from a person, by name from a bot
    * @returns {Promise<Outcome>}
    */
-  async run(by, name, input, work, bot) {
+  async run(by, name, input, work, bot, signal) {
     const found = this.usable(by).find((one) => one.as === name);
     const { params = [] } = by === "bot" ? { ...found, ...found?.tool } : found ?? {};
     const args = {};
@@ -797,7 +781,7 @@ export class Guri extends Db {
         if (value) args[key] = value;
         else if (key === param) throw new Error(`"${key}" is missing`);
       }
-      const result = await found.run(args, { person: askedIn(work.rows)?.author, bot, tool: by === "bot", channel: work.channel, work });
+      const result = await found.run(args, { person: askedIn(work.rows)?.author, bot, tool: by === "bot", channel: work.channel, work, signal });
       const { text = JSON.stringify(result) ?? "Done.", start, join, quit } = typeof result === "string" ? { text: result } : result ?? {};
       // Always a text: a message of a bot without one does not end its turn.
       return { text: String(text), ...Object.fromEntries(Object.entries({ start, join, quit }).filter(([, value]) => value !== undefined)) };
@@ -813,9 +797,9 @@ export class Guri extends Db {
    * @param {Seen[]} rows the current turn
    * @returns {Promise<{ content: Block[], stop: string, text: string }>} `text` is the one in `content`
    */
-  async ask(bot, channel, rows) {
+  async ask(bot, channel, rows, signal) {
     const path = this.channelPath(channel);
-    const who = { person: askedIn(rows).author, bot, channel };
+    const who = { person: askedIn(rows).author, bot, channel, signal };
     const { content, stop } = await this.call("model/ask", {
       model: this.agent(bot).model,
       system: this.prompt(bot, (await this.call("agent/place", {}, who)).text),
@@ -868,4 +852,4 @@ export class Guri extends Db {
   ].filter(Boolean).join("\n\n");
 }
 
-export { Fatal, decide, reduce };
+export { Fatal };

@@ -3,7 +3,7 @@
  * opens the gateway and a UI. How a call travels is only here: what each path does and who can reach it is in paths.js and guri.js.
  *
  * A screen sends { id, path, input } and gets { id, output } or { id, error }. The events come on their own, as
- * { event, data }: `view/changed`, `channel/move`, `notice/show` and `session/quit`. connect() in ui.js is the other end.
+ * { event, data }: `view/changed`, `view/refresh`, `channel/move`, `notice/show` and `session/quit`. connect() in ui.js is the other end.
  */
 import { Database } from "bun:sqlite";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
@@ -12,9 +12,10 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { WORKING } from "./db.js";
-import { BOT, Fatal, Guri, callsOf, cut, decide, label } from "./guri.js";
-import { Plugins } from "./plugins.js";
+import { BOT, Fatal, Guri, cut, label } from "./guri.js";
+import { Plugins, SHARED } from "./plugins.js";
 import { describe } from "./routines.js";
+import { callsOf, decide } from "./turns.js";
 import { connect, connectUi } from "./ui.js";
 
 const SOCKET = "guri.sock"; // in the folder of the data
@@ -71,10 +72,10 @@ export function toChat(rows, finished, images) {
 /**
  * Runs a program for a bot on this machine. It is what the path program/run does if no plugin says something else.
  * @param {Program} program
- * @param {{ folder: string, secrets: string[] }} where it starts, and the environment variables that it must not get
+ * @param {{ folder: string, secrets: string[], signal?: AbortSignal }} where it starts, the environment variables that it must not get, and what stops it before its time
  * @returns {Promise<Ran>}
  */
-export async function runProgram({ command, env, input, seconds, maxChars = Infinity, home }, { folder, secrets }) {
+export async function runProgram({ command, env, input, seconds, maxChars = Infinity, home }, { folder, secrets, signal }) {
   if (!Bun.which(command[0])) throw new Fatal(`${command[0]} is not installed where the gateway runs`);
   const { USER, TMPDIR, LANG, PATH } = process.env;
   const empty = home && mkdtempSync(join(tmpdir(), "guri-home-"));
@@ -90,12 +91,15 @@ export async function runProgram({ command, env, input, seconds, maxChars = Infi
   const read = async (stream, name) => { for await (const chunk of stream.pipeThrough(new TextDecoderStream())) ran[name] = (ran[name] + chunk).slice(-maxChars); };
 
   process.once("exit", kill);
+  signal?.addEventListener("abort", kill);
+  if (signal?.aborted) kill();
   try {
     const ended = await Promise.race([Promise.all([proc.exited, read(proc.stdout, "output"), read(proc.stderr, "errors")]), Bun.sleep(seconds * 1_000)]);
     if (!ended) kill();
     return { ...ran, ...(ended ? { code: ended[0] } : { stopped: seconds }) };
   } finally {
     process.off("exit", kill);
+    signal?.removeEventListener("abort", kill);
     if (empty) rmSync(empty, { recursive: true, force: true });
   }
 }
@@ -152,6 +156,7 @@ function viewOf(guri, channel, person) {
     work: work && { bot: work.bot, type: work.type, color: colors[work.bot], open: work.open && { call: { name: work.open.call.name } } },
     places: placesOf(guri, person).map(({ last, ...row }) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), last: last && message({ ...last, content: { ...last.content, child: undefined } }) })),
     statuses: guri.statuses().map((one) => ({ ...one, busy: one.name === WORKING })),
+    views: guri.views(),
     master: guri.master(),
     accounts: guri.accountsFor(person),
     commands: guri.usable("person").map(({ as, params = [], help }) => ({ name: as, params, help })),
@@ -176,7 +181,7 @@ export function serve(guri, path) {
       if (channel === socket.data.channel) socket.data.channel = id; // it can be a path
       emit(socket, "view/changed", viewOf(guri, id, person));
     } catch (error) {
-      if (channel !== null) {
+      if (channel !== null && channel === socket.data.channel) {
         socket.data.channel = null;
         emit(socket, "channel/move", { channel: null });
       }
@@ -190,7 +195,7 @@ export function serve(guri, path) {
 
     if (!data.person) return output;
     sockets.add(socket);
-    show(socket, output?.join ?? input.channel); // before the answer, so whoever waits for it already has the view
+    show(socket, Number.isInteger(output?.join) ? output.join : undefined); // before the answer, so whoever waits for it already has the view
     return output;
   }
 
@@ -215,6 +220,7 @@ export function serve(guri, path) {
     console.error(text);
     for (const socket of sockets) if (channel === undefined || socket.data.channel === channel) emit(socket, "notice/show", { text });
   };
+  guri.onRefresh = (path) => { for (const socket of sockets) emit(socket, "view/refresh", { path }); };
   guri.screens = (person, channel) => [...sockets].filter(({ data }) => data.person === person && data.channel === channel).map((socket) => ({
     join: (target) => emit(socket, "channel/move", { channel: target }),
     quit: () => emit(socket, "session/quit"),
@@ -406,7 +412,7 @@ async function connectSoon(url) {
 }
 
 /**
- * Opens a UI, and again each time that a plugin or ui.js changes.
+ * Opens a UI, and again each time that a plugin or what the screens share changes.
  * @param {string} name the one of the path <name>/ui/open, which a plugin does
  * @param {string} dir
  */
@@ -449,5 +455,5 @@ export async function openUi(name, dir) {
     timer = setTimeout(reload, RELOAD_MS);
   };
   for (const folder of [plugins.own, plugins.included].filter(existsSync)) watch(folder, { recursive: true }, changed);
-  if (!plugins.packed) watch(import.meta.dir, (_, name) => { if (name === "ui.js") changed(); });
+  if (!plugins.packed) watch(import.meta.dir, (_, name) => { if (SHARED.includes(name)) changed(); });
 }

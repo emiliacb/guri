@@ -24,17 +24,19 @@ With [Bun](https://bun.sh), `bun src/main.js tui` does the same without a binary
 - `dist/guri-core`: without plugins
 - `dist/guri-full`: with Claude, the terminal and the web
 
-A plugin adds paths of its own or replaces any of them: a provider like Claude, an agent like @claude, a command, a whole UI.
+A plugin adds paths of its own or replaces any of them: a provider like Claude, an agent like @claude, a command, a view that the screens show as a tab, a whole UI.
 
 Your data is in `~/.guri`, and your plugins in `~/.guri/plugins`. One with the name of an included plugin replaces it.
 
 From the source, guri goes on with the new code each time that it changes, if `guri check` says that it works.
 
-- `src/`: the core. `main.js` opens it, `guri.js` is the bots, `paths.js` everything that it does, by path, `schema.sql` and `db.js` the tables, `gateway.js` the connections, `routines.js` writes the scheduled messages, `plugins.js` finds the plugins and `ui.js` is what every screen shares
+- `src/`: the core. `main.js` opens it, `guri.js` is the bots, `turns.js` what each one does next, `paths.js` everything that it does, by path, `schema.sql` and `db.js` the tables, `gateway.js` the connections, `routines.js` writes the scheduled messages, `plugins.js` finds the plugins and `ui.js` is what every screen shares, with the sidebars in `sidebar.js`
 - `plugins/`: the included ones. `boat` is off until `config.json` says so: it gives each agent a Linux machine of its own, for a gateway on a small server
 - `skills/`: short guides, for you and for the bots
 - `tests/`: `bun test tests/unit`, `bun test tests/ui` (it needs Chrome) and `bun test tests/lint`, or all with `bun test`
 
 After cloning it, `git config core.hooksPath .githooks` turns on the check of the commits.
 
-Write `/routine 09:00 1d check the mail` to have it done each day at that time, in UTC, in a channel of its own. `/help` shows every command.
+Write `/routine 09:00 1d check the mail` to have it done each day at that time, in UTC, in a channel of its own.
+
+Write `/help` inside to see the commands. In both screens ← goes to the channels and → to the private conversations, one level at a time: ↑ and ↓ choose, → goes into one and ← goes back, Enter opens it to write there, Space opens it and stays, Tab goes to the other side and Escape back to the text. With tabs, ← from the first level or ↑ from the first row goes to them.

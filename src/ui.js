@@ -3,8 +3,10 @@
  * tui/message/list, and a plugin.json or the table `ui` say which function of which plugin it is. Then the connection with the gateway,
  * which is all that a UI made from scratch needs, and what the terminal and the browser do the same way.
  *
- * The browser loads this file too, so it cannot use anything of Bun.
+ * The sidebars are in sidebar.js. The browser loads both files, so they cannot use anything of Bun.
  */
+
+import { createSidebars, readView } from "./sidebar.js";
 
 /** @typedef {{ path: string, plugin: string, function: string }} Row what does a path, as path/list gives it */
 
@@ -110,6 +112,7 @@ function callOf(text, channel) {
  */
 export function createApp(url, { state, quit }) {
   const views = new Map(); // the last one of each channel
+  const lists = new Map(); // what each view of a plugin returned, by its path
   let latest; // view, of any channel
   let looking; // the channel the gateway was asked for
   let connection;
@@ -122,9 +125,31 @@ export function createApp(url, { state, quit }) {
   function viewOf(channel) {
     if (channel !== looking && live) {
       looking = channel;
+      for (const list of lists.values()) list.stale = true; // it can be of the channel
       connection.call("view/open", { channel }).catch(() => {});
     }
     return views.get(channel);
+  }
+
+  /** What a view of a plugin returned. With `ask` it is asked for if there is something new, also after an error, and only once at a time. */
+  function listOf(path, ask) {
+    const list = lists.get(path) ?? { items: [], stale: true };
+    lists.set(path, list);
+    if (!ask || !list.stale || list.asked || !live) return list;
+    Object.assign(list, { stale: false, asked: true });
+    connection.call(path)
+      .then((data) => Object.assign(list, { error: "" }, readView(data)))
+      .catch(({ message }) => Object.assign(list, { items: [], error: message }))
+      .finally(() => {
+        Object.assign(list, { loaded: true, asked: false });
+        app.onChange();
+      });
+    return list;
+  }
+
+  function refresh(path) {
+    listOf(path).stale = true;
+    app.onChange();
   }
 
   function tell(text) {
@@ -141,6 +166,7 @@ export function createApp(url, { state, quit }) {
     if (event === "session/quit") app.quit();
     else if (event === "channel/move") move(data.channel);
     else if (event === "notice/show") tell(data.text);
+    else if (event === "view/refresh") refresh(data.path);
     else if (event === "view/changed") {
       latest = data;
       views.set(data.channel, data);
@@ -155,6 +181,7 @@ export function createApp(url, { state, quit }) {
       connection = mine;
       account = token ? { token } : attempt;
       looking = undefined;
+      lists.clear();
       live = true;
       Object.assign(state, { person, token });
       if (typeof state.channel !== "number") state.channel = null;
@@ -205,6 +232,9 @@ export function createApp(url, { state, quit }) {
     call: (path, input) => connection.call(path, input),
     messages: (channel) => viewOf(channel)?.messages ?? [],
     work: (channel) => viewOf(channel)?.work,
+    views: () => latest.views,
+    view: listOf,
+    refresh,
     places: () => latest.places,
     placeName: (channel) => latest.places.find(({ id }) => id === channel)?.name ?? views.get(channel)?.name ?? "",
     commands: () => latest.commands,
@@ -240,7 +270,7 @@ export function channelText({ status, deadline, goal, description }) {
 export const activityOf = ({ count, last }) => count ? `${count} message${count === 1 ? "" : "s"} · last ${when(last)}` : "no messages yet";
 
 /** What a bot is doing, with a mark that moves. */
-export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.open ? `using ${work.open.call.name}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s`;
+export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.open ? `using ${work.open.call.name}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s · Esc stops it`;
 
 /** Each reply goes after the last message it had read, and not after the ones that arrived while it was made. */
 function inOrder(messages) {
@@ -303,12 +333,12 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
   let hidden = false; // the drawer, until something is typed
   let names; // of the channels and private conversations, to complete them
   let picked; // the id of the message of a subchannel, selected with the arrows
-  let side; // the sidebar that has the keys: `where` is left or right, `above` the channel it went into, `id` the chosen row, `held` whether the arrows move it and `live` whether they open what they choose
   let copied; // the timer of its notice
+  let taking = false; // a message that waited, to edit it
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
   let asking; // for the account that a bot needs, with the message that waits for it in `pending`
 
-  state.folded ??= {}; // the statuses that this screen folded or unfolded, by name
+  const sides = createSidebars({ app, go, edit });
 
   function go(channel) {
     Object.assign(state, { channel, scroll: (erased.times = 0) });
@@ -344,129 +374,10 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
 
   /** Asks the gateway for a change, and says what went wrong. */
   function edit(path, input) {
-    app.call(path, input).catch((error) => {
+    return app.call(path, input).catch((error) => {
       state.notice = error.message;
       redraw();
     });
-  }
-
-  /**
-   * One level of the channels, on the left, or of the private conversations, on the right: the first one, or while it has the
-   * keys the one it went into. Its `rows` are the pinned statuses, the channels without one and the other statuses, each one with its
-   * channels below, and then, at the end of the column, the one of who is working and the folded ones. `bottom` is where these start, or -1. The one on the screen is open: what it has inside goes below it, with a larger `depth` and the id of its parent in `inside`. `chosen` is -1 while it does not have the keys, and `more` says that a channel has others inside.
-   * @param {"left" | "right"} where
-   */
-  function sidebar(where) {
-    const known = app.places();
-    const places = state.channel === null || known.some(({ id }) => id === state.channel) ? known : [...known, { id: state.channel, name: app.placeName(state.channel) }];
-    const all = places.filter(({ name }) => name.startsWith("@") === (where === "right"));
-    const parentOf = (item) => all.filter(({ name }) => item?.name.startsWith(`${name}/`)).sort((a, b) => b.name.length - a.name.length)[0];
-    const focused = side?.where === where;
-    const above = all.find(({ id }) => focused && id === side.above);
-    const here = `${app.placeName(state.channel)}/`;
-    const rowsIn = (parent, depth) => all.filter((item) => parentOf(item) === parent).map((item) => ({
-      ...item,
-      title: item.name.slice(parent ? parent.name.length + 1 : 0),
-      more: all.some((other) => parentOf(other) === item),
-      depth,
-      inside: depth ? parent.id : undefined,
-    }));
-    const open = (row) => here.startsWith(`${row.name}/`) ? [row, ...grouped(rowsIn(all.find(({ id }) => id === row.id), row.depth + 1), row.depth + 1, row.id)] : [row];
-    const statuses = app.statuses();
-    /** The rows of a level: each status that has some goes with its channels below, then the busy one and last the folded ones. */
-    function grouped(level, depth, inside) {
-      const keyOf = ({ name }) => inside ? `${name}/${inside}` : name; // each level folds its own
-      const isFolded = (status) => state.folded[keyOf(status)] ?? Boolean(status.collapsed);
-      const groups = (wanted) => statuses.filter(wanted).flatMap((status) => {
-        const [channels, folded] = [level.filter((item) => item.status === status.name), isFolded(status)];
-        return !channels.length ? [] : [{ ...status, id: `/${keyOf(status)}`, title: status.name, header: true, folded, count: channels.length, depth, inside }, ...(folded ? [] : channels.flatMap(open))];
-      });
-      const isLow = (one) => one.busy || isFolded(one);
-      return [...groups((one) => one.pinned && !isLow(one)), ...level.filter(({ status }) => !status).flatMap(open), ...groups((one) => !one.pinned && !isLow(one)), ...groups(({ busy }) => busy), ...groups((one) => !one.busy && isFolded(one))];
-    }
-    const rows = grouped(rowsIn(above, 0), 0);
-
-    const current = rows.findLastIndex(({ header, name }) => !header && here.startsWith(`${name}/`));
-    const found = rows.findIndex(({ id }) => id === side?.id);
-    const bottom = rows.findIndex(({ header, depth, busy, folded }) => header && !depth && (busy || folded));
-    return { above, up: parentOf(above), rows, bottom, current, chosen: focused ? Math.max(0, [found, current, rows.findIndex(({ header }) => !header)].find((at) => at >= 0) ?? 0) : -1, held: focused && Boolean(side.held) };
-  }
-
-  const fold = ({ id }, folded) => { state.folded[id.slice(1)] = folded; };
-
-  /** The rows that one can change places with: the ones of its level. */
-  const lineOf = (rows, { inside }) => rows.filter((one) => one.inside === inside);
-
-  /**
-   * Puts a row before the one at an index, or at the end. A channel gets the status it falls in.
-   * @param {any[]} all
-   * @param {any} row
-   * @param {number} at
-   */
-  function place(all, row, at) {
-    const rows = lineOf(all, row);
-    const index = lineOf(all.slice(0, at), row).length;
-    if (rows[index] === row || rows[index - 1] === row) return;
-    if (row.header) {
-      const next = rows.slice(index).find(({ header, pinned }) => header && pinned === row.pinned);
-      if (next !== row) edit("status/edit", { name: row.name, before: next?.name ?? null });
-      return;
-    }
-    const [next, last] = [rows[index], rows[index - 1]];
-    const into = next && !next.header ? next.status : last?.header ? last.name : last?.status;
-    if (last?.header) fold(last, false);
-    edit("channel/edit", { channel: row.id, status: into ?? "", before: next && !next.header ? next.id : null });
-  }
-
-  /** Moves a row one place up or down. A status goes over the whole one next to it. */
-  function shift(all, row, step) {
-    const rows = lineOf(all, row);
-    const at = rows.indexOf(row);
-    if (!row.header) {
-      if (rows[at + step]) place(rows, row, step < 0 ? at - 1 : at + 2);
-      return;
-    }
-    const same = rows.filter(({ header, pinned, folded, busy }) => header && pinned === row.pinned && folded === row.folded && !busy && !row.busy);
-    const to = same.indexOf(row) + step;
-    if (same[to]) edit("status/edit", { name: row.name, before: same[step < 0 ? to : to + 1]?.name ?? null });
-  }
-
-  /** The key of a status gives it to a channel, or takes it away. Any key on a status becomes its own. */
-  function shortcut(row, key) {
-    const status = app.statuses().find((one) => one.key === key);
-    if (row.header) edit("status/edit", { name: row.name, key: status?.name === row.name ? "" : key });
-    else if (status) edit("channel/edit", { channel: row.id, status: row.status === status.name ? "" : status.name });
-    return row.header || Boolean(status);
-  }
-
-  /** What a key does in a sidebar. False if it is for the text, and then the sidebar gives up the keys. */
-  function sideKey(key) {
-    const { where } = side;
-    const { above, up, rows, chosen: at, held } = sidebar(where);
-    const row = rows[at];
-    const step = { up: -1, down: 1 }[key];
-
-    side.id = row?.id; // it can change place now
-    if (key === "tab") side = { where: where === "left" ? "right" : "left", live: side.live };
-    else if (!row) side = undefined;
-    else if (step && held) shift(rows, row, step);
-    else if (step) side.id = rows[(at + step + rows.length) % rows.length].id;
-    else if (key === app.master()) side.held = !held;
-    else if (held) side.held = false;
-    else if (row.header && (key === "enter" || key === " " || key === "right" || (key === "left" && !row.folded))) fold(row, key === "left" || (key !== "right" && !row.folded));
-    else if (key === "left" && row.inside) side.id = row.inside;
-    else if (key === "left") side = above ? { ...side, above: up?.id, id: above.id } : side;
-    else if (key === "right") side = row.more ? { ...side, above: row.id, id: undefined } : side;
-    else if (key === "enter" || key === " ") {
-      side = key === " " ? { ...side, live: true } : undefined;
-      go(row.id);
-    } else if (key.length !== 1 || !shortcut(row, key)) {
-      side = undefined;
-      return false;
-    }
-    const next = side?.live && !held && row && key !== "tab" && sidebar(where);
-    if (next && !next.rows[next.chosen].header) go(next.rows[next.chosen].id);
-    return key === "tab" || Boolean(row);
   }
 
   /** What a key does with the subchannels on the screen. Up selects one when nothing is typed. False if it is for the text. */
@@ -499,7 +410,8 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
 
   /** Leaves the keys for the text. */
   function release() {
-    [side, picked, chosen] = [undefined, undefined, 0];
+    sides.close();
+    [picked, chosen] = [undefined, 0];
   }
 
   /** What the person gave for the account. The message that was waiting for it goes after. */
@@ -534,6 +446,23 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     return true;
   }
 
+  function warn({ message }) {
+    state.notice = message;
+    redraw();
+  }
+
+  /** The last message of the person that still waits goes back to where it was written. False if there is none, or something is written. */
+  function takeLast() {
+    if (taking) return true;
+    const last = !field.text() && app.messages(state.channel).findLast(({ waiting, author }) => waiting && author === state.person);
+    if (!last) return false;
+    taking = true;
+    app.call("message/take", { id: last.id })
+      .then(({ text }) => field.set([text, field.text()].filter(Boolean).join("\n")), warn) // something can have been typed meanwhile
+      .finally(() => { taking = false; redraw(); });
+    return true;
+  }
+
   function attend(key) {
     if (key !== "backspace") erased.times = 0;
     if (asking) {
@@ -541,22 +470,24 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
       else if (key === "tab") api.copy(asking.command, copier);
       return ["escape", "tab", "up", "down"].includes(key);
     }
-    if (key === "escape") {
+    if (key === "escape" && !sides.question()) {
+      if (!sides.isOpen() && picked === undefined && !matches().items.length && app.work(state.channel)) app.call("turn/stop", { channel: state.channel }).catch(warn);
       release();
       hidden = true;
       return true;
     }
-    if (side) return sideKey(key);
+    if (sides.isOpen()) return sides.press(key);
     if (key === "backspace" && erase()) return true;
     if (key === "left" || key === "right") {
       if (field.text()) return false;
       release();
-      side = { where: key };
+      sides.enter(key);
       state.notice = "";
       return true;
     }
     const found = matches();
     if (found.choosing) return drawerKey(key, found);
+    if (key === "up" && picked === undefined && takeLast()) return true;
     if (cardKey(key)) return true;
     hidden = key === "up" || key === "down"; // a command from the history must not catch the next arrow
     chosen = 0;
@@ -609,37 +540,36 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     picked: () => picked,
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
     drawer() {
+      if (sides.question()) return sides.question();
       const { items, choosing } = matches();
       return { items, chosen: choosing ? chosen : -1 };
     },
-    sidebar,
-    /** What the mouse does with a row: a click is Enter on it, and with `index` it was dropped before that one. */
-    click(where, id, index) {
-      const above = side?.where === where ? side.above : undefined;
-      const { rows } = sidebar(where);
-      const row = rows.find((one) => one.id === id);
-      if (index !== undefined && row) place(rows, row, index);
-      else if (row?.header) fold(row, !row.folded);
-      else if (row) {
-        side = undefined;
-        go(row.id);
-      }
-      if (side) side = { where, above, id };
+    sidebar: sides.sidebar,
+    /** With the mouse, as createSidebars() says. */
+    click(...what) {
+      sides.click(...what);
       redraw();
     },
-    /** Gives the keys to a sidebar with the mouse: inside a channel, or on a row of the level where it is. */
-    enter(where, channel, id) {
-      side = { where, above: id ? side?.where === where && side.above : channel, id };
+    enter(...what) {
+      sides.enter(...what);
+      redraw();
+    },
+    choose(...what) {
+      sides.choose(...what);
+      redraw();
+    },
+    /** A click on one of the things in the drawer, which only a question attends. */
+    pick(index) {
+      if (!sides.question() || index < 0) return;
+      sides.press(index === sides.question().chosen ? "enter" : "down");
+      if (sides.question()) sides.press("enter");
       redraw();
     },
     edit,
     /** What the chosen channel has, or the one on the screen, or the keys of the chosen status. */
     about() {
-      const { rows, chosen: at, held } = side ? sidebar(side.where) : { rows: [] };
-      const row = rows[at];
-      if (held) return "arrows move it · Enter leaves it";
-      if (row?.header) return "Enter folds · any key becomes its shortcut";
-      return channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {});
+      const { row, text } = sides.chosen();
+      return text ?? (channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {}) || (row ? "Enter opens it · Space opens it and stays here" : ""));
     },
     /** Something was pasted. */
     close: release,
