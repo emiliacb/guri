@@ -13,7 +13,7 @@ import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { WORKING } from "./db.js";
 import { BOT, Fatal, Guri, callsOf, cut, decide, label } from "./guri.js";
-import { Plugins } from "./plugins.js";
+import { Plugins, SHARED } from "./plugins.js";
 import { connect, connectUi } from "./ui.js";
 
 const SOCKET = "guri.sock"; // in the folder of the data
@@ -404,7 +404,7 @@ async function connectSoon(url) {
 }
 
 /**
- * Opens a UI, and again each time that a plugin or ui.js changes.
+ * Opens a UI, and again each time that a plugin or what the screens share changes.
  * @param {string} name the one of the path <name>/ui/open, which a plugin does
  * @param {string} dir
  */
@@ -447,5 +447,5 @@ export async function openUi(name, dir) {
     timer = setTimeout(reload, RELOAD_MS);
   };
   for (const folder of [plugins.own, plugins.included].filter(existsSync)) watch(folder, { recursive: true }, changed);
-  if (!plugins.packed) watch(import.meta.dir, (_, name) => { if (name === "ui.js") changed(); });
+  if (!plugins.packed) watch(import.meta.dir, (_, name) => { if (SHARED.includes(name)) changed(); });
 }

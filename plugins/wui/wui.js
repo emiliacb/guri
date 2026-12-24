@@ -23,7 +23,7 @@ const MAX_DELAY = 30_000; // after many wrong passwords
 
 /** The code of the page, by path. It throws if some has an error. */
 function readFiles(plugins) {
-  const paths = new Map([["/ui.js", join(plugins.root, "src", "ui.js")]]);
+  const paths = new Map(["ui.js", "markdown.js"].map((name) => [`/${name}`, join(plugins.root, "src", name)]));
   for (const name of plugins.names()) {
     const folder = plugins.folderOf(name);
     for (const glob of ["*.{html,css,js}", "icons/*.svg"]) for (const file of new Bun.Glob(glob).scanSync(folder)) paths.set(`/plugins/${name}/${file}`, join(folder, file));

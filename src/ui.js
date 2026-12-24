@@ -5,6 +5,7 @@
  *
  * The browser loads this file too, so it cannot use anything of Bun.
  */
+export { parseMarkdown } from "./markdown.js";
 
 /** @typedef {{ path: string, plugin: string, function: string }} Row what does a path, as path/list gives it */
 
