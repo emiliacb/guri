@@ -100,6 +100,28 @@ export function openGoogle(redirect) {
     return problem(404, "Not Found");
   }
 
+  const instant = ({ date, dateTime }) => Date.parse(date ?? dateTime);
+
+  /** Only with what the plugin uses. The hours of the events of the tests have their offset. */
+  function calendar(method, id, query, body, pass) {
+    const no = method === "GET" ? without(pass, "calendar.events.owned", "calendar.events.owned.readonly") : without(pass, "calendar.events.owned");
+    if (no) return no;
+    const found = fake.events.find((one) => one.id === id);
+    if (id && !found) return problem(404, "Not Found");
+    if (method === "GET" && id) return Response.json(found);
+    if (method === "GET") {
+      if (query.get("fields") === "timeZone") return Response.json({ timeZone: fake.zone });
+      const [min, max] = ["timeMin", "timeMax"].map((name) => query.get(name));
+      if (![min, max].every((time) => /(Z|[+-]\d\d:\d\d)$/.test(time))) return problem(400, "Bad Request");
+      return Response.json({ timeZone: fake.zone, items: fake.events.filter((one) => instant(one.end) > Date.parse(min) && instant(one.start) < Date.parse(max)) });
+    }
+    if (!["all", "none"].includes(query.get("sendUpdates"))) return problem(400, "Bad Request");
+    const event = found ?? { id: `v${fake.events.length + 1}`, status: "confirmed" };
+    const changes = Object.fromEntries(Object.entries(body).map(([name, value]) => [name, value?.date === null ? { dateTime: value.dateTime, timeZone: value.timeZone } : value?.dateTime === null ? { date: value.date } : value]));
+    if (!found) fake.events.push(event);
+    return Response.json(Object.assign(event, changes));
+  }
+
   async function answer(request) {
     const url = new URL(request.url);
     const [, host, ...rest] = url.pathname.split("/");
@@ -115,6 +137,7 @@ export function openGoogle(redirect) {
     if (!found) return problem(401, "Invalid Credentials");
     if (fake.fails) return fake.fails();
     if (host === "gmail.googleapis.com") return gmail(request.method, path.replace("/gmail/v1/users/me", ""), url.searchParams, body, found);
+    if (host === "www.googleapis.com" && path.startsWith("/calendar/v3/calendars/primary/events")) return calendar(request.method, path.split("/")[6], url.searchParams, body, found);
     return problem(404, "Not Found");
   }
 
