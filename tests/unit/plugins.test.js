@@ -51,7 +51,7 @@ test("the plugin of the guide does it all at once: a provider, an agent, a path 
   const refreshed = [];
   guri.onRefresh = (path) => refreshed.push(path);
   const emilia = await client(guri).login("emilia");
-  expect(guri.views()).toEqual([{ path: "GET /dice", title: "Dice" }]);
+  expect(guri.views()).toContainEqual({ path: "GET /dice", title: "Dice", kind: "list" });
   const seen = async () => readView(await emilia.ask("GET /dice")).items;
   const [{ actions: [action] }, ...rolls] = await seen();
   expect(rolls.map(({ title, status }) => `${title}, ${status}`)).toEqual(["emilia got a 1, rolled", "emilia got a 1, rolled"]);
@@ -78,7 +78,9 @@ test("the rows of a view go in one list, with a key for each action, and what is
   expect(title).toBe("a b");
   expect(items.map(({ id, parent }) => [id, parent])).toEqual([[1, undefined], [2, 1]]);
   expect(items[0].actions.map(({ key }) => key)).toEqual(["1", "2"]);
-  expect(readView(undefined).items).toEqual([]);
+  expect(readView(undefined)).toMatchObject({ kind: "list", items: [] });
+  const columns = [{ title: "Done", cards: [{ id: 1, title: "one" }] }];
+  expect(readView({ kind: "board", columns })).toMatchObject({ kind: "board", columns, items: [] });
   expect(() => readView({ rows: "text" })).toThrow("have to be a list");
   expect(() => readView({ rows: [{ title: "no id" }] })).toThrow("needs an id and a title");
 });
