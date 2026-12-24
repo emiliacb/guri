@@ -11,11 +11,11 @@ const API_BETAS = "server-side-fallback-2026-07-01,thinking-binding-controls-202
 const API_MODELS = { opus: "claude-opus-5-6", sonnet: "claude-sonnet-5-6", haiku: "claude-haiku-5-5", fable: "claude-fable-5-2" };
 
 /** @type {import("guri").Ask} */
-export async function askApi({ key, model, system, messages, tools, effort, maxTokens, seconds }) {
+export async function askApi({ key, model, system, messages, tools, effort, maxTokens, seconds }, { signal } = {}) {
   if (!key) throw new Fatal("the Claude API key is missing. Open the gateway again with --key");
   const response = await fetch(API_URL, {
     method: "POST",
-    signal: AbortSignal.timeout(seconds * 1_000),
+    signal: AbortSignal.any([AbortSignal.timeout(seconds * 1_000), signal].filter(Boolean)),
     timeout: false, // Bun cuts at five minutes by default, and a long answer can take more
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": API_VERSION, "anthropic-beta": API_BETAS },
     body: JSON.stringify({
