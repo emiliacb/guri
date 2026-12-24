@@ -237,3 +237,15 @@ test("a photo arrives with what they wrote below, and the token only goes to Met
   expect(texts().slice(1)).toEqual(["the token is only for Meta", "it is bigger than 10 MB", "WhatsApp: failed (100)"].map((text) => expect.stringContaining(text)));
   expect(said(guri)).toHaveLength(1);
 });
+
+test("a message is marked as read, with the sign of typing, only when a bot is on it", async () => {
+  const guri = await linked();
+  const signs = () => graph.requests.filter(({ body }) => body?.status === "read").map(({ body }) => body);
+  await arrive(guri, messageFrom("US.999", "hello"));
+  expect(signs()).toEqual([]);
+  const message = messageFrom(ME, "hello");
+  provider.answers = [new Promise((done) => setTimeout(done, 100, "done"))];
+  await arrive(guri, message);
+  expect(signs()).toEqual([{ messaging_product: "whatsapp", status: "read", message_id: message.id, typing_indicator: { type: "text" } }]);
+  expect(texts()).toEqual(["done"]);
+});

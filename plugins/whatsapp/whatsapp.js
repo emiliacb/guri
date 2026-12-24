@@ -11,6 +11,7 @@
 import { Database } from "bun:sqlite";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { join } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import { Fatal, cut } from "guri";
 
 /** What "whatsapp" can change in config.json. */
@@ -20,6 +21,7 @@ const MAX_BODY = 4_000_000; // bytes. Meta sends 3 MB at most
 const MAX_IMAGE = 10_000_000; // bytes
 const KEEP_MS = 8 * 24 * 60 * 60_000; // Meta sends again what failed for 7 days
 const REQUEST_MS = 30_000;
+const TYPING_MS = 20_000; // WhatsApp hides the sign after 25 seconds
 const MAX_TEXT = 4_096; // characters of one message
 const LOST = [100, 130403, 130472, 131008, 131009, 131021, 131026, 131051]; // that message can never arrive. With the rest, like a bad token or no money, it can once somebody fixes it
 
@@ -187,4 +189,12 @@ export async function send({ to: { person }, text, id }, who) {
     if (id) arrived.set(id, i + 1);
   }
   arrived.delete(id);
+}
+
+/** bridge/whatsapp/typing. It also marks the message as read. */
+export async function typing({ to: { message } }, who) {
+  for (;;) {
+    await post(who, { status: "read", message_id: message, typing_indicator: { type: "text" } }, who.signal);
+    await wait(TYPING_MS, undefined, { signal: who.signal }); // it throws when the bot answers
+  }
 }

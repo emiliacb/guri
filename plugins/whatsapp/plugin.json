@@ -1,6 +1,7 @@
 {
   "bridge/whatsapp/open": { "function": "open", "help": "listens to WhatsApp", "when": "whatsapp", "key": { "name": "whatsapp-app-secret", "title": "WhatsApp app secret", "url": "https://developers.facebook.com/apps (App settings, Basic)", "env": "WHATSAPP_APP_SECRET" } },
   "bridge/whatsapp/send": { "function": "send", "help": "takes an answer to WhatsApp", "when": "whatsapp", "key": { "name": "whatsapp-access-token", "title": "WhatsApp access token", "url": "https://business.facebook.com/latest/settings/system_users", "env": "WHATSAPP_ACCESS_TOKEN" } },
+  "bridge/whatsapp/typing": { "function": "typing", "help": "shows in WhatsApp that a bot is on it", "when": "whatsapp", "key": { "name": "whatsapp-access-token", "title": "WhatsApp access token", "url": "https://business.facebook.com/latest/settings/system_users", "env": "WHATSAPP_ACCESS_TOKEN" } },
   "whatsapp/image": { "function": "image", "help": "downloads a photo of WhatsApp, in base64", "when": "whatsapp", "params": ["id"], "key": { "name": "whatsapp-access-token", "title": "WhatsApp access token", "url": "https://business.facebook.com/latest/settings/system_users", "env": "WHATSAPP_ACCESS_TOKEN" } },
   "whatsapp/subscribe": { "function": "subscribe", "help": "checks that it is Meta who sets the webhook", "when": "whatsapp", "params": ["token"], "key": { "name": "whatsapp-verify-token", "title": "WhatsApp verify token, a long text that you invent", "url": "your password manager, and write the same one in the webhook of the app", "env": "WHATSAPP_VERIFY_TOKEN" } }
 }
