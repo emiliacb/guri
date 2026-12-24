@@ -202,6 +202,7 @@ test("in the browser a click on the place finds another one, or creates it", asy
 
 test("in a narrow page the sidebars open from the sides of the place", async () => {
   await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: false });
+  await until(() => browser.value("innerWidth === 390 && document.querySelector('#prompt .side.right').getBoundingClientRect().right < 390"), "it is narrow");
   await shot("narrow");
   for (const [side, x] of [["left", 0], ["right", 1]]) {
     expect(await browser.value(`document.querySelector("#${side}").getBoundingClientRect().width`)).toBe(0);
