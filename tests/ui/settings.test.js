@@ -176,6 +176,21 @@ test("the code of another service is on the screen, copied, and in no channel", 
   await gone(code);
 });
 
+test("where to be told of what is not seen is chosen once there is a service, also from another screen", async () => {
+  await go("notifications");
+  await sees("link it in Accounts");
+  guri.bridges.save({ links: [{ bridge: "pigeon", from: "7", name: "Emi", person: "emilia", channel: guri.channelId("terminal"), to: 7, at: Date.now() }] });
+  await sees("At once if no screen of yours is open");
+  await press("\r");
+  await chooses("✓ Nowhere");
+  await press(DOWN, "\r");
+  await until(() => guri.attention.away.of("emilia") === "pigeon");
+  await chooses("In Pigeon");
+  guri.attention.away.set("emilia");
+  await chooses("Nowhere");
+  guri.bridges.save({ links: [] });
+});
+
 test("a person is invited and removed", async () => {
   await go("people");
   await press("\r", "bea\r");
@@ -236,11 +251,15 @@ test("what was written and the conversation are there on the way back, and what 
   await sees("half of it");
   expect(shown()).not.toContain("the answer that arrived");
   expect(shown()).not.toContain("a draft");
+  await until(() => terminal.output.includes("notify;guri answered in #terminal"), "the conversation is behind the settings, so it notifies");
+  const unseen = () => guri.call("GET /channels", {}, { person: "emilia" }).find(({ name }) => name === "#terminal").unseen;
+  expect(unseen()).toBeGreaterThan(0);
   await press(ESCAPE);
   await sees("● #ff0000");
   await press(ESCAPE, ESCAPE);
   await sees("the answer that arrived");
   await sees("a draft");
+  await until(() => unseen() === 0, "it was seen");
   await press("\x05\x15");
 });
 
@@ -266,7 +285,7 @@ test("it fits at any width, also with many agents", async () => {
       const seen = shown().split("\n");
       if (columns > 64) for (const row of seen.slice(2, seen.lastIndexOf(""))) expect(row[19], row).toBe("│");
     };
-    for (const section of ["profile", "accounts", "agents", "people", "plugins", "advanced"]) {
+    for (const section of ["profile", "accounts", "notifications", "agents", "people", "plugins", "advanced"]) {
       await press(`/settings ${section}\r`, DOWN);
       await until(() => chosen());
       fits();

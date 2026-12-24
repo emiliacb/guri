@@ -121,6 +121,18 @@ function accounts(guri, { person }) {
   ];
 }
 
+function notifications(guri, { person }) {
+  const away = guri.attention.away.of(person) ?? "";
+  const ways = guri.bridges.waysOf(person).map(({ bridge }) => bridge);
+  const about = { name: "notifications.away", title: "If I do not see it, tell me" };
+  if (!ways.length && !away) return [{ options: [{ ...about, type: "text", help: "To choose a service, link it in Accounts and write something from there", value: "Nowhere" }] }];
+  const choices = ["", ...ways].map((bridge) => ({ value: bridge, title: bridge ? `In ${guri.plugins.about(guri.paths.get(`bridge/${bridge}/send`).plugin).title}` : "Nowhere" }));
+  return [{ options: [{
+    ...about, type: "choice", help: "At once if no screen of yours is open, and after a minute if one is. It only says who wrote and where", value: away,
+    choices: withNow(choices, away, `In ${away}, which is not there now`), change: { path: "PUT /agents/:name/away", input: { name: person }, field: "bridge" },
+  }] }];
+}
+
 function agents(guri) {
   const models = guri.models.map(({ name }) => ({ value: name, title: name }));
   return [{ options: [{
@@ -173,6 +185,7 @@ function advanced(guri) {
 const SECTIONS = [
   { name: "profile", title: "Profile", help: "How others see you here", part: "You", groups: profile },
   { name: "accounts", title: "Accounts", help: "What you connect to guri. Nobody else sees it", part: "You", groups: accounts },
+  { name: "notifications", title: "Notifications", help: "What each channel notifies you of is in the options of that channel", part: "You", groups: notifications },
   { name: "agents", title: "Agents", help: "Who answers, and how", part: "This guri", groups: agents },
   { name: "people", title: "People", help: "Who can log in", part: "This guri", owner: true, groups: people },
   { name: "plugins", title: "Plugins", help: "What guri has besides its core", part: "This guri", owner: true, groups: plugins },
@@ -223,7 +236,7 @@ async function settingsFor(guri, who, wanted) {
 /** The paths of the settings, which createPaths() adds to the others. None of them is for a bot. */
 export const settingsPaths = (guri) => ({
   "GET /settings": {
-    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, agents, people, plugins and advanced",
+    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, agents, people, plugins and advanced",
     /** As a message it comes from where there is no screen for them, like another service. */
     run: ({ section }, who) => who.work ? "The settings do not open from here. Open them on a screen of guri" : settingsFor(guri, who, section),
   },
