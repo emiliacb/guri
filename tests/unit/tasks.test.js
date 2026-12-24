@@ -95,6 +95,15 @@ test("a bot that is cut after it said the end tells it once", async () => {
   close(third);
 });
 
+test("what an agent creates in a task is of the person that it is for", async () => {
+  const guri = create();
+  provider.at = { "helper/emilia/page": [[call("POST /channels", { channel: "terminal/notes" }), call("PATCH /channels/:channel", { channel: "terminal/notes", goal: "G" })], "ok"] };
+  await open(guri, [{ name: "page" }]);
+  expect(rowOf(guri, "terminal/notes")).toMatchObject({ goal: "G" });
+  expect(guri.agent("guri").channels).toEqual([]);
+  close(guri);
+});
+
 test("two tasks that end at once are both heard, also with a bot that gives them to itself", async () => {
   const guri = create();
   const wait = Promise.withResolvers();
