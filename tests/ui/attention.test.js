@@ -212,7 +212,7 @@ test("a narrow terminal says that there is something new in the sidebar that it 
   terminal.rows.clear();
   terminal.output = "";
   terminal.screen.terminal.resize(80, 24);
-  await shows(/← ●/);
+  await shows(/◧●/);
 });
 
 test("what a routine did is new in its tab", async () => {

@@ -6,7 +6,8 @@ import { StringDecoder } from "node:string_decoder";
 import { EMPTY, createApp, createNavigation, machineLines, threadOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { accountRows, drawerRows, inputRows } from "./drawer.js";
-import { hitAt, hitsOf, textOf } from "./hits.js";
+import { headerRow } from "./header.js";
+import { hitAt, hitsOf, rowOf, textOf } from "./hits.js";
 import { attachImages } from "./images.js";
 import { NEWLINE, lineOf, lineRow, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
@@ -15,8 +16,8 @@ import { labelOf, loading, messageRows, pinnedRows } from "./message.js";
 import { goOut } from "./out.js";
 import { selectedParts, selectedText } from "./selection.js";
 import { createSettings } from "./settings.js";
-import { NEWS, sidebarRows } from "./sidebar.js";
-import { clean, fit, safe } from "./text.js";
+import { sidebarRows } from "./sidebar.js";
+import { clean, fit, safe, short } from "./text.js";
 
 const WHEEL_ROWS = 3;
 const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x1b[2J"; // own screen, no automatic wrap, mouse wheel and drags, marked pastes, and when it gets or loses the focus
@@ -104,6 +105,7 @@ function openScreen(app, attach) {
   const settings = createSettings({ app, redraw, fit, copy: (text) => navigation.copy(text, copy) });
 
   state.scroll ??= 0; // rows below the visible part
+  state.hidden ??= {}; // the sidebars that the person hid, although there is room
   state.focus ??= { on: true, typed: Date.now() }; // `on` is what the terminal said last, and `known` that it says it
 
   /** Whether the person has the conversation of this terminal in front, and not its settings. One that does not say it has them while they write. */
@@ -191,11 +193,24 @@ function openScreen(app, attach) {
     else if (chosen >= 0) navigation.press(step < 0 ? "up" : "down");
   }
 
+  const fits = (where) => (stdout.columns || 80) >= WIDE[where] && !navigation.isEmpty(where);
+  /** Whether a side is always there, next to the conversation. */
+  const isBeside = (where) => fits(where) && !state.hidden[where];
+  const focusedSide = () => ["left", "right"].find((where) => navigation.sidebar(where).focused);
+
+  /** Shows or hides a side. Without room it is only seen while it has the keys. */
+  function toggle(where) {
+    if (fits(where)) state.hidden[where] = !state.hidden[where];
+    if (state.hidden[where] || focusedSide() === where) navigation.close();
+    else if (!fits(where)) navigation.enter(where);
+    redraw();
+  }
+
   /** What sidebarRows() needs of this screen. */
   function sideWays(where, { rows, path }) {
     return {
       small: line, colorOf: app.colorOf, place: places[where], dragged: dragged?.where === where ? dragged : undefined,
-      tab: (view) => { navigation.choose(where, view); navigation.close(); },
+      tab: (view) => { navigation.choose(where, view); if (isBeside(where)) navigation.close(); },
       seek: navigation.seek,
       does: (row, index) => ({
         open: () => navigation.click(where, row.id),
@@ -216,7 +231,6 @@ function openScreen(app, attach) {
       shown = { rows: settings.rows(columns, stdout.rows || 24, navigation.done()), hits: [], messages: [], sides: [], left: 0, cursor: "" };
       return show();
     }
-    const isBeside = (where) => columns >= WIDE[where] && !navigation.isEmpty(where);
     const left = isBeside("left") ? SIDEBAR.left : 0;
     const width = columns - left - (isBeside("right") ? SIDEBAR.right : 0);
     const height = stdout.rows || 24;
@@ -230,8 +244,8 @@ function openScreen(app, attach) {
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
-    const options = asking ? accountRows(asking, width, navigation.press).slice(0, Math.max(0, height - size - 2)) : items.length ? drawerRows(items, chosen, height - size - 2, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : [];
-    const room = Math.max(0, height - size - 1 - options.length);
+    const options = asking ? accountRows(asking, width, navigation.press).slice(0, Math.max(0, height - size - 3)) : items.length ? drawerRows(items, chosen, height - size - 3, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : [];
+    const room = Math.max(0, height - size - 2 - options.length);
 
     if (stale || thread.width !== width || thread.busy !== Boolean(work)) {
       const rows = [];
@@ -273,33 +287,39 @@ function openScreen(app, attach) {
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const centered = EMPTY.map((text, i) => paint(i ? 90 : 1, " ".repeat(Math.max(0, Math.floor((width - text.length) / 2))) + fit(text, Math.min(width, text.length))));
     const visible = state.channel === null ? [...centered, ...Array(Math.floor(room / 2)).fill("")].slice(0, room) : [...pinned, ...all.slice(top + pinned.length, end)];
-    const news = Object.fromEntries(Object.entries(navigation.news()).map(([where, is]) => [where, is && !isBeside(where)])); // the sidebars that are hidden
-    const more = "↓ more below";
-    const space = state.notice ? 0 : Math.max(0, Math.floor((width - Bun.stringWidth(more)) / 2)); // a notice needs the room
-    const status = [
-      state.scroll && " ".repeat(space) + paint(2, more),
-      navigation.done() && paint(32, clean(navigation.done())),
-      state.notice ? notice(state.notice) : !state.scroll && paint(90, fit([news.left && `← ${NEWS}`, news.right && `${NEWS} →`, clean(navigation.about())].filter(Boolean).join("  "), width).trimEnd()),
-    ].filter(Boolean).join("  ");
-    const messages = thread.written.map(({ start, end: last, text }) => {
-      const by = room - visible.length - top + (start > thread.split ? extra.length : 0);
-      return { start: start + by, end: last + by, text };
-    }).filter((one) => one.start >= room - visible.length + pinned.length && one.end <= room);
-    const body = [...Array(room - visible.length).fill(""), ...visible, status, ...options, ...box.rows.slice(first, first + size)];
-    const rows = body.map(textOf);
-    const above = room - visible.length;
-    const opens = onScreen.map(({ channel, start, end: last }) => ({ top: above + Math.max(start, pinned.length), bottom: above + Math.min(last, visible.length), from: left, to: left + width, run: () => navigation.open(channel) }));
-    const hits = [...opens, ...hitsOf(body, 0, left)];
-
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(SIDEBAR[where], columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.some(({ list }) => list.focused);
+    const news = navigation.news();
+    const more = "↓ more below";
+    const space = state.notice ? 0 : Math.max(0, Math.floor((width - Bun.stringWidth(more)) / 2)); // a notice needs the room
+    const keys = focused && !items.length && !small ? " · Ctrl+B shows or hides it" : "";
+    const status = [
+      state.scroll && { text: " ".repeat(space) + paint(2, more), run: () => { state.scroll = 0; } },
+      navigation.done() && paint(32, clean(navigation.done())),
+      state.notice ? notice(state.notice) : !state.scroll && paint(90, short(clean(navigation.about()) + keys, width)),
+    ].filter(Boolean).flatMap((part, i) => i ? ["  ", part] : [part]);
+    const messages = thread.written.map(({ start, end: last, text }) => {
+      const by = 1 + room - visible.length - top + (start > thread.split ? extra.length : 0);
+      return { start: start + by, end: last + by, text };
+    }).filter((one) => one.start > room - visible.length + pinned.length && one.end <= room + 1);
+    const header = headerRow(app.places(), state.channel, width, {
+      sides: ["left", "right"].filter((where) => !navigation.isEmpty(where)).map((where) => ({ where, news: news[where] && !isBeside(where) })),
+      go: navigation.open, seek: () => navigation.seek(), menu: () => navigation.menu(undefined, state.channel), toggle,
+    });
+    const body = [header, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size)];
+    const rows = body.map(textOf);
+    const above = 1 + room - visible.length;
+    const opens = onScreen.map(({ channel, start, end: last }) => ({ top: above + Math.max(start, pinned.length), bottom: above + Math.min(last, visible.length), from: left, to: left + width, run: () => navigation.open(channel) }));
+    const stops = extra.length ? [{ top: above + thread.split - top, bottom: above + Math.min(thread.split + extra.length - top, visible.length), from: left, to: left + width, run: () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel }) }] : [];
+    const hits = [...opens, ...stops, ...hitsOf(body, 0, left)];
+
     const sides = lists.filter(({ where, list }) => isBeside(where) || list.focused).map(({ where, breadth, list }) => {
       const column = where === "left" ? 1 : columns - breadth + 1;
       const side = sidebarRows(list, where, rows.length, breadth, sideWays(where, list));
       hits.push({ top: 0, bottom: rows.length, from: column - 1, to: column - 1 + breadth, wheel: (step) => { places[where].top += step * WHEEL_ROWS; } }, ...hitsOf(side, 0, column - 1));
       return { column, width: breadth, rows: side.map(textOf) };
     });
-    const cursor = focused || small ? "" : `\x1b[${room + options.length + 2 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
+    const cursor = focused || small ? "" : `\x1b[${room + options.length + 3 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
     shown = { rows, hits, messages, sides, left, cursor };
     show();
   }
@@ -378,6 +398,7 @@ function openScreen(app, attach) {
       else if (part && part !== "\x03" && settings.isOpen()) settings.press(KEYS[part.replace("O", "[")] ?? part, part); // Ctrl+C closes the screen
       else if (part && small && part !== "\x03") typeSmall(part);
       else if (part === " " && navigation.asking() && !navigation.asking().heading) continue;
+      else if (part === "\x02" && focusedSide()) toggle(focusedSide());
       else if (part && !navigation.press(KEYS[part.replace("O", "[")] ?? part)) keys.write(part);
     }
   }

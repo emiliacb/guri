@@ -18,7 +18,7 @@ export { machineLines, machineText } from "./machines.js";
 export { parseMarkdown } from "./markdown.js";
 export { waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel } from "./panel.js";
-export { PARTS, lasted } from "./jobs.js";
+export { PARTS, headOf, lasted } from "./jobs.js";
 export { EMPTY, activityOf, channelText, loadingText, threadOf, when } from "./thread.js";
 export { connect };
 
@@ -561,7 +561,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
     about() {
       if (seeker.asked()) return "Enter goes · ↑ ↓ choose · Escape cancels";
       const { row, text, keys } = sides.chosen();
-      const info = channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {});
+      const { goal, ...open } = app.places().find(({ id }) => id === state.channel) ?? {}; // its goal is over the conversation
+      const info = channelText(row ?? open);
       return text ?? (row ? (info ? `${info} · Ctrl+O options` : keys) : info);
     },
     /** Something was pasted. */
