@@ -76,7 +76,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  *   - `log`: what it had before each change, as change() in db.js writes it. Nobody gets it with the message: logOf() reads it.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
  *   - `task`: comes with the `text` that opens a task: what its agent has to do, and `from` which channel.
- *   - `end`: comes with the last `text` of a turn in a task. How it ended.
+ *   - `end`: comes with the last `text` of a turn in a task. How it ended, or what it asks the person.
  *   - `ended`: comes with a `text`. The id of the channel of a task, for who opened it. Only who can see that channel gets it.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
@@ -202,6 +202,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @property {string} [icon] for a view: the name of its icon, like clock. A UI that does not know it shows only the title
  * @property {"center"} [place] for a view: it is a link over the search, and opens in the centre. Without it, it is a tab of a sidebar
  * @property {number} [order] for a view: the lower ones go first
+ * @property {boolean} [tasks] for a view: it shows the tasks, so the screens ask for it again when one changes
  * @property {string} [channel] for a view: the path of a channel that it keeps. That one and the ones inside are seen there, and not with the other channels
  * @property {(input: Record<string, any>, who: Who) => any} run returns a text, or an object, which is the answer to a request, with a `text` for a command or a tool and what an After has
  */

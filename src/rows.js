@@ -91,6 +91,10 @@ export function seenBy(guri, person) {
   const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path))
     .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, ...counts.get(row.id), unseen: news.by.get(row.id) ?? 0, failed: news.failed.get(row.id) ?? 0, ...guri.attention.levels(person, row.path), ...machinesOf(guri, person, row), order }));
   const mine = new Set(channel.map(({ id }) => id));
+  for (const row of channel) {
+    const task = guri.tasks.rowOf(row.id);
+    if (task) row.task = { ...task, from: mine.has(task.from) ? task.from : null, waits: task.waits.filter((id) => mine.has(id)) };
+  }
   const accounts = guri.accountsFor(person);
 
   return {

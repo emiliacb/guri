@@ -59,7 +59,9 @@ export function serve(guri) {
       for (const [event, rows] of Object.entries(seen.rows)) {
         const sent = stream.sent[event] ??= new Map();
         const texts = new Map(rows.map((row) => [row.id, JSON.stringify(row)]));
-        for (const [id, text] of texts) if (sent.get(id) !== text) send(stream, event, text);
+        const changed = rows.filter(({ id }) => sent.get(id) !== texts.get(id));
+        for (const { id } of changed) send(stream, event, texts.get(id));
+        if (event === "channel" && sent.size && changed.some(({ task }) => task)) for (const { path, tasks } of guri.paths.values()) if (tasks) send(stream, "refresh", { path });
         for (const id of sent.keys()) if (!texts.has(id)) send(stream, event, { id, gone: true });
         stream.sent[event] = texts;
       }
