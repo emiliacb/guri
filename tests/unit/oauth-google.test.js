@@ -44,7 +44,7 @@ afterAll(() => {
 
 test("without a client ID there is nothing of it, and without its secret it says so", async () => {
   const none = createGuri(dataWith(google, {}, { "oauth-google": undefined }));
-  expect([...none.paths.values()].filter(({ plugin }) => plugin === "oauth-google")).toEqual([]);
+  expect([...none.paths.values()].filter(({ plugin, by }) => plugin === "oauth-google" && by !== "owner")).toEqual([]);
   expect(none.logins.ways()).toEqual([]);
   close(none);
   guri.keys = {};
@@ -196,4 +196,46 @@ test("in the settings it is linked with the password and taken away, and the pas
   expect((await mine()).map(({ name }) => name)).toEqual(["login.google.link"]);
   await refuses(go(client(guri)), 403, "nobody here has linked");
   expect((await client(guri).login("emilia")).token).toBeString();
+});
+
+test("the settings say each step to the owner, with its link and the exact addresses, and what is missing", async () => {
+  const ID = "123-abc.apps.googleusercontent.com";
+  const none = createGateway(dataWith(google, {}, { "oauth-google": undefined }), newPort());
+  none.opened = none.config;
+  const [emilia, ana] = [await client(none).login("emilia"), await client(none).login("ana")];
+  const optionsOf = async () => {
+    const { sections } = await emilia.ask("GET /settings?section=plugins");
+    return Object.fromEntries(sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "oauth-google.setup").items[0].options.map((one) => [one.name.split(".").at(-1), one]));
+  };
+  const first = await optionsOf();
+  expect(first.missing).toMatchObject({ value: "2 things", help: expect.stringContaining("The client ID (step 5), and the client secret (step 6)") });
+  expect(first.address.help).toContain(`${none.url}/logins/google/callback.`);
+  expect(await emilia.ask("GET /logins/google/setup/address")).toMatchObject({ copy: `${none.url}/logins/google/callback` });
+  for (const name of ["project", "app", "client"]) {
+    const { text, copy } = await emilia.ask(`GET /logins/google/setup/${name}`);
+    expect(copy).toStartWith("https://console.cloud.google.com/");
+    expect(text).toEndWith(copy); // the terminal only shows the text
+  }
+  await refuses(emilia.ask("GET /logins/google/setup/address9"), 404, "no step");
+
+  await refuses(emilia.ask("PUT /logins/google/client", { id: "GOCSPX-SECRET" }), 400, "that is the client secret");
+  await refuses(emilia.ask("PUT /logins/google/client", { id: "abc" }), 400, "ends in");
+  await emilia.ask("PUT /logins/google/client", { id: ` ${ID} ` });
+  expect(none.config["oauth-google"]).toMatchObject({ client_id: ID });
+  expect((await optionsOf()).missing.help).toBe("The client secret (step 6)");
+  expect(none.logins.ways()).toEqual([]); // until the gateway opens again
+
+  none.opened = none.config;
+  none.readPaths();
+  expect((await optionsOf()).secret.value).toBe("Missing");
+  none.keys = { ...KEY };
+  const last = await optionsOf();
+  expect([last.missing.value, last.secret.value]).toEqual(["Nothing", "guri has it"]);
+  expect(JSON.stringify([last, await emilia.ask("GET /paths")])).not.toContain(SECRET);
+  none.origins = ["http://server:4821", "https://192.168.1.7", "https://guri.local"];
+  expect((await optionsOf()).missing.help).toContain("An address that Google takes");
+
+  expect((await ana.ask("GET /settings")).sections.map(({ name }) => name)).not.toContain("plugins");
+  for (const [route, body] of [["GET /logins/google/setup"], ["GET /logins/google/setup/client"], ["PUT /logins/google/client", { id: "" }]]) await refuses(ana.ask(route, body), 403, "");
+  none.close();
 });
