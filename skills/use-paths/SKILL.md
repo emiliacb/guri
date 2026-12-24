@@ -45,6 +45,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | agent/model, agent/color | person, bot | model, color. /model, /color |
 | agent/forget, agent/compact | person, bot | Only as /clear and /compact, in the channel |
 | config/show | person, bot | /config |
+| routine/edit | person, bot | first, in UTC, every and text, to write that text at that time in a new channel inside routines. stop, the number of one, or nothing to see them. /routine 09:00 1d check the mail, /routine stop 12 |
 | session/quit | person, bot | /quit |
 | message/read, message/recall, bash/run | bot | channel, words, command. The tools read, recall and bash |
 | program/run | code | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses |
