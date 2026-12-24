@@ -54,6 +54,14 @@ test("what cannot be created says why, and nobody is created by writing a name",
   expect(app.placeName(state.channel)).toBe("#terminal");
 });
 
+test("a screen whose session was closed can log in again", async () => {
+  const again = {};
+  const screen = createApp({ unix: join(guri.dir, SOCKET) }, { state: again, quit() {} });
+  await expect(screen.login({ token: "a closed one" })).rejects.toMatchObject({ status: 401 });
+  await screen.login({ name: "ana", password: PASSWORD });
+  expect(again.person).toBe("ana");
+});
+
 test("a quote that is not closed gives the text back, and something after the place is a message", async () => {
   submit("#terminal/'new");
   expect([state.notice, field.value]).toEqual(["a quote is not closed in #terminal/'new", "#terminal/'new"]);
