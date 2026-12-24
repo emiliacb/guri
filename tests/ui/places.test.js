@@ -189,30 +189,6 @@ test("in a narrow page the sidebars open from the header", async () => {
   await browser.cdp("Emulation.clearDeviceMetricsOverride");
 });
 
-test("in the terminal a key opens the same field", async () => {
-  await terminal.press("a draft", "\x07");
-  await terminal.sees("Enter goes · ↑ ↓ choose · Escape cancels");
-  await terminal.press("trip");
-  await terminal.sees("Create #trip");
-  await terminal.press(DOWN, "\r");
-  await until(() => /#terminal\/old trip.*a draft/.test(terminal.shown().split("\n").at(-1)), () => terminal.shown());
-  await terminal.press("\x07", "terminal/one more", "\r");
-  await until(() => guri.exists("terminal/one more"));
-  await until(() => /#terminal\/one more.*a draft/.test(terminal.shown().split("\n").at(-1)), () => terminal.shown());
-  await terminal.press("\x07", "\t", "\x12", ESCAPE); // keys that write nothing leave the name
-  await terminal.press("\x07", "\t");
-  expect(terminal.shown().split("\n").at(-1)).toContain("#terminal/one more");
-  await terminal.press(ESCAPE, "\x05", ...Array(16).fill("\x1b[200~line\n\x1b[201~"), "\x07", "#sal");
-  await terminal.sees("#sal ");
-  await terminal.sees("Create #sal");
-  await terminal.press(ESCAPE, "\x15");
-  await until(() => !terminal.shown().includes("Create #sal"));
-  while (/line/.test(terminal.shown())) await terminal.press("\x7f\x7f\x7f\x7f\x7f");
-  await terminal.press("a draft", "\x07", "#sal", ESCAPE);
-  await until(() => /#terminal\/one more.*a draft/.test(terminal.shown().split("\n").at(-1)), () => terminal.shown());
-  await terminal.press("\x05\x15");
-});
-
 test("the list of the commands has only the few that there are, in the two screens", async () => {
   const names = "/help,/link,/clear,/compact,/model,/quit";
   await browser.press("/", "/");
@@ -292,4 +268,16 @@ test("in the terminal each option does what it says", async () => {
   await terminal.press("\x0f", "\r");
   await until(() => terminal.listed().some((row) => row.includes("▸ doing")), () => terminal.shown());
   await terminal.press("\x0f", "\r", ESCAPE);
+});
+
+test("in the terminal the field of a new channel finds the ones that there are, and Escape leaves it", async () => {
+  await terminal.press("#sales\r", LEFT);
+  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("#terminal"); });
+  await terminal.press("\x0f", DOWN, DOWN, DOWN, DOWN, "\r", "old", "\t", "\x12"); // the last two write nothing
+  await terminal.sees("#terminal/old trip");
+  await terminal.sees("Create #terminal/old");
+  await terminal.press(ESCAPE);
+  await until(() => !terminal.shown().includes("Create #terminal/old"));
+  expect(terminal.shown().split("\n").at(-1)).toContain("#sales");
+  expect(guri.exists("terminal/old")).toBe(false);
 });

@@ -215,7 +215,7 @@ test("a narrow terminal says at which side there is something new, and a folded 
   terminal.rows.clear();
   terminal.output = "";
   terminal.screen.terminal.resize(80, 24);
-  await shows(/← ● +● → /);
+  await shows(/← ● +● →/);
   guri.editStatus("later", { collapsed: true });
   guri.editChannel(guri.channelId("terminal"), { status: "later" });
   write("terminal", "seven");

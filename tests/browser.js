@@ -1,7 +1,7 @@
 /** The page of a gateway in a Chrome without a window, with a person that writes and uses the mouse. */
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { newFolder } from "./folders.js";
 import { PASSWORD, ROOT, newPort, until } from "./setup.js";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -65,7 +65,7 @@ export function createBrowser(guri) {
     server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${PORT}` } });
     await until(() => fetch(URL).then(() => true, () => false), "the page is served");
 
-    const profile = mkdtempSync(join(tmpdir(), "guri-test-"));
+    const profile = newFolder();
     mkdirSync(join(profile, "Default"));
     writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify(PREFERENCES));
     chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", "about:blank"], { stdout: "ignore", stderr: "pipe" });
@@ -100,6 +100,7 @@ export function createBrowser(guri) {
 
   async function close() {
     chrome?.kill();
+    await chrome?.exited; // it writes in its folder until it ends
     server?.kill();
     await server?.exited; // the next page has the same port
   }

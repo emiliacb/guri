@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { newFolder } from "../folders.js";
 import { Plugins } from "../../src/plugins.js";
 import { createSidebars, readView } from "../../src/sidebar.js";
 import { PASSWORD, ROOT, addPlugin, ask, client, close, createData, createGateway, createGuri, lastRead, provider, say, until } from "../setup.js";
@@ -12,7 +13,7 @@ const rowsOf = (guri, ui) => guri.call("GET /paths", { under: ui }, { person: "e
 const blocksOf = (skill, ...languages) => languages.map((language) => readFileSync(join(ROOT, "skills", skill, "SKILL.md"), "utf8").match(new RegExp(`\`\`\`${language}\n(.*?)\`\`\``, "s"))[1]);
 
 test("a folder with the name of an included plugin replaces it", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "guri-test-"));
+  const dir = newFolder();
   const plugins = new Plugins(dir);
   const included = readdirSync(join(ROOT, "plugins")).sort();
   expect(plugins.names()).toEqual(included);
@@ -160,7 +161,7 @@ test("a plugin.json that does not say which function does a path is not read", (
 });
 
 test("every path says what it does, and a plugin with one that does not is refused", async () => {
-  const guri = createGuri(mkdtempSync(join(tmpdir(), "guri-test-"))); // with the included plugins as they are
+  const guri = createGuri(newFolder()); // with the included plugins as they are
   const { paths } = guri.call("GET /paths", {}, { person: "emilia" });
   expect(paths.map(({ plugin }) => plugin)).toEqual(expect.arrayContaining([undefined, "claude", "tui", "wui"]));
   for (const { path, help, params } of paths) expect([path, /^\S.{5,}/.test(help), Array.isArray(params)]).toEqual([path, true, true]);
@@ -211,7 +212,7 @@ test("a UI is a plugin that opens with how to reach the gateway, and a wrong one
 });
 
 test("the binaries carry what they say", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "guri-test-"));
+  const folder = newFolder();
   for (const path of ["src", "skills", "plugins", "build.js"]) cpSync(join(ROOT, path), join(folder, path), { recursive: true });
   expect(Bun.spawnSync([process.execPath, "build.js"], { cwd: folder }).exitCode).toBe(0);
   const run = (name, ...args) => Bun.spawnSync([join(folder, "dist", name), ...args, "--dir", join(folder, name)], { cwd: tmpdir() }).stderr.toString();

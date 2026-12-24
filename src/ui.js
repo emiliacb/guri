@@ -478,11 +478,6 @@ export function createNavigation({ app, field, cards, copier, redraw, nested, op
       openSettings();
       return true;
     }
-    if (key === "ctrl+g") {
-      release();
-      seeker.open();
-      return true;
-    }
     if (key === "escape" && !sides.question()) {
       if (!sides.isOpen() && picked === undefined && !matches().items.length && app.work(state.channel)) app.call("DELETE /channels/:channel/turn", { channel: state.channel }).catch(warn);
       release();
@@ -615,7 +610,7 @@ export function createNavigation({ app, field, cards, copier, redraw, nested, op
       if (seeker.asked()) return "Enter goes · ↑ ↓ choose · Escape cancels";
       const { row, text, keys } = sides.chosen();
       const info = channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {});
-      return text ?? (row ? (info ? `${info} · Ctrl+O options` : keys) : info || "Ctrl+G goes to another place");
+      return text ?? (row ? (info ? `${info} · Ctrl+O options` : keys) : info);
     },
     /** Something was pasted. */
     close: release,
