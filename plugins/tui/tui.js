@@ -1,13 +1,14 @@
 /** The full-screen terminal UI. openUi() loads it again when it changes, and `state` survives. */
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { homedir, hostname } from "node:os";
+import { homedir } from "node:os";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { EMPTY, activityOf, createApp, createNavigation, loadingText, machineLines, threadOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { NEWLINE, lineOf, lineRow, typeIn } from "./line.js";
+import { chat, login } from "./login.js";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 import { goOut } from "./out.js";
 import { selectedParts, selectedText } from "./selection.js";
@@ -20,7 +21,6 @@ const PASTE = "\uE001"; // where a paste starts and ends in what the editor is a
 const PASTED = "\uE002";
 const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x13": "ctrl+s", "\x14": "ctrl+t" };
 const IDLE_MS = 60_000; // without a key
-const LOGIN_TRIES = 3;
 const DRAWER_ROWS = 10; // commands or channels that the drawer shows at once
 const PINNED_ROWS = 3; // of the message that stays at the top
 const SIDEBAR = 24; // columns
@@ -240,49 +240,6 @@ const copy = (text) => new Promise((done, fail) => {
   child.stdin?.on("error", () => {}); // the callback already tells
   child.stdin?.end(text);
 });
-
-// ─── Getting in and out ─────────────────────────────────────────────────────────────────────────────
-
-/** Asks until the gateway says yes. */
-async function login(terminal, open) {
-  for (let tries = 1; ; tries++) {
-    const attempt = { name: (await terminal.ask("Username: ")).trim(), password: await terminal.ask("Password: ", true), device: `a terminal of ${hostname()}` };
-    try {
-      if (!attempt.password) Object.assign(attempt, { code: (await terminal.ask("Invitation: ", true)).trim(), password: await terminal.ask("New password: ", true) });
-      if (attempt.code && attempt.password !== await terminal.ask("Again: ", true)) throw new Error("Wrong: the passwords do not match");
-      return await open(attempt);
-    } catch (error) {
-      if (!error.message.startsWith("Wrong") || tries === LOGIN_TRIES) throw error;
-      console.log(error.message);
-    }
-  }
-}
-
-/** One line at a time. */
-async function chat(app, ask) {
-  const { state } = app;
-  const shown = new Map(); // the last message of each channel that was already there or was printed
-  let line = "";
-
-  function print() {
-    const messages = app.messages(state.channel);
-    if (state.notice) console.error(state.notice);
-    state.notice = "";
-    for (const { id, author, person, content } of messages) {
-      if (!person && id > (shown.get(state.channel) ?? Infinity)) console.log(`\n${content.system ? "system" : author}: ${content.text || "(no reply)"}\n`);
-    }
-    shown.set(state.channel, messages.at(-1)?.id ?? 0);
-  }
-
-  app.onChange = print;
-  print();
-  while (line !== "/quit") {
-    if (line) await app.send(line, state.channel);
-    while (app.work(state.channel) || app.messages(state.channel).some(({ waiting }) => waiting)) await Bun.sleep(20);
-    line = (await ask(`${app.placeName(state.channel)}> `)).trim();
-  }
-  app.quit();
-}
 
 // ─── The screen ─────────────────────────────────────────────────────────────────────────────────────
 
