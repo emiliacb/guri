@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { EMPTY, activityOf, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "guri/ui";
+import { lineOf, lineRow, typeIn } from "./line.js";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 import { selectedParts, selectedText } from "./selection.js";
 
@@ -14,7 +15,7 @@ const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[2J"; // 
 const LEAVE = "\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
-const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape" };
+const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x12": "ctrl+r", "\x13": "ctrl+s" };
 const LOGIN_TRIES = 3;
 const DRAWER_ROWS = 10; // commands or channels that the drawer shows at once
 const PINNED_ROWS = 3; // of the message that stays at the top
@@ -161,15 +162,16 @@ function tabsRow(tabs, onBar, held, width) {
   return fit(paint(90, first ? "‹" : "") + titles.slice(first).map((title, i) => paint(first + i !== at ? 90 : onBar ? 7 : 1, title)).join(""), width);
 }
 
-/** The tabs of a side, and one level of what it shows, below the name of the row it is in and grouped by status, with the current one in bold. */
-function sidebarRows({ tabs, onBar, note, failed, above, rows, bottom, current, chosen, held }, where, height, width) {
+/** The tabs of a side, and one level of what it shows, below the name of the row it is in and grouped by status, with the current one in bold. `small` is what is written in a small field. */
+function sidebarRows({ tabs, onBar, note, failed, above, rows, bottom, current, chosen, held }, where, height, width, small) {
   const head = [
     ...(tabs.length ? [tabsRow(tabs, onBar, held && onBar, width - 1), paint(90, "─".repeat(width - 1))] : []),
     ...(above ? [paint(above.open ? 1 : 90, fit(` ‹ ${clean(above.name)}`, width - 1))] : []),
     ...(note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, width - 1))) : []),
   ];
   const first = Math.max(0, (chosen < 0 ? current : chosen) - (height - head.length) + 1);
-  const list = rows.slice(first).map(({ title, text, more, header, folded, count, pinned, key }, i) => {
+  const list = rows.slice(first).map(({ title, text, more, header, folded, count, pinned, key, naming }, i) => {
+    if (naming) return ` ${lineRow(small, width - 3, naming.hint)} `;
     const at = first + i;
     const mark = header ? `${folded ? "▸" : "▾"} ` : "";
     const end = at === chosen && held ? "↕" : header ? [pinned && "•", key, count].filter(Boolean).join(" ") : [text && short(clean(text), Math.floor(width / 3)), more && "›"].filter(Boolean).join(" ");
@@ -313,6 +315,8 @@ function openScreen(app, attach) {
   let queued = false;
   let attaching = Promise.resolve(); // the images that are on their way to the gateway, and the keys that came after them
   let busy = 0;
+  let small; // the small field that is open, as navigation.small() says it
+  let line = lineOf(); // what is written in it
   const navigation = createNavigation({
     app,
     field: {
@@ -344,6 +348,7 @@ function openScreen(app, attach) {
   /** The left button selects, and letting it go copies. */
   function mouse(button, column, row, released) {
     const at = { row: Math.max(0, Math.min(row - 1, shown.rows.length - 1)), column: Math.max(0, column - 1 - shown.left) };
+    if (button === 0 && !released && small) navigation.leave();
     if (button === 0 && !released) selection = { from: at, to: at, moved: false };
     else if (selection && (button === 32 || released)) {
       if (at.row !== selection.to.row || at.column !== selection.to.column) Object.assign(selection, { to: at, moved: true });
@@ -355,8 +360,24 @@ function openScreen(app, attach) {
     redraw();
   }
 
+  function followSmall() {
+    if (small === navigation.small()) return;
+    small = navigation.small();
+    line = lineOf(small?.start);
+  }
+
+  /** What is typed while a small field is open. */
+  function typeSmall(part) {
+    const key = KEYS[part.replace("O", "[")];
+    if (key === "enter") navigation.finish(line.text);
+    else if (key === "escape") navigation.leave();
+    else line = typeIn(line, part);
+    redraw();
+  }
+
   function draw() {
     if (selection) return show();
+    followSmall();
     const columns = stdout.columns || 80;
     const left = columns < WIDE.left ? 0 : SIDEBAR;
     const width = columns - left - (columns < WIDE.right ? 0 : SIDEBAR);
@@ -414,7 +435,7 @@ function openScreen(app, attach) {
     const space = state.notice ? 0 : Math.max(0, Math.floor((width - Bun.stringWidth(more)) / 2)); // a notice needs the room
     const status = [
       state.scroll && " ".repeat(space) + paint(2, more),
-      navigation.copied() && paint(32, "copied"),
+      navigation.done() && paint(32, clean(navigation.done())),
       state.notice ? notice(state.notice) : !state.scroll && paint(90, fit(clean(navigation.about()), width).trimEnd()),
     ].filter(Boolean).join("  ");
     const messages = thread.written.map(({ start, end: last, text }) => {
@@ -427,7 +448,7 @@ function openScreen(app, attach) {
     const lists = ["left", "right"].map((where) => ({ where, list: navigation.sidebar(where, columns >= WIDE[where]) }));
     const focused = lists.some(({ list }) => list.focused);
     const sides = lists.filter(({ where, list }) => columns >= WIDE[where] || list.focused)
-      .map(({ where, list }) => ({ column: where === "left" ? 1 : columns - breadth + 1, rows: sidebarRows(list, where, rows.length, breadth) }));
+      .map(({ where, list }) => ({ column: where === "left" ? 1 : columns - breadth + 1, rows: sidebarRows(list, where, rows.length, breadth, line) }));
     const cursor = focused ? "" : `\x1b[${room + options.length + 2 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
     shown = { rows, messages, sides, left, cursor };
     show();
@@ -452,6 +473,7 @@ function openScreen(app, attach) {
 
   /** An image is saved in the gateway before its mark is written, and the keys wait, so that Enter cannot get ahead of it. */
   function paste(text) {
+    if (small) return typeSmall(text);
     navigation.close();
     state.notice = "";
     if (navigation.asking()) return keys.write(withoutSpaces(text));
@@ -487,12 +509,14 @@ function openScreen(app, attach) {
     });
     pending = half;
     if (text) selection = undefined; // typing gives up the selection
-    for (const part of text.split(/([\uE001\uE002\t\r\x7f\b]|\x1b[[O][ABCD]|^\x1b$)/)) {
+    for (const part of text.split(/([\uE001\uE002\x00-\x1a\x7f]|\x1b\[[\d;]*[A-Za-z~]|\x1bO[A-D]|^\x1b$)/)) {
+      followSmall();
       if (part === PASTE) pasted = "";
       else if (part === PASTED) {
         paste(pasted ?? "");
         pasted = undefined;
       } else if (pasted !== undefined) pasted += part;
+      else if (part && small && part !== "\x03") typeSmall(part); // Ctrl+C closes the screen
       else if (part === " " && navigation.asking()) continue;
       else if (part && !navigation.press(KEYS[part.replace("O", "[")] ?? part)) keys.write(part);
     }

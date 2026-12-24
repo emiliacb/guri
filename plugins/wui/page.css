@@ -67,6 +67,9 @@ nav > .bottom { margin-top: auto; }
   pointer-events: none;
 }
 .line .icon, .quiet .icon, #status .icon { margin-right: 5px; }
+.small { flex: 1; min-width: 0; padding: 0 6px; border: 1px solid var(--accent); border-radius: 6px; outline: 0; background: var(--raised); color: var(--text); font: inherit; caret-color: var(--accent); }
+.small::placeholder { color: var(--quiet); }
+.naming { padding: 2px 4px; }
 .row span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .row small { font-size: 12px; font-variant-numeric: tabular-nums; }
 .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
@@ -245,7 +248,7 @@ footer { position: relative; width: var(--column); margin: 0 auto; padding-botto
   @starting-style { opacity: 0; }
 }
 .notice { color: var(--bad); }
-.copied { color: var(--good); }
+.done { color: var(--good); }
 
 #writing {
   display: flex;

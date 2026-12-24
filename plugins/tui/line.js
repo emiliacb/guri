@@ -1,0 +1,41 @@
+/** The small fields: one line that is edited in the row of a sidebar, while the input keeps what was written in it. */
+const segmenter = new Intl.Segmenter();
+const segments = (text) => [...segmenter.segment(text)].map(({ segment }) => segment);
+
+export const lineOf = (text = "") => ({ text, at: text.length });
+
+/**
+ * The line after what a key or a paste brings.
+ * @param {{ text: string, at: number }} line `at` is where the cursor is
+ * @param {string} typed
+ */
+export function typeIn({ text, at }, typed) {
+  const [before, after] = [text.slice(0, at), text.slice(at)];
+  const back = at - (segments(before).at(-1)?.length ?? 0);
+  const next = at + (segments(after)[0]?.length ?? 0);
+  const cut = (from, to) => ({ text: text.slice(0, from) + text.slice(to), at: from });
+
+  switch (typed) {
+    case "\x7f": case "\b": return cut(back, at);
+    case "\x1b[3~": return cut(at, next);
+    case "\x15": return cut(0, at);
+    case "\x17": return cut(before.search(/\S*\s*$/), at);
+    case "\x1b[D": case "\x1bOD": return { text, at: back };
+    case "\x1b[C": case "\x1bOC": return { text, at: next };
+    case "\x01": case "\x1b[H": return { text, at: 0 };
+    case "\x05": case "\x1b[F": return { text, at: text.length };
+  }
+  const added = Bun.stripANSI(typed).replace(/[\x00-\x1f\x7f-\x9f\p{Co}]/gu, "");
+  return { text: before + added + after, at: at + added.length };
+}
+
+/** As it is seen in a width, with the cursor. What does not fit is left out at the start, and then at the end. The `hint` is there while it is empty. */
+export function lineRow({ text, at }, width, hint = "") {
+  const shown = text ? segments(text.slice(0, at)) : [];
+  const [under = " ", ...after] = segments(text ? text.slice(at) : hint);
+  while (Bun.stringWidth(shown.join("") + under) > width) shown.shift();
+  let room = width - Bun.stringWidth(shown.join("") + under);
+  const rest = after.filter((segment) => (room -= Bun.stringWidth(segment)) >= 0).join("");
+  const space = " ".repeat(Math.max(0, width - Bun.stringWidth(shown.join("") + under + rest)));
+  return `${shown.join("")}\x1b[7m${under}\x1b[27m${text ? rest : `\x1b[90m${rest}\x1b[39m`}${space}`;
+}

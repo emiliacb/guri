@@ -329,12 +329,12 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
   let hidden = false; // the drawer, until something is typed
   let names; // of the channels and private conversations, to complete them
   let picked; // the id of the message of a subchannel, selected with the arrows
-  let copied; // the timer of its notice
+  let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
   let asking; // for the account that a bot needs, with the message that waits for it in `pending`
 
-  const sides = createSidebars({ app, go, edit });
+  const sides = createSidebars({ app, go, edit, tell });
 
   function go(channel) {
     Object.assign(state, { channel, scroll: (erased.times = 0) });
@@ -374,6 +374,12 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       state.notice = error.message;
       redraw();
     });
+  }
+
+  function tell(text, ms = 5_000) {
+    clearTimeout(done?.timer);
+    done = { text, timer: setTimeout(() => { done = undefined; redraw(); }, ms) };
+    redraw();
   }
 
   /** What a key does with the subchannels on the screen. Up selects one when nothing is typed. False if it is for the text. */
@@ -527,8 +533,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       if (!text.trim() || !run) return;
       try {
         await run(text);
-        clearTimeout(copied);
-        copied = setTimeout(() => { copied = undefined; redraw(); }, 2_000);
+        tell("copied", 2_000);
       } catch (error) { state.notice = `could not copy: ${error.message}`; }
       redraw();
     },
@@ -536,7 +541,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     asking: () => asking,
     connect: connectAccount,
     cancel,
-    copied: () => Boolean(copied),
+    done: () => done?.text,
     picked: () => picked,
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
     drawer() {
@@ -566,10 +571,25 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       redraw();
     },
     edit,
-    /** What the chosen channel has, or the one on the screen, or the keys of the chosen status. */
+    /** The small field that is open, apart from the one of the messages: the `start` of its text and a `hint`. It is the same object until it is closed. */
+    small: sides.naming,
+    /** Enter in it. It stays open if something is wrong. */
+    finish(text) {
+      sides.giveName(text).then(redraw);
+      redraw();
+    },
+    leave() {
+      sides.leaveName();
+      redraw();
+    },
+    askName(...what) {
+      sides.askName(...what);
+      redraw();
+    },
+    /** What the keys do with what is chosen, and what that channel has, or the one on the screen. */
     about() {
-      const { row, text } = sides.chosen();
-      return text ?? (channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {}) || (row ? "Enter opens it · Space opens it and stays here" : ""));
+      const { row, text, keys } = sides.chosen();
+      return text ?? [keys, channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {})].filter(Boolean).join(" · ");
     },
     /** Something was pasted. */
     close: release,

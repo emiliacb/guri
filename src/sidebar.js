@@ -5,6 +5,10 @@
  */
 
 const BAR = Symbol("bar"); // the tabs of a sidebar, instead of the id of a row
+const NAMING = Symbol("naming"); // the row where a name is written
+
+/** A private conversation has the name of its agent, and what a view shows is not a channel. */
+const canRename = ({ view, header, name }) => !view && !header && (name.startsWith("#") || name.includes("/"));
 
 const line = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
@@ -29,10 +33,11 @@ export function readView({ title, rows = [] } = {}) {
  * @param {any} options.app
  * @param {(channel: number) => void} options.go opens a channel
  * @param {(path: string, input: object) => Promise<any>} options.edit asks the gateway for a change, and says what went wrong
+ * @param {(text: string) => void} [options.tell] says for a moment that something is done
  */
-export function createSidebars({ app, go, edit }) {
+export function createSidebars({ app, go, edit, tell = () => {} }) {
   const { state } = app;
-  let side; // the sidebar that has the keys: `where` is left or right, `above` the id of the row it is inside, or null for the first level, `id` the chosen row, `held` whether the arrows move it and `asking` the action that waits for a yes
+  let side; // the sidebar that has the keys: `where` is left or right, `above` the id of the row it is inside, or null for the first level, `id` the chosen row, `held` whether the arrows move it, `asking` the action that waits for a yes and `naming` the field that is open in it
 
   state.folded ??= {}; // the statuses that this screen folded or unfolded, by name
   state.tabs ??= {}; // the view that each side shows, by its path. Without one, its channels
@@ -69,6 +74,7 @@ export function createSidebars({ app, go, edit }) {
    * Its `rows` are the pinned statuses, the ones without a status and the other statuses, each one with its rows below, and then, at the end
    * of the column, the one of who is working and the folded ones, which only show the conversation on the screen. `bottom` is where these
    * start, or -1. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
+   * A row with `naming` is a field to write a name, in the place of the one that gets it or where the new one will be.
    * @param {"left" | "right"} where
    * @param {boolean} [visible] whether it can be seen now. A view that cannot is not asked for
    */
@@ -94,8 +100,13 @@ export function createSidebars({ app, go, edit }) {
       return found.length ? [header, ...(folded ? found.filter(isOpen) : found)] : [];
     });
     const rows = [...groups((one) => one.pinned && !isLow(one)), ...inside.filter(({ status }) => !status), ...groups((one) => !one.pinned && !isLow(one)), ...groups(({ busy }) => busy), ...groups((one) => !one.busy && isFolded(one))];
+    const naming = focused ? side.naming : undefined;
+    if (naming) {
+      const at = rows.findIndex((row) => naming.id === undefined ? row.header && isLow(row) : row.id === naming.id);
+      rows.splice(at < 0 ? rows.length : at, at < 0 || naming.id === undefined ? 0 : 1, { id: NAMING, name: "", title: "", naming });
+    }
 
-    const current = rows.findIndex((row) => !row.header && isOpen(row));
+    const current = rows.findIndex((row) => !row.header && !row.naming && isOpen(row));
     const found = rows.findIndex(({ id }) => id === side?.id);
     const bottom = rows.findIndex(({ header, busy, folded }) => header && (busy || folded));
     const onBar = focused && tabs.length > 0 && (side.id === BAR || !rows.length);
@@ -105,6 +116,34 @@ export function createSidebars({ app, go, edit }) {
       chosen: focused && !onBar ? Math.max(0, [found, current, rows.findIndex(({ header }) => !header)].find((at) => at >= 0) ?? 0) : -1,
     };
   }
+
+  /** Opens the field for the name of a new status, or for another name of the channel that has an id. */
+  function askName(where, id) {
+    const start = id === undefined ? "" : app.placeName(id).replace(/^[@#]/, "").split("/").at(-1);
+    side = { where, above: levelAt(where), id: NAMING, naming: { id, start, hint: id === undefined ? "new status" : "new name", back: side?.naming ? side.naming.back : side } };
+    state.notice = "";
+  }
+
+  /** Without a name nothing happens, and with an error the field stays as it is. */
+  async function giveName(text) {
+    const { naming } = side ?? {};
+    const name = text.trim();
+    if (!name || !naming || naming.sent) return;
+    if (name === naming.start) return leaveName();
+    state.notice = "";
+    if (naming.id === undefined && app.statuses().some((status) => status.name === name)) {
+      state.notice = `there is already a status called ${name}`;
+      return;
+    }
+    naming.sent = true;
+    const output = await (naming.id === undefined ? edit("PUT /statuses/:name", { name }) : edit("PATCH /channels/:channel", { channel: naming.id, name }));
+    naming.sent = false;
+    if (!output) return;
+    if (side?.naming === naming) leaveName();
+    if (naming.id === undefined) tell(`${name} is created, and it is seen here when a channel has it`);
+  }
+
+  function leaveName() { side = side?.naming?.back; }
 
   const fold = ({ id }, folded) => { state.folded[id.slice(1)] = folded; };
 
@@ -217,6 +256,7 @@ export function createSidebars({ app, go, edit }) {
    */
   function press(key) {
     if (side.asking) return answer(key);
+    if (side.naming) return true;
     const { where } = side;
     const shown = sidebar(where);
     const { tabs, path, above, up, rows, chosen: at, onBar, held } = shown;
@@ -225,6 +265,11 @@ export function createSidebars({ app, go, edit }) {
     const enters = key === "enter" || key === " ";
 
     side.id = onBar ? BAR : row?.id; // it can change place now
+    if (key.startsWith("ctrl+")) {
+      if (key === "ctrl+s" && !path) askName(where);
+      else if (key === "ctrl+r" && row && canRename(row)) askName(where, row.id);
+      return true;
+    }
     if (key === "tab") enter(where === "left" ? "right" : "left");
     else if (onBar) return barKey(key, shown);
     else if (!row) side = undefined;
@@ -242,7 +287,7 @@ export function createSidebars({ app, go, edit }) {
     else if (enters) {
       if (key === "enter") side = undefined;
       go(row.id);
-    } else if (key.length !== 1 || !shortcut(row, key)) {
+    } else if (key.length !== 1 || key < " " || !shortcut(row, key)) {
       side = undefined;
       return false;
     }
@@ -258,6 +303,10 @@ export function createSidebars({ app, go, edit }) {
     /** What an action asks before it is done, as two things to choose from. */
     question: () => side?.asking && { items: [{ title: side.asking.action.title, help: side.asking.action.confirm }, { title: "Cancel", help: "" }], chosen: Number(side.asking.no) },
     enter,
+    askName,
+    giveName,
+    leaveName,
+    naming: () => side?.naming,
     /** What the mouse does with a row: a click is Enter on it, and with `index` it was dropped before that one. In a view, `action` is the number of another one. */
     click(where, id, { index, action = 0 } = {}) {
       const above = levelAt(where);
@@ -277,15 +326,17 @@ export function createSidebars({ app, go, edit }) {
       }
       if (side) side = { where, above, id };
     },
-    /** What to say of the chosen row, or of the tabs. Nothing if it is a channel, which is in `row`. */
+    /** What to say of the chosen row, or of the tabs. If it is a channel it is in `row`, with its `keys`. */
     chosen() {
       const { path, rows, chosen: at, held, onBar } = side ? sidebar(side.where) : { rows: [] };
       const row = rows[at];
+      const more = path ? "" : `${row && canRename(row) ? " · Ctrl+R rename" : ""} · Ctrl+S new status`;
+      if (side?.naming) return { text: `Enter ${side.naming.id === undefined ? "creates" : "renames"} it · Escape cancels` };
       if (onBar && held) return { text: "← → take it to that side · Enter leaves it" };
-      if (onBar) return { text: `← → change the tab · ↓ goes in${path ? ` · ${app.master()} moves it` : ""}` };
+      if (onBar) return { text: `← → change the tab · ↓ goes in${path ? ` · ${app.master()} moves it` : more}` };
       if (held) return { text: "arrows move it · Enter leaves it" };
-      if (row?.header) return { text: path ? "Enter folds" : "Enter folds · any key becomes its shortcut" };
-      return { row, text: path && row ? [row.text, ...row.actions.map(({ title, key }, i) => `${i ? key : "Enter"} ${title}`)].filter(Boolean).join(" · ") : undefined };
+      if (row?.header) return { text: path ? "Enter folds" : `Enter folds · any key becomes its shortcut${more}` };
+      return { row, keys: `Enter opens · Space stays${more}`, text: path && row ? [row.text, ...row.actions.map(({ title, key }, i) => `${i ? key : "Enter"} ${title}`)].filter(Boolean).join(" · ") : undefined };
     },
   };
 }

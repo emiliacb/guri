@@ -1,6 +1,8 @@
 /** The page: it draws what the gateway says and attends the keys. It only talks to the server that gave it. */
-import { EMPTY, activityOf, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "/ui.js";
+import { EMPTY, activityOf, createApp, createNavigation, loadingText, threadOf } from "/ui.js";
 import { element } from "./element.js";
+import { smallField } from "./field.js";
+import { accountNode, login } from "./forms.js";
 import { icon } from "./icon.js";
 import { keepSideways, markdownNodes, selectedText } from "./markdown.js";
 import { openMenu } from "./menu.js";
@@ -12,6 +14,7 @@ const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "tabs"
 const [chat, left, right, scroll, thread, pinned, drawer, status, prompt, field, door] = ["chat", "left", "right", "scroll", "thread", "pinned", "drawer", "status", "prompt", "field", "door"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const KEYS = { Backspace: "backspace", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Tab: "tab", Escape: "escape" };
+const CONTROL = ["r", "s"]; // with Ctrl, for what is chosen in a sidebar
 const HISTORY = 200;
 
 // ─── What it draws ──────────────────────────────────────────────────────────────────────────────────
@@ -41,60 +44,17 @@ function drawerNodes(items, chosen) {
   return items.map(({ title, help }, i) => element("div", i === chosen ? "option chosen" : "option", element("span", "", title), element("small", "", help)));
 }
 
-/**
- * The pop-up that asks for the account that a bot needs.
- * @param {object} asking what createNavigation() says of it
- * @param {{ connect: (secret: string) => Promise<string | undefined>, cancel: () => void, copy: (text: string) => Promise<void> }} on `connect` returns what went wrong
- */
-function accountNode({ bot, title, command, connected }, on) {
-  const secret = Object.assign(element("input"), { type: "password", placeholder: "Paste the token", autocomplete: "off", required: true });
-  const copyButton = Object.assign(element("button", "quiet", icon("copy"), "Copy"), { type: "button" });
-  const cancelButton = Object.assign(element("button", "quiet", "Cancel"), { type: "button" });
-  const send = element("button", "", "Connect");
-  const problem = element("p", "problem");
-  const heading = element("h2", "", `${connected ? "Change" : "Connect"} your ${title} account`);
-  const form = element("form", "", heading, element("p", "", `@${bot} answers you with your own account. Run this in a terminal of yours:`),
-    element("div", "command", element("code", "", command), copyButton), element("p", "", "Then paste here the token that it gives you. guri saves it encrypted and only uses it for you."), secret, problem, element("div", "buttons", cancelButton, send));
-  const dialog = element("dialog", "account", form);
-
-  heading.id = "account-title";
-  dialog.setAttribute("aria-labelledby", heading.id);
-  problem.role = "alert";
-  copyButton.onclick = async () => {
-    await on.copy(command);
-    copyButton.replaceChildren(icon("check"), "Copied");
-    setTimeout(() => { copyButton.replaceChildren(icon("copy"), "Copy"); }, 2_000);
-    secret.focus();
-  };
-  secret.oninput = () => {
-    const whole = withoutSpaces(secret.value);
-    if (whole !== secret.value) secret.value = whole;
-  };
-  cancelButton.onclick = on.cancel;
-  dialog.oncancel = (event) => {
-    event.preventDefault();
-    on.cancel();
-  };
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    send.disabled = true;
-    problem.textContent = await on.connect(secret.value) ?? "";
-    send.disabled = false;
-    secret.select();
-  };
-  return dialog;
-}
-
 /** Something to click in a sidebar. */
 const button = (act, className, ...children) => Object.assign(element("button", className, ...children), { tabIndex: -1, act });
 
-/** The tabs of a side, and one level of what it shows, below the name of the row it is in and grouped by status. */
-function sidebarNodes({ tabs, onBar, note, failed, above, up, rows, bottom, current, chosen, held }) {
+/** The tabs of a side, and one level of what it shows, below the name of the row it is in and grouped by status. `fieldFor` makes a small field. */
+function sidebarNodes({ tabs, onBar, note, failed, above, up, rows, bottom, current, chosen, held }, fieldFor) {
   const bar = element("div", "tabs", ...tabs.map(({ title, path, current }) => {
     const kinds = ["act tab", current && "current", current && onBar && "chosen", current && onBar && held && "held"];
     return withHint(Object.assign(button("tab", kinds.filter(Boolean).join(" "), title), { path }), title);
   }));
   const nodes = rows.map((row, i) => {
+    if (row.naming) return element("div", "row naming", fieldFor(row.naming));
     const { header, title, text, view, actions = [], folded, count, pinned, collapsed, key, more } = row;
     const kinds = [header ? "status" : "channel", i === bottom && "bottom", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
     const parts = header && view ? [element("small", "", count || "")] : header ? [
@@ -147,33 +107,6 @@ async function attachImages(files, attach) {
   return marks.join("");
 }
 
-/** Asks until the gateway says yes. */
-function login(door, open) {
-  const name = Object.assign(element("input"), { placeholder: "Username", autocomplete: "username", autocapitalize: "off", required: true });
-  const password = Object.assign(element("input"), { placeholder: "Password", type: "password", autocomplete: "current-password", required: true });
-  const button = element("button", "", "Log in");
-  const problem = element("p");
-  const form = element("form", "", element("h1", "", "guri"), name, password, button, problem);
-
-  problem.role = "alert";
-  door.replaceChildren(form);
-  name.focus();
-  return new Promise((done) => {
-    form.onsubmit = async (event) => {
-      event.preventDefault();
-      button.disabled = true;
-      problem.textContent = "";
-      try {
-        done(await open({ name: name.value.trim(), password: password.value, device: `a browser on ${navigator.platform}` }));
-      } catch (error) {
-        problem.textContent = error.message;
-        password.select();
-      }
-      button.disabled = false;
-    };
-  });
-}
-
 let leaving = false;
 
 /** A page cannot close its tab, so it goes back to the door. */
@@ -188,7 +121,7 @@ function quit() {
 /**
  * @param {HTMLTextAreaElement} field
  * @param {Record<string, any>} state keeps the draft and the history
- * @param {object} on what to do with each thing: press, submit, paste, quit, page, attach and redraw
+ * @param {object} on what to do with each thing: press, control, submit, paste, quit, page, attach and redraw
  */
 function createEditor(field, state, on) {
   let at = -1; // in the history, from the last one
@@ -266,6 +199,8 @@ function createEditor(field, state, on) {
       const kept = key === "u" ? 0 : field.value.slice(0, cursor).search(/\S+\s*$/);
       if (cursor) field.setSelectionRange(Math.max(0, kept), cursor);
       if (cursor) insert("");
+    } else if (ctrlKey && !metaKey && !altKey && !shiftKey && CONTROL.includes(key.toLowerCase())) {
+      if (!on.control(`ctrl+${key.toLowerCase()}`)) return;
     } else if (metaKey || ctrlKey || (name && (shiftKey || altKey))) return; // of the browser
     else if (on.press(name ?? key)) {}
     else if (key === "Enter") submit();
@@ -311,10 +246,12 @@ function openChat(app) {
   let selecting = false; // while the mouse drags, and then the screen stays still
   let queued = false;
   let popup; // the one that asks for an account
+  let small; // the small field that is open
   const drawn = {}; // what each sidebar has
 
   const editor = createEditor(field, state, {
     press: (key) => navigation.press(key),
+    control: (key) => (left.classList.contains("focused") || right.classList.contains("focused")) && navigation.press(key),
     submit: (text) => navigation.submit(text),
     paste: () => navigation.close(),
     quit: app.quit,
@@ -373,7 +310,7 @@ function openChat(app) {
   function drawStatus() {
     status.replaceChildren(...[
       state.scroll > 1 && element("span", "", icon("arrow-down"), "more below"),
-      navigation.copied() && element("span", "copied", "copied"),
+      navigation.done() && element("span", "done", navigation.done()),
       state.notice ? noticeNode(state.notice) : !(state.scroll > 1) && element("span", "", navigation.about()),
     ].filter(Boolean));
     prompt.replaceChildren(...promptNodes(state.person, app.placeName(state.channel)));
@@ -407,23 +344,30 @@ function openChat(app) {
     shown = state.channel;
   }
 
+  const openSmall = (asked) => small = smallField(asked, navigation);
+
   function draw() {
     if (selecting) return;
     const work = app.work(state.channel);
     const { items, chosen } = navigation.drawer();
 
     since = work ? since || Date.now() : 0;
+    if (small && small.asked !== navigation.small()) {
+      small = undefined;
+      field.focus({ preventScroll: true });
+    }
     drawPopup();
     drawStatus();
     for (const [where, node] of Object.entries({ left, right })) {
       const list = navigation.sidebar(where, node.offsetWidth > 0);
       const now = JSON.stringify(list, (key, value) => key === "last" ? undefined : value); // the last message is not seen here
       node.classList.toggle("focused", list.focused);
-      if (drawn[where] === now) continue; // drawing it again would close the hint under the mouse
+      if (drawn[where] === now || (small && node.contains(small))) continue; // drawing it again would close the hint under the mouse, or the field where somebody writes
       drawn[where] = now;
-      node.replaceChildren(...sidebarNodes(list));
-      if (!list.path) node.insertBefore(withHint(button("new", "act line", icon("plus"), "status"), "Create a status to group the channels"), node.querySelector(".bottom"));
-      node.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
+      node.replaceChildren(...sidebarNodes(list, openSmall));
+      if (!list.path && list.rows.every(({ naming }) => !naming || naming.id !== undefined)) node.insertBefore(withHint(button("new", "act line", icon("plus"), "status"), "Create a status to group the channels"), node.querySelector(".bottom"));
+      node.querySelector(".chosen, .naming")?.scrollIntoView({ block: "nearest" });
+      if (small && node.contains(small)) small.select();
     }
     drawer.hidden = !items.length;
     drawer.replaceChildren(...drawerNodes(items, chosen));
@@ -447,12 +391,9 @@ function openChat(app) {
         edit: (changes) => navigation.edit("PUT /statuses/:name", { name, ...changes }),
         status: (status) => navigation.edit("PATCH /channels/:channel", { channel: id, status }),
         create: () => editor.open(`/create ${name.replace("#", "")}/`),
-        rename() {
-          navigation.click(where, id);
-          editor.open(`/rename ${name.replace("#", "").split("/").at(-1)}`);
-        },
+        rename: () => navigation.askName(where, id),
         action: (action) => navigation.click(where, id, { action }),
-        close: () => field.focus({ preventScroll: true }),
+        close: () => { if (!navigation.small()) field.focus({ preventScroll: true }); },
       });
     }
 
@@ -460,7 +401,7 @@ function openChat(app) {
       const { act, up, id, path, action } = target;
       const { name, pinned, collapsed } = row ?? {};
       if (act === "menu") showMenu(row, target.getBoundingClientRect());
-      else if (act === "new") editor.open("/status ");
+      else if (act === "new") navigation.askName(where);
       else if (act === "back") navigation.enter(where, up, id);
       else if (act === "inside") navigation.enter(where, row.id);
       else if (act === "tab") navigation.choose(where, path);
@@ -472,7 +413,7 @@ function openChat(app) {
     }
 
     node.addEventListener("pointerdown", (event) => {
-      if (event.button) return;
+      if (event.button || event.target === small) return;
       held = { target: event.target, node: event.target.closest(".row"), y: event.clientY };
       node.setPointerCapture(event.pointerId);
     });
@@ -523,7 +464,7 @@ function openChat(app) {
     drawStatus();
     pin();
   });
-  chat.addEventListener("pointerdown", ({ target, button }) => { selecting = target !== field && !(button && target.closest("nav")); });
+  chat.addEventListener("pointerdown", ({ target, button }) => { selecting = target !== field && target !== small && !(button && target.closest("nav")); });
   addEventListener("pointerup", async () => {
     if (!selecting) return;
     await navigation.copy(selectedText(getSelection(), nodes), copy);
