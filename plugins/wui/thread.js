@@ -1,5 +1,5 @@
 /** The conversation: its messages, the work of who answers, and the last question while its answer is read. */
-import { threadOf, when } from "/ui.js";
+import { machineLines, threadOf, when } from "/ui.js";
 import { avatar, isAgent } from "./avatar.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
@@ -105,11 +105,12 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   const { state } = app;
   const empty = element("div", "empty");
   const messages = element("div", "messages");
+  const machines = element("div", "machines");
   const line = workNode(on.stop);
   let shown; // the channel on the screen
   let working;
 
-  thread.append(empty, messages);
+  thread.append(empty, messages, machines);
 
   /** What to do where there is nothing to read. */
   function drawEmpty(isEmpty) {
@@ -184,6 +185,8 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
 
   function tick() {
     if (working) line.update(working, work.lasts(state.channel));
+    const lines = working ? [] : machineLines(app.machines(state.channel)).map(({ text }) => text);
+    if (isNew(machines, "lines", lines)) machines.replaceChildren(...lines.map((text) => element("p", "", text)));
   }
 
   /** The last message of a person that starts above the screen stays at the top, and the way to the end stays below. */
