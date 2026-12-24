@@ -10,11 +10,11 @@ beforeEach(() => {
   const places = [{ id: 1, name: "#sales" }, { id: 2, name: "#sales/may" }, { id: 3, name: "#wiki" }, { id: 4, name: "#wiki/trip" }, { id: 5, name: "#zoo" }, { id: 6, name: "@guri" }].map((one) => ({ usual: "all", ...one }));
   const fresh = new Set();
   app = {
-    state: { channel: 5, person: "emilia" }, known: places, fresh, views: () => views, view: () => ({ items: [], loaded: true }), statuses: () => [], me: () => ({}), agents: () => [{ name: "emilia", model: null }, { name: "ana", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }],
+    state: { channel: 5, person: "emilia" }, known: places, fresh, views: () => views, view: () => ({ items: [], loaded: true }), me: () => ({}), agents: () => [{ name: "emilia", model: null }, { name: "ana", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }],
     places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", work() {}, unseen: (id) => Number(fresh.has(id)), hasFailed: () => false, master: () => "m", refresh() {},
   };
   const say = (what) => (...given) => { did.push([what, ...given].join(" ")); return Promise.resolve(); };
-  sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), mine: () => [[{ title: "Settings", run: say("settings") }], [{ title: "Log out", run: say("quit") }]], nested: true, whole: true });
+  sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), mine: () => [[{ title: "Settings", run: say("settings") }], [{ title: "Log out", run: say("quit") }]], whole: true });
 });
 const titles = (where = "left") => sides.sidebar(where).rows.map(({ title }) => title);
 const chosen = () => { const { rows, chosen: at } = sides.sidebar("left"); return rows[at]?.title; };
@@ -85,13 +85,13 @@ test("the arrows go through the links, the search and the person, and Enter open
   sides.press("down");
   sides.press("enter");
   expect([did.at(-1), sides.isOpen()]).toEqual(["seek ", false]);
-  sides.enter("left", null, 1);
+  sides.enter("left", 1);
   sides.press("up");
   expect(sides.sidebar("left").onBar).toBe(true); // the tabs are between the search and the channels
 
-  sides.enter("left", null, "me");
+  sides.enter("left", "me");
   expect(sides.press("m")).toBe(false); // nothing moves it, so it is for the text
-  sides.enter("left", null, "me");
+  sides.enter("left", "me");
   sides.press("enter");
   expect(sides.question().items.map(({ title }) => title)).toEqual(["Settings", "Log out"]);
   sides.press("down");
@@ -100,7 +100,7 @@ test("the arrows go through the links, the search and the person, and Enter open
 });
 
 test("a channel moves only among the ones of its level", () => {
-  sides.enter("left", null, 5);
+  sides.enter("left", 5);
   for (const key of ["m", "down", "up"]) sides.press(key);
   expect(did).toEqual(['PATCH /channels/:channel {"channel":5,"before":1}']);
 });

@@ -23,7 +23,7 @@ const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x
 const LEAVE = "\x1b[?1004l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
-const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x13": "ctrl+s", "\x14": "ctrl+t" };
+const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x14": "ctrl+t" };
 const IDLE_MS = 60_000; // without a key
 const SIDEBAR = { left: 24, right: 30 }; // columns
 const PLACE_FIELD = 36; // columns
@@ -98,7 +98,6 @@ function openScreen(app, attach) {
     cards: () => cards,
     copier: copy,
     redraw: refresh,
-    nested: true,
     whole: true,
     openSettings: (section) => settings.open(section),
   });

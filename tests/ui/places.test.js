@@ -75,7 +75,6 @@ async function shot(name) {
 const small = () => browser.value('document.activeElement.matches(".small") ? document.activeElement.value : null');
 const fieldHas = (text) => until(async () => await small() === text, () => `the small field has ${text}`);
 const isClosed = () => until(() => browser.value('![...document.querySelectorAll(".small")].some((one) => one.offsetWidth) && document.activeElement.id === "field"'), "the small field is closed, and the input has the keys");
-const names = () => guri.statuses().map(({ name }) => name);
 
 test("in the browser a channel gets its name in its row, also with a key", async () => {
   await browser.press("ArrowLeft");
