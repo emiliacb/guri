@@ -38,6 +38,42 @@ export const markdownNodes = (content) => (typeof content === "string" ? parseMa
   return node;
 });
 
+/**
+ * What was selected. A message that is whole gives its text as it was written, and a part of one what is seen.
+ * @param {Selection} selection it changes
+ * @param {{ message: any, node: Element }[]} messages
+ */
+export function selectedText(selection, messages) {
+  if (!selection.rangeCount) return "";
+  const all = selection.getRangeAt(0).cloneRange();
+  const rest = all.cloneRange();
+  const parts = [];
+
+  function read(range) {
+    selection.removeAllRanges();
+    selection.addRange(range);
+    parts.push(String(selection).trim());
+  }
+
+  for (const { message: { content }, node } of messages) {
+    const body = node.querySelector(".text");
+    if (content.child || !content.text || !all.intersectsNode(body)) continue;
+    const part = document.createRange();
+    part.selectNodeContents(body);
+    if (all.compareBoundaryPoints(Range.START_TO_START, part) > 0) part.setStart(all.startContainer, all.startOffset);
+    if (all.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(all.endContainer, all.endOffset);
+    if (String(part).trim() !== body.textContent.trim()) continue;
+    const before = rest.cloneRange();
+    before.setEndBefore(body); // empty if it starts inside
+    read(before);
+    parts.push(content.text);
+    rest.setStartAfter(body); // the same if it ends inside
+  }
+  if (!parts.length) return String(selection);
+  read(rest);
+  return parts.filter(Boolean).join("\n");
+}
+
 /** Where the boxes that scroll sideways are, to leave the new ones at the same place after drawing them again. */
 export function keepSideways(node) {
   const boxes = () => [...node.querySelectorAll(".wide")];

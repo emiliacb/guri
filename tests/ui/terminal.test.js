@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MARKDOWN, WORDS } from "../markdown.js";
@@ -9,7 +9,9 @@ const [UP, RIGHT, LEFT] = ["A", "C", "D"].map((letter) => `\x1b[${letter}`);
 const ESCAPE = "\x1b";
 const guri = createGateway();
 const code = mkdtempSync(join(tmpdir(), "guri-test-")); // a copy, because a test changes it
+const copied = join(code, "copied"); // instead of the clipboard of who runs this
 const rows = new Map(); // what each one shows, by number
+const decoder = new TextDecoder(); // only one: a character can arrive in two parts
 let output = "";
 let screen;
 
@@ -21,7 +23,7 @@ const chooses = (text) => until(() => chosen().includes(text), `${text} chosen, 
 
 /** tui draws whole rows: it goes to the start of one, cleans it and writes it. */
 function read(data) {
-  output += new TextDecoder().decode(data);
+  output += decoder.decode(data, { stream: true });
   for (const [, row, text] of output.matchAll(/\x1b\[(\d+);1H\x1b\[0m\x1b\[2K(.*?)(?=\x1b\[\d+;\d+H|$)/gs)) rows.set(Number(row), text);
 }
 
@@ -34,11 +36,12 @@ async function press(...keys) {
 
 beforeAll(async () => {
   for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
+  writeFileSync(join(code, "pbcopy"), `#!/bin/sh\ncat > '${copied}'\n`, { mode: 0o755 });
   for (const path of ["terminal/trip", "terminal/trip/hotel", "sales"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   guri.config.channels["/"].bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
-  screen = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 130, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, TERM: "xterm-256color" } });
+  screen = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 130, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color" } });
   await until(() => plain(output).includes("Username"));
   await press("emilia\r");
   await until(() => plain(output).includes("Password"));
@@ -247,6 +250,19 @@ test("it draws the Markdown of a message, and nothing in it can send codes to th
   expect(output).toContain("\x1b[1mbold\x1b[0m");
   expect(output).toContain("\x1b[36m    run(");
   expect(output).not.toMatch(/\x1b\]0|\x1b\[31m|\x9b/);
+});
+
+test("a whole message is copied as it was written, and a part of one as it is seen", async () => {
+  const copies = async (from, to, text) => {
+    const [a, b] = [from, to].map((part) => [...rows].findLast(([, row]) => plain(row).includes(part)));
+    const at = ([number, row], part, after) => `${plain(row).indexOf(part) + 1 + after};${number}`;
+    await press(`\x1b[<0;${at(a, from, 0)}M`, `\x1b[<32;${at(b, to, to.length - 1)}M`, `\x1b[<0;${at(b, to, to.length - 1)}m`);
+    await until(() => existsSync(copied) && readFileSync(copied, "utf8") === text, `${text}\ncopied, and not:\n${existsSync(copied) && readFileSync(copied, "utf8")}`);
+  };
+  await copies("The plan", "**not closed", MARKDOWN);
+  await copies("@guri draw", "**not closed", `@guri draw\n\n@guri ${MARKDOWN}`);
+  await copies("First", "not very wide", "First, with a guide (https://example.com/a_b) and a text that is long enough to go on in the next row of any screen that is not very wide");
+  await copies("if (a)", "or in a terminal", MARKDOWN.match(/if \(a\)[^]*terminal/)[0]);
 });
 
 test("/quit closes it", async () => {

@@ -292,4 +292,20 @@ test("it draws the Markdown of a message, with no HTML in it and without a wider
   await value('document.querySelector("#field").value = ""');
 });
 
+test("a whole message is copied as it was written, and a part of one as it is seen", async () => {
+  const ends = (index) => value(`((text) => { const range = document.createRange(); range.selectNodeContents(text); const boxes = [...range.getClientRects()].filter(({ width }) => width); const [first, last] = [boxes[0], boxes.at(-1)]; return [{ x: first.left + 1, y: first.top + 5 }, { x: last.right - 1, y: last.bottom - 5 }]; })([...document.querySelectorAll("#thread .text")].at(${index}))`);
+  const copies = async (from, to, text) => {
+    await mouse("mousePressed", from);
+    await mouse("mouseMoved", to);
+    await mouse("mouseReleased", to);
+    await until(() => value(`navigator.clipboard.readText().then((copied) => copied === ${JSON.stringify(text)})`), text);
+  };
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1300, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await Bun.sleep(200);
+  const [[asked], [start, end]] = [await ends(-2), await ends(-1)];
+  await copies(start, end, MARKDOWN);
+  await copies(asked, end, `@guri draw\n@guri\n${MARKDOWN}`);
+  await copies(start, { x: start.x + 300, y: start.y }, "The plan");
+});
+
 test("nothing failed in the page", () => expect(errors).toEqual([]));
