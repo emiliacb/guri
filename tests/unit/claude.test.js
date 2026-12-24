@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
+import { newFolder } from "../folders.js";
 import { runProgram } from "../../src/gateway.js";
 import { Fatal } from "../../src/guri.js";
 import { askApi, askCode, readAccount } from "../../plugins/claude/claude.js";
@@ -9,7 +10,7 @@ import { askApi, askCode, readAccount } from "../../plugins/claude/claude.js";
 const REQUEST = { key: "k", account: "sk-ant-oat01-test", model: "sonnet", system: "You are guri", messages: [{ role: "user", content: "hello" }], tools: [{ name: "bash" }], effort: "medium", maxTokens: 100, seconds: 5 };
 const { fetch } = globalThis;
 const { PATH } = process.env;
-const folder = mkdtempSync(join(tmpdir(), "guri-test-"));
+const folder = newFolder();
 let sent;
 const who = { call: (_, program) => runProgram(program, { folder, secrets: [] }) };
 
