@@ -84,7 +84,7 @@ test("the rows of a view go in one list, with a key for each action, and what is
 
 test("a sidebar goes back to the first level when what was inside a row is gone", () => {
   let inside = [{ id: "b", title: "b" }];
-  const app = { state: { channel: null }, views: () => [{ path: "x/y", title: "X" }], view: () => readView({ rows: [{ id: "a", title: "a", inside }, { id: "c", title: "c" }] }), statuses: () => [], places: () => [], placeName: () => "", master: () => "m", refresh() {} };
+  const app = { state: { channel: null }, views: () => [{ path: "x/y", title: "X" }], view: () => readView({ rows: [{ id: "a", title: "a", inside }, { id: "c", title: "c" }] }), statuses: () => [], me: () => ({}), places: () => [], placeName: () => "", unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {} };
   const sides = createSidebars({ app, go() {}, edit: async () => {} });
   const seen = () => { const { above, rows } = sides.sidebar("left"); return [above?.title, ...rows.map(({ title }) => title)]; };
   sides.choose("left", "x/y");

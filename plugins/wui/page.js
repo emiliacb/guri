@@ -6,6 +6,7 @@ import { accountNode, login } from "./forms.js";
 import { icon } from "./icon.js";
 import { keepSideways, markdownNodes, selectedText } from "./markdown.js";
 import { openMenu } from "./menu.js";
+import { showNotifications } from "./notify.js";
 import { addTooltip, withHint } from "./tooltip.js";
 
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
@@ -272,6 +273,8 @@ function openChat(app) {
   });
   const navigation = createNavigation({ app, field: editor, cards, copier: copy, redraw });
 
+  const clearRead = showNotifications(app, navigation.open);
+
   function save() {
     if (leaving) return;
     state.draft = field.value;
@@ -368,6 +371,7 @@ function openChat(app) {
   const openSmall = (asked) => small = smallField(asked, navigation);
 
   function draw() {
+    app.look(!document.hidden && document.hasFocus());
     if (selecting) return;
     const work = app.work(state.channel);
     const { items, chosen } = navigation.drawer();
@@ -483,7 +487,8 @@ function openChat(app) {
     field.focus({ preventScroll: true });
     redraw();
   });
-  addEventListener("resize", redraw);
+  for (const event of ["resize", "focus", "blur"]) addEventListener(event, redraw);
+  document.addEventListener("visibilitychange", redraw);
   attendSidebar("left", left);
   attendSidebar("right", right);
   scroll.addEventListener("click", ({ target }) => {
@@ -500,6 +505,7 @@ function openChat(app) {
   app.onReconnect = () => location.reload(); // the code of the page may be another one
   app.onChange = () => {
     navigation.forget();
+    clearRead();
     redraw();
   };
   setInterval(() => progress?.(), 100);

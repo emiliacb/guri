@@ -42,6 +42,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PUT /agents/:name/password | guest, person | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed. /password |
 | DELETE /agents/:name/password | owner | That person cannot log in anymore. /remove |
 | GET /events | person | The stream below |
+| PUT /screens/:screen | person | channel and message: what that screen has in front of them, while it has the focus, up to that message, which is not new anymore on any screen. Without a channel, nothing. The number is in `hello` |
 | GET /messages | person | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first |
 | POST /messages | person, bot | channel, text. From a person, a text that starts with / is a command. From a bot it is a task for the bot there |
 | DELETE /messages/:id | person | Takes back a message of theirs that no bot has read, and returns its text |
@@ -52,17 +53,19 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | POST /agents | person, bot | name, model for a bot, and profile. The tool agent |
 | PATCH /agents/:name | person, bot | Any of profile, model, color, status, before. A person only changes their own profile and color, and anybody the ones of a bot. The tool profile |
 | PUT, DELETE /agents/:name/accounts/:model | person | secret. Their own account for the bots with that model |
+| PUT /agents/:name/away | person, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
 | GET /config | person, bot | The settings, the channels, the agents and where everything is. The tool config |
 | GET /settings | person | section. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
 | PATCH /config | owner | Any of effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
 | PUT /plugins/:name | owner | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | POST /links | person | bridge, channel. Returns the `code` to send from that service, which is not said again |
 | DELETE /links/:bridge | person | Ends their link with it |
-| GET /channels | person, bot | The channels that they are in, with what each one has. For a bot, with the statuses |
+| GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. For a bot, with the statuses |
 | GET /channels/:channel | person | Returns its id in `join` |
 | POST /channels | person, bot | channel. A bot creates it in its own name, and the screen goes there only with move |
 | PUT /channels/:channel/members/:name | person, bot | Only themselves |
 | PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before |
+| PUT /channels/:channel/alerts | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one |
 | GET /statuses | person | The ones that group the channels and the agents |
 | PUT /statuses/:name | person, bot | Any of pinned, collapsed, key, rename, before |
 | DELETE /statuses/:name | person | |
@@ -88,10 +91,10 @@ A path with a method is a route. One without it is not: a person reaches the one
 
 A channel can be its id, its path, or @name for the private conversation with that agent. A name can have single spaces, which here go as they are, like `terminal/new trip`: only who writes one in the text of a screen puts it between quotes. What moves the screen returns the id of the channel in `join`: keep that one, because the path can change. In a private conversation the status is the one of the agent. `before` is the one it goes above, or null for the end.
 
-`GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master` and `last`, then every row that they see and `ready`. From then on:
+`GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
 
 - `channel`, `agent`, `status`, `work` and `view`: a row that changed, whole, as the GET of its list gives it, or `{ id, gone: true }` when it is not there anymore. `work` is what the bots owe in a channel
-- `message`: a new one, with its id as the id of the event, or `{ id, channel, gone: true }` for one that was taken back
+- `message`: a new one, with its id as the id of the event, and in `notify` why the person has to be told of it, `answer`, `failed`, `mention` or `new`, if they have to: it is already decided, with what they chose for the channel and what their other screens have in front. Or `{ id, channel, gone: true }` for one that was taken back
 - `refresh`, with the path `GET /settings`, when something of the settings changed
 - `notice`, with a `text` and maybe a `channel`; `move`, which takes the screens that show `from` to `to`; `quit`, which closes them; and `refresh`, with the `path` of a view to ask for again
 

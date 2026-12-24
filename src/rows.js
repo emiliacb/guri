@@ -58,16 +58,17 @@ export function seenBy(guri, person) {
   for (const { name, model } of guri.agents()) if (model) guri.channelId(guri.pathOf(`@${name}`, person)); // a private conversation with each bot, even if it is empty
   const work = workRows(guri);
   const counts = countsOf(guri);
+  const news = guri.attention.newsOf(person);
   const busy = new Set(work.filter((row) => row.busy).map(({ id }) => id));
   const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path))
-    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, ...counts.get(row.id), order }));
+    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, ...counts.get(row.id), unseen: news.by.get(row.id) ?? 0, failed: news.failed.get(row.id) ?? 0, ...guri.attention.levels(person, row.path), order }));
   const mine = new Set(channel.map(({ id }) => id));
   const accounts = guri.accountsFor(person);
 
   return {
     rows: {
       channel,
-      agent: guri.agents().map(({ name, model, color, profile, status, password }, order) => ({ id: name, name, model, color, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), order })),
+      agent: guri.agents().map(({ name, model, color, profile, status, password }, order) => ({ id: name, name, model, color, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { away: guri.attention.away.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       status: guri.statuses().map((one, order) => ({ id: one.name, ...one, busy: one.name === WORKING, order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: guri.views().map((view, order) => ({ id: view.path, ...view, order })),
@@ -75,6 +76,6 @@ export function seenBy(guri, person) {
     reads: (id) => mine.has(id),
     messages: (where, ...values) => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)
       .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
-      .map(({ path: _, content, ...row }) => ({ ...row, content: { text: content.first ? describe({ ...row, content }) : content.text, system: content.system, child: content.child } })),
+      .map(({ path: _, content, ...row }) => ({ ...row, content: { text: content.first ? describe({ ...row, content }) : content.text, system: content.system, failed: content.failed, child: content.child } })),
   };
 }

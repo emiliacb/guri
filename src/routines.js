@@ -62,7 +62,7 @@ export function createRoutines(guri) {
         if (!isLate(routine, now)) continue;
         write(routine, now);
         guri.onChange(routine); // its next time is another one
-      } catch (error) { guri.onNotice(routine.channel, `the routine ${routine.id} failed: ${error.message}`); }
+      } catch (error) { guri.attention.fail(`the routine ${routine.id} failed: ${error.message}`, { channel: routine.channel, routine: routine.id }); } // with its id this time is done
     }
     next = Math.min(...routines.map(({ content }) => timesOf(content, now).next));
     wait();

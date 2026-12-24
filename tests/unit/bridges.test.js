@@ -191,6 +191,7 @@ test("an answer that could not be sent is sent again, and one that never can be 
   await arrive(guri, { text: "one" });
   await arrive(guri, { text: "two" });
   expect(texts()).toEqual(["ok", "next"]);
+  expect(guri.find("m.content ->> '$.failed'")).toMatchObject([{ path: "guri/emilia", author: "guri", content: { text: "pigeon could not take an answer: it does not live there", system: true } }]);
 });
 
 test("an answer that was left is sent once when guri opens again", async () => {

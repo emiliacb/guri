@@ -6,7 +6,7 @@ import { PASSWORD, ROOT, until } from "./setup.js";
 
 export const [UP, DOWN, RIGHT, LEFT] = ["A", "B", "C", "D"].map((letter) => `\x1b[${letter}`);
 export const ESCAPE = "\x1b";
-export const plain = (text) => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "");
+export const plain = (text) => text.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07/g, ""); // a notification is in no row
 
 export function createTerminal(guri) {
   const code = mkdtempSync(join(tmpdir(), "guri-test-")); // a copy, because a test changes it
@@ -37,7 +37,7 @@ export function createTerminal(guri) {
   async function open() {
     for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
     writeFileSync(join(code, "pbcopy"), `#!/bin/sh\ncat > '${copied}'\n`, { mode: 0o755 });
-    terminal.screen = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 130, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color" } });
+    terminal.screen = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 130, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", KITTY_WINDOW_ID: "", TMUX: "" } });
     await until(() => plain(terminal.output).includes("Username"));
     await press("emilia\r");
     await until(() => plain(terminal.output).includes("Password"));

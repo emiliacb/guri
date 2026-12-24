@@ -272,9 +272,10 @@ export function createSettings({ app, redraw, copy, fit }) {
       const isChosen = state.settings.focus === "options" && one === row;
       const before = rows[i - 1];
       if (!before?.title && !(one.item && before?.item)) all.push("");
-      if (isChosen) start = one === rows.find(({ key }) => key) ? 0 : all.length;
+      if (isChosen) start = all.length;
       all.push(...optionRows(one, room, isChosen));
       if (isChosen) end = all.length;
+      if (isChosen && end <= height && one === rows.find(({ key }) => key)) start = 0; // with what is said above it
     }
     const first = Math.min(start, Math.max(end - height, state.settings.top ?? 0));
     state.settings.top = Math.max(0, Math.min(first, all.length - height));

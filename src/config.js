@@ -6,6 +6,18 @@ import { chmodSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, 
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 
+/** What each channel has until config.json says another thing. */
+export const FIRST = {
+  effort: "medium", // low, medium, high, xhigh or max
+  max_tokens: 16_000, // per request, thinking included
+  max_steps: 25, // requests per answer
+  api_seconds: 600,
+  history_chars: 80_000,
+  private: false, // nobody else can join it. Whoever is in the channel above is not in it either
+  bash_seconds: 110,
+  bash_chars: 25_000,
+};
+
 /** What the channels have in "/" and can be changed from the settings. A number has the least and the most that it can be. */
 export const DEFAULTS = {
   effort: { title: "Effort", help: "How much the agents think before they answer", choices: ["low", "medium", "high", "xhigh", "max"] },

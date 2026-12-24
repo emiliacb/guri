@@ -186,6 +186,7 @@ export async function openGateway(guri, changeKey) {
   serve(guri);
   guri.pump();
   guri.bridges.open();
+  guri.attention.away.open();
   guri.routines.attend();
   console.log(`The gateway is running. Leave it open, and in another terminal: guri tui${guri.url ? `. Or open ${guri.url}` : ""}`);
   return guri;
