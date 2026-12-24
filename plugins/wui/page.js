@@ -1,12 +1,12 @@
 /** The page: it draws what the gateway says and attends the keys, with the functions that the plugins say. */
-import { activityOf, connect, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "/ui.js";
+import { EMPTY, activityOf, connect, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "/ui.js";
 
 const SOCKET = `ws://${location.host}/socket`;
 const PINNED_LINES = 3; // of the message that stays at the top
 const KEPT = ["channel", "scroll", "draft", "history", "token"]; // of the state, when the page is loaded again
 const [chat, left, right, scroll, thread, pinned, drawer, status, prompt, field, door] = ["chat", "left", "right", "scroll", "thread", "pinned", "drawer", "status", "prompt", "field", "door"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
-const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Tab: "tab", Escape: "escape" };
+const KEYS = { Backspace: "backspace", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Tab: "tab", Escape: "escape" };
 const HISTORY = 200;
 
 // ─── What the table can connect ─────────────────────────────────────────────────────────────────────
@@ -105,7 +105,9 @@ function sidebarNodes({ above, up, rows, current, chosen, held }) {
     ] : more ? [button("inside", "›", "See the channels inside")] : [];
     if (header && pinned) parts[0].classList.add("on");
     if (key) parts[2].classList.add("on");
-    return Object.assign(element("div", ["row", ...kinds].filter(Boolean).join(" "), element("span", "", header ? `${folded ? "▸" : "▾"} ${title}` : title), ...parts), { row });
+    const node = Object.assign(element("div", ["row", ...kinds].filter(Boolean).join(" "), element("span", "", header ? `${folded ? "▸" : "▾"} ${title}` : title), ...parts), { row });
+    if (row.depth) node.style.paddingLeft = `${10 + 14 * row.depth}px`;
+    return node;
   });
   return above ? [Object.assign(button("back", `‹ ${above.name}`, "Back"), { channel: up?.id }), ...nodes] : nodes;
 }
@@ -365,7 +367,7 @@ function openChat(app, ui) {
       navigation.copied() && element("span", "copied", "copied"),
       state.notice ? ui["notice/show"]?.(state.notice) : !(state.scroll > 1) && element("span", "", navigation.about()),
     ].filter(Boolean));
-    prompt.replaceChildren(...ui["message/write"](state.person, app.placeName(state.channel)));
+    prompt.replaceChildren(...ui["message/write"](state.person, app.placeName(state.channel) || "no channel"));
   }
 
   function drawThread(work) {
@@ -373,6 +375,10 @@ function openChat(app, ui) {
     const loading = () => ui["work/show"]?.(work, Date.now() - since) ?? "…";
     nodes = [];
     progress = undefined;
+    if (state.channel === null) {
+      shown = null;
+      return thread.replaceChildren(element("div", "empty", ...EMPTY.map((text) => element("p", "", text))));
+    }
     thread.replaceChildren(...threadOf(app.messages(state.channel), Boolean(work)).flatMap(({ type, message, again }) => {
       if (type === "cleared") return element("div", "cleared");
       if (type === "message") {

@@ -37,13 +37,13 @@ test("a private conversation does not get to anybody else", async () => {
   await expect(ana.call("message/send", { channel: "guri/emilia", text: "hello" })).rejects.toThrow("private");
   await expect(ana.call("channel/edit", { target: "guri/emilia", goal: "x" })).rejects.toThrow("private");
   await ana.call("view/open", { channel: "guri/emilia" });
-  expect(ana.of("channel/move").at(-1)).toEqual({ channel: guri.channelId("terminal") });
+  expect(ana.of("channel/move").at(-1)).toEqual({ channel: null });
   expect(JSON.stringify(ana.events)).not.toMatch(/PRIVATE|password/);
 });
 
 test("a bot moves only the screen of who asked", async () => {
   const [here, there] = [await enter("emilia"), await enter("emilia", "guri/emilia")];
-  model.answers = [[["create", { channel: "terminal/trip" }]], "done"];
+  model.answers = [[["call", { path: "channel/create", input: '{"target":"terminal/trip","move":true}' }]], "done"];
   await here.call("message/send", { channel: "terminal", text: "@guri open one for the trip" });
   await until(() => here.of("channel/move").length);
   expect(here.of("channel/move")).toEqual([{ channel: guri.channelId("terminal/trip") }]);

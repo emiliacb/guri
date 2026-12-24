@@ -6,7 +6,7 @@ import { PASSWORD, PORT, ROOT, createGateway, model, until } from "../setup.js";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const URL = `http://127.0.0.1:${PORT}`;
-const CODES = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Enter: 13, Escape: 27, Tab: 9 };
+const CODES = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Backspace: 8, Enter: 13, Escape: 27, Tab: 9 };
 const guri = createGateway();
 const errors = [];
 let server;
@@ -34,7 +34,7 @@ const mouse = (type, { x, y }) => cdp("Input.dispatchMouseEvent", { type, x, y, 
 const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => row.querySelector("span").textContent === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
 
 beforeAll(async () => {
-  for (const path of ["sales", "terminal/trip"]) guri.create(path, "emilia");
+  for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   guri.config.channels["/"].bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
@@ -85,7 +85,14 @@ test("it asks for the password", async () => {
   await cdp("Input.insertText", { text: "emilia" });
   await value('document.querySelector("#door input[type=password]").focus()');
   await write(PASSWORD);
-  await until(async () => (await place()).includes("#terminal"), "the chat");
+  await until(async () => (await place()).includes("no channel"), "the chat");
+  expect(await value('document.querySelector(".empty").innerText')).toContain("No channel is open");
+  await write("hello");
+  await until(() => value('document.querySelector("#status").innerText.includes("go to a channel first")'), "the notice");
+  expect(await value('document.querySelector("#field").value')).toBe("hello");
+  await value('document.querySelector("#field").value = ""');
+  await write("#terminal");
+  await until(async () => (await place()).includes("#terminal"), "#terminal is open");
 });
 
 test("it shows what people write as text, and the answers", async () => {
@@ -97,9 +104,9 @@ test("it shows what people write as text, and the answers", async () => {
 });
 
 test("the arrows move between the sidebars and their levels", async () => {
-  await shows("left", "#sales,#terminal");
+  await shows("left", "#sales,#terminal,trip");
   await press("ArrowLeft");
-  await shows("left", "#sales,>#terminal");
+  await shows("left", "#sales,>#terminal,trip");
   await press("ArrowRight");
   await shows("left", ">trip");
   await press("ArrowLeft");
@@ -110,9 +117,36 @@ test("the arrows move between the sidebars and their levels", async () => {
   expect(await value("document.activeElement.id")).toBe("field");
 });
 
+test("the conversation on the screen is open in the sidebar, with what it has inside", async () => {
+  await write("#terminal/trip");
+  await shows("left", "#sales,#terminal,trip,hotel");
+  await press("ArrowLeft");
+  await shows("left", "#sales,#terminal,>trip,hotel");
+  await press("ArrowLeft");
+  await shows("left", "#sales,>#terminal,trip,hotel");
+  await press("Escape");
+  await write("#sales");
+  await shows("left", "#sales,#terminal");
+  await write("#terminal");
+  await shows("left", "#sales,#terminal,trip");
+});
+
+test("two Backspaces with nothing written leave the channel, and holding it down does not", async () => {
+  await cdp("Input.insertText", { text: "abc" });
+  for (let i = 0; i < 9; i++) await press("Backspace");
+  expect(await place()).toContain("#terminal");
+  for (let i = 0; i < 2; i++) { await Bun.sleep(150); await press("Backspace"); }
+  await until(async () => (await place()).includes("no channel"), "no channel is open");
+  await shows("left", "#sales,#terminal");
+  if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/empty.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
+  await write("#terminal");
+  await shows("left", "#sales,#terminal,trip");
+  if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/open.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
+});
+
 test("a status is given with its key, and by dragging", async () => {
   for (const name of ["todo", "doing"]) guri.editStatus(name, { key: name[0] });
-  await shows("left", "#sales,#terminal,▾ todo,▾ doing");
+  await shows("left", "#sales,#terminal,trip,▾ todo,▾ doing");
   const drag = async (from, to, below) => {
     const [start, end] = [await boxOf(from), await boxOf(to)];
     await mouse("mousePressed", start);
@@ -121,11 +155,11 @@ test("a status is given with its key, and by dragging", async () => {
     await mouse("mouseReleased", { ...start, y: end.y + below });
   };
   await drag("#sales", "▾ todo", 10);
-  await shows("left", "#terminal,▾ todo,#sales,▾ doing");
+  await shows("left", "#terminal,trip,▾ todo,#sales,▾ doing");
   await press("Escape");
   await press("ArrowLeft");
   await press("d", "d");
-  await shows("left", "▾ todo,#sales,▾ doing,>#terminal");
+  await shows("left", "▾ todo,#sales,▾ doing,>#terminal,trip");
   await press("Escape");
 });
 

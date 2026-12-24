@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
-import { BOT, Fatal, Guri, TERMINAL, callsOf, cut, decide, label } from "./guri.js";
+import { BOT, Fatal, Guri, callsOf, cut, decide, label } from "./guri.js";
 import { Plugins } from "./plugins.js";
 import { connect, connectUi } from "./ui.js";
 
@@ -141,7 +141,7 @@ function canSee(guri, id, person) {
 
 /**
  * @param {Guri} guri
- * @param {number} channel one the person is in
+ * @param {number | null} channel one the person is in, or none
  * @param {string} person
  */
 function viewOf(guri, channel, person) {
@@ -153,7 +153,7 @@ function viewOf(guri, channel, person) {
 
   return {
     channel,
-    name: placeName(guri, guri.channelPath(channel), person),
+    name: channel === null ? "" : placeName(guri, guri.channelPath(channel), person),
     messages: rows.filter(({ content: { child } }) => !child || canSee(guri, child, person)).map((row) => ({ ...message(row), waiting: waiting.has(row.id) })),
     work: work && { bot: work.bot, type: work.type, color: colors[work.bot], open: work.open && { call: { name: work.open.call.name } } },
     places: placesOf(guri, person).map(({ last, ...row }) => ({ ...row, name: placeName(guri, row.path, person), last: last && message({ ...last, content: { ...last.content, child: undefined } }) })),
@@ -188,7 +188,6 @@ const API = {
  * @param {string} path of the socket
  */
 export function serve(guri, path) {
-  const home = guri.channelId(TERMINAL);
   const sockets = new Set(); // the ones that logged in
   let queued;
 
@@ -198,13 +197,13 @@ export function serve(guri, path) {
   function show(socket, channel = socket.data.channel) {
     const { person } = socket.data;
     try {
-      const id = guri.enter(channel, person);
+      const id = channel === null ? null : guri.enter(channel, person);
       if (channel === socket.data.channel) socket.data.channel = id; // it can be a path
       emit(socket, "view/changed", viewOf(guri, id, person));
     } catch (error) {
-      if (channel !== home) {
-        socket.data.channel = home;
-        emit(socket, "channel/move", { channel: home });
+      if (channel !== null) {
+        socket.data.channel = null;
+        emit(socket, "channel/move", { channel: null });
       }
       emit(socket, "notice/show", { text: error.message });
     }
@@ -218,10 +217,9 @@ export function serve(guri, path) {
     if (!hash || !password || !await Bun.password.verify(password, hash)) throw new Error("Wrong username or password.");
     await guri.unlock(name, password);
     data.person = name;
-    guri.join(TERMINAL, name);
     sockets.add(socket);
     show(socket);
-    return { person: name, home };
+    return { person: name };
   }
 
   async function attend(path, input, socket) {
@@ -271,7 +269,7 @@ export function serve(guri, path) {
   const mask = process.umask(0o177); // the file is created already closed to everybody else
   Bun.serve({
     unix: path,
-    fetch: (request, server) => server.upgrade(request, { data: { tries: 0, channel: home } }) ? undefined : new Response("guri", { status: 426 }),
+    fetch: (request, server) => server.upgrade(request, { data: { tries: 0, channel: null } }) ? undefined : new Response("guri", { status: 426 }),
     websocket: { message: receive, close: (socket) => void sockets.delete(socket), idleTimeout: 0, maxPayloadLength: MAX_BYTES, backpressureLimit: MAX_BYTES },
   });
   process.umask(mask);
@@ -345,7 +343,7 @@ async function findKey({ name, title, url }, ask, change) {
 export async function openGateway(guri, changeKey) {
   const terminal = openTerminal();
 
-  if (!guri.owner()) guri.join(TERMINAL, await signUp(guri, terminal.ask));
+  if (!guri.owner()) await signUp(guri, terminal.ask);
   await openPlugins(guri, terminal.ask, changeKey);
   terminal.close();
   serve(guri, join(guri.dir, SOCKET));
@@ -380,7 +378,7 @@ export async function tryOut(dir) {
     await call("session/open", { name: person, password: person });
     await Promise.race([seen.promise, Bun.sleep(CHECK_MS).then(() => { throw new Error("the screens get nothing"); })]);
     for (const { ui } of guri.plugins.manifests()) for (const name of Object.keys(ui ?? {})) await call("ui/list", { ui: name });
-    const { failed, text } = await guri.run("person", "help", [], { rows: [], channel: guri.channelId(TERMINAL) }, BOT);
+    const { failed, text } = await guri.run("person", "help", [], { rows: [], channel: guri.channelId(guri.pathOf(`@${BOT}`, person)) }, BOT);
     if (failed) throw new Error(text);
   } finally { rmSync(copy, { recursive: true, force: true }); }
 }

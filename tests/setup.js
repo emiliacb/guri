@@ -6,7 +6,7 @@ import { serve } from "../src/gateway.js";
 import { Guri } from "../src/guri.js";
 
 export const ROOT = join(import.meta.dir, "..");
-export const PORT = 4899;
+export const PORT = 20_000 + (process.pid % 20_000); // so two runs do not get in the way
 export const PASSWORD = "secret";
 
 /** What the bots were asked, and what they answer next: a text, or calls like [["bash", { comando: "ls" }]]. Without more answers they say "ok". */
@@ -43,6 +43,7 @@ const hash = await Bun.password.hash(PASSWORD, { algorithm: "bcrypt", cost: 4 })
 export function createGuri(dir = createData()) {
   Object.assign(model, { requests: [], answers: [] });
   const guri = new Guri(dir);
+  guri.channelId("terminal");
   for (const name of ["emilia", "ana"]) {
     if (!guri.agent(name)) guri.saveAgent({ name, model: null, password: hash });
     guri.join("terminal", name);

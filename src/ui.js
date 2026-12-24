@@ -150,13 +150,13 @@ export function createApp(url, { state, quit }) {
   async function login(attempt) {
     const mine = await connect(url, onEvent, () => { if (live && connection === mine) reconnect(); });
     try {
-      const { person, token, home } = await mine.call("session/open", attempt);
+      const { person, token } = await mine.call("session/open", attempt);
       connection = mine;
       account = token ? { token } : attempt;
       looking = undefined;
       live = true;
       Object.assign(state, { person, token });
-      if (typeof state.channel !== "number") state.channel = home;
+      if (typeof state.channel !== "number") state.channel = null;
     } catch (error) {
       mine.close();
       throw error;
@@ -227,6 +227,9 @@ const OWN_COMMANDS = [ // the ones that callOf() attends, and /quit, which is of
   { name: "quit", params: [], help: "exit" },
 ];
 
+/** What the screen says while no channel is open. */
+export const EMPTY = ["No channel is open", "← channels · dm →", "# or @ goes to one, / shows the commands"];
+
 /** When something was: the time, and the day too if it was not today. */
 export const when = (at) => new Date(at).toLocaleString("en-GB", { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" });
 
@@ -285,6 +288,8 @@ export function threadOf(messages, busy) {
   return replied ? items : [...items, { type: "reply" }];
 }
 
+const HELD_MS = 110; // two Backspaces closer than this are one that is held down
+
 /**
  * What the keys do with the sidebars, the commands and the subchannels on the screen, before the text gets them.
  * @param {object} options
@@ -305,13 +310,14 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
   let picked; // the id of the message of a subchannel, selected with the arrows
   let side; // the sidebar that has the keys: `where` is left or right, `above` the channel it went into, `id` the chosen row and `held` whether the arrows move it
   let copied; // the timer of its notice
+  const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
   let asking; // for the account that a bot needs, with the message that waits for it in `pending`
 
   state.folded ??= {}; // the statuses that this screen folded or unfolded, by name
 
   function go(channel) {
-    state.channel = channel;
-    state.scroll = 0;
+    erased.times = 0;
+    Object.assign(state, { channel, scroll: 0 });
   }
 
   /**
@@ -353,44 +359,53 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
   /**
    * One level of the channels, on the left, or of the private conversations, on the right: the first one, or while it has the
    * keys the one it went into. Its `rows` are the pinned statuses, the channels without one and the other statuses, each one with its
-   * channels below. `chosen` is -1 while it does not have the keys, and `more` says that a channel has others inside.
+   * channels below. The one on the screen is open: what it has inside goes below it, with a larger `depth` and the id of its parent in `inside`. `chosen` is -1 while it does not have the keys, and `more` says that a channel has others inside.
    * @param {"left" | "right"} where
    */
   function sidebar(where) {
     const known = app.places();
-    const places = known.some(({ id }) => id === state.channel) ? known : [...known, { id: state.channel, name: app.placeName(state.channel) }];
+    const places = state.channel === null || known.some(({ id }) => id === state.channel) ? known : [...known, { id: state.channel, name: app.placeName(state.channel) }];
     const all = places.filter(({ name }) => name.startsWith("@") === (where === "right"));
     const parentOf = (item) => all.filter(({ name }) => item?.name.startsWith(`${name}/`)).sort((a, b) => b.name.length - a.name.length)[0];
     const focused = side?.where === where;
     const above = all.find(({ id }) => focused && id === side.above);
-    const level = all.filter((item) => parentOf(item) === above).map((item) => ({
+    const here = `${app.placeName(state.channel)}/`;
+    const rowsIn = (parent, depth) => all.filter((item) => parentOf(item) === parent).map((item) => ({
       ...item,
-      title: item.name.slice(above ? above.name.length + 1 : 0),
+      title: item.name.slice(parent ? parent.name.length + 1 : 0),
       more: all.some((other) => parentOf(other) === item),
+      depth,
+      inside: depth ? parent.id : undefined,
     }));
+    const open = (row) => here.startsWith(`${row.name}/`) ? [row, ...rowsIn(all.find(({ id }) => id === row.id), row.depth + 1).flatMap(open)] : [row];
+    const level = rowsIn(above, 0);
     const groupOf = (status) => {
       const channels = level.filter((item) => item.status === status.name);
       const folded = state.folded[status.name] ?? Boolean(status.collapsed);
-      return [{ ...status, id: `/${status.name}`, title: status.name, header: true, folded, count: channels.length }, ...(folded ? [] : channels)];
+      return [{ ...status, id: `/${status.name}`, title: status.name, header: true, folded, count: channels.length }, ...(folded ? [] : channels.flatMap(open))];
     };
     const statuses = app.statuses();
-    const rows = [...statuses.filter(({ pinned }) => pinned).flatMap(groupOf), ...level.filter(({ status }) => !status), ...statuses.filter(({ pinned }) => !pinned).flatMap(groupOf)];
+    const rows = [...statuses.filter(({ pinned }) => pinned).flatMap(groupOf), ...level.filter(({ status }) => !status).flatMap(open), ...statuses.filter(({ pinned }) => !pinned).flatMap(groupOf)];
 
-    const here = `${app.placeName(state.channel)}/`;
-    const current = rows.findIndex(({ header, name }) => !header && here.startsWith(`${name}/`));
+    const current = rows.findLastIndex(({ header, name }) => !header && here.startsWith(`${name}/`));
     const found = rows.findIndex(({ id }) => id === side?.id);
     return { above, up: parentOf(above), rows, current, chosen: focused ? Math.max(0, [found, current, rows.findIndex(({ header }) => !header)].find((at) => at >= 0) ?? 0) : -1, held: focused && Boolean(side.held) };
   }
 
   const fold = ({ name }, folded) => { state.folded[name] = folded; };
 
+  /** The rows that one can change places with: the ones of its level. */
+  const lineOf = (rows, { inside }) => rows.filter((one) => one.inside === inside);
+
   /**
    * Puts a row before the one at an index, or at the end. A channel gets the status it falls in.
-   * @param {any[]} rows
+   * @param {any[]} all
    * @param {any} row
-   * @param {number} index
+   * @param {number} at
    */
-  function place(rows, row, index) {
+  function place(all, row, at) {
+    const rows = lineOf(all, row);
+    const index = lineOf(all.slice(0, at), row).length;
     if (rows[index] === row || rows[index - 1] === row) return;
     if (row.header) {
       const next = rows.slice(index).find(({ header, pinned }) => header && pinned === row.pinned);
@@ -400,12 +415,13 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     const [next, last] = [rows[index], rows[index - 1]];
     const into = next && !next.header ? next.status : last?.header ? last.name : last?.status;
     if (last?.header) fold(last, false);
-    edit("channel/edit", { target: row.id, status: into ?? "", before: next && !next.header ? next.id : null });
+    edit("channel/edit", { target: row.id, status: row.inside ? row.status : into ?? "", before: next && !next.header ? next.id : null });
   }
 
   /** Moves a row one place up or down. A status goes over the whole one next to it. */
-  function shift(rows, at, step) {
-    const row = rows[at];
+  function shift(all, row, step) {
+    const rows = lineOf(all, row);
+    const at = rows.indexOf(row);
     if (!row.header) {
       if (rows[at + step]) place(rows, row, step < 0 ? at - 1 : at + 2);
       return;
@@ -433,11 +449,12 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     side.id = row?.id; // it can change place now
     if (!row) side = undefined;
     else if (step) {
-      if (held) shift(rows, at, step);
+      if (held) shift(rows, row, step);
       else side.id = rows[(at + step + rows.length) % rows.length].id;
     } else if (key === app.master()) side.held = !held;
     else if (held) side.held = false;
     else if (row.header && (key === "enter" || key === "right" || (key === "left" && !row.folded))) fold(row, key === "enter" ? !row.folded : key === "left");
+    else if (key === "left" && row.inside) side.id = row.inside;
     else if (key === "left") side = above ? { where, above: up?.id, id: above.id } : side;
     else if (key === "right") side = row.more ? { where, above: row.id } : side;
     else if (row.header && key === "tab") edit("status/edit", { name: row.name, pinned: !row.pinned });
@@ -494,9 +511,8 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     try {
       await app.call("account/connect", { model, secret });
       asking = undefined;
-      state.notice = "";
+      state.notice = pending ? "" : `@${bot} can use your account now`;
       if (pending) app.send(pending, channel);
-      else state.notice = `@${bot} can use your account now`;
     } catch (error) { if (asking) asking.problem = error.message; }
     redraw();
     return asking?.problem;
@@ -509,7 +525,18 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     redraw();
   }
 
+  /** Two Backspaces with nothing written leave the channel. Holding it down to erase a text does not. */
+  function erase() {
+    const held = Date.now() - erased.at < HELD_MS;
+    erased.at = Date.now();
+    erased.times = held || field.text() ? 0 : erased.times + 1;
+    if (erased.times < 2 || state.channel === null) return false;
+    go(null);
+    return true;
+  }
+
   function attend(key) {
+    if (key !== "backspace") erased.times = 0;
     if (asking) {
       if (key === "escape") cancel();
       else if (key === "tab") api.copy(asking.command, copier);
@@ -521,6 +548,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
       return true;
     }
     if (side) return sideKey(key);
+    if (key === "backspace" && erase()) return true;
     if (key === "left" || key === "right") {
       if (field.text()) return false;
       release();
@@ -549,8 +577,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     /** What was written, on Enter. */
     submit(text) {
       if (asking) return void connectAccount(text);
-      state.notice = "";
-      state.scroll = 0;
+      Object.assign(state, { notice: "", scroll: 0 });
       const [, named, off] = text.match(/^\/@(\S+)( off)?$/) ?? [];
       const account = connects && app.accounts().find(({ bot }) => bot === named);
       if (account && off) return edit("account/connect", { model: account.model, secret: null });
@@ -559,7 +586,10 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
         return redraw();
       }
       if (text === "/quit") return app.quit();
-      if (text) app.send(text, state.channel);
+      if (state.channel === null && text && !/^([@#]\S+$|\/(join|create)\b)/.test(text)) {
+        state.notice = "go to a channel first, with # or @";
+        field.set(text);
+      } else if (text) app.send(text, state.channel);
       redraw();
     },
     /** Copies with the function of the plugin, if there is one, and says so for a moment. */

@@ -27,4 +27,4 @@ close();
 
 A channel can be its path or its id, and what returns a channel returns its id: keep that one, because the path can change. In a private conversation, like @guri, the status is the one of the agent. `before` is the one it goes above, or null for the end. The list is `API` in src/gateway.js: a new path goes there.
 
-Never ask for the password in a chat: the person sets it in the environment. A bot does not need this for its own channels, it has the tools `channel`, `rename` and `status`.
+Never ask for the password in a chat: the person sets it in the environment. A bot does not need this for its own channels, it has the tool `call`, with its paths in src/actions.js.

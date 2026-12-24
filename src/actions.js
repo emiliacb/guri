@@ -26,12 +26,6 @@ const CHANGES = {
  */
 export function createActions(guri) {
   const checkScreen = (work) => { if (!guri.screensOf(work).length) throw new Error("they are not looking at this channel"); };
-  /** Moves the person when the answer ends. */
-  const moving = (how) => ({ channel }, work) => {
-    checkScreen(work);
-    const id = guri[how](channel, askedIn(work.rows).author);
-    return { text: `Moving to ${guri.channelPath(id)}.`, join: id };
-  };
 
   /** The channel that a bot named, or the one where it answers. It has to be one that it can use there. */
   const choose = (named, channel, bot) => {
@@ -45,6 +39,75 @@ export function createActions(guri) {
     return FIELDS.map((field) => `${field}: ${row[field] ?? "-"}`).join("\n");
   };
   const listStatuses = () => guri.statuses().map(({ name, key, pinned, collapsed }) => [name, key && `key ${key}`, pinned && "pinned", collapsed && "collapsed"].filter(Boolean).join(", ")).join("\n") || "There are no statuses. Create one with /status name";
+
+  /** A target as the person names it, so @guri/trip is the same for both. It has to be one that the bot can use from here. */
+  const reach = (target, { channel, rows }, bot) => {
+    const here = guri.channelPath(channel);
+    const path = target ? guri.pathOf(target, askedIn(rows).author) : here;
+    if (!`${path}/`.startsWith(`${here}/`) && !guri.visible(bot, here).includes(path)) throw new Error(`acá no podés usar ${path}`);
+    return path;
+  };
+  const existing = (target, work, bot) => guri.enter(reach(target, work, bot), askedIn(work.rows).author);
+
+  /** What `call` can do, by the same paths as the screens. */
+  const PATHS = {
+    "message/send": {
+      help: "{channel, text}: escribe en otro canal. En una charla privada (también sus subcanales) el bot de ahí, aunque seas vos, lo toma como tarea y contesta ahí; en los demás, solo si lo nombrás con @. Para ver la respuesta usá read.",
+      run: ({ channel, text }, work, bot) => {
+        const path = reach(channel, work, bot);
+        const id = existing(channel, work, bot);
+        const { author, person } = askedIn(work.rows);
+        if (!String(text ?? "").trim()) throw new Error("text is missing");
+        if (id === work.channel) throw new Error("para este canal respondé normalmente");
+        if (!person && author === bot) throw new Error("una tarea no puede mandar otra");
+        guri.dispatch({ channel: id, author: bot, content: { text: String(text), sent: true } });
+        guri.pump();
+        return `Sent to ${path}.`;
+      },
+    },
+    "channel/create": {
+      help: "{target, move?}: crea un canal como terminal/viaje o @guri/viaje, a tu nombre. Con move true lleva la pantalla de la persona.",
+      run: ({ target, move }, work, bot) => {
+        const { author } = askedIn(work.rows);
+        if (move) checkScreen(work);
+        const id = guri.create(target, author, bot);
+        return { text: `Created ${guri.channelPath(id)}.`, join: move ? id : undefined };
+      },
+    },
+    "channel/join": {
+      help: "{target}: mete a la persona en un canal y lleva su pantalla.",
+      run: ({ target }, work) => {
+        checkScreen(work);
+        const id = guri.join(target, askedIn(work.rows).author);
+        return { text: `Moving to ${guri.channelPath(id)}.`, join: id };
+      },
+    },
+    "channel/edit": {
+      help: `{target?, ${FIELDS.join(", ")}}: cambia lo que mandes del canal; "" lo borra. deadline va como 2027-01-31 o 2027-01-31 18:00.`,
+      run: ({ target, ...changes }, work, bot) => {
+        const id = existing(target, work, bot);
+        const { author } = askedIn(work.rows);
+        guri.editChannel(id, Object.fromEntries(FIELDS.filter((field) => changes[field] !== undefined).map((field) => [field, changes[field]])), author);
+        return show(id, author);
+      },
+    },
+    "channel/list": {
+      help: "{}: los canales con lo que tienen, y los estados.",
+      run: (_, { channel, rows }, bot) => JSON.stringify({ statuses: listStatuses(), channels: guri.channelsOf(askedIn(rows).author).filter(({ path }) => guri.visible(bot, guri.channelPath(channel)).includes(path)) }),
+    },
+    "channel/rename": {
+      help: "{target?, name}: cambia el último nombre de un canal. Usalo siempre para esto, nunca SQL.",
+      run: ({ target, name }, work, bot) => `Ahora es ${guri.channelPath(guri.rename(existing(target, work, bot), String(name)))}.`,
+    },
+    "status/edit": {
+      help: "{name, pinned?, collapsed?, key?, rename?, remove?}: crea o cambia un estado.",
+      run: ({ name, ...changes }) => {
+        if (!name) throw new Error("name is missing");
+        guri.editStatus(name, changes);
+        return listStatuses();
+      },
+    },
+  };
 
   return [
     action("help", "both", "this list", [], () => {
@@ -98,12 +161,15 @@ export function createActions(guri) {
       ].join("\n");
     }),
 
-    action("join", "model", "get the person into a channel and move their screen to it, like terminal/trip, or to their private conversation with an agent, like @guri", ["channel"], moving("join")),
-    action("create", "model", "create a channel for the person, like terminal/trip or @guri/trip, and move their screen to it", ["channel"], moving("create")),
 
     action("quit", "model", "close the screen of the person. The bots keep working", [], (_, work) => {
       checkScreen(work);
       return { text: "Closing the screen.", quit: true };
+    }),
+
+    action("call", "model", `Usa la app por sus paths, con input como JSON. Actuás vos, no la persona. ${Object.entries(PATHS).map(([path, { help }]) => `${path} ${help}`).join(" ")}`, ["path", "input?"], ({ path, input }, work, bot) => {
+      if (!Object.hasOwn(PATHS, path)) throw new Error(`path can be ${Object.keys(PATHS).join(", ")}`);
+      return PATHS[path].run(JSON.parse(input || "{}"), work, bot);
     }),
 
     action("recall", "model", "Busca por palabras en los mensajes viejos que se pueden usar acá, también los de antes de un resumen.", ["palabras"], ({ palabras }, { channel, rows }, bot) => {
@@ -127,18 +193,8 @@ export function createActions(guri) {
       if (field) guri.editChannel(channel, { [field]: value }, author);
       return show(channel, author);
     }),
-    action("channel", "model", "Cambia el estado, el objetivo, la descripción o la fecha límite de un canal, el actual si no decís cuál. Solo cambia lo que mandes, y con \"-\" se borra. deadline va como 2027-01-31 o 2027-01-31 18:00. Sin nada que cambiar, devuelve todos los canales con lo que tienen.", ["canal?", ...FIELDS.map((field) => `${field}?`)], ({ canal, ...changes }, { channel, rows }, bot) => {
-      const { author } = askedIn(rows);
-      const id = choose(canal, channel, bot);
-      const given = Object.entries(changes).filter(([, value]) => value).map(([field, value]) => [field, value === "-" ? "" : value]);
-
-      if (!given.length) return JSON.stringify({ statuses: listStatuses(), channels: guri.channelsOf(author).filter(({ path }) => guri.visible(bot, guri.channelPath(channel)).includes(path)) });
-      guri.editChannel(id, Object.fromEntries(given), author);
-      return show(id, author);
-    }),
     action("rename", "person", "change the name of this channel, like /rename trip. What is inside goes with it", ["name"], ({ name }, { channel }) => `This is ${guri.channelPath(guri.rename(channel, name))} now.`),
-    action("rename", "model", "Cambia el último nombre de un canal, el actual si no decís cuál. Se conservan los mensajes, los canales de adentro y la configuración. Usala siempre para esto, y nunca SQL.", ["nombre", "canal?"], ({ nombre, canal }, { channel }, bot) => `Ahora es ${guri.channelPath(guri.rename(choose(canal, channel, bot), nombre))}.`),
-    action("status", "both", `see the statuses for the channels and the agents, create one, or change it: ${Object.keys(CHANGES).join(", ")}, like /status doing key d`, ["name?", "change?"], ({ name, change }) => {
+    action("status", "person", `see the statuses for the channels and the agents, create one, or change it: ${Object.keys(CHANGES).join(", ")}, like /status doing key d`, ["name?", "change?"], ({ name, change }) => {
       const [what, ...rest] = change.split(/\s+/);
       if (change && !Object.hasOwn(CHANGES, what)) throw new Error(`it can be ${Object.keys(CHANGES).join(", ")}`);
       if (name) guri.editStatus(name, change ? CHANGES[what](rest.join(" ")) : {});

@@ -44,6 +44,15 @@ beforeAll(async () => {
   await press(`${PASSWORD}\r`);
   await sees("#sales");
 });
+
+test("it starts without a channel, and a message has nowhere to go", async () => {
+  await sees("No channel is open");
+  await press("hello\r");
+  await sees("go to a channel first");
+  await sees("hello");
+  await press("\x05\x15", "#terminal\r");
+  await until(() => !shown().includes("No channel is open"));
+});
 afterAll(() => screen.kill());
 
 test("it sends a message and shows the answer", async () => {
@@ -65,6 +74,36 @@ test("the left arrow opens the channels, the right one the private conversations
   await until(() => !chosen());
   await sees("text");
   await press("\x15");
+});
+
+test("the conversation on the screen is open in the sidebar, with what it has inside", async () => {
+  const listed = () => shown().split("\n").map((row) => row.split("│")[0].trimEnd()).join("\n");
+  await until(() => /#terminal +›?\s*\n +trip/.test(listed()), "trip below #terminal");
+  await press("#sales\r");
+  await until(() => !listed().includes("trip"), "#terminal is closed");
+  await press("#terminal/trip\r");
+  await until(() => / {3}trip[^]*\n {5}hotel/.test(listed()), "hotel below trip");
+  await press(LEFT);
+  await chooses("trip");
+  await press(LEFT);
+  await chooses("#terminal");
+  await press("\r");
+  await until(() => !listed().includes("hotel"), "trip is closed");
+});
+
+test("two Backspaces with nothing written leave the channel, and holding it down does not", async () => {
+  await press("abc");
+  for (let i = 0; i < 9; i++) { screen.terminal.write("\x7f"); await Bun.sleep(30); }
+  await Bun.sleep(300);
+  expect(shown()).not.toContain("No channel is open");
+  await press("a", "\x7f", "\x7f");
+  await Bun.sleep(200);
+  expect(shown()).not.toContain("No channel is open");
+  await press("x", "\x7f");
+  for (let i = 0; i < 2; i++) { await Bun.sleep(150); await press("\x7f"); }
+  await sees("No channel is open");
+  await press("#terminal\r");
+  await until(() => !shown().includes("No channel is open"));
 });
 
 test("the key of a status gives it to a channel, and the master key moves it", async () => {

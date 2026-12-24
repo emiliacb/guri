@@ -22,6 +22,7 @@ const texts = () => views.at(-1)?.messages.map(({ content }) => content.text) ??
 async function enter() {
   screen = await until(() => connect(`ws+unix://${join(dir, "guri.sock")}`, (event, data) => { if (event === "view/changed") views.push(data); }).catch(() => undefined), "the gateway is open", 10_000);
   await screen.call("session/open", { name: "emilia", password: PASSWORD });
+  await screen.call("view/open", { channel: "terminal" });
 }
 
 /** What /help says, after connecting again. */

@@ -5,14 +5,14 @@ import { homedir } from "node:os";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { activityOf, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "guri/ui";
+import { EMPTY, activityOf, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "guri/ui";
 
 const WHEEL_ROWS = 3;
 const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[2J"; // own screen, no automatic wrap, mouse wheel and drags, marked pastes
 const LEAVE = "\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
-const KEYS = { "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape" };
+const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape" };
 const LOGIN_TRIES = 3;
 const DRAWER_ROWS = 10; // commands or channels that the drawer shows at once
 const PINNED_ROWS = 3; // of the message that stays at the top
@@ -153,9 +153,9 @@ export function drawerRows(items, chosen, room, width) {
 function sidebarRows({ above, rows, current, chosen, held }, where, height, width) {
   const head = above ? [paint(90, fit(` ${clean(above.name)}`, width - 1))] : [];
   const first = Math.max(0, (chosen < 0 ? current : chosen) - (height - head.length) + 1);
-  const list = rows.slice(first).map(({ title, more, header, folded, count, pinned, key }, i) => {
+  const list = rows.slice(first).map(({ title, depth, more, header, folded, count, pinned, key }, i) => {
     const at = first + i;
-    const mark = header ? `${folded ? "▸" : "▾"} ` : "";
+    const mark = header ? `${folded ? "▸" : "▾"} ` : "  ".repeat(depth);
     const end = at === chosen && held ? "↕" : header ? [pinned && "•", key, count].filter(Boolean).join(" ") : more ? "›" : "";
     const text = `${fit(` ${mark}${clean(title)}`, width - 3 - Bun.stringWidth(end))} ${end} `;
     return paint(at === chosen ? 7 : at === current ? 1 : header ? 36 : 90, text);
@@ -380,7 +380,7 @@ function openScreen(app, ui, attach) {
 
     const asking = navigation.asking();
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
-    const box = ui["message/write"](asking ? "token" : app.placeName(state.channel), written, editor.cursor, width);
+    const box = ui["message/write"](asking ? "token" : app.placeName(state.channel) || "no channel", written, editor.cursor, width);
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
@@ -419,7 +419,8 @@ function openScreen(app, ui, attach) {
       const row = start > thread.split ? start + extra.length : start;
       return row >= top + pinned.length && row < end;
     });
-    const visible = [...pinned, ...all.slice(top + pinned.length, end)];
+    const centered = EMPTY.map((text, i) => paint(i ? 90 : 1, " ".repeat(Math.max(0, Math.floor((width - text.length) / 2))) + fit(text, Math.min(width, text.length))));
+    const visible = state.channel === null ? [...centered, ...Array(Math.floor(room / 2)).fill("")].slice(0, room) : [...pinned, ...all.slice(top + pinned.length, end)];
     const more = "↓ more below";
     const space = state.notice ? 0 : Math.max(0, Math.floor((width - Bun.stringWidth(more)) / 2)); // a notice needs the room
     const status = [
@@ -488,7 +489,7 @@ function openScreen(app, ui, attach) {
     });
     pending = half;
     if (text) selection = undefined; // typing gives up the selection
-    for (const part of text.split(/([\uE001\uE002\t\r]|\x1b[[O][ABCD]|^\x1b$)/)) {
+    for (const part of text.split(/([\uE001\uE002\t\r\x7f\b]|\x1b[[O][ABCD]|^\x1b$)/)) {
       if (part === PASTE) pasted = "";
       else if (part === PASTED) {
         paste(pasted ?? "");

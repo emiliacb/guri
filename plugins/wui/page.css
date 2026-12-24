@@ -101,6 +101,10 @@ nav.focused ~ footer #field { caret-color: transparent; }
   justify-content: end;
 }
 
+/* While no channel is open. */
+.empty { margin: auto; color: var(--quiet); text-align: center; }
+.empty p:first-child { margin-bottom: 4px; color: var(--text); font-weight: 600; }
+
 .message {
   display: grid;
   grid-template-columns: 104px minmax(0, 1fr);
