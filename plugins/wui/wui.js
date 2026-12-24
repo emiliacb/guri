@@ -19,7 +19,10 @@ export async function open({ url, unix, settings, page, plugins, serveWeb, state
     try {
       const body = request.method === "GET" ? undefined : await request.arrayBuffer();
       const response = await fetch(url + pathname + search, { unix, method: request.method, headers: { ...headers, "x-forwarded-for": address }, body, signal: request.signal });
-      return new Response(response.body, { status: response.status, headers: { "content-type": response.headers.get("content-type") } });
+      const reader = response.body.getReader();
+      // A stream that the gateway cuts ends here too, and the page asks for it again.
+      const passed = new ReadableStream({ pull: (stream) => reader.read().then(({ value, done }) => done ? stream.close() : stream.enqueue(value), () => stream.close()), cancel: () => reader.cancel() });
+      return new Response(passed, { status: response.status, headers: { "content-type": response.headers.get("content-type") } });
     } catch {
       return Response.json({ error: "the gateway is not running" }, { status: 502 });
     }
