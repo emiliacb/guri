@@ -667,6 +667,12 @@ export class Guri extends Db {
   recent = (channel, before) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before)
     .slice(-RECENT_MESSAGES).map((row) => cut(label(row, true), 2_000)).join("\n");
 
+  /** Something changed in a channel, that a view can be showing. */
+  refreshViewOf(path) {
+    const view = this.views().find(({ channel }) => channel && `${path}/`.startsWith(`${channel}/`));
+    if (view) this.onRefresh(view.path);
+  }
+
   /**
    * @param {Draft} draft
    * @returns {Message}
@@ -675,6 +681,7 @@ export class Guri extends Db {
     const message = this.save(draft);
     const { person, author, channel, path, content } = message;
 
+    if (content.text !== undefined) this.refreshViewOf(path);
     for (const bot of this.states.keys()) this.show(bot, message);
     if (!person && content.text && !content.system) {
       const others = this.botsIn(path).filter((bot) => bot !== author && mentionsOf(content.text).includes(bot) && this.canTalk(author, bot));
@@ -718,6 +725,7 @@ export class Guri extends Db {
     if (!this.amend(message, by, { text })) return message;
     const [changed] = this.find("m.id = ?", id);
     for (const [bot, state] of this.states) this.states.set(bot, amended(state, changed));
+    this.refreshViewOf(changed.path);
     this.onChange(changed);
     return changed;
   }
@@ -730,6 +738,7 @@ export class Guri extends Db {
     this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text', '$.log') WHERE id = ?", id);
     for (const [bot, state] of bots) this.states.set(bot, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
     this.attention.forget();
+    this.refreshViewOf(message.path);
     this.onChange({ id, channel: message.channel });
     return message.content.text;
   }

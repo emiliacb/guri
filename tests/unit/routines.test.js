@@ -198,7 +198,7 @@ test("the tab has the routines of the person, and the channels that they opened"
   const guri = createGuri();
   const view = async (person) => (await guri.call("GET /routines", {}, { person })).rows.map(({ title, text, status }) => [title, text ?? status]);
   await routine(guri, "09:00 1d x");
-  expect(guri.views().at(-1)).toEqual({ path: "GET /routines", title: "Routines", kind: "list", icon: "clock", place: "center", channel: "routines" });
+  expect(guri.views().find(({ title }) => title === "Routines")).toEqual({ path: "GET /routines", title: "Routines", kind: "list", icon: "clock", place: "center", channel: "routines" });
   await attend(guri, "2030-01-01T09:00");
   expect(await view("emilia")).toEqual([["@guri x", expect.stringContaining("1d · next 2030-01-02 09:00 UTC")], ["x-20300101-0900", "opened"]]);
   expect(await view("ana")).toEqual([]);
