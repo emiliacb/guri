@@ -38,8 +38,11 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | POST /sessions | guest | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | person | Where they are logged in |
 | DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others` |
+| PUT /sessions/current/password | person | password. In a session that began without it, opens the accounts that they connected. Without it, a request that needs one answers 403 with `account.locked` |
+| DELETE /logins/:way | person | Stops logging in with that service. Their other sessions are closed |
+| POST /logins/<way> | guest, person | Of a plugin, as skills/make-plugin says. Logs in with another service, or links it to who is logged in |
 | POST /invites | owner | name, or nothing for somebody new. Returns the `code`, the `link` that carries it, and `expires`. It works once |
-| PUT /agents/:name/password | guest, person | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed |
+| PUT /agents/:name/password | guest, person | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed, and the accounts that they log in with are taken away |
 | DELETE /agents/:name/password | owner | That person cannot log in anymore, and what they linked ends |
 | GET /events | person | The stream below |
 | PUT /screens/:screen | person | channel and message: what that screen has in front of them, while it has the focus, up to that message, which is not new anymore on any screen. Without a channel, nothing. The number is in `hello` |
@@ -95,6 +98,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | message/read, message/recall, bash/run | bot | channel, words, command. The tools read, recall and bash |
 | view/refresh | code | path. What that view returns changed: the event refresh says it to every screen |
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
+| login/check, login/link, login/open | code | What the plugin of a way to log in uses |
 | program/run | code | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
 | agent/machines, agent/machines/refresh | code | What the machine of each bot does, and that it changed |
