@@ -16,6 +16,7 @@ import { FIELDS } from "./db.js";
 import { keep, runProgram } from "./gateway.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { seenBy } from "./rows.js";
+import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
 import { askedIn } from "./turns.js";
 
@@ -244,7 +245,7 @@ export function createPaths(guri) {
     },
     "PUT /agents/:name/accounts/:model": {
       by: "person", params: ["name", "model", "secret"], help: "connect your account for the bots that have that model",
-      run: ({ name, model, secret }, who) => guri.connect(own(name, who), model, String(secret)),
+      run: ({ name, model, secret }, who) => guri.connect(own(name, who), model, withoutSpaces(String(secret))),
     },
     "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model", run: ({ name, model }, who) => guri.connect(own(name, who), model, null) },
     "agent/forget": {

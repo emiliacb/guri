@@ -1,0 +1,282 @@
+/** The settings in the terminal, by its keys and at several widths. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { PASSWORD, addPlugin, client, createData, createGateway, provider, say, until } from "../setup.js";
+import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
+
+const dir = createData();
+const pigeon = (name) => ({ function: name, help: "is for the tests", when: "pigeon" });
+addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((done) => signal.addEventListener('abort', done)); export const send = () => {};", {
+  about: { title: "Pigeon\x1b[2J", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"),
+});
+const guri = createGateway(dir);
+const terminal = createTerminal(guri);
+const { chooses, chosen, copied, open, press, rows, sees, shown } = terminal;
+const gone = (text) => until(() => !shown().includes(text), () => `${text} is still in:\n${shown()}`);
+const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
+const title = (text) => until(() => shown().split("\n")[0].trim() === text, () => `${text} and not ${shown().split("\n")[0]}`);
+/** Opens a section with the command, from anywhere. */
+const go = async (section) => {
+  for (let i = 0; i < 4 && shown().startsWith(" Settings"); i++) await press(ESCAPE);
+  await press(`/settings ${section}\r`);
+};
+const resize = async (columns, height) => {
+  rows.clear();
+  terminal.output = "";
+  terminal.screen.terminal.resize(columns, height);
+  await until(() => rows.size === height);
+};
+
+beforeAll(async () => {
+  guri.create("sales", "emilia");
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  guri.saveConfig(guri.config = { ...guri.config, pigeon: {} });
+  guri.opened = guri.config;
+  guri.readPaths();
+  await open();
+});
+afterAll(() => {
+  terminal.screen.kill();
+  guri.close();
+});
+
+test("/settings opens them in the place of the conversation, and the arrows go through them", async () => {
+  await press("#terminal\r", "/sett");
+  await sees("/settings section?");
+  await press("ings\r");
+  await title("Settings › Profile");
+  await chooses("Profile");
+  expect(shown()).not.toContain("#sales");
+  for (const name of ["You", "This guri", "Accounts", "Agents", "People", "Plugins", "Advanced", "It cannot be changed yet"]) expect(shown()).toContain(name);
+  await press(DOWN);
+  await title("Settings › Accounts");
+  await press(UP, UP);
+  await title("Settings › Advanced");
+  await press(RIGHT);
+  await chooses("Effort");
+  await press(LEFT);
+  await chooses("Advanced");
+  await press(ESCAPE);
+  await sees("#sales");
+  await press("/settings nothing\r");
+  await sees("there are no settings called nothing");
+  await press(ESCAPE);
+});
+
+test("a color is chosen or written, and a wrong one can be written again", async () => {
+  await go("profile");
+  await press(DOWN, "\r");
+  await chooses("Teal");
+  await press(DOWN, "\r");
+  await until(() => guri.agent("emilia").color === "#2b7a3d");
+  await sees("● Green");
+  await press("\r");
+  await chooses("✓ Green");
+  await press(UP, UP);
+  await chooses("Another one…");
+  await press("\r", "nocolor\r");
+  await sees('I do not know the color "nocolor"');
+  await press("\x15", "orange\r");
+  await until(() => guri.agent("emilia").color === "#ffa500");
+  await sees("● #ffa500");
+});
+
+test("a long text keeps its line breaks, the arrows move in it, and Escape leaves it as it was", async () => {
+  await press(DOWN);
+  await chooses("About you");
+  await press("\r", "I like trips", "\n", "\x1b[200~and\rfood\x1b[201~", UP, UP, "\x1b[D", "X", "\r");
+  await until(() => guri.agent("emilia").profile);
+  expect(guri.agent("emilia").profile).toBe("I Xlike trips\nand\nfood");
+  await sees("I Xlike trips and food");
+  await press("\r", "more", ESCAPE);
+  await chooses("About you");
+  expect(guri.agent("emilia").profile).toBe("I Xlike trips\nand\nfood");
+  await press("\r", "\x05");
+  for (let i = 0; i < 3; i++) await press(DOWN);
+  await press("\x15", "\r");
+  await until(() => guri.agent("emilia").profile === null);
+});
+
+test("the password is written twice, never seen, and what is wrong is said", async () => {
+  await press(DOWN);
+  await chooses("Password");
+  await press("\r");
+  await sees("The password that you have");
+  terminal.output = "";
+  await press(`${PASSWORD}\r`);
+  await sees("8 characters or more");
+  await press("a new pass word");
+  await sees("•".repeat(15));
+  await press("\r", "another\r");
+  await sees("they are not the same");
+  await press("a new pass word\r", "a new pass word\r");
+  await sees("Your password changed");
+  expect(shown() + terminal.output).not.toContain("a new pass");
+  expect((await guri.sessions.open({ name: "emilia", password: "a new pass word" })).person).toBe("emilia");
+  await press("\r");
+});
+
+test("another session is closed after a yes, and the ones there are change at once", async () => {
+  while (!chosen().includes("Log out everywhere else")) await press(DOWN);
+  await sees("1 other session is open");
+  await client(guri).login("emilia", "a new pass word");
+  await sees("2 other sessions are open");
+  while (!chosen().includes("this one")) await press(UP);
+  await press(RIGHT);
+  await title("Settings › Profile › a terminal of " + (await import("node:os")).hostname());
+  await press(LEFT);
+  while (!chosen().includes("Log out everywhere else")) await press(DOWN);
+  await press("\r");
+  await chooses("Cancel"); // what takes something away starts in the no
+  await press("\r");
+  await chooses("Log out everywhere else");
+  expect(guri.sessions.list("emilia")).toHaveLength(3);
+  await press("\r", UP, "\r");
+  await sees("2 sessions were closed");
+  expect(guri.sessions.list("emilia")).toHaveLength(1);
+  await press("\r");
+  await gone("Log out everywhere else");
+});
+
+test("an account is pasted as the terminal cut it, and taken away", async () => {
+  await go("accounts");
+  await chooses("Mine");
+  await sees("○ not set");
+  await press("\r");
+  await sees("get a token");
+  await press("hello\r");
+  await sees("that is not a token");
+  terminal.output = "";
+  await press("\x1b[200~token-\r\n  SEC\xa0RET \x1b[201~", "\r");
+  await until(() => guri.unlocked.get("emilia").accounts.mine === "token-SECRET");
+  await sees("● set");
+  expect(shown() + terminal.output).not.toContain("SEC");
+  await press("\r", DOWN);
+  await chooses("Disconnect");
+  await press("\r");
+  await sees("will not answer you until you connect it again");
+  await press(UP, "\r");
+  await sees("○ not set");
+  expect(guri.unlocked.get("emilia").accounts).toEqual({});
+});
+
+test("the code of another service is on the screen, copied, and in no channel", async () => {
+  const before = guri.lastId();
+  await press(DOWN, "\r");
+  await chooses("✓ @guri");
+  await press("\r");
+  await sees("is your code for pigeon");
+  const code = shown().match(/guri-\w{5}-\w{5}/)[0];
+  await until(() => existsSync(copied) && readFileSync(copied, "utf8") === code);
+  expect(guri.bridges.codes.get(code)).toMatchObject({ person: "emilia" });
+  expect(guri.lastId()).toBe(before);
+  expect([...rows.values()].join("")).not.toContain("\x1b[2J");
+  await press("\r");
+  await gone(code);
+});
+
+test("a person is invited and removed", async () => {
+  await go("people");
+  await press("\r", "bea\r");
+  await sees("Invite only who could use it");
+  await press("\r");
+  await sees("For bea, once and for a day");
+  await until(() => readFileSync(copied, "utf8").startsWith(`${guri.url}/#invite=`));
+  await press("\r");
+  await sees("@bea");
+  await press(DOWN, DOWN);
+  await chooses("@ana");
+  await press("\r");
+  await title("Settings › People › @ana");
+  await press(DOWN, "\r");
+  await sees("@ana loses their access now");
+  await press(UP, "\r");
+  await sees("ana cannot log in anymore");
+  expect(guri.agent("ana").password).toBeNull();
+  await press("\r");
+  await gone("[Remove]");
+});
+
+test("a plugin says what happens and what it waits for, and a number is checked", async () => {
+  await go("plugins");
+  await chooses("boat");
+  while (!chosen().includes("Pigeon")) await press(DOWN);
+  expect(chosen()).toContain("● on");
+  await press("\r");
+  await sees("What people write from there will not arrive");
+  await press(UP, "\r");
+  await chooses("◐ not off yet");
+  await sees("It is still on. It is off when the gateway opens again");
+  expect(config().off).toEqual(["pigeon"]);
+  await press("\r");
+  await until(() => !config().off);
+  await chooses("● on");
+
+  await go("advanced");
+  await press(DOWN, "\r", "0\r");
+  await sees("a whole number from 1 to 1000");
+  await press("\x15", "40\r");
+  await until(() => config().channels["/"].max_steps === 40);
+  await chooses("40");
+});
+
+test("what was written and the conversation are there on the way back, and what arrives does not break anything", async () => {
+  for (let i = 0; i < 3; i++) await press(ESCAPE);
+  await press("a draft", "\x14");
+  await title("Settings › Profile");
+  await press("\r");
+  while (!chosen().includes("About you")) await press(DOWN);
+  await press("\r", "half of it");
+  provider.answers = ["the answer that arrived"];
+  await say(guri, "@guri a question");
+  guri.onNotice(guri.channelId("terminal"), "something happened");
+  await sees("something happened");
+  await client(guri).login("emilia", "a new pass word").then((other) => other.ask("PATCH /agents/emilia", { color: "red" }));
+  await sees("half of it");
+  expect(shown()).not.toContain("the answer that arrived");
+  expect(shown()).not.toContain("a draft");
+  await press(ESCAPE);
+  await sees("● #ff0000");
+  await press(ESCAPE, ESCAPE);
+  await sees("the answer that arrived");
+  await sees("a draft");
+  await press("\x05\x15");
+});
+
+test("a change in the code opens them again where they were", async () => {
+  await go("agents");
+  await press(DOWN, "\r");
+  await title("Settings › Agents › @helper");
+  const path = join(terminal.code, "plugins", "tui", "settings.js");
+  writeFileSync(path, readFileSync(path, "utf8").replace('"Settings"', '"SETTINGS"'));
+  await title("SETTINGS › Agents › @helper");
+  await press(ESCAPE);
+  await chooses("@helper");
+  await press(ESCAPE, ESCAPE);
+}, 10_000);
+
+test("it fits at any width, also with many agents", async () => {
+  for (let i = 0; i < 40; i++) guri.saveAgent({ name: `worker-with-quite-a-long-name-${i}`, model: "sonnet", password: null });
+  for (const [columns, height] of [[130, 30], [80, 24], [36, 20], [36, 8]]) {
+    await resize(columns, height);
+    const fits = () => {
+      expect(rows.size).toBe(height);
+      for (const row of rows.values()) expect(Bun.stringWidth(plain(row)), plain(row)).toBeLessThanOrEqual(columns);
+    };
+    for (const section of ["profile", "accounts", "agents", "people", "plugins", "advanced"]) {
+      await press(`/settings ${section}\r`, DOWN);
+      await until(() => chosen());
+      fits();
+      await press(UP, UP); // the last one is seen whole
+      await until(() => chosen());
+      fits();
+      await press("\r");
+      fits();
+      await press(ESCAPE);
+      if (columns < 64) await until(() => !shown().includes("This guri"));
+      if (columns > 64) expect(shown()).toContain("This guri");
+      while (shown().split("\n")[0].includes("SETTINGS")) await press(ESCAPE);
+    }
+  }
+}, 120_000);

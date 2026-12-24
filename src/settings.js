@@ -25,7 +25,7 @@ const PLUGIN_MS = 3_000; // what a plugin can take to say its options
  *   - text: the `value` is only to read.
  *   - write: a text, of a "line" or "long", or a "number" from `min` to `max`, as `kind` says.
  *   - choice: one of the `choices`. With `other`, also anything that is written, and it says what.
- *   - switch: true or false. `confirm` is what to ask before the change that it can have now.
+ *   - switch: true or false. `confirm` is what to ask before the change that it can have now. With `now`, the `value` is only what it will be, and this is what it still is.
  *   - secret: the `value` only says whether there is one. The `fields` are what to write, `command` what to run before to get it, and `remove` how to take it away.
  *   - action: `label` is what its button says. It asks for its `fields` first, then for what `confirm` says, and `danger` is for what takes something away.
  *   - list: `items`, each one with its own `options`, and `at`, when it was used, in milliseconds.
@@ -36,6 +36,7 @@ const PLUGIN_MS = 3_000; // what a plugin can take to say its options
  * @property {string} [help]
  * @property {string} [note]
  * @property {any} [value]
+ * @property {boolean} [now]
  * @property {Change} [change]
  * @property {"line" | "long" | "number"} [kind]
  * @property {number} [min]
@@ -54,7 +55,7 @@ const PLUGIN_MS = 3_000; // what a plugin can take to say its options
 /** @typedef {{ name: string, title: string, help: string, part: string, groups: Group[] }} Section `part` is the title that it shares with the ones next to it */
 
 /** The facts of each type, so what a plugin says cannot bring anything else to a screen. */
-const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices", "other"], switch: ["confirm"], secret: ["fields", "command", "remove"], action: ["label", "fields", "confirm", "danger"], list: ["items"] };
+const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices", "other"], switch: ["confirm", "now"], secret: ["fields", "command", "remove"], action: ["label", "fields", "confirm", "danger"], list: ["items"] };
 
 const COLORS = { Teal: "#0b7285", Green: "#2b7a3d", Violet: "#6a3fd8", Orange: "#b8502f", Brown: "#8a5a00" };
 
@@ -155,7 +156,7 @@ function plugins(guri) {
   return [{ options: pluginsOf(guri).map((plugin) => {
     const { name, title, help, on, missing, whens, loses } = plugin;
     const needs = !on && missing.length ? `It needs ${missing.join(", ")} in "${whens[0]}" of config.json first` : undefined;
-    return { name: `plugin.${name}`, type: "switch", title, help, value: on, note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: { path: "PUT /plugins/:name", input: { name }, field: "on" } };
+    return { name: `plugin.${name}`, type: "switch", title, help, value: on, now: plugin.running === on ? undefined : plugin.running, note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: { path: "PUT /plugins/:name", input: { name }, field: "on" } };
   }) }];
 }
 
@@ -222,8 +223,9 @@ async function settingsFor(guri, who, wanted) {
 /** The paths of the settings, which createPaths() adds to the others. None of them is for a bot. */
 export const settingsPaths = (guri) => ({
   "GET /settings": {
-    by: "person", params: ["section?"], help: "what you can see and change of guri, in sections. Each option says its type, its value and the path that changes it",
-    run: ({ section }, who) => settingsFor(guri, who, section),
+    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, agents, people, plugins and advanced",
+    /** As a message it comes from where there is no screen for them, like another service. */
+    run: ({ section }, who) => who.work ? "The settings do not open from here. Open them on a screen of guri" : settingsFor(guri, who, section),
   },
   "PATCH /config": {
     by: "owner", params: Object.keys(DEFAULTS).map((name) => `${name}?`), help: "change what every channel has if it does not say another thing in config.json",
