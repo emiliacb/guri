@@ -89,7 +89,7 @@ export class Plugins {
     return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
   }
 
-  /** What a plugin says of itself in "about": its name for people, what it does, and what it `needs` in config.json to be turned on. */
+  /** What a plugin says of itself in "about": its name for people, what it does, what it `needs` in config.json to be turned on, and what somebody `loses` without it. */
   about(name) {
     const { about, ...paths } = this.manifest(name);
     const [help = ""] = Object.values(paths).flatMap((one) => one?.help ?? []);

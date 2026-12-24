@@ -100,7 +100,7 @@ export function pluginsOf(guri) {
   const paths = plugins.paths();
   return plugins.names().map((name) => {
     const mine = paths.filter(({ plugin }) => plugin === name);
-    const { title, help, needs } = plugins.about(name);
+    const { title, help, needs, loses } = plugins.about(name);
     const whens = mine.every(({ when }) => when) ? [...new Set(mine.map(({ when }) => when))] : [];
     const isOn = (from) => !isOff(name, from) && (!whens.length || whens.some((when) => from[when]));
     const screens = mine.filter(({ path }) => path.endsWith("/ui/open"));
@@ -117,7 +117,7 @@ export function pluginsOf(guri) {
         ...screens.map(({ path, browser }) => `${browser ? "The page in the browser and guri" : "guri"} ${path.split("/")[0]} will not open anymore, so turn it on again from another screen, or take "${name}" out of "off" in config.json.`),
         ...(bots.length ? [`${bots.join(", ")} will not answer.`] : []),
         ...(mine.some(({ path }) => /^bridge\/[^/]+\/open$/.test(path)) ? ["What people write from there will not arrive."] : []),
-        ...(replaced.length ? [`Without it guri does ${replaced.join(", ")} its own way, on the computer of the gateway.`] : []),
+        ...(loses ? [loses] : replaced.length ? [`Without it guri does ${replaced.join(", ")} its own way, on the computer of the gateway.`] : []),
       ],
     };
   });
