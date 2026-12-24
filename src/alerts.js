@@ -11,6 +11,10 @@ export const LEVELS = { all: "All messages", mentions: "Only what is for me", no
 export const levelOptions = ({ alerts = "", usual }, choose) => Object.entries({ "": `As usual: ${LEVELS[usual].toLowerCase()}`, ...LEVELS })
   .map(([level, title]) => ({ title, checked: level === alerts, run: () => choose(level) }));
 
+/** What to say of a message that notifies, by its reason in `notify`. It has nothing of the message: only who and where. */
+const REASONS = { answer: "answered in", failed: "could not finish in", mention: "named you in", new: "wrote in" };
+export const sayOf = ({ author, notify, place }) => `${author} ${REASONS[notify]} ${place}`;
+
 /** @param {(route: string, input: object) => Promise<any>} call asks the gateway */
 export function createAlerts(call) {
   let screen; // the number that the gateway gave to the stream

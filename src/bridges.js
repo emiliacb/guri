@@ -232,6 +232,12 @@ export class Bridges {
 
   askedBy = (answer) => this.guri.find(`m.id = (SELECT (${ASKED}) FROM messages m WHERE m.id = ?)`, answer)[0];
 
+  /** Whether an answer goes whole to a person in the service where they asked for it. */
+  takes(answer, person) {
+    const { author, content: { via } = {} } = (answer.read && this.askedBy(answer.id)) || {};
+    return Boolean(via) && author === person && this.guri.paths.has(`bridge/${via.bridge}/send`) && this.linkOf(via.bridge, via.from)?.person === person;
+  }
+
   /** The next answer that a bridge has not taken, and where it goes. */
   next(bridge) {
     const [answer] = this.guri.find(`m.id > ? AND m.content ->> '$.text' <> '' AND (SELECT content ->> '$.via.bridge' FROM messages WHERE id = (${ASKED})) = ?`, this.read().sent[bridge], bridge);

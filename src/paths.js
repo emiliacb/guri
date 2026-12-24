@@ -190,7 +190,7 @@ export function createPaths(guri) {
         if (!String(text ?? "").trim()) throw new Error("text is missing");
         if (id === who.channel) throw new Error("to write in this channel just answer");
         if (!person && author === who.bot) throw new Error("a task cannot send another one");
-        guri.dispatch({ channel: id, author: who.bot, content: { text: String(text), sent: true } });
+        guri.dispatch({ channel: id, author: who.bot, content: { text: String(text), sent: true, asked: askedIn(who.work.rows).id } });
         guri.pump();
         return `Sent to ${guri.channelPath(id)}.`;
       },
