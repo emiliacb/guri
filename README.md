@@ -30,11 +30,11 @@ Your data is in `~/.guri`, and your plugins in `~/.guri/plugins`. One with the n
 
 From the source, guri goes on with the new code each time that it changes, if `guri check` says that it works.
 
-- `src/`: the core. `main.js` opens it, `guri.js` is the bots, `paths.js` everything that it does, by path, `schema.sql` and `db.js` the tables, `gateway.js` the connections, `plugins.js` finds the plugins and `ui.js` is what every screen shares
+- `src/`: the core. `main.js` opens it, `guri.js` is the bots, `paths.js` everything that it does, by path, `schema.sql` and `db.js` the tables, `gateway.js` the connections, `routines.js` writes the scheduled messages, `plugins.js` finds the plugins and `ui.js` is what every screen shares
 - `plugins/`: the included ones. `boat` is off until `config.json` says so: it gives each agent a Linux machine of its own, for a gateway on a small server
 - `skills/`: short guides, for you and for the bots
 - `tests/`: `bun test tests/unit`, `bun test tests/ui` (it needs Chrome) and `bun test tests/lint`, or all with `bun test`
 
 After cloning it, `git config core.hooksPath .githooks` turns on the check of the commits.
 
-Write `/help` inside to see the commands.
+Write `/routine 09:00 1d check the mail` to have it done each day at that time, in UTC, in a channel of its own. `/help` shows every command.
