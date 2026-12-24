@@ -5,7 +5,7 @@
  *
  * The sidebars are in sidebar.js, and what reads Markdown in markdown.js. The browser loads the three files, so they cannot use anything of Bun.
  */
-import { createSidebars } from "./sidebar.js";
+import { createSidebars, readView } from "./sidebar.js";
 
 export { parseMarkdown } from "./markdown.js";
 
@@ -113,6 +113,7 @@ function callOf(text, channel) {
  */
 export function createApp(url, { state, quit }) {
   const views = new Map(); // the last one of each channel
+  const lists = new Map(); // what each view of a plugin returned, by its path
   let latest; // view, of any channel
   let looking; // the channel the gateway was asked for
   let connection;
@@ -125,9 +126,31 @@ export function createApp(url, { state, quit }) {
   function viewOf(channel) {
     if (channel !== looking && live) {
       looking = channel;
+      for (const list of lists.values()) list.stale = true; // it can be of the channel
       connection.call("view/open", { channel }).catch(() => {});
     }
     return views.get(channel);
+  }
+
+  /** What a view of a plugin returned. With `ask` it is asked for if there is something new, also after an error, and only once at a time. */
+  function listOf(path, ask) {
+    const list = lists.get(path) ?? { items: [], stale: true };
+    lists.set(path, list);
+    if (!ask || !list.stale || list.asked || !live) return list;
+    Object.assign(list, { stale: false, asked: true });
+    connection.call(path)
+      .then((data) => Object.assign(list, { error: "" }, readView(data)))
+      .catch(({ message }) => Object.assign(list, { items: [], error: message }))
+      .finally(() => {
+        Object.assign(list, { loaded: true, asked: false });
+        app.onChange();
+      });
+    return list;
+  }
+
+  function refresh(path) {
+    listOf(path).stale = true;
+    app.onChange();
   }
 
   function tell(text) {
@@ -144,6 +167,7 @@ export function createApp(url, { state, quit }) {
     if (event === "session/quit") app.quit();
     else if (event === "channel/move") move(data.channel);
     else if (event === "notice/show") tell(data.text);
+    else if (event === "view/refresh") refresh(data.path);
     else if (event === "view/changed") {
       latest = data;
       views.set(data.channel, data);
@@ -158,6 +182,7 @@ export function createApp(url, { state, quit }) {
       connection = mine;
       account = token ? { token } : attempt;
       looking = undefined;
+      lists.clear();
       live = true;
       Object.assign(state, { person, token });
       if (typeof state.channel !== "number") state.channel = null;
@@ -208,6 +233,9 @@ export function createApp(url, { state, quit }) {
     call: (path, input) => connection.call(path, input),
     messages: (channel) => viewOf(channel)?.messages ?? [],
     work: (channel) => viewOf(channel)?.work,
+    views: () => latest.views,
+    view: listOf,
+    refresh,
     places: () => latest.places,
     placeName: (channel) => latest.places.find(({ id }) => id === channel)?.name ?? views.get(channel)?.name ?? "",
     commands: () => latest.commands,
@@ -347,7 +375,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
 
   /** Asks the gateway for a change, and says what went wrong. */
   function edit(path, input) {
-    app.call(path, input).catch((error) => {
+    return app.call(path, input).catch((error) => {
       state.notice = error.message;
       redraw();
     });
@@ -443,7 +471,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
       else if (key === "tab") api.copy(asking.command, copier);
       return ["escape", "tab", "up", "down"].includes(key);
     }
-    if (key === "escape") {
+    if (key === "escape" && !sides.question()) {
       if (!sides.isOpen() && picked === undefined && !matches().items.length && app.work(state.channel)) app.call("turn/stop", { channel: state.channel }).catch(warn);
       release();
       hidden = true;
@@ -513,6 +541,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     picked: () => picked,
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
     drawer() {
+      if (sides.question()) return sides.question();
       const { items, choosing } = matches();
       return { items, chosen: choosing ? chosen : -1 };
     },
@@ -526,13 +555,22 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
       sides.enter(...what);
       redraw();
     },
+    choose(...what) {
+      sides.choose(...what);
+      redraw();
+    },
+    /** A click on one of the things in the drawer, which only a question attends. */
+    pick(index) {
+      if (!sides.question() || index < 0) return;
+      sides.press(index === sides.question().chosen ? "enter" : "down");
+      if (sides.question()) sides.press("enter");
+      redraw();
+    },
     edit,
     /** What the chosen channel has, or the one on the screen, or the keys of the chosen status. */
     about() {
-      const { row, held } = sides.chosen();
-      if (held) return "arrows move it · Enter leaves it";
-      if (row?.header) return "Enter folds · any key becomes its shortcut";
-      return channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {});
+      const { row, text } = sides.chosen();
+      return text ?? (channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {}) || (row ? "Enter opens it · Space opens it and stays here" : ""));
     },
     /** Something was pasted. */
     close: release,
