@@ -155,7 +155,7 @@ test("a format that Telegram does not take is sent as it is, and an answer to wh
   expect(texts()).toEqual(["**hi**"]);
   telegram.fail = ({ method, body }) => method === "sendMessage" && body.text === "blocked" ? { error_code: 403, description: "Forbidden: bot was blocked by the user" } : undefined;
   telegram.write({ text: "two" });
-  await until(() => guri.notices.some((text) => text.includes("blocked by the user")));
+  await until(() => guri.find("m.content ->> '$.failed'").some(({ content }) => content.text.includes("blocked by the user")));
   telegram.write({ text: "three" });
   await until(() => texts().length === 2);
   expect(texts().at(-1)).toBe("back");

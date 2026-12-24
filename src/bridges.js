@@ -253,8 +253,9 @@ export class Bridges {
         } catch (error) {
           const wait = error instanceof Fatal ? undefined : waitOf(tries++);
           if (guri.stopped) return;
-          guri.onNotice(answer.channel, `${bridge} could not take an answer${wait ? `, trying again in ${wait / 1_000} s` : ""}: ${error.message}`);
-          if (wait) {
+          if (!wait) guri.attention.fail(`${bridge} could not take an answer: ${error.message}`, { channel: answer.channel, author: answer.author, asked: answer.id });
+          else {
+            guri.onNotice(answer.channel, `${bridge} could not take an answer, trying again in ${wait / 1_000} s: ${error.message}`);
             await this.pause(wait);
             continue;
           }
