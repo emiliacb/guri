@@ -4,13 +4,7 @@ import { MARKDOWN, WORDS } from "../markdown.js";
 import { PORT, addViews, createGateway, provider, until, views } from "../setup.js";
 
 const guri = createGateway();
-const { boxOf, cdp, close, errors, login, mouse, open, opens, place, press, rows, shows, value, write } = createBrowser(guri);
-
-const clickOn = async (selector, text) => {
-  const box = await value(`(() => { const { x, y, width, height } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + Math.min(20, width / 2), y: y + height / 2 }; })()`);
-  await mouse("mousePressed", box);
-  await mouse("mouseReleased", box);
-};
+const { boxOf, cdp, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");

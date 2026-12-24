@@ -47,6 +47,11 @@ export function createBrowser(guri) {
 
   const mouse = (type, { x, y }, button = "left") => cdp("Input.dispatchMouseEvent", { type, x, y, button, buttons: type === "mouseReleased" || button === "none" ? 0 : button === "right" ? 2 : 1, clickCount: button === "none" ? 0 : 1 });
   const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
+  /** Clicks on the first one that starts with a text. */
+  async function clickOn(selector, text, button) {
+    const box = await value(`(() => { const { x, y, width, height } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + Math.min(20, width / 2), y: y + height / 2 }; })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, button);
+  }
 
   async function open() {
     if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
@@ -92,5 +97,5 @@ export function createBrowser(guri) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, close, errors, login, mouse, open, opens, place, press, rows, shows, value, write };
+  return { boxOf, cdp, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, value, write };
 }
