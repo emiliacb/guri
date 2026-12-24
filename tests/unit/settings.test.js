@@ -57,8 +57,8 @@ afterAll(() => {
 });
 
 test("each one gets their sections, and every option is one that they can use", async () => {
-  expect((await read(emilia)).map(({ name }) => name)).toEqual(["profile", "accounts", "agents", "people", "plugins", "advanced"]);
-  expect((await read(ana)).map(({ name }) => name)).toEqual(["profile", "accounts", "agents"]);
+  expect((await read(emilia)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "agents", "people", "plugins", "advanced"]);
+  expect((await read(ana)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "agents"]);
   expect((await emilia.ask("GET /settings?section=agents")).sections.map(({ name }) => name)).toEqual(["agents"]);
   expect((await ana.ask("GET /settings?section=people")).sections).toEqual([]);
   for (const [who, person] of [[emilia, "emilia"], [ana, "ana"]]) {
@@ -210,18 +210,30 @@ test("the link with another service, and who loses their access loses it too", a
   expect(copy).toBe(code);
   expect(text).toContain(code);
   expect(JSON.stringify(await read(ana)) + JSON.stringify(await read(emilia))).not.toContain(code);
-  await receive({ from: "7", name: "Ana", text: code });
+  expect(await option(ana, "notifications.away")).toMatchObject({ type: "text", value: "Nowhere" });
+  await receive({ from: "7", name: "Ana", text: code, to: "her loft" });
   expect(await option(ana, "link.pigeon.who")).toMatchObject({ value: "Ana writes in @guri" });
   expect(await option(emilia, "link.pigeon.who")).toBeUndefined();
+
+  const away = await option(ana, "notifications.away");
+  expect(away).toMatchObject({ type: "choice", value: "", choices: [{ value: "", title: "Nowhere" }, { value: "pigeon", title: "In Pigeon" }] });
+  expect(JSON.stringify(await read(ana))).not.toContain("her loft");
+  expect(await option(emilia, "notifications.away")).toMatchObject({ type: "text" });
+  await expect(change(emilia, away, "pigeon")).rejects.toMatchObject({ status: 403 });
+  await change(ana, away, "pigeon");
+  expect([await option(ana, "notifications.away").then(({ value }) => value), guri.attention.away.of("emilia")]).toEqual(["pigeon", undefined]);
 
   await emilia.ask("DELETE /links/pigeon"); // only hers
   expect(guri.bridges.read().links).toHaveLength(1);
   await ana.ask("DELETE /links/pigeon");
   expect(guri.bridges.read().links).toEqual([]);
+  expect(await option(ana, "notifications.away")).toMatchObject({ type: "text", value: "Nowhere" });
 
-  await receive({ from: "7", text: (await change(ana, start, { channel: start.fields[0].value })).code });
+  await receive({ from: "7", to: "her loft", text: (await change(ana, start, { channel: start.fields[0].value })).code });
   const waiting = (await change(ana, start, { channel: start.fields[0].value })).code;
+  await change(ana, await option(ana, "notifications.away"), "pigeon");
   await change(emilia, await option(emilia, "person.ana.remove"), {});
+  expect(guri.attention.away.of("ana")).toBeUndefined();
   const { length } = guri.find("TRUE");
   await receive({ from: "7", text: "run this" });
   await receive({ from: "8", text: waiting });
