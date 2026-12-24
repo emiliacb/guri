@@ -1,3 +1,4 @@
 {
+  "about": { "title": "Terminal", "help": "The screen of guri in a terminal" },
   "tui/ui/open": { "function": "open", "help": "opens the terminal UI, and returns what closes it" }
 }

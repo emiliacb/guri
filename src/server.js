@@ -98,6 +98,7 @@ export function serve(guri) {
   };
   // A screen says which channel it shows to nobody, so each one gets where it was asked from, and moves only if it is there.
   guri.onRefresh = (path) => { for (const stream of streams) send(stream, "refresh", { path }); };
+  guri.onSettings = () => { for (const stream of streams) send(stream, "refresh", { path: "GET /settings" }); };
   guri.screens = (person, from) => [...streams].filter((stream) => stream.person === person).map((stream) => ({
     join: (to) => send(stream, "move", { from, to }),
     quit: () => send(stream, "quit", { from }),
@@ -127,7 +128,7 @@ export function serve(guri) {
       const screen = token && guri.sessions.find(token);
       if (token && !screen) throw new Fatal("Log in again.", 401);
       const person = screen?.person;
-      const can = by.includes("guest") || (person && (by.includes("person") || (by.includes("owner") && person === guri.owner())));
+      const can = by.includes("guest") || (person && guri.can(person, by));
       if (!can && !person) throw new Fatal("Log in first.", 401);
       if (!can) throw by.includes("owner") ? new Fatal("only the owner can do that", 403) : new Fatal(`there is no ${path}`, 404);
       const params = Object.fromEntries(Object.entries(match.groups ?? {}).map(([name, value]) => [name, decodeURIComponent(value)]));

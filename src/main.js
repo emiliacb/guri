@@ -97,7 +97,7 @@ function watchGateway() {
   // Of the plugins only the ones that have a path that is not of a screen: the screens are not in this process, and open again on their own.
   const reaches = (manifest) => {
     try {
-      const paths = Object.keys(JSON.parse(readFileSync(manifest, "utf8")));
+      const paths = Object.keys(JSON.parse(readFileSync(manifest, "utf8"))).filter((path) => path !== "about");
       return paths.some((path) => !paths.includes(`${path.split("/")[0]}/ui/open`));
     } catch { return existsSync(manifest); } // one that cannot be read is for the check to say
   };

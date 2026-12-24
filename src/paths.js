@@ -16,6 +16,7 @@ import { FIELDS } from "./db.js";
 import { keep, runProgram } from "./gateway.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { seenBy } from "./rows.js";
+import { settingsPaths } from "./settings.js";
 import { askedIn } from "./turns.js";
 
 const PAGE = 500; // messages in one answer
@@ -74,7 +75,7 @@ export function createPaths(guri) {
     const agent = guri.agent(String(name).replace(/^@/, ""));
     const hex = color && Bun.color(color, "hex");
     if (!agent) throw new Fatal(`there is no agent called ${name}. Write the name without the @`, 404);
-    if (profile && !agent.model && agent.name !== person) throw new Fatal(`only ${agent.name} can change their profile`, 403);
+    if (profile !== undefined && !agent.model && agent.name !== person) throw new Fatal(`only ${agent.name} can change their profile`, 403);
     const isAsked = agent.name === person && !agent.model; // who asks a bot can be another bot
     if (color && !(tool ? agent.name === bot || isAsked : agent.name === person)) throw new Fatal("each one chooses the color of their own name", 403);
     if (color && !hex) throw new Error(`I do not know the color "${color}". Write it in English or as #rrggbb`);
@@ -83,9 +84,10 @@ export function createPaths(guri) {
 
     if (model) guri.saveAgent({ ...agent, model });
     if (hex) guri.sql("UPDATE agents SET color = ? WHERE name = ?", hex, agent.name);
-    if (profile) guri.sql("UPDATE agents SET profile = ? WHERE name = ?", profile === "-" ? null : profile, agent.name);
+    if (profile !== undefined) guri.sql("UPDATE agents SET profile = ? WHERE name = ?", profile === "-" ? null : profile || null, agent.name);
     if (!tool && (status !== undefined || before !== undefined)) guri.editAgent(agent.name, { status, before });
     guri.onChange();
+    guri.onSettings();
     return guri.agent(agent.name);
   }
 
@@ -120,7 +122,7 @@ export function createPaths(guri) {
       run({ id }, { person, screen }) {
         const closed = guri.sessions.close(person, id === "others" ? { keep: screen.id } : { id: id === "current" ? screen.id : Number(id) || -1 });
         if (!closed && id !== "others") throw new Fatal("you have no session with that id", 404);
-        return { closed };
+        return { closed, text: closed === 1 ? "1 session was closed." : `${closed} sessions were closed.` };
       },
     },
     "POST /invites": {
@@ -130,7 +132,7 @@ export function createPaths(guri) {
       run({ name }) {
         const { code, expires } = guri.sessions.invite(name === undefined ? undefined : String(name).replace(/^@/, ""));
         const link = guri.url && `${guri.url}/#invite=${code}`;
-        return { code, expires, link, text: `For ${name ?? "somebody new"}, once and for a day: ${link ?? `the code ${code}, in guri tui with no password`}. They will be able to make the bots run commands on this computer as you` };
+        return { code, expires, link, copy: link ?? code, text: `For ${name ?? "somebody new"}, once and for a day: ${link ?? `the code ${code}, in guri tui with no password`}. They will be able to make the bots run commands on this computer as you` };
       },
     },
     "PUT /agents/:name/password": {
@@ -297,6 +299,8 @@ export function createPaths(guri) {
       },
     },
 
+    ...settingsPaths(guri),
+
     "GET /channels": {
       by: "person bot", help: "the channels that you are in and your private conversations, in the order of the sidebar, with what each one has",
       call: "{}: the channels with what they have, and the statuses.",
@@ -441,6 +445,7 @@ export function createPaths(guri) {
         const { key } = guri.paths.get(path);
         return guri.call(path, { ...request, model, key: key && guri.keys[key.name], account: account && await guri.accountOf(who.person, model, who.bot) }, who).catch((error) => {
           if (error.badAccount) delete guri.unlocked.get(who.person)?.accounts[model]; // so the next message asks for another one
+          if (error.badAccount) guri.onSettings();
           throw error;
         });
       },

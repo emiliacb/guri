@@ -66,10 +66,12 @@ export class Bridges {
     const next = `${this.path}.new`;
     writeFileSync(next, JSON.stringify({ ...this.read(), ...changes }, null, 2), { mode: 0o600 });
     renameSync(next, this.path);
+    if (changes.links) this.guri.onSettings();
   }
   /** What each bridge took, where a new one starts from now: it cannot have anything left from before. */
   sentFor = (bridge) => ({ [bridge]: this.guri.sql("SELECT coalesce(max(id), 0) AS last FROM messages")[0].last, ...this.read().sent });
-  linkOf = (bridge, from) => this.read().links.find((link) => link.bridge === bridge && link.from === from);
+  /** Only of somebody who can still log in. */
+  linkOf = (bridge, from) => this.read().links.find((link) => link.bridge === bridge && link.from === from && this.guri.agent(link.person)?.password);
   pause = (ms) => Promise.race([Bun.sleep(ms), this.guri.stopping.promise]);
 
   /** Opens them all. Only the gateway does it: two at once would take the messages from each other. */
@@ -171,16 +173,27 @@ export class Bridges {
     if (!this.names().includes(bridge)) throw new Error(`there is no bridge called ${bridge}. It can be ${this.names().join(", ") || "none: no bridge is on"}`);
     const screens = work && askedIn(work.rows)?.content.via ? [] : guri.screens(person, channel);
     if (!screen && !screens.length) throw new Error("only a screen of guri that looks at this channel can link a service");
-    guri.enter(channel ?? "", person);
+    const { text } = this.start(bridge, person, guri.enter(channel ?? "", person));
+    if (screen) return text;
+    for (const { notice } of screens) notice(text);
+    return `The code is on your screen, and it is not saved. Send it from ${bridge}: what you write there comes here. If nothing answers, ask for another one.`;
+  }
 
+  /** Makes the code that links a person, for who asked for it and nobody else. What they write from the service goes to that channel. */
+  start(bridge, person, channel) {
+    if (!this.names().includes(bridge)) throw new Fatal(`there is no bridge called ${bridge}. It can be ${this.names().join(", ") || "none: no bridge is on"}`, 404);
     const letters = [...crypto.getRandomValues(new Uint8Array(10))].map((byte) => LETTERS[byte % LETTERS.length]).join("");
     const code = `guri-${letters.slice(0, 5)}-${letters.slice(5)}`;
     this.forgetCodes((one) => one.bridge === bridge && one.person === person);
     this.codes.set(code, { bridge, person, channel, until: Date.now() + CODE_MS, tries: 0 });
-    const shown = `${code} is your code for ${bridge}. Whoever sends it there writes as you: send it yourself, in ${CODE_MS / 60_000} minutes`;
-    if (screen) return shown;
-    for (const { notice } of screens) notice(shown);
-    return `The code is on your screen, and it is not saved. Send it from ${bridge}: what you write there comes here. If nothing answers, ask for another one.`;
+    return { code, text: `${code} is your code for ${bridge}. Whoever sends it there writes as you: send it yourself, in ${CODE_MS / 60_000} minutes` };
+  }
+
+  /** Ends all that a person has linked, who cannot log in anymore. */
+  forget(person) {
+    this.forgetCodes((one) => one.person === person);
+    const { links } = this.read();
+    if (links.some((link) => link.person === person)) this.save({ links: links.filter((link) => link.person !== person) });
   }
 
   /** The path bridge/link, with remove. */

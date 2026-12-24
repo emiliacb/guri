@@ -84,13 +84,25 @@ export class Plugins {
     }
   }
 
+  manifest(name) {
+    const file = join(this.folderOf(name), "plugin.json");
+    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  }
+
+  /** What a plugin says of itself in "about": its name for people, what it does, and what it `needs` in config.json to be turned on. */
+  about(name) {
+    const { about, ...paths } = this.manifest(name);
+    const [help = ""] = Object.values(paths).flatMap((one) => one?.help ?? []);
+    return { title: name, help, needs: [], ...about };
+  }
+
   /**
    * What each plugin.json says: the path, the function of its plugin that does it, and what that path says of itself.
    * @returns {{ path: string, plugin: string, function: string, [fact: string]: any }[]}
    */
-  paths = () => this.names().filter((name) => existsSync(join(this.folderOf(name), "plugin.json"))).flatMap((plugin) => {
+  paths = () => this.names().flatMap((plugin) => {
     try {
-      return Object.entries(JSON.parse(readFileSync(join(this.folderOf(plugin), "plugin.json"), "utf8"))).map(([path, one]) => {
+      return Object.entries(this.manifest(plugin)).filter(([path]) => path !== "about").map(([path, one]) => {
         const facts = typeof one === "string" ? { function: one } : one;
         if (typeof facts?.function !== "string") throw new Error(`"${path}" has to be a path with the name of the function that does it`);
         return { ...facts, path, plugin };

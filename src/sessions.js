@@ -84,6 +84,7 @@ export class Sessions {
     const token = newSecret();
     const key = seal(wrapOf(token), name, this.guri.unlocked.get(name).key.toString("base64"));
     this.guri.sql("INSERT INTO sessions (agent, token, key, device, created, used) SELECT id, $token, $key, $device, $now, $now FROM agents WHERE name = $name", { token: hashOf(token), key, device: String(device).slice(0, 80), now: Date.now(), name });
+    this.guri.onSettings();
     return { token, person: name };
   }
 
@@ -113,6 +114,7 @@ export class Sessions {
     const mine = "agent = (SELECT id FROM agents WHERE name = ?)";
     const closed = (id ? this.guri.sql(`DELETE FROM sessions WHERE ${mine} AND id = ? RETURNING id`, person, id) : this.guri.sql(`DELETE FROM sessions WHERE ${mine} AND id <> ? RETURNING id`, person, keep)).map((row) => row.id);
     this.onClose(closed);
+    this.guri.onSettings();
     return closed.length;
   }
 
@@ -167,6 +169,7 @@ export class Sessions {
     if (name === guri.owner()) throw new Fatal("the owner cannot lose their access", 409);
     guri.sql("UPDATE agents SET password = NULL WHERE name = ?", name);
     guri.sql("DELETE FROM invites WHERE agent = (SELECT id FROM agents WHERE name = ?)", name);
+    guri.bridges.forget(name);
     guri.unlocked.delete(name);
     this.close(name);
   }

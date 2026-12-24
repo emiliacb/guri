@@ -45,6 +45,7 @@ test("each path of the core says who can reach it", () => {
     "bridge/link | person /link",
     "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person",
     "agent/forget | person bot /clear clear", "agent/compact | person bot /compact compact", "agent/model | person bot /model model", "agent/color | bot color", "GET /config | person bot config",
+    "GET /settings | person", "PATCH /config | owner", "PUT /plugins/:name | owner", "POST /links | person", "DELETE /links/:bridge | person",
     "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot",
     "GET /statuses | person", "PUT /statuses/:name | person bot", "DELETE /statuses/:name | person",
     "GET /routines | person", "POST /routines | person bot", "DELETE /routines/:id | person", "session/quit | person bot /quit quit",
@@ -75,6 +76,11 @@ const ROUTES = {
   "PUT /agents/ana/accounts/mine": [{ secret: "token-x" }, 401, 200, 403],
   "DELETE /agents/ana/accounts/mine": [undefined, 401, 200, 403],
   "GET /config": [undefined, 401, 200, 200],
+  "GET /settings": [undefined, 401, 200, 200],
+  "PATCH /config": [{ effort: "high" }, 401, 403, 200],
+  "PUT /plugins/probe": [{ on: true }, 401, 403, 200],
+  "POST /links": [{ bridge: "nothing", channel: "terminal" }, 401, 404, 404],
+  "DELETE /links/nothing": [undefined, 401, 200, 200],
   "GET /channels": [undefined, 401, 200, 200],
   "GET /channels/terminal": [undefined, 401, 200, 200],
   "PUT /channels/terminal/members/ana": [undefined, 401, 200, 403],
@@ -250,7 +256,7 @@ test("each one sees and closes their own sessions, and a closed one answers noth
   const { id } = (await second.ask("GET /sessions")).find(({ current }) => current);
   await expect(emilia.ask(`DELETE /sessions/${id}`)).rejects.toMatchObject({ status: 404 }); // it is not hers
   expect(await second.status("GET /channels")).toBe(200);
-  expect(await third.ask(`DELETE /sessions/${id}`)).toEqual({ closed: 1 });
+  expect(await third.ask(`DELETE /sessions/${id}`)).toMatchObject({ closed: 1 });
   expect(await second.status("GET /channels")).toBe(401);
 
   expect((await third.ask("DELETE /sessions/others")).closed).toBeGreaterThan(0);
@@ -258,7 +264,7 @@ test("each one sees and closes their own sessions, and a closed one answers noth
   expect(await first.status("GET /channels")).toBe(401);
   expect((await third.ask("GET /sessions")).map(({ current }) => current)).toEqual([true]);
   expect(await emilia.status("GET /channels")).toBe(200);
-  expect(await third.ask("DELETE /sessions/current")).toEqual({ closed: 1 });
+  expect(await third.ask("DELETE /sessions/current")).toMatchObject({ closed: 1 });
   expect(await third.status("GET /sessions")).toBe(401);
   Object.assign(ana, await client(guri).login("ana"));
 });
