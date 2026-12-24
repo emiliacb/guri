@@ -240,6 +240,24 @@ test("without an account Escape gives the message back", async () => {
   await press("\x05\x15");
 });
 
+test("Up takes back the messages that wait, and Escape stops the bot", async () => {
+  provider.answers = [new Promise(() => {}), "after it"];
+  await press("@guri a long one\r");
+  await sees("Esc stops it");
+  await press("@guri wrong\r", "@guri another\r");
+  await sees("@guri another");
+  await press(UP);
+  await until(() => !guri.find("m.content ->> '$.text' = '@guri another'").length);
+  await press("\x05 more\r");
+  await sees("@guri another more");
+  await press("draft", ESCAPE);
+  await sees("emilia stopped guri.");
+  await sees("after it");
+  expect(JSON.stringify(provider.requests.at(-1).messages)).toMatch(/wrong.*another more/);
+  await sees("draft");
+  await press("\x05\x15");
+});
+
 test("the views of the plugins are tabs of the left sidebar, which are only asked for when they are seen", async () => {
   screen.terminal.resize(130, 24);
   await press("#terminal\r");

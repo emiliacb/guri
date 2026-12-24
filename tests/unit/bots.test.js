@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { decide } from "../../src/guri.js";
+import { decide } from "../../src/turns.js";
 import { PASSWORD, close, createGuri, lastRead, provider, say, settle } from "../setup.js";
 
 test("in a channel a bot only gets the message that names it, and can read the rest", async () => {
