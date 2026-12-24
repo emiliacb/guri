@@ -34,7 +34,7 @@ function messageNode({ person, author, content, waiting, color }, again = false,
 }
 
 /** The name of the person and of the channel. */
-const promptNodes = (person, channel) => [element("span", "me", `@${person}`), element("span", "place", channel)];
+const promptNodes = (person, channel) => [element("span", "me", `@${person}`), element("span", channel ? "place" : "place none", channel || "no channel")];
 
 /** The lines to choose from. `chosen` is -1 when they are only a reminder. */
 function drawerNodes(items, chosen) {
@@ -376,7 +376,7 @@ function openChat(app) {
       navigation.copied() && element("span", "copied", "copied"),
       state.notice ? noticeNode(state.notice) : !(state.scroll > 1) && element("span", "", navigation.about()),
     ].filter(Boolean));
-    prompt.replaceChildren(...promptNodes(state.person, app.placeName(state.channel) || "no channel"));
+    prompt.replaceChildren(...promptNodes(state.person, app.placeName(state.channel)));
   }
 
   function drawThread(work) {

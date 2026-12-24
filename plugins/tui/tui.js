@@ -45,7 +45,7 @@ function fit(text, width) {
 
 // ─── The conversation ───────────────────────────────────────────────────────────────────────────────
 
-const name = await zsh("prompt_segment black default TEXT");
+const [name, idle, nowhere] = await Promise.all(["prompt_segment black default TEXT", "prompt_segment black default @%n && prompt_segment blue black TEXT", "prompt_segment black default @%n && prompt_segment black 244 TEXT"].map(zsh));
 const margin = " ".repeat(Math.max(0, Bun.stripANSI(name).indexOf("TEXT"))); // what the prompt leaves before a name, so bots start there too
 
 const tint = (color, text) => `${Bun.color(color, "ansi-16m")}${text}\x1b[39m`;
@@ -89,8 +89,6 @@ function pinnedRows(asked, first, room, width) {
 }
 
 // ─── Writing and choosing ───────────────────────────────────────────────────────────────────────────
-
-const idle = await zsh("prompt_segment black default @%n && prompt_segment blue black TEXT");
 
 const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
 
@@ -187,15 +185,17 @@ function sidebarRows({ tabs, onBar, note, failed, above, rows, bottom, current, 
   });
 }
 
+/** What goes before the input: the name of the channel, or in gray that there is none. */
+const labelOf = (channel) => channel ? fill(idle, channel, paint(36, `${channel}> `)) : fill(nowhere, "no channel", paint(90, "no channel> "));
+
 /**
  * The rows of the input, and where the cursor goes.
- * @param {string} channel the name of the current one
+ * @param {string} label
  * @param {string} line
  * @param {number} cursor
  * @param {number} width
  */
-function inputRows(channel, line, cursor, width) {
-  const label = fill(idle, channel, paint(36, `${channel}> `));
+function inputRows(label, line, cursor, width) {
   const rows = [label];
   const start = Bun.stringWidth(label);
   const indent = start <= width / 2 ? start : 0;
@@ -366,7 +366,7 @@ function openScreen(app, attach) {
 
     const asking = navigation.asking();
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
-    const box = inputRows(asking ? "token" : app.placeName(state.channel) || "no channel", written, editor.cursor, width);
+    const box = inputRows(labelOf(asking ? "token" : app.placeName(state.channel)), written, editor.cursor, width);
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();

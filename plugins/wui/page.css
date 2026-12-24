@@ -263,6 +263,7 @@ footer { position: relative; width: var(--column); margin: 0 auto; padding-botto
 #prompt span { padding: 0 9px; overflow: hidden; text-overflow: ellipsis; }
 #prompt .me { flex: none; border-radius: 6px 0 0 6px; background: var(--line); }
 #prompt .place { border-radius: 0 6px 6px 0; background: var(--accent); color: var(--raised); font-weight: 600; }
+#prompt .none { background: var(--back); color: var(--quiet); font-weight: 400; }
 
 #field {
   flex: 1;

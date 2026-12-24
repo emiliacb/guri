@@ -19,6 +19,18 @@ afterAll(async () => {
   await browser.close();
 });
 
+test("while there is no channel, its place in the prompt is gray", async () => {
+  const colors = () => browser.value('(({ color, backgroundColor }) => [color, backgroundColor, getComputedStyle(document.querySelector("#status")).color].join("|"))(getComputedStyle(document.querySelector("#prompt .place")))');
+  const [text, back, quiet] = (await colors()).split("|");
+  expect(text).toBe(quiet);
+  expect(terminal.shown().split("\n").at(-1)).toContain("no channel");
+  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-1)[1]).toMatch(/\x1b\[(38;5;244|90)m ?no channel/);
+  await browser.write("#terminal");
+  await browser.opens("#terminal");
+  const [open, accent] = (await colors()).split("|");
+  expect([open === text, accent === back]).toEqual([false, false]);
+});
+
 test("in the browser a place that is written is created, also with spaces", async () => {
   await browser.write("#terminal/'new trip'");
   await browser.opens("#terminal/new trip");
