@@ -139,6 +139,10 @@ test("a folded status goes to the end of the column", async () => {
   expect(last()).not.toContain("doing");
   guri.editStatus("doing", { collapsed: true });
   await until(() => last().includes("▸ doing"));
+  await press("#sales\r");
+  await until(() => shown().split("\n").at(-2).includes("▸ doing") && / #sales {5,}│/.test(last())); // the one on the screen is always seen
+  await press("#terminal\r");
+  await until(() => last().includes("▸ doing"));
   guri.editStatus("doing", { collapsed: false });
   await until(() => !last().includes("doing"));
   await sees("▾ doing");
@@ -169,15 +173,17 @@ test("a narrow terminal hides the sidebars until an arrow asks for one", async (
   await press(ESCAPE);
 });
 
-test("a change in ui.js or in tui gets to the screen that is open", async () => {
+test("a change in ui.js, in sidebar.js or in tui gets to the screen that is open", async () => {
   await press("a draft");
   await sees("a draft");
   guri.sql("INSERT INTO ui (ui, feature, plugin, function) VALUES ('tui', 'new/one', 'tui', 'loading')"); // a path that the screen does not use
   writeFileSync(join(code, "src", "ui.js"), readFileSync(join(code, "src", "ui.js"), "utf8").replace("Enter folds", "Enter FOLDS"));
+  writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("title: status.name", "title: status.name.toUpperCase()"));
   await Bun.sleep(1_500);
   await sees("a draft");
   await press("\x15", LEFT, UP);
   await until(async () => { await press(UP); return shown().includes("FOLDS"); });
+  await sees("▾ DOING");
   await press(ESCAPE);
   provider.answers = ["after the change"];
   await press("@guri again\r");
@@ -230,6 +236,24 @@ test("without an account Escape gives the message back", async () => {
   await press("something", ESCAPE);
   await until(() => !shown().includes("Connect your Mine account"));
   await sees("@helper wait");
+  await press("\x05\x15");
+});
+
+test("Up takes back the messages that wait, and Escape stops the bot", async () => {
+  provider.answers = [new Promise(() => {}), "after it"];
+  await press("@guri a long one\r");
+  await sees("Esc stops it");
+  await press("@guri wrong\r", "@guri another\r");
+  await sees("@guri another");
+  await press(UP);
+  await until(() => !guri.find("m.content ->> '$.text' = '@guri another'").length);
+  await press("\x05 more\r");
+  await sees("@guri another more");
+  await press("draft", ESCAPE);
+  await sees("emilia stopped guri.");
+  await sees("after it");
+  expect(JSON.stringify(provider.requests.at(-1).messages)).toMatch(/wrong.*another more/);
+  await sees("draft");
   await press("\x05\x15");
 });
 

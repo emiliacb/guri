@@ -12,6 +12,9 @@ import * as firstUi from "./ui.js";
 /** @type {Record<string, string> | undefined} the files inside a binary, by path. build.js defines FILES */
 const PACKED = typeof FILES === "undefined" ? undefined : FILES;
 
+/** What the screens share: ui.js, and what it imports. */
+export const SHARED = ["ui.js", "sidebar.js"];
+
 let ui = firstUi;
 
 // What a plugin imports, wherever it is.
@@ -65,19 +68,18 @@ export class Plugins {
     return import(join(this.folderOf(name), `${name}.js`));
   }
 
-  /** So the next load() reads the files again, and ui.js too. */
+  /** So the next load() reads the files again, and the ones that the screens share too. */
   async forget() {
     const folders = this.names().map((name) => this.folderOf(name) + sep);
     for (const path of Object.keys(require.cache)) if (folders.some((folder) => path.startsWith(folder))) delete require.cache[path];
     if (PACKED) return;
-    const path = join(import.meta.dir, "ui.js");
-    const before = require.cache[path];
-    delete require.cache[path];
-    delete require.cache["guri/ui"];
+    const shared = SHARED.map((name) => join(import.meta.dir, name));
+    const before = shared.map((path) => require.cache[path]);
+    for (const path of [...shared, "guri/ui"]) delete require.cache[path];
     try {
-      ui = await import(path);
+      ui = await import(shared[0]);
     } catch (error) {
-      if (before) require.cache[path] = before;
+      shared.forEach((path, i) => { if (before[i]) require.cache[path] = before[i]; });
       throw error;
     }
   }

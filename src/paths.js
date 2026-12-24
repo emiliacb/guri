@@ -10,7 +10,8 @@ import { userInfo } from "node:os";
 import { join } from "node:path";
 import { FIELDS } from "./db.js";
 import { attach, runProgram } from "./gateway.js";
-import { Fatal, askedIn, cut, label } from "./guri.js";
+import { Fatal, cut, label } from "./guri.js";
+import { askedIn } from "./turns.js";
 
 const LOGIN_TRIES = 3; // in one connection
 const COMPACT = `Summarize this conversation, in the language it is in. The summary will replace the earlier messages, so include what is needed to go on: decisions, facts, what is pending, names of files, and who said what, where and when if it matters. If there is already an earlier summary, include what it says. Answer only with the summary, without using tools.`;
@@ -52,6 +53,8 @@ export function createPaths(guri) {
 
   /** What a bot can use, except the path that does it. */
   const reached = () => [...guri.paths.values()].filter(({ path, by }) => by?.includes("bot") && path !== "path/call");
+
+  const saveProfile = (name, profile) => { if (profile) guri.sql("UPDATE agents SET profile = ? WHERE name = ?", profile === "-" ? null : profile, name); };
 
   const workspace = join(guri.dir, "workspace");
 
@@ -112,6 +115,21 @@ export function createPaths(guri) {
         return `Sent to ${guri.channelPath(id)}.`;
       },
     },
+    "message/take": {
+      by: "person", params: ["id"], help: "take back a message of yours that no bot has read yet, to write it again",
+      run: ({ id }, { person }) => ({ text: guri.take(id, person) }),
+    },
+    /** It has no name: a /command waits for the turn to end. */
+    "turn/stop": {
+      by: "person", params: ["channel?"], help: "stop what the bots are doing in a channel. What another person asked for, only the owner",
+      run({ channel }, who) {
+        const id = channelOf(channel, who);
+        const here = [...guri.turns.values()].filter(({ work }) => work.channel === id).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
+        const mine = here.filter(({ author, person }) => !person || [author, guri.owner()].includes(who.person));
+        if (here.length && !mine.length) throw new Error(`only ${here[0].author} can stop it`);
+        for (const { stop } of mine) stop.abort(who.person);
+      },
+    },
     "image/attach": { by: "person", params: ["data"], help: "save an image, in base64, and get the mark that names it in a message", run: ({ data }) => attach(undefined, guri.images, String(data)) },
     "account/connect": { by: "person", params: ["model", "secret?"], help: "connect the account that a model uses, or remove it without a secret", run: ({ model, secret }, { person }) => guri.connect(person, model, secret) },
     "channel/enter": {
@@ -123,11 +141,23 @@ export function createPaths(guri) {
     },
 
     "agent/create": {
-      by: "person bot", as: "agent", params: ["name", "model?"], help: "create a bot, or a person if there is no model",
-      run({ name, model }) {
+      by: "person bot", as: "agent", params: ["name", "model?", "profile?"], help: "create a bot, or a person if there is no model. The profile says who it is and what it does",
+      tool: { get help() { return `Creates another agent. The model can be ${guri.models.map(({ name }) => name).join(", ")}; without one it is a person. In profile write to it who it is: its personality, what it is for, how it works and what it must not do.`; } },
+      run({ name, model, profile }) {
         if (guri.agent(name)) throw new Error("that name already exists");
         guri.saveAgent({ name, model: model || null, password: null });
+        saveProfile(name, profile);
         return `Created ${name}. Write @${name} alone to talk to it in private${model ? ", or add it to the bots of a channel in config.json" : ""}.`;
+      },
+    },
+    "agent/profile": {
+      by: "person bot", as: "profile", params: ["name", "profile?"], help: "see the profile of an agent, or change it: who a person is, or the personality and the work of a bot. With - it is removed",
+      run({ name, profile }, { person }) {
+        const agent = guri.agent(name.replace(/^@/, ""));
+        if (!agent) throw new Error(`there is no agent called ${name}. Write the name without the @`);
+        if (profile && !agent.model && agent.name !== person) throw new Error(`only ${agent.name} can change their profile`);
+        saveProfile(agent.name, profile);
+        return `${agent.name}: ${guri.agent(agent.name).profile ?? "it has no profile"}`;
       },
     },
     "agent/forget": {
@@ -144,7 +174,7 @@ export function createPaths(guri) {
         const { channel, rows } = turnOf(who);
         const { bot } = who;
         if (!guri.states.get(bot).places[channel]?.past.length) return "There is nothing to compact.";
-        const { stop, text } = await guri.ask(bot, channel, [{ ...rows.findLast((row) => row.asks), content: { text: COMPACT } }]);
+        const { stop, text } = await guri.ask(bot, channel, [{ ...rows.findLast((row) => row.asks), content: { text: COMPACT } }], who.signal);
 
         if (stop !== "end_turn" || !text) throw new Error(`${bot} did not finish the summary (${stop}). Nothing changed`);
         return { text: `Done. From now on ${bot} sees this summary instead of the earlier messages, which are still saved:\n\n${text}`, start: text };
@@ -282,7 +312,8 @@ export function createPaths(guri) {
     "program/run": {
       params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot: its commands, and an agent that is a program",
       /** `Program` in gateway.js says what it takes. */
-      run: (program) => runProgram(program, {
+      run: (program, { signal }) => runProgram(program, {
+        signal,
         folder: workspace,
         secrets: [...guri.paths.values()].flatMap(({ secrets = [], key }) => [...secrets, key?.env ?? ""]),
       }),

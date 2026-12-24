@@ -39,7 +39,7 @@ export class Db {
   sql = (query, ...values) => this.db.query(query).all(...values);
   /** @returns {Member[]} in their order, with the paths of their channels */
   agents = () => this.sql(`
-    SELECT a.name, a.model, a.password, a.color, a.salt, a.subscriptions, s.name AS status,
+    SELECT a.name, a.model, a.password, a.profile, a.color, a.salt, a.subscriptions, s.name AS status,
       (SELECT json_group_array(c.path) FROM json_each(a.channels) j JOIN channels c ON c.id = j.value) AS channels
     FROM agents a LEFT JOIN statuses s ON s.id = a.status ORDER BY a.position IS NULL, a.position, a.id`)
     .map((row) => ({ ...row, status: row.status ?? undefined, channels: JSON.parse(row.channels), subscriptions: JSON.parse(row.subscriptions) }));
