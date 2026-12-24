@@ -9,21 +9,6 @@ import SCHEMA from "./schema.sql" with { type: "text" };
 /** What a channel has besides its messages. */
 export const FIELDS = ["status", "goal", "description", "deadline"];
 
-/** What each version of the tables changes in the one before. The number of the last one is in the user_version of the database. */
-const UPGRADES = [`
-  ALTER TABLE agents ADD COLUMN subscriptions TEXT NOT NULL DEFAULT '[]';
-  ALTER TABLE agents ADD COLUMN status INTEGER REFERENCES statuses(id) ON DELETE SET NULL;
-  ALTER TABLE agents ADD COLUMN position INTEGER;
-  UPDATE agents SET channels = (SELECT json_group_array(c.id) FROM json_each(agents.channels) j JOIN channels c ON c.path = j.value);
-  UPDATE messages SET content = json_set(content, '$.child', c.id) FROM channels c WHERE c.path = messages.content ->> '$.child';`, `
-  DROP TABLE IF EXISTS plugins;
-  DROP TABLE IF EXISTS manifests;
-  DROP TABLE IF EXISTS models;
-  DROP TABLE IF EXISTS ui;
-  UPDATE agents SET subscriptions = '[]';`, `
-  ALTER TABLE agents ADD COLUMN salt TEXT;
-  UPDATE agents SET subscriptions = '{}';`];
-
 const PRAGMAS = "PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;";
 
 /** An error that retrying will not fix. */
@@ -46,19 +31,7 @@ export class Db {
 
     this.db = new Database(join(dir, "chat.db"), { create: true, strict: true });
     this.db.exec(PRAGMAS);
-    this.upgrade(dir);
     this.db.exec(SCHEMA);
-  }
-
-  /** Changes the tables of an older guri, and leaves a copy of how they were. */
-  upgrade(dir) {
-    const [{ user_version: version }] = this.sql("PRAGMA user_version");
-    if (version >= UPGRADES.length) return;
-    if (this.sql("SELECT name FROM sqlite_master WHERE name = 'agents'").length) {
-      this.sql("VACUUM INTO ?", join(dir, `chat-version-${version}-${Date.now()}.db`));
-      this.db.transaction(() => this.db.exec(UPGRADES.slice(version).join("\n")))();
-    }
-    this.db.exec(`PRAGMA user_version = ${UPGRADES.length}`);
   }
 
   sql = (query, ...values) => this.db.query(query).all(...values);

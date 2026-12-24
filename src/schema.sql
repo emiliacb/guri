@@ -2,7 +2,7 @@
 -- the settings in config.json, the images in images/ and the plugins of each person in plugins/.
 --
 -- db.js runs this file each time that guri opens. It creates what is missing and does not change a table that already exists:
--- to change one, edit it here for the new databases, and add a step to UPGRADES in db.js for the others.
+-- after editing one here, a chat.db that already has it needs the same change by hand, or a new start.
 --
 -- Everything points to a row by its id and never by its name, so a channel, an agent or a status can change its name
 -- without breaking what points to it.
