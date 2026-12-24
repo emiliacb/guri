@@ -35,6 +35,12 @@ export function createPaths(guri) {
     if (!work) throw new Error("write it in the channel, as a /command");
     return work;
   };
+  /** As turnOf(), in a private conversation: in a channel a bot only gets the messages that name it, so there is nothing to change. */
+  const privateTurnOf = (who, name) => {
+    const work = turnOf(who);
+    if (!guri.pair(guri.channelPath(work.channel))) throw new Error(`/${name} only works in a private conversation. Write @${who.bot} alone to go to yours`);
+    return work;
+  };
 
   /** The path of the channel that a bot named, as the person names it, or of the one where it answers. It has to be one that it can use there. */
   const reach = (named, { bot, person, channel }) => {
@@ -88,6 +94,7 @@ export function createPaths(guri) {
       },
     },
     "view/open": { by: "person", params: ["channel?"], help: "choose the channel that the screen shows, or none", run: ({ channel }, { screen }) => { screen.channel = channel; } },
+    "view/refresh": { params: ["path"], help: "say that what a view returns changed, so the screens that show it ask for it again", run: ({ path }) => guri.onRefresh(path) },
     "path/call": {
       by: "bot", as: "call", params: ["path", "input?"], help: "use any path that a bot can reach, with its input as JSON",
       tool: { get help() { return `Uses the app by its paths, with input as JSON. It is you who acts, not the person. ${reached().filter(({ path }) => !guri.usable("bot").some((tool) => tool.path === path)).map(({ path, call, help = "", params = [] }) => `${path} ${call ?? `{${params.join(", ")}}: ${help}.`}`).join(" ")}`; } },
@@ -166,15 +173,14 @@ export function createPaths(guri) {
     "agent/forget": {
       by: "person bot", as: "clear", help: "make the bot forget a private conversation, without deleting anything",
       run(_, who) {
-        const { channel } = turnOf(who);
-        if (!guri.pair(guri.channelPath(channel))) return `In a channel ${who.bot} only gets the messages that name it, so it has nothing to forget.`;
+        privateTurnOf(who, "clear");
         return { text: `${who.bot} starts fresh. The messages are still saved.`, start: "" };
       },
     },
     "agent/compact": {
       by: "person bot", as: "compact", help: "make the bot summarize a private conversation and continue from there, without deleting anything",
       async run(_, who) {
-        const { channel, rows } = turnOf(who);
+        const { channel, rows } = privateTurnOf(who, "compact");
         const { bot } = who;
         if (!guri.states.get(bot).places[channel]?.past.length) return "There is nothing to compact.";
         const { stop, text } = await guri.ask(bot, channel, [{ ...rows.findLast((row) => row.asks), content: { text: COMPACT } }], who.signal);

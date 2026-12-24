@@ -4,9 +4,9 @@ import "./sdk.js";
 
 const TOOLTIP = "hint";
 
-/** The button with a hint, which is also its name if it has no text. */
+/** The button with a hint, which is also its name if it only shows an icon or a key. */
 export function withHint(button, text) {
-  if (!button.textContent) button.setAttribute("aria-label", text);
+  if ([...button.textContent].length < 2) button.setAttribute("aria-label", text);
   const trigger = Object.assign(element("ui-tooltip-trigger", "", button), { payload: text });
   trigger.setAttribute("for", TOOLTIP);
   return trigger;
