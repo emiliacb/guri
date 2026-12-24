@@ -1,6 +1,6 @@
 # guri
 
-People and bots are both agents, everything is a channel, and every action is a path of one API.
+Everyone is an agent, everything is a channel, and every action is an endpoint.
 
 - **Agents**: a person and a bot are the same thing. Both write, name each other with an @ and work in the same places
 - **Channels**: a project, a private conversation, a task that one bot gives to another. Each one can have others inside

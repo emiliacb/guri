@@ -1,5 +1,5 @@
 /**
- * guri: people and bots are agents, everything is a channel, and every action is a path of one API. main.js is the command that opens it.
+ * guri: everyone is an agent, everything is a channel, and every action is an endpoint. main.js is the command that opens it.
  *
  * People and bots are all agents, and they talk in channels. A channel is a path with as many levels as needed,
  * like "telegram/family/trip". Each message is stored once.
