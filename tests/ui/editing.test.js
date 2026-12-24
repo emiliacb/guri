@@ -1,0 +1,85 @@
+/** Changing a message in the terminal, with the keys and with the mouse. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { createGateway, until } from "../setup.js";
+import { ESCAPE, UP, createTerminal } from "../terminal.js";
+
+const guri = createGateway();
+const terminal = createTerminal(guri);
+const { click, press, seen, sees } = terminal;
+const PICK = "\x18";
+const inside = {};
+const textOf = (id) => guri.find("m.id = ?", id)[0].content.text;
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  for (const name of ["sales", "wiki"]) inside[name] = guri.create(name, "emilia");
+  inside.first = guri.dispatch({ channel: inside.sales, author: "guri", content: { text: "the price is 10" } }).id;
+  inside.last = guri.dispatch({ channel: inside.sales, author: "emilia", content: { text: "it is for the page" } }).id;
+  inside.part = guri.dispatch({ channel: inside.wiki, author: "emilia", content: { text: "Eat fish" } }).id;
+  await terminal.open();
+});
+afterAll(() => terminal.screen.kill());
+
+test("with the keys: Ctrl+X takes them to the messages, and what was being written comes back after", async () => {
+  await press("#sales\r");
+  await sees("the price is 10");
+  await press("a draft", PICK);
+  await sees("Enter changes it · c copies it · Escape goes back");
+  await press(UP, "\r");
+  await sees("Changing what guri wrote · Enter saves · Escape leaves it as it was");
+  await press(" euros\r");
+  await sees("edited by emilia");
+  await sees("a draft");
+  expect(textOf(inside.first)).toBe("the price is 10 euros");
+  await press("\x15", PICK, UP, "e");
+  await sees("Changing what");
+  await press("!!", ESCAPE);
+  await until(() => !seen().includes("!!"));
+  expect(textOf(inside.first)).toBe("the price is 10 euros");
+});
+
+test("with the mouse: a click on a message says what can be done with it", async () => {
+  await click("it is for the page");
+  await click("Edit", { after: "it is for the page" });
+  await sees("Changing what you wrote");
+  await press("s");
+  await click("Enter saves");
+  await until(() => textOf(inside.last) === "it is for the pages");
+  await click("it is for the pages");
+  await sees("Edit · Copy");
+  await press("hello");
+  await sees("hello");
+  await until(() => !seen().includes("Edit · Copy"));
+  await press("\x15");
+});
+
+test("who is late sees what the other one wrote, keeps the text and can save it again", async () => {
+  await press(PICK, UP, "\r");
+  await sees("Changing what guri wrote");
+  guri.edit(guri.find("m.id = ?", inside.first)[0], { text: "the price is 12", from: 2, by: "guri" });
+  await sees("the price is 12");
+  await press(" a month\r");
+  await sees("guri changed it before you");
+  expect(textOf(inside.first)).toBe("the price is 12");
+  await sees("10 euros a month");
+  await press("\r");
+  await until(() => textOf(inside.first) === "the price is 10 euros a month");
+});
+
+test("a part of a page is changed in its place", async () => {
+  await click("Wiki");
+  await sees("Eat fish");
+  await click("Edit", { after: "Eat fish" });
+  await sees("Changing what you wrote");
+  await press(" and rice\r");
+  await sees("Eat fish and rice");
+  await sees("edited by emilia");
+  await press(PICK);
+  await until(async () => { await press(UP); return seen().includes("Enter changes it"); });
+  await press("\r");
+  await sees("Changing what you wrote");
+  await press("\x15\r");
+  await sees("write something, or press Escape");
+  await press(ESCAPE);
+  expect(textOf(inside.part)).toBe("Eat fish and rice");
+});

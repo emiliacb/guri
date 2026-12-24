@@ -1,5 +1,5 @@
 /** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
-import { lasted, when } from "guri/ui";
+import { editedBy, lasted, when } from "guri/ui";
 import { rowOf } from "./hits.js";
 import { lineRow } from "./line.js";
 import { markdownRows, paint, wrap } from "./markdown.js";
@@ -80,10 +80,13 @@ function pageLines(view, width, on) {
   const { title, parts = [], tasks = [] } = view.page ?? {};
   return [
     ...(title ? [{ rows: [paint(1, fit(` ${clean(title)}`, width)), ""] }] : []),
-    ...parts.map(({ author, at, content }) => ({
-      index: linkIn(content.text, on.chosen),
-      rows: [...linkedRows(content.text, width - 2, on).map((row) => rowOf(" ", row)), paint(90, ` ${clean(author)}, ${when(at)}`), ""],
-    })),
+    ...parts.map((part) => {
+      const { author, at, content, edited } = part;
+      const id = `message ${part.id}`;
+      const does = (key, text) => ["  ", { text: paint("4;90", text), run: () => on.run(id, key) }];
+      const below = rowOf(" ", paint(id === on.chosen ? 7 : 90, `${clean(author)}, ${when(at)}`), ...(edited ? [paint(90, `  ${clean(editedBy(edited))}`)] : []), ...does("e", "Edit"));
+      return { index: id === on.chosen ? id : linkIn(content.text, on.chosen), rows: [...linkedRows(content.text, width - 2, on).map((row) => rowOf(" ", row)), below, ""] };
+    }),
     ...said(view, width),
     ...tasks.map(({ id, name, task }) => ({ index: `task ${id}`, rows: [rowOf({ text: ` ${face(task.agent, on.colorOf(task.agent))}${paint(`task ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`task ${id}`) })] })),
     { rows: on.extra },

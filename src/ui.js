@@ -3,11 +3,12 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { createCenter } from "./center.js";
 import { connect } from "./client.js";
+import { createEditing } from "./editing.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
 import { createSecrets, waysOf } from "./secrets.js";
@@ -22,7 +23,7 @@ export { parseMarkdown } from "./markdown.js";
 export { waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel } from "./panel.js";
 export { PARTS, headOf, lasted, lineOf, withTasks } from "./jobs.js";
-export { EMPTY, activityOf, channelText, loadingText, threadOf, when } from "./thread.js";
+export { EMPTY, activityOf, channelText, editedBy, loadingText, threadOf, when } from "./thread.js";
 export { connect };
 
 const RECONNECT_MS = 1_000;
@@ -311,7 +312,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
     app, go, edit, tell, redraw, whole, seek: (start) => api.seek(start), ...(whole && { view: (path) => center.open(path) }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
-  const center = createCenter({ app, act: sides.act, edit, go, seek: (start) => api.seek(start), redraw });
+  const editing = createEditing({ app, field, redraw });
+  const center = createCenter({ app, act: sides.act, edit, go, seek: (start) => api.seek(start), change: editing.start, copy: (text) => api.copy(text, copier), redraw });
   const question = createQuestion({ app, edit });
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
@@ -322,7 +324,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
     Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined });
   }
 
-  const matches = () => hidden ? { items: [], choosing: false } : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
+  const matches = () => hidden || editing.now() ? { items: [], choosing: false } : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
 
   /** Asks the gateway for a change, and says what went wrong. */
   function edit(path, input) {
@@ -369,6 +371,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
   /** Leaves the keys for the text. */
   function release() {
     sides.close();
+    center.rest();
     [picked, chosen] = [undefined, 0];
   }
 
@@ -406,6 +409,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
       release();
       openSettings();
       return true;
+    }
+    if (editing.now() && !sides.isOpen() && !center.covers()) {
+      if (key === "escape") editing.cancel();
+      return key === "escape";
     }
     if (key === "escape" && !sides.isOpen() && !matches().items.length && center.leave()) return true;
     if (key === "escape" && !sides.question()) {
@@ -453,6 +460,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
     submit(text) {
       if (!secrets.asking()) Object.assign(state, { notice: "", scroll: 0 });
       if (secrets.submit(text)) return;
+      if (editing.now()) return void editing.save(text);
       if (text === "/quit") return app.quit();
       if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
       try {
@@ -548,16 +556,23 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
       redraw();
     },
     question,
+    editing,
     /** What to say in the input while nothing is written. */
     placeholder() {
+      if (editing.now()) return "";
       const { state: is } = app.places().find(({ id }) => id === state.channel)?.task ?? {};
       if (center.side() === "page") return "Add to this page, or ask @an agent to do it";
       return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again" }[is] ?? "";
     },
+    /** What can be done now, each one with what a click does, or the `key` that it is. Nothing if about() is all that there is to say. */
+    ways() {
+      if (seeker.asked() || sides.isOpen()) return;
+      const { author } = editing.now() ?? {};
+      return author && !center.covers() ? [{ text: `Changing what ${author === state.person ? "you" : author} wrote` }, { text: "Enter saves", key: "enter" }, { text: "Escape leaves it as it was", key: "escape" }] : center.ways();
+    },
     /** What the keys do with what is chosen, and what that channel has, or the one on the screen. */
     about() {
       if (seeker.asked()) return "Enter goes · ↑ ↓ choose · Escape cancels";
-      if (!sides.isOpen() && center.hint()) return center.hint();
       if (!sides.isOpen() && question.shown()) return "↑ ↓ and Enter choose, or the number of an answer · or write yours";
       const { row, text, keys } = sides.chosen();
       const { goal, ...open } = app.places().find(({ id }) => id === state.channel) ?? {}; // its goal is over the conversation
