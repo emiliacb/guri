@@ -1,0 +1,61 @@
+/** The settings in the browser, with the mouse, with the keys and in a narrow window. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createBrowser } from "../browser.js";
+import { addPlugin, createData, createGateway, until } from "../setup.js";
+
+const dir = createData();
+const pigeon = (name) => ({ function: name, help: "is for the tests", when: "pigeon" });
+addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((done) => signal.addEventListener('abort', done)); export const send = () => {};", {
+  about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"),
+});
+const guri = createGateway(dir);
+const { cdp, close, login, mouse, open, still, value } = createBrowser(guri);
+const size = (width) => cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
+const find = (selector, text) => `[...document.querySelectorAll('${selector}')].find((one) => one.checkVisibility() && one.textContent.includes('${text}'))`;
+const has = (selector, text = "") => until(() => value(`Boolean(${find(selector, text)})`), `${selector} with ${text}`);
+const gone = (selector, text = "") => until(() => value(`!${find(selector, text)}`), `no ${selector} with ${text}`);
+const focused = (text) => until(async () => (await value("[document.activeElement.textContent, document.activeElement.ariaLabel, document.activeElement.id].join()")).includes(text), `the keys are on ${text}`);
+async function click(selector, text = "") {
+  await has(selector, text);
+  await still();
+  const at = await value(`(() => { const one = ${find(selector, text)}; one.scrollIntoView({ block: "nearest" }); const { x, y, width, height } = one.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at);
+}
+/** Opens a section with the mouse, from the settings. */
+async function go(section) {
+  await click("#page .open", section);
+  await has("#page h1", section);
+}
+
+beforeAll(async () => {
+  guri.create("sales", "emilia");
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  guri.saveConfig(guri.config = { ...guri.config, pigeon: {} });
+  guri.opened = guri.config;
+  guri.readPaths();
+  await open();
+  await login();
+  await size(1300);
+}, 30_000);
+
+afterAll(close);
+
+test("the menu of the person opens the settings, and each section has its address", async () => {
+  await click(".me");
+  await click(".menu .item", "Settings");
+  await has("#page h1", "Profile");
+  await has("#page .setting", "@emilia");
+  await gone("#chat");
+  for (const name of ["Accounts", "Notifications", "Agents", "People", "Plugins", "Advanced"]) await go(name);
+  expect(await value("location.hash")).toBe("#/settings/advanced");
+  await go("Agents");
+  await click("#page button.setting", "@helper");
+  await has("#page .inside-item", "Model");
+  await click("#page button.setting", "@helper");
+  await gone("#page .inside-item");
+  await value('location.hash = "#/settings/nothing"');
+  await has(".toast", "there are no settings called nothing");
+  await click('#page [aria-label^="Back"]');
+  await gone("#page");
+  await focused("field");
+});

@@ -14,6 +14,7 @@
   --on: light-dark(#fff, #1b120e);
   --bad: light-dark(#b3261e, #ff8a7a);
   --good: light-dark(#2b7a3d, #6fcf85);
+  --warn: light-dark(#8a5a00, #e0b050);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.05);
   --floating: 0 8px 30px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5));
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -120,7 +121,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 #chat.with-left { grid-template-columns: 248px minmax(0, 1fr); }
 #chat.with-right { grid-template-columns: minmax(0, 1fr) 264px; }
 #chat.with-left.with-right { grid-template-columns: 248px minmax(0, 1fr) 264px; }
-#page { height: 100%; overflow: auto; }
+#page { height: 100%; }
 
 #conversation { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 

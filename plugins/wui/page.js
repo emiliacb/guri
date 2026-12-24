@@ -9,7 +9,6 @@ import { button, element } from "./element.js";
 import { createHeader } from "./header.js";
 import { icon } from "./icon.js";
 import { attachImages } from "./images.js";
-import { isNew } from "./keep.js";
 import { login } from "./login.js";
 import { selectedText } from "./markdown.js";
 import { openMenu } from "./menu.js";
@@ -17,6 +16,7 @@ import { askToNotify, notifyState, showNotifications } from "./notify.js";
 import { createPeeks } from "./peek.js";
 import { createPlaces } from "./places.js";
 import { ROUTINES, createRoutinePage, isRoutine } from "./routine.js";
+import { createSettings } from "./settings.js";
 import { createSidebar } from "./sidebar.js";
 import { createSides } from "./sides.js";
 import { createThread } from "./thread.js";
@@ -27,7 +27,6 @@ import { createWords } from "./words.js";
 import { createWork } from "./work.js";
 
 const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "unfolded", "tabs", "sides"]; // of the state, when the page is loaded again
-const PAGES = {}; // what draws the ones that take all the place of the chat, by the name in their address
 const [chat, page, door, field] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
@@ -159,6 +158,8 @@ function openChat(app) {
 
   const address = createAddress(redraw);
   const routine = createRoutinePage(document.getElementById("routine"), app, navigation, { leave: address.leave, close: focusField });
+  /** The pages that take all the place of the chat, by the name in their address. */
+  const pages = { settings: createSettings({ node: page, app, redraw, on: { go: (section) => address.go("settings", section), leave: address.leave } }) };
   const work = createWork(app, redraw);
   const waiting = createWaiting(document.getElementById("waiting"), app, work, takeBack);
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });
@@ -204,6 +205,7 @@ function openChat(app) {
     find.addEventListener("click", () => goTo(find, ""));
     me.setAttribute("aria-haspopup", "menu");
     me.addEventListener("click", () => openMenu(state.person, [
+      [{ title: "Settings", image: "sliders", run: () => address.go("settings") }],
       ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
       [{ title: "Log out", image: "log-out", run: app.quit }],
     ], me, { side: "top", from: me, close: focusField }));
@@ -211,7 +213,10 @@ function openChat(app) {
     nodes.left.append(me);
   }
 
-  const clearRead = showNotifications(app, navigation.open);
+  const clearRead = showNotifications(app, (channel) => {
+    address.leave();
+    navigation.open(channel);
+  });
 
   function save() {
     if (leaving) return;
@@ -220,16 +225,17 @@ function openChat(app) {
   }
 
   function draw() {
-    app.look(!document.hidden && document.hasFocus());
-    const hadField = document.activeElement?.matches(".small");
-    if (channel !== state.channel) sides.close();
-    if (channel !== undefined && channel !== state.channel) address.leave();
-    channel = state.channel;
     const { name, of } = address.at();
+    const full = pages[name];
+    const changes = page.hidden === Boolean(full);
+    app.look(!full && !document.hidden && document.hasFocus());
+    const hadField = document.activeElement?.matches(".small");
+    if (changes) release();
+    if (changes || channel !== state.channel) sides.close();
+    if (!full && channel !== undefined && channel !== state.channel) address.leave();
+    channel = state.channel;
     const opened = name === "routines" ? Number(of) : undefined;
-    const drawPage = PAGES[name];
-    if (isNew(page, "name", drawPage && name)) page.replaceChildren(...(drawPage ? [drawPage()] : []));
-    [page.hidden, chat.hidden] = [!drawPage, Boolean(drawPage)];
+    [page.hidden, chat.hidden] = [!full, Boolean(full)];
     chat.classList.toggle("paged", opened !== undefined);
     routine.update(opened);
     work.follow();
@@ -237,13 +243,15 @@ function openChat(app) {
     top.update(sides.update(sidebars), opened === undefined ? undefined : "Routines");
     waiting.update();
     composer.update();
-    if (!selecting) conversation.update(); // after what is below it has its height
+    if (!selecting && !full) conversation.update(); // after what is below it has its height
     if (conversation.messages().some(({ message }) => message.content.routine)) app.view(ROUTINES, true); // so a click finds them
     words.update();
     places.update();
     dialogs.update();
     toasts.update(Boolean(navigation.small()?.place));
-    if (hadField && document.activeElement === document.body) focusField();
+    full?.update(of);
+    if (changes && full) full.focus();
+    else if (changes || (hadField && document.activeElement === document.body)) focusField();
   }
 
   function redraw() {
@@ -257,7 +265,7 @@ function openChat(app) {
 
   addEventListener("mousedown", (event) => { // the keys stay in the field, but where a text is written or selected
     const { target } = event;
-    if (!target.closest("input, textarea, #thread, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
+    if (!target.closest("input, textarea, #thread, #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
   thread.addEventListener("pointerdown", ({ pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed; });
   addEventListener("pointerup", async () => {
@@ -275,8 +283,10 @@ function openChat(app) {
     navigation.close();
     if (getSelection().isCollapsed) focusField();
   });
-  addEventListener("keydown", (event) => { // when nothing has the keys
-    if (event.key === "Escape" && document.activeElement === document.body) address.leave();
+  addEventListener("keydown", (event) => { // when nothing has the keys, or the page does. What had them is the target, because a dialog is already closed here
+    if (event.key !== "Escape" || !(event.target === document.body || page.contains(event.target))) return;
+    if (page.hidden) address.leave();
+    else pages[address.at().name].escape();
   });
   field.addEventListener("input", address.leave); // who writes wants to see it
   addEventListener("pagehide", save);
