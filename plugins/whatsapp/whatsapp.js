@@ -3,11 +3,21 @@
  *
  * A person is their business-scoped user id, like US.13491208655302741918, and never their phone number: Meta leaves the number out
  * for somebody with a username, and a number can end up being of somebody else.
+ *
+ * Meta only delivers by calling an address of the internet, so `open` is a server with one route that somebody has to make public. Anybody
+ * can call it, and what it accepts can end up running commands: nothing is read before its signature, and without the secret there is no server.
+ * What arrives is saved in whatsapp.db before Meta is told that it did, and is given to guri after that.
  */
+import { Database } from "bun:sqlite";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { join } from "node:path";
 import { Fatal, cut } from "guri";
 
 /** What "whatsapp" can change in config.json. */
-const SETTINGS = { phone_id: "", url: "https://graph.facebook.com/v27.0" };
+const SETTINGS = { phone_id: "", port: 4822, url: "https://graph.facebook.com/v27.0" };
+const ROUTE = "/whatsapp";
+const MAX_BODY = 4_000_000; // bytes. Meta sends 3 MB at most
+const KEEP_MS = 8 * 24 * 60 * 60_000; // Meta sends again what failed for 7 days
 const REQUEST_MS = 30_000;
 const MAX_TEXT = 4_096; // characters of one message
 const LOST = [100, 130403, 130472, 131008, 131009, 131021, 131026, 131051]; // that message can never arrive. With the rest, like a bad token or no money, it can once somebody fixes it
@@ -43,6 +53,105 @@ async function ask(who, place, { body, signal } = {}) {
 
 /** What the number does: it sends a message, or marks one as read. */
 const post = (who, body, signal) => ask(who, `${settingsOf(who).phone_id}/messages`, { body, signal });
+
+// ─── What arrives ────────────────────────────────────────────────────────────────────────────────
+
+/** Runs something with whatsapp.db: the messages of the last days, with their `event` until guri has it. */
+function withStore({ dir }, run) {
+  const db = new Database(join(dir, "whatsapp.db"), { create: true, strict: true });
+  try {
+    db.exec(`PRAGMA busy_timeout = 5000;
+      CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, person TEXT NOT NULL, at INTEGER NOT NULL, event TEXT);`);
+    return run(db);
+  } finally { db.close(); }
+}
+
+/** In the same time whatever they are. */
+const same = (one, other) => timingSafeEqual(...[one, other].map((text) => createHash("sha256").update(text).digest()));
+
+/** whatsapp/subscribe */
+export function subscribe({ token }, { key }) {
+  if (!key) throw new Error("the verify token of WhatsApp is missing. Open the gateway again with --key, or with it in WHATSAPP_VERIFY_TOKEN");
+  return same(token, key);
+}
+
+/** Saves the messages of an event. One that was there already stays as it is, because Meta can send it many times. */
+function save({ entry = [] }, who) {
+  const oldest = Date.now() - KEEP_MS;
+  const values = entry.flatMap(({ changes = [] }) => changes).filter(({ field, value }) => field === "messages" && value?.metadata?.phone_number_id === settingsOf(who).phone_id).map(({ value }) => value);
+
+  for (const { errors } of values.flatMap(({ statuses = [] }) => statuses).filter(({ status }) => status === "failed")) console.error(`whatsapp: an answer did not arrive (${errors?.[0]?.code})`);
+  withStore(who, (db) => db.transaction(() => {
+    db.query("DELETE FROM messages WHERE event IS NULL AND at < ?").run(oldest);
+    for (const { messages = [], contacts = [] } of values) {
+      for (const message of messages) {
+        const { id, from_user_id: person, group_id: group, timestamp } = message;
+        const at = Number(timestamp) * 1_000;
+        if (!id || !person || group || !(at > oldest)) continue; // in a group others would read the answers. An old one was deleted from here, so it could be a copy
+        const name = contacts.find(({ user_id: user }) => user === person)?.profile?.name;
+        db.query("INSERT OR IGNORE INTO messages (id, person, at, event) VALUES (?, ?, ?, ?)").run(id, person, at, JSON.stringify({ message, name }));
+      }
+    }
+  })());
+}
+
+/** A message as guri takes it, or nothing if it is only news. */
+function read({ message: { id, from_user_id: from, type, text, context }, name }) {
+  const given = { id, from, name, to: { person: from, message: id } };
+  if (["reaction", "system"].includes(type)) return undefined;
+  if (context?.forwarded || context?.frequently_forwarded) return { ...given, refuse: "I do not read what you forward, because somebody else can have written it. Copy it in a message of yours." };
+  if (type === "text") return { ...given, text: text?.body };
+  return { ...given, refuse: "I can only read text." };
+}
+
+/** Gives guri what is left, in order. */
+async function give(who) {
+  const next = () => withStore(who, (db) => db.query("SELECT id, event FROM messages WHERE event IS NOT NULL ORDER BY rowid LIMIT 1").get());
+  for (let row = next(); row && !who.signal.aborted; row = next()) {
+    const message = read(JSON.parse(row.event));
+    if (message) await who.receive(message);
+    withStore(who, (db) => db.query("UPDATE messages SET event = NULL WHERE id = ?").run(row.id));
+  }
+}
+
+async function attend(request, who) {
+  const { pathname, searchParams } = new URL(request.url);
+  const empty = (status) => new Response(null, { status });
+  if (pathname !== ROUTE) return empty(404);
+  if (request.method === "GET") return await who.call("whatsapp/subscribe", { token: searchParams.get("hub.verify_token") ?? "" }) ? new Response(searchParams.get("hub.challenge")) : empty(403);
+  if (request.method !== "POST") return empty(405);
+
+  const body = Buffer.from(await request.arrayBuffer());
+  if (!same(request.headers.get("x-hub-signature-256") ?? "", `sha256=${createHmac("sha256", who.key).update(body).digest("hex")}`)) return empty(403);
+  save(JSON.parse(body.toString()), who);
+  return empty(200);
+}
+
+/** bridge/whatsapp/open */
+export async function open(_, who) {
+  if (!who.key) throw new Fatal("the WhatsApp app secret is missing. Open the gateway again with --key, or with it in WHATSAPP_APP_SECRET");
+  const end = Promise.withResolvers();
+  let giving = Promise.resolve();
+  const giveSoon = () => { giving = giving.then(() => give(who)).catch(end.reject); };
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: settingsOf(who).port,
+    maxRequestBodySize: MAX_BODY,
+    development: false, // an error would show the code to whoever calls
+    fetch: (request) => attend(request, who).then((response) => { if (response.ok) giveSoon(); return response; }),
+    error(error) {
+      console.error(`whatsapp: ${error.message}`);
+      return new Response(null, { status: 500 });
+    },
+  });
+
+  who.signal.addEventListener("abort", end.resolve, { once: true });
+  giveSoon();
+  try { await end.promise; } finally {
+    await server.stop(true);
+    await giving;
+  }
+}
 
 // ─── The answers ─────────────────────────────────────────────────────────────────────────────────
 
