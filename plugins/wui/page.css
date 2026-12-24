@@ -52,7 +52,7 @@ nav {
   display: flex;
   flex-direction: column;
 }
-nav > * { flex: none; }
+nav > *, .line { flex: none; }
 nav > .bottom { margin-top: auto; }
 #right { inset: 0 0 0 auto; border-width: 0 0 0 1px; }
 .row { position: relative; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 7px; color: var(--quiet); white-space: nowrap; }
@@ -66,7 +66,7 @@ nav > .bottom { margin-top: auto; }
   mask: var(--icon) center / contain no-repeat;
   pointer-events: none;
 }
-nav > .act .icon, .quiet .icon, #status .icon { margin-right: 5px; }
+.line .icon, .quiet .icon, #status .icon { margin-right: 5px; }
 .row span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .row small { font-size: 12px; font-variant-numeric: tabular-nums; }
 .status { margin-top: 6px; color: var(--text); font-size: 13px; font-weight: 600; }
@@ -82,7 +82,7 @@ nav > .act .icon, .quiet .icon, #status .icon { margin-right: 5px; }
   transition: transform 160ms var(--ease-out);
 }
 .act:active { transform: scale(0.97); }
-nav > .act { align-self: start; max-width: 100%; overflow: hidden; margin: 4px 6px; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.line { align-self: start; max-width: 100%; overflow: hidden; margin: 4px 6px; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .status .act:not(.on) { display: none; }
 .status.chosen .act { display: block; }
 .row.dragged { z-index: 1; background: var(--raised); box-shadow: 0 4px 14px rgb(0 0 0 / 0.18); }
@@ -98,6 +98,24 @@ nav > .act { align-self: start; max-width: 100%; overflow: hidden; margin: 4px 6
   .status:hover .act { display: block; }
   .act:hover { color: var(--text); }
 }
+
+.tooltip {
+  max-width: 240px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+  font-size: 12.5px;
+  line-height: 1.45;
+  pointer-events: none;
+  transform-origin: var(--transform-origin);
+  transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out);
+}
+.tooltip:is([data-starting-style], [data-ending-style]) { opacity: 0; transform: scale(0.97); }
+.tooltip[data-instant] { transition-duration: 0ms; }
+
 nav.focused ~ footer #field { caret-color: transparent; }
 
 #scroll {
@@ -318,5 +336,6 @@ footer { position: relative; width: var(--column); margin: 0 auto; padding-botto
 @media (prefers-reduced-motion: reduce) {
   #door button, .account button, .account { transition: opacity 150ms ease; }
   .account { @starting-style { transform: none; } }
+  .tooltip:is([data-starting-style], [data-ending-style]) { transform: none; }
   #door button:active, .act:active, .account button:active { transform: none; }
 }

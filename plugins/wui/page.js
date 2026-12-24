@@ -1,6 +1,8 @@
 /** The page: it draws what the gateway says and attends the keys, with the functions that the plugins say. */
 import { EMPTY, activityOf, connect, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "/ui.js";
+import { element } from "./element.js";
 import { icon } from "./icon.js";
+import { addTooltip, withHint } from "./tooltip.js";
 
 const SOCKET = `ws://${location.host}/socket`;
 const PINNED_LINES = 3; // of the message that stays at the top
@@ -11,14 +13,6 @@ const KEYS = { Backspace: "backspace", ArrowUp: "up", ArrowDown: "down", ArrowLe
 const HISTORY = 200;
 
 // ─── What the table can connect ─────────────────────────────────────────────────────────────────────
-
-/** Text always goes in as text, never as HTML: whoever writes in a channel could write a script. */
-function element(tag, className = "", ...children) {
-  const node = document.createElement(tag);
-  node.className = className;
-  node.append(...children);
-  return node;
-}
 
 export const loading = loadingText;
 export const noticeNode = (text) => element("span", "notice", text);
@@ -90,8 +84,8 @@ export function accountNode({ bot, title, command, connected }, on) {
   return dialog;
 }
 
-/** Something to click in a row of a sidebar. */
-const button = (act, title, ...children) => Object.assign(element("button", "act", ...children), { title, tabIndex: -1, act });
+/** Something to click in a sidebar. */
+const button = (act, className, ...children) => Object.assign(element("button", className, ...children), { tabIndex: -1, act });
 
 /** One level of channels, below the name of the one they are in and grouped by status. */
 function sidebarNodes({ above, up, rows, bottom, current, chosen, held }) {
@@ -99,18 +93,16 @@ function sidebarNodes({ above, up, rows, bottom, current, chosen, held }) {
     const { header, title, folded, count, pinned, collapsed, key, more } = row;
     const kinds = [header ? "status" : "channel", header && row.depth && "below", i === bottom && "bottom", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
     const parts = header && row.depth ? [element("small", "", count || "")] : header ? [
-      button("pin", pinned ? "Stop keeping it above the others" : "Keep it above the others", icon(pinned ? "unpin" : "pin")),
-      button("default", `Now it is ${collapsed ? "folded" : "unfolded"} when guri opens. Change it`, icon(collapsed ? "unfold" : "fold")),
-      button("key", "Click and press the key that gives this status to a channel", key ?? icon("key")),
+      withHint(button("pin", pinned ? "act on" : "act", icon(pinned ? "unpin" : "pin")), pinned ? "Stop keeping it above the others" : "Keep it above the others"),
+      withHint(button("default", "act", icon(collapsed ? "unfold" : "fold")), `Now it is ${collapsed ? "folded" : "unfolded"} when guri opens. Change it`),
+      withHint(button("key", key ? "act on" : "act", key ?? icon("key")), "Click and press the key that gives this status to a channel"),
       element("small", "", count || ""),
-    ] : more ? [button("inside", "See the channels inside", icon("chevron-right"))] : [];
-    if (header && !row.depth && pinned) parts[0].classList.add("on");
-    if (key && !(header && row.depth)) parts[2].classList.add("on");
+    ] : more ? [withHint(button("inside", "act", icon("chevron-right")), "See the channels inside")] : [];
     const node = Object.assign(element("div", ["row", ...kinds].filter(Boolean).join(" "), header ? icon(folded ? "chevron-right" : "chevron-down") : "", element("span", "", title), ...parts), { row });
     if (row.depth) node.style.paddingLeft = `${10 + 14 * row.depth}px`;
     return node;
   });
-  return above ? [Object.assign(button("back", "Back", icon("chevron-left"), above.name), { channel: up?.id }), ...nodes] : nodes;
+  return above ? [Object.assign(button("back", "act line", icon("chevron-left"), above.name), { channel: up?.id }), ...nodes] : nodes;
 }
 
 export const copy = (text) => navigator.clipboard.writeText(text);
@@ -299,6 +291,7 @@ function openChat(app, ui) {
   let selecting = false; // while the mouse drags, and then the screen stays still
   let queued = false;
   let popup; // the one that asks for an account
+  const drawn = {}; // what each sidebar has
 
   const editor = createEditor(field, state, {
     press: (key) => navigation.press(key),
@@ -407,9 +400,12 @@ function openChat(app, ui) {
     drawStatus();
     for (const [where, node] of Object.entries({ left, right })) {
       const list = navigation.sidebar(where);
+      const now = JSON.stringify(list, (key, value) => key === "last" ? undefined : value); // the last message is not seen here
       node.classList.toggle("focused", list.chosen >= 0);
+      if (drawn[where] === now) continue; // drawing it again would close the hint under the mouse
+      drawn[where] = now;
       node.replaceChildren(...sidebarNodes(list));
-      node.insertBefore(button("new", "Create a status to group the channels", icon("plus"), "status"), node.querySelector(".bottom"));
+      node.insertBefore(withHint(button("new", "act line", icon("plus"), "status"), "Create a status to group the channels"), node.querySelector(".bottom"));
       node.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
     }
     drawer.hidden = !items.length;
@@ -455,9 +451,14 @@ function openChat(app, ui) {
       held = undefined;
       if (index !== undefined) navigation.click(where, one.row.id, index);
       else if (target) click(target, one?.row);
+      drawn[where] = undefined; // the row that was dragged goes back
       redraw();
     });
-    node.addEventListener("pointercancel", () => { held = undefined; });
+    node.addEventListener("pointercancel", () => {
+      held = undefined;
+      drawn[where] = undefined;
+      redraw();
+    });
   }
 
   function redraw() {
@@ -497,6 +498,7 @@ function openChat(app, ui) {
   setInterval(() => progress?.(), 100);
 
   door.remove();
+  addTooltip();
   chat.hidden = false;
   editor.open(state.draft ?? "");
   draw();

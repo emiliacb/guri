@@ -31,7 +31,7 @@ async function write(text) {
   await press("Enter", "\r");
 }
 
-const mouse = (type, { x, y }) => cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+const mouse = (type, { x, y }, button = "left") => cdp("Input.dispatchMouseEvent", { type, x, y, button, buttons: type === "mouseReleased" || button === "none" ? 0 : button === "right" ? 2 : 1, clickCount: button === "none" ? 0 : 1 });
 const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
 
 beforeAll(async () => {
@@ -57,6 +57,7 @@ beforeAll(async () => {
   socket.onmessage = ({ data }) => {
     const { id, method, params, result, error } = JSON.parse(data);
     if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description);
+    if (method === "Log.entryAdded" && params.entry.source === "security") errors.push(params.entry.text);
     waiting.get(id)?.(result ?? error);
   };
   cdp = (method, params = {}) => new Promise((done) => {
@@ -65,6 +66,7 @@ beforeAll(async () => {
     socket.send(JSON.stringify({ id, method, params }));
   });
   await cdp("Runtime.enable");
+  await cdp("Log.enable");
   await cdp("Page.navigate", { url: URL });
   await until(() => value('Boolean(document.querySelector("#door input[type=password]"))'), "the login");
 }, 30_000);
@@ -219,6 +221,22 @@ test("a click folds a status and opens a channel", async () => {
   await until(async () => (await place()).includes("#sales"), "#sales is open");
 });
 
+test("the buttons of the sidebars say what they do, and go on saying it when somebody writes", async () => {
+  const hint = () => value('document.querySelector(".tooltip[data-open]")?.textContent');
+  const over = async (act) => mouse("mouseMoved", await value(`(() => { const row = [...document.querySelectorAll("#left .row")].find((row) => row.innerText.includes("doing")); const { x, y, width, height } = [...row.querySelectorAll(".act")].find((one) => one.act === "${act}").getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`), "none");
+  await mouse("mouseMoved", await boxOf("▾ doing"), "none");
+  await over("pin");
+  await until(async () => await hint() === "Keep it above the others", "the hint of the first one");
+  guri.send("hello", { channel: guri.enter("terminal", "emilia"), author: "emilia" });
+  await Bun.sleep(150);
+  expect(await hint()).toBe("Keep it above the others");
+  await over("default");
+  await until(async () => (await hint())?.startsWith("Now it is unfolded"), "the hint of the next one");
+  expect(await value('document.querySelector("#left .status .act").getAttribute("aria-label")')).toBe("Keep it above the others");
+  await mouse("mouseMoved", { x: 650, y: 300 }, "none");
+  await until(async () => !await hint(), "no hint");
+});
+
 test("a bot that needs an account asks for it in a pop-up, and the message goes after", async () => {
   const popup = (what) => value(`document.querySelector("dialog[open] ${what}")?.textContent`);
   const clickOn = (label) => value(`[...document.querySelectorAll("dialog button")].find((one) => one.textContent === "${label}").click()`);
@@ -262,4 +280,4 @@ test("a narrow page hides the sidebars", async () => {
   await until(async () => await widths() === "false,true", "the right one");
 });
 
-test("nothing failed in the page", () => expect(errors).toEqual([]));
+test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
