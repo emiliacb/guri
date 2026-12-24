@@ -3,8 +3,27 @@ import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 
-const press = (act, text, className) => button(act, `button small-button ${className}`, text);
+const press = (act, text, className = "") => button(act, `button small-button ${className}`, text);
 const quiet = (text) => element("span", "value", text);
+
+/** The field of a short text or of a number. It is saved with Enter, or with a button that is there once it changes. */
+function lineForm({ title, value, kind, min, max }) {
+  const start = String(value ?? "");
+  const input = Object.assign(element("input", "small"), { value: start, start, ariaLabel: title, autocomplete: "off", spellcheck: false, act: "line" });
+  const save = Object.assign(press("save", "Save", "primary"), { type: "submit", hidden: true });
+  const form = element("form", kind === "number" ? "line number" : "line", save, input);
+
+  if (kind === "number") Object.assign(input, { type: "number", min, max, step: "any", title: `From ${min} to ${max}` });
+  input.required = kind === "number";
+  input.addEventListener("input", () => { save.hidden = input.value === start; });
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || input.value === start) return;
+    event.stopPropagation();
+    input.value = start;
+    save.hidden = true;
+  });
+  return form;
+}
 
 function dots({ title, choices, value }) {
   const group = element("span", "dots", ...choices.map((choice) => {
@@ -19,7 +38,7 @@ function dots({ title, choices, value }) {
 /** By type, what goes at the end of the row. */
 const CONTROLS = {
   text: ({ value }) => [quiet(String(value ?? ""))],
-  write: ({ kind, value }) => kind === "long" ? [] : [quiet(String(value ?? ""))],
+  write: (option) => option.kind === "long" ? [press("write", "Edit")] : [lineForm(option)],
   choice: (option) => option.choices.length && option.choices.every(({ color }) => color) ? dots(option) : [Object.assign(press("choose", option.choices.find((one) => one.value === option.value)?.title ?? "none", "choose"), { ariaHasPopup: "menu" })],
   switch: ({ title, value, now }) => [...(now === undefined ? [] : [quiet(value ? "not on yet" : "not off yet")]), Object.assign(button("switch", "switch"), { role: "switch", ariaChecked: String(Boolean(value)), ariaLabel: title })],
   secret: ({ value }) => [quiet(value ? "set" : "not set")],
@@ -27,22 +46,28 @@ const CONTROLS = {
 };
 
 /** @param {Node[]} lead what goes before its title */
-export const optionNode = (...lead) => element("div", "setting", ...lead, element("div", "", element("b"), element("p"), element("p", "written"), element("p", "noted")), element("div", "control"));
+export const optionNode = (...lead) => element("div", "setting", ...lead, element("div", "", element("b"), element("p"), element("p", "written"), element("p", "noted"), Object.assign(element("p", "problem"), { role: "alert" })), element("div", "control"));
+
+/** Whether somebody is writing in it, and then it stays as it is. */
+const isWritten = (node) => [...node.querySelectorAll("input")].some((input) => input.value !== input.start);
 
 /** Draws again only what changed, so the button that has the keys keeps them. */
 export function updateOption(node, option) {
   const control = node.querySelector(":scope > .control");
   const about = control.previousSibling;
-  const [title, help, written, note] = about.children;
+  const [title, help, written, note, problem] = about.children;
 
+  if (node.option?.value !== option.value) problem.textContent = "";
   node.option = option;
   title.textContent = option.title;
   help.textContent = option.help ?? "";
   written.textContent = option.kind === "long" ? option.value ?? "" : "";
   note.textContent = option.note ?? "";
+  if (isWritten(node) && node.drawn?.value === JSON.stringify(option.value)) return;
   if (!isNew(node, "option", option)) return;
-  const at = [...control.querySelectorAll("button")].indexOf(document.activeElement);
+  isNew(node, "value", option.value);
+  const at = [...control.querySelectorAll("button, input")].indexOf(document.activeElement);
   control.replaceChildren(...CONTROLS[option.type](option));
   if (option.type === "choice" && control.firstChild.act === "choose") control.firstChild.append(icon("chevron-down", { size: 13 }));
-  if (at >= 0) control.querySelectorAll("button")[at]?.focus();
+  if (at >= 0) control.querySelectorAll("button, input")[at]?.focus();
 }

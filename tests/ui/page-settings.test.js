@@ -11,8 +11,9 @@ addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((do
   about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"),
 });
 const guri = createGateway(dir);
-const { cdp, close, login, mouse, open, still, value } = createBrowser(guri);
+const { cdp, close, errors, login, mouse, open, opens, press, still, value, write } = createBrowser(guri);
 const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
+const type = (text) => cdp("Input.insertText", { text });
 const size = (width) => cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
 const find = (selector, text) => `[...document.querySelectorAll('${selector}')].find((one) => one.checkVisibility() && one.textContent.includes('${text}'))`;
 const has = (selector, text = "") => until(() => value(`Boolean(${find(selector, text)})`), `${selector} with ${text}`);
@@ -102,4 +103,25 @@ test("one of several is chosen", async () => {
   await click(".menu .item", "high");
   await until(() => config().channels?.["/"]?.effort === "high");
   await has("#page .choose", "high");
+});
+
+test("a text is written in its place, and what is wrong is said there", async () => {
+  await go("Profile");
+  await click("#page .setting button", "Edit");
+  await type("I like short answers");
+  await press("Escape");
+  await gone("#page textarea");
+  await has("#page h1", "Profile");
+  await click("#page .setting button", "Edit");
+  await type("I like short answers");
+  await click("#page .writes button", "Save");
+  await has("#page .written", "I like short answers");
+  expect(guri.agent("emilia").profile).toBe("I like short answers");
+
+  await go("Advanced");
+  await click('#page input[aria-label="Steps"]');
+  await value('document.querySelector(\'#page input[aria-label="Steps"]\').select()');
+  await write("7");
+  await until(() => config().channels?.["/"]?.max_steps === 7);
+  await gone("#page .line button");
 });

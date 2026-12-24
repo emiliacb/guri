@@ -133,6 +133,11 @@ export function createSettings({ node, app, redraw, on }) {
       redraw();
     } else if (changes[act]) change(act, pressed);
   });
+  node.addEventListener("submit", (event) => {
+    if (!event.target.matches(".line")) return;
+    event.preventDefault();
+    change("line", event.target.querySelector("input"));
+  });
 
   const api = {
     /** @param {string} [name] the section that the address says. Without one, the first */

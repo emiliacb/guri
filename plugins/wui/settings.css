@@ -12,12 +12,18 @@
 .setting > .control { display: flex; flex: 0 1 auto; align-items: center; justify-content: end; gap: 8px; max-width: 60%; }
 .setting p:empty, .control:empty, .inside-item:empty { display: none; }
 .setting .noted { color: var(--warn); }
+.setting .problem { color: var(--bad); }
 .setting .written { margin-top: 6px; color: var(--text); white-space: pre-wrap; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .value { color: var(--quiet); overflow-wrap: anywhere; }
 .control .value { flex: 0 1 auto; min-width: 0; text-align: right; }
 
 .choose { min-width: 0; }
 .choose .icon { color: var(--quiet); }
+.line { display: flex; align-items: center; gap: 8px; }
+.line .small { width: 180px; border-color: var(--strong); }
+.line .small:focus { border-color: var(--accent); }
+.line.number .small { width: 84px; text-align: right; appearance: textfield; }
+.line.number .small::-webkit-inner-spin-button { display: none; }
 
 .switch { position: relative; flex: none; width: 36px; height: 22px; border-radius: 11px; background: var(--strong); transition: background-color 150ms ease; }
 .switch::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 16px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 180ms var(--ease-out); }
@@ -29,6 +35,14 @@
 .dot-choice { width: 20px; height: 20px; border-radius: 50%; background: var(--color); }
 .dot-choice[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 2px; }
 [data-by="keys"] .dot-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+/* A long text is written below its title. */
+.writing { flex-wrap: wrap; }
+.writing > .control, .writing .written { display: none; }
+.writes { display: grid; flex: 1 0 100%; gap: 8px; }
+.writes .buttons { margin: 0; }
+.writes textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--strong); border-radius: 9px; outline: 0; resize: vertical; background: var(--back); color: var(--text); font: inherit; caret-color: var(--accent); }
+.writes textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 
 /* One of a list, with its options below. */
 .item-box + :is(.item-box, .setting), .setting + .item-box { border-top: 1px solid var(--line); }
@@ -48,12 +62,15 @@ button.setting[aria-expanded="true"] > .icon { transform: rotate(90deg); }
   .sections .current { background: none; }
   .sections .open { min-height: 44px; }
   .setting { gap: 12px; padding: 12px 14px; }
-  .setting:has(> .control .dots) { flex-wrap: wrap; }
-  .setting > .control:has(.dots) { flex: 1 0 100%; justify-content: space-between; max-width: none; }
+  .setting:has(> .control :is(.dots, .line)) { flex-wrap: wrap; }
+  .setting > .control:has(.dots, .line) { flex: 1 0 100%; justify-content: space-between; max-width: none; }
+  .line, .line .small { flex: 1; }
+  .line { flex-direction: row-reverse; }
 }
 @media (max-width: 759.98px), (pointer: coarse) {
   .switch::before, .dot-choice::before { content: ""; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
   .dot-choice { position: relative; }
   .dots { gap: 22px; }
+  .writes textarea { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .switch::after, button.setting > .icon { transition: none; } }
