@@ -36,10 +36,12 @@ export function createPanel({ app, redraw }) {
      * Asks for what a change says. It throws what the gateway says that is wrong.
      * @param {import("./settings.js").Change} change
      * @param {any} [given] the new value, or an object with the ones of the fields
+     * @param {{ show: Function, signal: AbortSignal }} [on] for a way to log in, which goes on in the browser, as app.goOut() takes it
      * @returns {Promise<{ text?: string, copy?: string }>} once the options have what changed
      */
-    async change({ path, input, field }, given) {
-      const answer = await app.call(path, { ...input, ...(field ? { [field]: given } : given) });
+    async change({ path, input, field }, given, on) {
+      const all = { ...input, ...(field ? { [field]: given } : given) };
+      const answer = await (app.goOut && app.ways.some((way) => way.path === path) ? app.goOut(path, all, on) : app.call(path, all));
       await asked;
       await load();
       return answer;
