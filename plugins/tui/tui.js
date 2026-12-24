@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { EMPTY, activityOf, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "guri/ui";
+import { alertOf } from "./alert.js";
 import { lineOf, lineRow, typeIn } from "./line.js";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 import { selectedParts, selectedText } from "./selection.js";
@@ -566,6 +567,7 @@ function openScreen(app, attach) {
   stdout.on("resize", onResize);
   process.on("exit", leave);
   console.error = (...parts) => { state.notice = parts.join(" "); redraw(); };
+  app.onNotify = (one) => stdout.write(alertOf(one));
   app.onChange = () => {
     navigation.forget();
     refresh();

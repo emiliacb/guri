@@ -6,6 +6,7 @@ import { accountNode, login } from "./forms.js";
 import { icon } from "./icon.js";
 import { keepSideways, markdownNodes, selectedText } from "./markdown.js";
 import { openMenu } from "./menu.js";
+import { showNotifications } from "./notify.js";
 import { addTooltip, withHint } from "./tooltip.js";
 
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
@@ -272,6 +273,8 @@ function openChat(app) {
   });
   const navigation = createNavigation({ app, field: editor, cards, copier: copy, redraw });
 
+  const clearRead = showNotifications(app, navigation.open);
+
   function save() {
     if (leaving) return;
     state.draft = field.value;
@@ -502,6 +505,7 @@ function openChat(app) {
   app.onReconnect = () => location.reload(); // the code of the page may be another one
   app.onChange = () => {
     navigation.forget();
+    clearRead();
     redraw();
   };
   setInterval(() => progress?.(), 100);
