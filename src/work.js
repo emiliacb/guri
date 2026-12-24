@@ -118,7 +118,7 @@ export function createWork(guri) {
     /** @type {After} */
     const after = Object.assign({}, ...work.rows.map((row) => row.content.after));
     // A summary was made without this turn, so what was said in it goes at the end.
-    const said = [...work.rows.filter((row) => !row.own).map(label), `[${bot}] ${reply}`].join("\n");
+    const said = [...work.rows.filter((row) => !row.own).map((row) => label(row)), `[${bot}] ${reply}`].join("\n");
     say(bot, work, { text: reply, start: after.start && `${after.start}\n\n${said}` });
     move(work, after);
   }
@@ -172,9 +172,11 @@ export function createWork(guri) {
    * @param {string} bot
    * @param {number} channel
    * @param {Seen[]} rows the current turn
+   * @param {AbortSignal} signal
+   * @param {number} [began] when the turn began. Without it this is not one of its steps, so its next one does not get the same
    * @returns {Promise<{ content: Block[], stop: string, text: string }>} `text` is the one in `content`
    */
-  async function ask(bot, channel, rows, signal, began = Date.now()) {
+  async function ask(bot, channel, rows, signal, began) {
     const who = { ...askers(rows), bot, channel, signal };
     const { history, ...request } = await requestOf(bot, channel, rows, began, who);
     const now = toChat(rows.map((row) => textAt(row, began, row.author)), false, guri.images); // it does what each one asked in their own words, not in the ones of who changed them
@@ -183,10 +185,11 @@ export function createWork(guri) {
   }
 
   /** A message with the text that it had at a time, or with the last one of an author until then. */
-  function textAt(row, time, by) {
+  function textAt(row, time = Date.now(), by) {
     const isIt = ({ at, author }) => at <= time && (!by || author === by);
     if (!row.edited || isIt(row.edited)) return row;
-    const { text, author } = guri.versions(row).findLast(isIt);
+    const all = guri.versions(row);
+    const { text, author } = all.findLast(isIt) ?? all[0]; // the clock of a computer can go back
     return { ...row, content: { ...row.content, text }, edited: { ...row.edited, author } };
   }
 
@@ -208,7 +211,7 @@ export function createWork(guri) {
       maxTokens: guri.setting("max_tokens", path),
       seconds: guri.setting("api_seconds", path),
     };
-    fixed.set(key, { id, request });
+    if (began) fixed.set(key, { id, request });
     return request;
   }
 
@@ -217,7 +220,7 @@ export function createWork(guri) {
    * @param {string} bot
    * @param {number} channel
    * @param {Seen[]} rows the current turn
-   * @param {number} began when it began
+   * @param {number} [began] when it began
    * @returns {ChatMessage[]}
    */
   function historyOf(bot, channel, rows, began) {

@@ -1,5 +1,6 @@
 /** A bot works in several channels at the same time, and in each one it does one thing at a time. */
 import { expect, test } from "bun:test";
+import { seenBy } from "../../src/rows.js";
 import { decide } from "../../src/turns.js";
 import { addPlugin, close, createData, createGuri, provider, settle, until } from "../setup.js";
 
@@ -142,5 +143,39 @@ test("what a bot gives another for two people are two turns", async () => {
   guri.pump();
   await settle(guri);
   expect(provider.requests).toHaveLength(2);
+  close(guri);
+});
+
+test("a summary in the middle of a turn that answers two messages does not change what the provider gets before it", async () => {
+  const guri = createTwo();
+  const answer = wait();
+  provider.at = { "guri/emilia/a": [answer.promise, [["compact", {}]], "SUMMARY", "end"] };
+  write(guri, "hi", "guri/emilia/a");
+  await until(() => provider.requests.length);
+  write(guri, "one thing", "guri/emilia/a");
+  write(guri, "and another", "guri/emilia/a");
+  provider.requests = [];
+  answer.resolve("hello");
+  await settle(guri);
+  expect(provider.requests).toHaveLength(3);
+  const [first, , last] = provider.requests.map(({ system, messages }) => JSON.stringify([system, messages]));
+  expect(last.startsWith(first.slice(0, -2))).toBe(true);
+  close(guri);
+});
+
+test("a screen does not get what guri keeps of the other channels", async () => {
+  const guri = createTwo();
+  const answers = [wait(), wait()];
+  provider.at = { "guri/emilia/a": [answers[0].promise], "guri/emilia/b": [answers[1].promise] };
+  write(guri, "one", "guri/emilia/b");
+  write(guri, "two", "guri/emilia/b");
+  write(guri, "three", "guri/emilia/a");
+  await until(() => provider.requests.length === 2);
+  answers[0].resolve("done");
+  await until(() => texts(guri, "guri/emilia/a").includes("done"));
+  expect(guri.find("c.path = 'guri/emilia/a'").at(-1).content.open).toHaveLength(2);
+  expect(seenBy(guri, "emilia").messages("true").map(({ content }) => Object.keys(content)).flat().filter((field) => !["text", "child"].includes(field))).toEqual([]);
+  answers[1].resolve("fine");
+  await settle(guri);
   close(guri);
 });
