@@ -2,7 +2,7 @@
  * guri: everyone is an agent, everything is a channel, and every action is an endpoint. main.js is the command that opens it.
  *
  * People and bots are all agents, and they talk in channels. A channel is a path with as many levels as needed,
- * like "telegram/family/trip". Each message is stored once.
+ * like "home/family/trip". Each message is stored once.
  *
  * Everybody also has a channel of their own, with one private conversation for each agent that writes to them: what
  * emilia tells guri is in "guri/emilia". A bot answers everything there, and remembers it. In the other channels it only
@@ -20,17 +20,20 @@
  *
  * This file is the bots, and it treats them all the same. What answers for each one is the path of a provider, which offers models,
  * or the path of an agent that a plugin brings: `Ask` says what it gets and returns. gateway.js lets the screens reach the paths, and
- * ui.js is what the screens share. db.js reads and changes the tables, which are in schema.sql.
+ * ui.js is what the screens share. db.js reads and changes the tables, which are in schema.sql,
+ * and bridges.js is what lets a person write from another service.
  *
  * Security:
  *   - Whoever can write to a bot can make it run commands as the user who opened the gateway, so with their files, their
  *     keychain and all the messages, unless a plugin runs the programs of the bots somewhere else.
+ *   - With a bridge on, whoever controls the linked account of a person in that service can write as them. Whoever is not linked gets no answer.
  *   - Whoever can write in the folder plugins, or in the table ui, decides which code runs as you.
  *   - A provider or an agent that has a path `account` spends the account of a person, so it only answers who connected theirs. It is saved encrypted, but while the bot thinks, a command of any bot could see it. Its tools are the ones of any bot.
  *   - Whoever has the folder can read every message. It is not encrypted, and the password only says who you are.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { Bridges } from "./bridges.js";
 import { Db, FIELDS, Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
 import { createPaths } from "./paths.js";
@@ -73,6 +76,7 @@ const SETTINGS = {
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
+ *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
  *   - `call`: one of those tools, by id. Without a `result` it has started but not finished.
  *   - `after`: comes with a `result`. What has to happen when the turn ends, and not in the middle of it.
@@ -82,6 +86,7 @@ const SETTINGS = {
  * @property {string} [start]
  * @property {boolean} [sent]
  * @property {number} [child]
+ * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
  * @property {Block[]} [blocks]
  * @property {string} [call]
  * @property {string} [result]
@@ -103,7 +108,7 @@ const SETTINGS = {
  * @property {number} at
  */
 
-/** @typedef {{ join: (channel: number) => void, quit: () => void }} Screen */
+/** @typedef {{ join: (channel: number) => void, quit: () => void, notice: (text: string) => void }} Screen */
 /** @typedef {{ own: boolean, asks: boolean, direct: boolean }} Role `own`: this bot wrote it. `asks`: this bot has to attend it. `direct`: in a private conversation */
 /** @typedef {Message & Role} Seen a message as one bot sees it */
 /** @typedef {{ id?: number, channel: number, author: string, content: Content, read?: number }} Draft with `id` it updates that message */
@@ -227,6 +232,7 @@ export class Guri extends Db {
     this.images = join(dir, "images");
     this.core = createPaths(this);
     this.sessions = new Sessions(this);
+    this.bridges = new Bridges(this);
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ channels: { "/": SETTINGS } });
     this.readConfig();
     this.readPaths();
@@ -378,6 +384,7 @@ export class Guri extends Db {
     for (const end = Date.now() + UNLOCK_MS; this.agent(person).subscriptions[model] && !this.unlocked.has(person) && Date.now() < end; await Bun.sleep(100)) {
       if (this.stopped) throw new Error("the gateway is closing");
     }
+    if (this.agent(person).subscriptions[model] && !this.unlocked.has(person)) throw new Fatal(`the gateway opened again, and it can only use the account of ${person} after they log in. ${person}, log in on a screen of guri and write this again`);
     const account = this.unlocked.get(person)?.accounts[model];
     if (!account) throw new Fatal(`${person}, write to @${bot} again to connect your account`);
     return account;
@@ -614,23 +621,26 @@ export class Guri extends Db {
       if (others.length && this.tooManyReplies(message)) this.onNotice(channel, `the bots in ${path} stopped after ${MAX_BOT_REPLIES} messages in a row`);
       else if (others.length) this.pump();
     }
+    if (!person && content.text !== undefined) this.bridges.answered(message);
     this.onChange();
     return message;
   }
 
   /**
    * @param {string} text
-   * @param {{ channel: string | number, author: string }} from
+   * @param {{ channel: string | number, author: string, via?: Content["via"] }} from
+   * @returns {Message}
    */
-  send(text, { channel: target, author }) {
+  send(text, { channel: target, author, via }) {
     this.readConfig(); // it may have been edited by hand
     const channel = this.enter(target, author);
     const path = this.channelPath(channel);
     const stranger = text.startsWith("/") && mentionsOf(text).find((name) => !this.botsIn(path).includes(name));
     if (stranger) throw new Fatal(`there is no bot called ${stranger} in ${path}`);
     if (!text.startsWith("/")) this.needAccounts(author, this.botsIn(path).filter((bot) => this.asks(bot, { author, person: true, path, content: { text } })));
-    this.dispatch({ channel, author, content: { text } });
+    const message = this.dispatch({ channel, author, content: { text, via } });
     this.pump();
+    return message;
   }
 
   /** Takes back a message that no bot has started with. Its row stays empty, because without it the next message could get the same id. */
