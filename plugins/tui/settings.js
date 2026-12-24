@@ -70,16 +70,41 @@ export function createSettings({ app, redraw, copy, fit }) {
 
   const ask = (one) => { dialog = { problem: "", ...one }; };
 
+  /** Asks for the password that opens the accounts, in a session that began without it, and goes on with what needed it. */
+  const unlock = (help, after) => fill({ title: "Write your password", help }, [{ name: "password", title: "Your password", type: "secret" }], async (given, back) => {
+    try {
+      await app.call("PUT /sessions/current/password", given);
+      after();
+    } catch ({ message }) { ask({ ...back, problem: message }); }
+    redraw();
+  });
+
   /** Sends a change. With an error, what was asked for is `back` to write it again. */
   async function send(option, change, given, back) {
-    const mine = dialog = { type: "answer", waiting: true, text: "…" };
+    const leaving = new AbortController();
+    const waiting = { type: "answer", waiting: true, text: "…", leaving };
+    let mine = dialog = waiting;
+    /** It goes on in the browser. */
+    function show({ url, give }) {
+      if (dialog !== mine) return;
+      const done = (address) => {
+        if (!address) return;
+        give(address);
+        mine = dialog = waiting;
+      };
+      mine = dialog = { type: "form", title: option.title, help: `Choose your account in the page that opened in your browser, and then this goes on by itself. If none opened, go to:\n${url}`, shown: url, label: "If the browser is on another computer, paste here the address where it ended:", line: lineOf(""), problem: "", leaving, done };
+      redraw();
+    }
     try {
-      const { text, copy: shown } = await panel.change(change, given);
+      const { text, copy: shown } = await panel.change(change, given, { show, signal: leaving.signal });
       if (dialog !== mine) return;
       dialog = undefined;
       if (shown) copy(shown);
       if (text && (shown || ["action", "secret"].includes(option.type))) ask({ type: "answer", text, shown });
-    } catch ({ message }) { if (dialog === mine) ask(back ? { ...back, problem: message } : { type: "answer", text: message, failed: true }); }
+    } catch ({ message, account }) {
+      if (dialog === mine && account?.locked) unlock(message, () => send(option, change, given, back));
+      else if (dialog === mine) ask(back ? { ...back, problem: message } : { type: "answer", text: message, failed: true });
+    }
     redraw();
   }
 
@@ -136,8 +161,10 @@ export function createSettings({ app, redraw, copy, fit }) {
   // The keys
 
   function leave() {
-    if (dialog) dialog = undefined;
-    else if (state.settings.inside.length) choose(state.settings.inside.pop(), 0);
+    if (dialog) {
+      dialog.leaving?.abort();
+      dialog = undefined;
+    } else if (state.settings.inside.length) choose(state.settings.inside.pop(), 0);
     else if (state.settings.focus === "options") state.settings.focus = "sections";
     else state.settings = undefined;
   }
@@ -240,7 +267,7 @@ export function createSettings({ app, redraw, copy, fit }) {
   function keysText({ row }) {
     if (dialog?.type === "answer") return dialog.waiting ? "Escape goes back" : `${dialog.shown ? "Tab copies it again · " : ""}Enter goes back`;
     if (dialog?.type === "choose") return "Enter chooses · ↑ ↓ move · Escape goes back";
-    if (dialog) return `Enter goes on${dialog.long ? " · Ctrl+J a new line" : ""}${dialog.command ? " · Tab copies the command" : ""} · Escape goes back`;
+    if (dialog) return `Enter goes on${dialog.long ? " · Ctrl+J a new line" : ""}${dialog.command ? " · Tab copies the command" : dialog.shown ? " · Tab copies the address" : ""} · Escape goes back`;
     if (state.settings.focus === "sections") return "Enter opens · ↑ ↓ move · Escape goes to the conversation";
     if (!row) return "Escape goes back";
     const { type, value } = row.option ?? {};
