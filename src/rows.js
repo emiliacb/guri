@@ -7,6 +7,12 @@ import { keptFor } from "./kept.js";
 import { describe } from "./routines.js";
 import { decide } from "./turns.js";
 
+/**
+ * What a machine of a bot does: `starting` is a new one, and `waking` one that starts again with its files. `at` is since when, `text` why it
+ * waits, why it failed or that its files are gone, and `again` when it tries again, or when the person can if it `failed`. The times are in milliseconds.
+ * @typedef {{ bot: string, channel: number, person: string, state: "starting" | "waking" | "on" | "asleep" | "failed", at?: number, text?: string, again?: number }} Machine
+ */
+
 /** How a channel is shown to a person: a private conversation has the name of who it is with. */
 export function placeName(guri, path, person) {
   const [first, second, ...inside] = path.split("/");
@@ -29,6 +35,24 @@ export function countsOf(guri, again = false) {
   known.last = guri.lastId();
   counted.set(guri, known);
   return known.by;
+}
+
+/** @type {WeakMap<object, Machine[]>} what agent/machines said last in each guri */
+const machines = new WeakMap();
+
+/** Asks the plugin that has the machines of the bots what each one does now. */
+export async function readMachines(guri) {
+  try {
+    machines.set(guri, await guri.call("agent/machines"));
+    guri.onChange();
+  } catch (error) { console.error(`agent/machines: ${error.message}`); }
+}
+
+/** The machines that the bots of a channel have there for that person. Nobody gets the ones of another person. */
+function machinesOf(guri, person, { id, path }) {
+  const bots = guri.botsIn(path);
+  const mine = (machines.get(guri) ?? []).filter((one) => one.channel === id && one.person === person && bots.includes(one.bot));
+  return mine.length ? { machines: mine.map(({ bot, state, at, text, again }) => ({ bot, state, at, text, again })) } : {};
 }
 
 /**
@@ -62,7 +86,7 @@ export function seenBy(guri, person) {
   const news = guri.attention.newsOf(person);
   const busy = new Set(work.filter((row) => row.busy).map(({ id }) => id));
   const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path))
-    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, ...counts.get(row.id), unseen: news.by.get(row.id) ?? 0, failed: news.failed.get(row.id) ?? 0, ...guri.attention.levels(person, row.path), order }));
+    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, ...counts.get(row.id), unseen: news.by.get(row.id) ?? 0, failed: news.failed.get(row.id) ?? 0, ...guri.attention.levels(person, row.path), ...machinesOf(guri, person, row), order }));
   const mine = new Set(channel.map(({ id }) => id));
   const accounts = guri.accountsFor(person);
 
