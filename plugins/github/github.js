@@ -2,14 +2,16 @@
  * Each agent as a GitHub App of its own, so git and gh work in its commands and what it does there has its name. The owner connects each one in
  * the settings.
  */
-import { appOf, installLink, nameOf } from "./apps.js";
+import { Fatal } from "guri";
+import { end } from "./access.js";
+import { appOf, installLink, nameOf, saveApp } from "./apps.js";
 import { NO_ADDRESS } from "./connect.js";
 
 export { choose, environment, status } from "./access.js";
 export { callback, connect, installed, start } from "./connect.js";
 
 /** GET /github/apps/:agent, what the settings of an agent have of GitHub */
-export function options({ agent }, { dir, url }) {
+export async function options({ agent }, { dir, url, call, person: owner }) {
   const app = appOf(dir, agent);
   if (!app && !url) return { options: [{ name: "connect", type: "text", title: "Connect to GitHub", help: NO_ADDRESS, value: "Not yet" }] };
   if (!app) return { options: [{
@@ -17,8 +19,34 @@ export function options({ agent }, { dir, url }) {
     fields: [{ name: "organization", title: "The organization that has the repositories", help: "Nothing if they are in your own account", type: "write", optional: true }],
     change: { path: "POST /github/apps/:agent", input: { agent } },
   }] };
+  const people = (await call("GET /agents", {}, { person: owner })).filter(({ name, model }) => !model && name !== owner).map(({ name }) => name);
   return { options: [
     { name: "app", type: "text", title: "GitHub", help: `Its app, in the account of ${app.owner.login}`, value: nameOf(app) },
     { name: "repositories", type: "text", title: "Its repositories in GitHub", help: "Open this address to choose them", value: installLink(dir, app) },
+    ...people.map((name) => {
+      const on = Boolean(app.people?.includes(name));
+      const change = { path: "PUT /github/apps/:agent/people/:person", input: { agent, person: name }, field: "on" };
+      return { name: `people.${name}`, type: "switch", title: `Let @${name} make it use GitHub`, help: `When @${name} asks @${agent} for something, in any channel`, value: on, change, confirm: on ? undefined : `@${name} will be able to make @${agent} read and change every repository of its app` };
+    }),
   ] };
+}
+
+/** The app of an agent, to change it. */
+function find(dir, agent) {
+  const app = appOf(dir, agent);
+  if (!app) throw new Fatal(`@${agent} is not connected to GitHub`, 404);
+  return app;
+}
+
+/** PUT /github/apps/:agent/people/:person */
+export async function share({ agent, person: name, on }, who) {
+  const app = find(who.dir, agent);
+  const agents = await who.call("GET /agents");
+  if (!agents.some((one) => one.name === name && !one.model)) throw new Fatal(`there is no person called ${name}`, 404);
+  if (typeof on !== "boolean") throw new Fatal("on is true or false", 400);
+  const others = (app.people ?? []).filter((one) => one !== name);
+  saveApp(who.dir, agent, { ...app, people: on ? [...others, name] : others });
+  if (!on) await end(who, agent, name);
+  who.call("view/refresh", { path: "GET /settings" });
+  return { text: `@${name} ${on ? "can" : "cannot"} make @${agent} use GitHub${on ? "" : " anymore"}.` };
 }
