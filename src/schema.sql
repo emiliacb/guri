@@ -120,6 +120,11 @@ CREATE TABLE IF NOT EXISTS messages (
   --                                                             one that changed: what it says now, and in log, for each change, who made it, when
   --                                                             and what the fields that changed had before. Its at and its author stay the same
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
+  --   {"text": "opened a task", "child": 31}                    the same for a task, which is a channel with a goal where one agent works
+  --   {"text": "Write the page", "sent": true, "asked": 8, "task": {"from": 4}}
+  --                                                             the first message of a task: what to do, and the channel where it was asked
+  --   {"text": "...", "end": {"done": "..."}}                   how the agent of a task said that it ended
+  --   {"text": "...", "sent": true, "asked": 40, "ended": 31}   the result of the task of the channel 31, for the bot that opened it
   --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z"}
   --                                                             for later, so nobody answers it: a plugin, like routines, writes it again when
   --                                                             its time comes. The other fields that it has are of the plugin

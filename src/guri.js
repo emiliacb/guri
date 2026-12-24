@@ -44,6 +44,7 @@ import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath } from "./places.js";
+import { createTasks } from "./tasks.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 import { createWork } from "./work.js";
@@ -74,6 +75,9 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `log`: what it had before each change, as change() in db.js writes it. Nobody gets it with the message: logOf() reads it.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
+ *   - `task`: comes with the `text` that opens a task: what its agent has to do, and `from` which channel.
+ *   - `end`: comes with the last `text` of a turn in a task. How it ended.
+ *   - `ended`: comes with a `text`. The id of the channel of a task, for who opened it. Only who can see that channel gets it.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
@@ -99,9 +103,12 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @property {number} [asked]
  * @property {number[]} [open]
  * @property {After} [after]
+ * @property {{ from: number }} [task]
+ * @property {import("./tasks.js").End} [end]
+ * @property {number} [ended]
  */
 
-/** @typedef {{ start?: string, join?: number, quit?: boolean }} After */
+/** @typedef {{ start?: string, join?: number, quit?: boolean, end?: import("./tasks.js").End }} After */
 
 /**
  * @typedef {object} Message
@@ -293,6 +300,7 @@ export class Guri extends Db {
     this.core = createPaths(this);
     this.sessions = new Sessions(this);
     this.attention = createAttention(this);
+    this.tasks = createTasks(this);
     this.bridges = new Bridges(this);
     Object.assign(this, createWork(this));
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ channels: { "/": SETTINGS } });
@@ -670,6 +678,8 @@ export class Guri extends Db {
     const said = saidIn(message);
     const names = mentionsOf(said);
 
+    if (content.task) return bots.includes(bot);
+    if (content.ended) return bot === this.tasks.openerOf(content.ended);
     if (content.system || content.child || content.first || (!person && said.trim() === ACK) || !bots.includes(bot) || (!person && !this.canTalk(author, bot))) return false;
     if (isCommand(message)) return bot === (names.find((name) => bots.includes(name)) ?? bots[0]);
     return Boolean(this.pair(path) || names.includes(bot)) && !this.tooManyReplies(message);
@@ -691,7 +701,7 @@ export class Guri extends Db {
   lastId = () => this.sql("SELECT coalesce(max(id), 0) AS id FROM messages")[0].id;
 
   /** The last messages of a channel before one, as a bot reads them. */
-  recent = (channel, before) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before)
+  recent = (channel, before) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> '' AND m.content ->> '$.ended' IS NULL", channel, before)
     .slice(-RECENT_MESSAGES).map((row) => cut(label(row, true), 2_000)).join("\n");
 
   /** Something changed in a channel, that a view can be showing. */
@@ -709,8 +719,9 @@ export class Guri extends Db {
     const { person, author, channel, path, content } = message;
 
     if (content.text !== undefined) this.refreshViewOf(path);
+    this.tasks.changed(message);
     for (const bot of this.bots) this.show(bot, message);
-    if (!person && content.text && !content.system) {
+    if (!person && content.text && !content.system && !content.task && !content.ended) {
       const others = this.botsIn(path).filter((bot) => bot !== author && mentionsOf(content.text).includes(bot) && this.canTalk(author, bot));
       if (others.length && this.tooManyReplies(message)) this.attention.fail(`the bots stopped after ${MAX_BOT_REPLIES} messages in a row`, { channel, author, asked: message.id });
       else if (others.length) this.pump();
@@ -745,14 +756,15 @@ export class Guri extends Db {
    * @returns {Message}
    */
   edit(message, { text, from, by }) {
-    const { id, content: { system, child, first }, edited: { versions } = { versions: 1 } } = message;
-    if (system || child || first || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
+    const { id, content: { system, child, first, ended }, edited: { versions } = { versions: 1 } } = message;
+    if (system || child || first || ended || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
     if (!text.trim()) throw new Fatal("text is missing", 400);
     if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
     if (!this.amend(message, by, { text })) return message;
     const [changed] = this.find("m.id = ?", id);
     for (const [bot, state] of this.states) this.states.set(bot, amended(state, changed));
     this.refreshViewOf(changed.path);
+    this.tasks.changed(changed);
     this.onChange(changed);
     return changed;
   }
@@ -766,6 +778,7 @@ export class Guri extends Db {
     for (const [key, state] of bots) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
     this.attention.forget();
     this.refreshViewOf(message.path);
+    this.tasks.changed(message);
     this.onChange({ id, channel: message.channel });
     return message.content.text;
   }

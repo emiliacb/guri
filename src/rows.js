@@ -20,7 +20,7 @@ export function placeName(guri, path, person) {
 }
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
-const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "asked", "open"];
+const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "asked", "open", "task", "end"];
 const shownOf = (content) => Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field)));
 
 /** @type {WeakMap<object, { last: number, by: Map<number, { count: number, last: number }> }>} what was counted in each guri */
@@ -32,7 +32,7 @@ const counted = new WeakMap();
  */
 export function countsOf(guri, again = false) {
   const known = (!again && counted.get(guri)) || { last: 0, by: new Map() };
-  for (const { channel, count, last } of guri.sql("SELECT channel, count(*) AS count, max(at) AS last FROM messages WHERE id > ? AND content ->> '$.text' <> '' GROUP BY channel", known.last)) {
+  for (const { channel, count, last } of guri.sql("SELECT channel, count(*) AS count, max(at) AS last FROM messages WHERE id > ? AND content ->> '$.text' <> '' AND content ->> '$.ended' IS NULL GROUP BY channel", known.last)) {
     known.by.set(channel, { count: count + (known.by.get(channel)?.count ?? 0), last });
   }
   known.last = guri.lastId();
@@ -103,7 +103,7 @@ export function seenBy(guri, person) {
     },
     reads: (id) => mine.has(id),
     messages: (where, ...values) => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)
-      .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
+      .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)) && (!content.ended || mine.has(content.ended)))
       .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(content) })),
   };
 }

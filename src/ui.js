@@ -89,7 +89,7 @@ export function createApp(where, { state, quit }) {
     return memo(`messages ${channel}`, () => {
       const waiting = new Set(rows.work.get(channel)?.waiting);
       return [...threads.get(channel)?.messages.values() ?? []].sort((a, b) => a.id - b.id)
-        .filter(({ content }) => !content.child || rows.channel.has(content.child))
+        .filter(({ content }) => !content.ended && (!content.child || rows.channel.has(content.child)))
         .map((message) => ({ ...message, color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
     });
   }
