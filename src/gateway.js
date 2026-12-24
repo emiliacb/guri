@@ -26,6 +26,17 @@ const IMAGE_MARK = /\[image ([0-9a-f]{16}\.jpg)\]/g; // how the text of a messag
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 
 /** @typedef {(label: string, secret?: boolean) => Promise<string>} Ask */
+/**
+ * What the path program/run takes and returns.
+ * @typedef {object} Program
+ * @property {string[]} command and its arguments. Anybody on the machine can read them, so a secret only goes in `env` or `input`
+ * @property {Record<string, string>} [env]
+ * @property {string} [input]
+ * @property {number} seconds after them it is stopped, with its children
+ * @property {number} [maxChars] how many to keep, from the end
+ * @property {string[]} [home] with it the program is not one of the bot, but one that has a secret: it gets nothing else of the environment, and these variables name an empty folder that goes away when it ends. The commands of the bot should not be able to see it
+ */
+/** @typedef {{ output: string, errors: string, code?: number, stopped?: number }} Ran `stopped` is after how many seconds, if it did not end */
 /** @typedef {{ ask: Ask, close: () => void }} Terminal `ask` ends the process when there is nothing left to read */
 
 // ─── The bots ────────────────────────────────────────────────────────────────────────────────────
@@ -57,35 +68,35 @@ export function toChat(rows, finished, images) {
 }
 
 /**
- * Runs a command of a bot.
- * @param {string} command
- * @param {string} folder where it starts
- * @param {number} seconds
- * @param {number} maxChars
- * @param {string[]} secrets the environment variables that it must not get
- * @returns {Promise<string>}
+ * Runs a program for a bot on this machine. It is what the path program/run does if no plugin says something else.
+ * @param {Program} program
+ * @param {{ folder: string, secrets: string[] }} where it starts, and the environment variables that it must not get
+ * @returns {Promise<Ran>}
  */
-export async function bash(command, folder, seconds, maxChars, secrets = []) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !secrets.includes(name)));
-  let output = "";
+export async function runProgram({ command, env, input, seconds, maxChars = Infinity, home }, { folder, secrets }) {
+  if (!Bun.which(command[0])) throw new Fatal(`${command[0]} is not installed where the gateway runs`);
+  const { USER, TMPDIR, LANG, PATH } = process.env;
+  const empty = home && mkdtempSync(join(tmpdir(), "guri-home-"));
+  const given = home ? { USER, TMPDIR, LANG, PATH, ...Object.fromEntries(home.map((name) => [name, empty])) } : Object.fromEntries(Object.entries(process.env).filter(([name]) => !secrets.includes(name)));
 
   mkdirSync(folder, { recursive: true });
-  const proc = Bun.spawn(["/bin/bash", "-c", `exec 2>&1\n${command}`], { cwd: folder, env, stdin: "ignore", stdout: "pipe", detached: true });
+  const proc = Bun.spawn(command, { cwd: empty ?? folder, env: { ...given, ...env }, stdin: input === undefined ? "ignore" : new Blob([input]), stdout: "pipe", stderr: "pipe", detached: true });
   const kill = () => {
     try { process.kill(-proc.pid, "SIGKILL"); } catch {} // the minus sign includes its children, and they can have ended
+    if (empty) rmSync(empty, { recursive: true, force: true });
   };
-  const read = async () => {
-    for await (const chunk of proc.stdout.pipeThrough(new TextDecoderStream())) output = (output + chunk).slice(-maxChars);
-    return await proc.exited ? `[ended with code ${await proc.exited}]` : "";
-  };
+  const ran = { output: "", errors: "" };
+  const read = async (stream, name) => { for await (const chunk of stream.pipeThrough(new TextDecoderStream())) ran[name] = (ran[name] + chunk).slice(-maxChars); };
 
   process.once("exit", kill);
-  const ending = await Promise.race([read(), Bun.sleep(seconds * 1_000)]);
-  if (ending === undefined) kill();
-  process.off("exit", kill);
-
-  if (output.length === maxChars) output = `[long output: this is only the end]\n${output}`;
-  return [output.trimEnd(), ending ?? `[stopped after ${seconds} s]`].filter(Boolean).join("\n") || "(no output)";
+  try {
+    const ended = await Promise.race([Promise.all([proc.exited, read(proc.stdout, "output"), read(proc.stderr, "errors")]), Bun.sleep(seconds * 1_000)]);
+    if (!ended) kill();
+    return { ...ran, ...(ended ? { code: ended[0] } : { stopped: seconds }) };
+  } finally {
+    process.off("exit", kill);
+    if (empty) rmSync(empty, { recursive: true, force: true });
+  }
 }
 
 // ─── The screens ─────────────────────────────────────────────────────────────────────────────────
