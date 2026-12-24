@@ -66,6 +66,17 @@ test("who is late sees what the other one wrote, keeps the text and can save it 
   await until(() => textOf(inside.first) === "the price is 10 euros a month");
 });
 
+test("going to another channel leaves the message as it was", async () => {
+  await press("a draft", PICK, UP, "\r");
+  await sees("Changing what guri wrote");
+  await press(" of wood");
+  await click("#terminal");
+  await until(() => !seen().includes("of wood") && seen().split("\n").at(-1).includes("a draft"));
+  expect(seen()).not.toContain("Changing what");
+  expect(textOf(inside.first)).toBe("the price is 10 euros a month");
+  await press("\x15");
+});
+
 test("a part of a page is changed in its place", async () => {
   await click("Wiki");
   await sees("Eat fish");
