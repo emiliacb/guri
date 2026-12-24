@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { connect } from "./client.js";
+import { isOff } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { Plugins, SHARED } from "./plugins.js";
 import { SOCKET, serve } from "./server.js";
@@ -181,6 +182,7 @@ export async function openGateway(guri, changeKey) {
   if (!guri.owner()) await signUp(guri, terminal.ask, name && { name, password });
   for (const { key } of guri.paths.values()) if (key) guri.keys[key.name] ??= await findKey(key, terminal.ask, changeKey);
   terminal.close();
+  guri.opened = guri.config;
   serve(guri);
   guri.pump();
   guri.bridges.open();
@@ -304,6 +306,7 @@ export async function openUi(name, dir, url) {
   async function prepare() {
     const page = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`);
     if (!page) throw new Error(`there is no UI called ${name}: no plugin does ${name}/ui/open`);
+    if (isOff(page.plugin, config)) throw new Error(`${page.plugin} is off. Turn it on in the settings of another screen, or take it out of "off" in config.json`);
     const { [page.function]: open } = await plugins.load(page.plugin);
     if (typeof open !== "function") throw new Error(`${name}/ui/open needs ${page.function}, and the plugin ${page.plugin} does not export it`);
     return () => open({ ...host, page });

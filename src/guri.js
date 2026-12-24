@@ -34,10 +34,11 @@
  *   - A provider or an agent that has a path `account` spends the account of a person, so it only answers who connected theirs. It is saved encrypted, but while the bot thinks, a command of any bot could see it. Its tools are the ones of any bot.
  *   - Whoever has the folder can read every message. It is not encrypted, and the password only says who you are.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
+import { FIRST, isOff, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
 import { createPaths } from "./paths.js";
@@ -58,18 +59,8 @@ const MAX_BOT_REPLIES = 10; // in a row without using tools, so 5 round trips
 export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
 
-/** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. */
-const SETTINGS = {
-  bots: [BOT], // who is in the channel; the first one attends the commands that name nobody
-  effort: "medium", // low, medium, high, xhigh or max
-  max_tokens: 16_000, // per request, thinking included
-  max_steps: 25, // requests per answer
-  api_seconds: 600,
-  history_chars: 80_000,
-  private: false, // nobody else can join it. Whoever is in the channel above is not in it either
-  bash_seconds: 110,
-  bash_chars: 25_000,
-};
+/** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. The first of the `bots` attends the commands that name nobody. */
+const SETTINGS = { bots: [BOT], ...FIRST };
 
 // ─── Types ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -194,6 +185,7 @@ const SETTINGS = {
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
  * @property {{ name: string, title: string, url: string, env?: string }} [key] the API key that it needs, and the environment variable that can have it
  * @property {string} [when] for a plugin: the name in config.json that turns it on. Without a value there, it is as if the plugin did not say this path
+ * @property {string} [settings] the section of GET /settings where what it returns goes, "accounts" or "plugins": { title?, options }, for the person who asks. settings.js says what an Option is
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
  * @property {(input: Record<string, any>, who: Who) => any} run returns a text, or an object, which is the answer to a request, with a `text` for a command or a tool and what an After has
  */
@@ -262,6 +254,10 @@ export class Guri extends Db {
   onNotice = () => {};
   /** @type {(path: string) => void} called when what a view returns is not the same anymore */
   onRefresh = () => {};
+  /** called when what GET /settings gives to somebody is not the same anymore */
+  onSettings = () => {};
+  /** @type {Config | undefined} what config.json said when the gateway opened: which plugins are on cannot change until it opens again, because their keys are asked for and their bridges open only then */
+  opened;
   /** @type {(person: string, channel: number) => Screen[]} the ones that person has open, which move if they show that channel */
   screens = () => [];
   /** @type {Map<string, { key: Buffer, accounts: Record<string, string> }>} the people who logged in, with the accounts they connected, by model */
@@ -307,7 +303,7 @@ export class Guri extends Db {
     const paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
 
     for (const { path, plugin, function: name, when, ...facts } of this.plugins.paths()) {
-      if (when && !this.config[when]) continue;
+      if (isOff(plugin, this.opened ?? this.config) || (when && !(this.opened ?? this.config)[when])) continue;
       const before = paths.get(path);
       if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
       const { key, view, by } = { ...before, ...facts };
@@ -315,7 +311,7 @@ export class Guri extends Db {
       const run = async (input, who = {}) => {
         const { [name]: run } = await this.plugins.load(plugin);
         if (typeof run !== "function") throw new Fatal(`${path} needs ${name}, and the plugin ${plugin} does not export it`);
-        return run(input, { ...who, key: key && this.keys[key.name], settings: this.config[when], dir: this.dir, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
+        return run(input, { ...who, key: key && this.keys[key.name], settings: this.config[when] ?? this.opened?.[when], dir: this.dir, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
       };
       paths.set(path, { ...before, ...facts, path, plugin, function: name, run });
     }
@@ -341,6 +337,9 @@ export class Guri extends Db {
   /** The paths that a "person" writes as /commands, or that a "bot" uses as tools. The ones with `call` a bot only reaches with the tool of that name. */
   usable = (by) => [...this.paths.values()].filter((one) => one.by?.includes(by) && (by === "person" ? one.slash : one.as && !one.call));
 
+  /** Whether a person who logged in can ask for what has that `by`. */
+  can = (person, by = "") => by.includes("person") || (by.includes("owner") && person === this.owner());
+
   /** What the plugins have to show, besides the channels. */
   views = () => [...this.paths.values()].filter(({ view }) => view).map(({ path, view }) => ({ path, title: view }));
 
@@ -358,6 +357,7 @@ export class Guri extends Db {
     this.sql("INSERT INTO agents (name, model, password) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password);
     this.attention.start(name);
     if (model && !this.states.has(name)) this.load(name);
+    this.onSettings();
   }
 
   // The accounts of the people
@@ -405,6 +405,7 @@ export class Guri extends Db {
     }
     this.sql("UPDATE agents SET subscriptions = ? WHERE name = ?", JSON.stringify(others), person);
     this.onChange();
+    this.onSettings();
   }
 
   /** The accounts that the bots use, and whether a person has connected each one. */
@@ -506,7 +507,7 @@ export class Guri extends Db {
   }
 
   /** @param {Config} config */
-  saveConfig = (config) => writeFileSync(join(this.dir, "config.json"), `${JSON.stringify(config, null, 2)}\n`);
+  saveConfig = (config) => writeWhole(join(this.dir, "config.json"), `${JSON.stringify(config, null, 2)}\n`);
 
   // Who is in each channel, and what they can read
 

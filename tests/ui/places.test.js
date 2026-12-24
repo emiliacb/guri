@@ -251,7 +251,7 @@ test("the list of the commands has only the few that there are, in the two scree
   await browser.value('document.querySelector("#field").value = ""');
   await terminal.press("/");
   await terminal.sees("/compact");
-  expect([...terminal.shown().matchAll(/│ {1,2}(\/\w+)/g)].map(([, name]) => name).join()).toBe(names);
+  expect([...terminal.shown().matchAll(/│ {1,2}(\/\w+)/g)].map(([, name]) => name).join()).toBe(names.replace("/quit", "/settings,/quit")); // the browser opens them from the menu of the person
   await terminal.press("\x15");
 });
 

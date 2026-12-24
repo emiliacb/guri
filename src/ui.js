@@ -3,7 +3,7 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, the settings in panel.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
@@ -14,6 +14,7 @@ import { createSidebars, readView } from "./sidebar.js";
 
 export { parseMarkdown } from "./markdown.js";
 export { withoutSpaces } from "./secrets.js";
+export { createPanel } from "./panel.js";
 export { connect };
 
 const RECONNECT_MS = 1_000;
@@ -119,6 +120,7 @@ export function createApp(where, { state, quit }) {
       if (data.last !== last) threads.clear(); // it missed too much to be told, so each channel is asked for again
       last = data.last;
       alerts.open(data.screen);
+      app.onSettings();
       for (const known of Object.values(rows)) known.clear();
       gateway.call("GET /paths").then(({ paths }) => {
         const direct = paths.filter(({ direct, by }) => direct && (data.owner || by.includes("person"))).map(({ direct, hidden, help, path }) => ({ hidden, name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
@@ -130,7 +132,7 @@ export function createApp(where, { state, quit }) {
     if (event === "ready") arrived();
     else if (event === "quit") return data.from === state.channel && app.quit();
     else if (event === "move") return data.from === state.channel && load(data.to).then(() => move(data.to));
-    else if (event === "refresh") return refresh(data.path);
+    else if (event === "refresh") return data.path === "GET /settings" ? app.onSettings() : refresh(data.path);
     else if (event === "notice") state.notice = data.channel === undefined || data.channel === state.channel ? data.text : state.notice;
     else if (event === "message") {
       const { messages } = threads.get(data.channel) ?? {};
@@ -215,6 +217,7 @@ export function createApp(where, { state, quit }) {
     },
     onChange: () => {},
     onReconnect: () => {},
+    onSettings: () => {}, // what GET /settings gives changed
     /** Gets the `channel`, `title` and `text` of a notification. A UI shows it as it can, and only that: what notifies is decided already. */
     onNotify: () => {},
     onAccount: undefined, // gets the account that a message needs, and the message, which was not sent
@@ -337,8 +340,9 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => { id: number, channel: number }[]} options.cards the messages that can be seen and opened a subchannel
  * @param {(text: string) => any} options.copier copies a text
  * @param {() => void} options.redraw everything
+ * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw }) {
+export function createNavigation({ app, field, cards, copier, redraw, openSettings }) {
   const { state } = app;
   let chosen = 0; // in the drawer
   let hidden = false; // the drawer, until something is typed
@@ -367,7 +371,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     const [, command, rest] = field.text().match(/^\/([^\s/]*)(\s.*)?$/) ?? [];
     if (command !== undefined) {
       const accounts = app.accounts().map(({ bot, title, connected }) => ({ name: `@${bot}`, params: [], help: connected ? `change your ${title} account, or remove it with /@${bot} off` : `connect your ${title} account` }));
-      const known = [...app.commands().filter((one) => !one.hidden), ...accounts];
+      const known = [...app.commands().filter((one) => !one.hidden && (openSettings || one.name !== "settings")), ...accounts];
       const found = known.filter(({ name, params }) => rest === undefined ? name.startsWith(command) : name === command && params.length);
       const items = found.map(({ name, params, help }) => ({ word: `/${name}`, title: `/${[name, ...params].join(" ")}`, help, space: params.length > 0 }));
       return { items, typed: `/${command}`, whole: `/${command}`, choosing: rest === undefined && items.length > 0 };
@@ -462,6 +466,11 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
   function attend(key) {
     if (key !== "backspace") erased.times = 0;
     if (secrets.asking()) return secrets.press(key);
+    if (key === "ctrl+t" && openSettings) {
+      release();
+      openSettings();
+      return true;
+    }
     if (key === "ctrl+g") {
       release();
       seeker.open();
@@ -506,6 +515,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       if (!secrets.asking()) Object.assign(state, { notice: "", scroll: 0 });
       if (secrets.submit(text)) return;
       if (text === "/quit") return app.quit();
+      if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
       try {
         const place = readPlace(text);
         if (state.channel === null && text && !place) throw new Error("go to a channel first, with # or @");

@@ -11,15 +11,16 @@ async function does(guri, tools, { channel = "guri/emilia", person = "emilia" } 
 const uses = (path, input) => ["call", { path, input }];
 const colorOf = (guri, name) => guri.agents().find((one) => one.name === name).color;
 
-test("there are six commands, and the others say what to do without going to a bot", async () => {
+test("there are few commands, and the others say what to do without going to a bot", async () => {
   const guri = createGuri();
-  expect(guri.usable("person").map(({ slash }) => slash).join()).toBe("help,link,clear,compact,model,quit");
+  expect(guri.usable("person").map(({ slash }) => slash).join()).toBe("help,link,clear,compact,model,settings,quit");
   for (const name of ["agent", "profile", "color", "config", "join", "create", "channel", "rename", "status", "routine", "unlink", "nothing"]) {
     expect(await say(guri, `/${name} x`, "guri/emilia")).toBe(`Error: /${name} does not exist. Ask an agent for it in your own words, or write /help to see the commands`);
   }
+  expect(await say(guri, "/settings people", "guri/emilia")).toBe("The settings do not open from here. Open them on a screen of guri"); // from a script or another service
   expect(provider.requests).toHaveLength(0);
   const help = await say(guri, "/help", "guri/emilia");
-  expect(help.match(/^\/\w+/gm)).toEqual(["/help", "/link", "/clear", "/compact", "/model", "/quit"]);
+  expect(help.match(/^\/\w+/gm)).toEqual(["/help", "/link", "/clear", "/compact", "/model", "/settings", "/quit"]);
   expect(help).toContain("ask an agent in your own words");
 });
 
