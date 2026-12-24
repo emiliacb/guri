@@ -1,3 +1,4 @@
 {
+  "about": { "title": "Browser", "help": "The page of guri in a browser" },
   "wui/ui/open": { "function": "open", "browser": "page.html", "help": "opens the browser UI on a server apart, and returns what closes it" }
 }

@@ -1,4 +1,5 @@
 {
+  "about": { "title": "Tools from other services", "help": "Lets an agent use the MCP servers that you add. Ask one to add yours" },
   "GET /mcp/servers": { "function": "list", "by": "person bot", "help": "your MCP servers", "call": "{}: the MCP servers of the person, which give you more tools, and how to add one." },
   "POST /mcp/servers": { "function": "add", "by": "person bot", "params": ["name", "url?", "command?", "env?", "key?", "seconds?"], "help": "add an MCP server of yours, with its url or with the command that opens it on the computer of the gateway", "call": "{name, url | command, env?, key?, seconds?}: adds one. key is the name of a header or variable, never its value." },
   "DELETE /mcp/servers/:server": { "function": "remove", "by": "person bot", "params": ["server"], "help": "remove an MCP server of yours", "call": "{server}" },
