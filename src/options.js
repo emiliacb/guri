@@ -13,15 +13,8 @@ export const canRename = ({ view, header, name }) => !view && !header && (name.s
  */
 export function optionsOf(row, me, on) {
   const inside = row.more ? [{ title: "See what is inside", is: "inside", run: on.inside }] : [];
-  const fold = { title: row.folded ? "Unfold" : "Fold", run: on.open };
-  if (row.part && row.header) return [[fold]];
-  if (row.view) return (row.header ? [[fold]] : [row.actions.map(({ title, key }, i) => ({ title, key: i ? key : "", run: () => on.action(i) })), inside]).filter((group) => group.length);
-  if (row.header) {
-    return [[fold], [
-      { title: "Keep it above the others", checked: Boolean(row.pinned), run: () => on.edit({ pinned: !row.pinned }) },
-      { title: "Folded when guri opens", checked: Boolean(row.collapsed), run: () => on.edit({ collapsed: !row.collapsed }) },
-    ], [{ title: row.key ? `Change its key, ${row.key}` : "Give it a key", run: on.key }]];
-  }
+  if (row.header) return [[{ title: row.folded ? "Unfold" : "Fold", run: on.open }]];
+  if (row.view) return [row.actions.map(({ title, key }, i) => ({ title, key: i ? key : "", run: () => on.action(i) })), inside].filter((group) => group.length);
   const away = awayOptions(me, on.away);
   const task = row.task ? [[...(row.task.state === "working" ? [{ title: "Stop it", is: "stop", run: on.stop }] : []), ...(row.task.state === "done" ? [] : [{ title: "Archive it", is: "archive", run: on.archive }])]].filter((group) => group.length) : [];
   return [[{ title: "Open", is: "open", run: on.open }, ...inside], ...task, [{ title: "Notify me of", inside: levelOptions(row, on.alerts) }, ...(away.length ? [{ title: "If I do not see it, tell me", inside: away }] : [])],
