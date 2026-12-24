@@ -91,7 +91,7 @@ test("renaming a channel takes its messages, what is inside and its settings", a
   expect(guri.channelPath(id)).toBe("trip/in");
   expect(guri.find("c.id = ?", id).map(({ content }) => content.text)).toContain("remember");
   expect(guri.isPrivate("trip/in")).toBe(true);
-  expect(() => guri.join("trip/in", "ana")).toThrow("private");
+  expect(() => guri.join("trip/in", "ana")).toThrow("there is no channel");
   expect(guri.find("m.content ->> '$.child' = ?", id)[0].path).toBe("trip");
 });
 

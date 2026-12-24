@@ -558,8 +558,9 @@ export class Guri extends Db {
     const path = this.pathOf(target, author);
     const inside = this.isIn(author, path);
 
-    if (!inside && this.isPrivate(path)) throw new Fatal(`#${path} is private`, 403);
-    if (!this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
+    const isHidden = !inside && this.isPrivate(path);
+    if (isHidden && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
+    if (isHidden || !this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
     if (!inside && !joining) throw new Fatal(`you are not in #${path}. Ask an agent to get you in`, 403);
     if (!inside) this.addMember(path, author);
     return this.channelId(path);
