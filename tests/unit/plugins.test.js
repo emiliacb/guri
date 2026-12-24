@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, wri
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Plugins } from "../../src/plugins.js";
-import { readView } from "../../src/sidebar.js";
+import { createSidebars, readView } from "../../src/sidebar.js";
 import { connectUi } from "../../src/ui.js";
 import { PASSWORD, ROOT, addPlugin, close, createData, createGateway, createGuri, lastRead, provider, say, until } from "../setup.js";
 
@@ -79,6 +79,21 @@ test("the rows of a view go in one list, with a key for each action, and what is
   expect(readView(undefined).items).toEqual([]);
   expect(() => readView({ rows: "text" })).toThrow("have to be a list");
   expect(() => readView({ rows: [{ title: "no id" }] })).toThrow("needs an id and a title");
+});
+
+test("a sidebar goes back to the first level when what was inside a row is gone", () => {
+  let inside = [{ id: "b", title: "b" }];
+  const app = { state: { channel: null }, views: () => [{ path: "x/y", title: "X" }], view: () => readView({ rows: [{ id: "a", title: "a", inside }, { id: "c", title: "c" }] }), statuses: () => [], places: () => [], placeName: () => "", master: () => "m", refresh() {} };
+  const sides = createSidebars({ app, go() {}, edit: async () => {} });
+  const seen = () => { const { above, rows } = sides.sidebar("left"); return [above?.title, ...rows.map(({ title }) => title)]; };
+  sides.choose("left", "x/y");
+  sides.enter("left", "a");
+  expect(seen()).toEqual(["a", "b"]);
+  inside = [];
+  expect(seen()).toEqual([undefined, "a", "c"]);
+  sides.press("down");
+  sides.press("up");
+  expect(sides.chosen().row.title).toBe("a");
 });
 
 test("the script of the guide uses the paths from outside", async () => {
