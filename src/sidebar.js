@@ -22,10 +22,10 @@ const NAMING = Symbol("naming"); // the row where a name is written
 const line = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
 /**
- * What a view returned, as `View` in guri.js says it, with all its rows in one list, each one with the id of its `parent`.
+ * What a view returned, as `View` in guri.js says it. A list has all its rows in one, each one with the id of its `parent`.
  * Every action gets a key: its own, or its number. It throws if something is wrong.
  */
-export function readView({ title, rows = [] } = {}) {
+export function readView({ kind = "list", title, rows = [], columns = [], pages = [], page } = {}) {
   const read = (list, parent) => {
     if (!Array.isArray(list)) throw new Error("the rows have to be a list");
     return list.flatMap(({ id, title, text, status, inside = [], actions = [] }) => {
@@ -34,7 +34,7 @@ export function readView({ title, rows = [] } = {}) {
       return [{ id, title: line(title), name: line(title), text: line(text), status: line(status) || undefined, actions: known, parent }, ...read(inside, id)];
     });
   };
-  return { title: line(title), items: read(rows) };
+  return { kind, title: line(title), items: read(rows), columns, pages, page };
 }
 
 /**
@@ -78,8 +78,11 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   /** The channel that a row opens. One of a view says it in its first action. */
   const channelOf = ({ id, actions: [first] = [] }, view) => !view ? id : first?.path === "GET /channels/:channel" ? first.input?.channel : undefined;
 
+  /** A list whose place is the centre is also a tab, while the channel that it keeps is there. */
+  const isTab = ({ kind = "list", place, channel }) => kind === "list" && (place !== "center" || app.places().some(({ name }) => name === `#${channel}`));
+
   /** The channels go first, and then the views of the plugins, which are at the left until the person takes them to the other side. */
-  const tabsAt = (where) => [...(nested && where === "right" ? [] : [{ title: where === "left" ? "Channels" : "Private" }]), ...app.views().filter(({ path }) => (state.sides[path] ?? "left") === where).map(({ path, title }) => ({ path, title: app.view(path).title || line(title) }))];
+  const tabsAt = (where) => [...(nested && where === "right" ? [] : [{ title: where === "left" ? "Channels" : "Private" }]), ...app.views().filter(isTab).filter(({ path }) => (state.sides[path] ?? "left") === where).map(({ path, title }) => ({ path, title: app.view(path).title || line(title) }))];
 
   /** The view that a side shows, or nothing for its channels. */
   function pathAt(where) {

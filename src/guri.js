@@ -54,6 +54,7 @@ export const BOT = "guri";
 const RECENT_MESSAGES = 30; // how many a bot gets when it reads a channel
 const UNLOCK_MS = 15_000; // for the screens to connect again after the gateway opens
 const MAX_BOT_REPLIES = 10; // in a row without using tools, so 5 round trips
+const LAST = 1_000; // the views that do not say their order
 export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
 
@@ -191,13 +192,26 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @property {string} [when] for a plugin: the name in config.json that turns it on. Without a value there, it is as if the plugin did not say this path
  * @property {string} [settings] the section of GET /settings where what it returns goes, "accounts" or "plugins", or "agent" for each agent, whose name comes in `agent`: { title?, options }, for the person who asks. settings.js says what an Option is
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
+ * @property {string} [kind] for a view: "list", "board" or "pages", as what it returns
+ * @property {string} [icon] for a view: the name of its icon, like clock. A UI that does not know it shows only the title
+ * @property {"center"} [place] for a view: it is a link over the search, and opens in the centre. Without it, it is a tab of a sidebar
+ * @property {number} [order] for a view: the lower ones go first
+ * @property {string} [channel] for a view: the path of a channel that it keeps. That one and the ones inside are seen there, and not with the other channels
  * @property {(input: Record<string, any>, who: Who) => any} run returns a text, or an object, which is the answer to a request, with a `text` for a command or a tool and what an After has
  */
 
 /**
- * What a path with `view` returns: a list that any UI can show, as it wants. `title` goes over the one of the path. It is plain data, and its texts are only text.
- * @typedef {{ title?: string, rows: ViewRow[] }} View
+ * What a path with `view` returns: a list, a board with columns or a tree of pages with the one that is open, that any UI can show, as it
+ * wants. `title` goes over the one of the path. It is plain data, and its texts are only text, except the ones of the `parts` of a page.
+ * @typedef {{ kind?: "list", title?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[] }[] } | { kind: "pages", title?: string, pages: PageRow[], page: Page }} View
  */
+/**
+ * `note` is a line of what happens with it now, `agent` who has it, `mark` that there is something for the person, and `live` that it is
+ * being done, for the time in `since`, in milliseconds since 1970.
+ * @typedef {{ id: string | number, title: string, text?: string, note?: string, agent?: string, mark?: boolean, live?: boolean, since?: number, actions?: ViewAction[] }} Card
+ */
+/** @typedef {{ channel: number | null, name: string, title: string, link: string, inside: PageRow[] }} PageRow a page is a channel, or null while nothing is in it. `link` is what goes between [[ and ]] to name it */
+/** @typedef {{ channel: number | null, name: string, title: string, parts: object[], tasks: number[] }} Page `parts` are messages, as GET /messages gives them, and `tasks` the channels of the ones asked there */
 /**
  * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it.
  * @typedef {{ id: string | number, title: string, text?: string, status?: string, inside?: ViewRow[], actions?: ViewAction[] }} ViewRow
@@ -339,8 +353,9 @@ export class Guri extends Db {
   /** Whether a person who logged in can ask for what has that `by`. */
   can = (person, by = "") => by.includes("person") || (by.includes("owner") && person === this.owner());
 
-  /** What the plugins have to show, besides the channels. */
-  views = () => [...this.paths.values()].filter(({ view }) => view).map(({ path, view }) => ({ path, title: view }));
+  /** What the plugins have to show, besides the channels, in their `order`. */
+  views = () => [...this.paths.values()].filter(({ view }) => view).sort((a, b) => (a.order ?? LAST) - (b.order ?? LAST))
+    .map(({ path, view, kind = "list", icon, place, channel }) => ({ path, title: view, kind, icon, place, channel }));
 
   // The agents and the settings
 
