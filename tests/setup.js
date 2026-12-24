@@ -16,9 +16,8 @@ let calls = 0;
 globalThis.answerForTests = async (request, { signal }) => {
   provider.signal = signal;
   provider.requests.push(structuredClone(request));
-  const next = provider.answers.shift() ?? "ok";
+  const next = await (provider.answers.shift() ?? "ok");
   if (next instanceof Error) throw next;
-  if (next instanceof Promise) return next; // one that does not end keeps the bot thinking
   if (typeof next === "string") return { content: [{ type: "text", text: next }], stop: "end_turn" };
   return { content: next.map(([name, input]) => ({ type: "tool_use", id: `call_${++calls}`, name, input })), stop: "tool_use" };
 };
@@ -109,6 +108,17 @@ export async function say(guri, text, channel = "terminal", author = "emilia") {
   guri.send(text, { channel: id, author });
   await settle(guri);
   return guri.find("c.id = ? AND m.content ->> '$.text' IS NOT NULL", id).at(-1).content.text;
+}
+
+/** Writes /link on a screen that looks at the channel. @returns {Promise<string>} the code that it shows, to send it from the service */
+export async function codeFor(guri, bridge, channel = "guri/emilia", author = "emilia") {
+  const { screens } = guri;
+  const notices = [];
+  guri.screens = () => [{ notice: (text) => notices.push(text) }];
+  const answer = await say(guri, `/link ${bridge}`, channel, author);
+  guri.screens = screens;
+  if (!notices.length) throw new Error(answer);
+  return notices[0].split(" ")[0];
 }
 
 /** What the provider got in its last request. */

@@ -103,7 +103,7 @@ test("it does not wait to try again when it is stopped, and an answer that comes
   write(guri, "again");
   await Bun.sleep(20);
   stop(guri);
-  late.resolve({ content: [{ type: "text", text: "LATE" }], stop: "end_turn" });
+  late.resolve("LATE");
   await settle(guri);
   expect(texts(guri)).not.toContain("LATE");
 });
@@ -141,7 +141,7 @@ test("a message that waits can be taken back, and the bot never sees it", async 
   expect(take("WRONG")).toEqual({ text: "WRONG" });
   write(guri, "right");
   expect(idOf(guri, "right")).toBeGreaterThan(last);
-  answer.resolve({ content: [{ type: "text", text: "hi" }], stop: "end_turn" });
+  answer.resolve("hi");
   await settle(guri);
   expect(lastRead()).toContain("right");
   expect(lastRead()).not.toContain("WRONG");
