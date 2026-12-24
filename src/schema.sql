@@ -105,7 +105,9 @@ CREATE TABLE IF NOT EXISTS messages (
   at INTEGER NOT NULL,
   channel INTEGER NOT NULL REFERENCES channels(id),
   author INTEGER NOT NULL REFERENCES agents(id),
-  -- JSON. The type Content in guri.js explains each field. These are the usual ones:
+  -- JSONB, the binary JSON of SQLite. To read it by hand, with sqlite3 3.45 or later: SELECT json(content) FROM messages, or only a
+  -- field, content ->> '$.text'. To write it, jsonb('{"text": "hello"}'). The oldest rows can have it as a text, and both are read alike.
+  -- The type Content in guri.js explains each field. These are the usual ones:
   --   {"text": "hello"}                                         what somebody said
   --   {"text": "@helper look for it", "sent": true, "asked": 8}  what a bot wrote in another channel, with the id of the message that made it do it
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
@@ -122,7 +124,7 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
   --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away
   -- The people only see the ones that have a text.
-  content TEXT NOT NULL,
+  content BLOB NOT NULL,
   -- Only for a bot: the last message it had read when it wrote this one. What arrived later is still waiting for an answer, and
   -- the screens use it to put each answer after its question. NULL for a person.
   read INTEGER REFERENCES messages(id)
