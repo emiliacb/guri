@@ -18,7 +18,6 @@ import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { isPath, readPlace } from "./places.js";
 import { placeName } from "./rows.js";
-import { askedIn } from "./turns.js";
 
 const CODE_MS = 10 * 60_000;
 const CODE_TRIES = 5; // wrong ones, from anybody
@@ -119,6 +118,7 @@ export class Bridges {
     const link = this.linkOf(bridge, from);
     if (!link) return;
     if (refuse) return tell(refuse);
+    if (!images.length && /^\/unlink$/i.test(said)) return tell(this.unlink(bridge, link)); // there are no settings there, and who lost their screens has to be able to end it
     if (!images.length) {
       let place;
       try { place = readPlace(said); } catch (error) { return tell(error.message); }
@@ -168,20 +168,6 @@ export class Bridges {
 
   // The links
 
-  /** The path bridge/link. */
-  link(bridge, { person, channel, screen, work }) {
-    const { guri } = this;
-    const mine = this.read().links.filter((link) => link.person === person);
-    if (!bridge) return [`It can be ${this.names().join(", ") || "none: no bridge is on"}.`, ...mine.map((link) => `${link.bridge}: ${link.name} (${link.from}) writes in ${this.nameOf(link)}`)].join("\n");
-    if (!this.names().includes(bridge)) throw new Error(`there is no bridge called ${bridge}. It can be ${this.names().join(", ") || "none: no bridge is on"}`);
-    const screens = work && askedIn(work.rows)?.content.via ? [] : guri.screens(person, channel);
-    if (!screen && !screens.length) throw new Error("only a screen of guri that looks at this channel can link a service");
-    const { text } = this.start(bridge, person, guri.enter(channel ?? "", person));
-    if (screen) return text;
-    for (const { notice } of screens) notice(text);
-    return `The code is on your screen, and it is not saved. Send it from ${bridge}: what you write there comes here. If nothing answers, ask for another one.`;
-  }
-
   /** Makes the code that links a person, for who asked for it and nobody else. What they write from the service goes to that channel. */
   start(bridge, person, channel) {
     if (!this.names().includes(bridge)) throw new Fatal(`there is no bridge called ${bridge}. It can be ${this.names().join(", ") || "none: no bridge is on"}`, 404);
@@ -200,7 +186,7 @@ export class Bridges {
     if (this.guri.attention.away.of(person)) this.guri.attention.away.set(person);
   }
 
-  /** The path bridge/link, with remove. */
+  /** Ends all that a person has linked in a bridge. */
   unlink(bridge, { person }) {
     const { links } = this.read();
     const others = links.filter((link) => link.bridge !== bridge || link.person !== person);
@@ -244,8 +230,8 @@ export class Bridges {
     const link = { bridge, from, name, person, channel, to, at: Date.now() };
     this.save({ links: [...this.read().links.filter((one) => one.bridge !== bridge || one.from !== from), link], sent: this.sentFor(bridge) });
     this.guri.onChange();
-    this.guri.onNotice(channel, `${name || from} in ${bridge} is ${person} now. If it is not you, write /link remove ${bridge}`);
-    return tell(`Here you are ${person} now, and you write in ${this.nameOf(link)}. Send @name or #channel alone to write somewhere else, and /link remove ${bridge} to end this.`);
+    this.guri.onNotice(channel, `${name || from} in ${bridge} is ${person} now. If it is not you, end it in the accounts of your settings`);
+    return tell(`Here you are ${person} now, and you write in ${this.nameOf(link)}. Send @name or #channel alone to write somewhere else, and /unlink to end this.`);
   }
 
   // The answers

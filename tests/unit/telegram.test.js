@@ -85,7 +85,7 @@ test("only what a linked person writes in private reaches a bot", async () => {
   await readAll();
   expect([texts(), provider.requests, count("getFile")]).toEqual([[], [], 0]);
 
-  for (const field of [{ forward_origin: { type: "user" } }, { via_bot: { id: 9 } }]) telegram.write({ text: "/model mine", ...field });
+  for (const field of [{ forward_origin: { type: "user" } }, { via_bot: { id: 9 } }]) telegram.write({ text: "/clear", ...field });
   telegram.write({ voice: {}, caption: "listen" });
   await readAll();
   expect(texts()).toEqual([expect.stringContaining("forwarded"), expect.stringContaining("forwarded"), "I can only read text and photos here."]);

@@ -37,10 +37,10 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /health | guest | Nothing. The gateway is running |
 | POST /sessions | guest | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | person | Where they are logged in |
-| DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others`. /logout |
-| POST /invites | owner | name, or nothing for somebody new. Returns the `code`, the `link` that carries it, and `expires`. It works once. /invite |
-| PUT /agents/:name/password | guest, person | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed. /password |
-| DELETE /agents/:name/password | owner | That person cannot log in anymore. /remove |
+| DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others` |
+| POST /invites | owner | name, or nothing for somebody new. Returns the `code`, the `link` that carries it, and `expires`. It works once |
+| PUT /agents/:name/password | guest, person | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed |
+| DELETE /agents/:name/password | owner | That person cannot log in anymore, and what they linked ends |
 | GET /events | person | The stream below |
 | PUT /screens/:screen | person | channel and message: what that screen has in front of them, while it has the focus, up to that message, which is not new anymore on any screen. Without a channel, nothing. The number is in `hello` |
 | GET /messages | person | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first |
@@ -51,12 +51,12 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /images/:name | person | The image, if a message that they can read names it |
 | GET /agents | person | Everybody, with the account that each bot needs from them |
 | POST /agents | person, bot | name, model for a bot, and profile. The tool agent |
-| PATCH /agents/:name | person, bot | Any of profile, model, color, status, before. A person only changes their own profile and color, and anybody the ones of a bot. The tool profile |
+| PATCH /agents/:name | person, bot | Any of profile, model, color, status, before. A person only changes their own profile, and anybody the profile and the model of a bot. Each one only changes their own color. An empty profile removes it. The tool profile |
 | PUT, DELETE /agents/:name/accounts/:model | person | secret. Their own account for the bots with that model, or a secret that a plugin asked for |
 | secret/read, secret/save | code | name, like `<plugin>/<what>`, and secret. What a plugin keeps for the person who asks |
 | PUT /agents/:name/away | person, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
 | GET /config | person, bot | The settings, the channels, the agents and where everything is. The tool config |
-| GET /settings | person | section. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
+| GET /settings | person | section. /settings on a screen. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
 | PATCH /config | owner | Any of effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
 | PUT /plugins/:name | owner | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | POST /links | person | bridge, channel. Returns the `code` to send from that service, which is not said again |
@@ -74,8 +74,8 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /routines | person | Their routines, and the channels that those opened. It is the tab Routines |
 | POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in a new channel inside routines, or stop, the number of one. Nothing to see them |
 | DELETE /routines/:id | person | Stops one |
-| bridge/link | person | Only as /link, /link telegram and /link remove telegram |
-| agent/forget, agent/compact, agent/model | person, bot | Only as /clear, /compact and /model, in the channel, and the tools with those names |
+| agent/forget, agent/compact | person, bot | Only as /clear and /compact, in the channel, and the tools with those names |
+| agent/model | bot | model. Its own. The tool model |
 | agent/color | bot | color, and name for the person who asks. The tool color |
 | session/quit | person, bot | /quit, and the tool quit |
 | message/read, message/recall, bash/run | bot | channel, words, command. The tools read, recall and bash |
@@ -88,7 +88,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | bridge/<name>/open, /send, /typing | code | What connects another service, as skills/make-plugin says |
 | <ui>/ui/open | code | It runs in the screen, not in the gateway |
 
-A path with a method is a route. One without it is not: a person reaches the ones with `slash` as a /command, in `POST /messages`, and a bot the ones with `as` as a tool, and the rest with `call`. The /commands are only /help, /model, /clear, /compact, /link and /quit, and the ones of the plugins: people ask a bot for everything else. /invite, /password, /remove and /logout are not messages: the screen asks for the route and shows the answer only there, so a code or a password never stays in a channel, where the bots read. The ones of code spend or give a key or an account, so only guri and the plugins run them.
+A path with a method is a route. One without it is not: a person reaches the ones with `slash` as a /command, in `POST /messages`, and a bot the ones with `as` as a tool, and the rest with `call`. The /commands are only /help, /clear, /compact, /settings and /quit, and the ones of the plugins: people ask a bot for everything else, and what is only theirs is in the settings, which a screen shows and a message does not open. So a code or a password never stays in a channel, where the bots read. The ones of code spend or give a key or an account, so only guri and the plugins run them.
 
 A channel can be its id, its path, or @name for the private conversation with that agent. A name can have single spaces, which here go as they are, like `terminal/new trip`: only who writes one in the text of a screen puts it between quotes. What moves the screen returns the id of the channel in `join`: keep that one, because the path can change. In a private conversation the status is the one of the agent. `before` is the one it goes above, or null for the end.
 

@@ -123,7 +123,7 @@ export function createApp(where, { state, quit }) {
       app.onSettings();
       for (const known of Object.values(rows)) known.clear();
       gateway.call("GET /paths").then(({ paths }) => {
-        const direct = paths.filter(({ direct, by }) => direct && (data.owner || by.includes("person"))).map(({ direct, hidden, help, path }) => ({ hidden, name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
+        const direct = paths.filter(({ direct, by }) => direct && (data.owner || by.includes("person"))).map(({ direct, help, path }) => ({ name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
         commands = [...paths.filter(({ slash, by }) => slash && by?.includes("person")).map(({ slash, params, help }) => ({ name: slash, params, help })), ...direct];
         changed();
       }, () => {});
@@ -251,7 +251,6 @@ export function createApp(where, { state, quit }) {
     places: () => sorted("channel"),
     placeName: (channel) => rows.channel.get(channel)?.name ?? "",
     commands: () => commands,
-    accounts: () => memo("accounts", () => sorted("agent").flatMap(({ account }) => account ?? [])),
     /** The people and the bots, which have a `model`. */
     agents: () => sorted("agent"),
     /** The row of the person, with `ways`, the services where they can be told of what no screen has seen, and `away`, the one that they chose. */
@@ -376,8 +375,7 @@ export function createNavigation({ app, field, cards, copier, redraw, nested, op
 
     const [, command, rest] = field.text().match(/^\/([^\s/]*)(\s.*)?$/) ?? [];
     if (command !== undefined) {
-      const accounts = app.accounts().map(({ bot, title, connected }) => ({ name: `@${bot}`, params: [], help: connected ? `change your ${title} account, or remove it with /@${bot} off` : `connect your ${title} account` }));
-      const known = [...app.commands().filter((one) => !one.hidden && (openSettings || one.name !== "settings")), ...accounts];
+      const known = app.commands().filter((one) => openSettings || one.name !== "settings");
       const found = known.filter(({ name, params }) => rest === undefined ? name.startsWith(command) : name === command && params.length);
       const items = found.map(({ name, params, help }) => ({ word: `/${name}`, title: `/${[name, ...params].join(" ")}`, help, space: params.length > 0 }));
       return { items, typed: `/${command}`, whole: `/${command}`, choosing: rest === undefined && items.length > 0 };

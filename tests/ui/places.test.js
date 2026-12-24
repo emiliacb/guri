@@ -188,7 +188,7 @@ test("in a narrow page the sidebars open from the header", async () => {
 });
 
 test("the list of the commands has only the few that there are, in the two screens", async () => {
-  const names = "/help,/link,/clear,/compact,/model,/settings,/quit";
+  const names = "/help,/clear,/compact,/settings,/quit";
   await browser.press("/", "/");
   await until(() => browser.value('Boolean(document.querySelector("#words .option"))'), "the list");
   expect((await browser.value('[...document.querySelectorAll("#words .option span")].map((one) => one.textContent.split(" ")[0]).join()'))).toBe(names);

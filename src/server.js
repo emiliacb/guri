@@ -115,7 +115,6 @@ export function serve(guri) {
   guri.screens = (person, from) => [...streams].filter((stream) => stream.person === person).map((stream) => ({
     join: (to) => send(stream, "move", { from, to }),
     quit: () => send(stream, "quit", { from }),
-    notice: (text) => send(stream, "notice", { text }),
   }));
   guri.sessions.onClose = (ids) => { for (const stream of streams) if (ids.includes(stream.session)) close(stream); };
   const beat = setInterval(() => { for (const stream of streams) write(stream, ": still here\n\n"); }, BEAT_MS);
