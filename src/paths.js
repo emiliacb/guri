@@ -172,7 +172,8 @@ export function createPaths(guri) {
     },
     "config/show": {
       by: "person bot", as: "config", help: "see the settings, the channels, the agents and where everything is; edit config.json to change them",
-      run(_, { channel, bot }) {
+      async run(_, who) {
+        const { channel, bot } = who;
         const visible = guri.visible(bot, guri.channelPath(channel));
         const channels = Object.entries(guri.config.channels).filter(([path]) => path === "/" || visible.includes(path));
         return [
@@ -181,7 +182,7 @@ export function createPaths(guri) {
           `agents: ${guri.agents().map(({ name, model }) => `${name} (${model ?? "person"})`).join(", ")}`,
           `code: ${guri.plugins.packed ? process.execPath : import.meta.dir}, data: ${guri.dir}, plugins: ${guri.plugins.names().map(guri.plugins.folderOf, guri.plugins).join(", ")}`,
           `API keys: ${Object.entries(guri.keys).map(([name, key]) => `${name} ${key ? "saved" : "missing"}`).join(", ")}`,
-          `commands: as ${userInfo().username}, in ${workspace}`,
+          `commands: ${(await guri.call("agent/place", {}, who)).commands}`,
         ].join("\n");
       },
     },
@@ -286,6 +287,18 @@ export function createPaths(guri) {
         secrets: [...guri.paths.values()].flatMap(({ secrets = [] }) => secrets),
       }),
     },
+    "agent/place": {
+      help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",
+      /** It must not change during a turn. */
+      run: () => ({
+        text: [
+          `You run on ${process.platform}-${process.arch}. ${guri.plugins.packed ? `You are a binary, ${process.execPath}: your code cannot change, your plugins can.` : `Your code is in ${import.meta.dir}, and there is no need to open you again: when it changes, guri tries the new version with a copy of the data and goes on with it after the step you are in. If it fails, the one before goes on, and you see the error with ${process.execPath} ${join(import.meta.dir, "main.js")} check.`} Your data is in ${guri.dir}: the messages in chat.db, with the tables that ${join(guri.plugins.root, "src", "schema.sql")} says, the images they attach in images and the settings in config.json, which is read with each message. Your commands run as the user who opened guri, in ${workspace}: leave your files there. Everything that you do is a path, and a plugin adds its own or replaces one: the interfaces, the providers and the agents are plugins, and yours go in ${guri.plugins.own}. To change an included one, copy its folder from ${guri.plugins.included} to yours with the same name and edit the copy: it replaces it. What you change in an interface applies on its own. No file can have more than 500 lines of code.`,
+          `Before you do something of this list, read its guide with bash:\n${guri.skills}`,
+        ].join("\n\n"),
+        commands: `as ${userInfo().username}, in ${workspace}`,
+      }),
+    },
+
     "model/ask": {
       params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds"], help: "the next step of a bot, from the provider or the agent that has its model",
       /** With the key or the account that its path says it needs. */
