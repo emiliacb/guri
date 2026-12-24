@@ -28,6 +28,7 @@ addPlugin(dir, "dice", `
   "GET /dice/lucky/:agent": facts("lucky", { by: "owner", settings: "agent" }),
   "GET /dice/secret": facts("secret", { by: "owner", settings: "plugins" }),
 });
+addPlugin(dir, "cloud", "export const place = () => \"far away\";", { about: { title: "Cloud", loses: "The agents work here again." }, "agent/place": facts("place") });
 addPlugin(dir, "lamp", "export const open = () => {};", { "lamp/ui/open": facts("open") });
 
 const guri = createGateway(dir);
@@ -193,6 +194,7 @@ test("a plugin waits for the gateway to open again, and until then nothing says 
 test("turning off what somebody needs says before what happens", async () => {
   expect((await option(emilia, "plugin.lamp")).confirm).toBe('guri lamp will not open anymore, so turn it on again from another screen, or take "lamp" out of "off" in config.json.');
   expect((await option(emilia, "plugin.dice")).confirm).toContain("Without it guri does agent/wake its own way");
+  expect((await option(emilia, "plugin.cloud")).confirm).toBe("The agents work here again.");
   expect((await option(emilia, "plugin.claude")).confirm).toContain("@guri, @helper will not answer.");
   expect(await change(emilia, await option(emilia, "plugin.lamp"), false)).toEqual({ text: "lamp is off." }); // the gateway has nothing of it
   expect((await option(emilia, "plugin.lamp")).confirm).toBeUndefined();
