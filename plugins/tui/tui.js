@@ -5,7 +5,7 @@ import { homedir, hostname } from "node:os";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { EMPTY, activityOf, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "guri/ui";
+import { EMPTY, activityOf, createApp, createNavigation, loadingText, machineLines, threadOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { NEWLINE, lineOf, lineRow, typeIn } from "./line.js";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
@@ -320,6 +320,7 @@ function openScreen(app, attach) {
   let stale = true;
   let closed = false;
   let since = 0;
+  let moves = false; // whether a line of the machines changes with the time
   let queued = false;
   let attaching = Promise.resolve(); // the images that are on their way to the gateway, and the keys that came after them
   let busy = 0;
@@ -440,7 +441,9 @@ function openScreen(app, attach) {
       stale = false;
     }
     const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
-    const extra = reply ? messageRows(reply, width) : [];
+    const quiet = work ? [] : machineLines(app.machines(state.channel));
+    moves = quiet.some((line) => line.moves);
+    const extra = reply ? messageRows(reply, width) : quiet.flatMap(({ text }) => ["", ...wrap(clean(text), width).map((row) => paint(90, row))]);
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
     const asked = thread.asked.map((one) => one.start > thread.split ? { ...one, start: one.start + extra.length } : one);
     if (state.scroll && thread.total !== undefined) state.scroll += all.length - thread.total; // what is being read stays still
@@ -581,7 +584,7 @@ function openScreen(app, attach) {
     navigation.forget();
     refresh();
   };
-  const timer = setInterval(() => { if (since || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null)) draw(); }, 100);
+  const timer = setInterval(() => { if (since || moves || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null)) draw(); }, 100);
 
   return () => {
     if (closed) return;

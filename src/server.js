@@ -14,7 +14,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { need } from "./guri.js";
-import { countsOf, seenBy } from "./rows.js";
+import { countsOf, readMachines, seenBy } from "./rows.js";
 import { PORT, json, listen, serveWeb } from "./web.js";
 
 export const SOCKET = "guri.sock"; // in the folder of the data
@@ -105,9 +105,9 @@ export function serve(guri) {
       old = [];
     });
   };
-  guri.onNotice = (channel, text) => {
+  guri.onNotice = (channel, text, person) => {
     console.error(text);
-    for (const stream of streams) if (channel === undefined || guri.isIn(stream.person, guri.channelPath(channel) ?? "")) send(stream, "notice", { channel, text });
+    for (const stream of streams) if ((!person || person === stream.person) && (channel === undefined || guri.isIn(stream.person, guri.channelPath(channel) ?? ""))) send(stream, "notice", { channel, text });
   };
   // A screen says which channel it shows to nobody, so each one gets where it was asked from, and moves only if it is there.
   guri.onRefresh = (path) => { for (const stream of streams) send(stream, "refresh", { path }); };
@@ -117,6 +117,7 @@ export function serve(guri) {
     quit: () => send(stream, "quit", { from }),
   }));
   guri.sessions.onClose = (ids) => { for (const stream of streams) if (ids.includes(stream.session)) close(stream); };
+  readMachines(guri);
   const beat = setInterval(() => { for (const stream of streams) write(stream, ": still here\n\n"); }, BEAT_MS);
 
   async function inputOf(request, url, params) {

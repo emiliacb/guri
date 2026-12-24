@@ -3,15 +3,17 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, the settings in panel.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
+import { machineText } from "./machines.js";
 import { readPlace, startOfPlace, writePlace } from "./places.js";
 import { createSecrets } from "./secrets.js";
 import { createSeeker } from "./seek.js";
 import { createSidebars, readView, withPeople } from "./sidebar.js";
 
+export { machineLines, machineText } from "./machines.js";
 export { parseMarkdown } from "./markdown.js";
 export { withoutSpaces } from "./secrets.js";
 export { createPanel } from "./panel.js";
@@ -233,11 +235,14 @@ export function createApp(where, { state, quit }) {
     /** Goes to a place, and creates it if there is none. It throws what the gateway says. */
     visit: async (place) => follow(await visit(place)),
     messages: messagesOf,
-    /** What a bot is doing in a channel: who, the `type` of step and the `tool` that it uses. */
+    /** What a bot is doing in a channel: who, the `type` of step, the `tool` that it uses, and its `machine` while it starts. */
     work(channel) {
       const work = rows.work.get(channel);
-      return work?.bot ? { ...work, color: colorOf(work.bot) } : undefined;
+      const machine = app.machines(channel).find(({ bot, state }) => bot === work?.bot && (state === "starting" || state === "waking"));
+      return work?.bot ? { ...work, machine, color: colorOf(work.bot) } : undefined;
     },
+    /** What the machines of the agents do there for this person, as `Machine` in rows.js says. */
+    machines: (channel) => rows.channel.get(channel)?.machines ?? [],
     views: () => sorted("view"),
     view: listOf,
     refresh,
@@ -288,7 +293,7 @@ export function channelText({ status, deadline, goal, description }) {
 export const activityOf = ({ count, last }) => count ? `${count} message${count === 1 ? "" : "s"} · last ${when(last)}` : "no messages yet";
 
 /** What a bot is doing, with a mark that moves. */
-export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.tool ? `using ${work.tool}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s · Esc stops it`;
+export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.machine ? machineText(work.machine) : `${work.tool ? `using ${work.tool}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s`} · Esc stops it`;
 
 /** Each reply goes after the last message it had read, and not after the ones that arrived while it was made. */
 function inOrder(messages) {

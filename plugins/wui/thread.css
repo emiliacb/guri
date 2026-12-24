@@ -59,6 +59,9 @@
 
 /* ─── The work of an agent ─── */
 
+.machines { display: grid; gap: 4px; padding: 14px 0 0 46px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
+.machines:empty { display: none; }
+
 .work { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--quiet); font-size: 14px; }
 .doing { overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
 .lasted { font-variant-numeric: tabular-nums; white-space: nowrap; }
