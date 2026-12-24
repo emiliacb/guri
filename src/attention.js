@@ -31,6 +31,16 @@ export function createAttention(guri) {
   }
 
   return {
+    /**
+     * Saves in its channel that something that a person asked for did not end well, and nothing will try it again. A notice is lost when nobody looks.
+     * @param {string} text
+     * @param {{ channel: number, author?: string, asked?: number, routine?: number }} about the bot that says it, or the first one there, and the message that asked for it or the id of the routine
+     */
+    fail(text, { channel, author = guri.botsIn(guri.channelPath(channel)).find(guri.agent), ...cause }) {
+      if (!author) return guri.onNotice(channel, text);
+      guri.dispatch({ channel, author, content: { text, system: true, failed: true, sent: true, ...cause } }); // without `sent` it would end the turn that the bot is in
+    },
+
     lastSeen,
     unseen,
     /** One was taken back, so all of them are counted again. */

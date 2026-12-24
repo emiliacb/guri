@@ -78,7 +78,10 @@ const SETTINGS = {
 /**
  * What a message holds, without its text when the person took it back before any bot read it:
  *   - `text`: what somebody said. From a bot it also ends its turn, and it is empty when it chose not to answer.
- *   - `system`: comes with the `text` that answers a command. The bot saves it, but it is not the bot who speaks.
+ *   - `system`: comes with the `text` that answers a command, or that says what went wrong. The bot saves it, but it is not the bot who speaks.
+ *   - `failed`: comes with a `system` text when what a person asked for did not end well, or with a `result`.
+ *   - `by`: comes with a `failed` text. The person who stopped the bot.
+ *   - `asked`: comes with `sent`. The id of the message that made the bot write it, which can be in another channel.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
  *   - `first`, `every`, `stopped`: come with a `text`. It is a routine, so nobody answers it: routines.js writes the text again at its times.
@@ -103,6 +106,8 @@ const SETTINGS = {
  * @property {string} [call]
  * @property {string} [result]
  * @property {boolean} [failed]
+ * @property {string} [by]
+ * @property {number} [asked]
  * @property {After} [after]
  */
 
@@ -662,7 +667,7 @@ export class Guri extends Db {
     for (const bot of this.states.keys()) this.show(bot, message);
     if (!person && content.text && !content.system) {
       const others = this.botsIn(path).filter((bot) => bot !== author && mentionsOf(content.text).includes(bot) && this.canTalk(author, bot));
-      if (others.length && this.tooManyReplies(message)) this.onNotice(channel, `the bots in ${path} stopped after ${MAX_BOT_REPLIES} messages in a row`);
+      if (others.length && this.tooManyReplies(message)) this.attention.fail(`the bots stopped after ${MAX_BOT_REPLIES} messages in a row`, { channel, author, asked: message.id });
       else if (others.length) this.pump();
     }
     if (!person && content.text !== undefined) this.bridges.answered(message);
@@ -729,9 +734,9 @@ export class Guri extends Db {
         tries = 0;
       } catch (error) {
         const wait = error instanceof Fatal ? undefined : RETRY_MS[tries++];
-        this.onNotice(work.channel, `${bot} failed in ${this.channelPath(work.channel)}${wait ? ", retrying" : ""}: ${error.message}`);
+        if (wait) this.onNotice(work.channel, `${bot} failed in ${this.channelPath(work.channel)}, retrying: ${error.message}`);
         if (wait) await Promise.race([Bun.sleep(wait), this.stopping.promise, cut]);
-        else this.say(bot, work, { text: `I could not finish: ${error.message}` });
+        else this.say(bot, work, { text: `${bot} could not finish: ${error.message}`, system: true, failed: true });
       }
       if (!signal.aborted) continue;
       tries = 0;
@@ -746,7 +751,7 @@ export class Guri extends Db {
     for (const { call, row } of turn.filter((one) => one.content.blocks).flatMap((step) => callsOf(step, turn))) {
       if (row?.content.result === undefined) this.say(bot, work, { call: call.id, result: `Error: ${person} stopped it${row ? " halfway, and it may have been done" : " before it started"}`, failed: true }, row?.id);
     }
-    this.say(bot, work, { text: `${person} stopped ${bot}.`, system: true });
+    this.say(bot, work, { text: `${person} stopped ${bot}.`, system: true, failed: true, by: person });
   }
 
   /** With an `id` it updates that message. */

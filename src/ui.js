@@ -3,8 +3,9 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
+import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
 import { readPlace, startOfPlace, writePlace } from "./places.js";
 import { createSecrets } from "./secrets.js";
@@ -29,6 +30,7 @@ export function createApp(where, { state, quit }) {
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were taken back, which an answer on its way can still bring
   const lists = new Map(); // what each view of a plugin returned, by its path
+  const alerts = createAlerts(gateway.call);
   const made = new Map(); // what the UI asked for since the last change, to make it once
   let hello = {}; // who the stream is for
   let commands = [];
@@ -116,6 +118,7 @@ export function createApp(where, { state, quit }) {
       hello = data;
       if (data.last !== last) threads.clear(); // it missed too much to be told, so each channel is asked for again
       last = data.last;
+      alerts.open(data.screen);
       for (const known of Object.values(rows)) known.clear();
       gateway.call("GET /paths").then(({ paths }) => {
         const direct = paths.filter(({ direct, by }) => direct && (data.owner || by.includes("person"))).map(({ direct, hidden, help, path }) => ({ hidden, name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
@@ -232,6 +235,11 @@ export function createApp(where, { state, quit }) {
     views: () => sorted("view"),
     view: listOf,
     refresh,
+    /** A UI says it each time that it draws: whether it has the focus, because only then the person sees the channel that is on it. */
+    look(focused) { if (live) alerts.look(focused ? state.channel ?? undefined : undefined, focused ? messagesOf(state.channel).at(-1)?.id : undefined); },
+    looking: alerts.looking,
+    /** How many messages of a channel the person has not seen. */
+    unseen: (channel) => channel === alerts.looking() ? 0 : rows.channel.get(channel)?.unseen ?? 0,
     places: () => sorted("channel"),
     placeName: (channel) => rows.channel.get(channel)?.name ?? "",
     commands: () => commands,
@@ -523,6 +531,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       return { items, chosen: choosing ? chosen : -1 };
     },
     sidebar: sides.sidebar,
+    news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
     options: sides.options,
     /** With the mouse, as createSidebars() says. */

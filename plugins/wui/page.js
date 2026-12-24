@@ -368,6 +368,7 @@ function openChat(app) {
   const openSmall = (asked) => small = smallField(asked, navigation);
 
   function draw() {
+    app.look(!document.hidden && document.hasFocus());
     if (selecting) return;
     const work = app.work(state.channel);
     const { items, chosen } = navigation.drawer();
@@ -483,7 +484,8 @@ function openChat(app) {
     field.focus({ preventScroll: true });
     redraw();
   });
-  addEventListener("resize", redraw);
+  for (const event of ["resize", "focus", "blur"]) addEventListener(event, redraw);
+  document.addEventListener("visibilitychange", redraw);
   attendSidebar("left", left);
   attendSidebar("right", right);
   scroll.addEventListener("click", ({ target }) => {

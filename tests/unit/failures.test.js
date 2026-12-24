@@ -1,0 +1,61 @@
+/** What a person asked for and did not end well stays in its channel. */
+import { afterEach, expect, setSystemTime, test } from "bun:test";
+import { Fatal } from "../../src/guri.js";
+import { createGuri, lastRead, provider, say, settle } from "../setup.js";
+
+afterEach(() => setSystemTime());
+const failures = (guri, path = "terminal") => guri.find("c.path = ? AND m.content ->> '$.failed' AND m.content ->> '$.system'", path);
+
+test("a bot that cannot finish says it as the system, and goes on with the next thing", async () => {
+  const guri = createGuri();
+  provider.answers = [new Fatal("no money left"), "fine"];
+  expect(await say(guri, "@guri do it", "guri/emilia")).toBe("guri could not finish: no money left");
+  expect(failures(guri, "guri/emilia")).toMatchObject([{ author: "guri", content: { system: true, failed: true } }]);
+  expect(guri.attention.unseen("emilia").get(guri.channelId("guri/emilia"))).toBe(1);
+  expect(await say(guri, "again", "guri/emilia")).toBe("fine");
+  expect(lastRead()).toContain("[system in guri/emilia, ");
+});
+
+test("a try that is not the last one leaves nothing in the channel", async () => {
+  const guri = createGuri();
+  const notices = [];
+  guri.onNotice = (_, text) => notices.push(text);
+  provider.answers = [new Error("no wind")];
+  guri.send("@guri do it", { channel: "terminal", author: "emilia" });
+  await Bun.sleep(50);
+  expect(notices).toEqual(["guri failed in terminal, retrying: no wind"]);
+  expect(failures(guri)).toEqual([]);
+  guri.turns.get("guri").stop.abort("emilia");
+  await settle(guri);
+  expect(failures(guri)).toMatchObject([{ content: { text: "emilia stopped guri.", by: "emilia" } }]);
+});
+
+test("a routine that fails says it once for each time, and does not end what a bot is doing", async () => {
+  setSystemTime(new Date("2030-01-01T08:00Z"));
+  const guri = createGuri();
+  guri.routines.create({ first: "09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  const answer = Promise.withResolvers();
+  provider.answers = [answer.promise];
+  guri.send("@guri something long", { channel: "terminal", author: "emilia" });
+  const { create } = guri;
+  guri.create = () => { throw new Error("the disk is full"); };
+  for (const time of ["2030-01-01T09:00Z", "2030-01-01T09:01Z", "2030-01-02T09:00Z"]) {
+    setSystemTime(new Date(time));
+    guri.routines.attend();
+  }
+  guri.create = create;
+  expect(failures(guri, "routines").map(({ author, content }) => [author, content.text])).toEqual(Array(2).fill(["guri", expect.stringContaining("failed: the disk is full")]));
+  answer.resolve("it goes on");
+  await settle(guri);
+  expect(guri.find("c.path = 'terminal'").at(-1).content.text).toBe("it goes on");
+});
+
+test("the bots that write too much to each other say that they stopped", async () => {
+  const guri = createGuri();
+  guri.saveAgent({ name: "helper", model: "sonnet", password: null });
+  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.saveConfig(guri.config);
+  provider.answers = Array.from({ length: 14 }, (_, i) => i % 2 ? "@guri yes" : "@helper no");
+  await say(guri, "@guri talk to helper");
+  expect(failures(guri).map(({ content }) => content.text)).toEqual(["the bots stopped after 10 messages in a row"]);
+});
