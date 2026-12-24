@@ -2,6 +2,7 @@
 import { EMPTY, activityOf, connect, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "/ui.js";
 import { element } from "./element.js";
 import { icon } from "./icon.js";
+import { openMenu } from "./menu.js";
 import { addTooltip, withHint } from "./tooltip.js";
 
 const SOCKET = `ws://${location.host}/socket`;
@@ -97,7 +98,10 @@ function sidebarNodes({ above, up, rows, bottom, current, chosen, held }) {
       withHint(button("default", "act", icon(collapsed ? "unfold" : "fold")), `Now it is ${collapsed ? "folded" : "unfolded"} when guri opens. Change it`),
       withHint(button("key", key ? "act on" : "act", key ?? icon("key")), "Click and press the key that gives this status to a channel"),
       element("small", "", count || ""),
-    ] : more ? [withHint(button("inside", "act", icon("chevron-right")), "See the channels inside")] : [];
+    ] : [
+      withHint(button("menu", "act more", icon("more")), "What to do with it"),
+      ...(more ? [withHint(button("inside", "act", icon("chevron-right")), "See the channels inside")] : []),
+    ];
     const node = Object.assign(element("div", ["row", ...kinds].filter(Boolean).join(" "), header ? icon(folded ? "chevron-right" : "chevron-down") : "", element("span", "", title), ...parts), { row });
     if (row.depth) node.style.paddingLeft = `${10 + 14 * row.depth}px`;
     return node;
@@ -419,9 +423,30 @@ function openChat(app, ui) {
   function attendSidebar(where, node) {
     let held; // the row, where it was taken, and before which one it would go
 
-    function click({ act, channel }, row) {
+    /** Below what was pressed, or where the mouse is. */
+    function showMenu(row, place) {
+      const { id, name } = row;
+      selecting = false; // so letting the button go does not take the keys from the menu
+      openMenu(row, app.statuses(), place, {
+        open: () => navigation.click(where, id),
+        inside: () => navigation.enter(where, id),
+        key: () => navigation.enter(where, undefined, id),
+        edit: (changes) => navigation.edit("status/edit", { name, ...changes }),
+        status: (status) => navigation.edit("channel/edit", { channel: id, status }),
+        create: () => editor.open(`/create ${name.replace("#", "")}/`),
+        rename() {
+          navigation.click(where, id);
+          editor.open(`/rename ${name.replace("#", "").split("/").at(-1)}`);
+        },
+        close: () => field.focus({ preventScroll: true }),
+      });
+    }
+
+    function click(target, row) {
+      const { act, channel } = target;
       const { name, pinned, collapsed } = row ?? {};
-      if (act === "new") editor.open("/status ");
+      if (act === "menu") showMenu(row, target.getBoundingClientRect());
+      else if (act === "new") editor.open("/status ");
       else if (act === "back" || act === "inside") navigation.enter(where, act === "back" ? channel : row.id);
       else if (act === "pin") navigation.edit("status/edit", { name, pinned: !pinned });
       else if (act === "default") navigation.edit("status/edit", { name, collapsed: !collapsed });
@@ -454,6 +479,12 @@ function openChat(app, ui) {
       drawn[where] = undefined; // the row that was dragged goes back
       redraw();
     });
+    node.addEventListener("contextmenu", (event) => {
+      const row = event.target.closest(".row")?.row;
+      event.preventDefault();
+      held = undefined;
+      if (row) showMenu(row, { x: event.clientX, y: event.clientY, width: 0, height: 0 });
+    });
     node.addEventListener("pointercancel", () => {
       held = undefined;
       drawn[where] = undefined;
@@ -475,7 +506,7 @@ function openChat(app, ui) {
     drawStatus();
     pin();
   });
-  chat.addEventListener("pointerdown", ({ target }) => { selecting = target !== field; });
+  chat.addEventListener("pointerdown", ({ target, button }) => { selecting = target !== field && !(button && target.closest("nav")); });
   addEventListener("pointerup", async () => {
     if (!selecting) return;
     await navigation.copy(getSelection().toString(), ui["message/copy"]);

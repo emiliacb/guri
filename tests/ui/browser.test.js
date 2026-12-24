@@ -237,6 +237,68 @@ test("the buttons of the sidebars say what they do, and go on saying it when som
   await until(async () => !await hint(), "no hint");
 });
 
+test("the menu of a row does what the keys and the commands do, and gives the keys back", async () => {
+  const items = () => value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.innerText.trim().replace(/\\s+/g, " ")).join()');
+  const chosen = (text) => until(() => value(`document.querySelector(".menu [data-highlighted]")?.innerText.includes("${text}")`), `${text} is chosen`);
+  const open = async (text) => {
+    const box = await boxOf(text);
+    for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, "right");
+    await until(items, "the menu");
+  };
+  const closed = () => until(() => value('!document.querySelector("ui-menu") && document.activeElement.id === "field"'), "the menu is closed, and the text has the keys");
+  const evil = "<img src=x onerror=broken=1>";
+
+  guri.editStatus(evil, {});
+  await write("#terminal");
+  await open("#sales");
+  expect(await items()).toBe("Open,Status,New channel inside…,Rename…");
+  expect(await value('document.querySelector(".menu .label").innerText')).toBe("#sales");
+  guri.send("hello", { channel: guri.enter("terminal", "emilia"), author: "emilia" });
+  await Bun.sleep(150);
+  expect(await items()).toBe("Open,Status,New channel inside…,Rename…");
+  for (let i = 0; i < 2; i++) await press("ArrowDown");
+  await chosen("Status");
+  await press("ArrowRight");
+  await until(async () => (await items()).includes(`No status,todo t,doing d,${evil},`), "the statuses, as text");
+  await press("Escape");
+  await press("Escape");
+  await closed();
+  expect(await value("window.broken")).toBeUndefined();
+  guri.editStatus(evil, { remove: true });
+
+  await open("#sales");
+  for (let i = 0; i < 2; i++) await press("ArrowDown");
+  await press("ArrowRight");
+  await until(async () => (await items()).includes("No status"), "the statuses");
+  await press("Home");
+  await press("Enter", "\r");
+  await closed();
+  await shows("left", "#sales,▾ doing,#terminal,trip");
+  expect(await place()).toContain("#terminal");
+
+  await open("trip");
+  await press("End");
+  await press("Enter", "\r");
+  await closed();
+  expect(await value('document.querySelector("#field").value')).toBe("/rename trip");
+  await until(async () => (await place()).includes("#terminal/trip"), "the channel to rename is open");
+  await value('document.querySelector("#field").value = ""');
+
+  const box = await boxOf("#sales");
+  await mouse("mouseMoved", box, "none");
+  const dots = await value('(() => { const { x, y } = [...document.querySelectorAll(".more")].find((one) => one.offsetWidth).getBoundingClientRect(); return { x: x + 5, y: y + 5 }; })()');
+  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, dots);
+  await until(items, "the menu of the button");
+  await Bun.sleep(200);
+  expect(await items()).toStartWith("Open,");
+  expect(await place()).toContain("#terminal/trip");
+  await press("ArrowDown");
+  await press("Enter", "\r");
+  await closed();
+  await until(async () => (await place()).includes("#sales"), "#sales is open");
+  await mouse("mouseMoved", { x: 650, y: 300 }, "none");
+});
+
 test("a bot that needs an account asks for it in a pop-up, and the message goes after", async () => {
   const popup = (what) => value(`document.querySelector("dialog[open] ${what}")?.textContent`);
   const clickOn = (label) => value(`[...document.querySelectorAll("dialog button")].find((one) => one.textContent === "${label}").click()`);
