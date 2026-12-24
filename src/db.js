@@ -37,6 +37,8 @@ export class Db {
     } catch { throw new Fatal(`another guri is already using ${dir}`); }
 
     this.db = new Database(join(dir, "chat.db"), { create: true, strict: true });
+    const [{ version }] = this.sql("SELECT sqlite_version() AS version");
+    if (Bun.semver.order(version, "3.45.0") < 0) throw new Fatal(`the SQLite of this computer is ${version}, and guri needs 3.45 or later. On a Mac it comes with the system: update macOS`);
     this.db.exec(PRAGMAS);
     this.db.exec(SCHEMA);
   }
@@ -60,7 +62,7 @@ export class Db {
    */
   find(where, ...values) {
     const rows = this.sql(`
-      SELECT m.id, c.id AS channel, c.path, a.name AS author, a.model IS NULL AS person, m.content, m.read, m.at
+      SELECT m.id, c.id AS channel, c.path, a.name AS author, a.model IS NULL AS person, json(m.content) AS content, m.read, m.at
       FROM messages m JOIN channels c ON c.id = m.channel JOIN agents a ON a.id = m.author WHERE ${where} ORDER BY m.id`, ...values);
     return rows.map((row) => ({ ...row, person: Boolean(row.person), content: JSON.parse(row.content) }));
   }
@@ -72,8 +74,8 @@ export class Db {
   save({ id = null, channel, author, content, read = null }) {
     const [saved] = this.sql(`
       INSERT INTO messages (id, channel, author, content, read, at)
-      SELECT $id, $channel, a.id, $content, $read, $at FROM agents a WHERE a.name = $author
-      ON CONFLICT (id) DO UPDATE SET content = $content RETURNING id`, { id, channel, author, content: JSON.stringify(content), read, at: Date.now() });
+      SELECT $id, $channel, a.id, jsonb($content), $read, $at FROM agents a WHERE a.name = $author
+      ON CONFLICT (id) DO UPDATE SET content = excluded.content RETURNING id`, { id, channel, author, content: JSON.stringify(content), read, at: Date.now() });
     return this.find("m.id = ?", saved.id)[0];
   }
 
