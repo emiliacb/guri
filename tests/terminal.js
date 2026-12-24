@@ -22,6 +22,53 @@ export function createTerminal(guri) {
   const sees = (text) => until(() => shown().includes(text), `${text} in:\n${shown()}`);
   const chooses = (text) => until(() => chosen().includes(text), `${text} chosen, and not ${chosen()}, in:\n${shown()}`);
 
+  /** What is seen in a row, by column: the sidebars are written over it, after going to theirs. */
+  function cellsOf(row) {
+    const cells = [];
+    let column = 0;
+    for (const [, to, , text] of row.matchAll(/\x1b\[(\d+)G|(\x1b\[[0-9;?]*[a-zA-Z])|([^\x1b]+)/g)) {
+      if (to) column = Number(to) - 1;
+      for (const { segment } of new Intl.Segmenter().segment(text ?? "")) {
+        cells[column] = segment;
+        const size = Bun.stringWidth(segment);
+        if (size > 1) cells[column + 1] = "";
+        column += size;
+      }
+    }
+    return Array.from(cells, (cell) => cell ?? " ");
+  }
+  /** The screen as a person sees it. */
+  const seen = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => cellsOf(row).join("").trimEnd()).join("\n");
+
+  /** Where a text is, for the mouse. `after` is another one that has to be before it, in its row or above. */
+  function placeOf(text, after) {
+    const all = [...rows].sort(([a], [b]) => a - b).map(([number, row]) => ({ number, cells: cellsOf(row) }));
+    let start = after === undefined ? 0 : all.findIndex(({ cells }) => cells.join("").includes(after));
+    let from = after === undefined ? 0 : all[start]?.cells.join("").indexOf(after) + after.length;
+    for (; start < all.length && start >= 0; start++, from = 0) {
+      const at = all[start].cells.join("").indexOf(text, from);
+      if (at < 0) continue;
+      let length = 0;
+      const column = all[start].cells.findIndex((cell) => (length += cell.length) > at);
+      return { row: all[start].number, column: column + 1 };
+    }
+    throw new Error(`there is no ${text} in:\n${seen()}`);
+  }
+  const mouse = (button, { row, column }, end = "M") => press(`\x1b[<${button};${column};${row}${end}`);
+  async function click(text, { after, button = 0 } = {}) {
+    const at = placeOf(text, after);
+    await mouse(button, at);
+    await mouse(button, at, "m");
+  }
+  async function drag(from, to) {
+    const [start, end] = [placeOf(from), placeOf(to)];
+    await mouse(0, start);
+    await mouse(32, end);
+    await mouse(0, end, "m");
+  }
+  /** One step of the wheel over a text. */
+  const wheel = (text, { after, down = true } = {}) => mouse(down ? 65 : 64, placeOf(text, after));
+
   /** tui draws whole rows: it goes to the start of one, cleans it and writes it. */
   function read(data) {
     terminal.output += decoder.decode(data, { stream: true });
@@ -52,6 +99,6 @@ export function createTerminal(guri) {
     await sees("#sales");
   }
 
-  const terminal = { output: "", screen: undefined, chooses, chosen, code, copied, listed, open, opened, press, rows, sees, shown, start };
+  const terminal = { output: "", screen: undefined, chooses, chosen, click, code, copied, drag, listed, open, opened, press, rows, seen, sees, shown, start, wheel };
   return terminal;
 }
