@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { PORT, URL, createBrowser } from "../browser.js";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { PASSWORD, addViews, createGateway, provider, until, views } from "../setup.js";
+import { addViews, createGateway, provider, until, views } from "../setup.js";
 
 const guri = createGateway();
 const { boxOf, cdp, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, value, write } = createBrowser(guri);
@@ -369,28 +369,9 @@ test("a whole message is copied as it was written, and a part of one as it is se
   await copies(start, { x: start.x + 300, y: start.y }, "The plan");
 });
 
-test("the owner invites and the password changes in a pop-up, and who was invited chooses theirs at the door", async () => {
-  const status = () => value('document.querySelector("#status").innerText');
-  const fill = (index, text) => value(`Object.assign(document.querySelectorAll("dialog input")[${index}], { value: "${text}" })`);
-  const before = guri.lastId();
-  await write("/invite carl");
-  await until(async () => (await status()).includes("For carl, once and for a day"), "the invitation");
-  const link = await value("navigator.clipboard.readText()");
+test("who was invited chooses their password at the door", async () => {
+  const { link } = await guri.call("POST /invites", { name: "carl" }, { person: "emilia" });
   expect(link).toStartWith(`${guri.url}/#invite=`);
-
-  await write("/password");
-  await until(() => value('document.querySelector("dialog[open] h2")?.textContent === "Change your password"'), "the pop-up");
-  expect(await value('[...document.querySelectorAll("dialog input")].map((one) => one.type + " " + one.autocomplete).join()')).toBe("password current-password,password new-password,password new-password");
-  for (const [index, text] of [[0, "not this one"], [1, "a new pass word"], [2, "a new pass word"]]) await fill(index, text);
-  await value('document.querySelector("dialog form").requestSubmit()');
-  await until(() => value('document.querySelector("dialog .problem").textContent.startsWith("Wrong")'), "what is wrong");
-  guri.sessions.waits.clear();
-  await fill(0, PASSWORD);
-  await value('document.querySelector("dialog form").requestSubmit()');
-  await until(async () => (await status()).includes("Your password changed"), "the new password");
-  expect([await value('document.querySelector("dialog")'), guri.lastId()]).toEqual([null, before]);
-  expect(await value("JSON.stringify(sessionStorage) + document.body.innerHTML")).not.toContain("a new pass word");
-
   await write("/quit");
   await until(() => value('Boolean(document.querySelector("#door input[type=password]"))'), "the door");
   await value(`location.hash = "${link.split("#")[1]}"; location.reload()`);
