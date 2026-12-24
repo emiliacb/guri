@@ -2,6 +2,7 @@
 import { EMPTY, activityOf, connect, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "/ui.js";
 import { element } from "./element.js";
 import { icon } from "./icon.js";
+import { keepSideways, markdownNodes, selectedText } from "./markdown.js";
 import { addTooltip, withHint } from "./tooltip.js";
 
 const SOCKET = `ws://${location.host}/socket`;
@@ -21,7 +22,7 @@ export const noticeNode = (text) => element("span", "notice", text);
 export function messageNode({ person, author, content, waiting, color }, again = false, picked = false) {
   const { system, child, loading: progress, text } = content;
   const who = element("div", "who", person || !system ? `@${author}` : "system");
-  const body = element("div", "text", progress ?? (child ? "opened a subchannel" : text?.trim() || "(no reply)"));
+  const body = element("div", "text", ...(progress === undefined && !child ? markdownNodes(text?.trim() ? text : "(no reply)") : [progress ?? "opened a subchannel"]));
   const kinds = { message: true, person, system: system && !person, waiting, again, loading: progress !== undefined };
 
   if (color && !kinds.system) who.style.color = color;
@@ -378,6 +379,7 @@ function openChat(app, ui) {
 
   function drawThread(work) {
     const place = scroll.scrollTop;
+    const putSideways = keepSideways(thread);
     const loading = () => ui["work/show"]?.(work, Date.now() - since) ?? "…";
     nodes = [];
     progress = undefined;
@@ -397,6 +399,7 @@ function openChat(app, ui) {
       progress = () => { node.querySelector(".text").textContent = loading(); };
       return node;
     }));
+    if (shown === state.channel) putSideways();
     if (state.scroll > 1 && shown === state.channel) scroll.scrollTop = place; // what is being read stays still
     else scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight - (state.scroll ?? 0);
     shown = state.channel;
@@ -493,7 +496,7 @@ function openChat(app, ui) {
   chat.addEventListener("pointerdown", ({ target }) => { selecting = target !== field; });
   addEventListener("pointerup", async () => {
     if (!selecting) return;
-    await navigation.copy(getSelection().toString(), ui["message/copy"]);
+    await navigation.copy(selectedText(getSelection(), nodes), ui["message/copy"]);
     selecting = false;
     field.focus({ preventScroll: true });
     redraw();
