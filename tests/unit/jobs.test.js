@@ -1,0 +1,32 @@
+import { expect, test } from "bun:test";
+import { lasted, lineOf, workOf } from "../../src/jobs.js";
+
+const agents = [{ name: "emilia", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }, { name: "scout", model: "two" }];
+const place = (id, name, task) => ({ id, name, task: { agent: name.slice(1).split("/")[0], since: id, step: "", ...task } });
+const places = [
+  { id: 1, name: "#sales" }, { id: 2, name: "@claude" },
+  place(9, "@claude/prices page", { state: "needs", needs: { text: "Which price?" } }),
+  place(4, "@claude/new header", { state: "working", step: "Using bash" }),
+  place(5, "@guri/publish it", { state: "waiting", step: "After new header" }),
+  place(3, "@guri/flights", { state: "needs", needs: { text: "The page did not open", failed: true } }),
+  place(6, "@guri/texts", { state: "done", result: "four lines" }),
+  place(7, "@guri/days", { state: "done", result: "" }),
+];
+const seen = (shown) => workOf(places, agents, shown).rows.map(({ title, text = "" }) => `${title}: ${text}`);
+
+test("the tasks are in their parts, by when they started, and the archived ones are folded", () => {
+  expect(seen()).toEqual(["flights: The page did not open", "prices page: Which price?", "new header: Using bash", "publish it: After new header", "Archived: "]);
+  expect(seen({ folded: false }).slice(-3)).toEqual(["Archived: ", "days: Archived", "texts: Goal met"]);
+  expect(workOf(places.slice(0, 2), agents).rows).toEqual([]);
+});
+
+test("there is a tab for each agent, which leaves only its tasks, with a mark if one needs the person", () => {
+  const { tabs } = workOf(places, agents);
+  expect(tabs.map(({ title, current, news = false }) => [title, current, news])).toEqual([["All", true, false], ["guri", false, true], ["claude", false, true], ["scout", false, false]]);
+  expect(seen({ only: "claude" })).toEqual(["prices page: Which price?", "new header: Using bash"]);
+  expect(seen({ only: "gone" })).toEqual(seen());
+});
+
+test("a clock has seconds, and then minutes", () => {
+  expect([lasted(-5), lasted(59_999), lasted(65_000), lineOf({ state: "working" })]).toEqual(["0s", "59s", "1m 05s", ""]);
+});

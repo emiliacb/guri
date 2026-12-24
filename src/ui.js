@@ -3,7 +3,7 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, what a plugin shows in view.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, what a plugin shows in view.js, the work of the agents in jobs.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
@@ -18,6 +18,7 @@ export { machineLines, machineText } from "./machines.js";
 export { parseMarkdown } from "./markdown.js";
 export { waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel } from "./panel.js";
+export { PARTS, lasted } from "./jobs.js";
 export { EMPTY, activityOf, channelText, loadingText, threadOf, when } from "./thread.js";
 export { connect };
 
