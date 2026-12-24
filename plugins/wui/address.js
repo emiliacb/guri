@@ -7,9 +7,9 @@ export function createAddress(changed) {
     /** @returns {{ name?: string, of?: string }} the page, and what it is of */
     at() {
       const [, name, of] = location.hash.match(/^#\/([a-z]+)(?:\/([^/]+))?$/) ?? [];
-      return { name, of };
+      return { name, of: of && decodeURIComponent(of) };
     },
-    go(name, of) { location.hash = of === undefined ? `/${name}` : `/${name}/${of}`; },
+    go(name, of) { location.hash = of === undefined ? `/${name}` : `/${name}/${encodeURIComponent(of)}`; },
     /** Goes back to the conversation. */
     leave() {
       if (!location.hash.startsWith("#/")) return;

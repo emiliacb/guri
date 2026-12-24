@@ -1,0 +1,27 @@
+#page { display: grid; grid-template-columns: 248px minmax(0, 1fr); overflow: hidden; }
+[data-by="pointer"] #page button:focus-visible { outline: 0; }
+.sections { border-right: 1px solid var(--line); }
+.sections .top { justify-content: start; gap: 6px; padding-left: 10px; }
+#page .page { height: 100%; padding-top: 44px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
+#page h1 { font-size: 22px; }
+#page article section { margin-top: 28px; }
+#page article .settings { margin-top: 0; }
+#page h2 { margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+
+.setting > .control { display: flex; flex: 0 1 auto; align-items: center; justify-content: end; gap: 8px; max-width: 60%; }
+.setting p:empty, .control:empty, .inside-item:empty { display: none; }
+.setting .noted { color: var(--warn); }
+.setting .written { margin-top: 6px; color: var(--text); white-space: pre-wrap; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.value { color: var(--quiet); overflow-wrap: anywhere; }
+.control .value { flex: 0 1 auto; min-width: 0; text-align: right; }
+
+/* One of a list, with its options below. */
+.item-box + :is(.item-box, .setting), .setting + .item-box { border-top: 1px solid var(--line); }
+.item-box > button.setting { width: 100%; gap: 12px; border-radius: 12px; }
+button.setting > .icon { color: var(--quiet); transition: transform 150ms var(--ease-out); }
+button.setting[aria-expanded="true"] > .icon { transform: rotate(90deg); }
+[data-by="keys"] button.setting > .icon { transition: none; }
+.inside-item { margin: 0 12px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--back); }
+@media (hover: hover) and (pointer: fine) { button.setting:hover { background: var(--hover); } }
+
+@media (prefers-reduced-motion: reduce) { button.setting > .icon { transition: none; } }

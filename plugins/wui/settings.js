@@ -1,0 +1,149 @@
+/** The settings, in the place of the chat: the sections at the left, and the options of the one that is open. */
+import { createPanel, when } from "/ui.js";
+import { avatar } from "./avatar.js";
+import { button, element } from "./element.js";
+import { icon } from "./icon.js";
+import { keep } from "./keep.js";
+import { optionNode, updateOption } from "./option.js";
+import { withHint } from "./tooltip.js";
+
+const ICONS = { profile: "user", accounts: "link", notifications: "bell", agents: "bot", people: "users", plugins: "plug", advanced: "sliders" };
+
+/** The sections with a title over the ones that share it. */
+const rowsOf = (sections) => sections.flatMap((section, i) => [...(section.part === sections[i - 1]?.part ? [] : [{ name: `part/${section.part}`, part: section.part }]), section]);
+
+/** One of a list, which shows its own options when it is open. With only an action, that is seen without opening it. */
+function itemOf({ name, title, help, color, at, options }, list) {
+  const about = [help, at && when(at)].filter(Boolean).join(" · ");
+  const [only] = options;
+  if (options.length === 1 && only.type === "action") return { ...only, title, help: about, who: title.startsWith("@") };
+  return { name: `${list}/${name}`, item: true, title, help: about, color, options };
+}
+
+/** The groups of a section, each one in a box, and each list in one of its own. */
+const boxesOf = ({ title: section, groups }) => groups.flatMap(({ title, options }, group) => {
+  const boxes = [];
+  for (const option of options) {
+    if (option.type === "list") boxes.push({ list: true, title: option.title === section ? "" : option.title, rows: option.items.map((item) => itemOf(item, option.name)) });
+    else if (!boxes.length || boxes.at(-1).list) boxes.push({ title: boxes.length ? "" : title, rows: [option] });
+    else boxes.at(-1).rows.push(option);
+  }
+  return boxes.map((box, i) => ({ ...box, key: `${group}/${i}` }));
+});
+
+/**
+ * @param {object} options
+ * @param {HTMLElement} options.node
+ * @param {any} options.app
+ * @param {() => void} options.redraw
+ * @param {{ go: (section: string) => void, leave: () => void }} options.on
+ */
+export function createSettings({ node, app, redraw, on }) {
+  const panel = createPanel({ app, redraw });
+  const back = button("leave", "icon-button", icon("chevron-left", { size: 17 }));
+  const list = element("div", "list");
+  const menu = element("nav", "sections", element("div", "top", withHint(back, "Back to the conversation", "Esc"), element("b", "", "Settings")), list);
+  const problem = Object.assign(element("p", "problem"), { role: "alert" });
+  const pages = element("div");
+  const body = element("section", "page", problem, pages);
+
+  const opened = new Set(); // the ones of a list, by name
+  let attends = false; // it takes the keys once there is something to give them to
+
+  menu.ariaLabel = "Settings";
+  node.append(menu, body);
+
+  function drawSections(sections, current) {
+    keep(list, rowsOf(sections), {
+      key: ({ name }) => name,
+      make({ name, title, part }) {
+        if (name.startsWith("part/")) return element("div", "row plain", element("h2", "", part));
+        const open = Object.assign(button("section", "open", element("span", "lead", icon(ICONS[name] ?? "sliders", { size: 15 })), element("span", "name", title)), { section: name });
+        return element("div", "row channel", open);
+      },
+      update(row, { name }) {
+        const isCurrent = name === current?.name;
+        row.classList.toggle("current", isCurrent);
+        row.firstChild.ariaCurrent = isCurrent ? "page" : null;
+      },
+    });
+  }
+
+  function itemNode({ title }) {
+    const open = button("item", "setting", ...(title.startsWith("@") ? [avatar(app, title)] : []), element("div", "", element("b", "", title)), element("span", "value"), icon("chevron-right", { size: 15 }));
+    return element("div", "item-box", open, element("div", "inside-item"));
+  }
+
+  function updateItem(node, item) {
+    const [open, inside] = node.children;
+    const isOpen = opened.has(item.name);
+    node.item = item;
+    open.ariaExpanded = String(isOpen);
+    open.querySelector(".value").textContent = item.help;
+    keep(inside, isOpen ? item.options : [], rows);
+  }
+
+  const rows = {
+    key: ({ name }) => name,
+    make: (row) => row.item ? itemNode(row) : optionNode(...(row.who ? [avatar(app, row.title)] : [])),
+    update: (node, row) => row.item ? updateItem(node, row) : updateOption(node, row),
+  };
+
+  function drawSection(page, section) {
+    page.children[1].textContent = section.help;
+    keep(page.children[2], boxesOf(section), {
+      key: ({ key }) => key,
+      make: () => element("section", "", element("h2"), element("div", "settings")),
+      update(box, { title, rows: inBox }) {
+        const [heading, inside] = box.children;
+        heading.textContent = title ?? "";
+        heading.hidden = !title;
+        keep(inside, inBox, rows);
+      },
+    });
+  }
+
+  node.addEventListener("click", ({ target }) => {
+    const pressed = target.closest("button");
+    const { act } = pressed ?? {};
+    if (act === "leave") api.escape();
+    else if (act === "section") {
+      app.state.notice = "";
+      on.go(pressed.section);
+    } else if (act === "item") {
+      const { name } = pressed.parentNode.item;
+      if (!opened.delete(name)) opened.add(name);
+      redraw();
+    }
+  });
+
+  const api = {
+    /** @param {string} [name] the section that the address says. Without one, the first */
+    update(name) {
+      const { sections, error } = panel.read();
+      const found = sections.find((one) => one.name === name);
+      const section = found ?? sections[0];
+      if (name && !found && sections.length) {
+        app.state.notice = `there are no settings called ${name}`;
+        on.go(section.name);
+      }
+      problem.textContent = error;
+      drawSections(sections, section);
+      keep(pages, section ? [section] : [], { key: (one) => one.name, make: ({ title }) => element("article", "", element("h1", "", title), element("p", "quiet"), element("div")), update: drawSection });
+      if (attends && section) api.focus();
+      document.title = `${section?.title ?? "Settings"} · guri`;
+    },
+    /** Gives it the keys, on the section that is open. */
+    focus() {
+      const current = list.querySelector(".current button");
+      attends = !current;
+      (current ?? back).focus({ preventScroll: true });
+    },
+    /** Goes back to the conversation. */
+    escape() {
+      app.state.notice = "";
+      on.leave();
+    },
+  };
+  return api;
+}
