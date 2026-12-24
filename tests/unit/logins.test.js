@@ -158,3 +158,18 @@ test("a session without the password only opens the accounts with it, once, and 
   expect(third.agent("emilia").subscriptions).toEqual({});
   third.close();
 });
+
+test("the settings say what is linked, link it and take it away, only for its person", async () => {
+  const guri = createGateway(withMoon());
+  const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).login("ana")];
+  const optionsOf = async (me) => (await me.ask("GET /settings?section=accounts")).sections[0].groups.find(({ title }) => title === "Moon").options;
+  const [link] = await optionsOf(emilia);
+  expect(link).toMatchObject({ name: "login.moon.link", title: "Log in with Moon", change: { path: "POST /logins/moon" }, fields: [{ name: "password", type: "secret" }] });
+  await emilia.ask(link.change.path, { account: "7", password: PASSWORD });
+  const [who, again, end] = await optionsOf(emilia);
+  expect([who.value, again.title, end.change]).toEqual(["7@moon", "Link another one", { path: "DELETE /logins/:way", input: { way: "moon" } }]);
+  expect(await optionsOf(ana)).toHaveLength(1);
+  await emilia.ask("DELETE /logins/moon");
+  expect(await optionsOf(emilia)).toEqual([link]);
+  guri.close();
+});
