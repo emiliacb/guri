@@ -1,0 +1,61 @@
+import { beforeEach, expect, test } from "bun:test";
+import { createCenter, linksIn } from "../../src/center.js";
+import { readView } from "../../src/view.js";
+
+const open = (channel) => [{ title: "open", path: "GET /channels/:channel", input: { channel } }];
+const data = {
+  "GET /list": { title: "Notes", rows: [{ id: 1, title: "later", status: "doing", actions: open(1) }, { id: 2, title: "now", actions: [...open(2), { title: "stop", key: "s", path: "x" }] }] },
+  "GET /board": { kind: "board", columns: [{ title: "a", cards: [{ id: 1, title: "one", agent: "guri", actions: open(1) }, { id: 2, title: "two", agent: "claude", actions: open(2) }] }, { title: "b" }, { title: "c", cards: [{ id: 3, title: "three", agent: "claude", actions: open(3) }] }] },
+  "GET /wiki": { kind: "pages", pages: [{ name: "Home", title: "Wiki", channel: 5, link: "wiki" }, { name: "Trip", channel: 6 }], page: { channel: 5, title: "Wiki", parts: [{ id: 1, content: { text: "see [[trip]] and [[New one]]" } }], tasks: [] } },
+};
+let did, app, center;
+beforeEach(() => {
+  did = [];
+  const views = [{ path: "GET /list", title: "Notes" }, { path: "GET /board", title: "Board", kind: "board" }, { path: "GET /wiki", title: "Wiki", kind: "pages", channel: "wiki" }];
+  const names = { 4: "#sales", 5: "#wiki", 6: "#wiki/trip" };
+  app = { state: { channel: 4 }, views: () => views, view: (path) => ({ loaded: true, ...readView(data[path]) }), unseen: (id) => id === 1 ? 2 : 0, places: () => [], agents: () => [{ name: "guri", model: "one" }, { name: "claude", model: "two" }], placeName: (id) => names[id] ?? "" };
+  center = createCenter({ app, act: (path, action, stays) => did.push(`${action.title} ${stays}`), edit: async (path, input) => { did.push(`${path} ${JSON.stringify(input)}`); return { join: 9 }; }, go: (channel) => did.push(`go ${channel}`), seek: (start) => did.push(`seek ${start}`), redraw() {} });
+});
+const press = (...keys) => keys.map((key) => center.press(key)).at(-1);
+
+test("a list covers the conversation, with the rows of each status together", () => {
+  expect([center.shown(), press("down")]).toEqual([undefined, undefined]);
+  center.open("GET /list");
+  expect(center.shown()).toMatchObject({ kind: "list", title: "Notes", note: "", rows: [{ title: "now" }, { header: "doing" }, { title: "later", news: true }] });
+  expect([center.covers(), center.chosen(), center.hint()]).toEqual([true, 2, "Enter open · s stop · Escape goes back"]);
+  press("s", "down", "enter", "x", "#");
+  expect(did).toEqual(["stop true", "open false", "seek #"]);
+  expect([press("left"), press("\x03"), press("x")]).toEqual([undefined, undefined, true]); // the sides are next to it, Ctrl+C closes the screen, and there is nowhere to write
+  expect([center.leave(), center.covers(), center.leave()]).toEqual([true, false, false]);
+});
+
+test("a board has the cards of one agent or of all, and the arrows go over an empty column", () => {
+  center.open("GET /board");
+  press("right");
+  expect(center.chosen()).toBe(3);
+  expect(press("right")).toBe(undefined);
+  press("left", "down");
+  expect(center.chosen()).toBe(2);
+  app.state.only = "claude";
+  expect(center.shown().columns.map(({ cards }) => cards.map(({ id }) => id))).toEqual([[2], [], [3]]);
+});
+
+test("a channel that a view of pages keeps is a page, with a side that has its messages", () => {
+  center.open("GET /wiki");
+  expect(did).toEqual(["go #wiki"]);
+  app.state.channel = 5;
+  expect([center.covers(), center.side(), center.chosen(), press("down")]).toEqual([false, "page", undefined, undefined]);
+  center.pick();
+  press("down", "enter");
+  center.run("link New one");
+  center.run("link trip");
+  expect(did.slice(1)).toEqual(["go 6", 'POST /wiki/pages {"name":"New one"}', "go 6"]);
+  center.turn();
+  expect([center.shown(), center.side()]).toEqual([undefined, "messages"]);
+  app.state.channel = 6;
+  expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
+});
+
+test("a link has its name without the spaces around it", () => {
+  expect(linksIn("a [[ one ]] [x] [[two\n]] [[]]")).toEqual(["one"]);
+});
