@@ -1,0 +1,11 @@
+{
+  "about": { "title": "Wiki", "help": "Pages that people and agents write together" },
+  "GET /wiki": { "function": "read", "by": "person", "params": ["channel?"], "help": "the pages of the wiki, and the one of a channel, or the first one", "view": "Wiki", "kind": "pages", "icon": "book", "place": "center", "order": 1, "channel": "wiki" },
+  "POST /wiki/pages": {
+    "function": "create",
+    "by": "person bot",
+    "params": ["name", "inside?"],
+    "help": "create a page of the wiki, or one inside the page with that id. If it is there already, only its id comes back",
+    "call": "{name, inside?}: creates a page of the wiki, which is a channel inside wiki, or inside the page whose path you give. Each message there is a part of the page, in Markdown: write only its text, and change a part with PATCH /messages/:id. [[name]] is a link to another page."
+  }
+}
