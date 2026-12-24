@@ -85,14 +85,14 @@ test("each thing of the menu does what it says", async () => {
     const box = await boxOf(text);
     for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, "right");
   };
-  const choose = async (row, text) => {
+  const choose = async (row, text, next = "#field") => {
     await rightClick(row);
     await until(label, "the menu");
     await Bun.sleep(200); // it is not moving anymore
     const at = await value(`(() => { const { x, y } = [...document.querySelectorAll(".menu .item")].find((one) => one.checkVisibility() && one.innerText.includes("${text}")).getBoundingClientRect(); return { x: x + 12, y: y + 8 }; })()`);
     await mouse("mouseMoved", at, "none");
     for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at);
-    await until(() => value('!document.querySelector("ui-menu") && document.activeElement.id === "field"'), "the menu is closed");
+    await until(() => value(`!document.querySelector("ui-menu") && document.activeElement.matches("${next}")`), "the menu is closed");
   };
   const status = () => guri.statuses().find(({ name }) => name === "doing");
 
@@ -114,9 +114,10 @@ test("each thing of the menu does what it says", async () => {
   await choose("#terminal", "See what is inside");
   await shows("left", "‹#terminal,>trip");
   await press("Escape");
-  await choose("#terminal", "New channel inside");
-  expect(await value('document.querySelector("#field").value')).toBe("/create terminal/");
-  await value('document.querySelector("#field").value = ""');
+  await choose("#terminal", "New channel inside", '#prompt .small');
+  expect(await value("document.activeElement.value")).toBe("#terminal/");
+  await press("Escape");
+  await until(() => value('document.activeElement.id === "field"'), "the text has the keys");
 
   await rightClick("#sales");
   await until(async () => await label() === "#sales", "the menu of one row");

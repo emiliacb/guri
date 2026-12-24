@@ -3,11 +3,12 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, the names of the channels in places.js, what is asked for in secrets.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, the names of the channels in places.js and what finds them in seek.js, what is asked for in secrets.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { connect } from "./client.js";
 import { readPlace, startOfPlace, writePlace } from "./places.js";
 import { createSecrets } from "./secrets.js";
+import { createSeeker } from "./seek.js";
 import { createSidebars, readView } from "./sidebar.js";
 
 export { parseMarkdown } from "./markdown.js";
@@ -190,15 +191,18 @@ export function createApp(where, { state, quit }) {
     });
   }
 
+  async function follow({ join, id }) {
+    if (id > last && live) await new Promise((done) => waiters.push({ id, done })); // so whoever waits for this already sees the message
+    if (!join) return;
+    moves++;
+    await load(join);
+    move(join);
+  }
+
   async function submit(text, channel, before) {
     try {
       const place = readPlace(text);
-      const { join, id } = await (place ? visit(place) : gateway.call(...callOf(text, moves === before ? channel : state.channel, state.person))); // what was typed after "@guri" is for guri
-      if (id > last && live) await new Promise((done) => waiters.push({ id, done })); // so whoever waits for this already sees the message
-      if (!join) return;
-      moves++;
-      await load(join);
-      move(join);
+      await follow(await (place ? visit(place) : gateway.call(...callOf(text, moves === before ? channel : state.channel, state.person)))); // what was typed after "@guri" is for guri
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel);
       else tell(error.message);
@@ -226,6 +230,8 @@ export function createApp(where, { state, quit }) {
       return other;
     },
     call: gateway.call,
+    /** Goes to a place, and creates it if there is none. It throws what the gateway says. */
+    visit: async (place) => follow(await visit(place)),
     messages: messagesOf,
     /** What a bot is doing in a channel: who, the `type` of step and the `tool` that it uses. */
     work(channel) {
@@ -337,6 +343,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
   const sides = createSidebars({ app, go, edit, tell });
+  const seeker = createSeeker({ app, go, redraw });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
 
   function go(channel) {
@@ -449,6 +456,11 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
   function attend(key) {
     if (key !== "backspace") erased.times = 0;
     if (secrets.asking()) return secrets.press(key);
+    if (key === "ctrl+g") {
+      release();
+      seeker.open();
+      return true;
+    }
     if (key === "escape" && !sides.question()) {
       if (!sides.isOpen() && picked === undefined && !matches().items.length && app.work(state.channel)) app.call("DELETE /channels/:channel/turn", { channel: state.channel }).catch(warn);
       release();
@@ -515,6 +527,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
     drawer() {
       if (sides.question()) return sides.question();
+      if (seeker.asked()) return seeker.drawer();
       const { items, choosing } = matches();
       return { items, chosen: choosing ? chosen : -1 };
     },
@@ -532,23 +545,38 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       sides.choose(...what);
       redraw();
     },
-    /** A click on one of the things in the drawer, which only a question attends. */
+    /** A click on one of the things in the drawer, which only a question and the field of the place attend. */
     pick(index) {
+      if (seeker.asked() && index >= 0) return void seeker.finish(index);
       if (!sides.question() || index < 0) return;
       sides.press(index === sides.question().chosen ? "enter" : "down");
       if (sides.question()) sides.press("enter");
       redraw();
     },
     edit,
-    /** The small field that is open, apart from the one of the messages: the `start` of its text and a `hint`. It is the same object until it is closed. */
-    small: sides.naming,
+    /** The small field that is open, apart from the one of the messages: the `start` of its text, a `hint`, and whether it is for the `place`. It is the same object until it is closed. */
+    small: () => sides.naming() ?? seeker.asked(),
+    /** What is written in it now, or a step up or down in what fits. */
+    type(text, step = 0) {
+      if (!seeker.asked()) return;
+      seeker.type(text);
+      if (step) seeker.move(step);
+      redraw();
+    },
     /** Enter in it. It stays open if something is wrong. */
     finish(text) {
-      sides.giveName(text).then(redraw);
+      if (seeker.asked()) seeker.finish();
+      else sides.giveName(text).then(redraw);
       redraw();
     },
     leave() {
       sides.leaveName();
+      seeker.leave();
+      redraw();
+    },
+    seek(start) {
+      release();
+      seeker.open(start);
       redraw();
     },
     askName(...what) {
@@ -557,8 +585,9 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     },
     /** What the keys do with what is chosen, and what that channel has, or the one on the screen. */
     about() {
+      if (seeker.asked()) return "Enter goes · ↑ ↓ choose · Escape cancels";
       const { row, text, keys } = sides.chosen();
-      return text ?? [keys, channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {})].filter(Boolean).join(" · ");
+      return text ?? ([keys, channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {})].filter(Boolean).join(" · ") || "Ctrl+G goes to another place");
     },
     /** Something was pasted. */
     close: release,

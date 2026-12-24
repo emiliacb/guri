@@ -15,11 +15,12 @@ const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[2J"; // 
 const LEAVE = "\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
-const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x12": "ctrl+r", "\x13": "ctrl+s" };
+const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x07": "ctrl+g", "\x12": "ctrl+r", "\x13": "ctrl+s" };
 const LOGIN_TRIES = 3;
 const DRAWER_ROWS = 10; // commands or channels that the drawer shows at once
 const PINNED_ROWS = 3; // of the message that stays at the top
 const SIDEBAR = 24; // columns
+const PLACE_FIELD = 36; // columns
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
 
 // ─── Text ───────────────────────────────────────────────────────────────────────────────────────────
@@ -371,9 +372,13 @@ function openScreen(app, attach) {
   /** What is typed while a small field is open. */
   function typeSmall(part) {
     const key = KEYS[part.replace("O", "[")];
-    if (key === "enter") navigation.finish(line.text);
+    if (key === "up" || key === "down") navigation.type(line.text, key === "up" ? -1 : 1);
+    else if (key === "enter") navigation.finish(line.text);
     else if (key === "escape") navigation.leave();
-    else line = typeIn(line, part);
+    else {
+      line = typeIn(line, part);
+      navigation.type(line.text);
+    }
     redraw();
   }
 
@@ -389,7 +394,8 @@ function openScreen(app, attach) {
 
     const asking = navigation.asking();
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
-    const box = inputRows(labelOf(asking ? asking.label ?? "token" : app.placeName(state.channel)), written, editor.cursor, width);
+    const label = small?.place ? `${lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint)}  ` : labelOf(asking ? asking.label ?? "token" : app.placeName(state.channel));
+    const box = inputRows(label, written, editor.cursor, width);
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
@@ -451,7 +457,7 @@ function openScreen(app, attach) {
     const focused = lists.some(({ list }) => list.focused);
     const sides = lists.filter(({ where, list }) => columns >= WIDE[where] || list.focused)
       .map(({ where, list }) => ({ column: where === "left" ? 1 : columns - breadth + 1, rows: sidebarRows(list, where, rows.length, breadth, line) }));
-    const cursor = focused ? "" : `\x1b[${room + options.length + 2 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
+    const cursor = focused || small ? "" : `\x1b[${room + options.length + 2 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
     shown = { rows, messages, sides, left, cursor };
     show();
   }
