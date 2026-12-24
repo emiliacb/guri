@@ -397,7 +397,7 @@ function openScreen(app, attach) {
     const label = small?.place ? `${lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint)}  ` : labelOf(asking ? asking.label ?? "token" : app.placeName(state.channel));
     const box = inputRows(label, written, editor.cursor, width);
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
-    const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
+    const first = small?.place ? 0 : Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
     const options = asking ? accountRows(asking, width).slice(0, Math.max(0, height - size - 2)) : items.length ? drawerRows(items, chosen, height - size - 2, width) : [];
     const room = Math.max(0, height - size - 1 - options.length);

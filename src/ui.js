@@ -585,7 +585,8 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     about() {
       if (seeker.asked()) return "Enter goes · ↑ ↓ choose · Escape cancels";
       const { row, text, keys } = sides.chosen();
-      return text ?? ([keys, channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {})].filter(Boolean).join(" · ") || "Ctrl+G goes to another place");
+      const info = channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {});
+      return text ?? (row ? (info ? `${info} · Ctrl+O options` : keys) : info || "Ctrl+G goes to another place");
     },
     /** Something was pasted. */
     close: release,

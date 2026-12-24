@@ -140,7 +140,7 @@ test("in the terminal the same keys open the same fields, in the row", async () 
   expect(names()).not.toContain("gone");
 
   await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("new trip"); });
-  await terminal.sees("Ctrl+R rename · Ctrl+S new status");
+  await terminal.sees("Ctrl+O options, R rename, S new status");
   await terminal.press("\x12", "\x15", "\x1b[200~old\n trip\x1b[201~");
   await until(() => terminal.listed().includes("old trip"), () => terminal.shown());
   await terminal.press("\r");
@@ -226,7 +226,16 @@ test("in the terminal a key opens the same field", async () => {
   await terminal.press("\x07", "terminal/one more", "\r");
   await until(() => guri.exists("terminal/one more"));
   await until(() => /#terminal\/one more.*a draft/.test(terminal.shown().split("\n").at(-1)), () => terminal.shown());
-  await terminal.press("\x07", "#sal", ESCAPE);
+  await terminal.press("\x07", "\t", "\x12", ESCAPE); // keys that write nothing leave the name
+  await terminal.press("\x07", "\t");
+  expect(terminal.shown().split("\n").at(-1)).toContain("#terminal/one more");
+  await terminal.press(ESCAPE, "\x05", ...Array(16).fill("\x1b[200~line\n\x1b[201~"), "\x07", "#sal");
+  await terminal.sees("#sal ");
+  await terminal.sees("Create #sal");
+  await terminal.press(ESCAPE, "\x15");
+  await until(() => !terminal.shown().includes("Create #sal"));
+  while (/line/.test(terminal.shown())) await terminal.press("\x7f\x7f\x7f\x7f\x7f");
+  await terminal.press("a draft", "\x07", "#sal", ESCAPE);
   await until(() => /#terminal\/one more.*a draft/.test(terminal.shown().split("\n").at(-1)), () => terminal.shown());
   await terminal.press("\x05\x15");
 });
@@ -248,6 +257,15 @@ test("a click on a subchannel opens it", async () => {
   await browser.opens("#terminal");
   await browser.clickOn(".card", "#terminal/one more");
   await browser.opens("#terminal/one more");
+});
+
+test("what a channel has is seen while it is chosen, with the key of its options", async () => {
+  guri.editChannel(guri.channelId("sales"), { goal: "sell ten boats" });
+  await terminal.press("#'my sales'\r", LEFT);
+  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("#sales"); });
+  await terminal.sees("sell ten boats");
+  await terminal.sees("· Ctrl+O options");
+  await terminal.press(ESCAPE);
 });
 
 test("the options of a row are the same in the two screens", async () => {
