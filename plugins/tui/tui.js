@@ -66,7 +66,7 @@ function cardText({ name, ...child }, picked) {
 /** The rows of a message. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
 function messageRows({ person, author, content, waiting, color }, width, again = false, picked = false) {
   const called = color ? tint(color, `@${author}`) : `@${author}`;
-  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(90, "system") : paint(color ? 1 : "1;32", called)} `;
+  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
   const text = clean(content.text ?? "");
   const drawn = content.loading || (content.child && cardText(content.child, picked));
   const indent = Bun.stringWidth(who);
@@ -157,7 +157,7 @@ function drawerRows(items, chosen, room, width) {
 /** Cut if it is wider than that. */
 const short = (text, width) => fit(text, Math.min(width, Bun.stringWidth(text)));
 
-const newText = (unseen, news) => unseen ? `${unseen > 99 ? "99+" : unseen}${news ? NEWS : ""}` : news && NEWS;
+const newText = (unseen, news, failed) => unseen ? `${unseen > 99 ? "99+" : unseen}${failed ? "!" : ""}${news ? NEWS : ""}` : news && NEWS;
 
 /** The titles of the tabs in one row, from the first one that lets the current one be seen. */
 function tabsRow(tabs, onBar, held, width) {
@@ -176,11 +176,11 @@ function sidebarRows({ tabs, onBar, note, failed, above, rows, bottom, current, 
     ...(note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, width - 1))) : []),
   ];
   const first = Math.max(0, (chosen < 0 ? current : chosen) - (height - head.length) + 1);
-  const list = rows.slice(first).map(({ title, text, more, header, folded, count, pinned, key, naming, unseen, news }, i) => {
+  const list = rows.slice(first).map(({ title, text, more, header, folded, count, pinned, key, naming, unseen, news, failed }, i) => {
     if (naming) return ` ${lineRow(small, width - 3, naming.hint)} `;
     const at = first + i;
     const mark = header ? `${folded ? "▸" : "▾"} ` : "";
-    const end = at === chosen && held ? "↕" : header ? [newText(0, news), pinned && "•", key, count].filter(Boolean).join(" ") : [text && short(clean(text), Math.floor(width / 3)), newText(unseen, news), more && "›"].filter(Boolean).join(" ");
+    const end = at === chosen && held ? "↕" : header ? [newText(0, news), pinned && "•", key, count].filter(Boolean).join(" ") : [text && short(clean(text), Math.floor(width / 3)), newText(unseen, news, failed), more && "›"].filter(Boolean).join(" ");
     const row = `${fit(` ${mark}${clean(title)}`, width - 3 - Bun.stringWidth(end))} ${end} `;
     return paint(at === chosen ? 7 : at === current ? 1 : header ? 36 : unseen || news ? 39 : 90, row);
   });

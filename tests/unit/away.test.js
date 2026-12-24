@@ -2,7 +2,7 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { tryOut } from "../../src/gateway.js";
 import { Fatal } from "../../src/guri.js";
-import { addPlugin, close, createData, createGuri, provider, say, settle } from "../setup.js";
+import { addPlugin, close, createData, createGuri, provider, say, settle, until } from "../setup.js";
 
 const SEND = "bridge/pigeon/send";
 const AWAY = "PUT /agents/:name/away";
@@ -151,6 +151,28 @@ test("what can never arrive is left, without a message about it", async () => {
   expect([pigeon.tried, guri.lastId()]).toEqual([1, last]);
 });
 
+test("what the person left behind while one was being sent is not told again", async () => {
+  const guri = openOn();
+  turnOn(guri);
+  await later(guri, 60);
+  const sending = Promise.withResolvers();
+  pigeon.fail = () => sending.promise;
+  addPlugin(guri.dir, "pigeon", "export const send = async (message) => { pigeon.tried++; await pigeon.fail(message); pigeon.sent.push(message); };", { [SEND]: { function: "send", help: "is for the tests" } });
+  await guri.plugins.forget();
+  guri.readPaths();
+  write(guri, "@emilia one");
+  setSystemTime(new Date(now += 1_000));
+  guri.attention.away.attend();
+  await until(() => pigeon.tried === 1);
+  write(guri, "@emilia two");
+  turnOn(guri, "emilia", "");
+  turnOn(guri);
+  sending.resolve();
+  await settle(guri);
+  await later(guri, 60);
+  expect(texts()).toEqual(["ana named you in #terminal"]);
+});
+
 test("there is a limit in an hour for each person, and the rest goes in one, also after turning it off and on", async () => {
   const guri = openOn();
   turnOn(guri);
@@ -197,6 +219,15 @@ test("it only goes to the account that the person linked, for what they can read
   expect(pigeon.sent).toHaveLength(1);
   expect(own("emilia")).toEqual([["emilia", undefined, []]]);
   expect(() => turnOn(guri)).toThrow("it can be nothing yet");
+});
+
+test("an account linked before guri kept where to answer is offered once the person writes there", async () => {
+  const guri = openOn();
+  const { to: _, at: __, ...old } = link("emilia", "7");
+  guri.bridges.save({ links: [old] });
+  expect(() => turnOn(guri)).toThrow("it can be nothing yet");
+  await guri.bridges.receive("pigeon", { from: "7", text: "hello" });
+  expect(turnOn(guri).text).toContain("pigeon");
 });
 
 test("a bot turns it on only for who asks, and cannot say where it goes or what it says", async () => {

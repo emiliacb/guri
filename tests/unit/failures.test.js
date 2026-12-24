@@ -1,6 +1,7 @@
 /** What a person asked for and did not end well stays in its channel. */
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { Fatal } from "../../src/guri.js";
+import { seenBy } from "../../src/rows.js";
 import { createGuri, lastRead, provider, say, settle } from "../setup.js";
 
 afterEach(() => setSystemTime());
@@ -58,4 +59,16 @@ test("the bots that write too much to each other say that they stopped", async (
   provider.answers = Array.from({ length: 14 }, (_, i) => i % 2 ? "@guri yes" : "@helper no");
   await say(guri, "@guri talk to helper");
   expect(failures(guri).map(({ content }) => content.text)).toEqual(["the bots stopped after 10 messages in a row"]);
+});
+
+test("a screen gets the mark of a failure with its message and in the row of the channel, until it is seen", async () => {
+  const guri = createGuri();
+  provider.answers = [new Fatal("no money")];
+  await say(guri, "@guri hello");
+  const see = (person) => seenBy(guri, person);
+  const row = (person) => see(person).rows.channel.find(({ path }) => path === "terminal");
+  expect(see("emilia").messages("TRUE").at(-1)).toMatchObject({ content: { system: true, failed: true } });
+  expect([row("emilia").unseen, row("emilia").failed, row("ana").failed]).toEqual([1, 1, 1]);
+  guri.attention.see("emilia", guri.channelId("terminal"), guri.lastId());
+  expect([row("emilia").failed, row("ana").failed]).toEqual([0, 1]);
 });

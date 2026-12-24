@@ -58,10 +58,10 @@ export function seenBy(guri, person) {
   for (const { name, model } of guri.agents()) if (model) guri.channelId(guri.pathOf(`@${name}`, person)); // a private conversation with each bot, even if it is empty
   const work = workRows(guri);
   const counts = countsOf(guri);
-  const unseen = guri.attention.unseen(person);
+  const news = guri.attention.newsOf(person);
   const busy = new Set(work.filter((row) => row.busy).map(({ id }) => id));
   const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path))
-    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, ...counts.get(row.id), unseen: unseen.get(row.id) ?? 0, ...guri.attention.levels(person, row.path), order }));
+    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, ...counts.get(row.id), unseen: news.by.get(row.id) ?? 0, failed: news.failed.get(row.id) ?? 0, ...guri.attention.levels(person, row.path), order }));
   const mine = new Set(channel.map(({ id }) => id));
   const accounts = guri.accountsFor(person);
 
@@ -76,6 +76,6 @@ export function seenBy(guri, person) {
     reads: (id) => mine.has(id),
     messages: (where, ...values) => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)
       .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
-      .map(({ path: _, content, ...row }) => ({ ...row, content: { text: content.first ? describe({ ...row, content }) : content.text, system: content.system, child: content.child } })),
+      .map(({ path: _, content, ...row }) => ({ ...row, content: { text: content.first ? describe({ ...row, content }) : content.text, system: content.system, failed: content.failed, child: content.child } })),
   };
 }

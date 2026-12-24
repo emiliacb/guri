@@ -29,13 +29,17 @@ test("one says who, where and the text, and several that came together are one",
   const alerts = createAlerts({ call() {}, placeName: (channel) => `#${channel}`, notify: (one) => told.push(one) });
   const message = (channel, notify, text = "hello\n  there") => ({ channel, author: "guri", content: { text }, notify });
   alerts.add(message(1, undefined));
-  await Bun.sleep(1);
+  await Bun.sleep(200);
   expect(told).toEqual([]);
   alerts.add(message(1, "answer", `hello\n  ${"x".repeat(300)}`));
-  await Bun.sleep(1);
+  await Bun.sleep(200);
   expect(told.splice(0)).toEqual([{ channel: 1, title: "guri answered in #1", text: `hello ${"x".repeat(194)}…` }]);
-  for (const channel of [1, 2, 1]) alerts.add(message(channel, "new"));
+  alerts.look(4);
+  for (const channel of [1, 2, 4, 1]) {
+    alerts.add(message(channel, "new"));
+    await Bun.sleep(5);
+  }
   alerts.add(message(3, undefined));
-  await Bun.sleep(1);
+  await Bun.sleep(200);
   expect(told).toEqual([{ channel: 1, title: "3 new messages", text: "#1, #2" }]);
 });
