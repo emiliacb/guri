@@ -121,9 +121,9 @@ async function attachImages(text, attach) {
 }
 
 /** What asks for the account that a bot needs. The person writes it where the messages go. */
-function accountRows({ bot, title, command, connected, problem }, width) {
+function accountRows({ bot, title, command, connected, problem, given, label }, width) {
   const line = "─".repeat(width - 2);
-  const texts = [
+  const texts = given ? [paint(1, "Change your password"), "", `Write ${label} and press Enter. Your other sessions are closed`, "", problem ? paint(31, clean(problem)) : paint(90, "Escape cancels")] : [
     paint(1, `${connected ? "Change" : "Connect"} your ${title} account to talk to @${bot}`),
     "",
     `1. Run this in a terminal of yours:  ${paint(36, command)}`,
@@ -239,6 +239,8 @@ async function login(terminal, open) {
   for (let tries = 1; ; tries++) {
     const attempt = { name: (await terminal.ask("Username: ")).trim(), password: await terminal.ask("Password: ", true), device: `a terminal of ${hostname()}` };
     try {
+      if (!attempt.password) Object.assign(attempt, { code: (await terminal.ask("Invitation: ", true)).trim(), password: await terminal.ask("New password: ", true) });
+      if (attempt.code && attempt.password !== await terminal.ask("Again: ", true)) throw new Error("Wrong: the passwords do not match");
       return await open(attempt);
     } catch (error) {
       if (!error.message.startsWith("Wrong") || tries === LOGIN_TRIES) throw error;
@@ -366,7 +368,7 @@ function openScreen(app, attach) {
 
     const asking = navigation.asking();
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
-    const box = inputRows(asking ? "token" : app.placeName(state.channel) || "no channel", written, editor.cursor, width);
+    const box = inputRows(asking ? asking.label ?? "token" : app.placeName(state.channel) || "no channel", written, editor.cursor, width);
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
@@ -454,7 +456,7 @@ function openScreen(app, attach) {
   function paste(text) {
     navigation.close();
     state.notice = "";
-    if (navigation.asking()) return keys.write(withoutSpaces(text));
+    if (navigation.asking()?.model) return keys.write(withoutSpaces(text));
     busy++;
     attaching = attaching.then(() => attachImages(text, attach)).catch((error) => {
       state.notice = error.message;
@@ -493,7 +495,7 @@ function openScreen(app, attach) {
         paste(pasted ?? "");
         pasted = undefined;
       } else if (pasted !== undefined) pasted += part;
-      else if (part === " " && navigation.asking()) continue;
+      else if (part === " " && navigation.asking()?.model) continue;
       else if (part && !navigation.press(KEYS[part.replace("O", "[")] ?? part)) keys.write(part);
     }
   }

@@ -126,7 +126,8 @@ export function createApp(where, { state, quit }) {
       last = data.last;
       for (const known of Object.values(rows)) known.clear();
       gateway.call("GET /paths").then(({ paths }) => {
-        commands = paths.filter(({ as, by }) => as && by?.includes("person")).map(({ as, params, help }) => ({ name: as, params, help }));
+        const direct = paths.filter(({ direct, by }) => direct && (data.owner || by.includes("person"))).map(({ direct, help, path }) => ({ name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
+        commands = [...paths.filter(({ as, by }) => as && by?.includes("person")).map(({ as, params, help }) => ({ name: as, params, help })), ...direct];
         changed();
       }, () => {});
       return;
@@ -172,7 +173,10 @@ export function createApp(where, { state, quit }) {
   /** @param {{ name?: string, password?: string, device?: string, token?: string }} attempt the token of a session that is open, or what opens one */
   async function login(attempt) {
     if (attempt.token) gateway.token = attempt.token;
-    else await gateway.call("POST /sessions", attempt);
+    else {
+      if (attempt.code) await gateway.call("PUT /agents/:name/password", attempt);
+      await gateway.call("POST /sessions", attempt);
+    }
     await listen();
     Object.assign(state, { person: hello.person, token: gateway.token });
     if (typeof state.channel !== "number") state.channel = null;
@@ -301,6 +305,7 @@ export function threadOf(messages, busy) {
   return replied ? items : [...items, { type: "reply" }];
 }
 
+const PASSWORDS = ["the password that you have", "the new password", "the new password again"]; // what /password asks for, in order
 const HELD_MS = 110; // two Backspaces closer than this are one that is held down
 
 /**
@@ -415,6 +420,30 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     return asking?.problem;
   }
 
+  /** The password that the person has, the new one and the new one again: one at a time, or the three in a list. */
+  async function changePassword(written) {
+    const given = [...asking.given, ...[written].flat()];
+    asking = { ...asking, given, label: PASSWORDS[given.length], problem: "" };
+    if (given.length === PASSWORDS.length) {
+      try {
+        if (given[1] !== given[2]) throw new Error("the new passwords do not match");
+        state.notice = (await app.call("PUT /agents/:name/password", { name: state.person, old: given[0], password: given[1] })).text;
+        asking = undefined;
+      } catch (error) { asking = { ...asking, given: [], label: PASSWORDS[0], problem: error.message }; }
+    }
+    redraw();
+    return asking?.problem;
+  }
+
+  /** What a command that is a route answers is only shown here, and never stays in a channel: an invitation is copied too. */
+  async function ask({ route, params }, words) {
+    const done = await edit(route, Object.fromEntries(params.map((param, i) => [param.replace("?", ""), words[i]])));
+    if (!done) return;
+    await api.copy(done.link ?? done.code ?? "", copier);
+    state.notice = done.text ?? "done";
+    redraw();
+  }
+
   /** The message goes back to where it was written. */
   function cancel() {
     field.set(asking.pending);
@@ -492,8 +521,15 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     },
     /** What was written, on Enter. */
     submit(text) {
-      if (asking) return void connectAccount(text);
+      if (asking) return void api.connect(text);
       Object.assign(state, { notice: "", scroll: 0 });
+      const [word, ...words] = text.split(/\s+/);
+      const direct = app.commands().find(({ route, name }) => route && word === `/${name}`);
+      if (direct?.name === "password") {
+        asking = { given: [], label: PASSWORDS[0], command: "", pending: "", problem: "" };
+        return redraw();
+      }
+      if (direct) return void ask(direct, words);
       const [, named, off] = text.match(/^\/@(\S+)( off)?$/) ?? [];
       const account = app.accounts().find(({ bot }) => bot === named);
       if (account && off) return edit("DELETE /agents/:name/accounts/:model", { name: state.person, model: account.model });
@@ -518,9 +554,9 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       } catch (error) { state.notice = `could not copy: ${error.message}`; }
       redraw();
     },
-    /** The account to ask for: what it is, the `command` that gives it and the `problem` with the last try. What is written is secret then. */
+    /** The account to ask for: what it is, the `command` that gives it and the `problem` with the last try. Or the password, with what is `given` and the `label` of what comes next. What is written is secret then. */
     asking: () => asking,
-    connect: connectAccount,
+    connect: (written) => asking.given ? changePassword(written) : connectAccount(written),
     cancel,
     copied: () => Boolean(copied),
     picked: () => picked,

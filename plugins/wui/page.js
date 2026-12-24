@@ -46,15 +46,18 @@ function drawerNodes(items, chosen) {
  * @param {object} asking what createNavigation() says of it
  * @param {{ connect: (secret: string) => Promise<string | undefined>, cancel: () => void, copy: (text: string) => Promise<void> }} on `connect` returns what went wrong
  */
-function accountNode({ bot, title, command, connected }, on) {
-  const secret = Object.assign(element("input"), { type: "password", placeholder: "Paste the token", autocomplete: "off", required: true });
+function accountNode({ bot, title, command, connected, given }, on) {
+  const secrets = (given ? [["The one that you have", "current-password"], ["The new one", "new-password"], ["The new one again", "new-password"]] : [["Paste the token", "off"]])
+    .map(([placeholder, autocomplete]) => Object.assign(element("input"), { type: "password", placeholder, autocomplete, required: true }));
+  const [secret] = secrets;
   const copyButton = Object.assign(element("button", "quiet", icon("copy"), "Copy"), { type: "button" });
   const cancelButton = Object.assign(element("button", "quiet", "Cancel"), { type: "button" });
-  const send = element("button", "", "Connect");
+  const send = element("button", "", given ? "Change" : "Connect");
   const problem = element("p", "problem");
-  const heading = element("h2", "", `${connected ? "Change" : "Connect"} your ${title} account`);
-  const form = element("form", "", heading, element("p", "", `@${bot} answers you with your own account. Run this in a terminal of yours:`),
-    element("div", "command", element("code", "", command), copyButton), element("p", "", "Then paste here the token that it gives you. guri saves it encrypted and only uses it for you."), secret, problem, element("div", "buttons", cancelButton, send));
+  const heading = element("h2", "", given ? "Change your password" : `${connected ? "Change" : "Connect"} your ${title} account`);
+  const about = given ? [element("p", "", "Your other sessions are closed.")] : [element("p", "", `@${bot} answers you with your own account. Run this in a terminal of yours:`),
+    element("div", "command", element("code", "", command), copyButton), element("p", "", "Then paste here the token that it gives you. guri saves it encrypted and only uses it for you.")];
+  const form = element("form", "", heading, ...about, ...secrets, problem, element("div", "buttons", cancelButton, send));
   const dialog = element("dialog", "account", form);
 
   heading.id = "account-title";
@@ -66,7 +69,7 @@ function accountNode({ bot, title, command, connected }, on) {
     setTimeout(() => { copyButton.replaceChildren(icon("copy"), "Copy"); }, 2_000);
     secret.focus();
   };
-  secret.oninput = () => {
+  if (!given) secret.oninput = () => {
     const whole = withoutSpaces(secret.value);
     if (whole !== secret.value) secret.value = whole;
   };
@@ -78,7 +81,7 @@ function accountNode({ bot, title, command, connected }, on) {
   form.onsubmit = async (event) => {
     event.preventDefault();
     send.disabled = true;
-    problem.textContent = await on.connect(secret.value) ?? "";
+    problem.textContent = await on.connect(given ? secrets.map(({ value }) => value) : secret.value) ?? "";
     send.disabled = false;
     secret.select();
   };
@@ -149,9 +152,10 @@ async function attachImages(files, attach) {
 
 /** Asks until the gateway says yes. */
 function login(door, open) {
+  const code = new URLSearchParams(location.hash.slice(1)).get("invite") ?? undefined; // of an invitation, which the server never sees there
   const name = Object.assign(element("input"), { placeholder: "Username", autocomplete: "username", autocapitalize: "off", required: true });
-  const password = Object.assign(element("input"), { placeholder: "Password", type: "password", autocomplete: "current-password", required: true });
-  const button = element("button", "", "Log in");
+  const password = Object.assign(element("input"), { placeholder: code ? "Choose a password" : "Password", type: "password", autocomplete: code ? "new-password" : "current-password", required: true });
+  const button = element("button", "", code ? "Choose my password" : "Log in");
   const problem = element("p");
   const form = element("form", "", element("h1", "", "guri"), name, password, button, problem);
 
@@ -164,7 +168,9 @@ function login(door, open) {
       button.disabled = true;
       problem.textContent = "";
       try {
-        done(await open({ name: name.value.trim(), password: password.value, device: `a browser on ${navigator.platform}` }));
+        await open({ name: name.value.trim(), password: password.value, code, device: `a browser on ${navigator.platform}` });
+        history.replaceState(null, "", location.pathname);
+        done();
       } catch (error) {
         problem.textContent = error.message;
         password.select();
