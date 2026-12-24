@@ -1,0 +1,132 @@
+/** The port of the gateway, with the page that it gives, and the web on a server apart, in another process, that passes everything on. */
+import { afterAll, expect, test } from "bun:test";
+import { join } from "node:path";
+import { serve } from "../../src/server.js";
+import { ROOT, client, createGateway, createGuri, newPort, say, until } from "../setup.js";
+
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
+const guri = createGateway();
+const closing = [() => guri.close()];
+afterAll(() => closing.forEach((close) => close()));
+
+/** A gateway with something else in its config.json. */
+function gatewayWith(settings) {
+  const other = createGuri();
+  other.saveConfig(other.config = { ...other.config, listen: `127.0.0.1:${newPort()}`, ...settings });
+  other.close = serve(other);
+  closing.push(() => other.close());
+  return other;
+}
+const status = async (url, headers) => (await fetch(url, { headers })).status;
+const waitsOf = (one) => [...one.sessions.waits.keys()].filter((key) => key.startsWith("address")).join();
+const wrong = (to, headers) => client(to).raw("POST /sessions", { name: "nobody", password: "no" }, headers).then((response) => response.status);
+
+test("the gateway gives the page of the UI for the browser, with only its files and a policy that lets nothing else in", async () => {
+  const page = await fetch(guri.url);
+  expect([page.status, page.headers.get("content-type"), page.headers.get("content-security-policy")]).toEqual([200, "text/html; charset=utf-8", CSP]);
+  expect(await page.text()).toContain("/plugins/wui/page.js");
+  for (const file of ["/ui.js", "/client.js", "/sidebar.js", "/markdown.js", "/plugins/wui/page.css", "/plugins/wui/sdk.js", "/plugins/wui/menu.js", "/plugins/wui/tooltip.js", "/plugins/wui/icons/more.svg"]) expect([file, await status(guri.url + file)]).toEqual([file, 200]);
+  for (const file of ["/guri.js", "/src/guri.js", "/config.json", "/plugins/wui/plugin.json", "/plugins/wui/sdk/package.json", "/plugins/wui/sdk/build.js", "/plugins/../config.json", "/%2e%2e/config.json"]) expect([file, await status(guri.url + file)]).toEqual([file, 404]);
+  const api = await fetch(`${guri.url}/health`);
+  expect([await api.json(), api.headers.get("content-security-policy"), api.headers.get("x-content-type-options")]).toEqual([{ ok: true }, CSP, "nosniff"]);
+});
+
+test("the port only answers to its own address, and to nobody for being in a browser", async () => {
+  const { host } = new URL(guri.url);
+  expect(await status(guri.url, { host: `evil.com:${host.split(":")[1]}` })).toBe(403);
+  expect(await status(`${guri.url}/health`, { origin: "http://evil.com" })).toBe(403);
+  expect(await status(`${guri.url}/health`, { origin: guri.url })).toBe(200);
+  const emilia = await client(guri.url).login("emilia");
+  expect(await emilia.status("GET /channels")).toBe(200);
+  expect(await status(`${guri.url}/channels`, { cookie: `token=${emilia.token}` })).toBe(401);
+  expect(await status(`${guri.url}/channels?token=${emilia.token}`)).toBe(401);
+});
+
+test("a public address is accepted, the web can be off, and without a UI for the browser there is no port", async () => {
+  const named = gatewayWith({ url: "https://guri.example.com" });
+  const local = `http://${named.config.listen}`;
+  expect(named.url).toBe("https://guri.example.com");
+  expect(await status(local, { host: "guri.example.com", origin: "https://guri.example.com" })).toBe(200);
+  expect(await status(local, { host: "other.example.com" })).toBe(403);
+
+  const apart = gatewayWith({ web: false });
+  expect([await status(`http://${apart.config.listen}/`), await status(`http://${apart.config.listen}/health`)]).toEqual([404, 200]);
+  const closed = gatewayWith({ web: false, listen: undefined });
+  expect(closed.url).toBeUndefined();
+  expect(await client(closed).status("GET /health")).toBe(200);
+});
+
+test("only the file of the gateway and a server that the owner named say for whom they ask", async () => {
+  const from = { "x-forwarded-for": "10.9.9.9" };
+  expect(await wrong(guri.url, from)).toBe(401);
+  expect(waitsOf(guri)).toBe("address 127.0.0.1");
+  guri.sessions.waits.clear();
+  expect(await wrong(guri, from)).toBe(401);
+  expect(waitsOf(guri)).toBe("address 10.9.9.9");
+  guri.sessions.waits.clear();
+
+  const behind = gatewayWith({ proxies: ["127.0.0.1"] });
+  expect(await wrong(`http://${behind.config.listen}`, { "x-forwarded-for": "10.1.1.1, 10.9.9.9" })).toBe(401);
+  expect(waitsOf(behind)).toBe("address 10.9.9.9");
+});
+
+test("the web on a server apart passes on the login, the messages, the images and the stream of two people, and goes on when either opens again", async () => {
+  const far = gatewayWith({ proxies: ["127.0.0.1"], wui: { proxies: ["127.0.0.1"] } });
+  const port = newPort();
+  const web = `http://127.0.0.1:${port}`;
+  let server;
+  const open = async () => {
+    server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", far.dir, "--url", `http://${far.config.listen}`], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } });
+    await until(() => fetch(web).then(({ ok }) => ok, () => false), "the page is served", 10_000);
+  };
+  closing.push(() => server.kill());
+  await open();
+  expect((await fetch(web)).headers.get("content-security-policy")).toBe(CSP);
+  expect(await status(`${web}/health`, { origin: "http://evil.com" })).toBe(403);
+
+  // Each browser waits for its own wrong passwords, because the gateway knows the address of each one.
+  for (let i = 0; i < 3; i++) await wrong(web, { "x-forwarded-for": "10.0.0.1" });
+  expect(await wrong(web, { "x-forwarded-for": "10.0.0.1" })).toBe(429);
+  expect(waitsOf(far)).toBe("address 10.0.0.1");
+  far.sessions.waits.delete("name nobody");
+  const [emilia, ana] = [await client(web).login("emilia"), await client(web).login("ana")];
+  expect(far.sql("SELECT count(*) AS open FROM sessions")).toEqual([{ open: 2 }]);
+
+  await emilia.listen();
+  await ana.listen();
+  const terminal = far.channelId("terminal");
+  const { id } = await emilia.ask("POST /messages", { channel: "terminal", text: "from the web" });
+  await ana.ask("POST /messages", { channel: "@guri", text: "only for guri" });
+  await until(() => ["from the web", "only for guri"].every((text) => ana.of("message").some((message) => message.content.text === text)), "the messages of ana");
+  expect(emilia.of("message").map((message) => [message.id, message.content.text])).toEqual([[id, "from the web"]]);
+  expect((await ana.ask(`GET /messages?channel=${terminal}`)).map(({ content }) => content.text)).toContain("from the web");
+
+  const mark = (await emilia.ask("POST /images", { data: JPEG })).text;
+  await emilia.ask("POST /messages", { channel: "terminal", text: mark });
+  const image = await ana.raw(`GET /images/${mark.slice(7, -1)}`);
+  expect([image.status, image.headers.get("content-type"), Buffer.from(await image.arrayBuffer()).toString("base64")]).toEqual([200, "image/jpeg", JPEG]);
+
+  // The gateway opens again: the server apart stays, says that it is not there, and the stream goes on from where it was.
+  const last = far.lastId();
+  far.close();
+  await emilia.ended;
+  const down = await emilia.raw("GET /channels");
+  expect([down.status, await down.json()]).toEqual([502, { error: "the gateway is not running" }]);
+  far.close = serve(far);
+  await say(far, "while the gateway was away");
+  await emilia.listen(last);
+  await until(() => emilia.of("message").some(({ content }) => content?.text === "while the gateway was away"), "what it missed");
+
+  // The server apart opens again: it kept nothing, so the same token goes on.
+  const again = far.lastId();
+  server.kill();
+  await server.exited;
+  await emilia.ended;
+  await say(far, "while the web was away");
+  await open();
+  await emilia.listen(again);
+  await until(() => emilia.of("message").some(({ content }) => content?.text === "while the web was away"), "what it missed again");
+  expect(await ana.status("GET /channels")).toBe(200);
+  for (const one of [emilia, ana]) one.stop();
+}, 40_000);
