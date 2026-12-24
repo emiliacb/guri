@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { openServices } from "../../src/gateway.js";
 import { Plugins } from "../../src/plugins.js";
-import { createSidebars, readView } from "../../src/sidebar.js";
+import { createSidebars } from "../../src/sidebar.js";
+import { readView } from "../../src/view.js";
 import { PASSWORD, ROOT, addPlugin, ask, client, close, createData, createGateway, createGuri, lastRead, provider, say, until } from "../setup.js";
 
 /** What does each path of a UI, as a screen asks for it. */
@@ -226,7 +227,7 @@ test("the binaries carry what they say", async () => {
 
   for (const name of ["guri-core", "guri-full"]) expect(run(name, "tui")).toContain("the gateway is not running");
   const has = (name, path) => existsSync(join(folder, name, "included", path));
-  expect(["skills/make-plugin/SKILL.md", "src/ui.js", "src/client.js", "src/sidebar.js", "src/places.js", "src/secrets.js", "src/seek.js", "src/options.js", "src/machines.js", "src/thread.js", "src/markdown.js"].every((path) => has("guri-core", path) && has("guri-full", path))).toBe(true);
+  expect(["skills/make-plugin/SKILL.md", "src/ui.js", "src/client.js", "src/sidebar.js", "src/view.js", "src/places.js", "src/secrets.js", "src/seek.js", "src/options.js", "src/machines.js", "src/thread.js", "src/markdown.js"].every((path) => has("guri-core", path) && has("guri-full", path))).toBe(true);
   expect([has("guri-core", "plugins"), has("guri-full", "plugins/tui/tui.js")]).toEqual([false, true]);
   expect(run("guri-core", "check")).toBe(""); // with no plugin at all: no provider, no agent and no screen
 

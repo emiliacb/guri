@@ -1,0 +1,50 @@
+/**
+ * What a path with `view` returns, as `View` in guri.js says it: a list, a board or pages. It is plain data of a plugin, so it is read here before
+ * any screen draws it. The browser loads this file too.
+ */
+
+/** The texts go in one line. */
+export const line = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
+
+function listed(value, what) {
+  if (!Array.isArray(value)) throw new Error(`the ${what} have to be a list`);
+  return value;
+}
+
+/** Every action gets a key: its own, or its number. */
+const actionsOf = (actions = []) => actions.map((action, i) => ({ ...action, title: line(action.title), confirm: line(action.confirm), key: [...line(action.key)].length === 1 ? line(action.key) : String(i + 1) }));
+
+/** All the rows in one list, each one with the id of its `parent`. */
+const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, status, inside = [], actions }) => {
+  if (id === undefined || !line(title)) throw new Error("each row needs an id and a title");
+  return [{ id, title: line(title), name: line(title), text: line(text), status: line(status) || undefined, actions: actionsOf(actions), parent }, ...rowsOf(inside, id)];
+});
+
+const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [] }) => ({
+  title: line(title),
+  cards: listed(cards, "cards").map(({ id, title: name, text, note, agent, mark, since, live, actions }) => {
+    if (id === undefined || !line(name)) throw new Error("each card needs an id and a title");
+    return { id, title: line(name), text: line(text), note: line(note), agent, mark: Boolean(mark), since, live: Boolean(live), actions: actionsOf(actions) };
+  }),
+}));
+
+/** The tree in one list, each page with its `depth`. */
+const pagesOf = (pages, depth = 0) => listed(pages, "pages").flatMap(({ name, title, channel, link, inside = [] }) => {
+  if (channel === undefined || !line(name)) throw new Error("each page needs a channel and a name");
+  return [{ name: line(name), title: line(title) || line(name), channel, link: line(link ?? name).toLowerCase(), depth }, ...pagesOf(inside, depth + 1)];
+});
+
+/**
+ * It throws if something is wrong.
+ * @param {any} [data] without a `kind` it is a list
+ * @returns {{ kind: string, title: string, items: any[], columns?: any[], pages?: any[], page?: any }} only a list has `items`
+ */
+export function readView({ kind = "list", title, rows = [], columns = [], pages = [], page } = {}) {
+  const read = {
+    list: () => ({ items: rowsOf(rows) }),
+    board: () => ({ items: [], columns: columnsOf(columns) }),
+    pages: () => ({ items: [], pages: pagesOf(pages), page: page && { ...page, title: line(page.title), parts: listed(page.parts ?? [], "parts"), tasks: page.tasks ?? [] } }),
+  };
+  if (!Object.hasOwn(read, kind)) throw new Error(`no screen can show a view of the kind ${line(kind)}`);
+  return { kind, title: line(title), ...read[kind]() };
+}
