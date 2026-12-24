@@ -22,8 +22,10 @@ const MAX_IMAGE = 10_000_000; // bytes
 const KEEP_MS = 8 * 24 * 60 * 60_000; // Meta sends again what failed for 7 days
 const REQUEST_MS = 30_000;
 const TYPING_MS = 20_000; // WhatsApp hides the sign after 25 seconds
+const WINDOW_MS = 24 * 60 * 60_000 - 60_000; // since the last message of a person, what WhatsApp lets a business write to them
+const CLOSED = 131047; // what it says after that
 const MAX_TEXT = 4_096; // characters of one message
-const LOST = [100, 130403, 130472, 131008, 131009, 131021, 131026, 131051]; // that message can never arrive. With the rest, like a bad token or no money, it can once somebody fixes it
+const LOST = [100, 130403, 130472, 130497, 131008, 131009, 131021, 131026, 131030, 131051, 131062]; // that message cannot arrive to that person, and trying again would stop the answers to the others. With the rest, like a bad token or no money, it can once somebody fixes it
 
 /** @type {Map<string, number>} by answer, how many of its messages arrived, for when it has to be sent again */
 const arrived = new Map();
@@ -59,12 +61,13 @@ const post = (who, body, signal) => ask(who, `${settingsOf(who).phone_id}/messag
 
 // ─── What arrives ────────────────────────────────────────────────────────────────────────────────
 
-/** Runs something with whatsapp.db: the messages of the last days, with their `event` until guri has it. */
+/** Runs something with whatsapp.db: the messages of the last days, with their `event` until guri has it, and the answers that wait until the next one. */
 function withStore({ dir }, run) {
   const db = new Database(join(dir, "whatsapp.db"), { create: true, strict: true });
   try {
     db.exec(`PRAGMA busy_timeout = 5000;
-      CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, person TEXT NOT NULL, at INTEGER NOT NULL, event TEXT);`);
+      CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, person TEXT NOT NULL, at INTEGER NOT NULL, event TEXT);
+      CREATE TABLE IF NOT EXISTS held (id INTEGER PRIMARY KEY, person TEXT NOT NULL, text TEXT NOT NULL);`);
     return run(db);
   } finally { db.close(); }
 }
@@ -81,7 +84,7 @@ export function subscribe({ token }, { key }) {
 /** Saves the messages of an event. One that was there already stays as it is, because Meta can send it many times. */
 function save({ entry = [] }, who) {
   const oldest = Date.now() - KEEP_MS;
-  const values = entry.flatMap(({ changes = [] }) => changes).filter(({ field, value }) => field === "messages" && value?.metadata?.phone_number_id === settingsOf(who).phone_id).map(({ value }) => value);
+  const values = entry.flatMap(({ changes = [] }) => changes).filter(({ field, value }) => field === "messages" && value?.metadata?.phone_number_id === String(settingsOf(who).phone_id)).map(({ value }) => value);
 
   for (const { errors } of values.flatMap(({ statuses = [] }) => statuses).filter(({ status }) => status === "failed")) console.error(`whatsapp: an answer did not arrive (${errors?.[0]?.code})`);
   withStore(who, (db) => db.transaction(() => {
@@ -181,14 +184,50 @@ function split(text) {
   return [...parts, rest].filter(Boolean);
 }
 
-/** bridge/whatsapp/send */
-export async function send({ to: { person }, text, id }, who) {
+/**
+ * Sends a text to a person, from the part where it was left if it is not the first time.
+ * @returns {Promise<string | undefined>} what is left of it, if WhatsApp does not take more until they write
+ */
+async function write(person, text, id, who) {
   const parts = split(text);
   for (let i = arrived.get(id) ?? 0; i < parts.length; i++) {
-    await post(who, { recipient_type: "individual", recipient: person, type: "text", text: { body: parts[i] } });
+    try {
+      await post(who, { recipient_type: "individual", recipient: person, type: "text", text: { body: parts[i] } });
+    } catch (error) {
+      if (error.code !== CLOSED) throw error;
+      arrived.delete(id);
+      return parts.slice(i).join("\n");
+    }
     if (id) arrived.set(id, i + 1);
   }
   arrived.delete(id);
+}
+
+/**
+ * bridge/whatsapp/send. What is late waits here and not in guri, where it would stop the answers to everybody else. It goes with the next
+ * answer, the one with an `id`, because guri only gives those for somebody who is still linked.
+ */
+export async function send({ to: { person }, text, id }, who) {
+  const store = (query, ...values) => withStore(who, (db) => db.query(query).all(...values));
+  const hold = (rest) => store("INSERT INTO held (person, text) VALUES (?, ?)", person, rest);
+  const [{ last }] = store("SELECT max(at) AS last FROM messages WHERE person = ?", person);
+  if (last !== null && Date.now() - last > WINDOW_MS) return void hold(text);
+
+  for (const late of id ? store("SELECT id, text FROM held WHERE person = ? ORDER BY id", person) : []) {
+    try {
+      const rest = await write(person, late.text, `held-${late.id}`, who);
+      if (rest) {
+        store("UPDATE held SET text = ? WHERE id = ?", rest, late.id);
+        return void hold(text);
+      }
+    } catch (error) {
+      if (!(error instanceof Fatal)) throw error;
+      console.error(error.message);
+    }
+    store("DELETE FROM held WHERE id = ?", late.id);
+  }
+  const rest = await write(person, text, id, who);
+  if (rest) hold(rest);
 }
 
 /** bridge/whatsapp/typing. It also marks the message as read. */

@@ -249,3 +249,42 @@ test("a message is marked as read, with the sign of typing, only when a bot is o
   expect(signs()).toEqual([{ messaging_product: "whatsapp", status: "read", message_id: message.id, typing_indicator: { type: "text" } }]);
   expect(texts()).toEqual(["done"]);
 });
+
+/** Leaves two answers that WhatsApp did not take in time: guri knew it of the first one, and not of the second. */
+async function linkedWithLate() {
+  const guri = await linked();
+  const { now } = Date;
+  Date.now = () => now() + 25 * 3_600_000;
+  await send(guri, "late", "8");
+  Date.now = now;
+  graph.fail = ({ body }) => body?.type === "text" ? { code: 131047 } : undefined;
+  await send(guri, "later", "9");
+  graph.fail = () => undefined;
+  expect(texts()).toEqual([]);
+  return guri;
+}
+
+test("an answer that is ready after 24 hours goes with the next one", async () => {
+  const guri = await linkedWithLate();
+  await arrive(guri, messageFrom("US.999", "hello"));
+  expect(texts()).toEqual([]);
+  for (let i = 0; i < 2; i++) await arrive(guri, messageFrom(ME, "hello"));
+  expect(texts()).toEqual(["late", "later", "ok", "ok"]);
+});
+
+test("a late answer that can never arrive does not stop the next one", async () => {
+  const guri = await linkedWithLate();
+  const { error } = console;
+  console.error = () => {};
+  graph.fail = ({ body }) => body?.text?.body === "late" ? { code: 131026 } : undefined;
+  await arrive(guri, messageFrom(ME, "hello"));
+  console.error = error;
+  expect(texts()).toEqual(["later", "ok"]);
+});
+
+test("a late answer does not reach somebody who is not linked anymore", async () => {
+  const guri = await linkedWithLate();
+  guri.call("bridge/unlink", { bridge: "whatsapp" }, { person: "emilia" });
+  await arrive(guri, messageFrom(ME, "hello"));
+  expect(graph.sent).toEqual([]);
+});
