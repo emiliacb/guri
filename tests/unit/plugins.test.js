@@ -148,7 +148,7 @@ test("the binaries carry what they say", async () => {
   // The core does not use these, so they could have been left out.
   const code = `import { Fatal } from "guri";
     export async function start() {
-      const modules = ["http2", "vm", "worker_threads", "zlib"].map((name) => import("node:" + name));
+      const modules = ["http2", "tls", "vm", "worker_threads", "zlib"].map((name) => import("node:" + name));
       const used = [(await Promise.all(modules)).every((one) => Object.keys(one).length), Bun.YAML.parse("a: 1").a, Bun.gunzipSync(Bun.gzipSync("abc")).length, new Fatal("x").message];
       console.log(used.join());
       process.exit(0);

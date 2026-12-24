@@ -118,9 +118,14 @@ export class Bridges {
     if (PLACE.test(said) && !images.length) return this.goTo(said, link, tell);
 
     const marks = [];
-    try {
-      for (const image of images) marks.push(await guri.call("image/attach", { data: await image() }, { person: link.person }));
-    } catch (error) { return tell(`I could not read the image, so nobody got this message: ${error.message}`); }
+    for (const image of images) {
+      try {
+        marks.push(await guri.call("image/attach", { data: await image() }, { person: link.person }));
+      } catch (error) {
+        if (!said) return tell(`I could not read the image, so nobody got this message: ${error.message}`);
+        marks.push("[it came with an image that guri could not read]");
+      }
+    }
     const whole = [said, ...marks].filter(Boolean).join("\n");
     const { person, channel } = this.linkOf(bridge, from) ?? {}; // again, because it may have changed while the images arrived
     if (!whole || !person || this.isSaved(bridge, id)) return;

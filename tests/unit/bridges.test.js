@@ -220,9 +220,16 @@ test("what cannot be done is told only to who is linked", async () => {
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   await arrive(guri, { refuse: "I only read text" });
   await arrive(guri, { text: "@helper" });
-  await arrive(guri, { text: "look", images: [() => { throw new Error("too big"); }] });
+  await arrive(guri, { images: [() => { throw new Error("too big"); }] });
   expect(texts()).toEqual(["I only read text", expect.stringContaining("Do it on a screen of guri, never here"), expect.stringContaining("nobody got this message: too big")]);
   expect(provider.requests).toHaveLength(0);
+});
+
+test("a text arrives also when its image cannot be read", async () => {
+  const guri = await linked();
+  await arrive(guri, { text: "look", images: [() => { throw new Error("too big"); }] });
+  expect(guri.find("TRUE").findLast(({ person }) => person).content.text).toBe("look\n[it came with an image that guri could not read]");
+  expect(texts()).toEqual(["ok"]);
 });
 
 test("a photo arrives as one that a screen attaches", async () => {
