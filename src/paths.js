@@ -53,8 +53,10 @@ export function createPaths(guri) {
     if (!`${path}/`.startsWith(`${here}/`) && !guri.visible(bot, here).includes(path)) throw new Error(`you cannot use ${path} here`);
     return path;
   };
-  /** The channel that was named, or the one of the turn. The person has to be in it, also when another bot gave the work to this one. */
-  const channelOf = (named, who) => who.tool ? guri.enter(reach(named, who), who.starter ?? who.person) : guri.enter(named ?? who.channel ?? "", who.person);
+  /** Whose channels these are: for a bot, the person behind the work, also when another bot gave it. */
+  const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
+  /** The channel that was named, or the one of the turn. The person has to be in it. */
+  const channelOf = (named, who) => guri.enter(who.tool ? reach(named, who) : named ?? who.channel ?? "", personOf(who));
   const show = (channel, person) => {
     const row = guri.channelsOf(person).find(({ id }) => id === channel);
     return FIELDS.map((field) => `${field}: ${row[field] ?? "-"}`).join("\n");
@@ -325,7 +327,7 @@ export function createPaths(guri) {
     "GET /config": {
       by: "person bot", as: "config", params: ["channel?"], help: "see the settings, the channels, the agents and where everything is; edit config.json to change them",
       async run({ channel: named }, who) {
-        const here = who.channel ?? (named && guri.enter(named, who.person));
+        const here = who.channel ?? (named && guri.enter(named, personOf(who)));
         const path = here && guri.channelPath(here);
         const visible = path ? guri.visible(who.bot ?? guri.botsIn(path)[0], path) : [];
         const channels = Object.entries(guri.config.channels).filter(([one]) => one === "/" || visible.includes(one));
@@ -368,7 +370,7 @@ export function createPaths(guri) {
       call: "{channel, move?}: creates a channel like terminal/trip or @guri/trip, in your name. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there.",
       run({ channel, move }, who) {
         if (!who.tool || move) checkScreen(who);
-        const id = guri.create(channel, who.person, who.tool ? who.bot : who.person);
+        const id = guri.create(channel, personOf(who), who.tool ? who.bot : who.person);
         return !who.tool || move ? moving(id) : `Created ${guri.channelPath(id)}.`;
       },
     },
@@ -383,8 +385,8 @@ export function createPaths(guri) {
 
         const by = who.tool ? who.bot : who.person;
         if (name) guri.rename(id, String(name), by);
-        guri.editChannel(id, { ...given, before: who.tool ? undefined : before && guri.enter(before, who.person) }, who.person, by);
-        return show(id, who.person);
+        guri.editChannel(id, { ...given, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), by);
+        return show(id, personOf(who));
       },
     },
     "GET /channels/:channel/log": { by: "person bot", params: ["channel"], help: "what a channel had before each change, oldest first, with who made it", call: "{channel}: what a channel had before each change.", run: ({ channel }, who) => guri.logOf("channels", channelOf(channel, who)) },
