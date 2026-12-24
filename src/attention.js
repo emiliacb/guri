@@ -83,6 +83,8 @@ export function createAttention(guri) {
     /** Whether a screen of a person has a channel in front of them. The server knows it. */
     isLooking: (_person, _channel) => false,
     reasonFor,
+    /** The person who asked for the first of the things that led to a message. */
+    starterOf: (message) => message.person ? message.author : askedBy(message),
     /** Why the screens of a person have to tell them of a message, if they do: not of what they have seen or are looking at. */
     tell(person, id) {
       const [message] = guri.find("m.id = ?", id);
