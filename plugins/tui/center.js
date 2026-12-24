@@ -31,6 +31,13 @@ function itemLines({ id, title, text, actions, header, news }, width, { chosen, 
   ] };
 }
 
+/** A change, with what there was before it below when it is open. */
+function changeLines({ id, title, open, versions }, width, { chosen, run }) {
+  const name = { text: paint(id === chosen ? 7 : 1, fit(` ${versions.length ? open ? "▾" : "▸" : " "} ${clean(title)}`, width - 1)), ...(versions.length && { run: () => run(id) }) };
+  const had = open ? versions.flatMap((one) => [paint(90, `   ${clean(one.title)}`), ...wrap(clean(one.text), width - 4).map((row) => `   ${row}`), ""]) : [];
+  return { index: id, rows: [rowOf(name), ...had] };
+}
+
 function cardLines({ id, title, text, note, agent, mark, since, live }, width, { chosen, run, colorOf }) {
   const clock = live && since ? ` ${lasted(Date.now() - since)}` : "";
   const name = fit(` ${clean(title)}`, Math.max(1, width - 5 - clock.length - (mark ? 2 : 0)));
@@ -84,7 +91,7 @@ function pageLines(view, width, on) {
       const { author, at, content, edited } = part;
       const id = `message ${part.id}`;
       const does = (key, text) => ["  ", { text: paint("4;90", text), run: () => on.run(id, key) }];
-      const below = rowOf(" ", paint(id === on.chosen ? 7 : 90, `${clean(author)}, ${when(at)}`), ...(edited ? [paint(90, `  ${clean(editedBy(edited))}`)] : []), ...does("e", "Edit"));
+      const below = rowOf(" ", paint(id === on.chosen ? 7 : 90, `${clean(author)}, ${when(at)}`), ...(edited ? ["  ", { text: paint("4;90", `${clean(editedBy(edited))}, ${edited.versions} versions`), run: () => on.run(id, "h") }] : []), ...does("e", "Edit"));
       return { index: id === on.chosen ? id : linkIn(content.text, on.chosen), rows: [...linkedRows(content.text, width - 2, on).map((row) => rowOf(" ", row)), below, ""] };
     }),
     ...said(view, width),
@@ -106,6 +113,7 @@ export function centerRows(view, width, height, on) {
   const followed = { index: on.chosen, id: on.chosen };
   const lines = {
     list: () => [...said(view, width), ...view.rows.map((row) => itemLines(row, width, on))],
+    log: () => [...said(view, width), ...view.rows.map((row) => changeLines(row, width, on))],
     board: () => view.note ? said(view, width) : boardLines(view.columns, width, on),
     pages: () => [...(isWide ? [] : [...treeLines(view, width, on), { rows: [""] }]), ...pageLines(view, isWide ? width - TREE : width, on)],
   }[view.kind]();

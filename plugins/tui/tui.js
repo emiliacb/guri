@@ -291,7 +291,7 @@ function openScreen(app, attach) {
           const isChosen = id === navigation.picked() || `message ${id}` === chosenId;
           rows.push(...messageRows(message, width, again && !isChosen, isChosen));
           if (child) opened.push({ id, channel: child.id, start, end: rows.length });
-          if (message.content.text && !child) written.push({ id: `message ${id}`, start, end: rows.length, text: safe(message.content.text) });
+          if (message.content.text && !child) written.push({ id: `message ${id}`, start, end: rows.length, edited: Boolean(message.edited), text: safe(message.content.text) });
         }
       }
       thread = { rows, asked, opened, written, split, busy: Boolean(work), width, chosenId, followed: thread?.followed, total: thread?.width === width ? thread.total : undefined };
@@ -343,7 +343,11 @@ function openScreen(app, attach) {
       return { ...one, start: one.start + by, end: one.end + by };
     });
     const messages = texts.filter((one) => one.start >= covered && one.end <= room + 1);
-    const presses = texts.filter((one) => one.end > covered && one.start <= room).map(({ id, start, end: last }) => ({ top: Math.max(start, covered), bottom: Math.min(last, room + 1), from: left, to: left + width, run: () => { navigation.close(); center.choose(id); } }));
+    const across = { from: left, to: left + width };
+    const presses = texts.filter((one) => one.end > covered && one.start <= room).flatMap(({ id, start, end: last, edited }) => [
+      { top: Math.max(start, covered), bottom: Math.min(last, room + 1), ...across, run: () => { navigation.close(); center.choose(id); } },
+      ...(edited && last <= room + 1 ? [{ top: last - 1, bottom: last, ...across, run: () => center.run(id, "h") }] : []),
+    ]);
     const header = headerRow(app.places(), state.channel, width, {
       sides: ["left", "right"].filter((where) => !navigation.isEmpty(where)).map((where) => ({ where, news: news[where] && !isBeside(where) })),
       view: center.covers() ? view : undefined, page: center.side(), turn: () => { center.turn(); }, choose: (agent) => { state.only = agent; }, go: navigation.open, seek: () => navigation.seek(), menu: () => navigation.menu(undefined, state.channel), toggle,
