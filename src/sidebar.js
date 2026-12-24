@@ -48,7 +48,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   function channelsAt(where) {
     const known = app.places();
     const places = state.channel === null || known.some(({ id }) => id === state.channel) ? known : [...known, { id: state.channel, name: app.placeName(state.channel) }];
-    const all = places.filter(({ name }) => name.startsWith("@") === (where === "right") && !/^#routines(\/|$)/.test(name)); // those are in their own tab
+    const all = places.filter(({ name }) => name.startsWith("@") === (where === "right") && !isRoutine({ name })); // those are in their own tab
     const here = `${app.placeName(state.channel)}/`;
     const items = all.map((item) => {
       const [parent] = all.filter(({ name }) => item.name.startsWith(`${name}/`)).sort((a, b) => b.name.length - a.name.length);
@@ -58,6 +58,11 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const level = items.some(({ parent }) => shown && parent === shown.id) ? shown.id : shown?.parent ?? null;
     return { items, level, isOpen: ({ name }) => here.startsWith(`${name}/`) };
   }
+
+  const isRoutine = ({ name }) => /^#routines(\/|$)/.test(name);
+  const isNew = ({ id }) => app.unseen(id) > 0;
+  /** The channel that a row opens. One of a view says it in its first action. */
+  const channelOf = ({ id, actions: [first] = [] }, view) => !view ? id : first?.path === "GET /channels/:channel" ? first.input?.channel : undefined;
 
   /** The channels go first, and then the views of the plugins, which are at the left until the person takes them to the other side. */
   const tabsAt = (where) => [{ title: where === "left" ? "Channels" : "Private" }, ...app.views().filter(({ path }) => (state.sides[path] ?? "left") === where).map(({ path, title }) => ({ path, title: app.view(path).title || line(title) }))];
@@ -74,7 +79,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
    * Then only one level of it, below the row where it is, `above`, which is `open` if it is the conversation on the screen: the level of that one, or while it has the keys the one where they took it.
    * Its `rows` are the pinned statuses, the ones without a status and the other statuses, each one with its rows below, and then, at the end
    * of the column, the one of who is working and the folded ones, which only show the conversation on the screen. `bottom` is where these
-   * start, or -1. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
+   * start, or -1. `unseen` is how many messages of its channel are new, and `news` says that there is something new in what a row or a tab hides, or out of the level that `above` is for. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
    * A row with `naming` is a field to write a name, in the place of the one that gets it or where the new one will be.
    * @param {"left" | "right"} where
    * @param {boolean} [visible] whether it can be seen now. A view that cannot is not asked for
@@ -82,12 +87,20 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   function sidebar(where, visible = false) {
     const all = tabsAt(where);
     const path = pathAt(where);
-    const tabs = all.length > 1 ? all.map((tab) => ({ ...tab, current: tab.path === path })) : [];
+    const news = {
+      channels: () => app.places().some((one) => one.name.startsWith("@") === (where === "right") && !isRoutine(one) && isNew(one)),
+      "GET /routines": () => app.places().some((one) => isRoutine(one) && isNew(one)),
+    };
+    const tabs = all.length > 1 ? all.map((tab) => ({ ...tab, current: tab.path === path, news: tab.path !== path && Boolean(news[tab.path ?? "channels"]?.()) })) : [];
     const focused = side?.where === where;
-    const { items, level = null, isOpen = () => false, loaded, error = "" } = path ? app.view(path, visible || focused) : channelsAt(where);
+    const { items: listed, level = null, isOpen = () => false, loaded, error = "" } = path ? app.view(path, visible || focused) : channelsAt(where);
+    const opened = listed.map((item) => channelOf(item, path));
+    const items = listed.map((item, i) => ({ ...item, unseen: opened.indexOf(opened[i]) === i ? app.unseen(opened[i]) : 0 })); // two rows can open the same one
+    const newIn = (id) => items.some((item) => item.parent === id && (item.unseen > 0 || newIn(item.id)));
+    const isWithin = ({ id, parent }, row) => id === row.id || (parent != null && isWithin(items.find((one) => one.id === parent), row));
     const parents = new Set(items.map(({ parent }) => parent));
     const above = items.find(({ id }) => id === (focused ? side.above : level) && parents.has(id)); // what was inside can be gone
-    const inside = items.filter(({ parent }) => parent === above?.id).map((item) => ({ ...item, view: path, more: parents.has(item.id) }));
+    const inside = items.filter(({ parent }) => parent === above?.id).map((item) => ({ ...item, view: path, more: parents.has(item.id), news: newIn(item.id) }));
     const known = app.statuses();
     const others = new Set(inside.map(({ status }) => status).filter((status) => status && !known.some(({ name }) => name === status)));
     const statuses = [...known, ...[...others].map((name) => ({ name }))];
@@ -97,6 +110,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const groups = (wanted) => statuses.filter(wanted).flatMap((status) => {
       const [found, folded] = [inside.filter((item) => item.status === status.name), isFolded(status)];
       const header = { ...status, id: `/${keyOf(status)}`, title: status.name, header: true, view: path, folded, count: found.length };
+      if (folded) header.news = found.some((item) => item.unseen > 0 || item.news);
       if (path) Object.assign(header, { key: undefined, pinned: undefined }); // they are for the channels
       return found.length ? [header, ...(folded ? found.filter(isOpen) : found)] : [];
     });
@@ -113,7 +127,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const onBar = focused && tabs.length > 0 && (side.id === BAR || !rows.length);
     const note = error || (path && !rows.length ? loaded ? "Nothing here yet" : "…" : "");
     return {
-      tabs, path, focused, onBar, note, failed: Boolean(error), above: above && { ...above, open: above.id === state.channel && !path }, up: items.find(({ id }) => id === above?.parent), rows, bottom, current, held: focused && Boolean(side.held),
+      tabs, path, focused, onBar, note, failed: Boolean(error), above: above && { ...above, news: above.unseen > 0 || items.some((item) => item.unseen > 0 && !isWithin(item, above)), open: above.id === state.channel && !path }, up: items.find(({ id }) => id === above?.parent), rows, bottom, current, held: focused && Boolean(side.held),
       chosen: focused && !onBar ? Math.max(0, [found, current, rows.findIndex(({ header }) => !header)].find((at) => at >= 0) ?? 0) : -1,
     };
   }
@@ -342,6 +356,8 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
 
   const api = {
     sidebar,
+    /** Whether there is something new at each side, for a UI that hides it. */
+    news: () => ({ left: app.places().some((one) => !one.name.startsWith("@") && isNew(one)), right: app.places().some((one) => one.name.startsWith("@") && isNew(one)) }),
     press,
     choose,
     isOpen: () => Boolean(side),
