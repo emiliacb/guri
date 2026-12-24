@@ -106,6 +106,10 @@ CREATE TABLE IF NOT EXISTS messages (
   -- JSON. The type Content in guri.js explains each field. These are the usual ones:
   --   {"text": "hello"}                                         what somebody said
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
+  --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z", "every": "1d"}
+  --                                                             a routine: a message for later, which wakes nobody while it is only this. first is
+  --                                                             its first time, in UTC, and every is once, or a number of m, h, d or w. It has
+  --                                                             "stopped": true when it was stopped. It is in the channel routines
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
   -- The people only see the ones that have a text.

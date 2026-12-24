@@ -14,6 +14,7 @@ import { Writable } from "node:stream";
 import { WORKING } from "./db.js";
 import { BOT, Fatal, Guri, callsOf, cut, decide, label } from "./guri.js";
 import { Plugins } from "./plugins.js";
+import { describe } from "./routines.js";
 import { connect, connectUi } from "./ui.js";
 
 const SOCKET = "guri.sock"; // in the folder of the data
@@ -137,7 +138,7 @@ function canSee(guri, id, person) {
  */
 function viewOf(guri, channel, person) {
   const colors = Object.fromEntries(guri.agents().map(({ name, color }) => [name, color ?? undefined]));
-  const message = ({ content: { text, system, child }, channel: _, path: _path, ...row }) => ({ ...row, content: { text, system, child: child && cardOf(guri, child, person) }, color: colors[row.author] });
+  const message = ({ content, channel: _, path: _path, ...row }) => ({ ...row, content: { text: content.first ? describe({ ...row, content }) : content.text, system: content.system, child: content.child && cardOf(guri, content.child, person) }, color: colors[row.author] });
   const rows = guri.find("c.id = ? AND json_extract(m.content, '$.text') IS NOT NULL", channel).slice(-SCREEN_MESSAGES);
   const waiting = new Set([...guri.states].flatMap(([bot, state]) => state.waiting.filter(({ asks, id }) => asks && id > (guri.reading.get(bot) ?? 0))).map(({ id }) => id));
   const works = [...guri.states].map(([bot, state]) => ({ bot, ...decide(state) }));
