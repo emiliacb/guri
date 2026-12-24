@@ -3,5 +3,11 @@
   "GET /google/setup": { "function": "setup", "by": "owner", "settings": "plugins", "help": "what is missing to use Gmail and Calendar, and how to do it" },
   "GET /google/setup/:step": { "function": "step", "by": "owner", "params": ["step"], "help": "the link, or the text to copy, of a step to use Gmail and Calendar" },
   "PUT /google/client": { "function": "saveClient", "by": "owner", "params": ["id?"], "help": "say which client of Google Cloud this guri is, by its client ID" },
-  "google/client": { "function": "client", "when": "google", "key": { "name": "gmail-client-secret", "title": "client secret of Google, for Gmail and Calendar", "url": "https://console.cloud.google.com/auth/clients", "env": "GMAIL_CLIENT_SECRET" }, "help": "the client secret of this guri in Google, for the code of its plugin" }
+  "google/client": { "function": "client", "when": "google", "key": { "name": "gmail-client-secret", "title": "client secret of Google, for Gmail and Calendar", "url": "https://console.cloud.google.com/auth/clients", "env": "GMAIL_CLIENT_SECRET" }, "help": "the client secret of this guri in Google, for the code of its plugin" },
+  "GET /google/account": { "function": "account", "by": "person", "settings": "accounts", "help": "your account of Google, and what you give of it" },
+  "POST /google/account": { "function": "connect", "by": "person", "when": "google", "params": ["read?", "draft?", "send?", "see?", "change?"], "help": "connect your Gmail and your Calendar: get the link to accept in Google. Each one is true for what you give: read your mail, write drafts, send, see your calendar, change it" },
+  "DELETE /google/account": { "function": "disconnect", "by": "person", "help": "forget your account of Google, and end its access there" },
+  "google/forget": { "function": "forget", "help": "ends in Google the access of an account that its person takes away" },
+  "GET /google/login/:id": { "function": "login", "by": "guest", "when": "google", "params": ["id"], "help": "takes a browser to Google, to accept what a person chose to give" },
+  "GET /google/callback": { "function": "callback", "by": "guest", "when": "google", "params": ["state?", "code?", "sure?"], "help": "where Google sends the browser back" }
 }
