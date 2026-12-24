@@ -7,7 +7,7 @@ import { Fatal } from "guri";
 import { ReadBuffer, serializeMessage } from "./sdk.js";
 
 const MAX_BYTES = 10 * 1024 * 1024; // of one message
-const TRACE = 1_000; // characters of what it said in stderr
+const TRACE = 10_000; // characters of what it said in stderr. The first ones can be half of a key: only the end is ever shown
 const GRACE_MS = 2_000;
 const LAST_WORDS_MS = 200; // for what a program wrote before it ended
 /** The rest of the environment can have the keys of guri. */
