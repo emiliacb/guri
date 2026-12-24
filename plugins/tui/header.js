@@ -11,12 +11,12 @@ const TOGGLES = { left: "◧", right: "◨" };
  * @param {any[]} places
  * @param {number | null} channel
  * @param {number} width
- * @param {{ view?: any, page?: "page" | "messages", turn: () => void, choose: (agent?: string) => void, sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, seek: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `sides` are the ones with something in them, and `page` which side of a page is there
+ * @param {{ view?: any, page?: "page" | "messages", chosen?: any, turn: () => void, choose: (agent?: string) => void, sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, seek: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `sides` are the ones with something in them, `page` which side of a page is there, and `chosen` what the keys chose in the center
  */
-export function headerRow(places, channel, width, { view, page, sides, go, seek, menu, toggle, turn, choose }) {
+export function headerRow(places, channel, width, { view, page, chosen, sides, go, seek, menu, toggle, turn, choose }) {
   const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(places, channel);
   const button = (one) => sides.filter(({ where }) => where === one).map(({ where, news }) => ({ text: paint(news ? 39 : 90, ` ${TOGGLES[where]}${news ? "●" : ""} `), run: () => toggle(where) }));
-  const turns = page ? ["page", "messages"].flatMap((one) => [{ text: paint(one === page ? 1 : "4;90", one[0].toUpperCase() + one.slice(1)), ...(one !== page && { run: turn }) }, " "]) : [];
+  const turns = page ? ["page", "messages"].flatMap((one) => [{ text: paint(one === page ? 1 : chosen === "turn" ? 7 : "4;90", one[0].toUpperCase() + one.slice(1)), ...(one !== page && { run: turn }) }, " "]) : [];
   const end = [...turns, ...(parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : []), ...button("right")];
   let room = width - [...button("left"), ...end].map((one) => Bun.stringWidth(one.text ?? one)).reduce((a, b) => a + b, 0);
   const cut = (text, spare = 0) => {
