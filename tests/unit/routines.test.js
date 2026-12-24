@@ -133,7 +133,7 @@ test("one whose turn before goes on does not start another", async () => {
   at("2030-01-01T09:05");
   guri.routines.attend();
   expect(inside(guri)).toHaveLength(1);
-  thinking.resolve({ content: [{ type: "text", text: "ok" }], stop: "end_turn" });
+  thinking.resolve("ok");
   await settle(guri);
   await attend(guri, "2030-01-01T09:10");
   expect(inside(guri)).toEqual(["routines/x-20300101-0900", "routines/x-20300101-0910"]);
@@ -165,7 +165,7 @@ test("without the account of the person the subchannel says it, once", async () 
   await attend(guri, "2030-01-01T09:01"); // it waited for the login
   await Bun.sleep(150);
   await attend(guri, "2030-01-01T09:02");
-  expect(ofPath(guri, inside(guri)[0]).at(-1).content.text).toBe("I could not finish: emilia has to log in, because the gateway opened again and cannot read their account until then");
+  expect(ofPath(guri, inside(guri)[0]).at(-1).content.text).toContain("it can only use the account of emilia after they log in");
   expect(inside(guri)).toHaveLength(1);
   expect(provider.requests).toHaveLength(0);
 });

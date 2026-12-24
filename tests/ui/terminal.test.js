@@ -278,6 +278,31 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
   await press("\x05\x15");
 });
 
+test("the private conversations have the same levels at the right", async () => {
+  const right = () => [...rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row).split("│").at(-1).replace(/[ ›]+$/, "").trim()).filter(Boolean).join();
+  const is = (wanted) => until(() => right() === wanted, `${wanted} at the right`);
+  screen.terminal.resize(130, 24);
+  guri.create("@guri/plan", "emilia");
+  await press(RIGHT, "\r");
+  await is("‹ @guri,plan");
+  await press(RIGHT, " ");
+  await chooses("plan");
+  await until(() => shown().split("\n").at(-1).includes("@guri/plan"));
+  await is("‹ @guri,plan");
+  await press(LEFT);
+  await chooses("@guri");
+  await is("@guri,@helper");
+  await press(DOWN);
+  await chooses("@helper");
+  expect(shown().split("\n").at(-1)).toContain("@guri/plan");
+  await press(UP, RIGHT);
+  await chooses("plan");
+  await press(ESCAPE);
+  await is("‹ @guri,plan");
+  await press("#terminal\r");
+  await is("@guri,@helper");
+});
+
 test("the views of the plugins are tabs of the left sidebar, which are only asked for when they are seen", async () => {
   screen.terminal.resize(130, 24);
   await press("#terminal\r");
@@ -330,6 +355,8 @@ test("the actions of a row are done with their keys, and one that asks waits for
   await sees("there is no notes/gone");
   await press(RIGHT);
   await chooses("the brand");
+  await sees("‹ milk <b>now</b>");
+  expect([...rows.values()].join("")).not.toContain("\x1b[2J");
   await press(LEFT);
   await chooses("milk");
   await press(DOWN, DOWN, "\r");

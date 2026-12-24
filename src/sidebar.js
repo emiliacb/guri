@@ -78,8 +78,8 @@ export function createSidebars({ app, go, edit }) {
     const tabs = all.length > 1 ? all.map((tab) => ({ ...tab, current: tab.path === path })) : [];
     const focused = side?.where === where;
     const { items, level = null, isOpen = () => false, loaded, error = "" } = path ? app.view(path, visible || focused) : channelsAt(where);
-    const above = items.find(({ id }) => id === (focused ? side.above : level));
     const parents = new Set(items.map(({ parent }) => parent));
+    const above = items.find(({ id }) => id === (focused ? side.above : level) && parents.has(id)); // what was inside can be gone
     const inside = items.filter(({ parent }) => parent === above?.id).map((item) => ({ ...item, view: path, more: parents.has(item.id) }));
     const known = app.statuses();
     const others = new Set(inside.map(({ status }) => status).filter((status) => status && !known.some(({ name }) => name === status)));

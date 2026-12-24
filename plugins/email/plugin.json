@@ -1,0 +1,4 @@
+{
+  "bridge/email/open": { "function": "open", "when": "email", "help": "reads the emails that arrive for the bots", "key": { "name": "email-password", "title": "password of the mailbox of guri, better one only for this app", "url": "https://support.google.com/mail/answer/185833 or in the settings of your provider", "env": "EMAIL_PASSWORD" } },
+  "bridge/email/send": { "function": "send", "when": "email", "help": "answers an email", "key": { "name": "email-password", "title": "password of the mailbox of guri, better one only for this app", "url": "https://support.google.com/mail/answer/185833 or in the settings of your provider", "env": "EMAIL_PASSWORD" } }
+}

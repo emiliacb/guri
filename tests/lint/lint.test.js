@@ -59,6 +59,10 @@ test("a plugin that is not a UI does not know any", () => {
   expect(wrong(others, ({ code }) => uis.some(({ opened }) => code.includes(`${opened}/`)))).toEqual([]);
 });
 
+test("the core does not know any service that a bridge reaches", () => {
+  expect(wrong(files.filter(({ path }) => path.startsWith("src/")), ({ code }) => /telegram|whatsapp|\be-?mail\b|\bimap\b|\bsmtp\b/i.test(code))).toEqual([]);
+});
+
 test("the text is tidy", () => {
   expect(wrong(files, ({ code }) => /[ \t]+$/m.test(code) || /\r|\t/.test(code) || !code.endsWith("\n") || code.endsWith("\n\n"))).toEqual([]);
 });

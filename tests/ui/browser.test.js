@@ -276,6 +276,25 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
   await thread("after it");
 });
 
+test("the private conversations have the same levels at the right", async () => {
+  guri.create("@guri/plan", "emilia");
+  await write("@guri");
+  await shows("right", "‹@guri,plan");
+  await press("ArrowRight");
+  await press(" ", " ");
+  await opens("@guri/plan");
+  await shows("right", "‹@guri,>plan");
+  await press("ArrowLeft");
+  await shows("right", ">@guri,@helper");
+  await press("ArrowDown");
+  await shows("right", "@guri,>@helper");
+  await opens("@guri/plan");
+  await press("Escape");
+  await shows("right", "‹@guri,plan");
+  await write("#sales");
+  await shows("right", "@guri,@helper");
+});
+
 test("the views of the plugins are tabs of the left sidebar, with the mouse and with the keys", async () => {
   const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
   const tabs = () => value('[...document.querySelectorAll("#left .tab")].map((tab) => (tab.classList.contains("current") ? ">" : "") + tab.textContent).join()');
