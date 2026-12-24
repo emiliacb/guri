@@ -311,7 +311,7 @@ function openScreen(app, attach) {
       sides: ["left", "right"].filter((where) => !navigation.isEmpty(where)).map((where) => ({ where, news: news[where] && !isBeside(where) })),
       view: center.covers() ? view : undefined, page: center.side(), turn: () => { center.turn(); }, choose: (agent) => { state.only = agent; }, go: navigation.open, seek: () => navigation.seek(), menu: () => navigation.menu(undefined, state.channel), toggle,
     });
-    const body = [header, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size)];
+    const body = [header, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || asking || small ? row : rowOf({ text: label, run: () => navigation.seek() }, row.slice(label.length)))];
     const rows = body.map(textOf);
     const above = 1 + room - visible.length;
     const opens = (view ? [] : onScreen).map(({ channel, start, end: last }) => ({ top: above + Math.max(start, pinned.length), bottom: above + Math.min(last, visible.length), from: left, to: left + width, run: () => navigation.open(channel) }));
