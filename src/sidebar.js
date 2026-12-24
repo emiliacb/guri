@@ -5,7 +5,7 @@
  */
 
 import { canRename, optionsOf } from "./options.js";
-import { line } from "./view.js";
+import { channelIn, line, viewOf } from "./view.js";
 
 /** The places of an app with the people first. Who has no conversation with the person yet is `empty`, and has their name as the id. */
 export function withPeople(app) {
@@ -29,10 +29,13 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(start: string) => void} [options.seek] opens the field of the place
  * @param {() => void} [options.redraw]
  * @param {boolean} [options.nested] whether what a row has inside goes below it, instead of one level at a time, in a list without statuses
+ * @param {boolean} [options.whole] whether the left also has the links of the views that open in the center, the search and the person
+ * @param {(path: string) => void} [options.view] opens a view in the center, and then the ones for it are links. The one that is there is in `state.center`
+ * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
  */
-export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}, redraw = () => {}, nested = false }) {
+export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}, redraw = () => {}, nested = false, whole = false, view, mine = () => [] }) {
   const { state } = app;
-  let side; // the sidebar that has the keys: `where` is left or right, `above` the id of the row it is inside, or null for the first level, `id` the chosen row, `held` whether the arrows move it, `asking` the action that waits for a yes, `choosing` the options of a row, one level after the other, and `naming` the field that is open in it
+  let side; // the sidebar that has the keys: `where` is left or right, `above` the id of the row it is inside, or null for the first level, `id` the chosen row, `held` whether the arrows move it, `asking` the action that waits for a yes, `choosing` the options of a row, one level after the other, `clicked` whether the mouse asked for them, so the keys go back to the text after, and `naming` the field that is open in it
 
   state.folded ??= {}; // the statuses that this screen folded or unfolded, by name
   state.unfolded ??= {}; // the rows that this screen opened or closed to see what they have inside, by id
@@ -43,7 +46,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   function channelsAt(where) {
     const known = nested ? withPeople(app).sort((a, b) => Number(isDirect(a)) - Number(isDirect(b))) : app.places();
     const places = state.channel === null || known.some(({ id }) => id === state.channel) ? known : [...known, { id: state.channel, name: app.placeName(state.channel) }];
-    const all = places.filter(({ name }) => sideOf(name) === where && !viewOf({ name })); // those are in their own view
+    const all = places.filter(({ name }) => sideOf(name) === where && !keeperOf({ name })); // those are in their own view
     const here = `${app.placeName(state.channel)}/`;
     const items = all.map((item) => {
       const [parent] = all.filter(({ name }) => item.name.startsWith(`${name}/`)).sort((a, b) => b.name.length - a.name.length);
@@ -56,17 +59,23 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
 
   const isDirect = ({ name }) => name.startsWith("@");
   const sideOf = (name) => isDirect({ name }) && !nested ? "right" : "left";
-  /** The view that keeps a channel, if one does. */
-  const viewOf = ({ name }) => app.views().find(({ channel }) => channel && `${name}/`.startsWith(`#${channel}/`));
+  /** The view where a channel is shown. One that this screen shows nowhere keeps none, so its channels stay with the others. */
+  const keeperOf = ({ name }) => viewOf(app.views().filter((one) => isCenter(one) || isTab(one)), name);
+  const isNewIn = (path) => app.places().some((one) => isNew(one) && keeperOf(one)?.path === path);
+  const isCenter = ({ place: at }) => Boolean(view) && at === "center";
   const isNew = ({ id }) => app.unseen(id) > 0;
-  /** The channel that a row opens. One of a view says it in its first action. */
-  const channelOf = ({ id, actions: [first] = [] }, view) => !view ? id : first?.path === "GET /channels/:channel" ? first.input?.channel : undefined;
 
   /** A list whose place is the centre is also a tab, while the channel that it keeps is there. */
   const isTab = ({ kind = "list", place, channel }) => kind === "list" && (place !== "center" || app.places().some(({ name }) => name === `#${channel}`));
 
   /** The channels go first, and then the views of the plugins, which are at the left until the person takes them to the other side. */
-  const tabsAt = (where) => [...(nested && where === "right" ? [] : [{ title: where === "left" ? "Channels" : "Private" }]), ...app.views().filter(isTab).filter(({ path }) => (state.sides[path] ?? "left") === where).map(({ path, title }) => ({ path, title: app.view(path).title || line(title) }))];
+  const tabsAt = (where) => [...(nested && where === "right" ? [] : [{ title: where === "left" ? "Channels" : "Private" }]), ...app.views().filter((one) => !isCenter(one) && isTab(one) && (state.sides[one.path] ?? "left") === where).map(({ path, title }) => ({ path, title: app.view(path).title || line(title) }))];
+
+  /** The rows of a side with what goes over and below them, which is chosen as they are. */
+  function around(rows) {
+    const links = app.views().filter(isCenter).map(({ path, title, icon }) => ({ id: `link ${path}`, apart: "link", name: "", title: line(title), icon, link: path, news: isNewIn(path) }));
+    return [...links, { id: "search", apart: "search", name: "", title: "Go to or create…" }, ...rows, { id: "me", apart: "me", name: "", title: state.person }];
+  }
 
   /** The view that a side shows, or nothing for its channels. */
   function pathAt(where) {
@@ -95,6 +104,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
    * start, or -1. `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, and `news` says that there is something new in what a row or a tab hides, or out of the level that `above` is for. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
    * When they are `nested` there is no `above`: the rows inside another one go below it, with their `depth`, if it is `unfolded`. And the channels
    * are one list without their statuses, and below them the people, also the ones with nothing written yet, and the agents. The right has only views, and no `tabs` without them.
+   * With `whole` there are rows `apart` of the others: each `link`, the `search` and `me`.
    * A row with `naming` is a field to write a name, in the place of the one that gets it or where the new one will be.
    * @param {"left" | "right"} where
    * @param {boolean} [visible] whether it can be seen now. A view that cannot is not asked for
@@ -102,11 +112,11 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   function sidebar(where, visible = false) {
     const all = tabsAt(where);
     const path = pathAt(where);
-    const hasNews = (tab) => app.places().some((one) => isNew(one) && viewOf(one)?.path === tab && (tab || sideOf(one.name) === where));
-    const tabs = all.length > (nested && where === "right" ? 0 : 1) ? all.map((tab) => ({ ...tab, current: tab.path === path, news: tab.path !== path && hasNews(tab.path) })) : [];
+    const newsOf = (tab) => tab ? isNewIn(tab) : app.places().some((one) => sideOf(one.name) === where && !keeperOf(one) && isNew(one));
+    const tabs = all.length > (nested && where === "right" ? 0 : 1) ? all.map((tab) => ({ ...tab, current: tab.path === path, news: tab.path !== path && newsOf(tab.path) })) : [];
     const focused = side?.where === where;
     const { items: listed, level = null, isOpen = () => false, loaded, error = "" } = path ? app.view(path, visible || focused) : channelsAt(where);
-    const opened = listed.map((item) => channelOf(item, path));
+    const opened = listed.map((item) => path ? channelIn(item) : item.id);
     const items = listed.map((item, i) => ({ ...item, unseen: opened.indexOf(opened[i]) === i ? app.unseen(opened[i]) : 0, failed: app.hasFailed(opened[i]) })); // two rows can open the same one
     const newIn = (id) => items.some((item) => item.parent === id && (item.unseen > 0 || newIn(item.id)));
     const isWithin = ({ id, parent }, row) => id === row.id || (parent != null && isWithin(items.find((one) => one.id === parent), row));
@@ -115,11 +125,11 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const childrenOf = (id) => items.filter(({ parent }) => parent === id).map((item) => ({ ...item, view: path, more: parents.has(item.id), news: newIn(item.id) }));
     const inside = childrenOf(above?.id);
     /** A row, and what it has inside if it is nested. */
-    const whole = (item, depth = 0) => {
+    const withInside = (item, depth = 0) => {
       const unfolded = item.more && isUnfolded(item, isOpen);
-      return [{ ...item, depth, unfolded }, ...(unfolded ? childrenOf(item.id) : []).flatMap((child) => whole(child, depth + 1))];
+      return [{ ...item, depth, unfolded }, ...(unfolded ? childrenOf(item.id) : []).flatMap((child) => withInside(child, depth + 1))];
     };
-    const wholes = (list) => nested ? list.flatMap((item) => whole(item)) : list;
+    const wholes = (list) => nested ? list.flatMap((item) => withInside(item)) : list;
     const known = app.statuses();
     const others = new Set(inside.map(({ status }) => status).filter((status) => status && !known.some(({ name }) => name === status)));
     const statuses = [...known, ...[...others].map((name) => ({ name }))];
@@ -133,21 +143,22 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       if (path) Object.assign(header, { key: undefined, pinned: undefined }); // they are for the channels
       return found.length ? [header, ...wholes(folded ? found.filter(isOpen) : found)] : [];
     });
-    const rows = nested && !path ? wholes(inside) : [...groups((one) => one.pinned && !isLow(one)), ...wholes(inside.filter(({ status }) => !status)), ...groups((one) => !one.pinned && !isLow(one)), ...groups(({ busy }) => busy), ...groups((one) => !one.busy && isFolded(one))];
+    const list = nested && !path ? wholes(inside) : [...groups((one) => one.pinned && !isLow(one)), ...wholes(inside.filter(({ status }) => !status)), ...groups((one) => !one.pinned && !isLow(one)), ...groups(({ busy }) => busy), ...groups((one) => !one.busy && isFolded(one))];
+    const rows = whole && where === "left" ? around(list) : list;
     const naming = focused ? side.naming : undefined;
     if (naming) {
       const at = rows.findIndex((row) => naming.id === undefined ? row.header && isLow(row) : row.id === naming.id);
       rows.splice(at < 0 ? rows.length : at, at < 0 || naming.id === undefined ? 0 : 1, { id: NAMING, name: "", title: "", naming });
     }
 
-    const current = rows.findLastIndex((row) => !row.header && !row.naming && isOpen(row));
+    const current = rows.findLastIndex((row) => state.center ? row.link === state.center.path : !row.header && !row.naming && !row.apart && isOpen(row));
     const found = rows.findIndex(({ id }) => id === side?.id);
     const bottom = rows.findIndex(({ header, busy, folded }) => header && (busy || folded));
     const onBar = focused && tabs.length > 0 && (side.id === BAR || !rows.length);
     const note = error || (path && !rows.length ? loaded ? "Nothing here yet" : "…" : "");
     return {
       tabs, path, focused, onBar, note, failed: Boolean(error), above: above && { ...above, news: above.unseen > 0 || items.some((item) => item.unseen > 0 && !isWithin(item, above)), open: above.id === state.channel && !path }, up: items.find(({ id }) => id === above?.parent), rows, bottom, current, held: focused && Boolean(side.held),
-      chosen: focused && !onBar ? Math.max(0, [found, current, rows.findIndex(({ header }) => !header)].find((at) => at >= 0) ?? 0) : -1,
+      chosen: focused && !onBar ? Math.max(0, [found, current, rows.findIndex(({ header, apart }) => !header && !apart)].find((at) => at >= 0) ?? 0) : -1,
     };
   }
 
@@ -180,7 +191,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   function leaveName() { side = side?.naming?.back; }
 
   /** The people and the agents have an order of their own. */
-  const canMove = (row) => !isDirect(row) || row.parent !== undefined;
+  const canMove = (row) => !row.apart && (!isDirect(row) || row.parent !== undefined);
   const siblings = (rows, row) => rows.filter((one) => one.parent === row.parent && isDirect(one) === isDirect(row));
 
   const fold = ({ id }, folded) => { state.folded[id.slice(1)] = folded; };
@@ -263,6 +274,14 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     });
   }
 
+  /** What a row that is apart does. The search always takes the keys. */
+  function openApart({ id, apart, link }, stays, clicked) {
+    if (apart === "me") side = { where: "left", id, clicked, choosing: [{ items: mine().flat(), chosen: 0 }] };
+    else if (!stays || apart === "search") side = undefined;
+    if (apart === "link") view(link);
+    if (apart === "search") seek("");
+  }
+
   /** A channel that no side has to be showing, as a row. */
   function rowOf(where, id) {
     const { items } = channelsAt(where);
@@ -274,7 +293,8 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   function options(shown, id) {
     const where = shown ?? sideOf(app.placeName(id));
     const row = shown ? sidebar(where).rows.find((one) => one.id === id) : rowOf(where, id);
-    if (!row || row.naming || row.empty) return []; // nothing was written yet to that person
+    if (row?.apart === "me") return mine();
+    if (!row || row.naming || row.apart || row.empty) return []; // nothing was written yet to that person
     const does = {
       open: () => shown ? api.click(where, id) : go(id),
       inside: () => {
@@ -302,11 +322,12 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     if (step) level.chosen = (level.chosen + step + level.items.length) % level.items.length;
     else if (inside && (key === "enter" || key === "right")) side.choosing.push({ items: inside, chosen: Math.max(0, inside.findIndex(({ checked }) => checked)) });
     else if (key === "enter") {
-      side.choosing = undefined;
+      if (side.clicked) side = undefined;
+      else side.choosing = undefined;
       run();
     } else if (key === "left" || key === "escape") {
       side.choosing.pop();
-      if (!side.choosing.length) side.choosing = undefined;
+      if (!side.choosing.length) side = side.clicked ? undefined : { ...side, choosing: undefined };
     }
     return true;
   }
@@ -380,8 +401,9 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     else if (step && held) shift(rows, row, step);
     else if (step && tabs.length && !rows[at + step]) side.id = BAR;
     else if (step) side.id = rows[(at + step + rows.length) % rows.length].id;
-    else if (!path && key === app.master()) side.held = !held;
+    else if (!path && key === app.master() && (!nested || canMove(row))) side.held = !held;
     else if (held) side.held = false;
+    else if (row.apart && (enters || key === "right")) openApart(row, key === " ");
     else if (row.header && (enters || key === "right" || (key === "left" && !row.folded))) fold(row, key === "left" || (key !== "right" && !row.folded));
     else if (nested && key === "left" && row.unfolded) unfold(row, false);
     else if (nested && key === "left" && row.depth) side.id = row.parent;
@@ -407,7 +429,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     sidebar,
     /** Whether there is something new at each side, for a UI that hides it. */
     news() {
-      const at = app.places().filter(isNew).map((one) => viewOf(one) ? state.sides[viewOf(one).path] ?? "left" : sideOf(one.name));
+      const at = app.places().filter(isNew).map((one) => keeperOf(one) ? state.sides[keeperOf(one).path] ?? "left" : sideOf(one.name));
       return { left: at.includes("left"), right: at.includes("right") };
     },
     press,
@@ -438,6 +460,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       const above = levelAt(where);
       const { path, rows } = sidebar(where);
       const row = rows.find((one) => one.id === id);
+      if (row?.apart) return openApart(row, false, true);
       if (row && path && !row.header) {
         side = { where, above, id };
         if (row.actions[action]) act(path, row.actions[action], action > 0);
@@ -464,6 +487,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       if (onBar && held) return { text: "← → take it to that side · Enter leaves it" };
       if (onBar) return { text: `← → change the tab · ↓ goes in${path ? ` · ${app.master()} moves it` : more}` };
       if (held) return { text: "arrows move it · Enter leaves it" };
+      if (row?.apart) return { text: { link: "Enter opens it", search: "Enter finds a channel, a person or an agent, or creates a channel", me: "Enter shows what you can do here" }[row.apart] };
       if (row?.header) return { text: path ? `Enter folds${more}` : `Enter folds · any key is its shortcut${more}` };
       return { row, keys: row && `Enter opens · Space stays${more}`, text: path && row ? [row.text, ...row.actions.map(({ title, key }, i) => `${i ? key : "Enter"} ${title}`)].filter(Boolean).join(" · ") + more : undefined };
     },

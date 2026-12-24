@@ -6,6 +6,12 @@
 /** The texts go in one line. */
 export const line = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
+/** The view that keeps a channel, by its name, and then it is not with the others. */
+export const viewOf = (views, name) => views.find(({ channel }) => channel && `${name}/`.startsWith(`#${channel}/`));
+
+/** The channel that a row opens, which it says in its first action. */
+export const channelIn = ({ actions: [first] = [] }) => first?.path === "GET /channels/:channel" ? first.input?.channel : undefined;
+
 function listed(value, what) {
   if (!Array.isArray(value)) throw new Error(`the ${what} have to be a list`);
   return value;
