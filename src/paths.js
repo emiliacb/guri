@@ -19,6 +19,7 @@ import { isKept, read, save } from "./kept.js";
 import { readMachines, seenBy } from "./rows.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
+import { tasksPaths } from "./tasks.js";
 import { askedIn } from "./turns.js";
 
 const PAGE = 500; // messages in one answer
@@ -46,14 +47,14 @@ export function createPaths(guri) {
   };
 
   /** The path of the channel that a bot named, as the person names it, or of the one where it answers. It has to be one that it can use there. */
-  const reach = (named, { bot, person, channel }) => {
+  const reach = (named, { bot, starter, person, channel }) => {
     const here = guri.channelPath(channel);
-    const path = named ? guri.pathOf(named, person) : here;
+    const path = named ? guri.pathOf(named, starter ?? person) : here;
     if (!`${path}/`.startsWith(`${here}/`) && !guri.visible(bot, here).includes(path)) throw new Error(`you cannot use ${path} here`);
     return path;
   };
-  /** The channel that was named, or the one of the turn. The person has to be in it. */
-  const channelOf = (named, who) => guri.enter(who.tool ? reach(named, who) : named ?? who.channel ?? "", who.person);
+  /** The channel that was named, or the one of the turn. The person has to be in it, also when another bot gave the work to this one. */
+  const channelOf = (named, who) => who.tool ? guri.enter(reach(named, who), who.starter ?? who.person) : guri.enter(named ?? who.channel ?? "", who.person);
   const show = (channel, person) => {
     const row = guri.channelsOf(person).find(({ id }) => id === channel);
     return FIELDS.map((field) => `${field}: ${row[field] ?? "-"}`).join("\n");
@@ -340,11 +341,12 @@ export function createPaths(guri) {
     },
 
     ...settingsPaths(guri),
+    ...tasksPaths(guri),
 
     "GET /channels": {
       by: "person bot", help: "the channels that you are in and your private conversations, in the order of the sidebar, with what each one has",
       call: "{}: the channels with what they have, and the statuses.",
-      run: (_, { person, bot, channel, tool }) => tool ? JSON.stringify({ statuses: listStatuses(), channels: guri.channelsOf(person).filter(({ path }) => guri.visible(bot, guri.channelPath(channel)).includes(path)).map((row) => ({ ...row, notifies: guri.attention.levelOf(person, row.path) })) }) : seenBy(guri, person).rows.channel,
+      run: (_, { person, starter = person, bot, channel, tool }) => tool ? JSON.stringify({ statuses: listStatuses(), channels: guri.channelsOf(starter).filter(({ path }) => guri.visible(bot, guri.channelPath(channel)).includes(path)).map((row) => ({ ...row, notifies: guri.attention.levelOf(starter, row.path) })) }) : seenBy(guri, person).rows.channel,
     },
     "GET /channels/:channel": {
       by: "person", params: ["channel"], help: "a channel that you are in, or your private conversation with an agent, as @name: its id is in join",
@@ -419,7 +421,7 @@ export function createPaths(guri) {
       run({ words: wanted }, { channel, bot, work }) {
         const visible = guri.visible(bot, guri.channelPath(channel));
         const words = wanted.toLowerCase().split(/\s+/).filter(Boolean);
-        const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
+        const found = guri.find("m.id < ? AND m.content ->> '$.text' <> '' AND m.content ->> '$.ended' IS NULL", work.rows[0].id)
           .filter((row) => visible.includes(row.path))
           .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
 
@@ -480,11 +482,12 @@ export function createPaths(guri) {
       params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds"], help: "the next step of a bot, from the provider or the agent that has its model",
       /** With the key or the account that its path says it needs. */
       async run({ model, ...request }, who) {
+        const payer = who.starter ?? who.person;
         const { path, account } = guri.models.find(({ name }) => name === model) ?? {};
         if (!path) throw new Fatal(`no provider offers the model ${model}`);
         const { key } = guri.paths.get(path);
-        return guri.call(path, { ...request, model, key: key && guri.keys[key.name], account: account && await guri.accountOf(who.person, model, who.bot) }, who).catch((error) => {
-          if (error.badAccount) delete guri.unlocked.get(who.person)?.accounts[model]; // so the next message asks for another one
+        return guri.call(path, { ...request, model, key: key && guri.keys[key.name], account: account && await guri.accountOf(payer, model, who.bot) }, who).catch((error) => {
+          if (error.badAccount) delete guri.unlocked.get(payer)?.accounts[model]; // so the next message asks for another one
           if (error.badAccount) guri.onSettings();
           throw error;
         });

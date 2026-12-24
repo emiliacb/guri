@@ -119,7 +119,13 @@ export function createWork(guri) {
     const after = Object.assign({}, ...work.rows.map((row) => row.content.after));
     // A summary was made without this turn, so what was said in it goes at the end.
     const said = [...work.rows.filter((row) => !row.own).map((row) => label(row)), `[${bot}] ${reply}`].join("\n");
-    say(bot, work, { text: reply, start: after.start && `${after.start}\n\n${said}` });
+    const { start, end } = after;
+    // Together, so closing in the middle does not leave a task that ended without its result.
+    guri.db.transaction(() => {
+      say(bot, work, { text: reply, start: start && `${start}\n\n${said}`, end });
+      if (end) guri.tasks.ended(work.channel, end);
+    })();
+    if (end) pump();
     move(work, after);
   }
 
@@ -159,9 +165,9 @@ export function createWork(guri) {
         else if (key === param) throw new Error(`"${key}" is missing`);
       }
       const result = await found.run(args, { ...askers(work.rows), bot, tool: by === "bot", channel: work.channel, work, signal });
-      const { text = JSON.stringify(result) ?? "Done.", start, join, quit } = typeof result === "string" ? { text: result } : result ?? {};
+      const { text = JSON.stringify(result) ?? "Done.", start, join, quit, end } = typeof result === "string" ? { text: result } : result ?? {};
       // Always a text: a message of a bot without one does not end its turn.
-      return { text: String(text), ...Object.fromEntries(Object.entries({ start, join, quit }).filter(([, value]) => value !== undefined)) };
+      return { text: String(text), ...Object.fromEntries(Object.entries({ start, join, quit, end }).filter(([, value]) => value !== undefined)) };
     } catch (error) { return { text: `Error: ${error.message}`, failed: true }; }
   }
 
@@ -225,7 +231,7 @@ export function createWork(guri) {
    */
   function historyOf(bot, channel, rows, began) {
     const { summary, past } = guri.stateOf(bot, channel);
-    const about = guri.about(bot, channel, askedIn(rows).author);
+    const about = guri.about(bot, channel, askedIn(rows).starter ?? askedIn(rows).author);
     const turns = about ? [[{ role: "user", content: about }]] : [];
     let size = 0;
 

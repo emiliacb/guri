@@ -29,7 +29,7 @@ async function messagesOf(channel, call) {
 
 /** Without what somebody asked an agent there, and what the agent said when it only gave the work to others. */
 function partsOf(messages, bots) {
-  const isPart = ({ person, author, content: { text, system, child, first } }, i, all) => text.trim() && !system && !child && !first
+  const isPart = ({ person, author, content: { text, system, child, first, ended } }, i, all) => text.trim() && !system && !child && !first && !ended
     && !(person ? mentionsOf(text).some((name) => bots.has(name)) : all[i - 1]?.content.child && all[i - 1].author === author);
   return messages.filter(isPart);
 }

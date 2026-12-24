@@ -15,10 +15,10 @@ export function createAttention(guri) {
   const counted = new Map();
   const lastSeen = (person, channel) => guri.sql("SELECT s.message FROM seen s JOIN agents a ON a.id = s.agent WHERE a.name = ? AND s.channel IN (?, 0) ORDER BY s.channel DESC LIMIT 1", person, channel)[0]?.message ?? 0;
 
-  /** Without what nobody has to read: a text for later, and that there is a subchannel, which would tell it to who cannot see it. */
+  /** Without what nobody has to read: a text for later, and that there is a subchannel or that a task ended, which would tell it to who cannot see it. */
   const count = (person, after, channel = null) => guri.sql(`
     SELECT m.channel, count(*) AS count, sum(m.content ->> '$.failed' IS NOT NULL AND m.content ->> '$.by' IS NOT a.name) AS failed FROM messages m JOIN agents a ON a.name = $person
-    WHERE m.id > $after AND ($channel IS NULL OR m.channel = $channel) AND m.author <> a.id AND m.content ->> '$.text' <> '' AND m.content ->> '$.child' IS NULL AND m.content ->> '$.first' IS NULL
+    WHERE m.id > $after AND ($channel IS NULL OR m.channel = $channel) AND m.author <> a.id AND m.content ->> '$.text' <> '' AND m.content ->> '$.child' IS NULL AND m.content ->> '$.first' IS NULL AND m.content ->> '$.ended' IS NULL
       AND m.id > (SELECT s.message FROM seen s WHERE s.agent = a.id AND s.channel IN (m.channel, 0) ORDER BY s.channel DESC LIMIT 1)
     GROUP BY m.channel`, { person, after, channel });
 
@@ -67,9 +67,9 @@ export function createAttention(guri) {
    * @returns {"answer" | "failed" | "mention" | "new" | undefined} why it does, as alerts.js says it, or nothing
    */
   function reasonFor(person, message) {
-    const { author, path, content: { text = "", system, failed, sent, child, first, asked, by } } = message;
+    const { author, path, content: { text = "", system, failed, sent, child, first, asked, by, ended } } = message;
     if (!guri.isIn(person, path) || author === person || by === person) return undefined;
-    if (!text.trim() || text.trim() === ACK || child || first || (message.person && asked)) return undefined;
+    if (!text.trim() || text.trim() === ACK || child || first || ended || (message.person && asked)) return undefined;
     const level = levelOf(person, path);
     const named = !system && mentionsOf(text).includes(person);
     if (level === "nothing" || (isTask(message) && !named) || guri.bridges.takes(message, person)) return undefined;
