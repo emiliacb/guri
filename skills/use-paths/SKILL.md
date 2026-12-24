@@ -80,7 +80,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 
 A path with a method is a route. One without it is not: a person reaches it by its name as a /command, in `POST /messages`, and a bot as a tool or with `call`. /invite, /password, /remove and /logout are not messages: the screen asks for the route and shows the answer only there, so a code or a password never stays in a channel, where the bots read. The ones of code spend or give a key or an account, so only guri and the plugins run them.
 
-A channel can be its id, its path, or @name for the private conversation with that agent. What moves the screen returns the id of the channel in `join`: keep that one, because the path can change. In a private conversation the status is the one of the agent. `before` is the one it goes above, or null for the end.
+A channel can be its id, its path, or @name for the private conversation with that agent. A name can have single spaces, which here go as they are, like `terminal/new trip`: only who writes one in the text of a screen puts it between quotes. What moves the screen returns the id of the channel in `join`: keep that one, because the path can change. In a private conversation the status is the one of the agent. `before` is the one it goes above, or null for the end.
 
 `GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master` and `last`, then every row that they see and `ready`. From then on:
 

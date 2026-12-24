@@ -318,7 +318,7 @@ export function createPaths(guri) {
     },
     "POST /channels": {
       by: "person bot", as: "create", params: ["channel"], help: "create a channel, or one inside another like terminal/trip or @guri/trip",
-      call: "{channel, move?}: creates a channel like terminal/trip or @guri/trip, in your name. With move true it takes the screen of the person there.",
+      call: "{channel, move?}: creates a channel like terminal/trip or @guri/trip, in your name. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there.",
       run({ channel, move }, who) {
         if (!who.tool || move) checkScreen(who);
         const id = guri.create(channel, who.person, who.tool ? who.bot : who.person);

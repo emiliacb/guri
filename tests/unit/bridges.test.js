@@ -159,6 +159,19 @@ test("what the bots say to each other after a question goes where it came from",
   expect(texts()).toHaveLength(3);
 });
 
+test("a place with spaces is written with quotes from there too, and one that is not there is not created", async () => {
+  const guri = await linked();
+  guri.create("terminal/new trip", "emilia");
+  await arrive(guri, { text: "#terminal/'new trip'" });
+  expect(texts().at(-1)).toBe("You write in #terminal/new trip now.");
+  await arrive(guri, { text: "#terminal/'new trip" });
+  expect(texts().at(-1)).toContain("a quote is not closed");
+  await arrive(guri, { text: "#terminal/'other trip'" });
+  expect(texts().at(-1)).toContain("there is no channel #terminal/other trip");
+  await arrive(guri, { text: "@guri's idea" });
+  expect(guri.find("c.path = 'terminal/new trip'").map(({ content }) => content.text)).toEqual(["@guri's idea", "ok"]);
+});
+
 test("the same message is saved once", async () => {
   const guri = await linked();
   for (let i = 0; i < 2; i++) await arrive(guri, { id: 5, text: "hello" });

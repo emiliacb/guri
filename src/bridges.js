@@ -16,6 +16,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
+import { isPath, readPlace } from "./places.js";
 import { placeName } from "./rows.js";
 import { askedIn } from "./turns.js";
 
@@ -23,7 +24,6 @@ const CODE_MS = 10 * 60_000;
 const CODE_TRIES = 5; // wrong ones, from anybody
 const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others
 const CODE = /^guri-[0-9a-z]{5}-[0-9a-z]{5}\b/i;
-const PLACE = /^[@#][a-z0-9_-]+(\/[a-z0-9_-]+)*$/i;
 const MAX_WAIT_MS = 300_000;
 const STEADY_MS = 60_000; // one that lasted this long was working
 
@@ -115,7 +115,11 @@ export class Bridges {
     const link = this.linkOf(bridge, from);
     if (!link) return;
     if (refuse) return tell(refuse);
-    if (PLACE.test(said) && !images.length) return this.goTo(said, link, tell);
+    if (!images.length) {
+      let place;
+      try { place = readPlace(said); } catch (error) { return tell(error.message); }
+      if (place && isPath(place.slice(1).toLowerCase())) return this.goTo(place, link, tell);
+    }
 
     const marks = [];
     for (const image of images) {

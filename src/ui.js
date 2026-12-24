@@ -3,9 +3,10 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, and what reads Markdown in markdown.js. The browser loads the four files, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, the names of the channels in places.js, and what reads Markdown in markdown.js. The browser loads the five files, so they cannot use anything of Bun.
  */
 import { connect } from "./client.js";
+import { readPlace, startOfPlace, writePlace } from "./places.js";
 import { createSidebars, readView } from "./sidebar.js";
 
 export { parseMarkdown } from "./markdown.js";
@@ -22,7 +23,8 @@ function callOf(text, channel, person) {
 
   if (first === "/join" && named) return ["PUT /channels/:channel/members/:name", { channel: named, name: person }];
   if (first === "/create" && named) return ["POST /channels", { channel: named }];
-  return /^[@#]\S+$/.test(text) ? ["GET /channels/:channel", { channel: text }] : ["POST /messages", { channel, text }];
+  const place = readPlace(text);
+  return place ? ["GET /channels/:channel", { channel: place }] : ["POST /messages", { channel, text }];
 }
 
 /**
@@ -343,24 +345,24 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     const none = { items: [], choosing: false };
     if (hidden) return none;
 
-    const [, typed, rest] = field.text().match(/^\/([^\s/]*)(\s.*)?$/) ?? [];
-    if (typed !== undefined) {
+    const [, command, rest] = field.text().match(/^\/([^\s/]*)(\s.*)?$/) ?? [];
+    if (command !== undefined) {
       const accounts = app.accounts().map(({ bot, title, connected }) => ({ name: `@${bot}`, params: [], help: connected ? `change your ${title} account, or remove it with /@${bot} off` : `connect your ${title} account` }));
       const known = [...app.commands(), ...accounts];
-      const found = known.filter(({ name, params }) => rest === undefined ? name.startsWith(typed) : name === typed && params.length);
+      const found = known.filter(({ name, params }) => rest === undefined ? name.startsWith(command) : name === command && params.length);
       const items = found.map(({ name, params, help }) => ({ word: `/${name}`, title: `/${[name, ...params].join(" ")}`, help, space: params.length > 0 }));
-      return { items, typed: `/${typed}`, choosing: rest === undefined && items.length > 0 };
+      return { items, typed: `/${command}`, whole: `/${command}`, choosing: rest === undefined && items.length > 0 };
     }
 
     const before = field.before();
-    const word = before.match(/(?:^#|(?<!\S)@)[^\s@#]*$/)?.[0];
-    if (!word) return none;
-    const inside = word.length < before.length; // a mention in a message, and not where to go
+    const place = startOfPlace(before);
+    const typed = place ? before : before.match(/(?<!\S)@[^\s@#]*$/)?.[0]; // or a mention in a message
+    if (!typed) return none;
     names ??= app.places().map(({ name }) => name);
     const items = names
-      .filter((name) => name.startsWith(word) && !(inside && name.includes("/")))
-      .map((name) => ({ word: name, title: name, help: "", space: inside }));
-    return { items, typed: word, choosing: items.length > 0 };
+      .filter((name) => name.startsWith(place?.name ?? typed) && (place || !name.includes("/")))
+      .map((name) => ({ word: writePlace(name), title: name, help: "", space: !place }));
+    return { items, typed, whole: place && !place.open ? writePlace(place.name) : typed, choosing: items.length > 0 };
   }
 
   /** Asks the gateway for a change, and says what went wrong. */
@@ -385,11 +387,11 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
   }
 
   /** What a key does in the drawer. False if it is for the text. */
-  function drawerKey(key, { items, typed }) {
+  function drawerKey(key, { items, typed, whole }) {
     if (key === "up" || key === "down") chosen = (chosen + (key === "up" ? items.length - 1 : 1)) % items.length;
     else if (key === "tab" || key === "enter") {
       const { word, space } = items[chosen] ?? items[0];
-      if (key === "enter" && typed === word) return false; // Enter only runs a name that is complete
+      if (key === "enter" && whole === word) return false; // Enter only runs a name that is complete
       chosen = 0;
       field.replace(typed, word + (space ? " " : ""));
     } else {
@@ -538,10 +540,13 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
         return redraw();
       }
       if (text === "/quit") return app.quit();
-      if (state.channel === null && text && !/^([@#]\S+$|\/(join|create)\b)/.test(text)) {
-        state.notice = "go to a channel first, with # or @";
+      try {
+        if (state.channel === null && text && !readPlace(text) && !/^\/(join|create)\b/.test(text)) throw new Error("go to a channel first, with # or @");
+        if (text) app.send(text, state.channel);
+      } catch (error) {
+        state.notice = error.message;
         field.set(text);
-      } else if (text) app.send(text, state.channel);
+      }
       redraw();
     },
     /** Copies with the function of the plugin, if there is one, and says so for a moment. */
