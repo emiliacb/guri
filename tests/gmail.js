@@ -79,6 +79,24 @@ export function openGoogle(redirect) {
       const end = start + Number(query.get("maxResults"));
       return Response.json({ messages: matching.slice(start, end).map((mail) => ({ id: mail.id, threadId: mail.threadId })), nextPageToken: matching[end] && String(end), resultSizeEstimate: matching.length });
     }
+    if (method === "POST" && path === "/drafts") {
+      if (without(pass, "gmail.compose")) return without(pass, "gmail.compose");
+      const draft = { id: `r${fake.drafts.length + 1}`, of: pass.email, threadId: body.message.threadId, mail: Buffer.from(body.message.raw, "base64url").toString() };
+      fake.drafts.push(draft);
+      return Response.json({ id: draft.id, message: { id: "x" } });
+    }
+    if (method === "POST" && path === "/drafts/send") {
+      const draft = fake.drafts.find((one) => one.id === body.id && one.of === pass.email);
+      if (without(pass, "gmail.compose") ?? !draft) return without(pass, "gmail.compose") ?? problem(404, "Requested entity was not found.");
+      fake.drafts.splice(fake.drafts.indexOf(draft), 1);
+      fake.sent.push(draft);
+      return Response.json({ id: "sent", threadId: "x" });
+    }
+    if (method === "POST" && path === "/messages/send") {
+      if (without(pass, "gmail.send", "gmail.compose")) return without(pass, "gmail.send", "gmail.compose");
+      fake.sent.push({ of: pass.email, threadId: body.threadId, mail: Buffer.from(body.raw, "base64url").toString() });
+      return Response.json({ id: `s${fake.sent.length}`, threadId: "x" });
+    }
     return problem(404, "Not Found");
   }
 

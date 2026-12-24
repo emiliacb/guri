@@ -1,4 +1,4 @@
-/** What a mail says, from how Gmail gives it: https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages */
+/** What a mail says, from how Gmail gives it, and one that is written for it: https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages */
 
 const MAX_HTML = 1_000_000; // characters
 const MAX_LINK = 200;
@@ -53,4 +53,21 @@ export function readBody(payload) {
   const texts = (type) => parts.filter((part) => part.mimeType === type && !isFile(part) && part.body?.data).map(textOf);
   const plain = tidy(texts("text/plain").join("\n"));
   return { text: plain || texts("text/html").map(fromHtml).join("\n"), files: parts.filter(isFile).map(({ filename }) => filename) };
+}
+
+const WORD_CHARS = 11; // an encoded word can have 75 bytes: 12 around it, and 60 for 11 characters of 4
+const LINE_CHARS = 76;
+const oneLine = (text) => text.replace(/[\s\p{Cc}]+/gu, " ").trim(); // more lines would be more headers
+
+/** A header can only have ASCII: https://www.rfc-editor.org/rfc/rfc2047 */
+function encode(text) {
+  if (/^[\x20-\x7e]*$/.test(text)) return text;
+  return (text.match(new RegExp(`.{1,${WORD_CHARS}}`, "gu")) ?? []).map((part) => `=?UTF-8?B?${Buffer.from(part).toString("base64")}?=`).join("\r\n ");
+}
+
+/** @param {Record<string, string | undefined>} headers @returns {string} the mail as Gmail wants it */
+export function writeMime(headers, text) {
+  const heads = Object.entries(headers).filter(([, value]) => value).map(([name, value]) => `${name}: ${encode(oneLine(value))}`);
+  const body = Buffer.from(text.replace(/\r?\n/g, "\r\n")).toString("base64").match(new RegExp(`.{1,${LINE_CHARS}}`, "g")) ?? [];
+  return Buffer.from([...heads, "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "", ...body].join("\r\n")).toString("base64url");
 }
