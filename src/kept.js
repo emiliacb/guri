@@ -28,7 +28,7 @@ export function save(guri, person, name, secret) {
   if (!person || guri.agent(person)?.model !== null) throw new Fatal("only a person has secrets", 403);
   const { [name]: _, ...others } = guri.agent(person).subscriptions;
   const unlocked = guri.unlocked.get(person);
-  if (secret && !unlocked) throw new Fatal(`${person} has to log in again to save a secret`, 401);
+  if (secret && !unlocked) throw new Fatal(`${person} has to log in again with their password to save a secret`, 401);
 
   if (secret) unlocked.accounts[name] = secret;
   else delete unlocked?.accounts[name];

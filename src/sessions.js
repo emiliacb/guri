@@ -111,6 +111,23 @@ export class Sessions {
     return { id: row.id, person: row.person, token };
   }
 
+  /**
+   * Stops a request that needs what its person connected, when nobody has opened it since the gateway did: a session that began without the
+   * password cannot. The `account` of the error is what their screen asks for.
+   * @param {string[]} [bots] the ones that would use an account. Without them it needs the password anyway, like to save one
+   */
+  needOpen({ person, screen }, bots) {
+    if (!screen || this.guri.unlocked.has(person)) return;
+    const account = this.guri.accountsFor(person).find(({ bot }) => bots?.includes(bot));
+    if (account || !bots) throw Object.assign(new Fatal("write your password to open the accounts that you connected", 403), { account: { bot: account?.bot, title: account?.title, locked: true } });
+  }
+
+  /** Opens what a person connected, in a session that began without the password. From then on that session opens it, like any other one. */
+  async openAccounts(password, { person, screen, address }) {
+    await this.verify(person, password, address);
+    this.guri.sql("UPDATE sessions SET key = ? WHERE id = ?", seal(wrapOf(screen.token), person, this.guri.unlocked.get(person).key.toString("base64")), screen.id);
+  }
+
   /** @returns {{ id: number, device: string, created: number, used: number }[]} the sessions of a person */
   list = (person) => this.guri.sql("SELECT s.id, s.device, s.created, s.used FROM sessions s JOIN agents a ON a.id = s.agent WHERE a.name = ? ORDER BY s.id", person);
 
