@@ -93,10 +93,13 @@ export function createRoutines(guri) {
       };
     },
 
-    stop(id, person) {
+    /** `by` is the bot that they asked for it, if they did. */
+    stop(id, person, by = person) {
       const routine = listOf(person).find((one) => one.id === Number(id));
       if (!routine) throw new Fatal(`you have no routine ${id}`, 404);
-      const stopped = guri.dispatch({ ...routine, content: { ...routine.content, stopped: true } });
+      guri.amend(routine, by, { stopped: true });
+      const [stopped] = guri.find("m.id = ?", routine.id);
+      guri.onChange(stopped);
       attend();
       return describe(stopped);
     },

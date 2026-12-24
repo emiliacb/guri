@@ -45,7 +45,7 @@ import { Plugins } from "./plugins.js";
 import { Sessions } from "./sessions.js";
 import { createRoutines } from "./routines.js";
 import { NAMES, isPath } from "./places.js";
-import { EMPTY, isCommand, reduce } from "./turns.js";
+import { EMPTY, amended, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 import { createWork } from "./work.js";
 
@@ -72,12 +72,14 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  *   - `by`: comes with a `failed` text. The person who stopped the bot.
  *   - `asked`: comes with `sent`. The id of the message that made the bot write it, which can be in another channel.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
+ *   - `log`: what it had before each change, as change() in db.js writes it. Nobody gets it with the message: logOf() reads it.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
  *   - `first`, `every`, `stopped`: come with a `text`. It is a routine, so nobody answers it: routines.js writes the text again at its times.
  *   - `routine`: comes with a `text`. The id of the routine that wrote it.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
+ *   - `began`: comes with the first `blocks` of a turn. When it began: the whole turn has the texts of then, or its provider would find other ones before what it said.
  *   - `call`: one of those tools, by id. Without a `result` it has started but not finished.
  *   - `after`: comes with a `result`. What has to happen when the turn ends, and not in the middle of it.
  * @typedef {object} Content
@@ -92,6 +94,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @property {number} [routine]
  * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
  * @property {Block[]} [blocks]
+ * @property {number} [began]
  * @property {string} [call]
  * @property {string} [result]
  * @property {boolean} [failed]
@@ -112,6 +115,8 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @property {Content} content
  * @property {number | null} read
  * @property {number} at
+ * @property {{ author: string, at: number, versions: number }} [edited] the last change of its text, and how many texts it had
+ * @property {string} [said] its first text, if it changed
  */
 
 /** @typedef {{ join: (channel: number) => void, quit: () => void }} Screen */
@@ -211,8 +216,8 @@ export const cut = (value, max) => value.length <= max ? value : `${value.slice(
 const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";
 /** The names written with an @. */
 export const mentionsOf = (text) => [...text.toLowerCase().matchAll(/(?<![\w.@/-])@([a-z0-9_-]+)/g)].map((match) => match[1]);
-/** A message as a bot reads it. */
-export const label = ({ author, path, at, content }) => `[${content.system ? "system" : author} in ${path}, ${new Date(at).toLocaleString("sv")}] ${content.text}`;
+/** A message as a bot reads it. With `named` it also says its id, to change it. */
+export const label = ({ id, author, path, at, content, edited }, named = false) => `[${[`${content.system ? "system" : author} in ${path}`, new Date(at).toLocaleString("sv"), edited && edited.author !== author && `changed by ${edited.author}`, named && `message ${id}`, named && edited && `version ${edited.versions}`].filter(Boolean).join(", ")}] ${content.text}`;
 
 /** Throws if the input lacks something that a path needs. */
 export function need({ params = [], tool }, input, bot = false) {
@@ -626,9 +631,10 @@ export class Guri extends Db {
   asks(bot, message) {
     const { author, person, path, content } = message;
     const bots = this.botsIn(path);
-    const names = mentionsOf(content.text);
+    const said = saidIn(message);
+    const names = mentionsOf(said);
 
-    if (content.system || content.child || content.first || (!person && content.text.trim() === ACK) || !bots.includes(bot) || (!person && !this.canTalk(author, bot))) return false;
+    if (content.system || content.child || content.first || (!person && said.trim() === ACK) || !bots.includes(bot) || (!person && !this.canTalk(author, bot))) return false;
     if (isCommand(message)) return bot === (names.find((name) => bots.includes(name)) ?? bots[0]);
     return Boolean(this.pair(path) || names.includes(bot)) && !this.tooManyReplies(message);
   }
@@ -650,7 +656,7 @@ export class Guri extends Db {
 
   /** The last messages of a channel before one, as a bot reads them. */
   recent = (channel, before) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before)
-    .slice(-RECENT_MESSAGES).map((row) => cut(label(row), 2_000)).join("\n");
+    .slice(-RECENT_MESSAGES).map((row) => cut(label(row, true), 2_000)).join("\n");
 
   /**
    * @param {Draft} draft
@@ -689,12 +695,30 @@ export class Guri extends Db {
     return message;
   }
 
+  /**
+   * Changes the text of a message, whoever wrote it. It wakes nobody, and it is not new for anybody.
+   * @param {Message} message
+   * @param {{ text: string, from: number, by: string }} change `from` is how many versions it had when they read it
+   * @returns {Message}
+   */
+  edit(message, { text, from, by }) {
+    const { id, content: { system, child, first }, edited: { versions } = { versions: 1 } } = message;
+    if (system || child || first || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
+    if (!text.trim()) throw new Fatal("text is missing", 400);
+    if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
+    if (!this.amend(message, by, { text })) return message;
+    const [changed] = this.find("m.id = ?", id);
+    for (const [bot, state] of this.states) this.states.set(bot, amended(state, changed));
+    this.onChange(changed);
+    return changed;
+  }
+
   /** Takes back a message that no bot has started with. Its row stays without the text, because without a row the next message could get the same id, and a routine would be written again. */
   take(id, person) {
     const [message] = this.find("m.id = ?", id);
     const bots = [...this.states].filter(([bot]) => message?.author === person && message.content.text && this.asks(bot, message));
     if (!bots.length || !bots.every(([bot, { waiting }]) => id > (this.reading.get(bot) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
-    this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text') WHERE id = ?", id);
+    this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text', '$.log') WHERE id = ?", id);
     for (const [bot, state] of bots) this.states.set(bot, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
     this.attention.forget();
     this.onChange({ id, channel: message.channel });

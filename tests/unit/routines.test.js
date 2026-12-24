@@ -59,6 +59,7 @@ test("each person sees and stops their own, and the message stays", async () => 
   expect(await routine(guri, `stop ${id}`, "terminal", "ana")).toContain("you have no routine");
   expect(await routine(guri, "")).toContain(`routine ${id} · 1d · next`);
   expect(await routine(guri, `stop ${id}`)).toBe(`routine ${id} · 1d · stopped · @guri check the mail`);
+  expect(guri.logOf("messages", id)).toEqual([{ at: Date.now(), by: "emilia", was: { stopped: null } }]);
   expect(await routine(guri, "")).toBe("You have no routines.");
   expect(contents(guri)).toHaveLength(1);
 });

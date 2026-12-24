@@ -64,7 +64,46 @@ export class Db {
     const rows = this.sql(`
       SELECT m.id, c.id AS channel, c.path, a.name AS author, a.model IS NULL AS person, json(m.content) AS content, m.read, m.at
       FROM messages m JOIN channels c ON c.id = m.channel JOIN agents a ON a.id = m.author WHERE ${where} ORDER BY m.id`, ...values);
-    return rows.map((row) => ({ ...row, person: Boolean(row.person), content: JSON.parse(row.content) }));
+    return rows.map((row) => {
+      const { log = [], ...content } = JSON.parse(row.content);
+      const texts = log.filter(({ was }) => "text" in was);
+      const { by: author, at } = texts.at(-1) ?? {};
+      return { ...row, person: Boolean(row.person), content, ...(author && { edited: { author, at, versions: texts.length + 1 }, said: texts[0].was.text }) };
+    });
+  }
+
+  /**
+   * Changes a row and says it in its log, in one step: who did it, when, and what the fields that changed had before.
+   * @param {"messages"} table a message has its log inside its content
+   * @param {number} id
+   * @param {string} by
+   * @param {Record<string, any>} before what it has
+   * @param {Record<string, any>} after the fields to change. Never one that is a secret
+   * @param {() => void} save
+   * @returns {boolean} whether something was not the same
+   */
+  change(table, id, by, before, after, save) {
+    const changed = Object.keys(after).filter((field) => after[field] !== undefined && (after[field] ?? null) !== (before[field] ?? null));
+    if (!changed.length) return false;
+    const entry = { at: Date.now(), by, was: Object.fromEntries(changed.map((field) => [field, before[field] ?? null])) };
+    const add = (log) => `jsonb_insert(coalesce(${log}, '[]'), '$[#]', jsonb(?))`;
+    this.db.transaction(() => {
+      save();
+      this.sql(table === "messages" ? `UPDATE messages SET content = jsonb_set(content, '$.log', ${add("content -> '$.log'")}) WHERE id = ?` : `UPDATE ${table} SET log = ${add("log")} WHERE id = ?`, JSON.stringify(entry), id);
+    })();
+    return true;
+  }
+
+  /** @returns {{ at: number, by: string, was: Record<string, any> }[]} oldest first */
+  logOf = (table, id) => JSON.parse(this.sql(`SELECT json(${table === "messages" ? "content -> '$.log'" : "log"}) AS log FROM ${table} WHERE id = ?`, id)[0]?.log ?? "[]");
+
+  /** Changes fields of the content of a message. */
+  amend = ({ id, content }, by, fields) => this.change("messages", id, by, content, fields, () => this.sql("UPDATE messages SET content = jsonb_patch(content, jsonb(?)) WHERE id = ?", JSON.stringify(fields), id));
+
+  /** @returns {{ author: string, at: number, text: string }[]} the texts that a message had, oldest first, and the one of now */
+  versions({ id, author, at, content }) {
+    const changes = this.logOf("messages", id).filter(({ was }) => "text" in was);
+    return [{ author, at }, ...changes.map((one) => ({ author: one.by, at: one.at }))].map((one, i) => ({ ...one, text: changes[i]?.was.text ?? content.text }));
   }
 
   /**

@@ -4,7 +4,9 @@
  */
 const MAX_TURNS = 200; // finished turns a bot keeps in memory
 
-export const isCommand = (message) => message.person && message.content.text.startsWith("/");
+/** What a message said when it was written, which is what decides who answers it. A change of its text wakes nobody. */
+export const saidIn = ({ said, content }) => said ?? content.text;
+export const isCommand = (message) => message.person && saidIn(message).startsWith("/");
 /** Who started a turn, and with what. */
 export const askedIn = (rows) => rows.find((row) => row.asks);
 
@@ -33,6 +35,13 @@ export function reduce(state, row) {
     ? { ...before, past: [...before.past, turn].slice(-MAX_TURNS) }
     : { summary: start, past: [] };
   return { places: { ...state.places, [row.channel]: place }, turn: [], waiting };
+}
+
+/** The text of a message changed. */
+export function amended(state, { id, content, edited, said }) {
+  const change = (rows) => rows.map((row) => row.id === id ? { ...row, content, edited, said } : row);
+  const places = Object.fromEntries(Object.entries(state.places).map(([channel, place]) => [channel, { ...place, past: place.past.map(change) }]));
+  return { places, turn: change(state.turn), waiting: change(state.waiting) };
 }
 
 /**
