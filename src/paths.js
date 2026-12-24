@@ -10,7 +10,8 @@ import { userInfo } from "node:os";
 import { join } from "node:path";
 import { FIELDS } from "./db.js";
 import { attach, runProgram } from "./gateway.js";
-import { Fatal, askedIn, cut, label } from "./guri.js";
+import { Fatal, cut, label } from "./guri.js";
+import { askedIn } from "./turns.js";
 
 const LOGIN_TRIES = 3; // in one connection
 const COMPACT = `Summarize this conversation, in the language it is in. The summary will replace the earlier messages, so include what is needed to go on: decisions, facts, what is pending, names of files, and who said what, where and when if it matters. If there is already an earlier summary, include what it says. Answer only with the summary, without using tools.`;
