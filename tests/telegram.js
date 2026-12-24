@@ -18,6 +18,7 @@ export function openTelegram({ token = "123:SECRET-token" } = {}) {
       if (!text.trim() || text.length > 4_096) return refuse("message is too long or empty");
       return { result: { message_id: ++last } };
     },
+    sendChatAction: () => ({ result: true }),
   };
 
   server.push = (fields) => {

@@ -58,7 +58,7 @@ test("a person links their account, writes and gets the answer", async () => {
   telegram.write({ text: "/start" });
   telegram.write({ text: "hello" });
   await readAll();
-  expect([count("sendMessage"), provider.requests.length]).toEqual([0, 0]);
+  expect([count("sendMessage"), count("sendChatAction"), provider.requests.length]).toEqual([0, 0, 0]);
   telegram.write({ text: await codeFor(guri, "telegram") });
   await until(() => texts().length === 1);
   expect(texts()[0]).toContain("Here you are emilia now");
@@ -67,6 +67,7 @@ test("a person links their account, writes and gets the answer", async () => {
   await until(() => texts().length === 2);
   expect(telegram.sent()[1]).toMatchObject({ chat_id: "7", text: "hi emilia", link_preview_options: { is_disabled: true } });
   expect(telegram.requests.find(({ method }) => method === "getUpdates").body.allowed_updates).toEqual(["message"]);
+  expect(count("sendChatAction")).toBeGreaterThan(0);
 });
 
 test("only what a linked person writes in private reaches a bot", async () => {

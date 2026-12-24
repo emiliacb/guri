@@ -11,6 +11,7 @@ import { Fatal } from "guri";
 const SETTINGS = { url: "https://api.telegram.org" };
 const REQUEST_MS = 30_000;
 const POLL_SECONDS = 50;
+const TYPING_MS = 4_500; // Telegram shows it for 5 seconds
 const MAX_TEXT = 4_096; // in one message
 
 const FOREIGN = ["forward_origin", "via_bot", "sender_chat", "sender_business_bot", "is_automatic_forward", "story"]; // somebody else wrote it, or a program
@@ -108,4 +109,12 @@ export async function send({ to, text, id }, who) {
     if (id) arrived.set(id, i + 1);
   }
   arrived.delete(id);
+}
+
+/** bridge/telegram/typing */
+export async function typing({ to }, who) {
+  while (!who.signal.aborted) {
+    await ask(who, "sendChatAction", { chat_id: to, action: "typing" });
+    await sleep(TYPING_MS, undefined, { signal: who.signal });
+  }
 }
