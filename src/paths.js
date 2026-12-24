@@ -96,6 +96,14 @@ export function createPaths(guri) {
     return guri.agent(agent.name);
   }
 
+  /** Keeps or forgets a secret that its person writes. The plugin knows before, in its path <plugin>/forget if it has one, like to end a login in the service that gave it. */
+  async function giveSecret(person, name, secret) {
+    const path = `${name.split("/")[0]}/forget`;
+    try {
+      if (guri.paths.has(path)) await guri.call(path, { name }, { person });
+    } finally { save(guri, person, name, secret); }
+  }
+
   const workspace = join(guri.dir, "workspace");
 
   return {
@@ -244,9 +252,9 @@ export function createPaths(guri) {
     },
     "PUT /agents/:name/accounts/:model": {
       by: "person", params: ["name", "model", "secret"], help: "connect your account for the bots that have that model, or give a secret that a plugin asked you for",
-      run: ({ name, model, secret }, who) => isKept(guri, own(name, who), model) ? save(guri, name, model, withoutSpaces(String(secret))) : guri.connect(name, model, withoutSpaces(String(secret))),
+      run: ({ name, model, secret }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, withoutSpaces(String(secret))) : guri.connect(name, model, withoutSpaces(String(secret))),
     },
-    "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? save(guri, name, model, null) : guri.connect(name, model, null) },
+    "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, null) : guri.connect(name, model, null) },
     "secret/read": { params: ["name"], help: "a secret that a plugin keeps for the person who asks, by its name, like <plugin>/<what>, or nothing if there is none", run: ({ name }, { person }) => read(guri, person, name) },
     "secret/save": { params: ["name", "secret?"], help: "keep a secret for the person who asks. Without it, their screens let them write it, and with null it is forgotten", run: ({ name, secret = "" }, { person }) => save(guri, person, name, secret) },
     "PUT /agents/:name/away": {
