@@ -83,8 +83,7 @@ function openChat(app) {
     control(key) {
       if (taken) release();
       const side = Object.values(sidebars).find((one) => one.focused());
-      if (key === "ctrl+g") places.from(undefined);
-      if (key !== "ctrl+o" || !side) return (key === "ctrl+g" || side) && navigation.press(key);
+      if (key !== "ctrl+o" || !side) return side && navigation.press(key);
       const row = side.chosen();
       const { x, bottom } = row?.getBoundingClientRect() ?? {};
       row?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: x + 10, clientY: bottom }));
@@ -193,7 +192,7 @@ function openChat(app) {
   }
 
   function fillSidebars() {
-    const find = button("find", "find", icon("search", { size: 15 }), element("span", "", "Go to or create…"), element("kbd", "", "⌃G"));
+    const find = button("find", "find", icon("search", { size: 15 }), element("span", "", "Go to or create…"));
     const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), icon("chevrons-up-down", { size: 15 }));
     for (const [where, text] of [["left", "Hide the channels"], ["right", "Hide the direct messages"]]) { // a drawer is over the header, with the button that is there
       const hide = button("hide", "icon-button hide", icon(`panel-${where}`, { size: 17 }));
@@ -274,14 +273,10 @@ function openChat(app) {
     navigation.close();
     if (getSelection().isCollapsed) focusField();
   });
-  addEventListener("keydown", (event) => { // when a button has the keys
+  addEventListener("keydown", (event) => { // when nothing has the keys
     if (event.key === "Escape" && document.activeElement === document.body) address.leave();
-    if (!event.ctrlKey || event.key !== "g" || event.target === field) return;
-    event.preventDefault();
-    goTo();
   });
   field.addEventListener("input", address.leave); // who writes wants to see it
-  addEventListener("resize", redraw);
   addEventListener("pagehide", save);
   app.onReconnect = () => location.reload(); // the code of the page may be another one
   app.onChange = () => {

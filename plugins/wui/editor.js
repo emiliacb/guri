@@ -1,6 +1,6 @@
 /** The box where the person writes: its keys, its history and what is pasted or dropped in it. */
 const KEYS = { Backspace: "backspace", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Tab: "tab", Escape: "escape" };
-const CONTROL = ["g", "o", "r", "s"]; // with Ctrl. Only the first one is for any moment, and the other ones for what is chosen in a sidebar
+const CONTROL = ["o", "r"]; // with Ctrl, for what is chosen in a sidebar
 const HISTORY = 200;
 
 /**

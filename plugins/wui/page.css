@@ -154,7 +154,6 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   :root { --icon-button: 40px; }
   .button { height: 40px; padding: 0 14px; }
   .small-button { height: 40px; }
-  .find kbd { display: none; }
   .small { height: 40px; font-size: 16px; }
 }
 @media (max-width: 759.98px) { :root { --column: calc(100% - 28px); } }

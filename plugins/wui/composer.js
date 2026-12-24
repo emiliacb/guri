@@ -28,7 +28,7 @@ export function createComposer({ where, tools, field, app, work, on }) {
   attach.setAttribute("aria-label", "Attach images");
   mention.setAttribute("aria-label", "Name somebody");
   sending.setAttribute("focusable-when-disabled", "");
-  where.append(element("span", "writer", `@${state.person}`), element("span", "slash", "/"), withHint(place, "Go to another channel, or create one", "⌃G"));
+  where.append(element("span", "writer", `@${state.person}`), element("span", "slash", "/"), withHint(place, "Go to another channel, or create one"));
   tools.append(withHint(attach, "Attach images. They can be pasted or dropped too"), withHint(mention, "Name somebody", "@"), files, element("span", "space"), note, hint);
 
   place.addEventListener("click", () => on.place(place));
