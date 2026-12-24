@@ -4,6 +4,7 @@
 .sections .top { justify-content: start; gap: 6px; padding-left: 10px; }
 #page .page { height: 100%; padding-top: 44px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 #page h1 { font-size: 22px; }
+#page .page > .top { display: none; }
 #page article section { margin-top: 28px; }
 #page article .settings { margin-top: 0; }
 #page h2 { margin-bottom: 8px; font-size: 14px; font-weight: 600; }
@@ -24,4 +25,14 @@ button.setting[aria-expanded="true"] > .icon { transform: rotate(90deg); }
 .inside-item { margin: 0 12px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--back); }
 @media (hover: hover) and (pointer: fine) { button.setting:hover { background: var(--hover); } }
 
+@media (max-width: 759.98px) {
+  #page { grid-template-columns: minmax(0, 1fr); }
+  #page .page { padding: 0 14px 32px; }
+  #page .page > .top { display: flex; align-items: center; gap: 6px; height: 52px; margin-left: -10px; padding: 0; }
+  #page.inside .sections, #page:not(.inside) .page { display: none; }
+  .sections { border: 0; }
+  .sections .current { background: none; }
+  .sections .open { min-height: 44px; }
+  .setting { gap: 12px; padding: 12px 14px; }
+}
 @media (prefers-reduced-motion: reduce) { button.setting > .icon { transition: none; } }

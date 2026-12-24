@@ -59,3 +59,21 @@ test("the menu of the person opens the settings, and each section has its addres
   await gone("#page");
   await focused("field");
 });
+
+test("a narrow window shows the list of the sections, and then one", async () => {
+  await size(390);
+  await value('location.hash = "#/settings"');
+  await has(".sections");
+  await gone("#page h1");
+  for (const name of ["Profile", "Accounts", "Notifications", "Agents", "People", "Plugins", "Advanced"]) {
+    await go(name);
+    await gone(".sections");
+    expect(await value("document.documentElement.scrollWidth <= innerWidth"), name).toBe(true);
+    expect(await value('[...document.querySelectorAll("#page button")].filter((one) => one.checkVisibility()).every((one) => one.getBoundingClientRect().height >= 40)'), name).toBe(true);
+    await click('#page [aria-label^="All the settings"]');
+    await has(".sections");
+  }
+  await click('#page [aria-label^="Back"]');
+  await gone("#page");
+  await size(1300);
+});
