@@ -433,13 +433,17 @@ export function createPaths(guri) {
       async run({ command }, who) {
         const path = guri.channelPath(who.channel);
         const maxChars = guri.setting("bash_chars", path);
-        const { output, code, stopped } = await guri.call("program/run", { command: ["/bin/bash", "-c", `exec 2>&1\n${command}`], seconds: guri.setting("bash_seconds", path), maxChars }, who);
+        const { env, secrets } = await guri.call("bash/env", {}, who);
+        const { output, code, stopped } = await guri.call("program/run", { command: ["/bin/bash", "-c", `exec 2>&1\n${command}`], env, seconds: guri.setting("bash_seconds", path), maxChars }, who);
         const ending = stopped ? `[stopped after ${stopped} s]` : code ? `[ended with code ${code}]` : "";
-        const text = output.length === maxChars ? `[long output: this is only the end]\n${output}` : output;
+        const said = secrets.reduce((rest, secret) => rest.replaceAll(secret, "[a secret]"), output); // the messages keep it, and the provider reads it
+        const text = output.length === maxChars ? `[long output: this is only the end]\n${said}` : said;
         return [text.trimEnd(), ending].filter(Boolean).join("\n") || "(no output)";
       },
     },
 
+    /** A plugin that replaces it adds its own to what `before` gives. The other programs of a bot, which can have the account of a person, do not get it. */
+    "bash/env": { help: "what the commands of a bot get in their environment, in env, and in secrets which of its values must not be in what they print", run: () => ({ env: {}, secrets: [] }) },
     "program/run": {
       params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot: its commands, and an agent that is a program",
       /** `Program` in gateway.js says what it takes. */
