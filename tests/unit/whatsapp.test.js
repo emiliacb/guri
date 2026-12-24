@@ -4,7 +4,7 @@ import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import { Fatal } from "../../src/guri.js";
 import { tryOut } from "../../src/gateway.js";
-import { close, codeFor, createData, createGuri, provider, settle, until } from "../setup.js";
+import { close, codeFor, createData, createGuri, lastRead, provider, settle, until } from "../setup.js";
 import { PHONE, SECRET, TOKEN, VERIFY, deliver, deliverMessages, eventOf, messageFrom, openGraph } from "../whatsapp.js";
 
 const ME = "US.13491208655302741918";
@@ -179,7 +179,7 @@ test("what others wrote is not taken as of who sends it, and news are not messag
   await arrive(guri, messageFrom(ME, "", { type: "reaction", reaction: { emoji: "👍" } }), messageFrom(ME, "", { type: "system", system: { type: "user_changed_user_id" } }));
   expect(graph.sent).toEqual([]);
   await arrive(guri, messageFrom(ME, "/help", { context: { forwarded: true } }), messageFrom(ME, "/help", { context: { frequently_forwarded: true } }), messageFrom(ME, "", { type: "audio", audio: { id: "1" } }));
-  expect(texts()).toEqual([expect.stringContaining("what you forward"), expect.stringContaining("what you forward"), "I can only read text."]);
+  expect(texts()).toEqual([expect.stringContaining("what you forward"), expect.stringContaining("what you forward"), "I can only read text and photos."]);
   expect(said(guri)).toEqual([]);
 });
 
@@ -218,4 +218,22 @@ test("checking the code opens no server and asks nothing to WhatsApp", async () 
   await tryOut(guri.dir);
   await expect(fetch(`http://127.0.0.1:${guri.config.whatsapp.port}/whatsapp`)).rejects.toThrow();
   expect(graph.requests).toEqual([]);
+});
+
+test("a photo arrives with what they wrote below, and the token only goes to Meta", async () => {
+  const guri = await linked();
+  const photo = (id) => messageFrom(ME, "", { type: "image", image: { id, mime_type: "image/png", caption: "look" } });
+  graph.media.set("77", Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+  await arrive(guri, photo("77"));
+  expect(lastRead()).toContain('"media_type":"image/jpeg"');
+  expect(said(guri)[0]).toMatch(/^look\n\[image .+\]$/);
+
+  const { url } = graph;
+  graph.url = "http://127.0.0.1:1/v27.0";
+  await arrive(guri, photo("77"));
+  graph.url = url;
+  graph.media.set("78", { length: 20_000_000 });
+  await arrive(guri, photo("78"), photo("79"));
+  expect(texts().slice(1)).toEqual(["the token is only for Meta", "it is bigger than 10 MB", "WhatsApp: failed (100)"].map((text) => expect.stringContaining(text)));
+  expect(said(guri)).toHaveLength(1);
 });

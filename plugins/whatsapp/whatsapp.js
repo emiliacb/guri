@@ -17,6 +17,7 @@ import { Fatal, cut } from "guri";
 const SETTINGS = { phone_id: "", port: 4822, url: "https://graph.facebook.com/v27.0" };
 const ROUTE = "/whatsapp";
 const MAX_BODY = 4_000_000; // bytes. Meta sends 3 MB at most
+const MAX_IMAGE = 10_000_000; // bytes
 const KEEP_MS = 8 * 24 * 60 * 60_000; // Meta sends again what failed for 7 days
 const REQUEST_MS = 30_000;
 const MAX_TEXT = 4_096; // characters of one message
@@ -96,22 +97,32 @@ function save({ entry = [] }, who) {
 }
 
 /** A message as guri takes it, or nothing if it is only news. */
-function read({ message: { id, from_user_id: from, type, text, context }, name }) {
+function read({ message: { id, from_user_id: from, type, text, image, context }, name }, { call }) {
   const given = { id, from, name, to: { person: from, message: id } };
   if (["reaction", "system"].includes(type)) return undefined;
   if (context?.forwarded || context?.frequently_forwarded) return { ...given, refuse: "I do not read what you forward, because somebody else can have written it. Copy it in a message of yours." };
   if (type === "text") return { ...given, text: text?.body };
-  return { ...given, refuse: "I can only read text." };
+  if (type === "image") return { ...given, text: image.caption, images: [() => call("whatsapp/image", { id: image.id })] };
+  return { ...given, refuse: "I can only read text and photos." };
 }
 
 /** Gives guri what is left, in order. */
 async function give(who) {
   const next = () => withStore(who, (db) => db.query("SELECT id, event FROM messages WHERE event IS NOT NULL ORDER BY rowid LIMIT 1").get());
   for (let row = next(); row && !who.signal.aborted; row = next()) {
-    const message = read(JSON.parse(row.event));
+    const message = read(JSON.parse(row.event), who);
     if (message) await who.receive(message);
     withStore(who, (db) => db.query("UPDATE messages SET event = NULL WHERE id = ?").run(row.id));
   }
+}
+
+/** whatsapp/image */
+export async function image({ id }, who) {
+  const { url, file_size: size } = await (await ask(who, encodeURIComponent(id))).json(); // the address only lasts five minutes, so the one of the webhook can be old
+  const { protocol, hostname, origin } = new URL(url);
+  if (origin !== new URL(settingsOf(who).url).origin && !(protocol === "https:" && hostname.endsWith(".fbsbx.com"))) throw new Error(`WhatsApp has it in ${hostname}, and the token is only for Meta`);
+  if (size > MAX_IMAGE) throw new Error(`it is bigger than ${MAX_IMAGE / 1_000_000} MB`);
+  return Buffer.from(await (await ask(who, url)).arrayBuffer()).toString("base64");
 }
 
 async function attend(request, who) {
