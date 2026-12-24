@@ -115,7 +115,7 @@ export function createSettings({ node, app, redraw, on }) {
     const row = pressed.closest(".setting");
     if (row.busy) return;
     row.busy = true;
-    await changes[act](row.option);
+    await changes[act](row.option, act === "pick" ? pressed.choice : pressed, row);
     row.busy = false;
     if (!node.hidden && !node.contains(document.activeElement)) (pressed.isConnected ? pressed : row.querySelector(".control button"))?.focus();
   }
