@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { PASSWORD, client, close, createGateway, createGuri, provider, say, until } from "../setup.js";
+import { PASSWORD, addPlugin, client, close, createData, createGateway, createGuri, provider, say, until } from "../setup.js";
 
 const NAME = "far/key";
 const route = (person, name = NAME) => `/agents/${person}/accounts/${encodeURIComponent(name)}`;
@@ -28,6 +28,18 @@ test("a plugin asks a person for a secret, and only they can write it, read it a
 
   await emilia.ask(`DELETE ${route("emilia")}`);
   expect([await wanted(), await read("emilia")]).toEqual([undefined, undefined]);
+  guri.close();
+});
+
+test("a plugin knows before that its secret goes away, and cannot keep it there", async () => {
+  const dir = createData();
+  addPlugin(dir, "far", "export const forget = async ({ name }, { person, call }) => { globalThis.forgotten = [person, name, await call('secret/read', { name })]; throw new Error('it does not answer'); };", { "far/forget": { function: "forget", help: "ends it" } });
+  const guri = createGateway(dir);
+  const emilia = await client(guri).login("emilia");
+  await guri.call("secret/save", { name: NAME, secret: "SECRET" }, { person: "emilia" });
+  await expect(emilia.ask(`DELETE ${route("emilia")}`)).rejects.toThrow("it does not answer");
+  expect(globalThis.forgotten).toEqual(["emilia", NAME, "SECRET"]);
+  expect(await guri.call("secret/read", { name: NAME }, { person: "emilia" })).toBeUndefined();
   guri.close();
 });
 
