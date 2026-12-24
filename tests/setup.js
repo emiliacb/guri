@@ -159,6 +159,14 @@ export async function say(guri, text, channel = "terminal", author = "emilia") {
   return guri.find("c.id = ? AND m.content ->> '$.text' IS NOT NULL", id).at(-1).content.text;
 }
 
+/** What a path answers to a person who asks for it from a channel, as a text. */
+export async function ask(guri, path, input = {}, channel = "terminal", person = "emilia") {
+  try {
+    const answer = await guri.call(path, input, { person, channel: guri.enter(channel, person) });
+    return typeof answer === "string" ? answer : answer?.text ?? JSON.stringify(answer);
+  } catch (error) { return `Error: ${error.message}`; }
+}
+
 /** Writes /link on a screen that looks at the channel. @returns {Promise<string>} the code that it shows, to send it from the service */
 export async function codeFor(guri, bridge, channel = "guri/emilia", author = "emilia") {
   const { screens } = guri;

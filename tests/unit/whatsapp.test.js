@@ -284,7 +284,7 @@ test("a late answer that can never arrive does not stop the next one", async () 
 
 test("a late answer does not reach somebody who is not linked anymore", async () => {
   const guri = await linkedWithLate();
-  guri.call("bridge/unlink", { bridge: "whatsapp" }, { person: "emilia" });
+  guri.call("bridge/link", { bridge: "remove whatsapp" }, { person: "emilia" });
   await arrive(guri, messageFrom(ME, "hello"));
   expect(graph.sent).toEqual([]);
 });

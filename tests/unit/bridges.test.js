@@ -211,15 +211,15 @@ test("an answer that was left is sent once when guri opens again", async () => {
   expect(pigeon.tried).toEqual([]);
 });
 
-test("after /unlink nothing goes in or out", async () => {
+test("after /link remove nothing goes in or out", async () => {
   const guri = await linked();
   provider.answers = [new Promise((done) => setTimeout(done, 100, "late"))];
   await pigeon.opened[0].receive({ from: "7", text: "hello" });
-  guri.call("bridge/unlink", { bridge: "pigeon" }, { person: "emilia" });
+  guri.call("bridge/link", { bridge: "remove pigeon" }, { person: "emilia" });
   await settle(guri);
   await arrive(guri, { text: "hello again" });
   expect(texts()).toEqual([]);
-  expect(await say(guri, "/unlink pigeon")).toContain("nothing linked");
+  expect(await say(guri, "/link remove pigeon")).toContain("nothing linked");
 });
 
 test("what cannot be done is told only to who is linked", async () => {

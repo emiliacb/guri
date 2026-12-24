@@ -10,7 +10,7 @@
 -- The bots can read this database with bash. So it never has a key, a token or a password that they can read: only
 -- the hash of the passwords, of the sessions and of the invitations, and the accounts in subscriptions, which are encrypted.
 
--- The groups of the sidebars, like todo, doing and done. Each person can create the ones they want with /status, and a new
+-- The groups of the sidebars, like todo, doing and done. Each person can create the ones they want, and a new
 -- database has none. They are shared: everybody sees the same ones, and they are the same for the channels and for the agents.
 CREATE TABLE IF NOT EXISTS statuses (
   id INTEGER PRIMARY KEY,
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS channels (
   -- What the messages, the agents and the screens keep.
   id INTEGER PRIMARY KEY,
   -- The names from the first level to this one, with a / between them. What is above a channel is what is before the last /.
-  -- /rename changes it here, in the ones inside, and in config.json, which has the settings of each channel by its path.
+  -- Another name changes it here, in the ones inside, and in config.json, which has the settings of each channel by its path.
   -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
   path TEXT NOT NULL UNIQUE,
   -- Where it is in the sidebar on the left. Deleting a status leaves its channels without one. The first level of a private

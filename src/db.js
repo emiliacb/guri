@@ -109,7 +109,7 @@ export class Db {
     if (!name) return null;
     if (name === WORKING) throw new Fatal(`a channel is ${WORKING} only while a bot answers in it`);
     const [status] = this.sql("SELECT id FROM statuses WHERE name = ?", name);
-    if (!status) throw new Fatal(`there is no status called ${name}. Create it with /status ${name}`);
+    if (!status) throw new Fatal(`there is no status called ${name}. Create it first`);
     return status.id;
   }
 

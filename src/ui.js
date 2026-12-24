@@ -17,15 +17,6 @@ export { connect };
 
 const RECONNECT_MS = 1_000;
 
-/** @returns {[string, object]} the route and the input of what a person wrote */
-function callOf(text, channel, person) {
-  const [first, named] = text.split(/\s+/);
-
-  if (first === "/join" && named) return ["PUT /channels/:channel/members/:name", { channel: named, name: person }];
-  if (first === "/create" && named) return ["POST /channels", { channel: named }];
-  return ["POST /messages", { channel, text }];
-}
-
 /**
  * What a UI shows and does, over a stream that opens again on its own. The gateway sends rows, and this keeps them: a UI reads all of
  * it at once, each time that something changes, so it is what has already arrived.
@@ -127,8 +118,8 @@ export function createApp(where, { state, quit }) {
       last = data.last;
       for (const known of Object.values(rows)) known.clear();
       gateway.call("GET /paths").then(({ paths }) => {
-        const direct = paths.filter(({ direct, by }) => direct && (data.owner || by.includes("person"))).map(({ direct, help, path }) => ({ name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
-        commands = [...paths.filter(({ as, by }) => as && by?.includes("person")).map(({ as, params, help }) => ({ name: as, params, help })), ...direct];
+        const direct = paths.filter(({ direct, by }) => direct && (data.owner || by.includes("person"))).map(({ direct, hidden, help, path }) => ({ hidden, name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
+        commands = [...paths.filter(({ slash, by }) => slash && by?.includes("person")).map(({ slash, params, help }) => ({ name: slash, params, help })), ...direct];
         changed();
       }, () => {});
       return;
@@ -202,7 +193,7 @@ export function createApp(where, { state, quit }) {
   async function submit(text, channel, before) {
     try {
       const place = readPlace(text);
-      await follow(await (place ? visit(place) : gateway.call(...callOf(text, moves === before ? channel : state.channel, state.person)))); // what was typed after "@guri" is for guri
+      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: moves === before ? channel : state.channel, text }))); // what was typed after "@guri" is for guri
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel);
       else tell(error.message);
@@ -361,7 +352,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     const [, command, rest] = field.text().match(/^\/([^\s/]*)(\s.*)?$/) ?? [];
     if (command !== undefined) {
       const accounts = app.accounts().map(({ bot, title, connected }) => ({ name: `@${bot}`, params: [], help: connected ? `change your ${title} account, or remove it with /@${bot} off` : `connect your ${title} account` }));
-      const known = [...app.commands(), ...accounts];
+      const known = [...app.commands().filter((one) => !one.hidden), ...accounts];
       const found = known.filter(({ name, params }) => rest === undefined ? name.startsWith(command) : name === command && params.length);
       const items = found.map(({ name, params, help }) => ({ word: `/${name}`, title: `/${[name, ...params].join(" ")}`, help, space: params.length > 0 }));
       return { items, typed: `/${command}`, whole: `/${command}`, choosing: rest === undefined && items.length > 0 };
@@ -502,7 +493,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       if (text === "/quit") return app.quit();
       try {
         const place = readPlace(text);
-        if (state.channel === null && text && !place && !/^\/(join|create)\b/.test(text)) throw new Error("go to a channel first, with # or @");
+        if (state.channel === null && text && !place) throw new Error("go to a channel first, with # or @");
         if (text) app.send(text, state.channel);
       } catch (error) {
         state.notice = error.message;

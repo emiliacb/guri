@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Plugins } from "../../src/plugins.js";
 import { createSidebars, readView } from "../../src/sidebar.js";
-import { PASSWORD, ROOT, addPlugin, client, close, createData, createGateway, createGuri, lastRead, provider, say, until } from "../setup.js";
+import { PASSWORD, ROOT, addPlugin, ask, client, close, createData, createGateway, createGuri, lastRead, provider, say, until } from "../setup.js";
 
 /** What does each path of a UI, as a screen asks for it. */
 const rowsOf = (guri, ui) => guri.call("GET /paths", { under: ui }, { person: "emilia" }).paths;
@@ -39,7 +39,7 @@ test("the plugin of the guide does it all at once: a provider, an agent, a path 
   expect(guri.agent("parrot")).toMatchObject({ model: "parrot", color: "#22aa66" });
   expect(guri.setting("bots", "/")).toEqual(["guri", "parrot"]);
   expect(await say(guri, "hello", "parrot/emilia")).toBe("I read 1 messages");
-  await say(guri, "/agent other echo");
+  await ask(guri, "POST /agents", { name: "other", model: "echo" });
   expect(await say(guri, "hello", "other/emilia")).toBe("I read 1 messages");
 
   expect(await say(guri, "/roll 1")).toBe("emilia got a 1");
@@ -59,8 +59,9 @@ test("the plugin of the guide does it all at once: a provider, an agent, a path 
   expect(await seen()).toHaveLength(4);
 
   guri.create("trip", "emilia");
-  expect(await say(guri, "/rename ab", "trip")).toBe("Error: that name is too short");
-  expect(await say(guri, "/rename journey", "trip")).toBe("This is journey now.");
+  expect(await ask(guri, "PATCH /channels/:channel", { name: "ab" }, "trip")).toBe("Error: that name is too short");
+  await ask(guri, "PATCH /channels/:channel", { name: "journey" }, "trip");
+  expect(guri.exists("journey")).toBe(true);
 
   const screen = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "lines", "--dir", dir], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
   let printed = "";
@@ -150,7 +151,7 @@ test("a bot can get the list of all the paths", async () => {
   provider.answers = [[["help", { under: "channel" }], ["call", { path: "GET /paths", input: "{}" }]], "done"];
   await say(guri, "@guri what can be done?");
   const [some, all] = provider.requests.at(-1).messages.at(-1).content.map(({ content }) => content);
-  expect(some).toContain("channel/rename (person, /rename) {name}: change the name");
+  expect(some).toContain("PATCH /channels/:channel (person bot) {channel?, name?, ");
   expect(some).not.toContain("bash/run");
   expect(all.split("\n")).toHaveLength(guri.paths.size);
   expect(all).toContain("model/ask (code)");
@@ -255,7 +256,7 @@ test("a plugin knows when a bot starts to work, and neither waits for it nor bre
 test("a path with `when` is only there if config.json says so, and gets its settings and its key", async () => {
   const dir = createData();
   const key = { name: "far-key", title: "Far", url: "https://example.com" };
-  addPlugin(dir, "far", "export const show = (_, { settings, key, dir }) => JSON.stringify({ settings, key, dir });", { "far/show": { function: "show", help: "shows it", by: "person", as: "far", when: "far", key } });
+  addPlugin(dir, "far", "export const show = (_, { settings, key, dir }) => JSON.stringify({ settings, key, dir });", { "far/show": { function: "show", help: "shows it", by: "person", slash: "far", when: "far", key } });
   const guri = createGuri(dir);
   guri.keys["far-key"] = "KEY";
   expect(guri.paths.has("far/show")).toBe(false);
