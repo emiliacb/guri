@@ -111,11 +111,32 @@ export function split(text) {
   return [...parts, rest].filter((part) => part.trim());
 }
 
+/** The code and the bold of a text as Telegram takes them, apart from it: so no character can break the format. */
+export function format(text) {
+  const entities = [];
+  let plain = "";
+  let last = 0;
+  for (const { 0: whole, 1: block, 2: code, 3: bold, index } of text.matchAll(/```[\w-]*\n([\s\S]+?)\n?```|`([^`\n]+)`|\*\*(\S(?:[^*\n]*\S)?)\*\*/g)) {
+    const inside = block ?? code ?? bold;
+    if (!inside.trim()) continue;
+    plain += text.slice(last, index);
+    entities.push({ type: block ? "pre" : code ? "code" : "bold", offset: plain.length, length: inside.length });
+    plain += inside;
+    last = index + whole.length;
+  }
+  return { text: plain + text.slice(last), entities };
+}
+
 /** bridge/telegram/send */
 export async function send({ to, text, id }, who) {
   const parts = split(text);
   for (let i = arrived.get(id) ?? 0; i < parts.length; i++) {
-    await ask(who, "sendMessage", { chat_id: to, link_preview_options: { is_disabled: true }, text: parts[i] }); // a preview would open an address that the bot wrote
+    const write = (message) => ask(who, "sendMessage", { chat_id: to, link_preview_options: { is_disabled: true }, ...message }); // a preview would open an address that the bot wrote
+    const formatted = format(parts[i]);
+    await write(formatted).catch((error) => {
+      if (!(error instanceof Fatal) || !formatted.entities.length) throw error;
+      return write({ text: parts[i] });
+    });
     if (id) arrived.set(id, i + 1);
   }
   arrived.delete(id);

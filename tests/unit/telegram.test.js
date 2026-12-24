@@ -6,7 +6,7 @@ import { Fatal } from "../../src/guri.js";
 import { close, codeFor, createData, createGuri, lastRead, provider, settle, until } from "../setup.js";
 import { openTelegram } from "../telegram.js";
 
-const { split } = await import("../../plugins/telegram/telegram.js"); // after setup.js, which is what lets a plugin import guri
+const { format, split } = await import("../../plugins/telegram/telegram.js"); // after setup.js, which is what lets a plugin import guri
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 let telegram;
 let guri;
@@ -63,10 +63,10 @@ test("a person links their account, writes and gets the answer", async () => {
   telegram.write({ text: await codeFor(guri, "telegram") });
   await until(() => texts().length === 1);
   expect(texts()[0]).toContain("Here you are emilia now");
-  provider.answers = ["hi emilia"];
+  provider.answers = ["**hi** emilia"];
   telegram.write({ text: "hello" });
   await until(() => texts().length === 2);
-  expect(telegram.sent()[1]).toMatchObject({ chat_id: "7", text: "hi emilia", link_preview_options: { is_disabled: true } });
+  expect(telegram.sent()[1]).toMatchObject({ chat_id: "7", text: "hi emilia", entities: [{ type: "bold", offset: 0, length: 2 }], link_preview_options: { is_disabled: true } });
   expect(telegram.requests.find(({ method }) => method === "getUpdates").body.allowed_updates).toEqual(["message"]);
   expect(count("sendChatAction")).toBeGreaterThan(0);
 });
@@ -146,15 +146,19 @@ test("it waits for as long as Telegram says", async () => {
   expect(second.at - first.at).toBeGreaterThan(950);
 });
 
-test("an answer to who blocked the bot is left, and the next one arrives", async () => {
+test("a format that Telegram does not take is sent as it is, and an answer to who blocked the bot is left", async () => {
   await linked();
-  telegram.fail = ({ method, body }) => method === "sendMessage" && body.text === "blocked" ? { error_code: 403, description: "Forbidden: bot was blocked by the user" } : undefined;
-  provider.answers = ["blocked", "back"];
+  telegram.fail = ({ method, body }) => method === "sendMessage" && body.entities?.length ? { error_code: 400, description: "Bad Request: entities" } : undefined;
+  provider.answers = ["**hi**", "blocked", "back"];
   telegram.write({ text: "one" });
-  await until(() => guri.notices.some((text) => text.includes("blocked by the user")));
-  telegram.write({ text: "two" });
   await until(() => texts().length === 1);
-  expect(texts()).toEqual(["back"]);
+  expect(texts()).toEqual(["**hi**"]);
+  telegram.fail = ({ method, body }) => method === "sendMessage" && body.text === "blocked" ? { error_code: 403, description: "Forbidden: bot was blocked by the user" } : undefined;
+  telegram.write({ text: "two" });
+  await until(() => guri.notices.some((text) => text.includes("blocked by the user")));
+  telegram.write({ text: "three" });
+  await until(() => texts().length === 2);
+  expect(texts().at(-1)).toBe("back");
 });
 
 test("the token is in no notice, log, message or file, whatever fails", async () => {
@@ -203,4 +207,12 @@ test("a text is cut in parts that Telegram takes, without breaking an emoji", ()
   expect(split(emojis).join("")).toBe(emojis);
   for (const part of split(emojis)) expect([part.length <= 4_096, part.isWellFormed()]).toEqual([true, true]);
   expect(split(`${"a".repeat(3_000)} ${"b".repeat(3_000)}`).map((part) => part.length)).toEqual([3_000, 3_000]);
+});
+
+test("the format is apart from the text, so no character breaks it", () => {
+  expect(format("😀 **bold** and `a*b_c`\n```js\n1 < 2\n```")).toEqual({
+    text: "😀 bold and a*b_c\n1 < 2",
+    entities: [{ type: "bold", offset: 3, length: 4 }, { type: "code", offset: 12, length: 5 }, { type: "pre", offset: 18, length: 5 }],
+  });
+  for (const text of ["_a* [b](c) <d> \\ & `", "**", "** a **", "```\n```", "2 ** 3 ** 4"]) expect(format(text)).toEqual({ text, entities: [] });
 });

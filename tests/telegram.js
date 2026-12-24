@@ -15,8 +15,9 @@ export function openTelegram({ token = "123:SECRET-token" } = {}) {
       for (const end = Date.now() + timeout * 1_000; !updates.length && Date.now() < end && !signal.aborted;) await Bun.sleep(5);
       return { result: updates.slice(0, 100) };
     },
-    sendMessage({ text }) {
+    sendMessage({ text, entities = [] }) {
       if (!text.trim() || text.length > 4_096) return refuse("message is too long or empty");
+      if (entities.some(({ offset, length }) => length < 1 || offset + length > text.length)) return refuse("wrong entity");
       return { result: { message_id: ++last } };
     },
     sendChatAction: () => ({ result: true }),
