@@ -134,6 +134,16 @@ test("a channel is under working while a bot answers in it", async () => {
   expect(() => guri.editStatus("working", { remove: true })).toThrow("always there");
 });
 
+test("a folded status goes to the end of the column", async () => {
+  const last = () => shown().split("\n").at(-1);
+  expect(last()).not.toContain("doing");
+  guri.editStatus("doing", { collapsed: true });
+  await until(() => last().includes("▸ doing"));
+  guri.editStatus("doing", { collapsed: false });
+  await until(() => !last().includes("doing"));
+  await sees("▾ doing");
+});
+
 test("Tab goes to the other sidebar, and Space opens channels without leaving it", async () => {
   await press(LEFT, "\t");
   await chooses("@guri");

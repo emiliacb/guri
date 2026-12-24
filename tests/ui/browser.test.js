@@ -208,6 +208,9 @@ test("a click folds a status and opens a channel", async () => {
   const click = async (text) => { const box = await boxOf(text); await mouse("mousePressed", box); await mouse("mouseReleased", box); };
   await click("▾ doing");
   await until(async () => (await rows("left")).endsWith("▸ doing"), "doing is folded");
+  const below = 'document.querySelector("#left").getBoundingClientRect().bottom - document.querySelector("#left .bottom").getBoundingClientRect().bottom';
+  expect(await value(below)).toBeLessThan(20);
+  if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/folded.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
   await click("▸ doing");
   await shows("left", "▾ doing,#sales,#terminal,trip");
   await click("#sales");
