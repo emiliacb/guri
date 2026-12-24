@@ -70,6 +70,7 @@ export async function askCode({ account, system, messages, tools, effort, second
     ],
     input: `${JSON.stringify({ type: "user", message: { role: "user", content: toPrompt(messages) } })}\n`,
     env: { CLAUDE_CODE_OAUTH_TOKEN: account },
+    maxChars: 1_000_000, // only the last line is read
     home: ["HOME", "CLAUDE_CONFIG_DIR"], // empty, so there is no login to find in the real one or in the keychain, or another key to use
     seconds,
   });
