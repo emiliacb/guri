@@ -1,5 +1,5 @@
 /**
- * What each bot has read and what it does next, computed from the messages. guri.js says what a State, a Seen and a Work are.
+ * What each bot has read in each channel and what it does next there, computed from the messages. guri.js says what a State, a Seen and a Work are.
  * Pure functions: they never change what they receive.
  */
 const MAX_TURNS = 200; // finished turns a bot keeps in memory
@@ -10,8 +10,8 @@ export const isCommand = (message) => message.person && saidIn(message).startsWi
 /** Who started a turn, and with what. */
 export const askedIn = (rows) => rows.find((row) => row.asks);
 
-/** @type {State} */
-export const EMPTY = { places: {}, turn: [], waiting: [] };
+/** @returns {State} the one of a bot that knows nothing of a channel yet */
+export const emptyState = (bot, channel) => ({ bot, channel, summary: "", past: [], turn: [], waiting: [] });
 
 /**
  * @param {State} state
@@ -25,23 +25,19 @@ export function reduce(state, row) {
   // A message can arrive while the bot works, so its place is where it was read and not where it was saved.
   const read = state.waiting.filter((other) => other.id <= row.read);
   const waiting = state.waiting.filter((other) => other.id > row.read);
-  const turn = [...state.turn.filter((other) => other.id !== row.id), ...read, row];
+  const before = askedIn(state.turn) ? state.turn : []; // without who asked it nothing goes on, like when the bot was taken out of the channel in the middle
+  const turn = [...before.filter((other) => other.id !== row.id), ...read, row];
 
   if (text === undefined) return { ...state, turn, waiting };
   if (!row.direct) return { ...state, turn: [], waiting };
 
-  const before = state.places[row.channel] ?? { summary: "", past: [] };
-  const place = start === undefined
-    ? { ...before, past: [...before.past, turn].slice(-MAX_TURNS) }
-    : { summary: start, past: [] };
-  return { places: { ...state.places, [row.channel]: place }, turn: [], waiting };
+  return start === undefined ? { ...state, past: [...state.past, turn].slice(-MAX_TURNS), turn: [], waiting } : { ...state, summary: start, past: [], turn: [], waiting };
 }
 
 /** The text of a message changed. */
 export function amended(state, { id, content, edited, said }) {
   const change = (rows) => rows.map((row) => row.id === id ? { ...row, content, edited, said } : row);
-  const places = Object.fromEntries(Object.entries(state.places).map(([channel, place]) => [channel, { ...place, past: place.past.map(change) }]));
-  return { places, turn: change(state.turn), waiting: change(state.waiting) };
+  return { ...state, past: state.past.map(change), turn: change(state.turn), waiting: change(state.waiting) };
 }
 
 /**
@@ -52,13 +48,13 @@ export const callsOf = (step, rows) => step.content.blocks.filter(({ type }) => 
   .map((call) => ({ call, row: rows.find((row) => row.content.call === call.id) }));
 
 /**
- * The messages to answer together: those of one person in one channel, up to the first of another. A command goes alone.
+ * The messages to answer together: the ones of one author, up to the first of another, or for another person. A command goes alone.
  * @param {Seen[]} waiting
  * @returns {Seen[]}
  */
 function nextBatch(waiting) {
   const first = waiting.find((row) => row.asks);
-  const other = (row) => row.channel !== first.channel || row.author !== first.author || isCommand(row) || isCommand(first);
+  const other = (row) => row.author !== first.author || row.starter !== first.starter || isCommand(row) || isCommand(first);
   const end = waiting.find((row) => row.asks && row !== first && other(row));
 
   return first ? waiting.filter((row) => !end || row.id < end.id) : [];
@@ -66,14 +62,14 @@ function nextBatch(waiting) {
 
 /**
  * @param {State} state
- * @returns {Work | undefined} nothing when the bot has nothing to do
+ * @returns {Work | undefined} nothing when the bot has nothing to do there
  */
-export function decide({ turn, waiting }) {
-  const rows = turn.length ? turn : nextBatch(waiting);
-  const asked = rows.find((row) => row.asks);
+export function decide({ channel, turn, waiting }) {
+  const rows = askedIn(turn) ? turn : nextBatch(waiting);
+  const asked = askedIn(rows);
   const steps = rows.filter((row) => row.content.blocks);
-  const read = turn.at(-1)?.read ?? rows.at(-1)?.id;
-  const work = { channel: asked?.channel, read, rows, steps: steps.length };
+  const read = rows.findLast(({ own }) => own)?.read ?? rows.at(-1)?.id;
+  const work = { channel, read, rows, steps: steps.length };
 
   if (!asked) return undefined;
   if (isCommand(asked)) return { type: "command", ...work };

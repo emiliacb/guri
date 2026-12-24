@@ -151,7 +151,8 @@ test("what a routine started cannot create others, not even through another chan
   const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
   const create = call("POST /routines", { first: "10:00", every: "1d", text: "more" });
   await routine(guri, "09:00 1d x");
-  provider.answers = [[create, call("POST /channels", { channel: "routines/other" }), call("POST /messages", { channel: "routines/other", text: "@guri do it" })], "done", [create], "done"];
+  provider.answers = [[create, call("POST /channels", { channel: "routines/other" }), call("POST /messages", { channel: "routines/other", text: "@guri do it" })], "done"];
+  provider.at = { "routines/other": [[create], "done"] };
   await attend(guri, "2030-01-01T09:00");
   const results = guri.find("m.content ->> '$.result' LIKE '%only a person can ask%'");
   expect(results.map(({ path }) => path)).toEqual(["routines/x-20300101-0900", "routines/other"]);

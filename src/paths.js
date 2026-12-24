@@ -296,7 +296,7 @@ export function createPaths(guri) {
       async run(_, who) {
         const { channel, rows } = privateTurnOf(who, "compact");
         const { bot } = who;
-        if (!guri.states.get(bot).places[channel]?.past.length) return "There is nothing to compact.";
+        if (!guri.stateOf(bot, channel).past.length) return "There is nothing to compact.";
         const { stop, text } = await guri.ask(bot, channel, [{ ...rows.findLast((row) => row.asks), content: { text: COMPACT } }], who.signal);
 
         if (stop !== "end_turn" || !text) throw new Error(`${bot} did not finish the summary (${stop}). Nothing changed`);

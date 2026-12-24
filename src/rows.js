@@ -65,12 +65,12 @@ function machinesOf(guri, person, { id, path }) {
 function workRows(guri) {
   const rows = new Map();
   const rowOf = (channel) => rows.get(channel) ?? rows.set(channel, { id: channel, waiting: [] }).get(channel);
-  for (const [bot, state] of guri.states) {
-    for (const { id, asks, channel } of state.waiting) if (asks && id > (guri.reading.get(bot) ?? 0)) rowOf(channel).waiting.push(id);
+  for (const [key, state] of guri.states) {
+    for (const { id, asks, channel } of state.waiting) if (asks && id > (guri.reading.get(key) ?? 0)) rowOf(channel).waiting.push(id);
     const work = decide(state);
     if (!work) continue;
     const row = rowOf(work.channel);
-    if (!row.bot) Object.assign(row, { bot, type: work.type, tool: work.open?.call.name });
+    if (!row.bot) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name });
     row.busy ||= work.type !== "command";
   }
   return [...rows.values()];

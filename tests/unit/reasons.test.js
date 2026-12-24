@@ -90,8 +90,8 @@ test("who stops a bot is not told that it stopped, and who asked is", async () =
   guri.join("terminal", "ana");
   provider.answers = [new Promise(() => {}), "after"];
   guri.send("@guri wait", { channel: "terminal", author: "ana" });
-  await until(() => guri.turns.get("guri"));
-  guri.turns.get("guri").stop.abort("emilia");
+  await until(() => guri.turns.size);
+  [...guri.turns.values()][0].stop.abort("emilia");
   await settle(guri);
   setLevel(guri, "terminal", "all");
   expect([reasons(guri, "terminal"), reasons(guri, "terminal", "ana")]).toEqual(["new -", "- failed"]);

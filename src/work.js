@@ -4,7 +4,7 @@
  */
 import { Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
-import { label } from "./guri.js";
+import { stateKey, label } from "./guri.js";
 import { askedIn, callsOf, decide } from "./turns.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
@@ -22,9 +22,11 @@ function toolSpec(path) {
 
 /** @param {import("./guri.js").Guri} guri */
 export function createWork(guri) {
+  const fixed = new Map(); // what a provider gets in every step of the turn of each bot in each channel, with the `id` of the message that asked it
+
   /** Makes every bot attend what it has pending. */
   function pump() {
-    for (const bot of guri.states.keys()) guri.jobs.set(bot, Promise.resolve(guri.jobs.get(bot)).then(() => attend(bot)));
+    for (const [key, state] of guri.states) if (decide(state)) guri.jobs.set(key, Promise.resolve(guri.jobs.get(key)).then(() => attend(key)));
   }
 
   /** Finishes the steps that are on their way and starts no more. What is left is still in the messages. */
@@ -34,17 +36,18 @@ export function createWork(guri) {
     await Promise.all(guri.jobs.values());
   }
 
-  /** Decides, acts and decides again until there is nothing left to do. */
-  async function attend(bot) {
+  /** Decides, acts and decides again until a bot has nothing left to do in a channel. */
+  async function attend(key) {
+    const { bot } = guri.states.get(key);
     let tries = 0;
 
-    for (let work = decide(guri.states.get(bot)); work && !guri.stopped; work = decide(guri.states.get(bot))) {
+    for (let work = decide(guri.states.get(key)); work && !guri.stopped; work = decide(guri.states.get(key))) {
       const stop = new AbortController();
       const { signal } = stop;
       const cut = new Promise((done) => signal.addEventListener("abort", done));
-      guri.turns.set(bot, { work, stop });
+      guri.turns.set(key, { bot, work, stop });
       try {
-        guri.reading.set(bot, work.read);
+        guri.reading.set(key, work.read);
         guri.onChange();
         await Promise.race([does[work.type](bot, work, signal), cut]); // command, step or tool. Each one saves nothing after the signal
         tries = 0;
@@ -58,14 +61,15 @@ export function createWork(guri) {
       tries = 0;
       cutShort(bot, work, signal.reason);
     }
-    guri.turns.delete(bot);
+    guri.turns.delete(key);
+    fixed.delete(key);
   }
 
   /** Ends a turn that a person stopped. Every tool that it asked for needs a result, or no provider takes the conversation again. */
   function cutShort(bot, work, person) {
-    const { turn } = guri.states.get(bot);
+    const { turn } = guri.stateOf(bot, work.channel);
     for (const { call, row } of turn.filter((one) => one.content.blocks).flatMap((step) => callsOf(step, turn))) {
-      if (row?.content.result === undefined) say(bot, work, { call: call.id, result: `Error: ${person} stopped it${row ? " halfway, and it may have been done" : " before it started"}`, failed: true }, row?.id);
+      if (row?.content.result === undefined) say(bot, work, { call: call.id, result: `Error: ${person} stopped it${row ? " halfway, and it may have been done" : " before it started"}`, failed: true }, row);
     }
     say(bot, work, { text: `${person} stopped ${bot}.`, system: true, failed: true, by: person });
   }
@@ -73,11 +77,15 @@ export function createWork(guri) {
   /** Who a turn is for, as a Who has it. */
   function askers(rows) {
     const asked = askedIn(rows);
-    return { person: asked?.author, starter: asked && guri.attention.starterOf(asked) };
+    return { person: asked?.author, starter: asked?.starter };
   }
 
-  /** With an `id` it updates that message. */
-  const say = (bot, { channel, read }, content, id) => guri.dispatch({ id, channel, author: bot, content, read });
+  /** With a `row` it updates that message. */
+  function say(bot, { channel, read }, content, row) {
+    const open = row ? row.content.open : [...guri.states.values()].filter((state) => state.bot === bot && state.channel !== channel).flatMap(({ waiting }) => waiting.map(({ id }) => id).filter((id) => id <= read));
+    return guri.dispatch({ id: row?.id, channel, author: bot, content: { ...content, open: open?.length ? open : undefined }, read });
+  }
+
   /** Moves the screens where the person who asked for something is looking at the channel of the turn. */
   function move({ rows, channel }, { join, quit }) {
     for (const screen of guri.screens(askedIn(rows).author, channel)) {
@@ -120,13 +128,13 @@ export function createWork(guri) {
     /** @type {Outcome} */
     let outcome = { text: "Error: it was interrupted halfway and may have been done. Check it before you do it again", failed: true };
     // Saved before running, so a crash in the middle leaves a trace that it had started.
-    const { id } = row ?? say(bot, work, { call: call.id });
+    const started = row ?? say(bot, work, { call: call.id });
 
     if (!row) outcome = await run("bot", call.name, call.input, work, bot, signal);
     signal.throwIfAborted();
     const { text, failed, ...after } = outcome;
     const later = Object.keys(after).length > 0;
-    say(bot, work, { call: call.id, result: later ? `${text}\n[it applies when this answer ends]` : text, failed, after: later ? after : undefined }, id);
+    say(bot, work, { call: call.id, result: later ? `${text}\n[it applies when this answer ends]` : text, failed, after: later ? after : undefined }, started);
   }
 
   /**
@@ -167,17 +175,10 @@ export function createWork(guri) {
    * @returns {Promise<{ content: Block[], stop: string, text: string }>} `text` is the one in `content`
    */
   async function ask(bot, channel, rows, signal, began = Date.now()) {
-    const path = guri.channelPath(channel);
     const who = { ...askers(rows), bot, channel, signal };
-    const { content, stop } = await guri.call("model/ask", {
-      model: guri.agent(bot).model,
-      system: prompt(bot, (await guri.call("agent/place", {}, who)).text),
-      messages: conversation(bot, channel, rows, began),
-      tools: guri.usable("bot").map(toolSpec),
-      effort: guri.setting("effort", path),
-      maxTokens: guri.setting("max_tokens", path),
-      seconds: guri.setting("api_seconds", path),
-    }, who);
+    const { history, ...request } = await requestOf(bot, channel, rows, began, who);
+    const now = toChat(rows.map((row) => textAt(row, began, row.author)), false, guri.images); // it does what each one asked in their own words, not in the ones of who changed them
+    const { content, stop } = await guri.call("model/ask", { ...request, messages: [...history, ...now] }, who);
     return { content, stop, text: content.map((block) => block.type === "text" ? block.text : "").join("").trim() };
   }
 
@@ -190,18 +191,39 @@ export function createWork(guri) {
   }
 
   /**
-   * The summary and the previous turns that fit, which only a private conversation has, and the current one. The current turn does not count towards
-   * the limit: if it did, history would shrink while it grows and invalidate its thinking.
+   * All that a provider gets besides the turn, once for the whole turn: it can reject the blocks that its model made if what came before
+   * them changes, and the bot itself, or another one in another channel, can change a profile, a goal or a setting in the middle.
+   */
+  async function requestOf(bot, channel, rows, began, who) {
+    const { id } = askedIn(rows);
+    const key = stateKey(bot, channel);
+    if (fixed.get(key)?.id === id) return fixed.get(key).request;
+    const path = guri.channelPath(channel);
+    const request = {
+      model: guri.agent(bot).model,
+      system: prompt(bot, (await guri.call("agent/place", {}, who)).text),
+      history: historyOf(bot, channel, rows, began),
+      tools: guri.usable("bot").map(toolSpec),
+      effort: guri.setting("effort", path),
+      maxTokens: guri.setting("max_tokens", path),
+      seconds: guri.setting("api_seconds", path),
+    };
+    fixed.set(key, { id, request });
+    return request;
+  }
+
+  /**
+   * The summary, the previous turns that fit, which only a private conversation has, and what the channel has.
    * @param {string} bot
    * @param {number} channel
    * @param {Seen[]} rows the current turn
    * @param {number} began when it began
    * @returns {ChatMessage[]}
    */
-  function conversation(bot, channel, rows, began) {
-    const { summary, past } = guri.states.get(bot).places[channel] ?? { summary: "", past: [] };
+  function historyOf(bot, channel, rows, began) {
+    const { summary, past } = guri.stateOf(bot, channel);
     const about = guri.about(bot, channel, askedIn(rows).author);
-    const turns = [[...(about ? [{ role: "user", content: about }] : []), ...toChat(rows.map((row) => textAt(row, began, row.author)), false, guri.images)]]; // it does what each one asked in their own words, not in the ones of who changed them
+    const turns = about ? [[{ role: "user", content: about }]] : [];
     let size = 0;
 
     for (const turn of past.toReversed()) {
@@ -215,7 +237,6 @@ export function createWork(guri) {
   }
 
   /**
-   * Must not include anything that changes during a turn: a provider can reject the blocks that its model made if what came before them changes.
    * @param {string} bot
    * @param {string} place what agent/place says
    */

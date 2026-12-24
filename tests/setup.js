@@ -12,14 +12,14 @@ let ports = 0;
 export const newPort = () => PORT + ports++;
 export const PASSWORD = "secret";
 
-/** What the bots were asked, and what they answer next: a text, or calls like [["bash", { command: "ls" }]]. Without more answers they say "ok". */
-export const provider = { requests: [], answers: [] };
+/** What the bots were asked, and what they answer next: a text, or calls like [["bash", { command: "ls" }]]. The ones in `at` are of a channel, by its path. Without more answers they say "ok". */
+export const provider = { requests: [], answers: [], at: {} };
 let calls = 0;
 
-globalThis.answerForTests = async (request, { signal }) => {
+globalThis.answerForTests = async (request, { signal, channel, guri }) => {
   provider.signal = signal;
   provider.requests.push(structuredClone(request));
-  const next = await (provider.answers.shift() ?? "ok");
+  const next = await (provider.at[guri.channelPath(channel)]?.shift() ?? provider.answers.shift() ?? "ok");
   if (next instanceof Error) throw next;
   if (typeof next === "string") return { content: [{ type: "text", text: next }], stop: "end_turn" };
   return { content: next.map(([name, input]) => ({ type: "tool_use", id: `call_${++calls}`, name, input })), stop: "tool_use" };
@@ -76,7 +76,7 @@ const hash = await Bun.password.hash(PASSWORD, { algorithm: "bcrypt", cost: 4 })
 
 /** With emilia, who is the owner, and ana, both in #terminal. */
 export function createGuri(dir = createData()) {
-  Object.assign(provider, { requests: [], answers: [] });
+  Object.assign(provider, { requests: [], answers: [], at: {} });
   const guri = new Guri(dir);
   guri.channelId("terminal");
   for (const name of ["emilia", "ana"]) {

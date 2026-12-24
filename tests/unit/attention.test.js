@@ -1,5 +1,6 @@
 /** What each person has not seen yet. */
 import { afterAll, expect, test } from "bun:test";
+import { stateKey } from "../../src/guri.js";
 import { client, close, createGateway, createGuri, provider, say, until } from "../setup.js";
 
 const guri = createGateway();
@@ -56,7 +57,7 @@ test("a message that was taken back is not new", async () => {
   const answer = Promise.withResolvers();
   provider.answers = [answer.promise];
   guri.send("@guri wait", { channel: "terminal", author: "ana" });
-  await until(() => guri.reading.get("guri") === guri.lastId());
+  await until(() => guri.reading.get(stateKey("guri", guri.channelId("terminal"))) === guri.lastId());
   const { id } = guri.send("@guri wrong", { channel: "terminal", author: "ana" });
   expect(unseen("emilia", "terminal")).toBe(before + 2);
   guri.take(id, "ana");
