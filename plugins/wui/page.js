@@ -13,7 +13,7 @@ import { isNew } from "./keep.js";
 import { login } from "./login.js";
 import { selectedText } from "./markdown.js";
 import { openMenu } from "./menu.js";
-import { showNotifications } from "./notify.js";
+import { askToNotify, notifyState, showNotifications } from "./notify.js";
 import { createPeeks } from "./peek.js";
 import { createPlaces } from "./places.js";
 import { ROUTINES, createRoutinePage, isRoutine } from "./routine.js";
@@ -127,6 +127,8 @@ function openChat(app) {
       rename: ({ run }) => own.rename ? { run: own.rename } : { key: "⌃R", run },
     };
     const groups = options.map((group) => group.filter(({ is }) => !["inside", "status"].includes(is)).map((option) => ({ ...option, ...ways[option.is]?.(option) }))).filter((group) => group.length);
+    const levels = groups.flat().flatMap(({ inside = [] }) => inside);
+    for (const level of levels) level.title = level.title.replace(/, only the count$/, ""); // there are no counts here
     openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
   }
 
@@ -162,7 +164,7 @@ function openChat(app) {
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });
   const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
     where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
-    on: { menu: (row, place, from) => showMenu(row.title, navigation.options(where, row.id), place, from, { create: () => sidebars[where].addInside(row) }), add, routine: openRoutine, leave: address.leave, close: sides.close, taken: () => { taken = !keys.are(); }, redraw },
+    on: { menu: (row, place, from) => showMenu(row.title, navigation.options(where, row.id), place, from, { create: () => sidebars[where].addInside(row) }), add, routine: openRoutine, leave: address.leave, close: sides.close, focus: focusField, taken: () => { taken = !keys.are(); }, redraw },
   })]));
   const top = createHeader({
     header, goal, app, navigation,
@@ -204,7 +206,10 @@ function openChat(app) {
     nodes.right.querySelector("b").after(withHint(talk, "Write to somebody"));
     find.addEventListener("click", () => goTo(find, ""));
     me.setAttribute("aria-haspopup", "menu");
-    me.addEventListener("click", () => openMenu(state.person, [[{ title: "Log out", image: "log-out", run: app.quit }]], me, { side: "top", from: me, close: focusField }));
+    me.addEventListener("click", () => openMenu(state.person, [
+      ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
+      [{ title: "Log out", image: "log-out", run: app.quit }],
+    ], me, { side: "top", from: me, close: focusField }));
     nodes.left.querySelector(".top").after(find);
     nodes.left.append(me);
   }

@@ -75,7 +75,7 @@ function updateChannel(node, row, app) {
  * @param {HTMLElement} options.list
  * @param {any} options.app
  * @param {any} options.navigation
- * @param {{ menu: (row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, routine: (id: number) => void, leave: () => void, taken: () => void, redraw: () => void }} options.on `routine` opens the page of one, and `leave` goes back from it
+ * @param {{ menu: (row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, routine: (id: number) => void, leave: () => void, close: () => void, taken: () => void, focus: () => void, redraw: () => void }} options.on `routine` opens the page of one, and `leave` goes back from it
  */
 export function createSidebar({ where, tabs, list, app, navigation, on }) {
   const note = element("p", "note");
@@ -93,7 +93,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   function drawTabs({ tabs: all }) {
     if (isNew(tabs, "tabs", all.map(({ path, title }) => [path, title]))) {
       const bar = element("ui-tabs-list", "bar", ...all.map(({ path = CHANNELS, title }) => {
-        const tab = element("ui-tabs-tab", "", withHint(element("button", "tab", title), title));
+        const tab = element("ui-tabs-tab", "", Object.assign(element("button", "tab", title), { title }));
         tab.setAttribute("value", path);
         return tab;
       }));
@@ -103,6 +103,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
         on.taken();
         navigation.choose(where, detail.value === CHANNELS ? undefined : detail.value);
       });
+      root.addEventListener("click", ({ detail }) => { if (detail) on.focus(); }); // UI SDK gives the keys to the tab, and with the mouse they stay in the field
       tabs.replaceChildren(...(all.length ? [root] : []));
     }
     if (!all.length) return;

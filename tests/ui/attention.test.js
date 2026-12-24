@@ -115,7 +115,8 @@ test("what a channel notifies of is chosen in its options, in the terminal and i
   await Bun.sleep(200);
   for (let i = 0; i < 2; i++) await browser.press("ArrowDown");
   await browser.press("ArrowRight");
-  await choice("Nothing, only the count");
+  await choice("Nothing");
+  expect(await browser.value('document.body.innerText.includes("only the count")')).toBe(false);
   await shot("levels");
   await browser.press("End");
   await browser.press("Enter", "\r");
@@ -184,7 +185,17 @@ test("the browser notifies when the person allowed it, and a click goes to the c
   await until(() => unseen("sales") >= 3);
   await Bun.sleep(200);
   expect([await told(), await browser.value("notify.notifyState()")]).toEqual([[], "ask"]);
-  expect(await browser.value("notify.askToNotify()")).toBe("on");
+  const allow = `[...document.querySelectorAll(".menu .item")].find((one) => one.innerText.includes("Allow notifications"))`;
+  await browser.clickOn(".me", "");
+  await until(() => browser.value(`Boolean(${allow})`), "the way to allow them");
+  await Bun.sleep(200); // it is not moving anymore
+  await browser.clickOn(".menu .item", "Allow notifications");
+  await until(async () => await browser.value("notify.notifyState()") === "on", "they are allowed");
+  await until(() => browser.value('!document.querySelector("ui-menu")'), "no menu");
+  await browser.clickOn(".me", "");
+  await until(() => browser.value('document.querySelector(".menu")?.innerText.includes("Log out")'), "the menu");
+  expect(await browser.value(`Boolean(${allow})`)).toBe(false);
+  await browser.press("Escape");
   write("sales", "@emilia <b>second</b>");
   await until(async () => (await told()).length);
   expect(await told()).toEqual([["ana named you in #sales", "@emilia <b>second</b>", false]]);
