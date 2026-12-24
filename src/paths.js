@@ -287,6 +287,8 @@ export function createPaths(guri) {
         secrets: [...guri.paths.values()].flatMap(({ secrets = [] }) => secrets),
       }),
     },
+    /** Nothing waits for it. */
+    "agent/wake": { help: "a bot starts a step, so a plugin can get ready the place where it runs", run() {} },
     "agent/place": {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",
       /** It must not change during a turn. */
