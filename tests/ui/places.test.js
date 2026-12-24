@@ -292,7 +292,7 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
   expect(inTerminal.join()).toBe(inBrowser);
-  expect(inBrowser).toBe("Open,See what is inside,Status,New channel inside…,Rename…");
+  expect(inBrowser).toBe("Open,See what is inside,Status,Notify me of,New channel inside…,Rename…");
 });
 
 test("in the terminal each option does what it says", async () => {
@@ -307,7 +307,7 @@ test("in the terminal each option does what it says", async () => {
   await until(() => terminal.listed().some((row) => row.includes("▾ doing")), () => terminal.shown());
   expect(terminal.chosen()).toContain("#terminal");
 
-  await terminal.press("\x0f", DOWN, DOWN, DOWN, "\r");
+  await terminal.press("\x0f", DOWN, DOWN, DOWN, DOWN, "\r");
   await terminal.sees("Enter goes · ↑ ↓ choose · Escape cancels");
   await terminal.press("made here", "\r");
   await until(() => guri.exists("terminal/made here"));

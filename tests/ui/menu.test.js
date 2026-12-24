@@ -30,11 +30,11 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
   await write("#sales");
   await shows("left", "▾ doing,#sales,#terminal");
   await open("#terminal");
-  expect(await items()).toBe("Open,See what is inside,Status,New channel inside…,Rename…");
+  expect(await items()).toBe("Open,See what is inside,Status,Notify me of,New channel inside…,Rename…");
   expect(await value('document.querySelector(".menu .label").innerText')).toBe("#terminal");
   guri.send("hello", { channel: guri.enter("sales", "emilia"), author: "emilia" });
   await Bun.sleep(150);
-  expect(await items()).toBe("Open,See what is inside,Status,New channel inside…,Rename…");
+  expect(await items()).toBe("Open,See what is inside,Status,Notify me of,New channel inside…,Rename…");
   for (let i = 0; i < 3; i++) await press("ArrowDown");
   await chosen("Status");
   await press("ArrowRight");

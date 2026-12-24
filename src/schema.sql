@@ -141,6 +141,18 @@ CREATE TABLE IF NOT EXISTS seen (
 INSERT OR IGNORE INTO seen (agent, channel, message)
 SELECT id, 0, (SELECT coalesce(max(id), 0) FROM messages) FROM agents WHERE model IS NULL;
 
+-- What each person wants to be notified of, in the channels where they said it. It is only theirs: nobody else sees it.
+CREATE TABLE IF NOT EXISTS alerts (
+  agent INTEGER NOT NULL REFERENCES agents(id),
+  -- It is also for the ones inside it, except for the ones that have a row of their own. With none above either it is all in a
+  -- private conversation and mentions in a channel.
+  channel INTEGER NOT NULL REFERENCES channels(id),
+  -- all, every new message; mentions, only when somebody names them, or when a bot answers what they asked or could not do it; or
+  -- nothing, which still counts what is new.
+  level TEXT NOT NULL,
+  PRIMARY KEY (agent, channel)
+) WITHOUT ROWID;
+
 -- Where each person is logged in. A screen or a script logs in once, with the name and the password, and gets a token: 32 random
 -- bytes, which go in every request after that and are never saved here or anywhere else in the gateway. A row is deleted when its
 -- person logs out, when they change their password, when the owner takes their access away, and after 30 days without being used.

@@ -1,0 +1,51 @@
+/** What each person is notified of. */
+import { expect, test } from "bun:test";
+import { createGuri, provider, say } from "../setup.js";
+
+const ALERTS = "PUT /channels/:channel/alerts";
+const levelOf = (guri, path, person = "emilia") => guri.attention.levelOf(person, path);
+/** A bot asks for the level of a channel when a person tells it to. @returns {Promise<string[]>} what it got */
+async function asks(guri, inputs, channel = "guri/emilia", person = "emilia") {
+  provider.answers = [inputs.map((input) => ["call", { path: ALERTS, input: JSON.stringify(input) }]), "done"];
+  await say(guri, "@guri please", channel, person);
+  return provider.requests.at(-1).messages.at(-1).content.map(({ content }) => content);
+}
+
+test("a private conversation starts with everything and a channel with what is for the person, and what is inside does the same", () => {
+  const guri = createGuri();
+  for (const path of ["terminal/trip", "terminal/trip/hotel", "@guri/plan"]) guri.create(path, "emilia");
+  const set = (channel, level) => guri.call(ALERTS, { channel, level }, { person: "emilia" });
+  expect(["terminal", "terminal/trip/hotel", "guri/emilia", "guri/emilia/plan"].map((path) => levelOf(guri, path))).toEqual(["mentions", "mentions", "all", "all"]);
+
+  set("terminal", "all");
+  set("@guri", "nothing");
+  expect(["terminal/trip/hotel", "guri/emilia/plan"].map((path) => levelOf(guri, path))).toEqual(["all", "nothing"]);
+  set("terminal/trip", "mentions");
+  expect(levelOf(guri, "terminal/trip/hotel")).toBe("mentions");
+  guri.rename(guri.channelId("terminal/trip"), "journey");
+  expect(guri.attention.levels("emilia", "terminal/journey")).toEqual({ alerts: "mentions", usual: "all" });
+  set("terminal/journey", "");
+  expect(guri.attention.levels("emilia", "terminal/journey")).toEqual({ alerts: undefined, usual: "all" });
+  expect(() => set("terminal", "loud")).toThrow("it can be all, mentions, nothing");
+  expect(levelOf(guri, "terminal", "ana")).toBe("mentions");
+});
+
+test("a bot changes it for the person who asks, and only for them", async () => {
+  const guri = createGuri();
+  expect(await asks(guri, [{ level: "nothing" }, { channel: "terminal", level: "all" }])).toEqual(["guri/emilia: nothing", "terminal: all"]);
+  await asks(guri, [{ channel: "terminal", level: "nothing", name: "ana", person: "ana" }]);
+  expect([levelOf(guri, "terminal"), levelOf(guri, "terminal", "ana")]).toEqual(["nothing", "mentions"]);
+  provider.answers = [[["call", { path: "GET /channels" }]], "done"];
+  await say(guri, "@guri what have I", "guri/emilia");
+  expect(JSON.stringify(provider.requests.at(-1).messages.at(-1))).toContain('notifies\\\\\":\\\\\"nothing'.replaceAll("\\\\", "\\"));
+});
+
+test("nobody chooses for a channel where they are not, and a bot has nobody to notify", async () => {
+  const guri = createGuri();
+  guri.create("secret", "emilia");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, secret: { private: true } } });
+  expect(() => guri.call(ALERTS, { channel: "secret", level: "all" }, { person: "ana" })).toThrow("there is no channel");
+  expect(() => guri.call(ALERTS, { channel: "@guri", level: "all" }, { person: "guri" })).toThrow("only a person");
+  expect(await asks(guri, [{ channel: "secret", level: "all" }], "guri/ana", "ana")).toEqual([expect.stringContaining("Error")]);
+  expect(guri.sql("SELECT * FROM alerts")).toEqual([]);
+});

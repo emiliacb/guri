@@ -61,7 +61,7 @@ export function seenBy(guri, person) {
   const unseen = guri.attention.unseen(person);
   const busy = new Set(work.filter((row) => row.busy).map(({ id }) => id));
   const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path))
-    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, ...counts.get(row.id), unseen: unseen.get(row.id) ?? 0, order }));
+    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, ...counts.get(row.id), unseen: unseen.get(row.id) ?? 0, ...guri.attention.levels(person, row.path), order }));
   const mine = new Set(channel.map(({ id }) => id));
   const accounts = guri.accountsFor(person);
 

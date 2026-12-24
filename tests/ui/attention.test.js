@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
-import { ESCAPE, LEFT, createTerminal, plain } from "../terminal.js";
+import { DOWN, ESCAPE, LEFT, createTerminal, plain } from "../terminal.js";
 
 const guri = createGateway();
 const browser = createBrowser(guri);
@@ -13,6 +13,13 @@ const write = (path, text) => guri.send(text, { channel: path, author: "ana" });
 /** The rows of the terminal with their marks. */
 const rows = () => [...terminal.rows].sort(([a], [b]) => a - b).map(([, row]) => plain(row));
 const shows = (part) => until(() => rows().some((row) => part.test(row)), () => `${part} in:\n${rows().join("\n")}`);
+
+/** A picture of the page and of the terminal, with SHOTS as the folder. */
+async function shot(name) {
+  if (!process.env.SHOTS) return;
+  await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await browser.cdp("Page.captureScreenshot")).data, "base64"));
+  await Bun.write(`${process.env.SHOTS}/${name}.txt`, rows().join("\n"));
+}
 
 beforeAll(async () => {
   for (const path of ["sales", "sales/deep", "terminal/trip"]) guri.create(path, "ana");
@@ -85,6 +92,35 @@ test("a hidden page sees nothing", async () => {
   expect(unseen("terminal/trip")).toBe(1);
   await browser.value('delete document.hidden; dispatchEvent(new Event("focus"))');
   await until(() => unseen("terminal/trip") === 0);
+});
+
+test("what a channel notifies of is chosen in its options, in the terminal and in the browser", async () => {
+  const level = () => guri.attention.levels("emilia", "sales").alerts;
+  await terminal.press("#sales\r", LEFT, LEFT);
+  await terminal.chooses("#sales");
+  await terminal.press("\x0f", DOWN, DOWN, DOWN);
+  await terminal.chooses("Notify me of");
+  await terminal.press("\r");
+  await terminal.sees("✓ As usual: only what is for me");
+  await terminal.press(DOWN, "\r");
+  await until(() => level() === "all");
+
+  await browser.write("#sales");
+  await browser.shows("left", "‹#sales,deep");
+  await browser.press("ArrowLeft");
+  await browser.press("ArrowLeft");
+  await browser.clickOn("#left .channel", "#sales", "right");
+  const choice = (text) => until(() => browser.value(`[...document.querySelectorAll(".menu .item")].some((one) => one.checkVisibility() && one.innerText.includes("${text}"))`), text);
+  await choice("Notify me of");
+  await Bun.sleep(200);
+  for (let i = 0; i < 4; i++) await browser.press("ArrowDown");
+  await browser.press("ArrowRight");
+  await choice("Nothing, only the count");
+  await shot("levels");
+  await browser.press("End");
+  await browser.press("Enter", "\r");
+  await until(() => level() === "nothing");
+  await browser.press("Escape");
 });
 
 test("a narrow terminal says at which side there is something new, and a folded status too", async () => {

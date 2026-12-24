@@ -1,4 +1,5 @@
 /** What can be done with a row of a sidebar. Each screen shows the same options its own way. The browser loads this file too. */
+import { levelOptions } from "./alerts.js";
 
 /** A private conversation has the name of its agent, and what a view shows is not a channel. */
 export const canRename = ({ view, header, name }) => !view && !header && (name.startsWith("#") || name.includes("/"));
@@ -22,6 +23,6 @@ export function optionsOf(row, statuses, on) {
   }
   const choices = [{ name: "", title: "No status" }, ...statuses.filter(({ busy }) => !busy).map(({ name, key }) => ({ name, title: name, key }))]
     .map(({ name, title, key }) => ({ title, key, checked: name === (row.status ?? ""), run: () => on.status(name) }));
-  return [[{ title: "Open", run: on.open }, ...inside], [{ title: "Status", inside: choices }],
+  return [[{ title: "Open", run: on.open }, ...inside], [{ title: "Status", inside: choices }, { title: "Notify me of", inside: levelOptions(row, on.alerts) }],
     [{ title: "New channel inside…", run: on.create }, ...(canRename(row) ? [{ title: "Rename…", run: on.rename }] : [])]];
 }

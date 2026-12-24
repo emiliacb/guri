@@ -244,6 +244,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       key: () => enter(where, undefined, id),
       edit: (changes) => edit("PUT /statuses/:name", { name: row.name, ...changes }),
       status: (status) => edit("PATCH /channels/:channel", { channel: id, status }),
+      alerts: (level) => edit("PUT /channels/:channel/alerts", { channel: id, level }),
       create: () => seek(`${row.name}/`),
       rename: () => askName(where, id),
       action: (action) => api.click(where, id, { action }),

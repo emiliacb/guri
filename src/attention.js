@@ -1,7 +1,9 @@
 /**
  * What each person has seen. There is no list of notifications: a notification is a message that somebody has not seen yet.
- * The table seen, in schema.sql, has the last one of each channel.
+ * In schema.sql, the table seen has the last one of each channel, and alerts what each person wants to be told of.
  */
+import { LEVELS } from "./alerts.js";
+import { Fatal } from "./db.js";
 
 /** @param {import("./guri.js").Guri} guri */
 export function createAttention(guri) {
@@ -30,7 +32,27 @@ export function createAttention(guri) {
     return known.by;
   }
 
+  const ownLevel = (person, path) => guri.sql("SELECT l.level FROM alerts l JOIN agents a ON a.id = l.agent JOIN channels c ON c.id = l.channel WHERE a.name = ? AND c.path = ?", person, path)[0]?.level;
+  const levelOf = (person, path) => ownLevel(person, path) ?? usualOf(person, path);
+  /** What a channel has while the person does not say another thing: the one of the channel above. */
+  function usualOf(person, path) {
+    const above = path.slice(0, path.lastIndexOf("/"));
+    if (!guri.pair(path)) return path.includes("/") ? levelOf(person, above) : "mentions";
+    return guri.pair(above) ? levelOf(person, above) : "all";
+  }
+
   return {
+    levelOf,
+    /** What a person chose for a channel, if they did, and what it has without that. */
+    levels: (person, path) => ({ alerts: ownLevel(person, path), usual: usualOf(person, path) }),
+    /** @param {string} level one of LEVELS, or nothing to have the usual one */
+    setLevel(person, channel, level) {
+      if (level && !Object.hasOwn(LEVELS, level)) throw new Fatal(`it can be ${Object.keys(LEVELS).join(", ")}, or empty for the usual one`);
+      if (level) guri.sql("INSERT INTO alerts (agent, channel, level) SELECT id, ?, ? FROM agents WHERE name = ? ON CONFLICT (agent, channel) DO UPDATE SET level = excluded.level", channel, level, person);
+      else guri.sql("DELETE FROM alerts WHERE channel = ? AND agent = (SELECT id FROM agents WHERE name = ?)", channel, person);
+      guri.onChange();
+    },
+
     /**
      * Saves in its channel that something that a person asked for did not end well, and nothing will try it again. A notice is lost when nobody looks.
      * @param {string} text
