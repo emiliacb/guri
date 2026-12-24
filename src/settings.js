@@ -7,7 +7,7 @@
  * To add options of the core, add them to one of the SECTIONS, or a section with a function. A section without options is not there. A plugin adds
  * its own with a path that has `settings`, as Path in guri.js says.
  */
-import { DEFAULTS, pluginsOf, setDefaults, setPlugin, waitingOf } from "./config.js";
+import { DEFAULTS, pluginsOf, setDefaults, setOwn, setPlugin, waitingOf } from "./config.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { seenBy } from "./rows.js";
 
@@ -244,6 +244,7 @@ export const settingsPaths = (guri) => ({
     by: "owner", params: Object.keys(DEFAULTS).map((name) => `${name}?`), help: "change what every channel has if it does not say another thing in config.json",
     run: (values) => ({ text: setDefaults(guri, values) }),
   },
+  "config/save": { params: ["name", "values"], help: "change what config.json has for a plugin under that name, for a path of the plugin that already knows who asks. An empty value is taken away", run: ({ name, values }) => setOwn(guri, name, values) },
   "PUT /plugins/:name": {
     by: "owner", params: ["name", "on"], help: "turn a plugin on or off. What config.json has for it stays, and most of them change when the gateway opens again",
     run: ({ name, on }) => ({ text: setPlugin(guri, name, on) }),

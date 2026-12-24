@@ -76,6 +76,13 @@ export function setDefaults(guri, values) {
   return given.map(([name, value]) => `${name}: ${value}`).join("\n");
 }
 
+/** Changes what a plugin has under a name of its own. An empty value goes away, and so does the name with its last one, because having it is what turns on a path with `when`. */
+export const setOwn = (guri, name, values) => changeConfig(guri, (config) => {
+  const given = Object.entries({ ...config[name], ...values }).filter(([, value]) => value !== "");
+  if (given.length) config[name] = Object.fromEntries(given);
+  else delete config[name];
+});
+
 // ─── The plugins ─────────────────────────────────────────────────────────────────────────────────
 
 /** Whether config.json turns a plugin off, without a word of what it has in there. */

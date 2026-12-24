@@ -140,6 +140,15 @@ test("a value of config.json is checked, and what was written by hand stays", as
   expect(guri.setting("effort", "/")).toBe("high");
 });
 
+test("a plugin keeps a value of its own, and without any it has no name in config.json", async () => {
+  const before = config();
+  await guri.call("config/save", { name: "zebra", values: { id: "7", more: "x" } });
+  await guri.call("config/save", { name: "zebra", values: { more: "" } });
+  expect(config()).toEqual({ ...before, zebra: { id: "7" } });
+  await guri.call("config/save", { name: "zebra", values: { id: "" } });
+  expect(config()).toEqual(before);
+});
+
 test("when it cannot be written, config.json is the one of before", async () => {
   const before = readFileSync(path, "utf8");
   chmodSync(dir, 0o500);
