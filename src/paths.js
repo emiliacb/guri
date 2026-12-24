@@ -94,6 +94,7 @@ export function createPaths(guri) {
       },
     },
     "view/open": { by: "person", params: ["channel?"], help: "choose the channel that the screen shows, or none", run: ({ channel }, { screen }) => { screen.channel = channel; } },
+    "view/refresh": { params: ["path"], help: "say that what a view returns changed, so the screens that show it ask for it again", run: ({ path }) => guri.onRefresh(path) },
     "path/call": {
       by: "bot", as: "call", params: ["path", "input?"], help: "use any path that a bot can reach, with its input as JSON",
       tool: { get help() { return `Uses the app by its paths, with input as JSON. It is you who acts, not the person. ${reached().filter(({ path }) => !guri.usable("bot").some((tool) => tool.path === path)).map(({ path, call, help = "", params = [] }) => `${path} ${call ?? `{${params.join(", ")}}: ${help}.`}`).join(" ")}`; } },
