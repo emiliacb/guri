@@ -42,6 +42,8 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | config/show | person, bot | /config |
 | session/quit | person, bot | /quit |
 | message/read, message/recall, bash/run | bot | channel, words, command. The tools read, recall and bash |
+| program/run | code | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses |
+| agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
 | model/ask | code | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |

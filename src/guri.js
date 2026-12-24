@@ -24,7 +24,7 @@
  *
  * Security:
  *   - Whoever can write to a bot can make it run commands as the user who opened the gateway, so with their files, their
- *     keychain and all the messages.
+ *     keychain and all the messages, unless a plugin runs the programs of the bots somewhere else.
  *   - Whoever can write in the folder plugins, or in the table ui, decides which code runs as you.
  *   - A provider or an agent that has a path `account` spends the account of a person, so it only answers who connected theirs. It is saved encrypted, but while the bot thinks, a command of any bot could see it. Its tools are the ones of any bot.
  *   - Whoever has the folder can read every message. It is not encrypted, and the password only says who you are.
