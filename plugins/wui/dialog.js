@@ -1,4 +1,4 @@
-/** What stops the person until they answer: a question before an action, and the account that an agent needs or the password that changes. */
+/** What stops the person until they answer: a question before an action, and the account that an agent needs. */
 import { withoutSpaces } from "/ui.js";
 import { element } from "./element.js";
 import { icon } from "./icon.js";
@@ -41,33 +41,24 @@ export function questionDialog([action, cancel], answer) {
   return dialog;
 }
 
-const PASSWORDS = [["Your password", "current-password"], ["The new one", "new-password"], ["The new one again", "new-password"]];
-
-function secretField(label, autocomplete) {
-  const input = Object.assign(element("input"), { type: "password", autocomplete, required: true });
-  return { input, node: element("ui-field", "", element("ui-field-label", "", label), wrapped("ui-input", input)) };
-}
-
 /**
- * Asks for the account that a bot needs, or for a new password.
+ * Asks for the account that a bot needs.
  * @param {object} asking what createNavigation() says of it
- * @param {{ connect: (secret: string | string[]) => Promise<string | undefined>, cancel: () => void, copy: (text: string) => Promise<void> }} on `connect` returns what went wrong
+ * @param {{ connect: (secret: string) => Promise<string | undefined>, cancel: () => void, copy: (text: string) => Promise<void> }} on `connect` returns what went wrong
  */
-export function accountDialog({ bot, title, command, connected, given }, on) {
-  const secrets = given ? PASSWORDS.map(([label, autocomplete]) => secretField(label, autocomplete)) : [secretField("The token that it gives you", "off")];
-  const [{ input: secret }] = secrets;
+export function accountDialog({ bot, title, command, connected }, on) {
+  const secret = Object.assign(element("input"), { type: "password", autocomplete: "off", required: true });
   const copyButton = plain("button small-button", icon("copy"), "Copy");
   const cancelButton = plain("button", "Cancel");
-  const send = element("button", "button primary", given ? "Change" : "Connect");
+  const send = element("button", "button primary", "Connect");
   const sending = wrapped("ui-button", send);
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
-  const about = given ? [element("p", "", "Your other sessions are closed.")] : [
+  const form = element("form", "",
     element("p", "", `${bot} answers you with your own account. Run this in a terminal of yours:`),
     element("div", "command", element("code", "", command), copyButton),
-  ];
-  const later = given ? [] : [element("p", "", "guri saves it encrypted and only uses it for you.")];
-  const form = element("form", "", ...about, ...secrets.map(({ node }) => node), ...later, problem, element("div", "buttons", cancelButton, sending));
-  const { dialog } = openDialog("account", given ? "Change your password" : `${connected ? "Change" : "Connect"} your ${title} account`, on.cancel, form);
+    element("ui-field", "", element("ui-field-label", "", "The token that it gives you"), wrapped("ui-input", secret)),
+    element("p", "", "guri saves it encrypted and only uses it for you."), problem, element("div", "buttons", cancelButton, sending));
+  const { dialog } = openDialog("account", `${connected ? "Change" : "Connect"} your ${title} account`, on.cancel, form);
 
   send.type = "submit";
   copyButton.onclick = async () => {
@@ -76,7 +67,7 @@ export function accountDialog({ bot, title, command, connected, given }, on) {
     setTimeout(() => { copyButton.replaceChildren(icon("copy"), "Copy"); }, 2_000);
     secret.focus();
   };
-  if (!given) secret.addEventListener("input", () => {
+  secret.addEventListener("input", () => {
     const whole = withoutSpaces(secret.value);
     if (whole !== secret.value) secret.value = whole;
   });
@@ -85,7 +76,7 @@ export function accountDialog({ bot, title, command, connected, given }, on) {
     event.preventDefault();
     if (sending.hasAttribute("disabled")) return;
     sending.setAttribute("disabled", "");
-    problem.textContent = await on.connect(given ? secrets.map(({ input }) => input.value) : secret.value) ?? "";
+    problem.textContent = await on.connect(secret.value) ?? "";
     sending.removeAttribute("disabled");
     secret.select();
   };
