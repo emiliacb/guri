@@ -139,6 +139,10 @@ test("a folded status goes to the end of the column", async () => {
   expect(last()).not.toContain("doing");
   guri.editStatus("doing", { collapsed: true });
   await until(() => last().includes("▸ doing"));
+  await press("#sales\r");
+  await until(() => shown().split("\n").at(-2).includes("▸ doing") && / #sales {5,}│/.test(last())); // the one on the screen is always seen
+  await press("#terminal\r");
+  await until(() => last().includes("▸ doing"));
   guri.editStatus("doing", { collapsed: false });
   await until(() => !last().includes("doing"));
   await sees("▾ doing");
