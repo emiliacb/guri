@@ -13,10 +13,11 @@ const REQUEST_MS = 30_000;
 const POLL_SECONDS = 50;
 const TYPING_MS = 4_500; // Telegram shows it for 5 seconds
 const MAX_TEXT = 4_096; // in one message
+const MAX_FILE = 20_000_000; // bytes that a bot can download
 
 const FOREIGN = ["forward_origin", "via_bot", "sender_chat", "sender_business_bot", "is_automatic_forward", "story"]; // somebody else wrote it, or a program
 const NOT_YOURS = "I do not read what is forwarded or comes from another bot, because whoever wrote it could give orders as you. Write it yourself, or copy the part that you need.";
-const NOT_TEXT = "I can only read text here.";
+const NOT_TEXT = "I can only read text and photos here.";
 
 /** @type {Map<string, number>} by answer, how many of its messages arrived before one failed */
 const arrived = new Map();
@@ -55,17 +56,26 @@ async function ask(who, method, input, { ms = REQUEST_MS, signals } = {}) {
   }
 }
 
+/** @returns {Promise<string>} in base64 */
+async function download(who, id) {
+  const { file_path: path } = await ask(who, "getFile", { file_id: id });
+  const { status, body } = await reach(who, `${urlOf(who)}/file/bot${who.key}/${path}`, {}, REQUEST_MS);
+  if (status !== 200) throw new Error(`Telegram did not give the photo (${status})`);
+  return Buffer.from(body).toString("base64");
+}
+
 // ─── What arrives ────────────────────────────────────────────────────────────────────────────────
 
 /** @returns {import("../../src/bridges.js").Received | undefined} nothing for what is not from one person alone with the bot: others would read the answers */
-function read(update, message) {
-  const { chat, from, text } = message;
+function read(update, message, who) {
+  const { chat, from, text, caption = "", photo } = message;
   if (chat.type !== "private" || !from || from.is_bot || from.id !== chat.id) return undefined;
   const received = { id: `${update}/${message.message_id}`, from: String(from.id), name: [from.first_name, from.last_name].filter(Boolean).join(" ") };
 
   if (FOREIGN.some((field) => message[field])) return { ...received, refuse: NOT_YOURS };
   if (text !== undefined) return { ...received, text: text.replace(/^\/start\b/, "") }; // what the button to begin writes
-  return { ...received, refuse: NOT_TEXT };
+  const best = photo?.filter(({ file_size: size = 0 }) => size <= MAX_FILE).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+  return best ? { ...received, text: caption, images: [() => download(who, best.file_id)] } : { ...received, refuse: NOT_TEXT };
 }
 
 /** bridge/telegram/open */
@@ -77,7 +87,7 @@ export async function open(_, who) {
     const updates = await ask(who, "getUpdates", { offset, timeout: POLL_SECONDS, allowed_updates: ["message"] }, { ms: POLL_SECONDS * 1_000 + REQUEST_MS, signals: [signal] })
       .catch((error) => { throw error.badToken ? new Fatal(error.message) : error; });
     for (const { update_id: update, message } of updates) {
-      const received = message && read(update, message); // an edited one is not a message: the bot has already read it as it was
+      const received = message && read(update, message, who); // an edited one is not a message: the bot has already read it as it was
       if (received) await receive(received);
       if (signal.aborted) return;
       offset = update + 1;

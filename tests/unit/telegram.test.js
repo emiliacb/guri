@@ -3,10 +3,11 @@ import { afterEach, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "../../src/guri.js";
-import { close, codeFor, createData, createGuri, provider, settle, until } from "../setup.js";
+import { close, codeFor, createData, createGuri, lastRead, provider, settle, until } from "../setup.js";
 import { openTelegram } from "../telegram.js";
 
 const { split } = await import("../../plugins/telegram/telegram.js"); // after setup.js, which is what lets a plugin import guri
+const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 let telegram;
 let guri;
 afterEach(async () => {
@@ -78,15 +79,16 @@ test("only what a linked person writes in private reaches a bot", async () => {
   telegram.write({ text: "a program", from: { id: 7, is_bot: true } });
   telegram.write({ text: "a stranger" }, 8);
   telegram.write({ text: "a stranger", forward_origin: { type: "user" } }, 8);
+  telegram.write({ photo: [{ file_id: "one", width: 1, height: 1 }] }, 8);
   telegram.push({ edited_message: { message_id: 1, from: { id: 7 }, chat: { id: 7, type: "private" }, text: "edited" } });
   telegram.push({ channel_post: { message_id: 1, chat: { id: 7, type: "channel" }, text: "a channel" } });
   await readAll();
-  expect([texts(), provider.requests]).toEqual([[], []]);
+  expect([texts(), provider.requests, count("getFile")]).toEqual([[], [], 0]);
 
   for (const field of [{ forward_origin: { type: "user" } }, { via_bot: { id: 9 } }]) telegram.write({ text: "/model mine", ...field });
   telegram.write({ voice: {}, caption: "listen" });
   await readAll();
-  expect(texts()).toEqual([expect.stringContaining("forwarded"), expect.stringContaining("forwarded"), "I can only read text here."]);
+  expect(texts()).toEqual([expect.stringContaining("forwarded"), expect.stringContaining("forwarded"), "I can only read text and photos here."]);
   expect([provider.requests, guri.agent("guri").model]).toEqual([[], "sonnet"]);
 });
 
@@ -96,6 +98,15 @@ test("a forwarded code links nobody", async () => {
   telegram.write({ text: await codeFor(guri, "telegram"), forward_origin: { type: "user" } }, 8);
   await readAll();
   expect(guri.bridges.read().links).toEqual([]);
+});
+
+test("a photo arrives with its text, in the biggest size", async () => {
+  await linked();
+  telegram.files.set("big", Buffer.from(PIXEL, "base64"));
+  telegram.write({ caption: "look", photo: [{ file_id: "small", width: 1, height: 1 }, { file_id: "big", width: 9, height: 9 }, { file_id: "huge", width: 99, height: 99, file_size: 30_000_000 }] });
+  await until(() => texts().length);
+  expect(lastRead()).toContain("look");
+  expect(lastRead()).toContain('"media_type":"image/jpeg"');
 });
 
 test("a message that Telegram gives twice is answered once", async () => {
@@ -152,9 +163,10 @@ test("the token is in no notice, log, message or file, whatever fails", async ()
   console.error = (...parts) => logged.push(parts.join(" "));
   try {
     await linked();
-    telegram.fail = ({ method }) => method === "sendMessage" ? { error_code: 500, description: `failed /bot${telegram.token}/sendMessage` } : undefined;
-    telegram.write({ text: "hello" });
-    await until(() => guri.notices.some((text) => text.includes("failed /bot…")));
+    telegram.fail = ({ method }) => method === "getFile" ? { error_code: 500, description: `failed /bot${telegram.token}/getFile` } : undefined;
+    telegram.write({ photo: [{ file_id: "one", width: 1, height: 1 }] });
+    await until(() => texts().length);
+    expect(texts()[0]).toContain("I could not read the image");
     const said = texts();
     telegram.close(); // so fetch fails, with the address in its error
     await until(() => guri.notices.some((text) => text.includes("Telegram does not answer")));

@@ -17,7 +17,7 @@ Each person links their own. Without `"telegram"` in `config.json` the plugin do
 - What you write goes to the conversation where you wrote `/link`. To go to another one, send only its name: `@guri`, or `#trip`. In a channel a bot answers if you name it, as always.
 - The answers come to Telegram if you asked from there. The ones to what you write on a screen stay on the screen.
 - The /commands work, except `/link` and the ones that move a screen.
-- It only reads text.
+- It reads text and photos. Each photo of an album is a message, and for now the gateway can only read photos on macOS.
 - It does not see your edits, or the message that you reply to: write again what matters.
 - A bot that uses your own account only works if you logged in on a screen since the last time that the gateway opened. If not, it tells you.
 - `/unlink telegram`, from a screen or from Telegram, ends it. Nothing answers you there anymore.

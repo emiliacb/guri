@@ -2,9 +2,10 @@
 export function openTelegram({ token = "123:SECRET-token" } = {}) {
   const updates = [];
   const requests = [];
+  const files = new Map();
   let last = 100;
   /** What the next requests get: `fail` returns nothing, or an error like { error_code, description, parameters }. */
-  const server = { token, requests, fail: () => undefined };
+  const server = { token, requests, files, fail: () => undefined };
 
   const failure = ({ error_code, description, parameters }) => Response.json({ ok: false, error_code, description, parameters }, { status: error_code });
   const refuse = (description) => ({ error_code: 400, description: `Bad Request: ${description}` });
@@ -19,6 +20,7 @@ export function openTelegram({ token = "123:SECRET-token" } = {}) {
       return { result: { message_id: ++last } };
     },
     sendChatAction: () => ({ result: true }),
+    getFile: ({ file_id }) => files.has(file_id) ? { result: { file_id, file_path: `photos/${file_id}` } } : refuse("invalid file_id"),
   };
 
   server.push = (fields) => {
@@ -36,6 +38,8 @@ export function openTelegram({ token = "123:SECRET-token" } = {}) {
     idleTimeout: 0,
     async fetch(request) {
       const { pathname } = new URL(request.url);
+      const file = pathname.split(`/file/bot${token}/photos/`)[1];
+      if (file) return new Response(files.get(file));
       const method = pathname.split(`/bot${token}/`)[1];
       const row = { method, body: await request.json(), at: Date.now() };
       requests.push(row);
