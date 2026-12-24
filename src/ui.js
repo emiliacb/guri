@@ -353,7 +353,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
   /**
    * One level of the channels, on the left, or of the private conversations, on the right: the first one, or while it has the
    * keys the one it went into. Its `rows` are the pinned statuses, the channels without one and the other statuses, each one with its
-   * channels below, and then the folded statuses, which have `bottom` because they go at the end of the column. The one on the screen is open: what it has inside goes below it, with a larger `depth` and the id of its parent in `inside`. `chosen` is -1 while it does not have the keys, and `more` says that a channel has others inside.
+   * channels below, and then, at the end of the column, the one of who is working and the folded ones. `bottom` is where these start, or -1. The one on the screen is open: what it has inside goes below it, with a larger `depth` and the id of its parent in `inside`. `chosen` is -1 while it does not have the keys, and `more` says that a channel has others inside.
    * @param {"left" | "right"} where
    */
   function sidebar(where) {
@@ -373,21 +373,23 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
     }));
     const open = (row) => here.startsWith(`${row.name}/`) ? [row, ...grouped(rowsIn(all.find(({ id }) => id === row.id), row.depth + 1), row.depth + 1, row.id)] : [row];
     const statuses = app.statuses();
-    /** The rows of a level: each status that has some goes with its channels below, and the folded ones go last. */
+    /** The rows of a level: each status that has some goes with its channels below, then the busy one and last the folded ones. */
     function grouped(level, depth, inside) {
       const keyOf = ({ name }) => inside ? `${name}/${inside}` : name; // each level folds its own
       const isFolded = (status) => state.folded[keyOf(status)] ?? Boolean(status.collapsed);
       const groups = (wanted) => statuses.filter(wanted).flatMap((status) => {
         const [channels, folded] = [level.filter((item) => item.status === status.name), isFolded(status)];
-        return !channels.length ? [] : [{ ...status, id: `/${keyOf(status)}`, title: status.name, header: true, folded, bottom: folded && !depth, count: channels.length, depth, inside }, ...(folded ? [] : channels.flatMap(open))];
+        return !channels.length ? [] : [{ ...status, id: `/${keyOf(status)}`, title: status.name, header: true, folded, count: channels.length, depth, inside }, ...(folded ? [] : channels.flatMap(open))];
       });
-      return [...groups((one) => one.pinned && !isFolded(one)), ...level.filter(({ status }) => !status).flatMap(open), ...groups((one) => !one.pinned && !isFolded(one)), ...groups(isFolded)];
+      const isLow = (one) => one.busy || isFolded(one);
+      return [...groups((one) => one.pinned && !isLow(one)), ...level.filter(({ status }) => !status).flatMap(open), ...groups((one) => !one.pinned && !isLow(one)), ...groups(({ busy }) => busy), ...groups((one) => !one.busy && isFolded(one))];
     }
     const rows = grouped(rowsIn(above, 0), 0);
 
     const current = rows.findLastIndex(({ header, name }) => !header && here.startsWith(`${name}/`));
     const found = rows.findIndex(({ id }) => id === side?.id);
-    return { above, up: parentOf(above), rows, current, chosen: focused ? Math.max(0, [found, current, rows.findIndex(({ header }) => !header)].find((at) => at >= 0) ?? 0) : -1, held: focused && Boolean(side.held) };
+    const bottom = rows.findIndex(({ header, depth, busy, folded }) => header && !depth && (busy || folded));
+    return { above, up: parentOf(above), rows, bottom, current, chosen: focused ? Math.max(0, [found, current, rows.findIndex(({ header }) => !header)].find((at) => at >= 0) ?? 0) : -1, held: focused && Boolean(side.held) };
   }
 
   const fold = ({ id }, folded) => { state.folded[id.slice(1)] = folded; };
@@ -424,7 +426,7 @@ export function createNavigation({ app, field, cards, lists, connects = false, c
       if (rows[at + step]) place(rows, row, step < 0 ? at - 1 : at + 2);
       return;
     }
-    const same = rows.filter(({ header, pinned, folded }) => header && pinned === row.pinned && folded === row.folded);
+    const same = rows.filter(({ header, pinned, folded, busy }) => header && pinned === row.pinned && folded === row.folded && !busy && !row.busy);
     const to = same.indexOf(row) + step;
     if (same[to]) edit("status/edit", { name: row.name, before: same[step < 0 ? to : to + 1]?.name ?? null });
   }

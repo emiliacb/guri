@@ -94,10 +94,10 @@ export function accountNode({ bot, title, command, connected }, on) {
 const button = (act, title, ...children) => Object.assign(element("button", "act", ...children), { title, tabIndex: -1, act });
 
 /** One level of channels, below the name of the one they are in and grouped by status. */
-function sidebarNodes({ above, up, rows, current, chosen, held }) {
+function sidebarNodes({ above, up, rows, bottom, current, chosen, held }) {
   const nodes = rows.map((row, i) => {
     const { header, title, folded, count, pinned, collapsed, key, more } = row;
-    const kinds = [header ? "status" : "channel", header && row.depth && "below", row.bottom && "bottom", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
+    const kinds = [header ? "status" : "channel", header && row.depth && "below", i === bottom && "bottom", i === current && "current", i === chosen && "chosen", i === chosen && held && "held"];
     const parts = header && row.depth ? [element("small", "", count || "")] : header ? [
       button("pin", pinned ? "Stop keeping it above the others" : "Keep it above the others", icon(pinned ? "unpin" : "pin")),
       button("default", `Now it is ${collapsed ? "folded" : "unfolded"} when guri opens. Change it`, icon(collapsed ? "unfold" : "fold")),

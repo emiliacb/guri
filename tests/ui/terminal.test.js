@@ -127,7 +127,7 @@ test("a channel is under working while a bot answers in it", async () => {
   const listed = () => shown().split("\n").map((row) => row.split("│")[0].replace("›", "").trim()).join();
   provider.answers = [[["bash", { command: "sleep 1" }]], "slow answer"];
   await press("@guri slow\r");
-  await until(() => /▾ working\s+• 1,#terminal/.test(listed()), `working in ${listed()}`);
+  await until(() => /▾ doing[^]*▾ working\s+• 1/.test(listed()), `working in ${listed()}`);
   await sees("slow answer");
   await until(() => !listed().includes("working"));
   expect(() => guri.editChannel(1, { status: "working" })).toThrow("only while");
