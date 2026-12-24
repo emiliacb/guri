@@ -15,7 +15,8 @@ let cdp; // sends a command to Chrome
 
 /** The value of an expression in the page. */
 const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
-const rows = (side) => value(`[...document.querySelectorAll("#${side} .row")].map((row) => (row.classList.contains("chosen") ? ">" : "") + row.querySelector("span").textContent).join()`);
+const TITLE = `((row) => ((row.querySelector(":scope > .icon")?.style.getPropertyValue("--icon").match(/right|down/)[0] ?? "").replace("right", "▸ ").replace("down", "▾ ")) + row.querySelector("span").textContent)`;
+const rows = (side) => value(`[...document.querySelectorAll("#${side} .row")].map((row) => (row.classList.contains("chosen") ? ">" : "") + ${TITLE}(row)).join()`);
 const shows = (side, text) => until(async () => await rows(side) === text, `${text} at the ${side}`);
 const place = () => value('document.querySelector("#prompt").innerText');
 
@@ -31,7 +32,7 @@ async function write(text) {
 }
 
 const mouse = (type, { x, y }) => cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
-const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => row.querySelector("span").textContent === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
+const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
@@ -210,6 +211,7 @@ test("a click folds a status and opens a channel", async () => {
   await until(async () => (await rows("left")).endsWith("▸ doing"), "doing is folded");
   const below = 'document.querySelector("#left").getBoundingClientRect().bottom - document.querySelector("#left .bottom").getBoundingClientRect().bottom';
   expect(await value(below)).toBeLessThan(20);
+  expect((await fetch(`${URL}/plugins/wui/icons/pin.svg`)).headers.get("content-type")).toBe("image/svg+xml");
   if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/folded.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
   await click("▸ doing");
   await shows("left", "▾ doing,#sales,#terminal,trip");

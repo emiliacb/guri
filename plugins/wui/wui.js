@@ -12,9 +12,9 @@ import { extname, join } from "node:path";
 
 const HOST = "127.0.0.1:4821";
 const INDEX = "/plugins/wui/page.html";
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml" };
 const HEADERS = {
-  "content-security-policy": `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' ws://${HOST}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+  "content-security-policy": `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' ws://${HOST}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "cache-control": "no-store",
@@ -27,7 +27,7 @@ function readFiles(plugins) {
   const paths = new Map([["/ui.js", join(plugins.root, "src", "ui.js")]]);
   for (const name of plugins.names()) {
     const folder = plugins.folderOf(name);
-    for (const file of new Bun.Glob("*.{html,css,js}").scanSync(folder)) paths.set(`/plugins/${name}/${file}`, join(folder, file));
+    for (const glob of ["*.{html,css,js}", "icons/*.svg"]) for (const file of new Bun.Glob(glob).scanSync(folder)) paths.set(`/plugins/${name}/${file}`, join(folder, file));
   }
 
   return new Map([...paths].map(([path, file]) => {
@@ -145,7 +145,8 @@ export async function start({ url, attach, state, plugins }) {
       }
       const path = pathname === "/" ? INDEX : pathname;
       if (!files.has(path)) return new Response("Not found", { status: 404 });
-      return new Response(files.get(path), { headers: { ...HEADERS, "content-type": TYPES[extname(path)] } });
+      const caching = path.endsWith(".svg") ? { "cache-control": "max-age=3600" } : {}; // the sidebars are drawn again all the time, and the icons would blink
+      return new Response(files.get(path), { headers: { ...HEADERS, ...caching, "content-type": TYPES[extname(path)] } });
     },
     websocket: { open, message: receive, close, idleTimeout: 0, maxPayloadLength: MAX_BYTES },
   });

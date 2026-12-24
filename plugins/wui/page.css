@@ -57,6 +57,17 @@ nav > .bottom { margin-top: 0; }
 nav > :not(.bottom) + .bottom { margin-top: auto; } /* the folded statuses, at the end of the column */
 #right { inset: 0 0 0 auto; border-width: 0 0 0 1px; }
 .row { position: relative; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 7px; color: var(--quiet); white-space: nowrap; }
+.icon { /* a mask, so it takes the color of the text; and a click on it is for its button */
+  display: inline-block;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  vertical-align: -0.15em;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+  pointer-events: none;
+}
+nav > .act .icon, .quiet .icon, #status .icon { margin-right: 5px; }
 .row span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .row small { font-size: 12px; font-variant-numeric: tabular-nums; }
 .status { margin-top: 6px; color: var(--text); font-size: 13px; font-weight: 600; }
