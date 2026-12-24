@@ -1,6 +1,6 @@
 /**
  * A fake MCP server on the network, with nothing of the SDK. It speaks the protocol from before 2026, with a session. What each test changes
- * is in `fake`: `first` answers the first question of the new protocol, `modern` speaks it, `sse` answers as a stream, `flood` with too much, `hang` never, and `redirect` with another address.
+ * is in `fake`: `first` answers the first question of the new protocol, `modern` speaks it, `sse` answers as a stream, `key` is what the header has to have, `flood` answers with too much, `hang` never, and `redirect` with another address.
  */
 import { newPort } from "./setup.js";
 
@@ -16,6 +16,7 @@ export function openRemote() {
     const session = request.headers.get("mcp-session-id");
     fake.requests.push({ method: request.method, pathname, headers: Object.fromEntries(request.headers) });
     if (fake.redirect) return new Response(null, { status: 307, headers: { location: fake.redirect } });
+    if (fake.key && request.headers.get(fake.header ?? "authorization") !== fake.key) return new Response(`wrong key ${request.headers.get("authorization")}`, { status: 401 });
     if (request.method === "DELETE") {
       fake.sessions.delete(session);
       fake.closed.push(session);
