@@ -65,6 +65,12 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | config/save | code | name, values. What config.json has for a plugin under that name, for its own settings. An empty value is taken away |
 | POST /links | person | bridge, channel. Returns the `code` to send from that service, which is not said again |
 | DELETE /links/:bridge | person | Ends their link with it |
+| POST /tasks | bot | goal, text, and maybe agent, itself without one, name, and in waits the ids of the tasks that have to end before. A channel of its own for the person who asks, and its result comes back once to who opened it |
+| task/done | bot | result, in a task whose goal is met |
+| task/failed | bot | why it cannot be |
+| task/ask | bot | questions, each with its text, why, many and options with a title and a note |
+| POST /channels/:channel/answers | person | id, the one in `needs`, and answers, one for each question: a text, a list, or null. A 409 if it asks another thing by now |
+| POST /channels/:channel/archive | person | Ends a task and stops it. Writing in it opens it again |
 | GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. For a bot, with the statuses |
 | GET /channels/:channel | person | Returns its id in `join` |
 | POST /channels | person, bot | channel. A bot creates it in its own name, and the screen goes there only with move |
@@ -103,6 +109,8 @@ A path with a method is a route. One without it is not: a person reaches the one
 A channel can be its id, its path, or @name for the private conversation with that agent. A name can have single spaces, which here go as they are, like `terminal/new trip`: only who writes one in the text of a screen puts it between quotes. What moves the screen returns the id of the channel in `join`: keep that one, because the path can change. In a private conversation the status is the one of the agent. `before` is the one it goes above, or null for the end.
 
 A message whose text changed has in `edited` the `author` and the `at` of the last change, and how many `versions` there are.
+
+A channel that is a task has it in `task`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `waiting` or `done`, the `step` where it is, `since` when, the tasks that it `waits` for, its `result`, and what it `needs` from the person. TaskRow in src/tasks.js says it.
 
 `GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
 
