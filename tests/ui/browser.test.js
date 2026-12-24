@@ -1,82 +1,20 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { PASSWORD, PORT, ROOT, addViews, createGateway, provider, until, views } from "../setup.js";
+import { URL, createBrowser } from "../browser.js";
+import { MARKDOWN, WORDS } from "../markdown.js";
+import { PORT, addViews, createGateway, provider, until, views } from "../setup.js";
 
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const URL = `http://127.0.0.1:${PORT}`;
-const CODES = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Backspace: 8, Enter: 13, Escape: 27, Tab: 9 };
 const guri = createGateway();
-const errors = [];
-let server;
-let chrome;
-let cdp; // sends a command to Chrome
-
-/** The value of an expression in the page. */
-const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
-const TITLE = `((row) => ((row.querySelector(":scope > .icon")?.style.getPropertyValue("--icon").match(/right|down/)[0] ?? "").replace("right", "▸ ").replace("down", "▾ ")) + row.querySelector("span").textContent)`;
-/** What is seen, with the row where it is after a ‹ and the chosen one after a >. */
-const rows = (side) => value(`[...document.querySelectorAll("#${side} .back, #${side} .row")].map((row) => row.classList.contains("back") ? "‹" + row.textContent : (row.classList.contains("chosen") ? ">" : "") + ${TITLE}(row)).join()`);
-const shows = (side, text) => until(async () => await rows(side) === text, `${text} at the ${side}`);
-const place = () => value('document.querySelector("#prompt").innerText');
-const opens = (name) => until(async () => (await place()).endsWith(name), `${name} is open`);
-
-async function press(key, text) {
-  await cdp("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key, code: key, windowsVirtualKeyCode: CODES[key], text });
-  await cdp("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: CODES[key] });
-  await Bun.sleep(60);
-}
-
-async function write(text) {
-  await cdp("Input.insertText", { text });
-  await press("Enter", "\r");
-}
-
-const mouse = (type, { x, y }, button = "left") => cdp("Input.dispatchMouseEvent", { type, x, y, button, buttons: type === "mouseReleased" || button === "none" ? 0 : button === "right" ? 2 : 1, clickCount: button === "none" ? 0 : 1 });
-const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
+const { boxOf, cdp, close, errors, login, mouse, open, opens, place, press, rows, shows, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   guri.config.channels["/"].bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
-  if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
-  server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit" });
-  await until(() => fetch(URL).then(() => true, () => false), "the page is served");
-
-  chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${mkdtempSync(join(tmpdir(), "guri-test-"))}`, "--window-size=1300,760", "--no-first-run", "about:blank"], { stdout: "ignore", stderr: "pipe" });
-  let said = "";
-  for await (const part of chrome.stderr) {
-    said += new TextDecoder().decode(part);
-    if (/DevTools listening on \S+\s/.test(said)) break;
-  }
-  const { host } = new globalThis.URL(said.match(/DevTools listening on (\S+)/)[1]);
-  const { webSocketDebuggerUrl } = await until(async () => (await (await fetch(`http://${host}/json`)).json()).find(({ type }) => type === "page"), "Chrome has a page");
-  const socket = new WebSocket(webSocketDebuggerUrl);
-  const waiting = new Map();
-  await new Promise((done) => { socket.onopen = done; });
-  socket.onmessage = ({ data }) => {
-    const { id, method, params, result, error } = JSON.parse(data);
-    if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.exception?.description);
-    if (method === "Log.entryAdded" && params.entry.source === "security") errors.push(params.entry.text);
-    waiting.get(id)?.(result ?? error);
-  };
-  cdp = (method, params = {}) => new Promise((done) => {
-    const id = waiting.size + 1;
-    waiting.set(id, done);
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-  await cdp("Runtime.enable");
-  await cdp("Log.enable");
-  await cdp("Page.navigate", { url: URL });
-  await until(() => value('Boolean(document.querySelector("#door input[type=password]"))'), "the login");
+  await open();
 }, 30_000);
 
-afterAll(() => {
-  chrome?.kill();
-  server?.kill();
-});
+afterAll(close);
 
 test("it only answers to its own page", async () => {
   const status = async (path, headers) => (await fetch(URL + path, { headers })).status;
@@ -86,11 +24,7 @@ test("it only answers to its own page", async () => {
 });
 
 test("it asks for the password", async () => {
-  await value('document.querySelector("#door input").focus()');
-  await cdp("Input.insertText", { text: "emilia" });
-  await value('document.querySelector("#door input[type=password]").focus()');
-  await write(PASSWORD);
-  await until(async () => (await place()).includes("no channel"), "the chat");
+  await login();
   expect(await value('document.querySelector(".empty").innerText')).toContain("No channel is open");
   await write("hello");
   await until(() => value('document.querySelector("#status").innerText.includes("go to a channel first")'), "the notice");
@@ -243,120 +177,6 @@ test("the buttons of the sidebars say what they do, and go on saying it when som
   await until(async () => !await hint(), "no hint");
 });
 
-test("the menu of a row does what the keys and the commands do, and gives the keys back", async () => {
-  const items = () => value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.innerText.trim().replace(/\\s+/g, " ")).join()');
-  const chosen = (text) => until(() => value(`document.querySelector(".menu [data-highlighted]")?.innerText.includes("${text}")`), `${text} is chosen`);
-  const open = async (text) => {
-    const box = await boxOf(text);
-    for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, "right");
-    await until(items, "the menu");
-  };
-  const closed = () => until(() => value('!document.querySelector("ui-menu") && document.activeElement.id === "field"'), "the menu is closed, and the text has the keys");
-  const evil = "<img src=x onerror=broken=1>";
-
-  guri.editStatus(evil, {});
-  await write("#sales");
-  await shows("left", "▾ doing,#sales,#terminal");
-  await open("#terminal");
-  expect(await items()).toBe("Open,See what is inside,Status,New channel inside…,Rename…");
-  expect(await value('document.querySelector(".menu .label").innerText')).toBe("#terminal");
-  guri.send("hello", { channel: guri.enter("sales", "emilia"), author: "emilia" });
-  await Bun.sleep(150);
-  expect(await items()).toBe("Open,See what is inside,Status,New channel inside…,Rename…");
-  for (let i = 0; i < 3; i++) await press("ArrowDown");
-  await chosen("Status");
-  await press("ArrowRight");
-  await until(async () => (await items()).includes(`No status,todo t,doing d,${evil},`), "the statuses, as text");
-  await press("Escape");
-  await press("Escape");
-  await closed();
-  expect(await value("window.broken")).toBeUndefined();
-  guri.editStatus(evil, { remove: true });
-
-  await open("#terminal");
-  for (let i = 0; i < 3; i++) await press("ArrowDown");
-  await press("ArrowRight");
-  await until(async () => (await items()).includes("No status"), "the statuses");
-  await press("Home");
-  await press("Enter", "\r");
-  await closed();
-  await shows("left", "#terminal,▾ doing,#sales");
-  expect(await place()).toContain("#sales");
-
-  await open("#terminal");
-  await press("End");
-  await press("Enter", "\r");
-  await closed();
-  expect(await value('document.querySelector("#field").value')).toBe("/rename terminal");
-  await opens("#terminal");
-  await value('document.querySelector("#field").value = ""');
-
-  await write("#sales");
-  await shows("left", "#terminal,▾ doing,#sales");
-  await mouse("mouseMoved", await boxOf("#terminal"), "none");
-  const dots = await value('(() => { const { x, y } = [...document.querySelectorAll(".more")].find((one) => one.offsetWidth).getBoundingClientRect(); return { x: x + 5, y: y + 5 }; })()');
-  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, dots);
-  await until(items, "the menu of the button");
-  await Bun.sleep(200);
-  expect(await items()).toStartWith("Open,");
-  expect(await place()).toContain("#sales");
-  await press("ArrowDown");
-  await press("Enter", "\r");
-  await closed();
-  await opens("#terminal");
-  await mouse("mouseMoved", { x: 650, y: 300 }, "none");
-});
-
-test("each thing of the menu does what it says", async () => {
-  const label = () => value('[...document.querySelectorAll(".menu .label")].filter((one) => one.checkVisibility()).map((one) => one.innerText).join()');
-  const rightClick = async (text) => {
-    const box = await boxOf(text);
-    for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, "right");
-  };
-  const choose = async (row, text) => {
-    await rightClick(row);
-    await until(label, "the menu");
-    await Bun.sleep(200); // it is not moving anymore
-    const at = await value(`(() => { const { x, y } = [...document.querySelectorAll(".menu .item")].find((one) => one.checkVisibility() && one.innerText.includes("${text}")).getBoundingClientRect(); return { x: x + 12, y: y + 8 }; })()`);
-    await mouse("mouseMoved", at, "none");
-    for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at);
-    await until(() => value('!document.querySelector("ui-menu") && document.activeElement.id === "field"'), "the menu is closed");
-  };
-  const status = () => guri.statuses().find(({ name }) => name === "doing");
-
-  await write("#sales");
-  await shows("left", "#terminal,▾ doing,#sales");
-  await choose("▾ doing", "Change its key");
-  await press("x", "x");
-  await until(() => status().key === "x", "the key");
-  await press("Escape");
-  await choose("▾ doing", "Keep it above");
-  await until(() => status().pinned, "it is above");
-  await shows("left", "▾ doing,#sales,#terminal");
-  await choose("▾ doing", "Folded when");
-  await until(() => status().collapsed, "it is folded when guri opens");
-  await choose("▾ doing", "Folded when"); // it stays open: this screen unfolded it before
-  await until(() => !status().collapsed, "it is not");
-  await choose("▾ doing", "Keep it above");
-  await shows("left", "#terminal,▾ doing,#sales");
-  await choose("#terminal", "See what is inside");
-  await shows("left", "‹#terminal,>trip");
-  await press("Escape");
-  await choose("#terminal", "New channel inside");
-  expect(await value('document.querySelector("#field").value')).toBe("/create terminal/");
-  await value('document.querySelector("#field").value = ""');
-
-  await rightClick("#sales");
-  await until(async () => await label() === "#sales", "the menu of one row");
-  await Bun.sleep(200);
-  await rightClick("#terminal");
-  await Bun.sleep(400);
-  expect(await label()).toBe("#terminal");
-  await press("Escape");
-  await until(() => value('!document.querySelector("ui-menu") && document.activeElement.id === "field"'), "no menu");
-  await mouse("mouseMoved", { x: 650, y: 300 }, "none");
-}, 20_000);
-
 test("a bot that needs an account asks for it in a pop-up, and the message goes after", async () => {
   const popup = (what) => value(`document.querySelector(".account[data-open] ${what}")?.textContent`);
   const clickOn = (label) => value(`[...document.querySelectorAll(".account button")].find((one) => one.textContent === "${label}").click()`);
@@ -476,18 +296,6 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
   await until(() => views.done.join() === "emilia throw,emilia taste", "the first action");
   expect(await value("document.activeElement.id")).toBe("field");
 
-  const milk = await value('document.querySelector("#left .channel").getBoundingClientRect().toJSON()');
-  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, { x: milk.x + 20, y: milk.y + 10 }, "right");
-  await until(() => value('[...document.querySelectorAll(".menu .item")].map((one) => one.innerText.replace(/\\s+/g, " ")).join() === "taste,throw away x,fail 3,See what is inside"'), "the menu of a row of a view");
-  await Bun.sleep(200);
-  await shot("view-menu");
-  await clickOn(".menu .item", "throw away");
-  await until(() => value('document.querySelector("#drawer").innerText.includes("Is it")'), "the menu asks too");
-  await clickOn("#drawer .option", "Cancel");
-  await until(() => value('!document.querySelector("ui-menu")'), "no menu");
-  expect(views.done).toHaveLength(2);
-  await press("Escape");
-
   await press("ArrowLeft");
   await press("ArrowRight");
   await shows("left", "‹milk <b>now</b>\x1b[2J,>the brand");
@@ -518,22 +326,49 @@ test("a narrow page hides the sidebars", async () => {
   await until(async () => await widths() === "false,true", "the right one");
 });
 
-test("on a phone the statuses of the menu are inside the window", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 700, deviceScaleFactor: 1, mobile: false });
+test("it draws the Markdown of a message, with no HTML in it and without a wider page", async () => {
+  const last = (what) => value(`((text) => ${what})([...document.querySelectorAll("#thread .text")].at(-1))`);
+  const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
+  provider.answers = [MARKDOWN];
   await press("Escape");
-  await press("ArrowLeft");
-  await until(() => value('document.querySelector("#left").offsetWidth > 0'), "the left one");
-  const box = await boxOf("#sales");
-  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, "right");
-  await until(() => value('Boolean(document.querySelector(".menu .item"))'), "the menu");
+  await write("#terminal");
+  await write("@guri draw");
+  await until(() => last('text.innerText.includes("not closed")'), "the message");
+  expect((await last("text.innerText")).replace(/\s+/g, " ")).toBe(WORDS);
+  expect(await last('[...text.querySelectorAll("a")].map(({ href, target, rel }) => [href, target, rel].join(" ")).join()')).toBe("https://example.com/a_b _blank noreferrer,https://example.com/x_y _blank noreferrer");
+  expect(await last('text.querySelectorAll("img, b, script").length')).toBe(0);
+
+  for (const width of [1300, 380]) {
+    await cdp("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 2, mobile: false });
+    for (const theme of ["light", "dark"]) {
+      await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+      await Bun.sleep(200);
+      await shot(`markdown-${width}-${theme}`);
+    }
+  }
+  expect(await value('document.querySelector("#scroll").scrollWidth === document.querySelector("#scroll").clientWidth')).toBe(true);
+  expect(await last('text.querySelector("pre").scrollWidth > text.querySelector("pre").clientWidth + 100')).toBe(true);
+  await last('text.querySelector("pre").scrollLeft = 90');
+  await cdp("Input.insertText", { text: "a letter" });
+  await Bun.sleep(100);
+  expect(await last('text.querySelector("pre").scrollLeft')).toBe(90);
+  await value('document.querySelector("#field").value = ""');
+});
+
+test("a whole message is copied as it was written, and a part of one as it is seen", async () => {
+  const ends = (index) => value(`((text) => { const range = document.createRange(); range.selectNodeContents(text); const boxes = [...range.getClientRects()].filter(({ width }) => width); const [first, last] = [boxes[0], boxes.at(-1)]; return [{ x: first.left + 1, y: first.top + 5 }, { x: last.right - 1, y: last.bottom - 5 }]; })([...document.querySelectorAll("#thread .text")].at(${index}))`);
+  const copies = async (from, to, text) => {
+    await mouse("mousePressed", from);
+    await mouse("mouseMoved", to);
+    await mouse("mouseReleased", to);
+    await until(() => value(`navigator.clipboard.readText().then((copied) => copied === ${JSON.stringify(text)})`), text);
+  };
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1300, height: 1000, deviceScaleFactor: 1, mobile: false });
   await Bun.sleep(200);
-  for (let i = 0; i < 2; i++) await press("ArrowDown");
-  await press("ArrowRight");
-  await until(() => value('document.querySelector("ui-menu-sub-content .item")?.checkVisibility()'), "the statuses");
-  await Bun.sleep(200);
-  expect(await value('[...document.querySelectorAll(".menu")].filter((one) => one.checkVisibility()).every((one) => { const { left, right, top, bottom } = one.getBoundingClientRect(); return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight; })')).toBe(true);
-  for (let i = 0; i < 2; i++) await press("Escape");
-  await until(() => value('!document.querySelector("ui-menu")'), "no menu");
+  const [[asked], [start, end]] = [await ends(-2), await ends(-1)];
+  await copies(start, end, MARKDOWN);
+  await copies(asked, end, `@guri draw\n@guri\n${MARKDOWN}`);
+  await copies(start, { x: start.x + 300, y: start.y }, "The plan");
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
