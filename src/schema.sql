@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
+  --   {}                                                        a person took it back before any bot read it
   -- The people only see the ones that have a text.
   content TEXT NOT NULL,
   -- Only for a bot: the last message it had read when it wrote this one. What arrived later is still waiting for an answer, and

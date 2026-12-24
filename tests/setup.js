@@ -13,9 +13,10 @@ export const PASSWORD = "secret";
 export const provider = { requests: [], answers: [] };
 let calls = 0;
 
-globalThis.answerForTests = async (request) => {
+globalThis.answerForTests = async (request, { signal }) => {
+  provider.signal = signal;
   provider.requests.push(structuredClone(request));
-  const next = provider.answers.shift() ?? "ok";
+  const next = await (provider.answers.shift() ?? "ok");
   if (next instanceof Error) throw next;
   if (typeof next === "string") return { content: [{ type: "text", text: next }], stop: "end_turn" };
   return { content: next.map(([name, input]) => ({ type: "tool_use", id: `call_${++calls}`, name, input })), stop: "tool_use" };
@@ -30,7 +31,7 @@ export function addPlugin(dir, name, code, manifest) {
 /** A folder where the plugins claude and wui are replaced, as anybody can do. */
 export function createData() {
   const dir = mkdtempSync(join(tmpdir(), "guri-test-"));
-  addPlugin(dir, "claude", "export const answer = (request) => globalThis.answerForTests(request); export const readAccount = ({ text }) => { if (!text.startsWith('token-')) throw new Error('that is not a token'); return text.trim(); };", {
+  addPlugin(dir, "claude", "export const answer = (request, who) => globalThis.answerForTests(request, who); export const readAccount = ({ text }) => { if (!text.startsWith('token-')) throw new Error('that is not a token'); return text.trim(); };", {
     "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"], secrets: ["SECRET_FOR_TESTS"] },
     "provider/mine/ask": { function: "answer", help: "answers", models: ["mine"] },
     "provider/mine/account": { function: "readAccount", help: "reads the token", title: "Mine", command: "get a token" },
@@ -80,6 +81,17 @@ export async function say(guri, text, channel = "terminal", author = "emilia") {
   guri.send(text, { channel: id, author });
   await settle(guri);
   return guri.find("c.id = ? AND m.content ->> '$.text' IS NOT NULL", id).at(-1).content.text;
+}
+
+/** Writes /link on a screen that looks at the channel. @returns {Promise<string>} the code that it shows, to send it from the service */
+export async function codeFor(guri, bridge, channel = "guri/emilia", author = "emilia") {
+  const { screens } = guri;
+  const notices = [];
+  guri.screens = () => [{ notice: (text) => notices.push(text) }];
+  const answer = await say(guri, `/link ${bridge}`, channel, author);
+  guri.screens = screens;
+  if (!notices.length) throw new Error(answer);
+  return notices[0].split(" ")[0];
 }
 
 /** What the provider got in its last request. */

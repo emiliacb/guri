@@ -209,8 +209,8 @@ test("a channel or a private conversation is under working while a bot answers i
 test("a click folds a status and opens a channel", async () => {
   const click = async (text) => { const box = await boxOf(text); await mouse("mousePressed", box); await mouse("mouseReleased", box); };
   await click("▾ doing");
-  await until(async () => (await rows("left")).endsWith("▸ doing"), "doing is folded");
-  const below = 'document.querySelector("#left").getBoundingClientRect().bottom - document.querySelector("#left .bottom").getBoundingClientRect().bottom';
+  await until(async () => (await rows("left")).endsWith("▸ doing,#terminal"), "doing is folded, with only the channel on the screen");
+  const below = 'document.querySelector("#left").getBoundingClientRect().bottom - document.querySelector("#left").lastChild.getBoundingClientRect().bottom';
   expect(await value(below)).toBeLessThan(20);
   expect((await fetch(`${URL}/plugins/wui/icons/pin.svg`)).headers.get("content-type")).toBe("image/svg+xml");
   if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/folded.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
@@ -252,6 +252,23 @@ test("the pop-up gives the message back when it is cancelled", async () => {
   await until(() => value('!document.querySelector("dialog") && document.activeElement.id === "field"'), "it is closed");
   expect(await value('document.querySelector("#field").value')).toBe("@helper wait");
   await value('document.querySelector("#field").value = ""');
+});
+
+test("Up takes back the messages that wait, and Escape stops the bot", async () => {
+  const thread = (text) => until(() => value(`document.querySelector("#thread").innerText.includes("${text}")`), text);
+  provider.answers = [new Promise(() => {}), "after it"];
+  await write("@guri a long one");
+  await thread("Esc stops it");
+  await write("@guri another");
+  await thread("@guri another");
+  await press("ArrowUp");
+  await until(async () => await value('document.querySelector("#field").value') === "@guri another", "the text is back");
+  expect(guri.find("m.content ->> '$.text' = '@guri another'")).toHaveLength(0);
+  await write(" more");
+  await thread("@guri another more");
+  await press("Escape");
+  await thread("emilia stopped guri.");
+  await thread("after it");
 });
 
 test("a narrow page hides the sidebars", async () => {

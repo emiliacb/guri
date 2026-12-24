@@ -10,7 +10,8 @@ import { userInfo } from "node:os";
 import { join } from "node:path";
 import { FIELDS } from "./db.js";
 import { attach, runProgram } from "./gateway.js";
-import { Fatal, askedIn, cut, label } from "./guri.js";
+import { Fatal, cut, label } from "./guri.js";
+import { askedIn } from "./turns.js";
 
 const LOGIN_TRIES = 3; // in one connection
 const COMPACT = `Summarize this conversation, in the language it is in. The summary will replace the earlier messages, so include what is needed to go on: decisions, facts, what is pending, names of files, and who said what, where and when if it matters. If there is already an earlier summary, include what it says. Answer only with the summary, without using tools.`;
@@ -103,7 +104,7 @@ export function createPaths(guri) {
       by: "person bot", params: ["channel", "text"], help: "write in a channel. From a person, what starts with / is a command",
       call: "{channel, text}: writes in another channel. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
       run({ channel, text }, who) {
-        if (!who.tool) return guri.send(text, { channel, author: who.person });
+        if (!who.tool) return void guri.send(text, { channel, author: who.person });
         const id = channelOf(channel, who);
         const { author, person } = askedIn(who.work.rows);
         if (!String(text ?? "").trim()) throw new Error("text is missing");
@@ -112,6 +113,21 @@ export function createPaths(guri) {
         guri.dispatch({ channel: id, author: who.bot, content: { text: String(text), sent: true } });
         guri.pump();
         return `Sent to ${guri.channelPath(id)}.`;
+      },
+    },
+    "message/take": {
+      by: "person", params: ["id"], help: "take back a message of yours that no bot has read yet, to write it again",
+      run: ({ id }, { person }) => ({ text: guri.take(id, person) }),
+    },
+    /** It has no name: a /command waits for the turn to end. */
+    "turn/stop": {
+      by: "person", params: ["channel?"], help: "stop what the bots are doing in a channel. What another person asked for, only the owner",
+      run({ channel }, who) {
+        const id = channelOf(channel, who);
+        const here = [...guri.turns.values()].filter(({ work }) => work.channel === id).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
+        const mine = here.filter(({ author, person }) => !person || [author, guri.owner()].includes(who.person));
+        if (here.length && !mine.length) throw new Error(`only ${here[0].author} can stop it`);
+        for (const { stop } of mine) stop.abort(who.person);
       },
     },
     "image/attach": { by: "person", params: ["data"], help: "save an image, in base64, and get the mark that names it in a message", run: ({ data }) => attach(undefined, guri.images, String(data)) },
@@ -123,6 +139,9 @@ export function createPaths(guri) {
         return { join: guri.enter(channel, person) };
       },
     },
+
+    "bridge/link": { by: "person", as: "link", params: ["bridge?"], help: "write to the bots from another service: get the code to send from there, or see what you have linked", run: ({ bridge }, who) => guri.bridges.link(bridge, who) },
+    "bridge/unlink": { by: "person", as: "unlink", params: ["bridge"], help: "ignore again what arrives from your account in that service", run: ({ bridge }, who) => guri.bridges.unlink(bridge, who) },
 
     "agent/create": {
       by: "person bot", as: "agent", params: ["name", "model?", "profile?"], help: "create a bot, or a person if there is no model. The profile says who it is and what it does",
@@ -158,7 +177,7 @@ export function createPaths(guri) {
         const { channel, rows } = turnOf(who);
         const { bot } = who;
         if (!guri.states.get(bot).places[channel]?.past.length) return "There is nothing to compact.";
-        const { stop, text } = await guri.ask(bot, channel, [{ ...rows.findLast((row) => row.asks), content: { text: COMPACT } }]);
+        const { stop, text } = await guri.ask(bot, channel, [{ ...rows.findLast((row) => row.asks), content: { text: COMPACT } }], who.signal);
 
         if (stop !== "end_turn" || !text) throw new Error(`${bot} did not finish the summary (${stop}). Nothing changed`);
         return { text: `Done. From now on ${bot} sees this summary instead of the earlier messages, which are still saved:\n\n${text}`, start: text };
@@ -296,7 +315,8 @@ export function createPaths(guri) {
     "program/run": {
       params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot: its commands, and an agent that is a program",
       /** `Program` in gateway.js says what it takes. */
-      run: (program) => runProgram(program, {
+      run: (program, { signal }) => runProgram(program, {
+        signal,
         folder: workspace,
         secrets: [...guri.paths.values()].flatMap(({ secrets = [], key }) => [...secrets, key?.env ?? ""]),
       }),

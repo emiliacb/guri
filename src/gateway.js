@@ -12,8 +12,9 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { WORKING } from "./db.js";
-import { BOT, Fatal, Guri, callsOf, cut, decide, label } from "./guri.js";
+import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { Plugins, SHARED } from "./plugins.js";
+import { callsOf, decide } from "./turns.js";
 import { connect, connectUi } from "./ui.js";
 
 const SOCKET = "guri.sock"; // in the folder of the data
@@ -70,10 +71,10 @@ export function toChat(rows, finished, images) {
 /**
  * Runs a program for a bot on this machine. It is what the path program/run does if no plugin says something else.
  * @param {Program} program
- * @param {{ folder: string, secrets: string[] }} where it starts, and the environment variables that it must not get
+ * @param {{ folder: string, secrets: string[], signal?: AbortSignal }} where it starts, the environment variables that it must not get, and what stops it before its time
  * @returns {Promise<Ran>}
  */
-export async function runProgram({ command, env, input, seconds, maxChars = Infinity, home }, { folder, secrets }) {
+export async function runProgram({ command, env, input, seconds, maxChars = Infinity, home }, { folder, secrets, signal }) {
   if (!Bun.which(command[0])) throw new Fatal(`${command[0]} is not installed where the gateway runs`);
   const { USER, TMPDIR, LANG, PATH } = process.env;
   const empty = home && mkdtempSync(join(tmpdir(), "guri-home-"));
@@ -89,12 +90,15 @@ export async function runProgram({ command, env, input, seconds, maxChars = Infi
   const read = async (stream, name) => { for await (const chunk of stream.pipeThrough(new TextDecoderStream())) ran[name] = (ran[name] + chunk).slice(-maxChars); };
 
   process.once("exit", kill);
+  signal?.addEventListener("abort", kill);
+  if (signal?.aborted) kill();
   try {
     const ended = await Promise.race([Promise.all([proc.exited, read(proc.stdout, "output"), read(proc.stderr, "errors")]), Bun.sleep(seconds * 1_000)]);
     if (!ended) kill();
     return { ...ran, ...(ended ? { code: ended[0] } : { stopped: seconds }) };
   } finally {
     process.off("exit", kill);
+    signal?.removeEventListener("abort", kill);
     if (empty) rmSync(empty, { recursive: true, force: true });
   }
 }
@@ -112,7 +116,7 @@ function placesOf(guri, person) {
 }
 
 /** How a channel is shown to a person: a private conversation has the name of who it is with. */
-function placeName(guri, path, person) {
+export function placeName(guri, path, person) {
   const [first, second, ...inside] = path.split("/");
   const other = second && guri.agentIn(`${first}/${second}`, person);
   return other ? `@${[other.name, ...inside].join("/")}` : `#${path}`;
@@ -217,6 +221,7 @@ export function serve(guri, path) {
   guri.screens = (person, channel) => [...sockets].filter(({ data }) => data.person === person && data.channel === channel).map((socket) => ({
     join: (target) => emit(socket, "channel/move", { channel: target }),
     quit: () => emit(socket, "session/quit"),
+    notice: (text) => emit(socket, "notice/show", { text }),
   }));
 
   rmSync(path, { force: true });
@@ -310,6 +315,7 @@ export async function openGateway(guri, changeKey) {
   terminal.close();
   serve(guri, join(guri.dir, SOCKET));
   guri.pump();
+  guri.bridges.open();
   console.log(`The gateway is running. Leave it open, and in another terminal: guri tui`);
   return guri;
 }
