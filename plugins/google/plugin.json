@@ -9,5 +9,7 @@
   "DELETE /google/account": { "function": "disconnect", "by": "person", "help": "forget your account of Google, and end its access there" },
   "google/forget": { "function": "forget", "help": "ends in Google the access of an account that its person takes away" },
   "GET /google/login/:id": { "function": "login", "by": "guest", "when": "google", "params": ["id"], "help": "takes a browser to Google, to accept what a person chose to give" },
-  "GET /google/callback": { "function": "callback", "by": "guest", "when": "google", "params": ["state?", "code?", "sure?"], "help": "where Google sends the browser back" }
+  "GET /google/callback": { "function": "callback", "by": "guest", "when": "google", "params": ["state?", "code?", "sure?"], "help": "where Google sends the browser back" },
+  "GET /google/mail": { "function": "search", "by": "bot", "when": "google", "params": ["q?", "page?"], "help": "search the mail of the person who asked", "call": "{q?, page?}: searches the Gmail of the person who asked, newest first. q is like in Gmail: from:ana is:unread newer_than:7d." },
+  "GET /google/mail/:id": { "function": "readMail", "by": "bot", "when": "google", "params": ["id"], "help": "read a mail of the person who asked", "call": "{id}: reads one of those." }
 }
