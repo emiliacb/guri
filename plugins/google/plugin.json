@@ -1,0 +1,7 @@
+{
+  "about": { "title": "Gmail and Calendar", "help": "The agents use the mail and the calendar of each person who connects theirs. Its setup is below" },
+  "GET /google/setup": { "function": "setup", "by": "owner", "settings": "plugins", "help": "what is missing to use Gmail and Calendar, and how to do it" },
+  "GET /google/setup/:step": { "function": "step", "by": "owner", "params": ["step"], "help": "the link, or the text to copy, of a step to use Gmail and Calendar" },
+  "PUT /google/client": { "function": "saveClient", "by": "owner", "params": ["id?"], "help": "say which client of Google Cloud this guri is, by its client ID" },
+  "google/client": { "function": "client", "when": "google", "key": { "name": "gmail-client-secret", "title": "client secret of Google, for Gmail and Calendar", "url": "https://console.cloud.google.com/auth/clients", "env": "GMAIL_CLIENT_SECRET" }, "help": "the client secret of this guri in Google, for the code of its plugin" }
+}
