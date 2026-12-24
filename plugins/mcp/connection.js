@@ -3,7 +3,9 @@
  * when nobody uses it for a while or when something goes wrong with it: the next time it opens again, and nothing tries on its own.
  */
 import { Fatal, cut } from "guri";
-import { askedWith, headersOf, secretOf, without } from "./secret.js";
+import { checkLogin, optionsOf } from "./login.js";
+import { fetchFor } from "./remote.js";
+import { accountOf, askedWith, headersOf, secretOf, without } from "./secret.js";
 
 const CONNECT_SECONDS = 60; // npx may have to download the server
 const PROBE_SECONDS = 5; // for the first question, which old programs may leave without an answer
@@ -21,18 +23,22 @@ const idOf = ({ dir }, { person, name }) => JSON.stringify([dir, person, name]);
 
 export const isOpen = (who, server) => connections.has(idOf(who, server));
 
-async function transportOf(server, secret) {
+async function transportOf(who, server, one) {
+  const { secret } = one;
   if (server.command) return new (await import("./program.js")).Program({ command: server.command, env: { ...server.env, ...(secret && { [server.key]: secret }) } });
-  const [{ StreamableHTTPClientTransport }, { fetchFor }] = await Promise.all([import("./sdk.js"), import("./remote.js")]);
-  return new StreamableHTTPClientTransport(new URL(server.url), { fetch: fetchFor(server.near), requestInit: { headers: headersOf(server, secret) } });
+  const { StreamableHTTPClientTransport } = await import("./sdk.js");
+  const account = accountOf(secret);
+  if (secret && !account) return new StreamableHTTPClientTransport(new URL(server.url), { fetch: fetchFor(server.near), requestInit: { headers: headersOf(server, secret) } });
+  checkLogin(who, server);
+  return new StreamableHTTPClientTransport(new URL(server.url), optionsOf(who, server, account ?? {}, (next) => { one.secret = next; }));
 }
 
-async function open(server, one) {
+async function open(who, server, one) {
   const { Client } = await import("./sdk.js");
   const seconds = Math.min(CONNECT_SECONDS, server.seconds ?? CONNECT_SECONDS);
 
   async function connect(prior) {
-    one.transport = await transportOf(server, one.secret);
+    one.transport = await transportOf(who, server, one);
     if (one.dropped) throw new Fatal("it was closed while it opened");
     const client = new Client({ name: "guri", version: "1.0.0" }, { versionNegotiation: { mode: "auto", probe: { timeoutMs: Math.min(server.url ? FAR_PROBE_SECONDS : PROBE_SECONDS, seconds / 2) * 1_000 } }, logger: QUIET });
     try {
@@ -57,7 +63,7 @@ function connectionOf(who, server, secret) {
   /** @type {Connection} */
   const one = { id, secret, busy: 0 };
   connections.set(id, one);
-  one.ready = open(server, one).then((client) => {
+  one.ready = open(who, server, one).then((client) => {
     client.onclose = () => drop(one);
     return client;
   });
@@ -85,14 +91,15 @@ export function close(who, server) {
 
 /** What went wrong, for a bot and its person. */
 function explain(error, server, { transport = {}, secret }) {
+  const keyless = server.url && !server.key && !secret && !["SdkError", "ProtocolError"].includes(error.name);
   const reasons = {
-    401: secret ? `it does not accept the key. Its person changes it with ${askedWith(server)}` : "it needs a key. Remove it and add it again with key",
+    401: !secret ? "it needs a key" : accountOf(secret) ? `it does not accept the login. Its person ends it with ${askedWith(server)} off, and the next time guri asks for another one` : `it does not accept the key. Its person changes it with ${askedWith(server)}`,
     REQUEST_TIMEOUT: "it did not answer in time. If it was doing something it may have been done: check it before you do it again",
     CONNECTION_CLOSED: "it ended before it answered. If it was doing something it may have been done: check it before you do it again",
   };
   const said = without(secret, transport.trace ?? "").trim().slice(-MAX_PROBLEM);
   const problem = without(secret, transport.problem ?? reasons[error.status] ?? reasons[error.code] ?? error.message);
-  return new Fatal(`the MCP server ${server.name}: ${cut(problem, MAX_PROBLEM)}${said ? `\nThe last that it wrote: ${said}` : ""}`);
+  return new Fatal(`the MCP server ${server.name}: ${cut(problem, MAX_PROBLEM)}${keyless ? ". If it takes a key instead of a login, add it with key" : ""}${said ? `\nThe last that it wrote: ${said}` : ""}`);
 }
 
 /**
@@ -111,11 +118,13 @@ export async function use(who, server, work, again = false) {
   one.busy++;
   try {
     const client = await Promise.race([one.ready, stopped]);
-    return without(secret, await work(client, { signal, timeout: (server.seconds ?? CALL_SECONDS) * 1_000 }));
+    const text = await work(client, { signal, timeout: (server.seconds ?? CALL_SECONDS) * 1_000 });
+    return without(one.secret, without(secret, text)); // a login can change while it works
   } catch (error) {
     const { ProtocolError } = await import("./sdk.js");
     if (signal?.aborted) throw error;
     if (!ProtocolError.isInstance(error)) drop(one); // the server is well if it says itself what is wrong
+    if (error.waiting) throw error;
     if (wasOpen && !again && error.status === 404) return use(who, server, work, true); // it forgot the session, so it did nothing
     throw explain(error, server, one);
   } finally {
