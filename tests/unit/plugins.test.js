@@ -104,7 +104,7 @@ test("a nested sidebar has what is inside a row below it, and the way to the con
   const places = () => Object.entries(names).map(([id, name]) => ({ id: Number(id), name, usual: "mentions" }));
   const app = { state, views: () => [], statuses: () => [], me: () => ({}), agents: () => [{ name: "guri", model: "one" }, { name: "ana", model: null }], places, placeName: (id) => names[id] ?? "", work() {}, unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {} };
   const sides = createSidebars({ app, go() {}, edit: async () => {}, nested: true });
-  const seen = () => sides.sidebar("left").rows.map(({ title, depth }) => "·".repeat(depth) + title).join();
+  const seen = () => sides.sidebar("left").rows.filter(({ name }) => name.startsWith("#")).map(({ title, depth }) => "·".repeat(depth) + title).join();
   expect(seen()).toBe("#a,·b,··c,#z");
   sides.unfold("left", 1);
   expect(seen()).toBe("#a,#z");
@@ -118,7 +118,11 @@ test("a nested sidebar has what is inside a row below it, and the way to the con
   sides.press("left");
   expect(sides.chosen().row.id).toBe(1);
   names[5] = "@guri";
-  expect(sides.sidebar("right").rows.map(({ id, title }) => [id, title])).toEqual([["@ana", "@ana"], [5, "@guri"]]); // nothing was written to ana yet
+  expect(sides.sidebar("left").rows.map(({ id }) => id)).toEqual([1, 2, 4, "@ana", 5]); // the channels, the people and the agents. Nothing was written to ana yet
+  expect([sides.sidebar("right").rows, sides.sidebar("right").tabs]).toEqual([[], []]);
+  sides.close();
+  sides.enter("right");
+  expect(sides.isOpen()).toBe(false);
 });
 
 test("the script of the guide uses the paths from outside", async () => {

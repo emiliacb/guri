@@ -164,7 +164,7 @@ function openChat(app) {
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });
   const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
     where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
-    on: { menu: (row, place, from) => showMenu(row.title, navigation.options(where, row.id), place, from, { create: () => sidebars[where].addInside(row) }), add, routine: openRoutine, leave: address.leave, close: sides.close, focus: focusField, taken: () => { taken = !keys.are(); }, redraw },
+    on: { menu: (row, place, from) => showMenu(row.title, navigation.options(where, row.id), place, from, { create: () => sidebars[where].addInside(row) }), add, routine: openRoutine, leave: address.leave, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
   })]));
   const top = createHeader({
     header, goal, app, navigation,
@@ -196,14 +196,11 @@ function openChat(app) {
   function fillSidebars() {
     const find = button("find", "find", icon("search", { size: 15 }), element("span", "", "Go to or create…"));
     const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), icon("chevrons-up-down", { size: 15 }));
-    for (const [where, text] of [["left", "Hide the channels"], ["right", "Hide the direct messages"]]) { // a drawer is over the header, with the button that is there
+    for (const [where, text] of [["left", "Hide the left sidebar"], ["right", "Hide the right sidebar"]]) { // a drawer is over the header, with the button that is there
       const hide = button("hide", "icon-button hide", icon(`panel-${where}`, { size: 17 }));
       hide.addEventListener("click", () => sides.toggle(where));
       nodes[where].querySelector(".top").append(withHint(hide, text));
     }
-    const talk = button("talk", "icon-button", icon("plus", { size: 16 }));
-    talk.addEventListener("click", () => goTo(talk, "@"));
-    nodes.right.querySelector("b").after(withHint(talk, "Write to somebody"));
     find.addEventListener("click", () => goTo(find, ""));
     me.setAttribute("aria-haspopup", "menu");
     me.addEventListener("click", () => openMenu(state.person, [
@@ -237,7 +234,7 @@ function openChat(app) {
     routine.update(opened);
     work.follow();
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()), opened);
-    top.update(sides.update(Object.fromEntries(Object.entries(sidebars).map(([where, sidebar]) => [where, sidebar.focused()]))), opened === undefined ? undefined : "Routines");
+    top.update(sides.update(sidebars), opened === undefined ? undefined : "Routines");
     waiting.update();
     composer.update();
     if (!selecting) conversation.update(); // after what is below it has its height

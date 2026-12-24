@@ -170,17 +170,15 @@ test("in the browser a click on the place finds another one, or creates it", asy
 
 test("in a narrow page the sidebars open from the header", async () => {
   await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: false });
-  await until(() => browser.value("innerWidth === 390 && !document.querySelector('#left').offsetWidth && document.querySelector('#header [aria-label=\"Show the direct messages\"]').offsetWidth > 0"), "it is narrow");
+  await until(() => browser.value("innerWidth === 390 && !document.querySelector('#left').offsetWidth && document.querySelector('#header [aria-label=\"Show the left sidebar\"]').offsetWidth > 0"), "it is narrow");
   await shot("narrow");
-  for (const [side, x] of [["left", 0], ["right", 1]]) {
-    const isSeen = () => browser.value(`((box) => box.width > 0 && box.right > 0 && box.left < innerWidth)(document.querySelector("#${side}").getBoundingClientRect())`);
-    expect(await isSeen()).toBe(false);
-    await browser.clickOn(`#header [aria-label='${x ? "Show the direct messages" : "Show the channels"}']`, "");
-    await until(isSeen, `the ${side} one`);
-    if (!x) await shot("narrow-left");
-    await browser.press("Escape");
-    await until(async () => !await isSeen(), `the ${side} one is away`);
-  }
+  const isSeen = () => browser.value('((box) => box.width > 0 && box.right > 0 && box.left < innerWidth)(document.querySelector("#left").getBoundingClientRect())');
+  expect(await isSeen()).toBe(false);
+  await browser.clickOn("#header [aria-label='Show the left sidebar']", "");
+  await until(isSeen, "the left one");
+  await shot("narrow-left");
+  await browser.press("Escape");
+  await until(async () => !await isSeen(), "the left one is away");
   await browser.clickOn("#where .place", "#sales");
   await fieldHas("#sales");
   await shot("narrow-field");
@@ -204,8 +202,8 @@ test("the list of the commands has only the few that there are, in the two scree
 test("a click on a subchannel opens it", async () => {
   await browser.write("#terminal");
   await browser.opens("#terminal");
-  await browser.clickOn(".card", "one more");
-  await browser.opens("#terminal/one more");
+  await browser.clickOn(".card", "a new place");
+  await browser.opens("#terminal/a new place");
 });
 
 test("what a channel has is seen while it is chosen, with the key of its options", async () => {

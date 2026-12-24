@@ -20,7 +20,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
   const { state } = app;
   const title = element("h1");
   const about = element("p");
-  const sides = Object.entries({ left: ["the channels", "←"], right: ["the direct messages", "→"] }).map(([where, [text, key]]) => {
+  const sides = Object.entries({ left: ["the left sidebar", "←"], right: ["the right sidebar", "→"] }).map(([where, [text, key]]) => {
     const press = Object.assign(button("side", "icon-button side", icon(`panel-${where}`, { size: 17 }), newsDot()), { where });
     const show = withHint(press, `Show ${text}`, key);
     return { where, press, show, text, key };
@@ -73,7 +73,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
       on.redraw();
     },
     /**
-     * @param {{ left: boolean, right: boolean }} visible which sidebars are on the screen
+     * @param {{ left: boolean, right: boolean, empty: Record<string, boolean> }} visible which sidebars are on the screen, and which ones have nothing to show
      * @param {string} [page] the title of the one that is over the conversation
      */
     update(visible, page) {
@@ -86,6 +86,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
       const news = navigation.news();
       for (const { where, press, show, text, key } of sides) {
         const hint = `${visible[where] ? "Hide" : "Show"} ${text}`;
+        show.hidden = visible.empty[where];
         press.querySelector(".news").hidden = visible[where] || !news[where];
         press.ariaExpanded = String(visible[where]);
         if (press.ariaLabel === hint) continue;

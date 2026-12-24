@@ -62,17 +62,19 @@ test("the arrows open what a row has inside, and close it", async () => {
   await press("ArrowRight");
   await press("Escape");
   await press("ArrowRight");
-  await shows("right", ">ana,guri,helper");
-  await press("Escape");
-  expect(await value("document.activeElement.id")).toBe("field");
+  await cdp("Input.insertText", { text: "x" }); // there is nothing at the right to go to
+  expect(await value('[document.activeElement.id, document.activeElement.value, document.querySelector("#right").checkVisibility()].join()')).toBe("field,x,false");
+  await press("Backspace");
 });
 
-test("Tab goes to the other sidebar, and Space opens a channel and stays, without the arrows opening others", async () => {
+test("the private conversations are under the channels, and Space opens one and stays, without the arrows opening others", async () => {
   await press("ArrowLeft");
   await press("Tab");
-  await shows("right", ">ana,guri,helper");
-  await press("Tab");
-  await press("ArrowUp");
+  await press("ArrowDown");
+  await press("ArrowDown");
+  await shows("direct", ">ana,guri,helper");
+  expect(await value('[...document.querySelectorAll("#left .row")].map((one) => one.querySelector("h2, .name").textContent).join()')).toBe("Channels,sales,terminal,trip,Direct messages,ana,guri,helper");
+  for (let i = 0; i < 3; i++) await press("ArrowUp");
   await shows("left", ">sales,terminal,·trip");
   await press(" ", " ");
   await opens("#sales");
@@ -129,11 +131,11 @@ test("a channel is dragged to another place, without a status that is not seen t
 });
 
 test("the work of a bot moves nothing in the sidebars", async () => {
-  const before = [await rows("left"), await rows("right")];
+  const before = [await rows("left"), await rows("direct")];
   provider.answers = [[["bash", { command: "sleep 0.3" }]], "slow answer"];
   await write("@guri slow");
   await until(() => value('Boolean(document.querySelector("#thread .work"))'), "it works");
-  expect([await rows("left"), await rows("right")]).toEqual(before);
+  expect([await rows("left"), await rows("direct")]).toEqual(before);
   await until(() => value('document.querySelector("#thread").innerText.includes("slow answer")'), "the answer");
   await write("#sales");
   await opens("#sales");
@@ -211,16 +213,16 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
 test("the private conversations have what is inside below them too", async () => {
   guri.create("@guri/plan", "emilia");
   await write("@guri");
-  await shows("right", "ana,guri,·plan,helper");
-  await press("ArrowRight");
+  await shows("direct", "ana,guri,·plan,helper");
+  await press("ArrowLeft");
   await press("ArrowDown");
   await press(" ", " ");
   await opens("@guri/plan");
-  await shows("right", "ana,guri,>·plan,helper");
+  await shows("direct", "ana,guri,>·plan,helper");
   await press("Escape");
   await write("#sales");
   await opens("#sales");
-  await shows("right", "ana,guri,helper");
+  await shows("direct", "ana,guri,helper");
 });
 
 test("the views of the plugins are tabs of the left sidebar, with the mouse and with the keys", async () => {
@@ -275,6 +277,7 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
   await press("m", "m");
   await press("ArrowRight");
   await until(() => value('document.querySelector("#right .tab.held").textContent.startsWith("A title")'), "it is at the right");
+  expect(await value('document.querySelector("#right").checkVisibility()')).toBe(true);
   await shot("moved");
   await press("ArrowLeft");
   await press("Escape");
@@ -312,11 +315,11 @@ test("the routines are in their own tab, and not with the channels", async () =>
 
 test("a narrow page hides the sidebars", async () => {
   const widths = () => value('["left", "right"].map((id) => document.getElementById(id).offsetWidth > 0).join()');
-  expect(await widths()).toBe("true,true");
+  expect(await widths()).toBe("true,false"); // the right one has nothing to show
   await cdp("Emulation.setDeviceMetricsOverride", { width: 700, height: 600, deviceScaleFactor: 1, mobile: false });
   await until(async () => await widths() === "false,false", "no sidebars");
-  await press("ArrowRight");
-  await until(async () => await widths() === "false,true", "the right one");
+  await press("ArrowLeft");
+  await until(async () => await widths() === "true,false", "the left one");
 });
 
 test("it draws the Markdown of a message, with no HTML in it and without a wider page", async () => {

@@ -58,7 +58,7 @@ export function createPlaces({ app, navigation, anchor, close }) {
         asked = now;
         popover.api.open({ anchor: place });
         input.focus({ preventScroll: true });
-        input.setSelectionRange(/[@/]$/.test(now.start) ? now.start.length : 0, now.start.length);
+        input.setSelectionRange(/[@#/]$/.test(now.start) ? now.start.length : 0, now.start.length);
       } else if (!now && asked) {
         asked = undefined;
         from = undefined;

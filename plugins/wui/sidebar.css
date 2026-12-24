@@ -5,7 +5,6 @@ nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; height
 nav .top { display: flex; flex: none; align-items: center; justify-content: space-between; height: 52px; padding: 0 10px 0 18px; }
 nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 nav:not(.drawer > nav) .hide { display: none; }
-#right .top b { flex: 1; font-size: 13px; font-weight: 600; letter-spacing: 0; }
 
 .find {
   display: flex;
@@ -71,6 +70,10 @@ nav:not(.drawer > nav) .hide { display: none; }
 .folded .open .icon { transform: rotate(-90deg); }
 
 .naming { padding: 0 2px; }
+
+.plain { height: 28px; margin-top: 14px; padding: 0 4px 0 8px; }
+.rows > .plain:first-child { margin-top: 0; }
+.plain h2 { flex: 1; font-size: 12px; font-weight: 600; }
 
 .row.dragged { z-index: 1; background: var(--raised); box-shadow: var(--floating); }
 .row.before::before, .row.after::after { content: ""; position: absolute; inset: -1px 6px auto; height: 2px; border-radius: 1px; background: var(--accent); }

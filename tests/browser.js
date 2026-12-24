@@ -29,8 +29,8 @@ export function createBrowser(guri) {
   });
   /** The value of an expression in the page. */
   const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
-  /** What is seen, with the row that the keys chose after a >, and a · for each one that a row is inside of. The title of the ones without a status is not a row. */
-  const rows = (side) => value(`[...document.querySelectorAll("#${side} .row:not(.plain)")].map((row) => (row.classList.contains("chosen") ? ">" : "") + "·".repeat(row.row.depth ?? 0) + ${TITLE}(row)).join()`);
+  /** What is seen, with the row that the keys chose after a >, and a · for each one that a row is inside of. The titles are not rows. The private conversations of the left are apart, in "direct". */
+  const rows = (side) => value(`[...document.querySelectorAll("#${side === "right" ? "right" : "left"} .row:not(.plain)")].filter(({ row }) => (!row.view && (row.name ?? "").startsWith("@")) === ${side === "direct"}).map((row) => (row.classList.contains("chosen") ? ">" : "") + "·".repeat(row.row.depth ?? 0) + ${TITLE}(row)).join()`);
   const shows = (side, text) => {
     let seen;
     return until(async () => (seen = await rows(side)) === text, () => `${text} at the ${side}, and not ${seen}`);

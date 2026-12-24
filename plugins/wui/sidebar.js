@@ -36,6 +36,17 @@ function updateHeader(node, { title, folded, count }) {
   node.classList.toggle("folded", Boolean(folded));
 }
 
+/** What is above the channels, and above the private conversations. */
+function sectionNode({ section, title, hint, start }, on) {
+  const write = button("seek", "act", icon("plus", { size: 15 }));
+  write.addEventListener("click", () => on.seek(write, start));
+  return Object.assign(element("div", "row plain", element("h2", "", title), withHint(write, hint)), { section });
+}
+const SECTIONS = [
+  { id: "page/channels", page: true, section: "channels", title: "Channels", hint: "Go to or create a channel", start: "#" },
+  { id: "page/direct", page: true, section: "direct", title: "Direct messages", hint: "Write to somebody", start: "@" },
+];
+
 /** The only mark of the sidebars: there is something new here for the person. */
 export const newsDot = () => Object.assign(element("span", "news"), { role: "img", ariaLabel: "Something new" });
 
@@ -75,7 +86,7 @@ function updateChannel(node, row, app) {
  * @param {HTMLElement} options.list
  * @param {any} options.app
  * @param {any} options.navigation
- * @param {{ menu: (row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, routine: (id: number) => void, leave: () => void, close: () => void, taken: () => void, focus: () => void, redraw: () => void }} options.on `routine` opens the page of one, and `leave` goes back from it
+ * @param {{ menu: (row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, routine: (id: number) => void, leave: () => void, close: () => void, taken: () => void, focus: () => void, seek: (from: Element, start: string) => void, redraw: () => void }} options.on `routine` opens the page of one, and `leave` goes back from it
  */
 export function createSidebar({ where, tabs, list, app, navigation, on }) {
   const note = element("p", "note");
@@ -117,12 +128,18 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     }
   }
 
-  function itemsOf({ rows: items }) {
+  /** The rows, with the ones that only the page has: the titles, and the field for a new channel. */
+  function itemsOf({ rows, path }) {
+    const items = [...rows];
     const at = adding ? items.findIndex(({ id }) => id === adding.inside.id) : -1;
-    if (at < 0) return items;
-    const { depth } = items[at];
-    const next = items.findIndex((row, i) => i > at && row.depth <= depth);
-    return items.toSpliced(next < 0 ? items.length : next, 0, { id: "page/adding", page: true, naming: adding, depth: depth + 1 });
+    if (at >= 0) {
+      const { depth } = items[at];
+      const next = items.findIndex((row, i) => i > at && row.depth <= depth);
+      items.splice(next < 0 ? items.length : next, 0, { id: "page/adding", page: true, naming: adding, depth: depth + 1 });
+    }
+    if (path || where === "right") return items;
+    const first = rows.find(({ name }) => name.startsWith("@"));
+    return [SECTIONS[0], ...items.toSpliced(first ? items.indexOf(first) : items.length, 0, SECTIONS[1])];
   }
 
   /**
@@ -140,13 +157,13 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
       key: keyOf,
       make(row) {
         if (row.naming) return element("div", "row naming", smallField(row.naming, row.naming === adding ? fieldOfPage : navigation));
-        return row.header ? headerNode() : channelNode();
+        return row.section ? sectionNode(row, on) : row.header ? headerNode() : channelNode();
       },
       update(node, row) {
         const at = shown.rows.indexOf(row);
         node.row = row;
         node.style.setProperty("--depth", row.depth ?? 0);
-        if (row.naming) return;
+        if (row.naming || row.section) return;
         const isOpen = isRoutine(row) ? row.id === opened : row.view === ROUTINES ? row.id === `#${app.state.channel}` && opened === undefined : at >= 0 && at === shown.current && opened === undefined;
         node.classList.toggle("current", isOpen);
         node.classList.toggle("chosen", at >= 0 && at === shown.chosen);
@@ -218,7 +235,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   rows.addEventListener("pointerdown", ({ button: pressed, pointerType, target, clientY, pointerId }) => {
     const node = target.closest(".row");
     dropped = false;
-    if (pressed || pointerType === "touch" || !node || node.row.view || node.row.page || node.row.naming) return; // a finger moves the list
+    if (pressed || pointerType === "touch" || !node || node.row.view || node.row.page || node.row.naming || (node.row.name.startsWith("@") && !node.row.depth)) return; // a finger moves the list
     held = { node, y: clientY, pointerId };
   });
   rows.addEventListener("pointermove", ({ clientY }) => {
@@ -261,10 +278,11 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     /** The row that the keys chose, with its node. */
     chosen: () => rows.querySelector(".chosen"),
     focused: () => Boolean(shown?.focused),
+    isEmpty: () => where === "right" && !shown?.tabs.length,
     /** Opens the field for a channel inside this row. */
     addInside(row) {
       if (row.more && !row.unfolded) navigation.unfold(where, row.id);
-      adding = { inside: row, start: "", hint: where === "left" ? "new subchannel" : "new conversation" };
+      adding = { inside: row, start: "", hint: row.name.startsWith("@") ? "new conversation" : "new subchannel" };
       on.redraw();
     },
   };

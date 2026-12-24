@@ -52,8 +52,9 @@ export function createSides({ chat, nodes, on }) {
   for (const side of Object.values(sides)) put(side);
 
   let seen = {}; // the ones beside the conversation
+  const empty = {}; // the ones with nothing to show
 
-  const isVisible = ({ where, narrow, open }, focused) => focused || (narrow.matches ? open : !hidden[where]);
+  const isVisible = ({ where, narrow, open }, focused) => !empty[where] && (focused || (narrow.matches ? open : !hidden[where]));
 
   return {
     /** Shows one that is not on the screen, or takes it away. */
@@ -73,12 +74,13 @@ export function createSides({ chat, nodes, on }) {
       for (const side of open) side.open = false;
       return open.length > 0;
     },
-    /** @param {Record<string, boolean>} focused which one has the keys, and so has to be seen */
-    update(focused) {
+    /** @param {Record<string, { focused: () => boolean, isEmpty: () => boolean }>} sidebars the one that has the keys has to be seen */
+    update(sidebars) {
       const visible = {};
+      for (const [where, sidebar] of Object.entries(sidebars)) empty[where] = sidebar.isEmpty();
       for (const side of Object.values(sides)) {
         const { where, node, drawer, narrow } = side;
-        const is = visible[where] = isVisible(side, focused[where]);
+        const is = visible[where] = isVisible(side, sidebars[where].focused());
         node.hidden = !narrow.matches && !is;
         chat.classList.toggle(`with-${where}`, !narrow.matches && is);
         if (!narrow.matches || is === drawer.api.isOpen()) continue;
@@ -87,7 +89,7 @@ export function createSides({ chat, nodes, on }) {
         if (is) drawer.api.open();
         else drawer.api.close();
       }
-      return seen = { left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
+      return seen = { empty, left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
     },
     isVisible: (where, focused) => isVisible(sides[where], focused),
   };

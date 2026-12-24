@@ -126,26 +126,32 @@ test("a letter after a click in a sidebar is for the text", async () => {
 
 test("people go before the agents, in a circle, also the ones with nothing written, and a dot says that there is something new", async () => {
   guri.saveAgent({ name: "ana", model: null, password: "x" });
-  await shows("right", "ana,guri");
-  expect(await value('[...document.querySelectorAll("#right .avatar")].map((one) => one.classList.contains("person")).join()')).toBe("true,false");
-  await click("#right .channel .open", "ana");
+  await shows("direct", "ana,guri");
+  expect(await value('[...document.querySelectorAll("#left .list .avatar")].map((one) => one.classList.contains("person")).join()')).toBe("true,false");
+  await click("#left .channel .open", "ana");
   await opens("@ana");
   await write("#sales");
   await opens("#sales");
-  const dots = (side) => value(`[...document.querySelectorAll("#${side} .row .news")].filter((one) => one.checkVisibility()).map((one) => one.parentNode.querySelector(".name").textContent).join()`);
-  expect(await dots("right")).toBe("");
+  const dots = () => value(`[...document.querySelectorAll("#left .row .news")].filter((one) => one.checkVisibility()).map((one) => one.parentNode.querySelector(".name").textContent).join()`);
+  expect(await dots()).toBe("");
   guri.send("hello", { channel: guri.pathOf("@emilia", "ana"), author: "ana" });
-  await until(async () => await dots("right") === "ana", "the dot");
+  await until(async () => await dots() === "ana", "the dot");
   guri.join("console/trip", "ana");
   guri.send("inside", { channel: guri.channelId("console/trip"), author: "ana" });
-  await until(async () => await dots("left") === "console", "the dot of what is inside");
+  await until(async () => await dots() === "console,ana", "the dot of what is inside");
   await write("@ana");
-  await until(async () => await dots("right") === "", "it was seen");
-  await click('#right [aria-label="Write to somebody"]');
+  await until(async () => await dots() === "console", "it was seen");
+  await click('#left [aria-label="Write to somebody"]');
   await has(".places .option", "ana");
   expect(await value('[...document.querySelectorAll(".places .option")].every((one) => !one.textContent.includes("sales"))')).toBe(true);
   await press("Escape");
   await gone(".places .small");
+  await click('#left [aria-label="Go to or create a channel"]');
+  await has(".places .option", "sales");
+  expect(await value('[...document.querySelectorAll(".places .option")].every((one) => one.textContent !== "Aana")')).toBe(true);
+  await type("from the title");
+  await click(".places .option", "Create #from the title");
+  await opens("#from the title");
 });
 
 test("a routine has a page with an address, and what it asks is a line", async () => {
@@ -162,27 +168,20 @@ test("a routine has a page with an address, and what it asks is a line", async (
 });
 
 test("a hidden sidebar is still hidden after the page is loaded again", async () => {
-  const dot = () => value('document.querySelector("#header [aria-label$=\\"direct messages\\"] .news").checkVisibility()');
-  const ends = () => value('[...document.querySelectorAll("#header .side")].map((one) => [one.ariaLabel, one.checkVisibility()].join()).join(" · ")');
-  expect(await ends()).toBe("Hide the channels,true · Hide the direct messages,true");
-  await click('#header [aria-label="Hide the channels"]');
-  await gone("#left");
-  await click('#header [aria-label="Show the channels"]');
-  await has("#left");
-  await click('#header [aria-label="Hide the direct messages"]');
-  await gone("#right");
-  expect(await ends()).toBe("Hide the channels,true · Show the direct messages,true");
+  const side = () => value('[...document.querySelectorAll("#header .side")].filter((one) => one.checkVisibility()).map((one) => [one.ariaLabel, one.querySelector(".news").checkVisibility()].join()).join(" · ")'); // the right one has nothing to show
   await write("#sales");
   await opens("#sales");
-  expect(await dot()).toBe(false);
+  expect(await side()).toBe("Hide the left sidebar,false"); // what is new is next to its name
+  await click('#header [aria-label="Hide the left sidebar"]');
+  await gone("#left");
   guri.send("are you there?", { channel: guri.pathOf("@emilia", "ana"), author: "ana" });
-  await until(dot, "the dot");
+  await until(async () => await side() === "Show the left sidebar,true", "the dot");
   await cdp("Page.reload");
-  await has("#left .channel");
-  expect(await value('document.querySelector("#right").checkVisibility()')).toBe(false);
-  await click('#header [aria-label="Show the direct messages"]');
-  await has("#right");
-  expect(await dot()).toBe(false); // now it is next to the name
+  await has("#header .side");
+  await until(async () => await side() === "Show the left sidebar,true", "it is still hidden");
+  expect(await value('document.querySelector("#left").checkVisibility()')).toBe(false);
+  await click('#header [aria-label="Show the left sidebar"]');
+  await has("#left .row", "ana");
 });
 
 test("on a phone everything to press is big enough, and nothing is out of the page", async () => {
@@ -191,7 +190,7 @@ test("on a phone everything to press is big enough, and nothing is out of the pa
   await gone("#left");
   const small = () => value('[...document.querySelectorAll("button")].filter((one) => one.checkVisibility({ visibilityProperty: true }) && !one.closest(".message")).map((one) => [one.className, one.offsetWidth, one.offsetHeight]).filter(([, width, height]) => Math.min(width, height) < 40).join(" · ")');
   expect(await small()).toBe("");
-  await tap('#header [aria-label="Show the channels"]');
+  await tap('#header [aria-label="Show the left sidebar"]');
   await has("#left .channel");
   await still();
   expect(await small()).toBe("");

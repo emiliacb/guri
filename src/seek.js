@@ -19,7 +19,7 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
     const { text, start } = seeking;
     const places = known();
     const name = nameOf(text);
-    if (!name || (text === start && !/[@/]$/.test(name))) return places.map(({ id, name: title }) => ({ id, title, help: "" }));
+    if (!name || (text === start && !/[@#/]$/.test(name))) return places.map(({ id, name: title }) => ({ id, title, help: "" }));
 
     const word = name.toLowerCase();
     const full = /^[@#]/.test(name) ? name : `#${name}`;
@@ -34,7 +34,7 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
     /** @param {string} [start] what is already written, like #trips/ */
     open(start = app.placeName(state.channel) || "") {
       const chosen = known().findIndex(({ id }) => id === state.channel);
-      seeking = { place: true, start, text: start, hint: "channel or @agent", chosen: /[@/]$/.test(start) ? 0 : chosen };
+      seeking = { place: true, start, text: start, hint: "channel or @agent", chosen: /[@#/]$/.test(start) ? 0 : chosen };
       state.notice = "";
     },
     leave() { seeking = undefined; },
