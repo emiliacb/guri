@@ -92,6 +92,7 @@ test("what was missed is done once, and never twice, even with another name", as
   const again = createGuri(guri.dir);
   await attend(again, "2030-01-05T12:00");
   expect(inside(again)).toEqual(["routines/x-20300101-1000", "routines/x-20300105-0900"]);
+  expect(again.routines.list("emilia").text).not.toContain("once"); // it has no next time
   again.rename(again.channelId("routines/x-20300105-0900"), "monday");
   close(again);
   const last = createGuri(guri.dir);
@@ -177,7 +178,7 @@ test("one timer waits for the nearest, at most a minute, and only looks when its
   globalThis.setTimeout = (run, ms) => { timer = { run, ms }; };
   const tick = (text) => { at(text); timer.run(); return timer.ms; };
   try {
-    guri.routines.create({ first: "2030-03-01T09:00", every: "once", text: "x" }, "emilia", "guri");
+    guri.routines.create({ first: "2030-03-01T09:00", every: "once", text: "x" }, { person: "emilia", bot: "guri" });
     expect(timer.ms).toBe(60_000);
     expect(tick("2030-03-01T08:59:50")).toBe(10_000);
     expect(inside(guri)).toEqual([]);
@@ -216,4 +217,21 @@ test("a person can stop the turn that a routine started, and nothing wakes it ag
   await attend(again, "2030-01-02T09:00");
   expect(inside(again)).toHaveLength(1);
   expect(provider.requests).toHaveLength(0);
+});
+
+test("a bot cannot make a routine for one that uses the account of a person, and the person can", async () => {
+  const guri = createGuri();
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  guri.saveConfig({ ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  const asks = (text) => [[["call", { path: "routine/edit", input: JSON.stringify({ first: "09:00", every: "1d", text }) }]], "done"];
+  provider.answers = asks("@helper x");
+  await say(guri, "@guri do it");
+  expect(lastRead()).toContain("only a person can make a routine for helper");
+  expect(contents(guri)).toEqual([]);
+  await guri.unlock("emilia", "secret");
+  await guri.connect("emilia", "mine", "token-x");
+  provider.answers = asks("mine");
+  await say(guri, "@helper do it");
+  await say(guri, "/routine 09:00 1d @helper x");
+  expect(contents(guri).map(({ text }) => text)).toEqual(["@helper mine", "@helper x"]);
 });

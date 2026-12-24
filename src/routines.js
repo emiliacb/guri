@@ -45,6 +45,7 @@ export function createRoutines(guri) {
   }
 
   function write({ id, path, author, content: { text, first, every } }, now) {
+    guri.readConfig(); // it may have been edited by hand
     const words = text.normalize("NFD").replace(/@\S+|\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g) ?? ["routine"];
     const name = `${path}/${words.slice(0, 4).join("-").slice(0, 40)}-${utc(timesOf({ first, every }, now).last).replace(/[-:]/g, "").replace(" ", "-")}`;
     // Together, so closing in the middle does not leave a channel without its message.
@@ -79,12 +80,13 @@ export function createRoutines(guri) {
     list(person) {
       const open = (channel) => ({ title: "open", path: "channel/enter", input: { channel } });
       const opened = guri.channelRows().filter(({ path }) => path.startsWith(`${CHANNEL}/`) && guri.isIn(person, path)).sort((a, b) => b.id - a.id);
-      const rows = listOf(person).map(({ id, channel, content }) => ({
+      const left = listOf(person).filter(({ content }) => timesOf(content, Date.now()).next < Infinity);
+      const rows = left.map(({ id, channel, content }) => ({
         id, title: content.text, text: stateOf(content),
         actions: [open(channel), { title: "stop", key: "s", path: "routine/edit", input: { stop: id }, confirm: "It will not be written again" }],
       }));
       return {
-        text: listOf(person).map(describe).join("\n") || "You have no routines.",
+        text: left.map(describe).join("\n") || "You have no routines.",
         rows: [...rows, ...opened.map(({ id, path }) => ({ id: `#${id}`, title: path.slice(CHANNEL.length + 1), status: "opened", actions: [open(id)] }))],
       };
     },
@@ -97,8 +99,8 @@ export function createRoutines(guri) {
       return describe(stopped);
     },
 
-    /** @param {string} bot who does it if the text names nobody */
-    create({ first, every = "", text = "" }, person, bot) {
+    /** The `bot` does it if the text names nobody. With `tool` it is the one that asks, and it cannot make work one that it could not write to. */
+    create({ first, every = "", text = "" }, { person, bot, tool }) {
       const now = Date.now();
       const [, day, hour] = first.match(/^(?:(\d{4}-\d\d-\d\d)[T ])?(\d\d:\d\d)Z?$/) ?? [];
       const start = Date.parse(`${day ?? utc(now).slice(0, 10)}T${hour}Z`);
@@ -109,8 +111,11 @@ export function createRoutines(guri) {
       if (!text.trim() || text.startsWith("/")) throw new Fatal("write at the end what to do, and not a command");
       const channel = guri.exists(CHANNEL) ? guri.join(CHANNEL, person) : guri.create(CHANNEL, person);
       const bots = guri.botsIn(CHANNEL);
-      const named = mentionsOf(text).some((name) => bots.includes(name));
-      const content = { text: named ? text : `@${bots.includes(bot) ? bot : bots[0]} ${text}`, first: new Date(at).toISOString(), every };
+      const named = mentionsOf(text).filter((name) => bots.includes(name));
+      const doers = named.length ? named : [bots.includes(bot) ? bot : bots[0]];
+      const stranger = tool && doers.find((name) => name !== bot && !guri.canTalk(bot, name));
+      if (stranger) throw new Fatal(`only a person can make a routine for ${stranger}`);
+      const content = { text: named.length ? text : `@${doers[0]} ${text}`, first: new Date(at).toISOString(), every };
       const routine = guri.dispatch({ channel, author: person, content });
       attend();
       return `${describe(routine)}\nWhoever is in #${CHANNEL} can read it, and its answers.`;

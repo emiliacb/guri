@@ -413,7 +413,7 @@ test("the master key takes a tab to the other side, and the channels stay", asyn
 });
 
 test("the routines are in their own tab, and not with the channels", async () => {
-  guri.routines.create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, "emilia", "guri");
+  guri.routines.create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
   guri.create("routines/check-mail-1", "emilia");
   await sees("‹ Routines ");
   await press(LEFT, LEFT, LEFT);

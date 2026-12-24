@@ -70,7 +70,7 @@ const SETTINGS = {
 /** @typedef {{ name: string, model: string | null, password: string | null, channels?: string[], profile?: string | null, color?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot, and the paths of the channels it joined */
 
 /**
- * What a message holds, which is nothing when the person took it back before any bot read it:
+ * What a message holds, without its text when the person took it back before any bot read it:
  *   - `text`: what somebody said. From a bot it also ends its turn, and it is empty when it chose not to answer.
  *   - `system`: comes with the `text` that answers a command. The bot saves it, but it is not the bot who speaks.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
@@ -657,7 +657,7 @@ export class Guri extends Db {
     return message;
   }
 
-  /** Takes back a message that no bot has started with. Its row stays empty, because without it the next message could get the same id. */
+  /** Takes back a message that no bot has started with. Its row stays without the text, because without a row the next message could get the same id, and a routine would be written again. */
   take(id, person) {
     const [message] = this.find("m.id = ?", id);
     const bots = [...this.states].filter(([bot]) => message?.author === person && message.content.text && this.asks(bot, message));

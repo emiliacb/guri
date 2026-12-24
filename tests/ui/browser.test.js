@@ -354,7 +354,7 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
 }, 15_000);
 
 test("the routines are in their own tab, and not with the channels", async () => {
-  guri.routines.create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, "emilia", "guri");
+  guri.routines.create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
   guri.create("routines/check-mail-1", "emilia");
   await until(() => value('document.querySelector("#left").textContent.includes("Routines")'), "the tab");
   expect(await rows("left")).not.toContain("#routines");

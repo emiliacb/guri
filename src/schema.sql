@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS messages (
   --                                                             It is how guri knows that this time was done
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
-  --   {}                                                        a person took it back before any bot read it
+  --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away
   -- The people only see the ones that have a text.
   content TEXT NOT NULL,
   -- Only for a bot: the last message it had read when it wrote this one. What arrived later is still waiting for an answer, and
