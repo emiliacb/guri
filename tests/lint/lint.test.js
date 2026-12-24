@@ -51,6 +51,10 @@ test("only the plugin that has the machines names them, and it does not know who
   expect(wrong(files.filter(({ path }) => path.startsWith("plugins/boat/")), ({ code }) => /claude|anthropic/i.test(code))).toEqual([]);
 });
 
+test("the core does not know any service that a bridge reaches", () => {
+  expect(wrong(files.filter(({ path }) => path.startsWith("src/")), ({ code }) => /telegram|whatsapp|\be-?mail\b|\bimap\b|\bsmtp\b/i.test(code))).toEqual([]);
+});
+
 test("the text is tidy", () => {
   expect(wrong(files, ({ code }) => /[ \t]+$/m.test(code) || /\r|\t/.test(code) || !code.endsWith("\n") || code.endsWith("\n\n"))).toEqual([]);
 });

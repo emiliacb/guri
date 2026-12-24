@@ -36,6 +36,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | channel/edit | person, bot | channel, and any of status, goal, description, deadline, before. /channel field value |
 | channel/rename | person, bot | name, the new last part, and channel. /rename |
 | status/edit | person, bot | name, and any of pinned, collapsed, key, rename, remove, before. /status name change |
+| bridge/link, bridge/unlink | person | bridge. /link gives the code to send from that service, or without a name what is linked. /unlink |
 | agent/create | person, bot | name, and model for a bot. /agent |
 | agent/model, agent/color | person, bot | model, color. /model, /color |
 | agent/forget, agent/compact | person, bot | Only as /clear and /compact, in the channel |
@@ -47,6 +48,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | model/ask | code | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
+| bridge/<name>/open, /send, /typing | code | What connects another service, as skills/make-plugin says |
 | <ui>/ui/open and the rest of a UI | code | They run in the screen, not in the gateway |
 
 A person reaches a path from a screen, or by its name as a /command. A bot uses some as tools, and `call` with any that it can reach. The ones of code spend or give a key or an account, so only guri and the plugins run them.

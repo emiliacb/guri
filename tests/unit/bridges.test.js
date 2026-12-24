@@ -1,0 +1,257 @@
+/** What the bridges share, with one that only keeps what it gets. */
+import { afterEach, expect, test } from "bun:test";
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { tryOut } from "../../src/gateway.js";
+import { Fatal } from "../../src/guri.js";
+import { PASSWORD, addPlugin, close, codeFor, createData, createGateway, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
+import { connect } from "../../src/ui.js";
+
+const CODE = `
+  export const open = (_, who) => { pigeon.opened.push(who); return pigeon.open(who); };
+  export const send = (message) => { pigeon.tried.push(message); pigeon.fail(message); pigeon.sent.push(message); };
+  export const typing = ({ to }, { signal }) => { pigeon.typing.push({ to, signal }); };`;
+const MANIFEST = Object.fromEntries(["open", "send", "typing"].map((name) => [`bridge/pigeon/${name}`, { function: name, when: "pigeon", help: "is for the tests" }]));
+
+let pigeon;
+const guris = [];
+afterEach(() => guris.splice(0).forEach((guri) => { guri.stopping.resolve(); guri.stopped = true; }));
+
+function createOn(dir = createData(), create = createGuri) {
+  globalThis.pigeon = pigeon = { opened: [], tried: [], sent: [], typing: [], fail() {}, open: ({ signal }) => new Promise((done) => signal.addEventListener("abort", done)) };
+  addPlugin(dir, "pigeon", CODE, MANIFEST);
+  const guri = create(dir);
+  guri.notices = [];
+  guri.onNotice = (_, text) => guri.notices.push(text);
+  guri.saveConfig(guri.config = { ...guri.config, pigeon: {} });
+  guri.readPaths();
+  guris.push(guri);
+  return guri;
+}
+
+async function openOn(...from) {
+  const guri = createOn(...from);
+  guri.bridges.open();
+  await until(() => pigeon.opened.length);
+  return guri;
+}
+
+const arrive = async (guri, message) => {
+  await pigeon.opened.at(-1).receive({ from: "7", ...message });
+  await settle(guri);
+};
+async function linked(...where) {
+  const guri = await openOn();
+  await arrive(guri, { name: "Emi", text: await codeFor(guri, "pigeon", ...where) });
+  pigeon.sent.length = 0;
+  return guri;
+}
+const texts = () => pigeon.sent.map(({ text }) => text);
+const count = (guri) => guri.find("TRUE").length;
+
+test("somebody who is not linked gets nothing, and nothing of theirs is saved or read", async () => {
+  const guri = await openOn();
+  const before = count(guri);
+  let downloads = 0;
+  for (const message of [{ text: "hello" }, { text: "/help" }, { text: "@guri" }, { refuse: "no" }, { text: "guri-aaaaa-bbbbb" }, { images: [() => { downloads++; }] }]) await arrive(guri, message);
+  expect([count(guri), downloads, pigeon.tried, provider.requests, pigeon.typing]).toEqual([before, 0, [], [], []]);
+});
+
+test("a person links their account with a code that only their screen shows, and writes as them", async () => {
+  const guri = await openOn();
+  const code = await codeFor(guri, "pigeon");
+  expect(guri.find("TRUE").some(({ content }) => content.text.includes(code))).toBe(false);
+  await arrive(guri, { name: "Emi", text: ` ${code.toUpperCase()} ` });
+  expect(texts()[0]).toContain("Here you are emilia now, and you write in @guri");
+  expect(guri.notices.at(-1)).toContain("Emi in pigeon is emilia now");
+  expect(statSync(join(guri.dir, "bridges.json")).mode & 0o777).toBe(0o600);
+
+  provider.answers = ["hi emilia"];
+  await arrive(guri, { text: "hello" });
+  expect(guri.find("m.content ->> '$.text' = 'hello'")).toMatchObject([{ author: "emilia", path: "guri/emilia" }]);
+  expect(pigeon.sent.at(-1)).toMatchObject({ to: "7", text: "hi emilia" });
+  await arrive(guri, { from: "8", text: code }); // it was used
+  await arrive(guri, { from: "8", text: "hello" });
+  expect(texts()).toHaveLength(2);
+});
+
+test("a code is only for its bridge, expires, and has few tries", async () => {
+  const guri = await openOn();
+  const old = await codeFor(guri, "pigeon");
+  const code = await codeFor(guri, "pigeon");
+  await arrive(guri, { text: old }); // the new one replaced it
+  guri.bridges.codes.get(code).until = 0;
+  await arrive(guri, { text: code });
+
+  const last = await codeFor(guri, "pigeon");
+  for (let i = 0; i < 9; i++) await arrive(guri, { text: "hello" }); // not a try
+  for (let i = 0; i < 5; i++) await arrive(guri, { from: String(i), text: "guri-aaaaa-bbbbb" });
+  await arrive(guri, { text: last });
+  expect(guri.notices.join()).toContain("too many wrong codes");
+  expect(pigeon.tried).toEqual([]);
+
+  const other = await codeFor(guri, "pigeon");
+  guri.bridges.codes.get(other).bridge = "raven";
+  await arrive(guri, { text: other });
+  expect(guri.bridges.read().links).toEqual([]);
+});
+
+test("only a screen that looks at the channel can link", async () => {
+  const guri = await linked();
+  expect(await say(guri, "/link pigeon")).toContain("only a screen");
+  expect(await say(guri, "/link raven")).toContain("no bridge called raven. It can be pigeon");
+  expect(await say(guri, "/link")).toContain("pigeon: Emi (7) writes in @guri");
+  guri.screens = () => [{ notice: (text) => guri.notices.push(text) }];
+  await arrive(guri, { text: "/link pigeon" });
+  expect(texts().at(-1)).toContain("only a screen");
+  expect(guri.bridges.codes.size).toBe(0);
+});
+
+test("a screen gets the code and others in the channel do not", async () => {
+  const guri = createOn(createData(), createGateway);
+  const enter = async (name) => {
+    const notices = [];
+    const screen = await connect(`ws+unix://${join(guri.dir, "guri.sock")}`, (event, { text }) => { if (event === "notice/show") notices.push(text); });
+    await screen.call("session/open", { name, password: PASSWORD });
+    await screen.call("view/open", { channel: "terminal" });
+    return { ...screen, notices };
+  };
+  const [emilia, ana] = [await enter("emilia"), await enter("ana")];
+  await emilia.call("message/send", { channel: "terminal", text: "/link pigeon" });
+  await until(() => emilia.notices.some((text) => text.startsWith("guri-")));
+  await ana.call("path/list");
+  expect(ana.notices).toEqual([]);
+  emilia.close();
+  ana.close();
+});
+
+test("what they write goes where they linked it, and to another place when they say it", async () => {
+  const guri = await linked("terminal");
+  await arrive(guri, { text: "nobody is named" });
+  expect(provider.requests).toHaveLength(0);
+  await arrive(guri, { text: "@guri hello" });
+  expect(texts()).toEqual(["ok"]);
+  await arrive(guri, { text: "@guri" });
+  await arrive(guri, { text: "in private" });
+  expect(guri.find("TRUE").at(-1).path).toBe("guri/emilia");
+  await arrive(guri, { text: "#secret" });
+  expect(texts()).toEqual(["ok", "You write in @guri now.", "ok", "there is no channel #secret"]);
+});
+
+test("an answer goes only where the question came from", async () => {
+  const guri = await linked();
+  await say(guri, "from a screen", "guri/emilia");
+  await say(guri, "@guri from ana", "terminal", "ana");
+  expect(pigeon.sent).toEqual([]);
+  await arrive(guri, { text: "/help", to: { chat: 9 } });
+  expect(pigeon.sent).toMatchObject([{ to: { chat: 9 }, text: expect.stringContaining("/link") }]);
+  provider.answers = [[["bash", { command: "echo 1" }]], "done"];
+  await arrive(guri, { text: "use a tool" });
+  expect(texts().slice(1)).toEqual(["done"]);
+});
+
+test("the same message is saved once", async () => {
+  const guri = await linked();
+  for (let i = 0; i < 2; i++) await arrive(guri, { id: 5, text: "hello" });
+  await arrive(guri, { id: 6, text: "hello" });
+  expect(texts()).toEqual(["ok", "ok"]);
+});
+
+test("an answer that could not be sent is sent again, and one that never can be is not", async () => {
+  const guri = await linked();
+  pigeon.fail = () => { if (pigeon.tried.length === 2) throw new Error("no wind"); };
+  await arrive(guri, { text: "hello" });
+  await until(() => pigeon.sent.length === 1);
+  expect(pigeon.tried.at(-1)).toEqual(pigeon.tried.at(-2));
+  expect(guri.notices.at(-1)).toContain("trying again in 1 s: no wind");
+  pigeon.fail = ({ text }) => { if (text === "lost") throw new Fatal("it does not live there"); };
+  provider.answers = ["lost", "next"];
+  await arrive(guri, { text: "one" });
+  await arrive(guri, { text: "two" });
+  expect(texts()).toEqual(["ok", "next"]);
+});
+
+test("an answer that was left is sent once when guri opens again", async () => {
+  const guri = await linked();
+  pigeon.fail = () => { throw new Error("no wind"); };
+  const before = pigeon.tried.length;
+  await pigeon.opened[0].receive({ from: "7", text: "hello" });
+  await until(() => pigeon.tried.length > before);
+  await guri.stop();
+  close(guri);
+
+  const again = await openOn(guri.dir);
+  await settle(again);
+  expect(texts()).toEqual(["ok"]);
+  await again.stop();
+  close(again);
+  await settle(await openOn(guri.dir));
+  expect(pigeon.tried).toEqual([]);
+});
+
+test("after /unlink nothing goes in or out", async () => {
+  const guri = await linked();
+  provider.answers = [new Promise((done) => setTimeout(done, 100, "late"))];
+  await pigeon.opened[0].receive({ from: "7", text: "hello" });
+  guri.call("bridge/unlink", { bridge: "pigeon" }, { person: "emilia" });
+  await settle(guri);
+  await arrive(guri, { text: "hello again" });
+  expect(texts()).toEqual([]);
+  expect(await say(guri, "/unlink pigeon")).toContain("nothing linked");
+});
+
+test("what cannot be done is told only to who is linked", async () => {
+  const guri = await linked();
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  await arrive(guri, { refuse: "I only read text" });
+  await arrive(guri, { text: "@helper" });
+  await arrive(guri, { text: "look", images: [() => { throw new Error("too big"); }] });
+  expect(texts()).toEqual(["I only read text", expect.stringContaining("Do it on a screen of guri, never here"), expect.stringContaining("nobody got this message: too big")]);
+  expect(provider.requests).toHaveLength(0);
+});
+
+test("a photo arrives as one that a screen attaches", async () => {
+  const guri = await linked();
+  const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  await arrive(guri, { text: "look", images: [async () => pixel] });
+  expect(lastRead()).toContain('"media_type":"image/jpeg"');
+});
+
+test("a bot that uses the account of a person says that they have to log in", async () => {
+  const guri = await linked();
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  await guri.unlock("emilia", PASSWORD);
+  await guri.connect("emilia", "mine", "token-1");
+  await arrive(guri, { text: "@helper" });
+  guri.unlocked.clear();
+  const now = Date.now;
+  Date.now = () => { Date.now = now; return now() - 60_000; }; // it does not wait for the screens
+  await expect(guri.accountOf("emilia", "mine", "helper")).rejects.toThrow("log in on a screen of guri");
+  Date.now = now;
+});
+
+test("it shows that a bot is on it until it answers", async () => {
+  const guri = await linked();
+  provider.answers = [new Promise((done) => setTimeout(done, 100, "done"))];
+  await pigeon.opened[0].receive({ from: "7", text: "hello" });
+  await until(() => pigeon.typing.length);
+  expect(pigeon.typing[0].signal.aborted).toBe(false);
+  await settle(guri);
+  expect(pigeon.typing[0].signal.aborted).toBe(true);
+});
+
+test("a bridge that fails is opened again, and one that cannot work is left", async () => {
+  const guri = createOn();
+  pigeon.open = () => { throw pigeon.opened.length === 1 ? new Error("no wind") : new Fatal("no pigeon"); };
+  guri.bridges.open();
+  await until(() => guri.notices.length === 2);
+  expect(guri.notices).toEqual(["pigeon failed, trying again in 1 s: no wind", "pigeon is off until the gateway opens again: no pigeon"]);
+  expect(await say(guri, "@guri hello")).toBe("ok");
+});
+
+test("the check of new code does not open the bridges", async () => {
+  const guri = createOn();
+  await tryOut(guri.dir);
+  expect(pigeon.opened).toEqual([]);
+  expect(JSON.parse(readFileSync(join(guri.dir, "config.json"), "utf8")).pigeon).toEqual({});
+});
