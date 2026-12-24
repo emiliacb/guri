@@ -210,8 +210,8 @@ test("a channel or a private conversation is under working while a bot answers i
 test("a click folds a status and opens a channel", async () => {
   const click = async (text) => { const box = await boxOf(text); await mouse("mousePressed", box); await mouse("mouseReleased", box); };
   await click("▾ doing");
-  await until(async () => (await rows("left")).endsWith("▸ doing"), "doing is folded");
-  const below = 'document.querySelector("#left").getBoundingClientRect().bottom - document.querySelector("#left .bottom").getBoundingClientRect().bottom';
+  await until(async () => (await rows("left")).endsWith("▸ doing,#terminal"), "doing is folded, with only the channel on the screen");
+  const below = 'document.querySelector("#left").getBoundingClientRect().bottom - document.querySelector("#left").lastChild.getBoundingClientRect().bottom';
   expect(await value(below)).toBeLessThan(20);
   expect((await fetch(`${URL}/plugins/wui/icons/pin.svg`)).headers.get("content-type")).toBe("image/svg+xml");
   if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/folded.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
@@ -299,6 +299,56 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
   await mouse("mouseMoved", { x: 650, y: 300 }, "none");
 });
 
+test("each thing of the menu does what it says", async () => {
+  const label = () => value('[...document.querySelectorAll(".menu .label")].filter((one) => one.checkVisibility()).map((one) => one.innerText).join()');
+  const rightClick = async (text) => {
+    const box = await boxOf(text);
+    for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, "right");
+  };
+  const choose = async (row, text) => {
+    await rightClick(row);
+    await until(label, "the menu");
+    await Bun.sleep(200); // it is not moving anymore
+    const at = await value(`(() => { const { x, y } = [...document.querySelectorAll(".menu .item")].find((one) => one.checkVisibility() && one.innerText.includes("${text}")).getBoundingClientRect(); return { x: x + 12, y: y + 8 }; })()`);
+    await mouse("mouseMoved", at, "none");
+    for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at);
+    await until(() => value('!document.querySelector("ui-menu") && document.activeElement.id === "field"'), "the menu is closed");
+  };
+  const status = () => guri.statuses().find(({ name }) => name === "doing");
+
+  await write("#terminal");
+  await shows("left", "#sales,▾ doing,#terminal,trip");
+  await choose("▾ doing", "Change its key");
+  await press("x", "x");
+  await until(() => status().key === "x", "the key");
+  await press("Escape");
+  await choose("▾ doing", "Keep it above");
+  await until(() => status().pinned, "it is above");
+  await shows("left", "▾ doing,#terminal,trip,#sales");
+  await choose("▾ doing", "Folded when");
+  await until(() => status().collapsed, "it is folded when guri opens");
+  await choose("▾ doing", "Folded when"); // it stays open: this screen unfolded it before
+  await until(() => !status().collapsed, "it is not");
+  await choose("▾ doing", "Keep it above");
+  await shows("left", "#sales,▾ doing,#terminal,trip");
+  await choose("#terminal", "See the channels inside");
+  await shows("left", ">trip");
+  await press("Escape");
+  await choose("#sales", "New channel inside");
+  expect(await value('document.querySelector("#field").value')).toBe("/create sales/");
+  await value('document.querySelector("#field").value = ""');
+
+  await rightClick("#terminal");
+  await until(async () => await label() === "#terminal", "the menu of one row");
+  await Bun.sleep(200);
+  await rightClick("#sales");
+  await Bun.sleep(400);
+  expect(await label()).toBe("#sales");
+  await press("Escape");
+  await until(() => value('!document.querySelector("ui-menu") && document.activeElement.id === "field"'), "no menu");
+  await mouse("mouseMoved", { x: 650, y: 300 }, "none");
+}, 20_000);
+
 test("a bot that needs an account asks for it in a pop-up, and the message goes after", async () => {
   const popup = (what) => value(`document.querySelector(".account[data-open] ${what}")?.textContent`);
   const clickOn = (label) => value(`[...document.querySelectorAll(".account button")].find((one) => one.textContent === "${label}").click()`);
@@ -340,6 +390,23 @@ test("the pop-up gives the message back when it is cancelled", async () => {
   await until(() => value('!document.querySelector("ui-dialog") && document.activeElement.id === "field"'), "it is closed");
   expect(await value('document.querySelector("#field").value')).toBe("@helper wait");
   await value('document.querySelector("#field").value = ""');
+});
+
+test("Up takes back the messages that wait, and Escape stops the bot", async () => {
+  const thread = (text) => until(() => value(`document.querySelector("#thread").innerText.includes("${text}")`), text);
+  provider.answers = [new Promise(() => {}), "after it"];
+  await write("@guri a long one");
+  await thread("Esc stops it");
+  await write("@guri another");
+  await thread("@guri another");
+  await press("ArrowUp");
+  await until(async () => await value('document.querySelector("#field").value') === "@guri another", "the text is back");
+  expect(guri.find("m.content ->> '$.text' = '@guri another'")).toHaveLength(0);
+  await write(" more");
+  await thread("@guri another more");
+  await press("Escape");
+  await thread("emilia stopped guri.");
+  await thread("after it");
 });
 
 test("a narrow page hides the sidebars", async () => {

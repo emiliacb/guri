@@ -71,6 +71,9 @@ CREATE TABLE IF NOT EXISTS agents (
   -- JSON, like [1, 5]: the ids of the channels that a person joined. Being in one is being in the ones inside, except for the
   -- private ones. The private conversations are not here, because their path already says who is in them.
   channels TEXT NOT NULL DEFAULT '[]',
+  -- Who they are, in any words. For a person, what the others should know of them. For a bot, its personality, what it is for and how
+  -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of the channel.
+  profile TEXT,
   -- Of the name on the screen, as #rrggbb. NULL for the usual one.
   color TEXT,
   -- JSON, like {"<model>": "..."}: the accounts that a person connected, by the model of the bots that use each one. A provider
@@ -105,6 +108,7 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
+  --   {}                                                        a person took it back before any bot read it
   -- The people only see the ones that have a text.
   content TEXT NOT NULL,
   -- Only for a bot: the last message it had read when it wrote this one. What arrived later is still waiting for an answer, and

@@ -42,8 +42,8 @@ test("nothing answers without the password", async () => {
 test("each path of the core says who can reach it", () => {
   const core = [...guri.paths.values()].filter(({ plugin }) => !plugin).map(({ path, by = "code", as = "" }) => `${path} ${by} ${as}`.trim());
   expect(core).toEqual([
-    "path/list guest person bot help", "session/open guest", "view/open person", "path/call bot call", "message/send person bot", "image/attach person", "account/connect person", "channel/enter person",
-    "agent/create person bot agent", "agent/forget person bot clear", "agent/compact person bot compact", "agent/model person bot model", "agent/color person bot color", "config/show person bot config",
+    "path/list guest person bot help", "session/open guest", "view/open person", "path/call bot call", "message/send person bot", "message/take person", "turn/stop person", "image/attach person", "account/connect person", "channel/enter person",
+    "agent/create person bot agent", "agent/profile person bot profile", "agent/forget person bot clear", "agent/compact person bot compact", "agent/model person bot model", "agent/color person bot color", "config/show person bot config",
     "channel/join person bot join", "channel/create person bot create", "channel/list bot", "channel/edit person bot channel", "channel/rename person bot rename", "status/edit person bot status", "session/quit person bot quit",
     "message/recall bot recall", "message/read bot read", "bash/run bot bash", "program/run code", "agent/wake code", "agent/place code", "model/ask code",
   ]);
@@ -76,7 +76,7 @@ test("who asks is who logged in or who wrote, whatever the input says, and a bot
   await until(() => ana.of("view/changed").at(-1).messages.at(-1).content.text === "done");
   const results = JSON.parse(lastRead()).at(-1).content.map(({ content }) => content);
   expect(results).toEqual([JSON.stringify({ person: "ana", tool: "guri", input: { person: "emilia" } }), 'Error: "people" does not exist', 'Error: "key" does not exist']);
-  expect(guri.usable("bot").map(({ as }) => as).join()).toBe("help,call,agent,clear,compact,model,color,config,quit,recall,read,bash,who");
+  expect(guri.usable("bot").map(({ as }) => as).join()).toBe("help,call,agent,profile,clear,compact,model,color,config,quit,recall,read,bash,who");
 });
 
 test("a private conversation does not get to anybody else", async () => {

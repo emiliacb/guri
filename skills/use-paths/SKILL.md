@@ -27,6 +27,8 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | session/open | guest | name, password |
 | view/open | person | channel, or null for none. Its messages arrive in the event view/changed |
 | message/send | person, bot | channel, text. From a person, a text that starts with / is a command. From a bot it is a task for the bot there |
+| message/take | person | id. Takes back a message of theirs that no bot has read, and returns its text |
+| turn/stop | person | channel. Stops what the bots do there |
 | path/call | bot | path, and input as JSON. The tool call: any path that says bot here |
 | image/attach | person | data, in base64. Returns the mark that names it in a message |
 | account/connect | person | model, and secret, or null to remove it |
@@ -36,7 +38,8 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | channel/edit | person, bot | channel, and any of status, goal, description, deadline, before. /channel field value |
 | channel/rename | person, bot | name, the new last part, and channel. /rename |
 | status/edit | person, bot | name, and any of pinned, collapsed, key, rename, remove, before. /status name change |
-| agent/create | person, bot | name, and model for a bot. /agent |
+| agent/create | person, bot | name, model for a bot, and profile. /agent |
+| agent/profile | person, bot | name, and profile to change it. A person only changes their own, and anybody the one of a bot. /profile |
 | agent/model, agent/color | person, bot | model, color. /model, /color |
 | agent/forget, agent/compact | person, bot | Only as /clear and /compact, in the channel |
 | config/show | person, bot | /config |
