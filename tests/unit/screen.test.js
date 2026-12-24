@@ -19,7 +19,6 @@ async function openScreen(name) {
   await app.login({ name, password: PASSWORD });
   const field = { value: "", text: () => field.value, before: () => field.value, replace(typed, word) { field.value = field.value.slice(0, -typed.length) + word; }, set(text) { field.value = text; } };
   const navigation = createNavigation({ app, field, cards: () => [], copier() {}, redraw() {} });
-  app.onChange = navigation.forget;
   return { app, field, navigation, state };
 }
 /** Enter, which clears the field before. */

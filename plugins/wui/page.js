@@ -302,7 +302,6 @@ function openChat(app) {
   addEventListener("pagehide", save);
   app.onReconnect = () => location.reload(); // the code of the page may be another one
   app.onChange = () => {
-    navigation.forget();
     clearRead();
     redraw();
   };
