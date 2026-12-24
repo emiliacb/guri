@@ -123,7 +123,7 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"text": "opened a task", "child": 31}                    the same for a task, which is a channel with a goal where one agent works
   --   {"text": "Write the page", "sent": true, "asked": 8, "task": {"from": 4, "waits": [30]}}
   --                                                             the first message of a task: what to do, the channel where it was asked, and the
-  --                                                             tasks that have to end before
+  --                                                             tasks that have to end before. With "archived" when a person ended it
   --   {"text": "...", "end": {"done": "..."}}                   how the agent of a task said that it ended: done, failed, or the questions that it asks
   --   {"text": "...", "sent": true, "asked": 40, "ended": 31}   the result of the task of the channel 31, for the bot that opened it
   --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z"}
