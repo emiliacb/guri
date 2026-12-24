@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MARKDOWN, WORDS } from "../markdown.js";
 import { PASSWORD, ROOT, createGateway, provider, until } from "../setup.js";
 
 const [UP, RIGHT, LEFT] = ["A", "C", "D"].map((letter) => `\x1b[${letter}`);
@@ -231,6 +232,21 @@ test("without an account Escape gives the message back", async () => {
   await until(() => !shown().includes("Connect your Mine account"));
   await sees("@helper wait");
   await press("\x05\x15");
+});
+
+test("it draws the Markdown of a message, and nothing in it can send codes to the terminal", async () => {
+  const words = () => shown().split("@guri draw").at(-1).replaceAll(" (https://example.com/a_b)", "").replace(/\s+|[│─┼]/g, " ").replace(/ +/g, " ");
+  rows.clear();
+  output = "";
+  screen.terminal.resize(88, 50);
+  provider.answers = [`${MARKDOWN}\x1b]0;broken\x07\x1b[31m\x9b2J`];
+  await press("@guri draw\r");
+  await sees("not closed");
+  await until(() => words().includes(WORDS), `${WORDS}\nin:\n${words()}`);
+  expect(shown()).toContain("guide (https://example.com/a_b)");
+  expect(output).toContain("\x1b[1mbold\x1b[0m");
+  expect(output).toContain("\x1b[36m    run(");
+  expect(output).not.toMatch(/\x1b\]0|\x1b\[31m|\x9b/);
 });
 
 test("/quit closes it", async () => {

@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { EMPTY, activityOf, connectUi, createApp, createNavigation, loadingText, threadOf, withoutSpaces } from "guri/ui";
+import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 
 const WHEEL_ROWS = 3;
 const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[2J"; // own screen, no automatic wrap, mouse wheel and drags, marked pastes
@@ -22,13 +23,9 @@ const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is alw
 // ─── Text ───────────────────────────────────────────────────────────────────────────────────────────
 
 const PLACE = "TEXT"; // where the text goes in a prompt
-const HANG = "\x1b[0;0m"; // invisible: after the indent of a row, which is not copied
-const SOFT = "\x1b[0;0;0m"; // the same, in a row that continues the one above
 const NEWLINE = "\uE000"; // a line break inside the editor, which would take a real one as Enter
 
-const paint = (code, text) => `\x1b[${code}m${text}\x1b[0m`;
 const clean = (text) => Bun.stripANSI(text).replace(/\t/g, "  ").replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, "");
-const wrap = (text, width) => Bun.wrapAnsi(text, width, { hard: true, trim: false }).split("\n");
 const fill = (style, text, plain) => style.includes(PLACE) ? style.replace(PLACE, () => text) : plain;
 
 /** Draws a prompt with the functions in ~/.zshrc. Detached, so zsh cannot take over the terminal. */
@@ -63,12 +60,14 @@ function cardText({ name, ...child }, picked) {
 export function messageRows({ person, author, content, waiting, color }, width, again = false, picked = false) {
   const called = color ? tint(color, `@${author}`) : `@${author}`;
   const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(90, "system") : paint(color ? 1 : "1;32", called)} `;
-  const plain = clean(content.text ?? "") || "(no reply)";
-  const text = content.loading ? content.loading : content.child ? cardText(content.child, picked) : waiting ? plain.split("\n").map((row) => paint(90, row)).join("\n") : plain;
+  const text = clean(content.text ?? "");
+  const drawn = content.loading || (content.child && cardText(content.child, picked));
   const indent = Bun.stringWidth(who);
+  const above = indent > width / 2; // too narrow to indent
+  const room = above ? width : width - indent;
+  const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting);
 
-  if (indent > width / 2) return ["", ...wrap(again ? text : who + text, width)]; // too narrow to indent
-  const rows = text.split("\n").flatMap((line) => wrap(line, width - indent).map((row, i) => (i ? SOFT : HANG) + row));
+  if (above) return ["", ...(again ? [] : [who]), ...rows];
   return ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
 }
 
@@ -228,7 +227,7 @@ function selectedParts(rows, { from, to }) {
   return rows.slice(a.row, b.row + 1).map((row, i) => {
     const mark = [SOFT, HANG].find((one) => row.includes(one));
     const before = mark ? Bun.stripANSI(row.slice(0, row.indexOf(mark))) : "";
-    const indent = before.trim() ? 0 : before.length; // a name can be copied
+    const indent = /[^ │]/.test(before) ? 0 : before.length; // a name can be copied
     const start = Math.max(indent, i ? 0 : a.column);
     return { row: a.row + i, soft: mark === SOFT, ...columns(row, start, a.row + i === b.row ? b.column + 1 : Infinity) };
   });
