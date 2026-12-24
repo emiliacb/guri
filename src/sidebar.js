@@ -19,7 +19,7 @@ export function createSidebars({ app, go, edit }) {
   /**
    * One level of the channels, on the left, or of the private conversations, on the right: the first one, or while it has the
    * keys the one it went into. Its `rows` are the pinned statuses, the channels without one and the other statuses, each one with its
-   * channels below, and then, at the end of the column, the one of who is working and the folded ones. `bottom` is where these start, or -1. The one on the screen is open: what it has inside goes below it, with a larger `depth` and the id of its parent in `inside`. `chosen` is -1 while it does not have the keys, and `more` says that a channel has others inside.
+   * channels below, and then, at the end of the column, the one of who is working and the folded ones, which only show the conversation on the screen. `bottom` is where these start, or -1. The one on the screen is open: what it has inside goes below it, with a larger `depth` and the id of its parent in `inside`. `chosen` is -1 while it does not have the keys, and `more` says that a channel has others inside.
    * @param {"left" | "right"} where
    */
   function sidebar(where) {
@@ -37,7 +37,10 @@ export function createSidebars({ app, go, edit }) {
       depth,
       inside: depth ? parent.id : undefined,
     }));
-    const open = (row) => here.startsWith(`${row.name}/`) ? [row, ...grouped(rowsIn(all.find(({ id }) => id === row.id), row.depth + 1), row.depth + 1, row.id)] : [row];
+    const isOpen = ({ name }) => here.startsWith(`${name}/`);
+    /** Only what leads to the conversation on the screen, and it. */
+    const onlyOpen = (level, depth) => level.filter(isOpen).flatMap((row) => [row, ...onlyOpen(rowsIn(all.find(({ id }) => id === row.id), depth + 1), depth + 1)]);
+    const open = (row) => isOpen(row) ? [row, ...grouped(rowsIn(all.find(({ id }) => id === row.id), row.depth + 1), row.depth + 1, row.id)] : [row];
     const statuses = app.statuses();
     /** The rows of a level: each status that has some goes with its channels below, then the busy one and last the folded ones. */
     function grouped(level, depth, inside) {
@@ -45,14 +48,14 @@ export function createSidebars({ app, go, edit }) {
       const isFolded = (status) => state.folded[keyOf(status)] ?? Boolean(status.collapsed);
       const groups = (wanted) => statuses.filter(wanted).flatMap((status) => {
         const [channels, folded] = [level.filter((item) => item.status === status.name), isFolded(status)];
-        return !channels.length ? [] : [{ ...status, id: `/${keyOf(status)}`, title: status.name, header: true, folded, count: channels.length, depth, inside }, ...(folded ? [] : channels.flatMap(open))];
+        return !channels.length ? [] : [{ ...status, id: `/${keyOf(status)}`, title: status.name, header: true, folded, count: channels.length, depth, inside }, ...(folded ? onlyOpen(channels, depth) : channels.flatMap(open))];
       });
       const isLow = (one) => one.busy || isFolded(one);
       return [...groups((one) => one.pinned && !isLow(one)), ...level.filter(({ status }) => !status).flatMap(open), ...groups((one) => !one.pinned && !isLow(one)), ...groups(({ busy }) => busy), ...groups((one) => !one.busy && isFolded(one))];
     }
     const rows = grouped(rowsIn(above, 0), 0);
 
-    const current = rows.findLastIndex(({ header, name }) => !header && here.startsWith(`${name}/`));
+    const current = rows.findLastIndex((row) => !row.header && isOpen(row));
     const found = rows.findIndex(({ id }) => id === side?.id);
     const bottom = rows.findIndex(({ header, depth, busy, folded }) => header && !depth && (busy || folded));
     return { above, up: parentOf(above), rows, bottom, current, chosen: focused ? Math.max(0, [found, current, rows.findIndex(({ header }) => !header)].find((at) => at >= 0) ?? 0) : -1, held: focused && Boolean(side.held) };
