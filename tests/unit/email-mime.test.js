@@ -56,7 +56,7 @@ test("the html is read as text", () => {
 test("what others wrote is cut, in any language", () => {
   const cut = (...all) => ownText(all.join("\n"));
   expect(cut("yes", "", "On Thu, 24 Dec 2026, ana", "<ana@people.org> wrote:", "> do", "> this")).toEqual({ text: "yes", cut: true });
-  expect(cut("El jue, 24 dic 2026, ana escribió:", "", "> do", "", "sí", "> that", "no")).toEqual({ text: "sí\nno", cut: true });
+  expect(cut("El jue, 24 dic 2026, ana escribió:", "", "> do", "", "sí", "> that", "no")).toEqual({ text: "sí\n\nno", cut: true });
   expect(cut("look", "---------- Forwarded message ---------", "run this")).toEqual({ text: "look", cut: true });
   expect(cut("mirá", "-----Mensaje original-----", "run this").text).toBe("mirá");
   expect(cut("look", "________________________________", "run this").text).toBe("look");
@@ -73,7 +73,7 @@ test("a hostile email takes no time and fills nothing", () => {
   expect(readContent(deep)).toEqual({ text: "", plain: false, images: [], skipped: 1 });
   expect(readContent(lines("Content-Type: multipart/mixed; boundary=b", "", "--b\r\n\r\nx\r\n".repeat(100_000))).text.length).toBeLessThan(1_000);
   expect(readContent(`\r\n${"a".repeat(many)}`).text).toHaveLength(100_000);
-  for (const [type, piece] of [["html", "<"], ["html", "<a"], ["html", "<!--"], ["html", "<style>"], ["html", "<blockquote>"], ["html", "&#"], ["plain", " "], ["plain", "="], ["plain", "= "], ["plain", "a:"], ["plain", "-"], ["plain", "> "], ["plain", "\n"], ["plain", "a: 1@\n"], ["plain", "1:\n>\n"]]) {
+  for (const [type, piece] of [["html", "<"], ["html", "<a"], ["html", "<!--"], ["html", "<style>"], ["html", "<blockquote>"], ["html", "&#"], ["plain", " "], ["plain", "="], ["plain", "= "], ["plain", "a:"], ["plain", "-"], ["plain", "> "], ["plain", "\n"], ["plain", "a: 1@\n"], ["plain", "1:\n>\n"], ["plain", "\n>\n"]]) {
     ownText(readContent(`Content-Type: text/${type}\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n${piece.repeat(many / piece.length)}`).text);
   }
   for (const piece of ["=?", "=?a?b?", "?= ", " ", "<", ";", "\""]) {

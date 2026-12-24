@@ -183,11 +183,12 @@ export function ownText(whole) {
 
 /** Takes out "On Thu, 24 Dec 2026, ana wrote:", which can have up to three lines, before what it quotes. */
 function dropIntroduction(lines) {
-  let end = lines.length;
-  while (end && !lines[end - 1]) end--;
+  while (lines.length && !lines.at(-1)) lines.pop();
+  const end = lines.length;
   let start = end;
   while (start && end - start < 3 && lines[start - 1]) start--;
   if (lines[end - 1]?.endsWith(":") && /\d/.test(lines.slice(start, end).join(" "))) lines.length = start;
+  lines.push("");
 }
 
 // ─── Writing one ─────────────────────────────────────────────────────────────────────────────────

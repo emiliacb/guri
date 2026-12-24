@@ -13,7 +13,7 @@ export const isAddress = (text) => text.length < 255 && ADDRESS.test(text);
 
 /** The address of a From in lowercase, or nothing if it does not have exactly one that nobody can read in another way. */
 export function addressOf(from = "") {
-  const [, inside, alone] = from.match(/^(?:(?:"(?:[^"\\]|\\.)*"|[^"<>@,;:()\\]*)\s*<([^<>\s]+)>|([^<>\s]+))$/) ?? [];
+  const [, inside, alone] = from.match(/^(?:(?:"(?:[^"\\]|\\.)*"\s*|[^"<>@,;:()\\]*)<([^<>\s]+)>|([^<>\s]+))$/) ?? [];
   const address = (inside ?? alone ?? "").toLowerCase();
   return isAddress(address) ? address : undefined;
 }

@@ -69,6 +69,15 @@ test("headers that can be read in two ways, or that are too long, are of nobody"
   for (const header of ["X-A: a\nX-B: b", "X-A: a\n", "X-A: a\rX-B: b", "X-A: \0", `X-A: ${"a".repeat(70_000)}`]) expect(checked({ headers: [header] })).toEqual(REFUSED);
 });
 
+test("a hostile header takes no time", () => {
+  const before = Date.now();
+  for (const piece of [" ", "a ", "\"", "\"\\", "<", "(", ")", ";", "a@", "a.", "=", "; dmarc=pass "]) {
+    const long = `a${piece.repeat(60_000 / piece.length)}b`;
+    for (const email of [{ from: long, proof: "mx.example.com" }, { to: long }, { id: long }, { proof: `mx.example.com; ${long}` }, { headers: [`Auto-Submitted: ${long}`] }, { headers: [`Precedence: ${long}`] }]) checked(email);
+  }
+  expect(Date.now() - before).toBeLessThan(1_000);
+});
+
 test("what a program sent is not answered", () => {
   for (const header of ["Auto-Submitted: auto-replied", "Auto-Submitted: auto-generated; x=y", "Precedence: bulk", "List-Id: <a.b>", "List-Unsubscribe: <a>", "X-Autoreply: yes", "Return-Path: <>", "Content-Type: multipart/report; boundary=a"]) {
     expect(checked({ headers: [header] }), header).toEqual(REFUSED);
