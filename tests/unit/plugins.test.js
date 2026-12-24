@@ -14,11 +14,11 @@ const blocksOf = (skill, ...languages) => languages.map((language) => readFileSy
 test("a folder with the name of an included plugin replaces it", async () => {
   const dir = mkdtempSync(join(tmpdir(), "guri-test-"));
   const plugins = new Plugins(dir);
-  expect(plugins.names()).toEqual(["boat", "claude", "tui", "wui"]);
+  expect(plugins.names()).toEqual(["boat", "claude", "email", "tui", "wui"]);
   expect(plugins.folderOf("tui")).toBe(join(ROOT, "plugins", "tui"));
 
   addPlugin(dir, "tui", "export const start = () => 'mine';", { "tui/ui/open": "start" });
-  expect(plugins.names()).toEqual(["boat", "claude", "wui", "tui"]);
+  expect(plugins.names()).toEqual(["boat", "claude", "email", "wui", "tui"]);
   expect((await plugins.load("tui")).start()).toBe("mine");
   writeFileSync(join(dir, "plugins", "tui", "tui.js"), "export const start = () => 'changed';");
   await plugins.forget();
@@ -147,7 +147,7 @@ test("the binaries carry what they say", async () => {
   // The core does not use these, so they could have been left out.
   const code = `import { Fatal } from "guri";
     export async function start() {
-      const modules = ["http2", "vm", "worker_threads", "zlib"].map((name) => import("node:" + name));
+      const modules = ["http2", "tls", "vm", "worker_threads", "zlib"].map((name) => import("node:" + name));
       const used = [(await Promise.all(modules)).every((one) => Object.keys(one).length), Bun.YAML.parse("a: 1").a, Bun.gunzipSync(Bun.gzipSync("abc")).length, new Fatal("x").message];
       console.log(used.join());
       process.exit(0);
