@@ -87,10 +87,8 @@ export function createPaths(guri) {
     if (model && !agent.model) throw new Error(`${agent.name} is a person`);
     if (model && tool && agent.name !== bot) throw new Fatal("a bot only changes its own model", 403);
 
-    if (model) guri.saveAgent({ ...agent, model });
-    if (hex) guri.sql("UPDATE agents SET color = ? WHERE name = ?", hex, agent.name);
-    if (profile !== undefined) guri.sql("UPDATE agents SET profile = ? WHERE name = ?", profile === "-" ? null : profile || null, agent.name);
-    if (!tool && (status !== undefined || before !== undefined)) guri.editAgent(agent.name, { status, before });
+    guri.checkModel(model);
+    guri.editAgent(agent.name, { model: model || undefined, color: hex || undefined, profile: profile === "-" ? "" : profile, ...(!tool && { status, before }) }, tool ? bot : person);
     guri.onChange();
     guri.onSettings();
     return guri.agent(agent.name);
@@ -166,8 +164,8 @@ export function createPaths(guri) {
     },
     "DELETE /agents/:name/password": {
       by: "owner", params: ["name"], help: "take away the access of a person. What they wrote stays, and an invitation gives it back",
-      run({ name }) {
-        guri.sessions.remove(String(name).replace(/^@/, ""));
+      run({ name }, { person }) {
+        guri.sessions.remove(String(name).replace(/^@/, ""), person);
         return { text: `${name} cannot log in anymore.` };
       },
     },
@@ -265,6 +263,14 @@ export function createPaths(guri) {
       run(changes, who) {
         const { name, profile } = editAgent(changes, who);
         return `${name}: ${profile ?? "it has no profile"}`;
+      },
+    },
+    "GET /agents/:name/log": {
+      by: "person bot", params: ["name"], help: "what an agent had before each change, oldest first, with who made it: its model, color, profile and status, and whether it could log in",
+      call: "{name}: what an agent had before each change.",
+      run({ name }) {
+        if (!guri.agent(name)) throw new Fatal(`there is no agent called ${name}. Write the name without the @`, 404);
+        return guri.logOf("agents", name);
       },
     },
     "PUT /agents/:name/accounts/:model": {

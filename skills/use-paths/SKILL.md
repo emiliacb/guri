@@ -54,6 +54,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /agents | person | Everybody, with the account that each bot needs from them |
 | POST /agents | person, bot | name, model for a bot, and profile. The tool agent |
 | PATCH /agents/:name | person, bot | Any of profile, model, color, status, before. A person only changes their own profile, and anybody the profile and the model of a bot. Each one only changes their own color. An empty profile removes it. The tool profile |
+| GET /agents/:name/log | person, bot | As the one of a message. In `access`, whether they could log in |
 | PUT, DELETE /agents/:name/accounts/:model | person | secret. Their own account for the bots with that model, or a secret that a plugin asked for |
 | secret/read, secret/save | code | name, like `<plugin>/<what>`, and secret. What a plugin keeps for the person who asks |
 | PUT /agents/:name/away | person, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |

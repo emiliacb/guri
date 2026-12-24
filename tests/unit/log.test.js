@@ -29,13 +29,39 @@ test("a channel keeps what it had before each change, one entry for all that cha
   close(guri);
 });
 
+test("an agent keeps what it had, and never a password or an account", async () => {
+  const guri = createGuri();
+  guri.saveAgent({ name: "bea", model: null, password: null });
+  const edit = (name, changes, person) => guri.call("PATCH /agents/:name", { name, ...changes }, { person });
+  const log = (name) => guri.call("GET /agents/:name/log", { name }, { person: "ana" });
+  guri.editStatus("todo", {});
+  guri.saveAgent({ name: "helper", model: "sonnet", password: null });
+  edit("helper", { profile: "helps", model: "mine" }, "emilia");
+  expect(log("helper")).toEqual([{ at, by: "emilia", was: { model: "sonnet", profile: null } }]);
+  edit("guri", { profile: "helps" }, "emilia");
+  edit("guri", { profile: "helps", status: "todo" }, "ana");
+  provider.answers = [[["color", { color: "red" }]], "done"];
+  const before = guri.agent("guri").color;
+  await say(guri, "@guri be red");
+  expect(log("guri")).toEqual([{ at, by: "emilia", was: { profile: null } }, { at, by: "ana", was: { status: null } }, { at, by: "guri", was: { color: before } }]);
+
+  const choose = (given, person) => guri.sessions.setPassword("bea", given, { person, address: "1.1.1.1" });
+  await choose({ password: "a long password", code: guri.sessions.invite("bea").code });
+  await guri.connect("bea", "mine", "token-x");
+  await choose({ password: "another password", old: "a long password" }, "bea");
+  guri.sessions.remove("bea", "emilia");
+  expect(log("bea")).toEqual([{ at, by: "bea", was: { access: false } }, { at, by: "emilia", was: { access: true } }]);
+  expect(() => log("nobody")).toThrow("no agent");
+  close(guri);
+});
+
 test("a chat.db without the columns gets them, with all that it had", () => {
   const guri = createGuri();
   guri.create("sales", "emilia");
   guri.editChannel(guri.channelId("sales"), { goal: "sell ten" }, "emilia");
   close(guri);
   const old = new Database(join(guri.dir, "chat.db"));
-  for (const table of ["channels"]) old.exec(`ALTER TABLE ${table} DROP COLUMN log`);
+  for (const table of ["channels", "agents"]) old.exec(`ALTER TABLE ${table} DROP COLUMN log`);
   old.close();
   const again = createGuri(guri.dir);
   expect(again.channelRows().find(({ path }) => path === "sales")).toMatchObject({ goal: "sell ten" });

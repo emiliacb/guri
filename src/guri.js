@@ -365,12 +365,16 @@ export class Guri extends Db {
   /** What answers for a bot. Nothing for a person. */
   modelOf = (name) => this.models.find((model) => model.name === this.agent(name).model);
 
+  checkModel(model) {
+    const models = this.models.map((one) => one.name);
+    if (model && !models.includes(model)) throw new Fatal(`the model can be ${models.join(", ")}`);
+  }
+
   /** @param {Member} agent */
   saveAgent({ name, model, password }) {
     if (!isPath(name) || /[/ ]/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
     if (!this.agent(name) && this.channels().some((path) => path.split("/")[0] === name)) throw new Fatal(`there is already a channel called ${name}`, 409);
-    const models = this.models.map((one) => one.name);
-    if (model && !models.includes(model)) throw new Fatal(`the model can be ${models.join(", ")}`);
+    this.checkModel(model);
     this.sql("INSERT INTO agents (name, model, password) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password);
     this.attention.start(name);
     if (model && !this.bots.has(name)) this.load(name);
@@ -469,7 +473,7 @@ export class Guri extends Db {
   editChannel(id, { status, before, ...changes }, person, by = person) {
     const other = this.agentIn(this.channelPath(id), person);
     super.editChannel(id, other ? changes : { status, before, ...changes }, by);
-    if (other) this.editAgent(other.name, { status, before: before && this.agentIn(this.channelPath(before), person)?.name });
+    if (other) this.editAgent(other.name, { status, before: before && this.agentIn(this.channelPath(before), person)?.name }, by);
     this.onChange();
   }
 

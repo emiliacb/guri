@@ -40,7 +40,7 @@ export class Db {
     if (Bun.semver.order(version, "3.45.0") < 0) throw new Fatal(`the SQLite of this computer is ${version}, and guri needs 3.45 or later. On a Mac it comes with the system: update macOS`);
     this.db.exec(PRAGMAS);
     this.db.exec(SCHEMA);
-    for (const table of ["channels"]) if (!this.sql("SELECT 1 FROM pragma_table_info(?) WHERE name = 'log'", table).length) this.db.exec(`ALTER TABLE ${table} ADD COLUMN log BLOB`);
+    for (const table of ["channels", "agents"]) if (!this.sql("SELECT 1 FROM pragma_table_info(?) WHERE name = 'log'", table).length) this.db.exec(`ALTER TABLE ${table} ADD COLUMN log BLOB`);
   }
 
   sql = (query, ...values) => this.db.query(query).all(...values);
@@ -74,8 +74,8 @@ export class Db {
 
   /**
    * Changes a row and says it in its log, in one step: who did it, when, and what the fields that changed had before.
-   * @param {"messages" | "channels"} table a message has its log inside its content
-   * @param {number} id
+   * @param {"messages" | "channels" | "agents"} table a message has its log inside its content
+   * @param {number | string} id the name, for an agent
    * @param {string} by
    * @param {Record<string, any>} before what it has
    * @param {Record<string, any>} after the fields to change. Never one that is a secret
@@ -89,13 +89,13 @@ export class Db {
     const add = (log) => `jsonb_insert(coalesce(${log}, '[]'), '$[#]', jsonb(?))`;
     this.db.transaction(() => {
       save();
-      this.sql(table === "messages" ? `UPDATE messages SET content = jsonb_set(content, '$.log', ${add("content -> '$.log'")}) WHERE id = ?` : `UPDATE ${table} SET log = ${add("log")} WHERE id = ?`, JSON.stringify(entry), id);
+      this.sql(table === "messages" ? `UPDATE messages SET content = jsonb_set(content, '$.log', ${add("content -> '$.log'")}) WHERE id = ?` : `UPDATE ${table} SET log = ${add("log")} WHERE ${table === "agents" ? "name" : "id"} = ?`, JSON.stringify(entry), id);
     })();
     return true;
   }
 
   /** @returns {{ at: number, by: string, was: Record<string, any> }[]} oldest first */
-  logOf = (table, id) => JSON.parse(this.sql(`SELECT json(${table === "messages" ? "content -> '$.log'" : "log"}) AS log FROM ${table} WHERE id = ?`, id)[0]?.log ?? "[]");
+  logOf = (table, id) => JSON.parse(this.sql(`SELECT json(${table === "messages" ? "content -> '$.log'" : "log"}) AS log FROM ${table} WHERE ${table === "agents" ? "name" : "id"} = ?`, id)[0]?.log ?? "[]");
 
   /** Changes fields of the content of a message. */
   amend = ({ id, content }, by, fields) => this.change("messages", id, by, content, fields, () => this.sql("UPDATE messages SET content = jsonb_patch(content, jsonb(?)) WHERE id = ?", JSON.stringify(fields), id));
@@ -156,11 +156,22 @@ export class Db {
 
   /**
    * @param {string} name of an agent
-   * @param {{ status?: string, before?: string | null }} changes as in editChannel(), but `before` is the name of another agent
+   * @param {{ status?: string, model?: string, color?: string, profile?: string, before?: string | null }} changes as in editChannel(), but `before` is the name of another agent
+   * @param {string} by who does it
    */
-  editAgent(name, { status, before }) {
-    if (status !== undefined) this.sql("UPDATE agents SET status = ? WHERE name = ?", this.statusId(status), name);
+  editAgent(name, { status, model, color, profile, before }, by) {
+    const after = Object.fromEntries(Object.entries({ status, model, color, profile }).filter(([, value]) => value !== undefined).map(([field, value]) => [field, value || null]));
+    const values = { ...after, ...("status" in after && { status: this.statusId(after.status) }) };
+    this.change("agents", name, by, this.agent(name), after, () => {
+      for (const [field, value] of Object.entries(values)) this.sql(`UPDATE agents SET ${field} = ? WHERE name = ?`, value, name);
+    });
     if (before !== undefined) this.place("agents", "name", this.agents().map((agent) => agent.name), name, before);
+  }
+
+  /** @param {string | null} hash of the password of a person, or nothing to take their access away. The log only says whether they had it */
+  editPassword(name, hash, by) {
+    const save = () => this.sql("UPDATE agents SET password = ? WHERE name = ?", hash, name);
+    if (!this.change("agents", name, by, { access: Boolean(this.agent(name).password) }, { access: Boolean(hash) }, save)) save();
   }
 
   /**
