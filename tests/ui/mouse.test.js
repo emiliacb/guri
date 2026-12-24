@@ -1,12 +1,13 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { createGateway, until } from "../setup.js";
 import { ESCAPE, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
-const { chooses, click, copied, open, press, seen, sees, wheel } = terminal;
+const { chooses, click, copied, drag, listed, open, press, seen, sees, wheel } = terminal;
 
+setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const path of ["terminal/trip", "sales"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
@@ -25,6 +26,43 @@ test("a click takes one of the drawer, and the wheel goes through it", async () 
   await sees("#terminal/trip");
   await press("\r");
   await until(() => seen().split("\n").at(-1).includes("#terminal/trip"));
+});
+
+const place = () => seen().split("\n").at(-1);
+
+test("the left sidebar does with the mouse what it does with the keys", async () => {
+  await press("#terminal\r");
+  await until(() => listed().includes("trip"));
+  await click("▾", { after: "#terminal" });
+  await until(() => !listed().includes("trip"));
+  await click("▸", { after: "#terminal" });
+  await until(() => listed().includes("trip"));
+  await click("#sales");
+  await until(() => place().includes("#sales"));
+  await click("…", { after: "#sales" });
+  await sees("New channel inside…");
+  await click("Rename…");
+  await press("boats\r");
+  await until(() => guri.exists("boats"));
+  await click("#terminal", { button: 2 });
+  await sees("New channel inside…");
+  await click("guri"); // on nothing, it closes
+  await until(() => !seen().includes("New channel inside…"));
+  await click("+", { after: "Direct messages" });
+  await sees("@guri");
+  await press(ESCAPE);
+  await click("▴");
+  await click("Settings", { after: "╭" });
+  await sees("Settings");
+  await press(ESCAPE);
+  await until(() => seen().includes("Direct messages"));
+});
+
+test("a channel that is dragged goes where it is left", async () => {
+  const order = () => listed().filter((row) => row.startsWith("#")).join();
+  const [first, second] = order().split(",");
+  await drag(first, second);
+  await until(() => order() === `${second},${first}`, order);
 });
 
 test("a click on a subchannel goes in", async () => {

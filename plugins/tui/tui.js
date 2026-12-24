@@ -143,7 +143,7 @@ function openScreen(app, attach) {
       selection = undefined;
       if (dragged) drop();
       else if (!moved && pressed) pressed.run();
-      else if (!moved && !isOnSide(at)) navigation.close();
+      else if (!moved && (!isOnSide(at) || navigation.drawer().items.length)) navigation.close();
       pressed = undefined;
     }
     redraw();
@@ -198,7 +198,7 @@ function openScreen(app, attach) {
       tab: (view) => { navigation.choose(where, view); navigation.close(); },
       seek: navigation.seek,
       does: (row, index) => ({
-        run: () => navigation.click(where, row.id),
+        open: () => navigation.click(where, row.id),
         menu: () => navigation.menu(where, row.id),
         unfold: () => navigation.unfold(where, row.id),
         stop: () => navigation.edit("DELETE /channels/:channel/turn", { channel: row.id }),
