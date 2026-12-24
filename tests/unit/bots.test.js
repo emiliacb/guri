@@ -64,6 +64,14 @@ test("/clear and /compact change only that conversation", async () => {
   expect(lastRead()).toContain("ONE");
 });
 
+test("/clear and /compact say in a channel that they only work in private", async () => {
+  const guri = createGuri();
+  await say(guri, "@guri hello");
+  for (const name of ["clear", "compact"]) expect(await say(guri, `/${name}`)).toBe(`Error: /${name} only works in a private conversation. Write @guri alone to go to yours`);
+  expect(await say(guri, "/compact", "guri/emilia")).toBe("There is nothing to compact.");
+  expect(provider.requests).toHaveLength(1);
+});
+
 test("what arrives while it works waits, and goes together for each person", async () => {
   const guri = createGuri();
   provider.answers = [[["bash", { command: "sleep 0.2" }]], "first", "second", "third"];

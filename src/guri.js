@@ -173,7 +173,23 @@ const SETTINGS = {
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
  * @property {{ name: string, title: string, url: string, env?: string }} [key] the API key that it needs, and the environment variable that can have it
  * @property {string} [when] for a plugin: the name in config.json that turns it on. Without a value there, it is as if the plugin did not say this path
+ * @property {string} [view] its title, if what it returns is a View. A person has to be able to reach it
  * @property {(input: Record<string, any>, who: Who) => any} run returns a text, or an object with a `text` and what an After has
+ */
+
+/**
+ * What a path with `view` returns: a list that any UI can show, as it wants. `title` goes over the one of the path. It is plain data, and its texts are only text.
+ * @typedef {{ title?: string, rows: ViewRow[] }} View
+ */
+/**
+ * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it.
+ * @typedef {{ id: string | number, title: string, text?: string, status?: string, inside?: ViewRow[], actions?: ViewAction[] }} ViewRow
+ */
+/**
+ * Something to do with a row: the first one is what Enter or a click does. It runs `path` for the person who is looking, so it has to be
+ * one that they can reach, and if it returns the id of a channel in `join` their screen goes there. `key` is one character, and
+ * `confirm` what to ask them before.
+ * @typedef {{ title: string, path: string, input?: Record<string, any>, key?: string, confirm?: string }} ViewAction
  */
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────
@@ -214,6 +230,8 @@ export class Guri extends Db {
   onChange = () => {};
   /** @type {(channel: number, text: string) => void} called when something goes wrong in a channel and there is no message about it */
   onNotice = () => {};
+  /** @type {(path: string) => void} called when what a view returns is not the same anymore */
+  onRefresh = () => {};
   /** @type {(person: string, channel: number) => Screen[]} the ones that person has open in the channel */
   screens = () => [];
   /** @type {Map<string, { key: Buffer, accounts: Record<string, string> }>} the people who logged in, with the accounts they connected, by model */
@@ -262,7 +280,8 @@ export class Guri extends Db {
       const before = paths.get(path);
       if (replaces && !before) continue;
       if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
-      const { key } = { ...before, ...facts };
+      const { key, view, by } = { ...before, ...facts };
+      if (view && !by?.includes("person")) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person"`);
       const run = async (input, who = {}) => {
         const { [name]: run } = await this.plugins.load(plugin);
         if (typeof run !== "function") throw new Fatal(`${path} needs ${name}, and the plugin ${plugin} does not export it`);
@@ -301,6 +320,9 @@ export class Guri extends Db {
 
   /** The paths that have a name, which a "person" writes as /commands and a "bot" uses as tools. The ones with `call` a bot only reaches with the tool of that name. */
   usable = (by) => [...this.paths.values()].filter((one) => one.as && one.by?.includes(by) && !(by === "bot" && one.call));
+
+  /** What the plugins have to show, besides the channels. */
+  views = () => [...this.paths.values()].filter(({ view }) => view).map(({ path, view }) => ({ path, title: view }));
 
   // The agents and the settings
 
