@@ -31,5 +31,5 @@ test("what a terminal missed is one notification, without the channel that is in
 
   terminal.output = "";
   guri.attention.fail("guri could not finish: no money", { channel: guri.channelId("sales"), author: "guri" });
-  await until(() => terminal.shown().match(/#sales +4!/), () => terminal.shown());
+  await until(() => terminal.shown().match(/#sales +●/), () => terminal.shown());
 }, 30_000);

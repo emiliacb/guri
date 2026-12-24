@@ -7,12 +7,11 @@ export const canRename = ({ view, header, name }) => !view && !header && (name.s
 /**
  * @typedef {{ title: string, is?: string, key?: string, checked?: boolean, inside?: Option[], run?: () => void }} Option with `inside`, one of those is the one that it has now. `is` names the ones that a screen can do its own way
  * @param {any} row what sidebar() says of it
- * @param {any[]} statuses
  * @param {any} me the row of the person who looks
  * @param {any} on what each option does, by name
  * @returns {Option[][]} in groups
  */
-export function optionsOf(row, statuses, me, on) {
+export function optionsOf(row, me, on) {
   const inside = row.more ? [{ title: "See what is inside", is: "inside", run: on.inside }] : [];
   const fold = { title: row.folded ? "Unfold" : "Fold", run: on.open };
   if (row.part && row.header) return [[fold]];
@@ -23,10 +22,8 @@ export function optionsOf(row, statuses, me, on) {
       { title: "Folded when guri opens", checked: Boolean(row.collapsed), run: () => on.edit({ collapsed: !row.collapsed }) },
     ], [{ title: row.key ? `Change its key, ${row.key}` : "Give it a key", run: on.key }]];
   }
-  const choices = [{ name: "", title: "No status" }, ...statuses.filter(({ busy }) => !busy).map(({ name, key }) => ({ name, title: name, key }))]
-    .map(({ name, title, key }) => ({ title, key, checked: name === (row.status ?? ""), run: () => on.status(name) }));
   const away = awayOptions(me, on.away);
   const task = row.task ? [[...(row.task.state === "working" ? [{ title: "Stop it", is: "stop", run: on.stop }] : []), ...(row.task.state === "done" ? [] : [{ title: "Archive it", is: "archive", run: on.archive }])]].filter((group) => group.length) : [];
-  return [[{ title: "Open", is: "open", run: on.open }, ...inside], ...task, [{ title: "Status", is: "status", inside: choices }, { title: "Notify me of", inside: levelOptions(row, on.alerts) }, ...(away.length ? [{ title: "If I do not see it, tell me", inside: away }] : [])],
+  return [[{ title: "Open", is: "open", run: on.open }, ...inside], ...task, [{ title: "Notify me of", inside: levelOptions(row, on.alerts) }, ...(away.length ? [{ title: "If I do not see it, tell me", inside: away }] : [])],
     [{ title: "New channel inside…", is: "create", run: on.create }, ...(canRename(row) ? [{ title: "Rename…", is: "rename", run: on.rename }] : [])]];
 }

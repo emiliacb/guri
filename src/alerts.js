@@ -1,7 +1,7 @@
 /** What a person is notified of, as the screens say it, and what a screen tells the gateway of what is in front of them. The browser loads this file too, so it cannot use anything of Bun. */
 
 /** What a person can choose for each channel, and how it is called. */
-export const LEVELS = { all: "All messages", mentions: "Only what is for me", nothing: "Nothing, only the count" };
+export const LEVELS = { all: "All messages", mentions: "Only what is for me", nothing: "Nothing" };
 
 /**
  * The options for a row of a channel, the first one to have what the channel above has.
