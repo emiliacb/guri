@@ -9,6 +9,7 @@ import { EMPTY, activityOf, createApp, createNavigation, loadingText, machineLin
 import { alertOf } from "./alert.js";
 import { NEWLINE, lineOf, lineRow, typeIn } from "./line.js";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
+import { goOut } from "./out.js";
 import { selectedParts, selectedText } from "./selection.js";
 import { createSettings } from "./settings.js";
 
@@ -303,6 +304,7 @@ export async function open({ url, unix, image, openTerminal, state }) {
 }
 
 function openScreen(app, attach) {
+  app.goOut = (path, input, on) => goOut(app.call, path, input, on);
   const { state } = app;
   const { stdin, stdout } = process;
   const keys = new PassThrough();
