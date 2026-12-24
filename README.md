@@ -24,7 +24,7 @@ With [Bun](https://bun.sh), `bun src/main.js tui` does the same without a binary
 - `dist/guri-core`: without plugins
 - `dist/guri-full`: with Claude, the terminal and the web
 
-A plugin adds paths of its own or replaces any of them: a provider like Claude, an agent like @claude, a command, a whole UI.
+A plugin adds paths of its own or replaces any of them: a provider like Claude, an agent like @claude, a command, a view that the screens show as a tab, a whole UI.
 
 Your data is in `~/.guri`, and your plugins in `~/.guri/plugins`. One with the name of an included plugin replaces it.
 
@@ -37,4 +37,4 @@ From the source, guri goes on with the new code each time that it changes, if `g
 
 After cloning it, `git config core.hooksPath .githooks` turns on the check of the commits.
 
-Write `/help` inside to see the commands. In both screens ← goes to the channels and → to the private conversations, one level at a time: ↑ and ↓ choose, → goes into one and ← goes back, Enter opens it to write there, Space opens it and stays, Tab goes to the other side and Escape back to the text.
+Write `/help` inside to see the commands. In both screens ← goes to the channels and → to the private conversations, one level at a time: ↑ and ↓ choose, → goes into one and ← goes back, Enter opens it to write there, Space opens it and stays, Tab goes to the other side and Escape back to the text. With tabs, ← from the first level or ↑ from the first row goes to them.
