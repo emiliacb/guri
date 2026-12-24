@@ -567,6 +567,7 @@ export class Guri extends Db {
 
   addMember(path, name) {
     this.sql("UPDATE agents SET channels = json_insert(channels, '$[#]', ?) WHERE name = ?", this.channelId(path), name);
+    this.onChange();
   }
 
   /** @returns {number} the id of a new channel */

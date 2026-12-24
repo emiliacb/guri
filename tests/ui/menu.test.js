@@ -58,10 +58,10 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
   await open("#terminal");
   await press("End");
   await press("Enter", "\r");
+  await until(() => value('!document.querySelector("ui-menu") && document.activeElement.matches("#left .naming .small") && document.activeElement.value === "terminal"'), "the field with its name");
+  expect(await place()).toContain("#sales");
+  await press("Escape");
   await closed();
-  expect(await value('document.querySelector("#field").value')).toBe("/rename terminal");
-  await opens("#terminal");
-  await value('document.querySelector("#field").value = ""');
 
   await write("#sales");
   await shows("left", "#terminal,▾ doing,#sales");

@@ -3,17 +3,16 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, the names of the channels in places.js, and what reads Markdown in markdown.js. The browser loads the five files, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, the names of the channels in places.js, what is asked for in secrets.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { connect } from "./client.js";
 import { readPlace, startOfPlace, writePlace } from "./places.js";
+import { createSecrets } from "./secrets.js";
 import { createSidebars, readView } from "./sidebar.js";
 
 export { parseMarkdown } from "./markdown.js";
+export { withoutSpaces } from "./secrets.js";
 export { connect };
-
-/** A secret as it was before a terminal or a chat put spaces and line breaks in it, even the ones that cannot be seen. */
-export const withoutSpaces = (text) => text.replace(/[\s\p{Z}\p{C}]+/gu, "");
 
 const RECONNECT_MS = 1_000;
 
@@ -23,8 +22,7 @@ function callOf(text, channel, person) {
 
   if (first === "/join" && named) return ["PUT /channels/:channel/members/:name", { channel: named, name: person }];
   if (first === "/create" && named) return ["POST /channels", { channel: named }];
-  const place = readPlace(text);
-  return place ? ["GET /channels/:channel", { channel: place }] : ["POST /messages", { channel, text }];
+  return ["POST /messages", { channel, text }];
 }
 
 /**
@@ -184,9 +182,18 @@ export function createApp(where, { state, quit }) {
     if (typeof state.channel !== "number") state.channel = null;
   }
 
+  /** Goes to a place, which it creates if it is not there. An @name alone is an agent, and nobody is created by writing it. */
+  function visit(place) {
+    return gateway.call("GET /channels/:channel", { channel: place }).catch((error) => {
+      if (error.status !== 404 || /^@[^/]*$/.test(place)) throw error;
+      return gateway.call("POST /channels", { channel: place });
+    });
+  }
+
   async function submit(text, channel, before) {
     try {
-      const { join, id } = await gateway.call(...callOf(text, moves === before ? channel : state.channel, state.person)); // what was typed after "@guri" is for guri
+      const place = readPlace(text);
+      const { join, id } = await (place ? visit(place) : gateway.call(...callOf(text, moves === before ? channel : state.channel, state.person))); // what was typed after "@guri" is for guri
       if (id > last && live) await new Promise((done) => waiters.push({ id, done })); // so whoever waits for this already sees the message
       if (!join) return;
       moves++;
@@ -247,7 +254,7 @@ export function createApp(where, { state, quit }) {
 // ─── What the UIs do the same way ─────────────────────────────────────────────────────────────────
 
 /** What the screen says while no channel is open. */
-export const EMPTY = ["No channel is open", "← channels · dm →", "# or @ goes to one, / shows the commands"];
+export const EMPTY = ["No channel is open", "← channels · dm →", "# goes to one or creates it · @ goes to an agent · / shows the commands"];
 
 /** When something was: the time, and the day too if it was not today. */
 export const when = (at) => new Date(at).toLocaleString("en-GB", { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" });
@@ -307,7 +314,6 @@ export function threadOf(messages, busy) {
   return replied ? items : [...items, { type: "reply" }];
 }
 
-const PASSWORDS = ["the password that you have", "the new password", "the new password again"]; // what /password asks for, in order
 const HELD_MS = 110; // two Backspaces closer than this are one that is held down
 
 /**
@@ -326,12 +332,12 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
   let hidden = false; // the drawer, until something is typed
   let names; // of the channels and private conversations, to complete them
   let picked; // the id of the message of a subchannel, selected with the arrows
-  let copied; // the timer of its notice
+  let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
-  let asking; // for the account that a bot needs, with the message that waits for it in `pending`
 
-  const sides = createSidebars({ app, go, edit });
+  const sides = createSidebars({ app, go, edit, tell });
+  const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
 
   function go(channel) {
     Object.assign(state, { channel, scroll: (erased.times = 0) });
@@ -373,6 +379,12 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     });
   }
 
+  function tell(text, ms = 5_000) {
+    clearTimeout(done?.timer);
+    done = { text, timer: setTimeout(() => { done = undefined; redraw(); }, ms) };
+    redraw();
+  }
+
   /** What a key does with the subchannels on the screen. Up selects one when nothing is typed. False if it is for the text. */
   function cardKey(key) {
     const shown = cards();
@@ -407,52 +419,6 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     [picked, chosen] = [undefined, 0];
   }
 
-  /** What the person gave for the account. The message that was waiting for it goes after. */
-  async function connectAccount(written) {
-    const secret = withoutSpaces(written);
-    const { model, bot, pending, channel } = asking;
-    if (!secret) return cancel();
-    try {
-      await app.call("PUT /agents/:name/accounts/:model", { name: state.person, model, secret });
-      asking = undefined;
-      state.notice = pending ? "" : `@${bot} can use your account now`;
-      if (pending) app.send(pending, channel);
-    } catch (error) { if (asking) asking.problem = error.message; }
-    redraw();
-    return asking?.problem;
-  }
-
-  /** The password that the person has, the new one and the new one again: one at a time, or the three in a list. */
-  async function changePassword(written) {
-    const given = [...asking.given, ...[written].flat()];
-    asking = { ...asking, given, label: PASSWORDS[given.length], problem: "" };
-    if (given.length === PASSWORDS.length) {
-      try {
-        if (given[1] !== given[2]) throw new Error("the new passwords do not match");
-        state.notice = (await app.call("PUT /agents/:name/password", { name: state.person, old: given[0], password: given[1] })).text;
-        asking = undefined;
-      } catch (error) { asking = { ...asking, given: [], label: PASSWORDS[0], problem: error.message }; }
-    }
-    redraw();
-    return asking?.problem;
-  }
-
-  /** What a command that is a route answers is only shown here, and never stays in a channel: an invitation is copied too. */
-  async function ask({ route, params }, words) {
-    const done = await edit(route, Object.fromEntries(params.map((param, i) => [param.replace("?", ""), words[i]])));
-    if (!done) return;
-    await api.copy(done.link ?? done.code ?? "", copier);
-    state.notice = done.text ?? "done";
-    redraw();
-  }
-
-  /** The message goes back to where it was written. */
-  function cancel() {
-    field.set(asking.pending);
-    asking = undefined;
-    redraw();
-  }
-
   /** Two Backspaces with nothing written leave the channel. Holding it down to erase a text does not. */
   function erase() {
     const held = Date.now() - erased.at < HELD_MS;
@@ -482,11 +448,7 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
 
   function attend(key) {
     if (key !== "backspace") erased.times = 0;
-    if (asking) {
-      if (key === "escape") cancel();
-      else if (key === "tab") api.copy(asking.command, copier);
-      return ["escape", "tab", "up", "down"].includes(key);
-    }
+    if (secrets.asking()) return secrets.press(key);
     if (key === "escape" && !sides.question()) {
       if (!sides.isOpen() && picked === undefined && !matches().items.length && app.work(state.channel)) app.call("DELETE /channels/:channel/turn", { channel: state.channel }).catch(warn);
       release();
@@ -523,25 +485,12 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
     },
     /** What was written, on Enter. */
     submit(text) {
-      if (asking) return void api.connect(text);
-      Object.assign(state, { notice: "", scroll: 0 });
-      const [word, ...words] = text.split(/\s+/);
-      const direct = app.commands().find(({ route, name }) => route && word === `/${name}`);
-      if (direct?.name === "password") {
-        asking = { given: [], label: PASSWORDS[0], command: "", pending: "", problem: "" };
-        return redraw();
-      }
-      if (direct) return void ask(direct, words);
-      const [, named, off] = text.match(/^\/@(\S+)( off)?$/) ?? [];
-      const account = app.accounts().find(({ bot }) => bot === named);
-      if (account && off) return edit("DELETE /agents/:name/accounts/:model", { name: state.person, model: account.model });
-      if (account) {
-        asking = { ...account, pending: "", problem: "" };
-        return redraw();
-      }
+      if (!secrets.asking()) Object.assign(state, { notice: "", scroll: 0 });
+      if (secrets.submit(text)) return;
       if (text === "/quit") return app.quit();
       try {
-        if (state.channel === null && text && !readPlace(text) && !/^\/(join|create)\b/.test(text)) throw new Error("go to a channel first, with # or @");
+        const place = readPlace(text);
+        if (state.channel === null && text && !place && !/^\/(join|create)\b/.test(text)) throw new Error("go to a channel first, with # or @");
         if (text) app.send(text, state.channel);
       } catch (error) {
         state.notice = error.message;
@@ -554,16 +503,14 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       if (!text.trim() || !run) return;
       try {
         await run(text);
-        clearTimeout(copied);
-        copied = setTimeout(() => { copied = undefined; redraw(); }, 2_000);
+        tell("copied", 2_000);
       } catch (error) { state.notice = `could not copy: ${error.message}`; }
       redraw();
     },
-    /** The account to ask for: what it is, the `command` that gives it and the `problem` with the last try. Or the password, with what is `given` and the `label` of what comes next. What is written is secret then. */
-    asking: () => asking,
-    connect: (written) => asking.given ? changePassword(written) : connectAccount(written),
-    cancel,
-    copied: () => Boolean(copied),
+    asking: secrets.asking,
+    connect: secrets.connect,
+    cancel: secrets.cancel,
+    done: () => done?.text,
     picked: () => picked,
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
     drawer() {
@@ -593,19 +540,30 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       redraw();
     },
     edit,
-    /** What the chosen channel has, or the one on the screen, or the keys of the chosen status. */
+    /** The small field that is open, apart from the one of the messages: the `start` of its text and a `hint`. It is the same object until it is closed. */
+    small: sides.naming,
+    /** Enter in it. It stays open if something is wrong. */
+    finish(text) {
+      sides.giveName(text).then(redraw);
+      redraw();
+    },
+    leave() {
+      sides.leaveName();
+      redraw();
+    },
+    askName(...what) {
+      sides.askName(...what);
+      redraw();
+    },
+    /** What the keys do with what is chosen, and what that channel has, or the one on the screen. */
     about() {
-      const { row, text } = sides.chosen();
-      return text ?? (channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {}) || (row ? "Enter opens it · Space opens it and stays here" : ""));
+      const { row, text, keys } = sides.chosen();
+      return text ?? [keys, channelText(row ?? app.places().find(({ id }) => id === state.channel) ?? {})].filter(Boolean).join(" · ");
     },
     /** Something was pasted. */
     close: release,
     /** The channels changed. */
     forget() { names = undefined; },
-  };
-  app.onAccount = (account, pending, channel) => {
-    asking = { ...account, pending, channel, problem: "" };
-    redraw();
   };
   return api;
 }
