@@ -3,18 +3,19 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * The sidebars are in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * The sidebars are in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { createCenter } from "./center.js";
 import { connect } from "./client.js";
-import { readPlace, startOfPlace, writePlace } from "./places.js";
+import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
 import { createSecrets, waysOf } from "./secrets.js";
 import { createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
 import { channelText } from "./thread.js";
 import { readView } from "./view.js";
+import { wordsFor } from "./words.js";
 
 export { machineLines, machineText } from "./machines.js";
 export { parseMarkdown } from "./markdown.js";
@@ -301,7 +302,6 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
   const { state } = app;
   let chosen = 0; // in the drawer
   let hidden = false; // the drawer, until something is typed
-  let names; // of the channels and private conversations, to complete them
   let picked; // the id of the message of a subchannel, selected with the arrows
   let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
@@ -322,33 +322,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
     Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined });
   }
 
-  /**
-   * What fits the word being typed: a /command, a #channel at the start or an @name anywhere. `choosing` until a command
-   * has its name finished, and then it only reminds its parameters.
-   */
-  function matches() {
-    const none = { items: [], choosing: false };
-    if (hidden) return none;
-
-    const [, command, rest] = field.text().match(/^\/([^\s/]*)(\s.*)?$/) ?? [];
-    if (command !== undefined) {
-      const known = app.commands().filter((one) => openSettings || one.name !== "settings");
-      const found = known.filter(({ name, params }) => rest === undefined ? name.startsWith(command) : name === command && params.length);
-      const items = found.map(({ name, params, help }) => ({ word: `/${name}`, title: `/${[name, ...params].join(" ")}`, help, space: params.length > 0 }));
-      return { items, typed: `/${command}`, whole: `/${command}`, choosing: rest === undefined && items.length > 0 };
-    }
-
-    const before = field.before();
-    const place = startOfPlace(before);
-    const typed = place ? before : before.match(/(?<!\S)@[^\s@#]*$/)?.[0]; // or a mention in a message
-    if (!typed) return none;
-    names ??= app.places().map(({ name }) => name);
-    const items = names
-      .filter((name) => name.startsWith(place?.name ?? typed) && (place || !name.includes("/")))
-      .sort((a, b) => Number(b === place?.name) - Number(a === place?.name)) // so a whole name goes there, and not to what is inside
-      .map((name) => ({ word: writePlace(name), title: name, help: "", space: !place }));
-    return { items, typed, whole: place && !place.open ? writePlace(place.name) : typed, choosing: items.length > 0 };
-  }
+  const matches = () => hidden ? { items: [], choosing: false } : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
 
   /** Asks the gateway for a change, and says what went wrong. */
   function edit(path, input) {
@@ -592,8 +566,6 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
     },
     /** Something was pasted. */
     close: release,
-    /** The channels changed. */
-    forget() { names = undefined; },
   };
   return api;
 }

@@ -436,10 +436,7 @@ function openScreen(app, attach) {
   process.on("exit", leave);
   console.error = (...parts) => { state.notice = parts.join(" "); redraw(); };
   app.onNotify = (one) => stdout.write(alertOf(one));
-  app.onChange = () => {
-    navigation.forget();
-    refresh();
-  };
+  app.onChange = refresh;
   const timer = setInterval(() => { if (since || moves || center.shown()?.kind === "board" || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null)) draw(); }, 100);
 
   return () => {
