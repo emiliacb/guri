@@ -1,0 +1,45 @@
+/**
+ * The work of the agents, as the right sidebar shows it. A task is a channel with `task`, which the gateway computes: here it is only put in
+ * its part. The browser loads this file too.
+ */
+
+/** The parts by the state of what is in them, in their order. */
+export const PARTS = { needs: "Needs attention", working: "Working now", waiting: "Waiting", done: "Archived" };
+const ARCHIVED = "/archived"; // the row that folds them
+
+export const hasTask = ({ task }) => Boolean(task);
+
+/** The second line of a task: what it asks, or what is being done. */
+export function lineOf({ state, step, needs, result }) {
+  if (state === "needs") return needs?.text ?? "";
+  return state === "done" ? result ? "Goal met" : "Archived" : step ?? "";
+}
+
+/** How long something takes, as the clock of a task that works. */
+export function lasted(ms) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+}
+
+/**
+ * The tabs by agent, and the rows of the tasks of the one that is chosen, or of all. What needs the person and what works is in the order in
+ * which it started, and the archived ones have the last one first, below a row that is folded until it is opened.
+ * @param {any[]} places what app.places() gives
+ * @param {any[]} agents what app.agents() gives
+ * @param {{ only?: string, folded?: boolean }} [shown] `only` is the name of an agent
+ */
+export function workOf(places, agents, { only, folded = true } = {}) {
+  const all = places.filter(hasTask);
+  const bots = agents.filter(({ name, model }) => model || all.some(({ task }) => task.agent === name)).map(({ name }) => name);
+  const current = bots.includes(only) ? only : undefined;
+  const needy = (name) => all.some(({ task }) => task.agent === name && task.state === "needs");
+  const rowsIn = (part) => all.filter(({ task }) => task.state === part && (!current || task.agent === current))
+    .sort((a, b) => part === "waiting" ? 0 : part === "done" ? b.task.since - a.task.since : a.task.since - b.task.since)
+    .map((place) => ({ ...place, title: place.name.split("/").at(-1), text: lineOf(place.task), part, news: part === "needs" }));
+  const archived = rowsIn("done");
+
+  return {
+    tabs: [{ title: "All", current: !current }, ...bots.map((name) => ({ title: name, path: name, current: name === current, news: needy(name) }))],
+    rows: [...["needs", "working", "waiting"].flatMap(rowsIn), ...(archived.length ? [{ id: ARCHIVED, title: PARTS.done, name: "", part: "done", header: true, folded, count: archived.length }, ...(folded ? [] : archived)] : [])],
+  };
+}
