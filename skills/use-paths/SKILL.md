@@ -37,7 +37,10 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /health | guest | Nothing. The gateway is running |
 | POST /sessions | guest | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | person | Where they are logged in |
-| DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others` |
+| DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others`. /logout |
+| POST /invites | owner | name, or nothing for somebody new. Returns the `code`, the `link` that carries it, and `expires`. It works once. /invite |
+| PUT /agents/:name/password | guest, person | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed. /password |
+| DELETE /agents/:name/password | owner | That person cannot log in anymore. /remove |
 | GET /events | person | The stream below |
 | GET /messages | person | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first |
 | POST /messages | person, bot | channel, text. From a person, a text that starts with / is a command. From a bot it is a task for the bot there |
@@ -75,7 +78,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | bridge/<name>/open, /send, /typing | code | What connects another service, as skills/make-plugin says |
 | <ui>/ui/open | code | It runs in the screen, not in the gateway |
 
-A path with a method is a route. One without it is not: a person reaches it by its name as a /command, in `POST /messages`, and a bot as a tool or with `call`. The ones of code spend or give a key or an account, so only guri and the plugins run them.
+A path with a method is a route. One without it is not: a person reaches it by its name as a /command, in `POST /messages`, and a bot as a tool or with `call`. /invite, /password, /remove and /logout are not messages: the screen asks for the route and shows the answer only there, so a code or a password never stays in a channel, where the bots read. The ones of code spend or give a key or an account, so only guri and the plugins run them.
 
 A channel can be its id, its path, or @name for the private conversation with that agent. What moves the screen returns the id of the channel in `join`: keep that one, because the path can change. In a private conversation the status is the one of the agent. `before` is the one it goes above, or null for the end.
 
