@@ -14,7 +14,7 @@ const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "tabs"
 const [chat, left, right, scroll, thread, pinned, drawer, status, prompt, field, door] = ["chat", "left", "right", "scroll", "thread", "pinned", "drawer", "status", "prompt", "field", "door"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const KEYS = { Backspace: "backspace", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Tab: "tab", Escape: "escape" };
-const CONTROL = ["g", "r", "s"]; // with Ctrl. Only the first one is for any moment, and the other ones for what is chosen in a sidebar
+const CONTROL = ["g", "o", "r", "s"]; // with Ctrl. Only the first one is for any moment, and the other ones for what is chosen in a sidebar
 const HISTORY = 200;
 
 // ─── What it draws ──────────────────────────────────────────────────────────────────────────────────
@@ -256,7 +256,14 @@ function openChat(app) {
 
   const editor = createEditor(field, state, {
     press: (key) => navigation.press(key),
-    control: (key) => (key === "ctrl+g" || left.classList.contains("focused") || right.classList.contains("focused")) && navigation.press(key),
+    control(key) {
+      const side = [left, right].find((node) => node.classList.contains("focused"));
+      if (key !== "ctrl+o" || !side) return (key === "ctrl+g" || side) && navigation.press(key);
+      const row = side.querySelector(".row.chosen");
+      const { x, bottom } = row?.getBoundingClientRect() ?? {};
+      row?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: x + 10, clientY: bottom }));
+      return true;
+    },
     submit: (text) => navigation.submit(text),
     paste: () => navigation.close(),
     quit: app.quit,
@@ -396,20 +403,9 @@ function openChat(app) {
     let held; // the row, where it was taken, and before which one it would go
 
     /** Below what was pressed, or where the mouse is. */
-    function showMenu(row, place) {
-      const { id, name } = row;
+    function showMenu({ id, name }, place) {
       selecting = false; // so letting the button go does not take the keys from the menu
-      openMenu(row, app.statuses(), place, {
-        open: () => navigation.click(where, id),
-        inside: () => navigation.enter(where, id),
-        key: () => navigation.enter(where, undefined, id),
-        edit: (changes) => navigation.edit("PUT /statuses/:name", { name, ...changes }),
-        status: (status) => navigation.edit("PATCH /channels/:channel", { channel: id, status }),
-        create: () => navigation.seek(`${name}/`),
-        rename: () => navigation.askName(where, id),
-        action: (action) => navigation.click(where, id, { action }),
-        close: () => { if (!navigation.small()) field.focus({ preventScroll: true }); },
-      });
+      openMenu(name, navigation.options(where, id), place, () => { if (!navigation.small()) field.focus({ preventScroll: true }); });
     }
 
     function click(target, row) {

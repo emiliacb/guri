@@ -4,11 +4,10 @@
  * The browser loads this file too, so it cannot use anything of Bun.
  */
 
+import { canRename, optionsOf } from "./options.js";
+
 const BAR = Symbol("bar"); // the tabs of a sidebar, instead of the id of a row
 const NAMING = Symbol("naming"); // the row where a name is written
-
-/** A private conversation has the name of its agent, and what a view shows is not a channel. */
-const canRename = ({ view, header, name }) => !view && !header && (name.startsWith("#") || name.includes("/"));
 
 const line = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
@@ -34,10 +33,12 @@ export function readView({ title, rows = [] } = {}) {
  * @param {(channel: number) => void} options.go opens a channel
  * @param {(path: string, input: object) => Promise<any>} options.edit asks the gateway for a change, and says what went wrong
  * @param {(text: string) => void} [options.tell] says for a moment that something is done
+ * @param {(start: string) => void} [options.seek] opens the field of the place
+ * @param {() => void} [options.redraw]
  */
-export function createSidebars({ app, go, edit, tell = () => {} }) {
+export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}, redraw = () => {} }) {
   const { state } = app;
-  let side; // the sidebar that has the keys: `where` is left or right, `above` the id of the row it is inside, or null for the first level, `id` the chosen row, `held` whether the arrows move it, `asking` the action that waits for a yes and `naming` the field that is open in it
+  let side; // the sidebar that has the keys: `where` is left or right, `above` the id of the row it is inside, or null for the first level, `id` the chosen row, `held` whether the arrows move it, `asking` the action that waits for a yes, `choosing` the options of a row, one level after the other, and `naming` the field that is open in it
 
   state.folded ??= {}; // the statuses that this screen folded or unfolded, by name
   state.tabs ??= {}; // the view that each side shows, by its path. Without one, its channels
@@ -219,6 +220,47 @@ export function createSidebars({ app, go, edit, tell = () => {} }) {
   }
 
   /** The arrows choose between yes and no, Enter answers, and any other key is a no. */
+  /** The options of a row, for a menu or for the drawer. */
+  function options(where, id) {
+    const row = sidebar(where).rows.find((one) => one.id === id);
+    if (!row || row.naming) return [];
+    const does = {
+      open: () => api.click(where, id),
+      inside: () => enter(where, id),
+      key: () => enter(where, undefined, id),
+      edit: (changes) => edit("PUT /statuses/:name", { name: row.name, ...changes }),
+      status: (status) => edit("PATCH /channels/:channel", { channel: id, status }),
+      create: () => seek(`${row.name}/`),
+      rename: () => askName(where, id),
+      action: (action) => api.click(where, id, { action }),
+    };
+    return optionsOf(row, app.statuses(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
+  }
+
+  /** What a key does while the options are in the drawer. */
+  function optionKey(key) {
+    const level = side.choosing.at(-1);
+    const step = { up: -1, down: 1 }[key];
+    const { inside, run } = level.items[level.chosen];
+    if (step) level.chosen = (level.chosen + step + level.items.length) % level.items.length;
+    else if (inside && (key === "enter" || key === "right")) side.choosing.push({ items: inside, chosen: Math.max(0, inside.findIndex(({ checked }) => checked)) });
+    else if (key === "enter") {
+      side.choosing = undefined;
+      run();
+    } else if (key === "left" || key === "escape") {
+      side.choosing.pop();
+      if (!side.choosing.length) side.choosing = undefined;
+    }
+    return true;
+  }
+
+  function question() {
+    if (side?.asking) return { items: [{ title: side.asking.action.title, help: side.asking.action.confirm }, { title: "Cancel", help: "" }], chosen: Number(side.asking.no) };
+    if (!side?.choosing) return;
+    const { items, chosen } = side.choosing.at(-1);
+    return { items: items.map(({ title, key, checked, inside }) => ({ title: `${checked ? "✓ " : ""}${title}${inside ? " ›" : ""}`, help: key ?? "" })), chosen };
+  }
+
   function answer(key) {
     const { view, action, no } = side.asking;
     side.asking = key === "up" || key === "down" ? { view, action, no: !no } : undefined;
@@ -256,6 +298,7 @@ export function createSidebars({ app, go, edit, tell = () => {} }) {
    */
   function press(key) {
     if (side.asking) return answer(key);
+    if (side.choosing) return optionKey(key);
     if (side.naming) return true;
     const { where } = side;
     const shown = sidebar(where);
@@ -267,7 +310,10 @@ export function createSidebars({ app, go, edit, tell = () => {} }) {
     side.id = onBar ? BAR : row?.id; // it can change place now
     if (key.startsWith("ctrl+")) {
       if (key === "ctrl+s" && !path) askName(where);
-      else if (key === "ctrl+r" && row && canRename(row)) askName(where, row.id);
+      else if (key === "ctrl+o" && row) {
+        const items = options(where, row.id).flat();
+        if (items.length) side.choosing = [{ items, chosen: 0 }];
+      } else if (key === "ctrl+r" && row && canRename(row)) askName(where, row.id);
       return true;
     }
     if (key === "tab") enter(where === "left" ? "right" : "left");
@@ -294,14 +340,21 @@ export function createSidebars({ app, go, edit, tell = () => {} }) {
     return key === "tab" || Boolean(row);
   }
 
-  return {
+  const api = {
     sidebar,
     press,
     choose,
     isOpen: () => Boolean(side),
     close() { side = undefined; },
-    /** What an action asks before it is done, as two things to choose from. */
-    question: () => side?.asking && { items: [{ title: side.asking.action.title, help: side.asking.action.confirm }, { title: "Cancel", help: "" }], chosen: Number(side.asking.no) },
+    /** What there is to choose in the drawer: the options of a row, or what an action asks before it is done. */
+    question,
+    /** Chooses one of them. */
+    pick(index) {
+      if (side.asking) side.asking.no = index === 1;
+      else side.choosing.at(-1).chosen = index;
+      press("enter");
+    },
+    options,
     enter,
     askName,
     giveName,
@@ -330,13 +383,16 @@ export function createSidebars({ app, go, edit, tell = () => {} }) {
     chosen() {
       const { path, rows, chosen: at, held, onBar } = side ? sidebar(side.where) : { rows: [] };
       const row = rows[at];
-      const more = path ? "" : `${row && canRename(row) ? " · Ctrl+R rename" : ""} · Ctrl+S new status`;
+      if (side?.choosing) return { text: "Enter chooses · ↑ ↓ move · Escape goes back" };
+      const actions = `${row && options(side.where, row.id).length ? " · Ctrl+O options" : ""}`;
+      const more = path ? actions : `${actions}${row && canRename(row) ? " · Ctrl+R rename" : ""} · Ctrl+S new status`;
       if (side?.naming) return { text: `Enter ${side.naming.id === undefined ? "creates" : "renames"} it · Escape cancels` };
       if (onBar && held) return { text: "← → take it to that side · Enter leaves it" };
       if (onBar) return { text: `← → change the tab · ↓ goes in${path ? ` · ${app.master()} moves it` : more}` };
       if (held) return { text: "arrows move it · Enter leaves it" };
-      if (row?.header) return { text: path ? "Enter folds" : `Enter folds · any key becomes its shortcut${more}` };
-      return { row, keys: `Enter opens · Space stays${more}`, text: path && row ? [row.text, ...row.actions.map(({ title, key }, i) => `${i ? key : "Enter"} ${title}`)].filter(Boolean).join(" · ") : undefined };
+      if (row?.header) return { text: path ? `Enter folds${more}` : `Enter folds · any key becomes its shortcut${more}` };
+      return { row, keys: row && `Enter opens · Space stays${more}`, text: path && row ? [row.text, ...row.actions.map(({ title, key }, i) => `${i ? key : "Enter"} ${title}`)].filter(Boolean).join(" · ") + more : undefined };
     },
   };
+  return api;
 }
