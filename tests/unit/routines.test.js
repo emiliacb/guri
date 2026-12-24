@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { createGuri, lastRead, provider, say } from "../setup.js";
+import { close, createGuri, lastRead, provider, say, settle } from "../setup.js";
 
 const at = (text) => setSystemTime(new Date(`${text}Z`));
 const ofPath = (guri, path) => guri.find("c.path = ?", path);
 const contents = (guri, path = "routines") => ofPath(guri, path).map(({ content }) => content);
+
+/** The time comes. */
+async function attend(guri, text) {
+  at(text);
+  guri.routines.attend();
+  await settle(guri);
+}
+const inside = (guri) => guri.channels().filter((path) => path.startsWith("routines/"));
 
 beforeEach(() => at("2030-01-01T08:00"));
 afterEach(() => setSystemTime());
@@ -58,4 +66,111 @@ test("a bot does the same with call, in the name of who asks, and knows the cloc
   expect(ofPath(guri, "routines")).toMatchObject([{ author: "emilia", content: { text: "@guri check the mail" } }]);
   expect(lastRead()).toContain("next 2030-01-05 12:00 UTC");
   expect(provider.requests[0].tools.find(({ name }) => name === "call").description).toMatch(/clock here is GMT[+-]\d{4}/);
+});
+
+test("each time opens a subchannel, where the bot answers", async () => {
+  const guri = createGuri();
+  await say(guri, "/routine 09:00 1d revisá the mail");
+  await attend(guri, "2030-01-01T08:59");
+  expect(inside(guri)).toEqual([]);
+  provider.answers = ["two new ones"];
+  await attend(guri, "2030-01-01T09:00");
+  await attend(guri, "2030-01-01T09:01");
+  expect(inside(guri)).toEqual(["routines/revisa-the-mail-20300101-0900"]);
+  const [{ id }] = ofPath(guri, "routines");
+  expect(ofPath(guri, inside(guri)[0])).toMatchObject([{ author: "emilia", content: { text: "@guri revisá the mail", routine: id } }, { author: "guri", content: { text: "two new ones" } }]);
+  await attend(guri, "2030-01-02T09:00");
+  expect(inside(guri)).toHaveLength(2);
+  expect(await say(guri, "/routine")).toContain("next 2030-01-03 09:00 UTC");
+});
+
+test("what was missed is done once, and never twice, even with another name", async () => {
+  const guri = createGuri();
+  await say(guri, "/routine 09:00 1d x");
+  await say(guri, "/routine 2030-01-01T10:00 once x");
+  close(guri);
+  const again = createGuri(guri.dir);
+  await attend(again, "2030-01-05T12:00");
+  expect(inside(again)).toEqual(["routines/x-20300101-1000", "routines/x-20300105-0900"]);
+  again.rename(again.channelId("routines/x-20300105-0900"), "monday");
+  close(again);
+  const last = createGuri(guri.dir);
+  await attend(last, "2030-01-05T12:01");
+  expect(inside(last)).toHaveLength(2);
+  expect(provider.requests).toHaveLength(0);
+});
+
+test("two routines with the same words and time are both done, and one that was stopped is not", async () => {
+  const guri = createGuri();
+  for (let i = 0; i < 3; i++) await say(guri, "/routine 09:00 1d x");
+  const ids = ofPath(guri, "routines").map(({ id }) => id);
+  await say(guri, `/routine stop ${ids[2]}`);
+  await attend(guri, "2030-01-01T09:00");
+  expect(inside(guri)).toEqual(["routines/x-20300101-0900", `routines/x-20300101-0900-${ids[1]}`]);
+});
+
+test("one whose turn before goes on does not start another", async () => {
+  const guri = createGuri();
+  await say(guri, "/routine 09:00 5m x");
+  const thinking = Promise.withResolvers();
+  const { answerForTests } = globalThis;
+  globalThis.answerForTests = async (request) => { await thinking.promise; return answerForTests(request); };
+  at("2030-01-01T09:00");
+  guri.routines.attend();
+  await Bun.sleep(5);
+  at("2030-01-01T09:05");
+  guri.routines.attend();
+  expect(inside(guri)).toHaveLength(1);
+  thinking.resolve();
+  await settle(guri);
+  globalThis.answerForTests = answerForTests;
+  await attend(guri, "2030-01-01T09:10");
+  expect(inside(guri)).toEqual(["routines/x-20300101-0900", "routines/x-20300101-0910"]);
+});
+
+test("what a routine started cannot create others, not even through another channel", async () => {
+  const guri = createGuri();
+  const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
+  const create = call("routine/edit", { first: "10:00", every: "1d", text: "more" });
+  await say(guri, "/routine 09:00 1d x");
+  provider.answers = [[create, call("channel/create", { channel: "routines/other" }), call("message/send", { channel: "routines/other", text: "@guri do it" })], "done", [create], "done"];
+  await attend(guri, "2030-01-01T09:00");
+  const results = guri.find("m.content ->> '$.result' LIKE '%only a person can ask%'");
+  expect(results.map(({ path }) => path)).toEqual(["routines/x-20300101-0900", "routines/other"]);
+  expect(guri.find("m.content ->> '$.first' IS NOT NULL")).toHaveLength(1);
+});
+
+test("without the account of the person the subchannel says it, once", async () => {
+  const guri = createGuri();
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  await guri.unlock("emilia", "secret");
+  await guri.connect("emilia", "mine", "token-x");
+  await say(guri, "/routine 09:00 1d @helper x");
+  guri.unlocked.clear(); // as when the gateway opens again
+  at("2030-01-01T09:00");
+  guri.routines.attend();
+  await Bun.sleep(5);
+  await attend(guri, "2030-01-01T09:01"); // it waited for the login
+  await Bun.sleep(150);
+  await attend(guri, "2030-01-01T09:02");
+  expect(ofPath(guri, inside(guri)[0]).at(-1).content.text).toBe("I could not finish: emilia has to log in, because the gateway opened again and cannot read their account until then");
+  expect(inside(guri)).toHaveLength(1);
+  expect(provider.requests).toHaveLength(0);
+});
+
+test("one timer waits for the nearest, at most a minute, and only looks when its time came", async () => {
+  const guri = createGuri();
+  const real = globalThis.setTimeout;
+  let timer;
+  globalThis.setTimeout = (run, ms) => { timer = { run, ms }; };
+  const tick = (text) => { at(text); timer.run(); return timer.ms; };
+  try {
+    guri.routines.create({ first: "2030-03-01T09:00", every: "once", text: "x" }, "emilia", "guri");
+    expect(timer.ms).toBe(60_000);
+    expect(tick("2030-03-01T08:59:50")).toBe(10_000);
+    expect(inside(guri)).toEqual([]);
+    tick("2030-03-01T09:00");
+    expect(inside(guri)).toHaveLength(1);
+  } finally { globalThis.setTimeout = real; }
 });

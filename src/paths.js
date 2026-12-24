@@ -261,7 +261,7 @@ export function createPaths(guri) {
       run({ first, every, text, stop = first === "stop" ? every ?? "" : undefined }, { person, bot, work }) {
         if (stop !== undefined) return guri.routines.stop(stop, person);
         if (!first) return guri.routines.list(person);
-        if (work?.rows.some((row) => row.asks && !row.person)) throw new Error("only a person can ask for a routine");
+        if (work?.rows.some((row) => row.asks && (!row.person || row.content.routine))) throw new Error("only a person can ask for a routine, and not another routine");
         return guri.routines.create({ first, every, text }, person, bot);
       },
     },

@@ -73,6 +73,7 @@ const SETTINGS = {
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
  *   - `first`, `every`, `stopped`: come with a `text`. It is a routine, so nobody answers it: routines.js writes the text again at its times.
+ *   - `routine`: comes with a `text`. The id of the routine that wrote it.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
  *   - `call`: one of those tools, by id. Without a `result` it has started but not finished.
@@ -86,6 +87,7 @@ const SETTINGS = {
  * @property {string} [first]
  * @property {string} [every]
  * @property {boolean} [stopped]
+ * @property {number} [routine]
  * @property {Block[]} [blocks]
  * @property {string} [call]
  * @property {string} [result]
@@ -438,6 +440,7 @@ export class Guri extends Db {
       if (this.stopped) throw new Error("the gateway is closing");
     }
     const account = this.unlocked.get(person)?.accounts[model];
+    if (!account && !this.unlocked.has(person)) throw new Fatal(`${person} has to log in, because the gateway opened again and cannot read their account until then`);
     if (!account) throw new Fatal(`${person}, write to @${bot} again to connect your account`);
     return account;
   }

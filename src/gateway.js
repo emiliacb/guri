@@ -311,6 +311,7 @@ export async function openGateway(guri, changeKey) {
   terminal.close();
   serve(guri, join(guri.dir, SOCKET));
   guri.pump();
+  guri.routines.attend();
   console.log(`The gateway is running. Leave it open, and in another terminal: guri tui`);
   return guri;
 }

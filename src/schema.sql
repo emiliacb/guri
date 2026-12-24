@@ -110,6 +110,8 @@ CREATE TABLE IF NOT EXISTS messages (
   --                                                             a routine: a message for later, which wakes nobody while it is only this. first is
   --                                                             its first time, in UTC, and every is once, or a number of m, h, d or w. It has
   --                                                             "stopped": true when it was stopped. It is in the channel routines
+  --   {"text": "@guri check the mail", "routine": 12}           what a routine wrote when its time came, with its id, in a channel inside that one.
+  --                                                             It is how guri knows that this time was done
   --   {"blocks": [...]}                                         a step of a bot, with the tools that it wants to use
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
   -- The people only see the ones that have a text.
