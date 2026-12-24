@@ -30,6 +30,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | path/call | bot | path, and input as JSON. The tool call: any path that says bot here |
 | image/attach | person | data, in base64. Returns the mark that names it in a message |
 | account/connect | person | model, and secret, or null to remove it |
+| view/refresh | code | path. What that view returns changed: the event view/refresh says it to every screen |
 | channel/enter | person | channel |
 | channel/join, channel/create | person, bot | channel. /join, /create. A bot creates it in its own name, and the screen goes there only with move |
 | channel/list | bot | Nothing. The channels with what they have, and the statuses |
@@ -53,4 +54,4 @@ A person reaches a path from a screen, or by its name as a /command. A bot uses 
 
 A channel can be its id, its path, or @name for the private conversation with that agent, and it is the one on the screen if there is none. What moves the screen returns the id of the channel in `join`: keep that one, because the path can change. In a private conversation the status is the one of the agent. `before` is the one it goes above, or null for the end.
 
-The events come on their own: view/changed, with all that a screen shows, channel/move, notice/show and session/quit. The paths of the core are in src/paths.js: a new one goes there, or in a plugin.
+The events come on their own: view/changed, with all that a screen shows, view/refresh, with the path of a view that has to be asked for again, channel/move, notice/show and session/quit. The paths of the core are in src/paths.js: a new one goes there, or in a plugin.

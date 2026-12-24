@@ -3,7 +3,7 @@
  * opens the gateway and a UI. How a call travels is only here: what each path does and who can reach it is in paths.js and guri.js.
  *
  * A screen sends { id, path, input } and gets { id, output } or { id, error }. The events come on their own, as
- * { event, data }: `view/changed`, `channel/move`, `notice/show` and `session/quit`. connect() in ui.js is the other end.
+ * { event, data }: `view/changed`, `view/refresh`, `channel/move`, `notice/show` and `session/quit`. connect() in ui.js is the other end.
  */
 import { Database } from "bun:sqlite";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
@@ -151,6 +151,7 @@ function viewOf(guri, channel, person) {
     work: work && { bot: work.bot, type: work.type, color: colors[work.bot], open: work.open && { call: { name: work.open.call.name } } },
     places: placesOf(guri, person).map(({ last, ...row }) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), last: last && message({ ...last, content: { ...last.content, child: undefined } }) })),
     statuses: guri.statuses().map((one) => ({ ...one, busy: one.name === WORKING })),
+    views: guri.views(),
     master: guri.master(),
     accounts: guri.accountsFor(person),
     commands: guri.usable("person").map(({ as, params = [], help }) => ({ name: as, params, help })),
@@ -175,7 +176,7 @@ export function serve(guri, path) {
       if (channel === socket.data.channel) socket.data.channel = id; // it can be a path
       emit(socket, "view/changed", viewOf(guri, id, person));
     } catch (error) {
-      if (channel !== null) {
+      if (channel !== null && channel === socket.data.channel) {
         socket.data.channel = null;
         emit(socket, "channel/move", { channel: null });
       }
@@ -189,7 +190,7 @@ export function serve(guri, path) {
 
     if (!data.person) return output;
     sockets.add(socket);
-    show(socket, output?.join ?? input.channel); // before the answer, so whoever waits for it already has the view
+    show(socket, Number.isInteger(output?.join) ? output.join : undefined); // before the answer, so whoever waits for it already has the view
     return output;
   }
 
@@ -214,6 +215,7 @@ export function serve(guri, path) {
     console.error(text);
     for (const socket of sockets) if (channel === undefined || socket.data.channel === channel) emit(socket, "notice/show", { text });
   };
+  guri.onRefresh = (path) => { for (const socket of sockets) emit(socket, "view/refresh", { path }); };
   guri.screens = (person, channel) => [...sockets].filter(({ data }) => data.person === person && data.channel === channel).map((socket) => ({
     join: (target) => emit(socket, "channel/move", { channel: target }),
     quit: () => emit(socket, "session/quit"),
