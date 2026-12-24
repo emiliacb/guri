@@ -547,6 +547,12 @@ export function createNavigation({ app, field, cards, copier, redraw }) {
       sides.choose(...what);
       redraw();
     },
+    /** A click on a subchannel. */
+    open(channel) {
+      release();
+      go(channel);
+      redraw();
+    },
     /** A click on one of the things in the drawer, which only a question, the options of a row and the field of the place attend. */
     pick(index) {
       if (seeker.asked() && index >= 0) return void seeker.finish(index);
