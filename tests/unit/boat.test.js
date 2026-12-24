@@ -21,10 +21,39 @@ function createOn(options = {}, dir = createData()) {
   return guri;
 }
 
-const wake = (guri, bot = "guri") => guri.call("agent/wake", {}, { bot });
+const at = (guri, bot = "guri", channel = "terminal", person = "emilia") => ({ bot, person, channel: guri.channelId(channel) });
+const wake = (guri, ...who) => guri.call("agent/wake", {}, at(guri, ...who));
 const agents = () => boat.boxes.map(({ labels }) => labels.agent).sort();
 /** The machines that started, when they can be used. */
 const ready = (count) => until(() => boat.boxes.length === count && new Set(boat.requests.filter(({ method }) => method === "PATCH").map(({ path }) => path)).size === count, () => `${count} machines`);
+
+/** What a command writes in the machine of an agent for somebody. */
+const runs = (guri, command, ...who) => guri.call("bash/run", { command }, at(guri, ...who));
+
+test("an agent has another machine in each channel, also inside another one, and for each person", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  guri.create("terminal/trip", "emilia");
+  const places = [["guri", "terminal", "emilia"], ["guri", "terminal", "ana"], ["helper", "terminal", "emilia"], ["guri", "terminal/trip", "emilia"], ["guri", "guri/emilia", "emilia"]];
+  for (const [i, place] of places.entries()) expect(await runs(guri, `ls; echo ${i} > note${i}`, ...place)).toBe("(no output)");
+  expect(boat.boxes).toHaveLength(places.length);
+  for (const [i, place] of places.entries()) expect(await runs(guri, "ls", ...place)).toBe(`note${i}`);
+  expect(boat.boxes).toHaveLength(places.length);
+  await expect(guri.call("agent/wake", {}, { bot: "guri", person: "emilia" })).rejects.toThrow("it is not known who a machine is for");
+  close(guri);
+});
+
+test("what a bot asks another one is done in the machine of the person who began it", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  for (const person of ["emilia", "ana"]) {
+    provider.answers = ["@helper look for a hotel", "found"];
+    await say(guri, "@guri plan it", "terminal", person);
+    await until(() => boat.boxes.filter(({ labels }) => labels.person === person).length === 2);
+  }
+  expect(boat.boxes.map(({ labels }) => `${labels.agent} ${labels.person}`).sort()).toEqual(["guri ana", "guri emilia", "helper ana", "helper emilia"]);
+  close(guri);
+});
 
 test("without its setting the plugin does nothing", () => {
   boat = openBoat();
@@ -68,7 +97,7 @@ test("the model does not wait for the machine, and many messages at once make on
   const before = Date.now();
   expect(await say(guri, "@guri hello")).toBe("ok");
   expect(Date.now() - before).toBeLessThan(900);
-  await Promise.all([say(guri, "one", "guri/emilia"), say(guri, "@guri two", "terminal", "ana"), wake(guri), wake(guri)]);
+  await Promise.all([say(guri, "@guri one"), say(guri, "@guri two"), wake(guri), wake(guri)]);
   expect(boat.boxes).toHaveLength(1);
   close(guri);
 });
@@ -253,7 +282,7 @@ test("a machine stops when its agent is idle, and starts again with its disk", a
   expect(left()).toBeWithin(995, 1_001);
 
   const asked = boat.requests.length;
-  await guri.call("bash/run", { command: "true" }, { bot: "guri", channel: guri.channelId("terminal") });
+  await guri.call("bash/run", { command: "true" }, at(guri));
   expect(boat.requests.length - asked).toBe(1); // there is time left, so only the command
   box.stopsAt = Date.now() + 400_000;
   await say(guri, "@guri hello");
@@ -262,7 +291,7 @@ test("a machine stops when its agent is idle, and starts again with its disk", a
   box.stopsAt = 0; // boat stops it
   expect(await bash(guri, ["cat note"])).toEqual(["kept"]);
   box.stopsAt = 0; // and now in the middle of a turn
-  expect(await guri.call("bash/run", { command: "cat note" }, { bot: "guri", channel: guri.channelId("terminal") })).toBe("kept");
+  expect(await guri.call("bash/run", { command: "cat note" }, at(guri))).toBe("kept");
   expect(boat.requests.filter(({ path }) => path.endsWith("/resume"))).toHaveLength(2);
   expect(boat.boxes).toHaveLength(1);
   close(guri);
