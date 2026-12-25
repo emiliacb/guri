@@ -1,5 +1,5 @@
 /** Who is in a subchannel and what was said last there, for its card. It asks for it once, and again when the subchannel has something new. */
-import { plainText } from "./markdown.js";
+import { plainText } from "/ui.js";
 
 /**
  * @param {any} app
