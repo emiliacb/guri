@@ -48,6 +48,22 @@ test("with an error the text stays, and who is late can save over what the other
   expect(field.value).toBe("a draft");
 });
 
+test("what is half written waits while another message is changed, until the person leaves it as it was", () => {
+  const { editing, field, message } = open(() => ({}));
+  const other = { ...message, id: 8, content: { text: "red" } };
+  editing.start(message);
+  field.value = "ten and";
+  editing.start(other);
+  expect(field.value).toBe("red");
+  editing.start({ ...message, edited: { author: "ana", versions: 2 } });
+  expect([field.value, editing.now().versions]).toEqual(["ten and", 1]); // so it does not go over what ana wrote without saying it
+  editing.cancel();
+  editing.start(message);
+  expect(field.value).toBe("ten");
+  editing.cancel();
+  expect(field.value).toBe("a draft");
+});
+
 test("with an error after it was left, the text does not go where something else is written", async () => {
   const { editing, field, message, save } = open(async () => { await Bun.sleep(1); throw new Error("no"); });
   field.value = "";

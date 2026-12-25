@@ -114,6 +114,26 @@ test("an edit that starts again is the one that is half written", async () => {
   await gone(".message textarea");
 });
 
+test("what is half written is there after another channel, and Escape forgets it", async () => {
+  const edit = async () => {
+    await click(".message .text", "my plan");
+    await click(".message:hover .edit");
+    await has(".message textarea");
+    return value("document.activeElement.value");
+  };
+  await edit();
+  await type(" of wood");
+  await click("#left .channel", "terminal");
+  await opens("#terminal");
+  await click("#left .channel", "sales");
+  await opens("#sales");
+  expect(await edit()).toBe("my plan of wood");
+  await press("Escape");
+  await gone(".message textarea");
+  expect(await edit()).toBe("my plan");
+  await press("Escape");
+});
+
 test("a command and what guri says cannot be changed", async () => {
   await write("@guri /help");
   await write("/help");

@@ -74,7 +74,16 @@ test("going to another channel leaves the message as it was", async () => {
   await until(() => !seen().includes("of wood") && seen().split("\n").at(-1).includes("a draft"));
   expect(seen()).not.toContain("Changing what");
   expect(textOf(inside.first)).toBe("the price is 10 euros a month");
-  await press("\x15");
+  await press("\x15#sales\r");
+  await sees("the price is 10");
+  await press(PICK, UP, "\r");
+  await sees("of wood"); // it waited there
+  await press(ESCAPE);
+  await until(() => !seen().includes("of wood"));
+  await press(PICK, UP, "\r");
+  await sees("Changing what guri wrote");
+  expect(seen()).not.toContain("of wood");
+  await press(ESCAPE);
 });
 
 test("a part of a page is changed in its place", async () => {
