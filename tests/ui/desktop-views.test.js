@@ -80,6 +80,7 @@ test("a page is created, written and changed where it is read", async () => {
 
 test("a link goes to its page, and creates it if there is none", async () => {
   const [run] = desktop.nodes().flatMap(({ runs }) => runs ?? []).filter(({ s }) => s === "food");
+  expect(run.help).toBe("There is no page with this name. A click makes it");
   await desktop.hear({ act: run.do });
   await until(() => guri.exists("wiki/food"));
   await sees("Food");

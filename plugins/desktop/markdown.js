@@ -13,11 +13,11 @@ const isPage = ({ pages }) => Boolean(pages); // only pages.js gives them
 /** A name in the text of a page goes to that page. */
 function linked(app, run) {
   if (run.mono || run.do || !LINK.test(run.s) || !isPage(app)) return [run];
-  return run.s.split(LINK).flatMap((s, i) => i % 2 ? [{ ...run, s, ...(!app.pages.some(({ link }) => link === s.trim().toLowerCase()) ? { color: "quiet", dashed: true, under: "quiet" } : { color: "accent", under: "accent" }), ...(app.chosen === `link ${s.trim()}` && { fill: "selected" }), do: ["center", "follow", `link ${s.trim()}`] }] : s ? [{ ...run, s }] : []);
+  return run.s.split(LINK).flatMap((s, i) => i % 2 ? [{ ...run, s, ...(!app.pages.some(({ link }) => link === s.trim().toLowerCase()) ? { color: "quiet", dashed: true, under: "quiet", help: "There is no page with this name. A click makes it" } : { color: "accent", under: "accent" }), ...(app.chosen === `link ${s.trim()}` && { fill: "selected" }), do: ["center", "follow", `link ${s.trim()}`] }] : s ? [{ ...run, s }] : []);
 }
 
 const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, code, href }) => linked(app, {
-  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && { do: ["open", href], under: "quiet" }),
+  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && { do: ["open", href], under: "quiet", help: href }),
 }));
 
 const lineOf = (app) => isPage(app) ? 24 : 22.5;

@@ -101,7 +101,8 @@ impl Drawing<'_> {
                 lines.push(if is(run, "dashed") { line.dashed() } else { line });
             }
             if let Some(what) = run.get("do") {
-                links.push(Link::new(from..to, what.to_string()));
+                let link = Link::new(from..to, what.to_string());
+                links.push(if let Some(help) = run.get("help").and_then(Value::as_str) { link.help(help) } else { link });
             }
             spans.push(span);
         }
