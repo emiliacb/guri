@@ -2,6 +2,7 @@
  * The work of the agents, as the right sidebar shows it. A task is a channel with `task`, which the gateway computes: here it is only put in
  * its part. The browser loads this file too.
  */
+import { line } from "./view.js";
 
 /** The parts by the state of what is in them, in their order. */
 export const PARTS = { needs: "Needs attention", working: "Working now", waiting: "Waiting", done: "Archived" };
@@ -13,6 +14,19 @@ export const hasTask = ({ task }) => Boolean(task);
 export function lineOf({ state, step, needs, result }) {
   if (state === "needs") return needs?.text ?? "";
   return state === "done" ? result ? "Goal met" : "Archived" : step ?? "";
+}
+
+/**
+ * What goes over a conversation: its name in `parts`, each one with the channel that it opens, its `goal`, and where a task was `asked`.
+ * @returns {{ parts: { title: string, id?: number }[], goal: string, asked?: { id: number, title: string } }}
+ */
+export function headOf(places, channel) {
+  const { name = "", goal = "", task } = places.find(({ id }) => id === channel) ?? {};
+  const names = name ? name.split("/") : [];
+  const parts = names.map((title, i) => ({ title, id: places.find((one) => one.name === names.slice(0, i + 1).join("/"))?.id }));
+  const from = task && places.find(({ id }) => id === task.from);
+  const says = task?.state !== "done" ? "Goal" : task.result ? "Goal met, archived" : "Archived";
+  return { parts, goal: goal && `${says}: ${line(goal)}`, asked: from && { id: from.id, title: `Asked in ${from.name}` } };
 }
 
 /** How long something takes, as the clock of a task that works. */

@@ -5,7 +5,7 @@ import { lineRow } from "./line.js";
 import { paint, wrap } from "./markdown.js";
 import { clean, fit, short, tint } from "./text.js";
 
-export const NEWS = "●"; // there is something new for the person
+const NEWS = "●"; // there is something new for the person
 const OPTIONS = "…";
 const STOP = "■";
 const SECTIONS = { channels: { title: "Channels", start: "#" }, direct: { title: "Direct messages", start: "@" } };

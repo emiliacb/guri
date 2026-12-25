@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { lasted, lineOf, workOf } from "../../src/jobs.js";
+import { headOf, lasted, lineOf, workOf } from "../../src/jobs.js";
 
 const agents = [{ name: "emilia", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }, { name: "scout", model: "two" }];
 const place = (id, name, task) => ({ id, name, task: { agent: name.slice(1).split("/")[0], since: id, step: "", ...task } });
@@ -25,6 +25,13 @@ test("there is a tab for each agent, which leaves only its tasks, with a mark if
   expect(tabs.map(({ title, current, news = false }) => [title, current, news])).toEqual([["All", true, false], ["guri", false, true], ["claude", false, true], ["scout", false, false]]);
   expect(seen({ only: "claude" })).toEqual(["prices page: Which price?", "new header: Using bash"]);
   expect(seen({ only: "gone" })).toEqual(seen());
+});
+
+test("a conversation says its goal, and a task where it was asked", () => {
+  const all = [...places, { id: 10, name: "@guri/page", goal: "it\nis  out\n", task: { state: "done", result: "yes", from: 1 } }, { id: 11, name: "@guri/page/one", goal: "one", task: { state: "done", result: "", from: 99 } }];
+  expect(headOf(all, 10)).toEqual({ parts: [{ title: "@guri" }, { title: "page", id: 10 }], goal: "Goal met, archived: it is out", asked: { id: 1, title: "Asked in #sales" } });
+  expect(headOf(all, 11)).toMatchObject({ parts: [{ title: "@guri" }, { title: "page", id: 10 }, { title: "one", id: 11 }], goal: "Archived: one", asked: undefined });
+  expect([headOf(all, 1).goal, headOf(all, null).parts]).toEqual(["", []]);
 });
 
 test("a clock has seconds, and then minutes", () => {

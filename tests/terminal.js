@@ -60,8 +60,9 @@ export function createTerminal(guri) {
     await mouse(button, at);
     await mouse(button, at, "m");
   }
+  /** From a text to another one that is below. */
   async function drag(from, to) {
-    const [start, end] = [placeOf(from), placeOf(to)];
+    const [start, end] = [placeOf(from), placeOf(to, from)];
     await mouse(0, start);
     await mouse(32, end);
     await mouse(0, end, "m");

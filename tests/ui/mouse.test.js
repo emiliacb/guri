@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { createGateway, until } from "../setup.js";
-import { ESCAPE, createTerminal } from "../terminal.js";
+import { ESCAPE, LEFT, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
@@ -56,6 +56,41 @@ test("the left sidebar does with the mouse what it does with the keys", async ()
   await sees("Settings");
   await press(ESCAPE);
   await until(() => seen().includes("Direct messages"));
+});
+
+test("what is over the conversation goes up, finds a channel and shows or hides the sidebar", async () => {
+  guri.editChannel(guri.channelId("terminal/trip"), { goal: "see the sea" });
+  await press("#terminal/trip\r");
+  await sees("Goal: see the sea");
+  await click("#terminal", { after: "◧" });
+  await until(() => place().includes("#terminal") && !place().includes("trip"));
+  await click("#terminal", { after: "◧" });
+  await sees("Enter goes · ↑ ↓ choose · Escape cancels");
+  await press(ESCAPE);
+  await click("…", { after: "◧" });
+  await sees("New channel inside…");
+  await press(ESCAPE);
+  await click("◧");
+  await until(() => !seen().includes("Direct messages"));
+  await press(LEFT);
+  await sees("Direct messages"); // while it has the keys
+  await press("\x02");
+  await press(ESCAPE);
+  await until(() => seen().includes("Direct messages"));
+});
+
+test("a narrow terminal shows a sidebar with a click, and a click out of it hides it", async () => {
+  terminal.rows.clear();
+  terminal.screen.terminal.resize(80, 24);
+  await until(() => seen().includes("◧") && !seen().includes("Direct messages"));
+  await click("◧");
+  await sees("Direct messages");
+  await wheel("Direct messages");
+  await click("Ctrl+B"); // out of it
+  await until(() => !seen().includes("Direct messages"));
+  terminal.rows.clear();
+  terminal.screen.terminal.resize(130, 24);
+  await sees("Direct messages");
 });
 
 test("a channel that is dragged goes where it is left", async () => {
