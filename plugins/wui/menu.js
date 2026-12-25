@@ -61,6 +61,7 @@ function itemNode(option) {
  */
 export function openMenu(title, groups, place, { close, side, from, look = "" }) {
   if (!groups.length) return;
+  place.getAnimations?.().forEach((one) => one.finish()); // a button that was just pressed is still smaller
   const { x, y, width, height } = place.getBoundingClientRect?.() ?? place;
   const box = new DOMRect(x, y, width, height); // and not the button, which is hidden when the mouse leaves its row, and the menu would close with it
   const goes = side ?? (phone.matches && y + height / 2 > innerHeight / 2 ? "top" : "bottom");
