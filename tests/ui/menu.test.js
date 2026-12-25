@@ -56,7 +56,10 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
   await Bun.sleep(200);
   expect(await items()).toStartWith("Open,");
   expect(await place()).toContain("#sales");
-  await press("ArrowDown");
+  await clickOn(".menu .item", "Notify me of"); // out of the row, whose button is not there anymore
+  await Bun.sleep(200);
+  expect(await items()).toStartWith("Open,");
+  await press("Home");
   await press("Enter", "\r");
   await closed();
   await opens("#terminal");
