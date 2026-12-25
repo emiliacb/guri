@@ -13,7 +13,7 @@ const NOTE_ROWS = 2; // of what a card says
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: string[], naming: any }} Ways `extra` is what goes at the end, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: import("./hits.js").Row[], naming: any }} Ways `extra` is what goes at the end, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));

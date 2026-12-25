@@ -272,6 +272,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const row = shown ? sidebar(where).rows.find((one) => one.id === id) : rowOf(id);
     if (row?.apart === "me") return mine();
     if (!row || row.naming || row.apart || row.empty) return []; // nothing was written yet to that person
+    const page = keeperOf(row)?.kind === "pages";
     const does = {
       open: () => shown ? api.click(where, id) : go(id),
       inside: () => {
@@ -285,10 +286,10 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       rename: () => askName(where, id),
       stop: () => edit("DELETE /channels/:channel/turn", { channel: id }),
       archive: () => edit("POST /channels/:channel/archive", { channel: id }),
-      changes: () => log({ ...changes.placeOf(row), title: `Changes of ${row.name}` }),
+      changes: () => log({ ...changes.placeOf(row), title: `Changes of ${page ? row.title : row.name}` }),
       action: (action) => api.click(where, id, { action }),
     };
-    return optionsOf({ ...row, changed: changes?.has(row) }, app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
+    return optionsOf({ ...row, page, changed: changes?.has(row) }, app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
   }
 
   /** The options of a row, to choose one. Whether it has changes is asked now, and that option comes later, at the end. */
