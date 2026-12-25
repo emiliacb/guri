@@ -31,7 +31,7 @@ In the settings, Accounts, *Connect Gmail and Calendar*: choose what to give, op
 
 **There is no question before each mail or event.** If you give the permission to send, an agent can send when you ask. No agent can delete a mail or an event, or change your filters or your settings of Google: there is no path for it.
 
-*Where the agents can use it* begins in private: only in your conversation with an agent, because in a channel the others read the answer. It can also be in your routines, or everywhere. The others never see the mails themselves, only what the agent writes about them.
+*Where the agents can use it* begins in private: only in your conversation with an agent, because in a channel the others read the answer. It can also be in what you scheduled, or everywhere. The others never see the mails themselves, only what the agent writes about them.
 
 ## Who can use what
 

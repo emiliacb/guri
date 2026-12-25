@@ -12,6 +12,6 @@ export const GIVES = {
 /** Where the agents can use an account, by who can read what they answer. */
 export const PLACES = {
   private: "Only in private",
-  routines: "Also in my routines",
+  later: "Also in what I scheduled",
   all: "Wherever I ask",
 };

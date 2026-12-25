@@ -6,7 +6,7 @@
   "google/client": { "function": "client", "when": "google", "key": { "name": "gmail-client-secret", "title": "client secret of Google, for Gmail and Calendar", "url": "https://console.cloud.google.com/auth/clients", "env": "GMAIL_CLIENT_SECRET" }, "help": "the client secret of this guri in Google, for the code of its plugin" },
   "GET /google/account": { "function": "account", "by": "person", "settings": "accounts", "help": "your account of Google, and what you give of it" },
   "POST /google/account": { "function": "connect", "by": "person", "when": "google", "params": ["read?", "draft?", "send?", "see?", "change?"], "help": "connect your Gmail and your Calendar: get the link to accept in Google. Each one is true for what you give: read your mail, write drafts, send, see your calendar, change it" },
-  "PATCH /google/account": { "function": "setPlace", "by": "person", "params": ["place"], "help": "say where the agents can use your account of Google: private, routines or all" },
+  "PATCH /google/account": { "function": "setPlace", "by": "person", "params": ["place"], "help": "say where the agents can use your account of Google: private, later or all" },
   "DELETE /google/account": { "function": "disconnect", "by": "person", "help": "forget your account of Google, and end its access there" },
   "google/forget": { "function": "forget", "help": "ends in Google the access of an account that its person takes away" },
   "GET /google/login/:id": { "function": "login", "by": "guest", "when": "google", "params": ["id"], "help": "takes a browser to Google, to accept what a person chose to give" },
