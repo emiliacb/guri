@@ -25,7 +25,7 @@
 .system { font-size: 14px; }
 .system .text, .system .who b { color: var(--quiet); }
 .system .who b { font-weight: 500; }
-.text > :not(.code, .wide, .card) { max-width: 600px; } /* a longer line is hard to read, but a code or a table needs the room */
+.text > :not(.code, .wide, .card, .picture) { max-width: 600px; } /* a longer line is hard to read, but a code or a table needs the room */
 @media (hover: hover) and (pointer: fine) { .message.again:hover time { visibility: visible; } }
 
 /* ─── What was changed ─── */

@@ -4,6 +4,7 @@
  */
 import { keysOf } from "./config.js";
 import { WORKING } from "./db.js";
+import { sizesIn } from "./gateway.js";
 
 /**
  * What a machine of a bot does: `starting` is a new one, and `waking` one that starts again with its files. `at` is since when, `text` why it
@@ -20,7 +21,10 @@ export function placeName(guri, path, person) {
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
 const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "open", "task", "archived", "end"];
-const shownOf = (content) => Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field)));
+function shownOf(guri, content) {
+  const images = sizesIn(content.text, guri.images);
+  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(Object.keys(images).length && { images }) };
+}
 
 /** @type {WeakMap<object, { last: number, by: Map<number, { count: number, last: number }> }>} what was counted in each guri */
 const counted = new WeakMap();
@@ -107,6 +111,6 @@ export function seenBy(guri, person) {
     reads: (id) => mine.has(id),
     messages: (where, ...values) => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)
       .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)) && (!content.ended || mine.has(content.ended)))
-      .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(content) })),
+      .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content) })),
   };
 }

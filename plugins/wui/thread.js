@@ -5,7 +5,7 @@ import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
-import { markdownNodes } from "./markdown.js";
+import { messageNodes } from "./markdown.js";
 import { drawTogether } from "./tasks.js";
 import { workNode } from "./work.js";
 
@@ -29,7 +29,7 @@ function cardNode({ name, status, count, last }, { who = [], opened = 0, author,
 
 /** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string, together?: any }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, and `together` the tasks that it is the first one of */
 function updateMessage(node, message, { again, picked, peek, doing, together }, app) {
-  const { person, author, at, color, content: { system, child, text } } = message;
+  const { person, author, at, color, content: { system, child, text, images } } = message;
   const [side, body] = node.children;
   const [who, words] = body.children;
   const alone = system && !person;
@@ -44,7 +44,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
     who.hidden = again;
   }
   if (together) drawTogether(words, together, app);
-  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : text)) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : markdownNodes(text?.trim() ? text : "(no reply)")));
+  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images })));
 }
 
 /**

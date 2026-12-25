@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
-import { statSync } from "node:fs";
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { sizesIn } from "../../src/gateway.js";
 import { PASSWORD, addPlugin, client, createData, createGateway, lastRead, provider, settle, until } from "../setup.js";
 
 const dir = createData();
@@ -275,6 +276,29 @@ test("the messages come by pages, and only the ones of the channels of who asks"
   expect(await texts(`&after=${all[0].id}&before=${all[3].id}`)).toEqual(["page 2", "page 3"]);
   expect((await ana.ask("GET /messages?q=page")).length).toBe(0);
   await expect(ana.ask("GET /messages?channel=pages")).rejects.toMatchObject({ status: 403 });
+});
+
+test("a message says how large its images are, but not of what is not one", async () => {
+  const jpeg = (...before) => Buffer.from([0xff, 0xd8, ...before, 0xff, 0xc0, 0, 11, 8, 0, 90, 1, 44, 1, 1, 0x11, 0]).toString("base64");
+  const exif = (...of) => jpeg(0xff, 0xe1, 0, 8 + of.length, 0x45, 0x78, 0x69, 0x66, 0, 0, ...of); // what a camera writes
+  const big = exif(0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0);
+  const little = exif(0x49, 0x49, 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, 8, 0, 0, 0);
+  const sizes = [[jpeg(), [300, 90]], [big, [90, 300]], [little, [90, 300]], [exif(0x4d, 0x4d), [300, 90]]];
+  const marks = await Promise.all(sizes.map(async ([data]) => (await emilia.ask("POST /images", { data })).text));
+  const [mark, broken] = [marks.join(" "), (await emilia.ask("POST /images", { data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 3, 2, 1]).toString("base64") })).text];
+  await emilia.ask("POST /messages", { channel: "guri/emilia", text: `sizes ${mark} ${broken} [image 0123456789abcdef.jpg]` });
+  await settle(guri);
+  const [{ content }] = await emilia.ask("GET /messages?q=sizes");
+  expect(content.images).toEqual(Object.fromEntries(sizes.map(([, size], i) => [marks[i].slice(7, -1), size])));
+});
+
+test("a JPEG that somebody made to be slow to measure is not", () => {
+  const segment = Buffer.concat([Buffer.from([0xff, 0xe1, 0, 18]), Buffer.from("Exif\0\0"), Buffer.from([0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0xff, 0xff])]);
+  mkdirSync(guri.images, { recursive: true });
+  writeFileSync(join(guri.images, "00000000000000aa.jpg"), Buffer.concat([Buffer.from([0xff, 0xd8]), ...Array(200_000).fill(segment)]));
+  const start = performance.now();
+  sizesIn("[image 00000000000000aa.jpg]", guri.images);
+  expect(performance.now() - start).toBeLessThan(1500);
 });
 
 test("an image is only for who can read a message that names it", async () => {
