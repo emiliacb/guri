@@ -1,7 +1,7 @@
 /** What the keys do, once for every screen: it is what ? shows, by parts, and what each part says of its keys. The browser loads this file too. */
 
 /**
- * `keys` are the usual ones, with `main` in the place of the main key. The ones with a `name` are shortcuts, which do the same from anywhere, and the ones
+ * `keys` are the usual ones, with `main` in the place of the main key, which each person chooses. The ones with a `name` are shortcuts, which do the same from anywhere, and the ones
  * for the `terminal` are only there: the browser or the system already use them for something else.
  * `short` is for the line below.
  * @typedef {{ keys: string, does: string, short?: string, name?: string, terminal?: boolean }} Key
@@ -50,34 +50,63 @@ export const KEYS = {
   ],
 };
 
+const SHORTCUTS = Object.values(KEYS).flat().filter(({ name }) => name);
 const SIGNS = { up: "↑", down: "↓", left: "←", right: "→" };
 const said = (key) => SIGNS[key] ?? key[0].toUpperCase() + key.slice(1);
 
-/** What a key that was pressed is called in the list, like ctrl+k. */
-export const pressedBy = (keys) => keys.replace("main", "ctrl");
 /** Some keys as they are read, like Ctrl+K or ↑ ↓. */
-export const textOf = (keys) => pressedBy(keys).split(" ").map((one) => one.length === 1 ? one : one.split("+").map(said).join("+")).join(" ");
+export const textOf = (keys) => keys.split(" ").map((one) => one.length === 1 ? one : one.split("+").map(said).join("+")).join(" ");
 
 /** A key for the line below. A click on it presses it, if it is only one. */
-export const hint = (keys, does) => ({ text: `${textOf(keys)} ${does}`, ...(!keys.includes(" ") && { key: keys === "space" ? " " : pressedBy(keys) }) });
-/** The same for some of a part, by the name of a shortcut or by their keys. */
-export const hintsOf = (part, ...which) => which.map((one) => {
-  const { keys, does, short = does } = [...KEYS[part], ...KEYS.Anywhere].find(({ name, keys }) => one === (name ?? keys));
-  return hint(keys, short);
-});
+export const hint = (keys, does) => ({ text: `${textOf(keys)} ${does}`, ...(!keys.includes(" ") && { key: keys === "space" ? " " : keys }) });
+
+// ─── What a person changed ───────────────────────────────────────────────────────────────────────
 
 /**
- * The list of ? as the items of a drawer, with a `header` for each part, and only the ones that say what is written.
- * @param {string} text
- * @param {{ terminal?: boolean, master: string, press: (key: string) => void }} options `master` is the key that takes a channel
+ * Only what is not the usual: `main`, and the combination of each shortcut by its name.
+ * @typedef {{ main?: "ctrl" | "cmd" | "option", [name: string]: string | undefined }} Mine
  */
-export function listOf(text, { terminal, master, press }) {
-  const word = text.trim().toLowerCase();
-  const titleOf = ({ keys }) => textOf(keys.replace("master", master));
-  return Object.entries(KEYS).flatMap(([part, all]) => {
-    const found = Object.entries(Object.groupBy(all.filter((one) => terminal || !one.terminal), ({ does }) => does))
-      .map(([does, [one, ...same]]) => ({ id: `${part} ${one.keys}`, title: [one, ...same].map(titleOf).join(" or "), help: does, run: () => one.name && part !== "Sidebars" && press(pressedBy(one.keys)) })) // those need a chosen row
-      .filter(({ title, help }) => `${part} ${title} ${help}`.toLowerCase().includes(word));
-    return found.length ? [{ id: part, title: part, help: "", header: true }, ...found] : [];
-  });
+const MAINS = { ctrl: "ctrl", cmd: "cmd", option: "alt" };
+
+/**
+ * The shortcuts of the person in a screen.
+ * @param {{ mine: () => Mine, terminal?: boolean, usual?: "ctrl" | "cmd" }} options `usual` is the main key of who did not choose one
+ */
+export function createShortcuts({ mine, terminal = false, usual = "ctrl" }) {
+  /** Cmd does not arrive to a terminal. */
+  const main = () => terminal && mine().main === "cmd" ? "ctrl" : MAINS[mine().main] ?? usual;
+  const here = (keys) => keys.replace("main", main());
+  const now = ({ name, keys }) => here(mine()[name] ?? keys);
+  const has = (one) => terminal || !one.terminal;
+
+  return {
+    /** The shortcut of a combination that was pressed, as the code calls it: its usual one with Ctrl. It is empty for one that the person left, and nothing for what never was one. */
+    read(pressed) {
+      const all = SHORTCUTS.filter(has).map((one) => ({ now: now(one), usual: one.keys.replace("main", "ctrl") }));
+      return all.find((one) => one.now === pressed)?.usual ?? (pressed.includes("+") && all.some(({ usual }) => usual === pressed) ? "" : undefined);
+    },
+    /** A combination as it is kept, with `main` if it has it. */
+    kept: (pressed) => pressed.startsWith(`${main()}+`) ? pressed.replace(main(), "main") : pressed,
+    textOf: (keys) => textOf(here(keys)),
+    /** Hints for some of a part, by the name of a shortcut or by their keys. */
+    hintsOf: (part, ...which) => which.map((one) => {
+      const found = [...KEYS[part], ...KEYS.Anywhere].find(({ name, keys }) => one === (name ?? keys));
+      return hint(now(found), found.short ?? found.does);
+    }),
+    /**
+     * The list of ? as the items of a drawer, with a `header` for each part, and only the ones that say what is written.
+     * @param {string} text
+     * @param {{ master: string, press: (key: string) => void }} options `master` is the key that takes a channel
+     */
+    listOf(text, { master, press }) {
+      const word = text.trim().toLowerCase();
+      const titleOf = (one) => textOf(now(one).replace("master", master));
+      return Object.entries(KEYS).flatMap(([part, all]) => {
+        const found = Object.entries(Object.groupBy(all.filter(has), ({ does }) => does))
+          .map(([does, [one, ...same]]) => ({ id: `${part} ${one.keys}`, title: [one, ...same].map(titleOf).join(" or "), help: does, run: () => one.name && part !== "Sidebars" && press(now(one)) })) // those need a chosen row
+          .filter(({ title, help }) => `${part} ${title} ${help}`.toLowerCase().includes(word));
+        return found.length ? [{ id: part, title: part, help: "", header: true }, ...found] : [];
+      });
+    },
+  };
 }
