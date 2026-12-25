@@ -1,5 +1,6 @@
 /** What is above the conversation: where it is, what it is for and what can be done with it. */
 import { channelText, headOf } from "/ui.js";
+import { createAgents } from "./agents.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
@@ -14,7 +15,7 @@ import { withHint } from "./tooltip.js";
  * @param {HTMLElement} options.goal where the goal and the date of the channel go
  * @param {any} options.app
  * @param {any} options.navigation
- * @param {{ side: (where: string) => void, menu: (id: number, from: Element) => void, redraw: () => void }} options.on
+ * @param {{ side: (where: string) => void, menu: (id: number, from: Element) => void, only: (agent?: string) => void, redraw: () => void }} options.on
  */
 export function createHeader({ header, goal, app, navigation, on }) {
   const { state } = app;
@@ -26,9 +27,10 @@ export function createHeader({ header, goal, app, navigation, on }) {
     return { where, press, show, text, key };
   });
   const more = withHint(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with this channel");
+  const agents = createAgents(app, on.only);
   const naming = createNaming(on.redraw);
 
-  header.append(sides[0].show, title, about, more, sides[1].show);
+  header.append(sides[0].show, title, about, agents.node, more, sides[1].show);
 
   /** Each part of the name goes to its channel, and the last one is the one on the screen. */
   function names(name) {
@@ -61,11 +63,11 @@ export function createHeader({ header, goal, app, navigation, on }) {
     },
     /**
      * @param {{ left: boolean, right: boolean, empty: Record<string, boolean> }} visible which sidebars are on the screen, and which ones have nothing to show
-     * @param {string} [page] the title of the one that is over the conversation
+     * @param {{ title: string, tabs?: any[] }} [page] what is over the conversation, with whose work it can show
      */
     update(visible, page) {
       const channel = page ? undefined : app.places().find(({ id }) => id === state.channel);
-      const name = page ?? app.placeName(state.channel);
+      const name = page?.title ?? app.placeName(state.channel);
       const { description, deadline } = channel ?? {};
 
       if (naming.small() && naming.small().id !== state.channel) naming.leave();
@@ -83,9 +85,11 @@ export function createHeader({ header, goal, app, navigation, on }) {
       }
       if (isNew(title, "name", [name, page !== undefined, Boolean(renaming)])) {
         const field = renaming && smallField(renaming, naming);
-        title.replaceChildren(...(field ? [field] : page ? [element("span", "last", page)] : name ? names(name) : [element("span", "nowhere", "guri")]));
+        title.replaceChildren(...(field ? [field] : page ? [element("span", "last", name)] : name ? names(name) : [element("span", "nowhere", "guri")]));
         if (field) attend(field);
       }
+      agents.node.hidden = !page?.tabs;
+      agents.update(page?.tabs ?? []);
       about.textContent = about.title = renaming ? "" : description ?? "";
       const { goal: wanted, asked } = channel ? headOf(app.places(), state.channel) : {};
       const wants = [wanted, channelText({ deadline })].filter(Boolean).join(" · ");

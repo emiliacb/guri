@@ -1,0 +1,58 @@
+/** The board in the browser, with the mouse and with the keyboard. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createBrowser } from "../browser.js";
+import { addPlugin, addTasks, createGateway, until } from "../setup.js";
+
+const guri = createGateway();
+const { click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
+
+beforeAll(async () => {
+  guri.create("sales", "emilia");
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  const opens = (channel) => `actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "${channel}" } }]`;
+  addPlugin(guri.dir, "board", `export const read = () => ({ kind: "board", title: "Board", columns: [
+    { title: "Needs attention", cards: [{ id: 1, title: "prices", text: "the page of the prices", note: "Which one do people see first?", agent: "helper", mark: true, ${opens("sales")} }] },
+    { title: "Working now", cards: [{ id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, ${opens("terminal")} }] },
+    { title: "Waiting" }, { title: "Archived" }] });`, { "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
+  addTasks(guri, { "guri/emilia/header": { agent: "guri", by: "emilia", from: null, state: "working", step: "Thinking", since: Date.now(), waits: [], result: "" } });
+  guri.create("guri/emilia/header", "emilia", "guri");
+  await open();
+  await login();
+  await write("#sales");
+  await opens("#sales");
+}, 30_000);
+afterAll(close);
+
+test("the board has a column for each state, and takes the place of the right sidebar", async () => {
+  await has("#right", "header");
+  await click(".view-link", "Board");
+  await has(".board section", "Which one do people see first?");
+  await has(".task-card .since", "1m 0");
+  expect(await value('[...document.querySelectorAll(".board h2")].map((one) => one.textContent)')).toEqual(["Needs attention1", "Working now1", "Waiting", "Archived"]);
+  expect(await value("location.hash")).toBe("#/board");
+  await gone("#right");
+});
+
+test("the tabs of the header leave the work of one agent", async () => {
+  await click("#header .agent[title='The work of guri']");
+  await gone(".task-card", "prices");
+  await click("#header .agent", "All");
+  await has(".task-card", "prices");
+});
+
+test("the arrows go from one card to another and Enter opens it, and so does a click", async () => {
+  await press("ArrowRight");
+  await has(".task-card.chosen", "header");
+  await press("ArrowLeft");
+  await has(".task-card.chosen", "prices");
+  await press("ArrowRight");
+  await press("Enter");
+  await opens("#terminal");
+  await gone(".board");
+  await click(".view-link", "Board");
+  await click(".task-card", "prices");
+  await opens("#sales");
+  await has("#right", "header");
+  await until(() => value('!location.hash'), "no address");
+  expect(errors).toEqual([]);
+});
