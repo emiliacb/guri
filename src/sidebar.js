@@ -31,9 +31,11 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {() => void} [options.redraw]
  * @param {boolean} [options.whole] whether the left also has the links of the views that open in the center, the search and the person, and the right only has the work of the agents
  * @param {(path: string) => void} [options.view] opens a view in the center, and then the ones for it are links. The one that is there is in `state.center`
+ * @param {any} [options.changes] what createChanges() has, and `log` shows one of them
+ * @param {(place: any) => void} [options.log]
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
  */
-export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}, redraw = () => {}, whole = false, view, mine = () => [] }) {
+export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}, redraw = () => {}, whole = false, view, changes, log, mine = () => [] }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `asking` the action that waits for a yes, `choosing` the options of a row, one level after the other, `clicked` whether the mouse asked for them, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -266,9 +268,18 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       rename: () => askName(where, id),
       stop: () => edit("DELETE /channels/:channel/turn", { channel: id }),
       archive: () => edit("POST /channels/:channel/archive", { channel: id }),
+      changes: () => log({ ...changes.placeOf(row), title: `Changes of ${row.name}` }),
       action: (action) => api.click(where, id, { action }),
     };
-    return optionsOf(row, app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
+    return optionsOf({ ...row, changed: changes?.has(row) }, app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
+  }
+
+  /** The options of a row, to choose one. Whether it has changes is asked now, and that option comes later, at the end. */
+  function choicesOf(where, id) {
+    const row = app.places().find((one) => one.id === id);
+    if (row) changes?.ask(changes.placeOf(row));
+    const items = () => options(where, id).flat();
+    return items().length ? [{ get items() { return items(); }, chosen: 0 }] : undefined;
   }
 
   /** What a key does while the options are in the drawer. */
@@ -353,10 +364,8 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
 
     side.id = onBar ? BAR : row?.id; // it can change place now
     if (key.startsWith("ctrl+")) {
-      if (key === "ctrl+o" && row) {
-        const items = options(where, row.id).flat();
-        if (items.length) side.choosing = [{ items, chosen: 0 }];
-      } else if (key === "ctrl+r" && row && canRename(row)) askName(where, row.id);
+      if (key === "ctrl+o" && row) side.choosing = choicesOf(where, row.id);
+      else if (key === "ctrl+r" && row && canRename(row)) askName(where, row.id);
       return true;
     }
     if (key === "tab") enter(where === "left" ? "right" : "left");
@@ -408,8 +417,8 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     options,
     /** Opens the options of a row, or of a channel without a side, for the mouse: then the keys go back to the text. */
     menu(where, id) {
-      const items = options(where, id).flat();
-      side = items.length ? { where, id, clicked: true, choosing: [{ items, chosen: 0 }] } : undefined;
+      const choosing = choicesOf(where, id);
+      side = choosing && { where, id, clicked: true, choosing };
     },
     act,
     isEmpty,

@@ -2,6 +2,7 @@
  * What is in the center instead of a conversation: a view of a plugin that is a list or a board, or the page that a channel is. A list and a board
  * cover the conversation, and the input too. A page is written in its input. The browser loads this file too.
  */
+import { changesOf } from "./changes.js";
 import { canEdit } from "./editing.js";
 import { workOf } from "./jobs.js";
 import { threadOf } from "./thread.js";
@@ -27,20 +28,38 @@ export const linksIn = (text) => [...text.matchAll(LINK)].map(([, name]) => name
  * @param {(start: string) => void} options.seek
  * @param {(message: any) => void} options.change writes a message again
  * @param {(text: string) => void} options.copy
+ * @param {any} options.changes what createChanges() has
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, act, edit, go, seek, change, copy, redraw }) {
+export function createCenter({ app, changes, act, edit, go, seek, change, copy, redraw }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let picking = false; // whether the keys are in the page or in the messages, and not in the input
   let clicked = false; // a message was chosen with the mouse, and the keys are still for the input
   let naming; // the field for the name of a new page
+  const unfolded = new Set(); // the changes that say what there was before
 
   const covers = () => Boolean(state.center);
   const keeper = () => viewOf(app.views().filter(({ kind }) => kind === "pages"), app.placeName(state.channel));
 
+  /** The changes of something, of kind `log`. */
+  function logShown(place) {
+    const { log, error } = changes.of(place) ?? {};
+    const now = app.messages(state.channel).find(({ id }) => id === place.message)?.content.text;
+    const rows = changesOf(log ?? [], now).map((one) => ({ ...one, open: unfolded.has(one.id) }));
+    return { kind: "log", title: place.title, rows, note: error || (!log ? "…" : rows.length ? "" : "Nothing was changed yet."), failed: Boolean(error) };
+  }
+
+  function openLog(place) {
+    unfolded.clear();
+    at = undefined;
+    changes.ask(place);
+    Object.assign(state, { center: { log: place }, notice: "" });
+  }
+
   /** What to draw, or nothing for a conversation. `note` is what to say when there is nothing else, or what `failed`. */
   function shown() {
+    if (state.center?.log) return logShown(state.center.log);
     const path = state.center?.path ?? (state.asMessages === state.channel ? undefined : keeper()?.path);
     if (!path) return;
     const { kind = "list", title, items, columns = [], pages = [], page, loaded, error } = app.view(path, true);
@@ -75,12 +94,14 @@ export function createCenter({ app, act, edit, go, seek, change, copy, redraw })
   const stopOf = (message) => ({ id: `message ${message.id}`, does: [
     ...(canEdit(message) ? [{ title: "changes it", name: "Edit", key: "e", run: () => change(message) }] : []),
     { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
+    ...(message.edited ? [{ title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) }] : []),
   ] });
 
   /** What there is to choose, in its order. @returns {Stop[]} */
   function stops() {
     const { path, kind, rows, columns, pages, page } = shown() ?? {};
     const doing = (actions) => actions.map(({ title, key }, i) => ({ title, key, run: () => act(path, actions[i], i > 0) }));
+    if (kind === "log") return rows.map(({ id, open, versions }) => ({ id, does: versions.length ? [{ title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } }] : [] }));
     if (kind === "list") return rows.filter(({ actions }) => actions?.length).map(({ id, actions }) => ({ id, does: doing(actions) }));
     if (kind === "board") return columns.flatMap(({ cards }, column) => cards.filter(({ actions }) => actions.length).map(({ id, actions }) => ({ id, column, does: doing(actions) })));
     if (!kind) return state.channel === null ? [] : threadOf(app.messages(state.channel), false).flatMap(({ message }) => message?.content.text && !message.content.child ? [stopOf(message)] : []);
@@ -139,6 +160,7 @@ export function createCenter({ app, act, edit, go, seek, change, copy, redraw })
       if (view?.kind === "pages") go(`#${view.channel}`);
       else Object.assign(state, { center: { path }, notice: "" });
     },
+    openLog,
     /** Shows the messages of a page, or the page. */
     turn() { state.asMessages = state.asMessages === state.channel ? undefined : state.channel; },
     /** Which of the two is there, for a channel that is a page. */
