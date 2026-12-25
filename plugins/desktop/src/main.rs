@@ -1,0 +1,77 @@
+//! The window of guri. The plugin starts it, writes to its stdin a line of JSON for each thing to show, and reads from its stdout what the person did.
+mod base64;
+mod chord;
+mod draw;
+mod headless;
+mod ui;
+
+use std::io::BufRead;
+
+use rune::rune_json::json;
+use rune::{App, AppHandle, AppSpec, ImageCache, KeyEvent, Titlebar, Tx};
+
+use chord::chord;
+use ui::{Ui, act, say};
+
+/// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
+pub const SPEAKS: u64 = 1;
+
+fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
+    ui.by_keys = true;
+    if event.is_command('v') {
+        // A field takes the text of the clipboard, and nobody takes its image.
+        tx.read_clipboard(|_: &mut Ui, clipboard, _| if let (Some(image), true) = (clipboard.image(), clipboard.text().is_empty()) {
+            say(json!({ "act": ["paste"], "data": base64::encode(image.png()) }));
+        });
+        return false;
+    }
+    let Some(name) = chord(event, tx.key_base()) else { return false };
+    if let Some(mut what) = ui.keys.get("any").cloned() {
+        if let Some(all) = what.as_array_mut() {
+            all.push(name.into());
+        }
+        act(&what);
+        return true;
+    }
+    let free = if tx.text_focused() { None } else { ui.keys.get(&format!("free {name}")) };
+    let Some(what) = ui.keys.get(&name).or(free) else { return false };
+    act(what);
+    true
+}
+
+/// The window closes with the plugin that started it.
+fn listen(handle: AppHandle<Ui>) {
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lock().lines() {
+            let Ok(line) = line else { break };
+            handle.update(move |ui, tx| ui.hear(&line, tx));
+        }
+        handle.quit();
+    });
+}
+
+fn main() {
+    rune::text::set_pretty_wrap(true);
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let spec = AppSpec::<Ui> {
+        min_size: Some((760.0, 420.0)),
+        families: ("system-ui", "Menlo"),
+        setup: Some(|ui: &mut Ui, waker| ui.cache = Some(ImageCache::new(waker))),
+        ..AppSpec::new("guri", (1280.0, 820.0), Ui::default, draw::view)
+    };
+    let app = App::new(spec).titlebar(Titlebar::new(52.0)).font_smoothing(rune::FontSmoothing::Off).on_key_capture(captured);
+    if args.first().is_some_and(|first| first == "--headless") {
+        let side = |at: usize, or: f32| args.get(at).and_then(|side| side.parse().ok()).unwrap_or(or);
+        if let Err(error) = headless::run(app, (side(1, 1280.0), side(2, 820.0)), args.iter().any(|arg| arg == "--dark")) {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    let handle = app.handle();
+    let own = handle.clone();
+    handle.update(move |ui, _| ui.handle = Some(own));
+    listen(handle);
+    rune_notify::on_click(|click| say(json!({ "act": ["told", click.get("channel").and_then(|id| id.parse::<i64>().ok())] })));
+    app.on_focus(|_, focused, _| say(json!({ "focused": focused }))).on_ready(|_| say(json!({ "ready": true, "speaks": SPEAKS }))).run();
+}
