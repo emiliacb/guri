@@ -89,4 +89,38 @@ test("a question leaves the field on the screen, and its options are read whole"
   await size(390, 760);
 });
 
+test("nothing to press is under the camera, the corners or the bar of the phone", async () => {
+  const inside = async (selector, { top = 47, bottom = 726, left = 0, right = 390 } = {}) => {
+    await has(selector);
+    await still();
+    const box = await boxOf(selector);
+    expect({ selector, fits: box.top >= top && box.bottom <= bottom && box.left >= left && box.right <= right }).toEqual({ selector, fits: true });
+  };
+  await cdp("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
+  await inside("#header .side");
+  await inside("#box");
+  await openSide("left");
+  await inside("#left .hide");
+  await inside("#left .me");
+  await tap(".me");
+  await tap(".menu .item", "Settings");
+  await has("#page .sections .open");
+  await inside("#page .sections .top button");
+  await tap("#page .sections .open", "Profile");
+  await inside("#page .page > .top button");
+  await inside("#page .page");
+  await tap("#page button", "Change");
+  await inside(".dialog");
+  await tap(".dialog button", "Cancel");
+  await gone(".dialog");
+  await cdp("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, bottom: 21, left: 47, right: 47 } });
+  await size(700, 360);
+  await inside("#page .page > .top button", { top: 0, bottom: 339, left: 47, right: 653 });
+  await value("history.back(), history.back()");
+  await has("#header");
+  await inside("#header .side", { top: 0, bottom: 339, left: 47, right: 653 });
+  await cdp("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+  await size(390, 760);
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
