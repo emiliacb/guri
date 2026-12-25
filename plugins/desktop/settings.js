@@ -195,7 +195,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     const key = `${list}/${name}`;
     const isOpen = opened.has(key);
     return [
-      row({ key: `item ${key}`, gap: 12, px: 16, h: first ? 50 : 51, wide: true, hover: "hover", role: "button", label: title, expanded: isOpen, do: ["set", "fold", key], ...(!first && { sides: LINE.sides, pt: 1 }) }, who && avatar(app, title), text(title, { weight: 500, grow: 1 }), short(about), icon(isOpen ? "chevron-down" : "chevron-right", { size: 15 })),
+      col({ wide: true, ...(!first && { sides: LINE.sides, pt: 1 }) }, row({ key: `item ${key}`, gap: 12, px: 16, h: 50, radius: 12, wide: true, hover: "hover", role: "button", label: title, expanded: isOpen, do: ["set", "fold", key] }, who && avatar(app, title), text(title, { weight: 500, grow: 1 }), short(about), icon(isOpen ? "chevron-down" : "chevron-right", { size: 15 }))),
       isOpen && col({ key: `inside ${key}`, wide: true, px: 12, pb: 12 }, col({ wide: true, border: "line", radius: 10, fill: "back", pad: 1 }, options.map((option, i) => nodeOf(option, !i)))),
     ];
   }
@@ -233,7 +233,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
           row({ h: 52, pl: LIGHTS, pr: 10, gap: 6, wide: true, drag: true }, iconButton("chevron-left", "Back to the conversation", ["set", "leave"], { size: 17, helpkeys: ["Esc"] }), text("Settings", { size: 15, weight: 650, track: -0.01 })),
           col({ px: 10, wide: true }, sections().map(({ name, title, part }, i, all) => [
             part !== all[i - 1]?.part && col({ h: 42, pt: 13.5, px: 8 }, text(part, { weight: 600, color: "quiet" })),
-            row({ key: `section ${name}`, h: 32, px: 8, gap: 8, radius: 8, wide: true, hover: "hover", role: "button", label: title, do: ["set", "section", name], ...(name === section?.name && { fill: "selected" }) }, row({ w: 20, center: true }, icon(ICONS[name] ?? "sliders", { size: 15, color: "faint" })), text(title, { weight: name === section?.name ? 500 : 400, color: name === section?.name ? "text" : "quiet" })),
+            row({ key: `section ${name}`, h: 32, px: 8, gap: 8, radius: 8, wide: true, group: true, hover: name === section?.name ? "selected" : "hover", role: "button", label: title, do: ["set", "section", name], ...(name === section?.name && { fill: "selected" }) }, row({ w: 20, center: true }, icon(ICONS[name] ?? "sliders", { size: 15, color: "faint" })), text(title, { weight: name === section?.name ? 500 : 400, color: name === section?.name ? "text" : "quiet", lit: "text" })),
           ]))),
         col({ key: `settings ${section?.name}`, scroll: "y", grow: 1, basis: 0, tall: true, middle: true, pl: 21, pr: 20, pt: 44, pb: 44 },
           col({ maxw: 640, wide: true },
