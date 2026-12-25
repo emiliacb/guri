@@ -28,6 +28,7 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     }
     let drawing = Drawing { ui, dark, chosen: false, less: cx.system_reduced_motion() };
     cx.help_look(drawing.tooltip());
+    cx.focus_ring(2.0, 1.0, drawing.color("accent"));
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
     motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
 }
