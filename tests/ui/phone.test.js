@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addPlugin, addTasks, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri);
+const { cdp, click, clickOn, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri);
 const tasks = {};
 const seen = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
 const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(${seen(selector)}.getBoundingClientRect())`);
@@ -322,6 +322,49 @@ test("the title of a change that takes two lines has its room", async () => {
   expect(await value('(({ offsetHeight, firstChild, lastChild }) => offsetHeight - lastChild.offsetHeight)(document.querySelector(".change .open"))')).toBeGreaterThanOrEqual(12);
   await tap(".of-log .small-button", "Back");
   await gone(".changes");
+});
+
+test("a narrow window with a mouse is not a phone", async () => {
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 500, height: 760, deviceScaleFactor: 1, mobile: false });
+  await click('#header [aria-label="Show the left sidebar"]');
+  await has("#left");
+  await until(async () => (await boxOf("#left")).left === 0, "it is a drawer too");
+  await has("#left .view-link", "Dates");
+  expect(await value('[...document.querySelectorAll("#left :is(.links, .find, .list, .me)")].map((one) => one.className).join()')).toBe("links,find,list,me");
+  expect(await value('getComputedStyle(document.querySelector("#left .hide")).opacity')).toBe("1");
+  await value('document.querySelector("#left .list").scrollTop = 0');
+  await clickOn("#left .channel .open", "place-0", "right");
+  await has(".menu .item", "Open");
+  expect(await value('document.querySelectorAll(".menu .item > .icon:first-child").length')).toBe(0);
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await gone(".menu");
+  await click("#left .hide");
+  await gone("#left");
+  await value("location.hash = '#/settings'");
+  await has("#page .sections .open", "Shortcuts");
+  await value("location.hash = ''");
+  await gone("#page");
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await size(390, 760);
+  await until(() => value("document.documentElement.matches('[data-phone]')"), "it is a phone again");
+});
+
+test("the menus of a phone have an icon in each row, and grow up from a button that is low", async () => {
+  const id = guri.channelId("place-9");
+  await guri.editChannel(id, { description: "the last one" }, "emilia"); // so the menu gets one more option when it is already open
+  guri.onChange();
+  await openSide("left");
+  await tap("#left .channel:has([title^='place-9']) [aria-label='What to do with it']");
+  await has(".menu .item", "Changes");
+  await still();
+  const [menu, row] = [await boxOf(".menu"), await boxOf("#left .channel:has([title^='place-9'])")];
+  expect(menu.bottom).toBeLessThanOrEqual(row.bottom);
+  expect(menu.top).toBeGreaterThanOrEqual(0);
+  expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(5).fill(true));
+  await tap(".menu .item", "Open");
+  await opens("#place-9");
+  await gone("#left");
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
