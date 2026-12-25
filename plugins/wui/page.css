@@ -166,6 +166,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 @media (max-width: 759.98px) { :root { --column: calc(100% - 28px); } }
 @media (pointer: coarse) {
   html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+  #conversation, #scroll, .page:not(.of-board) { touch-action: pan-y pinch-zoom; } /* or the browser would take the swipe that sides.js attends */
   button, .item, .option { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   :is(.open, .item, .option, .task-card, .card, .task-line, .me, .find, .place, .tab, .agent, .up, .act, #pinned, button.setting):active { background-image: linear-gradient(var(--hover), var(--hover)); }
 }
