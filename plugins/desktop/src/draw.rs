@@ -2,7 +2,7 @@
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, CaretStyle, Color, Cursor, Cx, Cycle, El, Image, KeyEvent, Link, ScrollSpec, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
+use rune::{Align, CaretStyle, Color, Cursor, Cx, Cycle, El, HelpLook, Image, KeyEvent, Link, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
 use crate::chord::chord;
 use crate::ui::{Ui, act, files, number, say, string};
@@ -21,6 +21,7 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         say(json!({ "width": f64::from(width) }));
     }
     let drawing = Drawing { ui, dark };
+    cx.help_look(drawing.tooltip());
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
     rune::col().key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
 }
@@ -49,6 +50,24 @@ fn align(name: &str) -> Align {
 impl Drawing<'_> {
     fn color(&self, name: &str) -> Color {
         self.ui.color(name, self.dark)
+    }
+
+    fn tooltip(&self) -> HelpLook {
+        HelpLook::system(self.dark)
+            .fill(self.color("raised"))
+            .ink(self.color("text"))
+            .ring(1.0, self.color("line"))
+            .radius(7.0)
+            .padding(10.0, 5.0)
+            .font(TextStyle::new(12.5, 400.0).lh(18.0))
+            .max_width(Some(320.0))
+            .keycaps(Color::srgb(0).alpha(0.0), self.color("quiet"), TextStyle::new(11.5, 400.0).lh(18.0), false)
+            .keycap_shape(18.0, 0.0, 0.0, 0.0, 7.0)
+            .shadows([Shadow { x: 0.0, y: 4.0, blur: 14.0, spread: 0.0, color: Color::srgb(0).alpha(0.14), inset: false }])
+            .margin(8.0)
+            .delay(0.6)
+            .skip_delay(0.4)
+            .fade(0.125, 0.125, 0.97)
     }
 
     fn part(&self, name: &str) -> El {
