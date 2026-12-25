@@ -42,7 +42,7 @@ const CONTROLS = {
   choice: (option) => option.choices.length && option.choices.every(({ color }) => color) ? dots(option) : [Object.assign(press("choose", option.choices.find((one) => one.value === option.value)?.title ?? "none", "choose"), { ariaHasPopup: "menu" })],
   switch: ({ title, value, now }) => [...(now === undefined ? [] : [quiet(value ? "not on yet" : "not off yet")]), Object.assign(button("switch", "switch"), { role: "switch", ariaChecked: String(Boolean(value)), ariaLabel: title })],
   secret: ({ value, remove }) => [...(remove ? [press("remove", remove.label)] : []), press("secret", value ? "Change" : "Connect")],
-  keys: ({ value }) => [quiet(value)],
+  keys: ({ keys }) => [press("keys", keys)],
   action: ({ label, danger }) => [press("action", label, danger ? "takes" : "")],
 };
 

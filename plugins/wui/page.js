@@ -18,6 +18,7 @@ import { createPlaces } from "./places.js";
 import { ROUTINES, createRoutinePage, isRoutine, routineOf } from "./routine.js";
 import { createSettings } from "./settings.js";
 import { createSidebar } from "./sidebar.js";
+import { MAIN } from "./shortcuts.js";
 import { createSides } from "./sides.js";
 import { createThread } from "./thread.js";
 import { createToasts } from "./toasts.js";
@@ -101,7 +102,7 @@ function openChat(app) {
     write: () => composer?.update(),
     redraw,
   });
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, openSettings: (section) => address.go("settings", section || undefined) });
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, main: MAIN, openSettings: (section) => address.go("settings", section || undefined) });
 
   function release() {
     taken = false;
@@ -169,7 +170,7 @@ function openChat(app) {
   const address = createAddress(redraw);
   const routine = createRoutinePage(document.getElementById("routine"), app, navigation, { leave: address.leave, close: focusField });
   /** The pages that take all the place of the chat, by the name in their address. */
-  const pages = { settings: createSettings({ node: page, app, redraw, on: { go: (section) => address.go("settings", section), leave: address.leave, copy: copied } }) };
+  const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave: address.leave, copy: copied } }) };
   const work = createWork(app, redraw);
   const waiting = createWaiting(document.getElementById("waiting"), app, work, takeBack);
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });

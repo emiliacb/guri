@@ -1,6 +1,8 @@
 /** What a click does with an option of the settings: it asks for what the option needs, and then for its change. */
+import { element } from "./element.js";
 import { answerDialog, formDialog, sureDialog } from "./form.js";
 import { openMenu } from "./menu.js";
+import { combinationOf } from "./shortcuts.js";
 import { textForm } from "./text.js";
 
 /**
@@ -8,8 +10,9 @@ import { textForm } from "./text.js";
  * @param {any} options.panel what createPanel() gives
  * @param {(text: string) => void} options.say what happened
  * @param {(text: string) => Promise<boolean>} options.copy
+ * @param {any} options.shortcuts what navigation.shortcuts has
  */
-export function createChanges({ panel, say, copy }) {
+export function createChanges({ panel, say, copy, shortcuts }) {
   let answered; // what a change gave to copy, until it is shown
 
   /** @returns {Promise<string | undefined>} what is wrong */
@@ -17,7 +20,7 @@ export function createChanges({ panel, say, copy }) {
     try {
       const { text, copy: shown } = await panel.change(change, given);
       if (shown) answered = () => answerDialog(title, text, shown, copy);
-      else if (text && ["action", "secret"].includes(type)) say(text);
+      else if (text && ["action", "secret", "keys"].includes(type)) say(text);
     } catch ({ message, account }) {
       if (!account?.locked) return message;
       return await unlock(message) ? send({ title, type }, change, given) : message;
@@ -63,6 +66,31 @@ export function createChanges({ panel, say, copy }) {
     async remove({ title, type, remove }) {
       if (!remove.confirm || await sureDialog({ title, ...remove, danger: true })) await save({ title, type }, remove.change, {});
     },
+    /** The button waits for a combination, until the keys go to another place. */
+    keys: (option, pressed, node) => new Promise((done) => {
+      const problem = node.querySelector(".problem");
+      const about = element("p", "", "Press the new one. Escape leaves it as it was, and Backspace goes back to the usual one");
+      problem.textContent = "";
+      problem.before(about);
+      pressed.replaceChildren("Press the keys…");
+      pressed.classList.add("waits");
+      pressed.focus();
+      const end = pressed.onblur = () => {
+        pressed.onkeydown = pressed.onblur = null;
+        pressed.classList.remove("waits");
+        pressed.replaceChildren(option.keys);
+        about.remove();
+        problem.textContent = "";
+        done();
+      };
+      pressed.onkeydown = async (event) => {
+        const keys = combinationOf(event);
+        event.preventDefault();
+        event.stopPropagation();
+        if (keys && keys !== "escape") problem.textContent = await send(option, option.change, keys === "backspace" ? "" : shortcuts.kept(keys)) ?? "";
+        if (keys === "escape" || (keys && !problem.textContent)) end();
+      };
+    }),
     pick: (option, { value }) => save(option, option.change, value),
     other,
     /** The choices are in a menu, below what opens it. */
