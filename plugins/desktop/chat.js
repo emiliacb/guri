@@ -46,7 +46,7 @@ export function createChat({ app, window, image, address }) {
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
-  const center = createCenter({ app, navigation, form, redraw });
+  const center = createCenter({ app, navigation, menu, form, redraw });
   const peek = createPeeks(app, redraw);
   const unfolded = new Set(); // the groups of tasks whose tasks are seen
   const isOpen = (key) => unfolded.has(key);
@@ -106,7 +106,7 @@ export function createChat({ app, window, image, address }) {
     app.look(focused && !settings.isOpen() && !center.isAlone());
     if (channel !== state.channel || place !== shownView?.path) {
       [channel, place, size, far] = [state.channel, shownView?.path, PAGE, false];
-      window.send({ title: shownView?.title ?? (app.titleOf(channel) || "guri") });
+      window.send({ title: shownView && shownView.view.kind !== "pages" ? shownView.title : app.titleOf(state.channel) || "guri" });
       naming.leave();
       over = false;
       focus = "draft";
@@ -146,7 +146,7 @@ export function createChat({ app, window, image, address }) {
   /** What the arrows choose is always seen. */
   function follow() {
     const { chosen: at } = navigation.drawer();
-    const next = at >= 0 ? `word ${at}` : String(navigation.center.chosen() ?? "");
+    const next = at >= 0 ? `word ${at}` : String(navigation.center.chosen() ?? "").replace("message", navigation.center.shown() ? "part" : "message");
     if (next !== reached && next) window.send({ reveal: next });
     reached = next;
   }
@@ -191,10 +191,9 @@ export function createChat({ app, window, image, address }) {
   /** The options of a row, or of the channel that is open. What is inside is seen with a button of its own. */
   function openOptions(id, where, place) {
     const known = app.places().find((one) => one.id === id);
-    const isSeen = ({ is }) => is !== "inside" && (where || is !== "open");
     const rename = () => naming.ask({ at: "header", start: known.name.split("/").at(-1).replace(/^[@#]/, ""), hint: "new name", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: id, name }) });
-    const own = (option) => option.is !== "rename" ? option : where ? { ...option, key: "⌃R" } : { ...option, run: rename };
-    menu.open(known ? app.titleOf(id) : navigation.sidebar(where).rows.find((one) => one.id === id).title, () => navigation.options(where, id).map((group) => group.filter(isSeen).map(own)).filter((group) => group.length), place);
+    const inRow = () => navigation.options(where, id).map((group) => group.filter(({ is }) => is !== "inside").map((option) => option.is === "rename" ? { ...option, key: "⌃R" } : option)).filter((group) => group.length);
+    menu.open((known && app.titleOf(id)) ?? navigation.sidebar(where).rows.find((one) => one.id === id).title, where ? inRow : () => center.optionsHere(id, rename), place);
   }
 
   /** The ones of the channel on the screen. */
