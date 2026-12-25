@@ -3,6 +3,7 @@ mod base64;
 mod chord;
 mod draw;
 mod headless;
+mod motion;
 mod ui;
 
 use std::io::BufRead;
