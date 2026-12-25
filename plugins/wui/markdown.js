@@ -1,6 +1,7 @@
 /** The nodes of a text with Markdown. */
 import { parseMarkdown } from "/ui.js";
 import { element } from "./element.js";
+import { pictureNode } from "./images.js";
 
 const STYLES = { code: "code", strike: "s", italic: "em", bold: "strong" };
 
@@ -37,6 +38,13 @@ export const markdownNodes = (content) => (typeof content === "string" ? parseMa
   node.classList.toggle("apart", block.apart);
   return node;
 });
+
+/** A message, with the images that the gateway says that it has. */
+export function messageNodes(app, { text, images = {} }) {
+  const names = Object.keys(images);
+  if (!names.length) return markdownNodes(text);
+  return text.split(new RegExp(`\\[image (${names.join("|")})\\]`)).flatMap((piece, i) => i % 2 ? pictureNode(app, piece, images[piece]) : markdownNodes(piece.trim()));
+}
 
 /**
  * What was selected. A message that is whole gives its text as it was written, and a part of one what is seen.

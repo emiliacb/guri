@@ -2,6 +2,44 @@
 import { element } from "./element.js";
 
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
+const LARGEST = { width: 420, height: 320 }; // of one in a message
+
+const addresses = new Map(); // of the ones that were asked for, by name
+
+/** An <img> cannot send the token, and in an address it would be seen. */
+async function ask(app, name) {
+  const response = await fetch(`/images/${name}`, { headers: { authorization: `Bearer ${app.state.token}` } });
+  if (!response.ok) throw new Error(`the gateway answered ${response.status}`);
+  return URL.createObjectURL(await response.blob());
+}
+
+const seen = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    seen.unobserve(target);
+    target.load();
+  }
+});
+
+/** One of a message, which has its place before it arrives, and is only asked for when it comes into view. */
+export function pictureNode(app, name, [width, height]) {
+  const image = Object.assign(element("img"), { alt: name, draggable: false }); // a drag selects the text
+  const node = element("div", "picture", image);
+
+  function fail() {
+    addresses.delete(name);
+    node.replaceWith(element("p", "", `[image ${name}]`));
+  }
+  node.style.width = `${width * Math.min(1, LARGEST.width / width, LARGEST.height / height)}px`;
+  node.style.aspectRatio = `${width} / ${height}`;
+  image.onerror = fail;
+  node.load = async () => {
+    if (!addresses.has(name)) addresses.set(name, ask(app, name));
+    try { image.src = await addresses.get(name); } catch { fail(); }
+  };
+  seen.observe(node);
+  return node;
+}
 
 /** An image as POST /images takes it: reduced here when the browser can read it, and whole if not, for the gateway to do it. */
 async function imageData(file) {
