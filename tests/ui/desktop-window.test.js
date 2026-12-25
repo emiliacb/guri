@@ -181,6 +181,16 @@ check("the columns of a table share the room as in the page, and a long code doe
   expect(code[0] + code[2]).toBeLessThanOrEqual(400);
 });
 
+check("Tab goes on from what was clicked where no field keeps the keys", async () => {
+  const goesTo = async (clicks) => {
+    window.show("root", col({ clicks, gap: 8 }, field("name", { label: "Name" }), ["One", "Two", "Three"].map((name) => button(name, [name]))));
+    for (const what of [{ do: "click", key: "name" }, { do: "click", key: "button Two" }, { do: "key", key: "tab" }]) await act(what);
+    return (await act({ do: "key", key: "enter" })).filter((said) => said.act);
+  };
+  expect(await goesTo(true)).toEqual([{ act: ["Three"] }]);
+  expect(await goesTo(false)).toEqual([{ act: ["One"] }]);
+});
+
 check("a conversation says when its beginning is near, and again if it is after it gets more", async () => {
   const lines = (from) => Array.from({ length: 200 - from }, (_, i) => text(`line ${from + i}`, { key: `line ${from + i}` }));
   const show = (from) => window.show("root", col({ wide: true, tall: true }, col({ key: "long", scroll: "end", grow: 1, basis: 0, wide: true, scrolled: ["scrolled"], early: ["before"] }, lines(from))));

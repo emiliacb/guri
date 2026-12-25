@@ -144,7 +144,7 @@ export function createChat({ app, window, image, address }) {
     drawClocks();
     const room = window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0);
     const goal = !center.isAlone() && goalTree(app);
-    window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
+    window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       seen && leftTree(app, sidebar),
       col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
