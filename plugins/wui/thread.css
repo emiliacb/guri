@@ -27,6 +27,15 @@
 .text > :not(.code, .wide, .card) { max-width: 600px; } /* a longer line is hard to read, but a code or a table needs the room */
 @media (hover: hover) and (pointer: fine) { .message.again:hover time { visibility: visible; } }
 
+/* ─── What was changed ─── */
+
+.body { position: relative; }
+.changed { margin-top: 2px; color: var(--quiet); font-size: 12px; }
+.edit { position: absolute; top: -4px; right: 0; --icon-button: 26px; background: var(--back); }
+.body.writing > :is(.text, .edits) { display: none; }
+.body > .writes { margin-top: 4px; }
+.edit:not(.message:hover *, :focus-visible) { opacity: 0; pointer-events: none; }
+
 .day { display: flex; align-items: center; gap: 12px; margin-top: 20px; color: var(--quiet); font-size: 12px; font-weight: 500; }
 .day::before, .day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .day:first-child { margin-top: 0; }
@@ -100,3 +109,7 @@
   #pinned { height: 44px; padding: 0 14px; }
   .message { gap: 0 10px; }
 }
+@media (max-width: 759.98px), (pointer: coarse) {
+  .edit { --icon-button: 40px; top: -12px; }
+}
+@media (hover: none) { .message:not(.again) .edit { opacity: 1; pointer-events: auto; } } /* the others show it once they are touched */
