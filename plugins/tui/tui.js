@@ -8,6 +8,7 @@ import { alertOf } from "./alert.js";
 import { centerRows } from "./center.js";
 import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
 import { headerRow } from "./header.js";
+import { hintsRow } from "./hints.js";
 import { hitAt, hitsOf, rowOf, textOf } from "./hits.js";
 import { attachImages } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
@@ -228,15 +229,11 @@ function openScreen(app, attach) {
     };
   }
 
-  /** What can be done now, in a row where each one can be pressed. */
-  function waysRow(ways, width) {
-    let room = width;
-    const parts = ways.map(({ text, key, run = key && (() => key === "enter" ? keys.write("\r") : navigation.press(key)) }) => {
-      const shown = short(clean(text), room);
-      room = Math.max(0, room - Bun.stringWidth(shown) - 3);
-      return { text: paint(center.hasKeys() || key || !run ? 90 : "4;90", shown), run };
-    });
-    return rowOf(...parts.flatMap((part, i) => i ? [Bun.stripANSI(part.text) ? paint(90, " · ") : "", part] : [part]));
+  /** What a click on the name of a key does. */
+  function press(key) {
+    const typed = { enter: "\r", escape: "\x1b" }[key];
+    if (small && typed) typeSmall(typed);
+    else if (!navigation.press(key) && typed) keys.write(typed);
   }
 
   /** An arrow while a message is written again goes to another of its rows, and not to what was sent before. */
@@ -333,16 +330,11 @@ function openScreen(app, attach) {
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(SIDEBAR[where], columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.some(({ list }) => list.focused);
     const news = navigation.news();
-    const more = "↓ more below";
-    const space = state.notice ? 0 : Math.max(0, Math.floor((width - Bun.stringWidth(more)) / 2)); // a notice needs the room
-    const keys = focused && !items.length && !small ? " · Ctrl+B shows or hides it" : "";
-    const ways = navigation.ways();
     const status = [
-      state.scroll && !view && !ways && { text: " ".repeat(space) + paint(2, more), run: () => { state.scroll = 0; } },
-      navigation.done() && paint(32, clean(navigation.done())),
-      state.notice ? notice(state.notice) : !ways && (view || !state.scroll) && paint(90, short(clean(navigation.about()) + keys, width)),
-      ...(state.notice || !ways ? [] : [waysRow(ways, width)]),
-    ].filter(Boolean).flatMap((part, i) => i ? ["  ", part] : [part]);
+      ...(state.scroll && !view ? [{ text: paint(2, "↓ more below"), run: () => { state.scroll = 0; } }, "  "] : []),
+      ...(navigation.done() ? [paint(32, clean(navigation.done())), "  "] : []),
+    ];
+    status.push(state.notice ? notice(state.notice) : hintsRow(navigation.hints(), width - Bun.stringWidth(status.map(textOf).join("")), press));
     const covered = 1 + room - visible.length + pinned.length;
     const texts = (view ? [] : thread.written).map((one) => {
       const by = 1 + room - visible.length - top + (one.start > thread.split ? extra.length : 0);

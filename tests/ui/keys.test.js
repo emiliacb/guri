@@ -141,3 +141,14 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await goes("#wiki", "it is mine");
   await press("\x05\x15");
 });
+
+test("Escape goes back to the text from any part, and what was written stays", async () => {
+  await press("mine");
+  for (const open of [() => press("\x0b"), () => press("\x0b", "sales"), () => press("\x0f"), () => press("\x18"), () => press("\x14"), () => click("Board"), () => click("Routines"), () => click("+")]) {
+    await open();
+    await until(() => !seen().split("\n").at(-1).includes("mine") || seen().includes("Escape") || seen().includes("esc"), seen);
+    await press(ESCAPE, ESCAPE);
+    await until(() => seen().split("\n").at(-1).includes("mine"), seen);
+  }
+  await press("\x05\x15");
+});
