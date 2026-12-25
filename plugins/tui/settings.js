@@ -26,8 +26,9 @@ const tint = (color, text) => {
  * @param {() => void} options.redraw
  * @param {(text: string) => any} options.copy
  * @param {(text: string, width: number) => string} options.fit makes a text exactly that wide
+ * @param {any} options.shortcuts what navigation.shortcuts has
  */
-export function createSettings({ app, redraw, copy, fit }) {
+export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   const { state } = app;
   const panel = createPanel({ app, redraw });
   let dialog; // what is asked for now, over the options: its `type` is choose, form or answer
@@ -101,7 +102,7 @@ export function createSettings({ app, redraw, copy, fit }) {
       if (dialog !== mine) return;
       dialog = undefined;
       if (shown) copy(shown);
-      if (text && (shown || ["action", "secret"].includes(option.type))) ask({ type: "answer", text, shown });
+      if (text && (shown || ["action", "secret", "keys"].includes(option.type))) ask({ type: "answer", text, shown });
     } catch ({ message, account }) {
       if (dialog === mine && account?.locked) unlock(message, () => send(option, change, given, back));
       else if (dialog === mine) ask(back ? { ...back, problem: message } : { type: "answer", text: message, failed: true });
@@ -147,6 +148,9 @@ export function createSettings({ app, redraw, copy, fit }) {
     } else if (type === "choice") {
       const other = option.other ? [{ title: "Another one…", run: () => fill(option, [{ name: "other", title: `Write ${option.other}`, type: "write" }], ({ other: given }, back) => save(given, back)) }] : [];
       ask({ type: "choose", title, text: help, now: value, at: Math.max(0, choices.findIndex((one) => one.value === value)), choices: [...choices.map((one) => ({ ...one, run: () => save(one.value) })), ...other] });
+    } else if (type === "keys") {
+      const wait = { type: "keys", title, help, now: value, problem: "", done: (keys) => save(keys, wait) };
+      ask(wait);
     } else if (type === "switch") sure({ ...option, label: value ? "Turn it off" : "Turn it on", danger: true }, () => save(!value));
     else if (type === "action") {
       const run = (given, back) => sure(option, () => save(given, back));
@@ -175,6 +179,7 @@ export function createSettings({ app, redraw, copy, fit }) {
     const step = { up: -1, down: 1 }[key];
     if (key === "escape") return leave();
     if (waiting) return;
+    if (type === "keys") return dialog.done(key === "backspace" ? "" : shortcuts.kept(key));
     if (key === "tab") return command && copy(command);
     if (type === "answer") {
       if (key === "enter") leave();
@@ -233,6 +238,7 @@ export function createSettings({ app, redraw, copy, fit }) {
     if (type === "switch" && now !== undefined) return paint(33, value ? "◐ not on yet" : "◐ not off yet");
     if (type === "switch") return value ? paint(32, "● on") : paint(90, "○ off");
     if (type === "secret") return value ? paint(32, "● set") : paint(90, "○ not set");
+    if (type === "keys") return shortcuts.textOf(value);
     if (type === "action") return paint(danger ? 31 : 36, `[${oneLine(label)}]`);
     if (type === "choice") {
       const found = choices.find((one) => one.value === value);
@@ -263,6 +269,7 @@ export function createSettings({ app, redraw, copy, fit }) {
     const wrong = problem ? ["", ...words(problem, room, 31)] : [];
     const head = [...(title ? ["", ` ${paint(1, fit(oneLine(title), room))}`] : []), ...words(help, room, 90), ""];
     if (type === "answer") return [...head, ...words(text, room, failed && 31)];
+    if (type === "keys") return [...head, ...words(`Press the new combination. Now it is ${shortcuts.textOf(now)}`, room), ...wrong];
     if (type === "choose") {
       const above = [...head, ...words(text, room), ...(text ? [""] : [])];
       const size = Math.max(1, height - above.length - wrong.length);
@@ -284,11 +291,12 @@ export function createSettings({ app, redraw, copy, fit }) {
   function keysText({ row }) {
     if (dialog?.type === "answer") return dialog.waiting ? "Escape goes back" : `${dialog.shown ? "Tab copies it again · " : ""}Enter goes back`;
     if (dialog?.type === "choose") return "Enter chooses · ↑ ↓ move · Escape goes back";
+    if (dialog?.type === "keys") return "Backspace goes back to the usual one · Escape cancels";
     if (dialog) return `Enter goes on${dialog.long ? " · Ctrl+J a new line" : ""}${dialog.command ? " · Tab copies the command" : dialog.shown ? " · Tab copies the address" : ""} · Escape goes back`;
     if (state.settings.focus === "sections") return "Enter opens · ↑ ↓ move · Escape goes to the conversation";
     if (!row) return "Escape goes back";
     const { type, value } = row.option ?? {};
-    const does = { text: "reads it whole", write: "changes it", choice: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", action: "does it" }[type] ?? "opens";
+    const does = { text: "reads it whole", write: "changes it", choice: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";
     return `Enter ${does} · ↑ ↓ move · Escape goes back`;
   }
 

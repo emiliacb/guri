@@ -60,8 +60,8 @@ afterAll(() => {
 });
 
 test("each one gets their sections, and every option is one that they can use", async () => {
-  expect((await read(emilia)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "agents", "people", "plugins", "advanced"]);
-  expect((await read(ana)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "agents"]);
+  expect((await read(emilia)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "shortcuts", "agents", "people", "plugins", "advanced"]);
+  expect((await read(ana)).map(({ name }) => name)).toEqual(["profile", "accounts", "notifications", "shortcuts", "agents"]);
   expect((await emilia.ask("GET /settings?section=agents")).sections.map(({ name }) => name)).toEqual(["agents"]);
   expect((await ana.ask("GET /settings?section=people")).sections).toEqual([]);
   for (const [who, person] of [[emilia, "emilia"], [ana, "ana"]]) {
@@ -84,6 +84,17 @@ test("each person changes their own shortcuts, and config.json only has what is 
   await expect(set("options", "main+b")).rejects.toThrow("Alt+B already shows or hides the left sidebar");
   expect([config().keys, await mine(ana), await mine(emilia)]).toEqual([{ ana: { main: "option", search: "main+w" } }, { main: "option", search: "main+w" }, undefined]);
   expect(await set()).toEqual({});
+  expect(config().keys).toBe(undefined);
+});
+
+test("the shortcuts are options, with one that goes back to the usual ones once some changed", async () => {
+  const search = await option(ana, "keys.search");
+  expect([search.type, search.value, await option(ana, "keys.usual")]).toEqual(["keys", "main+k", undefined]);
+  await change(ana, search, "alt+up").catch(({ message }) => expect(message).toBe("Alt+↑ already goes to the conversation above"));
+  await change(ana, search, "main+g");
+  await change(ana, await option(ana, "keys.main"), "cmd");
+  expect([(await option(ana, "keys.search")).value, (await option(ana, "keys.main")).value]).toEqual(["main+g", "cmd"]);
+  await change(ana, await option(ana, "keys.usual"));
   expect(config().keys).toBe(undefined);
 });
 
