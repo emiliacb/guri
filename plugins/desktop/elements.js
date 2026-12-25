@@ -5,7 +5,7 @@
  *     `pin` with the distance to each side, `over` with the `key` that it goes next to, and `scroll`: y, x, or end when it stays at its end.
  *   - its look: fill hover color border edge focused glow sides radius shadow opacity size weight line track mono tabular italic wrap pretty anywhere mid right cut lines, `group` with `hovered` and
  *     `unhovered` for what is only seen with the mouse over the group, or without it, and with `lit` for the color that it has then, and pulse. `edge` is the border with the mouse over it, `focused` the one with the keys inside, `glow` what is around it then, `ring` says that the arrows chose it, and `keyed` that it is only seen by who uses the keys. `sides` is a border by side, of its color or of the one of the lines. `radius` can be one for each corner. A color is one of colors.js, or "#light|#dark", with "/50" for its opacity.
- *   - how it moves: enter, which is how it opens and closes: menu. The rest is there at once; behind (all of the window, below what goes next to that `key`).
+ *   - how it moves: enter, which is how it opens and closes: menu, dialog or shade. The rest is there at once; behind (all of the window, below what goes next to that `key`).
  *   - what it is for who does not see it: role label checked expanded level help helpkeys.
  *   - what it does: do rest (a click where there is nothing else) alt near (the mouse is over it) drop scrolled (it went more than half of its height from its end, or came back; `far` is which one it knows, and `early` what it does when its beginning is near) passed (it went over `top`, or came back; `above` is which one it knows) selected (what the mouse took of the texts that are `together`) keys modal submit. Each one is what the window says back when it happens. `off` if it cannot now. A field whose text is `picked` is born with it selected.
  * A text has `s`, or `runs` of texts, each one with its weight, italic, mono, strike, color, fill, do, help, and the color of the line `under` it, which can be `dashed`. `select` lets the mouse take it, and `together` all the ones inside.
@@ -33,6 +33,12 @@ export const badge = (top, right, props) => row({ pin: [top - 2, right - 2, null
 
 /** All of the window behind what is open next to something, where a click closes it. */
 export const away = (key, action) => col({ key: "away", behind: key, wide: true, tall: true, rest: action });
+
+/** What asks for something, in the middle of the window, with all the rest darker. What closes goes by itself, so they are not one inside the other. */
+export const dialog = (props, leave, ...children) => [
+  col({ key: "shade", pin: [0, 0, 0, 0], fill: "#00000052", enter: "shade" }),
+  col({ key: `place of ${props.key}`, pin: [0, 0, 0, 0], middle: true, center: true, modal: leave, enter: "dialog" }, col({ radius: 14, fill: "raised", border: "line", shadow: [16, 50, 0.25, 0.25], role: "dialog", ...props }, children)),
+];
 
 /** A quiet text that does something, with a line below while the mouse is over it. */
 export const quietLink = (label, action, size, props) => row({ group: true, role: "button", label, do: action, radius: 4, ...props }, text(label, { size, color: "quiet", lit: "text" }), col({ pin: [null, 0, size > 12 ? 1 : 0, 0], h: 1, fill: "text", hovered: true }));
