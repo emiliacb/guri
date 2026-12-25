@@ -3,6 +3,7 @@ import { createAgents } from "./agents.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
+import { createFoot } from "./foot.js";
 import { icon } from "./icon.js";
 import { jobNode, partNode, updateJob, withParts } from "./jobs.js";
 import { isNew, keep } from "./keep.js";
@@ -95,6 +96,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   const links = element("div", "links");
   const archive = element("div", "archive");
   const agents = where === "right" ? createAgents(app, (agent) => { on.taken(); navigation.choose(where, agent); on.redraw(); }) : undefined;
+  const foot = agents ? undefined : createFoot({ nav: list.parentNode, tabs, go: openView });
   let shown; // what navigation.sidebar() said last
   const adding = createNaming(on.redraw); // a channel `inside` another one
   let attended; // the field that already has the keys
@@ -175,6 +177,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     shown = navigation.sidebar(where, visible);
     if (held) return;
     drawTabs(shown);
+    foot?.update(shown);
     note.hidden = !shown.note;
     note.textContent = shown.note;
     note.classList.toggle("failed", shown.failed);
@@ -208,6 +211,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     const field = rows.querySelector(".small");
     if (field && field !== attended) attend(field);
     attended = field;
+    if (isNew(rows, "height", visualViewport.height)) field?.scrollIntoView({ block: "nearest" }); // the keyboard of a phone came
     if (isNew(rows, "chosen", shown.focused && shown.rows[shown.chosen]?.id)) list.parentNode.querySelector(".row.chosen, .naming")?.scrollIntoView({ block: "nearest" });
   }
 
@@ -218,11 +222,14 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     navigation.click(where, row.id);
   }
 
+  function openView(id) {
+    on.close();
+    navigation.click(where, id);
+  }
+
   links.addEventListener("click", ({ target }) => {
     const { row } = target.closest(".view-link") ?? {};
-    if (!row) return;
-    on.close();
-    navigation.click(where, row.id);
+    if (row) openView(row.id);
   });
 
   const click = {
