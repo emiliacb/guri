@@ -1,6 +1,7 @@
 /** What opens in the center of the terminal, with the keys and with the mouse. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { addPlugin, createGateway, routinesOf, until } from "../setup.js";
+import { Fatal } from "../../src/guri.js";
+import { addPlugin, createGateway, provider, routinesOf, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -88,6 +89,10 @@ test("a new page gets its name in the list of the pages", async () => {
   await goes("wiki/museums");
   await press("the tile one\r");
   await sees("the tile one");
+  provider.answers.push(new Fatal("busy"));
+  await press("@guri write about the others\r");
+  await sees("could not finish: busy");
+  expect(seen().match(/Edit/g)).toHaveLength(1); // nobody changes what guri says
 });
 
 test("Ctrl+O shows the options of the page that is open", async () => {

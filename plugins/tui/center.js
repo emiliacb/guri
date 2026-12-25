@@ -91,7 +91,7 @@ function pageLines(view, width, on) {
       const { author, at, content, edited } = part;
       const id = `message ${part.id}`;
       const does = (key, text) => ["  ", { text: paint("4;90", text), run: () => on.run(id, key) }];
-      const below = rowOf(" ", paint(id === on.chosen ? 7 : 90, `${clean(author)}, ${when(at)}`), ...(edited ? ["  ", { text: paint("4;90", `${clean(editedBy(edited))}, ${edited.versions} versions`), run: () => on.run(id, "h") }] : []), ...does("e", "Edit"));
+      const below = rowOf(" ", paint(id === on.chosen ? 7 : 90, `${clean(author)}, ${when(at)}`), ...(edited ? ["  ", { text: paint("4;90", `${clean(editedBy(edited))}, ${edited.versions} versions`), run: () => on.run(id, "h") }] : []), ...(content.system ? [] : does("e", "Edit")));
       return { index: id === on.chosen ? id : linkIn(content.text, on.chosen), rows: [...linkedRows(content.text, width - 2, on).map((row) => rowOf(" ", row)), below, ""] };
     }),
     ...said(view, width),
