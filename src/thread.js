@@ -10,6 +10,9 @@ export const when = (at) => new Date(at).toLocaleString("en-GB", { ...(new Date(
 /** What a message says of its last change, below its text. */
 export const editedBy = ({ author, at }) => `edited by ${author}, ${when(at)}`;
 
+/** What to say of a message that a plugin writes in the name of a person, and that nobody wrote at that moment. */
+export const writtenBy = ({ person, content: { first, asked } }) => person && (first || asked) ? first ? "for later" : "automatic" : "";
+
 /** What a channel has, in a line. */
 export function channelText({ deadline, goal, description }) {
   const [day, hour = "23:59"] = deadline?.split(" ") ?? [];
@@ -55,8 +58,8 @@ export function threadOf(messages, busy) {
       replied = true;
       if (busy) previous = undefined;
     }
-    items.push({ type: "message", message, again: message.person && message.author === previous });
-    previous = message.author;
+    items.push({ type: "message", message, again: message.person && !writtenBy(message) && message.author === previous });
+    previous = writtenBy(message) ? undefined : message.author;
     if (message === cleared) {
       items.push({ type: "cleared" });
       previous = undefined; // the name again, below the line

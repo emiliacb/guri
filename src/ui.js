@@ -19,7 +19,7 @@ export { waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel } from "./panel.js";
 export { canEdit, saveText } from "./editing.js";
 export { PARTS, headOf, lasted, lineOf, withTasks } from "./jobs.js";
-export { EMPTY, activityOf, channelText, editedBy, loadingText, threadOf, when } from "./thread.js";
+export { EMPTY, activityOf, channelText, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { connect };
 
 const RECONNECT_MS = 1_000;

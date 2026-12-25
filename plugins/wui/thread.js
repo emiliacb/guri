@@ -1,5 +1,5 @@
 /** The conversation: its messages, the work of who answers, and the last question while its answer is read. */
-import { machineLines, threadOf, when, withTasks } from "/ui.js";
+import { machineLines, threadOf, when, withTasks, writtenBy } from "/ui.js";
 import { avatar, isAgent } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
@@ -43,7 +43,7 @@ export function blocksOf(items, busy) {
       if (previous || dayOf(message.at) !== dayOf(Date.now())) blocks.push({ key: `day ${message.id}`, type: "day", at: message.at });
       previous = undefined;
     }
-    const again = previous?.author === message.author && ![previous, message].some((one) => one.content.system) && Math.abs(message.at - previous.at) < TOGETHER_MS;
+    const again = previous?.author === message.author && ![previous, message].some((one) => one.content.system || writtenBy(one)) && Math.abs(message.at - previous.at) < TOGETHER_MS;
     blocks.push({ key: message.id, type, message, again, tasks, text });
     previous = message;
   }
@@ -77,7 +77,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
   if (isNew(node, "who", [author, at, color, again, alone])) {
     const time = Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
     side.replaceChildren(again ? time : alone ? "" : avatar(app, author, "big"));
-    who.replaceChildren(...(again ? [] : [element("b", "", alone ? "guri" : author), time]));
+    who.replaceChildren(...(again ? [] : [element("b", "", alone ? "guri" : author), time, ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])]));
     who.hidden = again;
   }
   if (together) drawTogether(words, together, app);
