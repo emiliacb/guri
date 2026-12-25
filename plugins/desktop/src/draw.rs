@@ -7,7 +7,8 @@ use rune::{Align, CaretStyle, Color, Cursor, Cx, Cycle, El, HelpLook, Image, Key
 use crate::chord::chord;
 use crate::ui::{Ui, act, files, number, say, string};
 
-const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.0), (0.5, 0.35), (1.0, 1.0)], still: 1.0, fps: 20.0 };
+/// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
+const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.000), (0.0625, 0.980), (0.125, 0.916), (0.1875, 0.810), (0.25, 0.675), (0.3125, 0.540), (0.375, 0.434), (0.4375, 0.370), (0.5, 0.350), (0.5625, 0.370), (0.625, 0.434), (0.6875, 0.540), (0.75, 0.675), (0.8125, 0.810), (0.875, 0.916), (0.9375, 0.980), (1.0, 1.000)], still: 1.0, fps: 20.0 };
 
 struct Drawing<'a> {
     ui: &'a Ui,
