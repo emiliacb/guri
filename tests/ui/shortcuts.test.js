@@ -84,4 +84,11 @@ test("the search has first what needs the person, with its state", async () => {
   await press("Escape");
 });
 
+test("The main key and B hide and show the left sidebar", async () => {
+  await hold(MAIN, "b");
+  await gone("#left");
+  await hold(MAIN, "b");
+  await has("#left");
+});
+
 test("the page had no errors", () => expect(errors).toEqual([]));
