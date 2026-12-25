@@ -4,6 +4,7 @@ import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
+import { plainText } from "./markdown.js";
 import { newsDot } from "./sidebar.js";
 import { sinceNode } from "./since.js";
 import { withHint } from "./tooltip.js";
@@ -26,8 +27,8 @@ export function updateJob(node, { title, text, part, task: { agent, since } }, a
   if (!isNew(node, "job", [title, text, part, agent, app.colorOf(agent), isWorking && since])) return;
   const [open, acts] = node.children;
   node.classList.toggle("old", part === "done");
-  open.title = [title, text].filter(Boolean).join(" · ");
-  open.replaceChildren(avatar(app, agent), element("span", "about-job", element("b", "", title), element("small", "", text)), isWorking ? sinceNode(since) : part === "needs" ? newsDot() : "");
+  open.title = [title, plainText(text)].filter(Boolean).join(" · ");
+  open.replaceChildren(avatar(app, agent), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), isWorking ? sinceNode(since) : part === "needs" ? newsDot() : "");
   acts.replaceChildren(
     ...(isWorking ? [withHint(button("stop", "act extra", icon("stop", { size: 14 })), "Stop it")] : []),
     withHint(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it", "⌃O"),
