@@ -73,7 +73,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     const what = {
       list: () => ({ rows: [undefined, ...new Set(items.map(({ status }) => status).filter(Boolean))].flatMap((status) => [...(status ? [{ header: status }] : []), ...items.filter((one) => one.status === status).map((one) => ({ ...one, news: app.unseen(channelIn(one)) > 0 }))]) }),
       board: () => ({ tabs, columns: columns.map((column) => ({ ...column, cards: column.cards.filter(({ agent }) => !only || agent === only) })) }),
-      pages: () => ({ pages, page: isHere ? { ...page, tasks: page.tasks.map((id) => app.places().find((one) => one.id === id)).filter(Boolean) } : undefined }),
+      pages: () => ({ pages, page: isHere ? { ...page, tasks: page.tasks.map((id) => app.places().find((one) => one.id === id)).filter((one) => one && one.task.state !== "done") } : undefined }),
     }[kind]();
     const isEmpty = { list: () => !items.length, board: () => what.columns.every(({ cards }) => !cards.length), pages: () => !what.page?.parts.length }[kind]();
     return { path, kind, title: title || row?.title || "", ...what, note: error || (loaded && isHere ? isEmpty ? EMPTY[kind] : "" : "…"), failed: Boolean(error) };

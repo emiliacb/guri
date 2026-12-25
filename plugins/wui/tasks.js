@@ -1,4 +1,4 @@
-/** The tasks that were asked for in a conversation: one line for each one, with what it needs or does. */
+/** The tasks that were asked for in a conversation or in a page: one line for each one, with what it needs or does. */
 import { lineOf } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
@@ -13,6 +13,11 @@ function lineNode({ name, task }, app, act) {
 }
 
 const drawnOf = ({ id, name, task }, app) => [id, name, task.state, task.agent, app.colorOf(task.agent), lineOf(task)];
+
+/** The ones of a page. Each one is a `stop` of createCenter(). */
+export function drawTasks(node, tasks, app) {
+  if (isNew(node, "tasks", tasks.map((one) => drawnOf(one, app)))) node.replaceChildren(...tasks.map((one) => Object.assign(lineNode(one, app, "run"), { className: `stop task-line ${one.task.state}`, stop: `task ${one.id}` })));
+}
 
 /**
  * The ones that were asked for together, below how many are done.

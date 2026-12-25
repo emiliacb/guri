@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { Fatal } from "../../src/guri.js";
 import { createBrowser } from "../browser.js";
-import { createGateway, provider, until } from "../setup.js";
+import { addTasks, createGateway, provider, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
@@ -73,6 +73,17 @@ test("what guri says when an agent could not finish is not for changing", async 
   await write("@guri write the prices");
   await has(".part .text", "could not finish");
   expect(await value('[...document.querySelectorAll(".part")].at(-1).querySelector(".part-edit").checkVisibility()')).toBe(false);
+});
+
+test("a task that was asked for in a page is at its end until it is done", async () => {
+  const task = { agent: "guri", state: "working", step: "", result: "", since: Date.now() };
+  addTasks(guri, { "guri/emilia/hours": task });
+  const child = guri.create("guri/emilia/hours", "emilia", "guri");
+  guri.dispatch({ channel: guri.channelId("wiki/lisbon trip/where to eat"), author: "guri", content: { text: "opened a task", child } });
+  await has(".wiki .task-line", "Working now");
+  task.state = "done";
+  guri.onChange();
+  await gone(".wiki .task-line");
 });
 
 test("Ctrl+X gives the keys to the page, and Escape gives them back", async () => {
