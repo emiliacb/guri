@@ -68,7 +68,7 @@ test("only the plugin that has the machines names them, and it does not know who
 test("a plugin that is not a UI does not know any", () => {
   const manifests = files.filter(({ path }) => /^plugins\/[^/]+\/plugin\.json$/.test(path)).map(({ path, code }) => ({ folder: path.replace("plugin.json", ""), opened: code.match(/"([a-z0-9_-]+)\/ui\/open"/)?.[1] }));
   const uis = manifests.filter(({ opened }) => opened);
-  expect(uis.map(({ opened }) => opened)).toEqual(["tui", "wui"]);
+  expect(uis.map(({ opened }) => opened)).toEqual(["desktop", "tui", "wui"]);
   const others = files.filter(({ path }) => path.startsWith("plugins/") && !uis.some(({ folder }) => path.startsWith(folder)));
   expect(wrong(others, ({ code }) => uis.some(({ opened }) => code.includes(`${opened}/`)))).toEqual([]);
 });

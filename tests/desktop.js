@@ -1,0 +1,103 @@
+/** The window of guri without the program that draws it: it keeps the trees that the program would get, with a person that clicks and writes. */
+import { join } from "node:path";
+import { Plugins } from "../src/plugins.js";
+import { SOCKET } from "../src/server.js";
+import { PASSWORD, ROOT, until } from "./setup.js";
+
+/** A keychain in memory. The one of who runs this is never read. */
+export function createSecrets() {
+  const kept = new Map();
+  return {
+    kept,
+    get: async ({ name }) => kept.get(name) ?? null,
+    set: async ({ name, value }) => { kept.set(name, value); },
+    delete: async ({ name }) => kept.delete(name),
+  };
+}
+
+/**
+ * @param {any} guri
+ * @param {any} [secrets]
+ * @param {string[]} [args] opens the program too, without a screen. Then what is written and the keys go through it
+ */
+export function createDesktop(guri, secrets = createSecrets(), args) {
+  const parts = {};
+  const sent = [];
+  const fields = {}; // what the program has in each one
+  const waiting = []; // what the program has to do
+  let program;
+  let window;
+  let focus;
+
+  const nodesOf = (node) => [node, ...(node.t === "part" ? [parts[node.name] ?? {}] : node.in ?? []).flatMap(nodesOf)];
+  const nodes = () => ["over", "root"].flatMap((name) => nodesOf(parts[name] ?? {}));
+  const textOf = ({ s, runs }) => s ?? runs?.map((run) => run.s).join("");
+  const shown = () => nodes().map(textOf).filter(Boolean).join("\n");
+  const said = (key) => sent.findLast((line) => line[key] !== undefined)?.[key];
+  const found = (name) => nodes().find((node) => (node.do || node.off) && (node.key === name || node.label === name));
+  const sees = (text) => until(() => shown().includes(text), `${text} in:\n${shown()}`);
+  const hear = async (line) => {
+    window.hear(line);
+    await Bun.sleep(20);
+  };
+
+  /** Asks the program for a key, some letters or a picture. */
+  const ask = (test) => new Promise((done) => { program.send({ test: { id: waiting.push(done), ...test } }); }).then(() => Bun.sleep(60));
+
+  function send(line) {
+    program?.send(line);
+    sent.push(line);
+    if (line.part) parts[line.part] = line.tree;
+    if (line.focus) focus = line.focus;
+    if (line.forget) delete fields[line.forget];
+    if (line.set) fields[line.set.field] = { n: 0, ...fields[line.set.field], text: line.set.text };
+  }
+
+  const desktop = {
+    parts, sent, secrets, nodes, shown, sees, said, hear,
+    state: {},
+    focus: () => focus,
+    ask,
+    close: () => program?.close(),
+    text: (field = focus) => fields[field]?.text ?? "",
+    async open() {
+      const { open } = await new Plugins(guri.dir).load("desktop");
+      const { createWindow, startWindow } = await import(join(ROOT, "plugins", "desktop", "window.js"));
+      const start = () => window = createWindow(send);
+      if (args) {
+        program = startWindow({ args: ["--headless", ...args] });
+        program.onSay = (said) => said.tested ? waiting[said.tested - 1]() : window.hear(said);
+      }
+      desktop.stop = await open({ unix: join(guri.dir, SOCKET), url: "http://guri", state: desktop.state, secrets, start, leave() {} });
+    },
+    async login(password = PASSWORD) {
+      desktop.focus() === "name" && await desktop.write("emilia");
+      await desktop.key("enter");
+      await desktop.write(password);
+      await desktop.key("enter");
+    },
+    /** Clicks on what has that key or that label. */
+    async press(name) {
+      const node = await until(() => found(name), `${name} in:\n${shown()}`);
+      if (node.off) throw new Error(`${name} is off`);
+      if (program && node.key) await ask({ do: "click", key: node.key });
+      else await hear({ act: node.do });
+    },
+    async write(text) {
+      if (program) return ask({ do: "write", text });
+      const { text: before = "", n = 0 } = fields[focus] ?? {};
+      fields[focus] = { text: before + text, n: n + 1 };
+      await hear({ typed: focus, text: before + text, before: (before + text).length, n: n + 1 });
+    },
+    /** A key goes to who asked for it, and then to the field. */
+    async key(name) {
+      if (program) return ask({ do: "key", key: name });
+      const field = nodes().find((node) => node.t === "field" && node.key === focus);
+      const { any, ...keys } = said("keys") ?? {};
+      const action = any ? [...any, name] : keys[name] ?? field?.keys?.[name] ?? (name === "enter" ? field?.submit : undefined);
+      if (action) await hear({ act: action });
+      return Boolean(action);
+    },
+  };
+  return desktop;
+}

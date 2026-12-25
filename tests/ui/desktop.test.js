@@ -1,0 +1,63 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createDesktop, createSecrets } from "../desktop.js";
+import { PASSWORD, createGateway, until } from "../setup.js";
+
+const guri = createGateway();
+const desktop = createDesktop(guri);
+const { key, press, sees, shown, said, text, write } = desktop;
+
+beforeAll(async () => {
+  for (const path of ["terminal/trip", "sales"]) guri.create(path, "emilia");
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  await desktop.open();
+});
+afterAll(() => desktop.stop());
+
+test("a wrong password says so, and the right one opens the channels", async () => {
+  await sees("Log in to guri");
+  await desktop.login("wrong");
+  await until(() => desktop.focus() === "password" && !text());
+  expect(desktop.secrets.kept.size).toBe(0);
+  await Bun.sleep(1_000); // the gateway does not take another one before
+  await write(PASSWORD);
+  await key("enter");
+  await sees("No channel is open");
+  for (const name of ["Channels", "sales", "Direct messages", "ana", "helper"]) expect(shown()).toContain(name);
+});
+
+test("the session is in the keychain, and the next window opens with it", async () => {
+  const [token] = desktop.secrets.kept.values();
+  const other = createDesktop(guri, desktop.secrets);
+  await other.open();
+  await other.sees("No channel is open");
+  expect(token).toBeString();
+  expect(JSON.stringify([other.sent, desktop.sent])).not.toContain(token);
+  await other.stop();
+});
+
+test("a session that was closed asks for the password, and is forgotten", async () => {
+  const secrets = createSecrets();
+  await secrets.set({ name: [...desktop.secrets.kept.keys()][0], value: "an old one" });
+  const other = createDesktop(guri, secrets);
+  await other.open();
+  await other.sees("Your session was closed");
+  expect(secrets.kept.size).toBe(0);
+  await other.stop();
+});
+
+test("the button of the sidebar is the first of the header, also when it is hidden", async () => {
+  const label = () => desktop.nodes().find((node) => node.key === "header").in[0].label;
+  for (const [now, next] of [["Hide", "Show"], ["Show", "Hide"]]) {
+    expect(label()).toBe(`${now} the left sidebar`);
+    await press(label());
+    await until(() => label().startsWith(next));
+  }
+});
+
+test("a notification that is clicked opens its channel", async () => {
+  const channel = guri.channelId("sales");
+  desktop.state.app.onNotify({ channel, title: "ana wrote in #sales", text: "hello" });
+  expect(said("notify")).toEqual({ id: String(channel), title: "ana wrote in #sales", text: "hello" });
+  await desktop.hear({ act: ["told", channel] });
+  expect([said("front"), desktop.state.state.channel]).toEqual([true, channel]);
+});

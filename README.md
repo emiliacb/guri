@@ -17,6 +17,7 @@ What makes it guri:
 guri gateway   # keeps the bots working, leave it open
 guri tui       # the terminal
 guri wui       # the browser, on a server of its own
+guri desktop   # the app of the computer, built once
 ```
 
 The gateway is the server: it answers on a file that only you can open, and on http://127.0.0.1:4821, where it also serves the web. skills/use-paths has every route.
@@ -30,6 +31,8 @@ $GURI http://guri/messages -H "Authorization: Bearer $TOKEN" -d '{"channel":"ter
 **More people.** In the settings, People has what invites somebody: a link that works once, for a day, and who opens it chooses their password. There you also take away the access of a person. Your password and your open sessions are in your Profile. With the plugin `oauth-google`, each one can also log in with their account of Google. Whoever can write to a bot can make it run commands on the computer of the gateway as you, so invite only who could use it. On a server without a terminal, the first person is the one in `GURI_NAME` and `GURI_PASSWORD`, only while there is nobody.
 
 **Another computer.** In `config.json`, `listen` is the address and the port of the gateway, `url` the address that people open, `web: false` leaves the web out of it, and `proxies` are the servers in front that it believes about who asks. `GURI_LISTEN` and `GURI_URL` say the first two for one run. `guri tui --url http://server:4821` is the terminal against it, and `guri wui --url http://server:4821` the web from a server apart, which keeps nothing and has its own `listen`, `url` and `proxies` under `wui`. It is plain HTTP: outside your computer, put TLS in front or keep it in a private network.
+
+**The app of the computer.** `guri desktop` opens guri in a window of its own, with the menus, the shortcuts and the notifications of the system. It is drawn with [Rune](https://github.com/anomalyco/rune), and nothing else in guri needs it. It has to be built once from the source, with Rust: without it, `guri desktop` says the command. It keeps your session in the keychain, and `--url http://server:4821` opens it against another computer.
 
 With [Bun](https://bun.sh), `bun src/main.js tui` does the same without a binary, and `bun build.js` makes two:
 
