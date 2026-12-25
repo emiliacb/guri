@@ -327,7 +327,7 @@ impl Drawing<'_> {
         if is(node, "keyed") && !self.ui.by_keys {
             made = made.opacity(0.0);
         }
-        made = motion::enter(node, made, self.ui.by_keys);
+        made = motion::change(node, motion::enter(node, made, self.ui.by_keys), self.ui);
         if let Some(help) = node.get("help").and_then(Value::as_str) {
             made = made.help(help.to_string());
             if let Some(keys) = node.get("helpkeys").and_then(Value::as_array) {
