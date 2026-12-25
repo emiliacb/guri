@@ -246,7 +246,9 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   function rowOf(id) {
     const { items } = channels();
     const row = items.find((one) => one.id === id);
-    return row && { ...row, more: items.some(({ parent }) => parent === id) };
+    if (row) return { ...row, more: items.some(({ parent }) => parent === id) };
+    const hidden = app.places().find((one) => one.id === id); // a page or a task, which is in no list where to write another name
+    return hidden && { ...hidden, title: hidden.name.split("/").at(-1), listed: false };
   }
 
   /** The options of a row, for a menu or for the drawer. Without a side, the ones of a channel, that can be out of sight. */

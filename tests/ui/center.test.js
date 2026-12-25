@@ -106,6 +106,12 @@ test("the keys show the messages of a page, and the page again", async () => {
   await sees("New page");
 });
 
+test("Ctrl+O shows the options of the page that is open", async () => {
+  await press("\x0f");
+  await sees("Notify me of");
+  await press(ESCAPE);
+});
+
 test("a page opens at its start, wherever the other one was left", async () => {
   for (const name of ["museums", "lisbon trip"]) guri.save({ channel: guri.channelId(`wiki/${name}`), author: "emilia", content: { text: Array.from({ length: 60 }, (_, i) => `${name} ${i}.`).join("\n\n") } });
   await press("#'wiki/lisbon trip'\r");

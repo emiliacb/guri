@@ -427,8 +427,9 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
     if (sides.isOpen()) return sides.press(key);
     const attended = center.press(key);
     if (attended !== undefined) return attended;
-    if (key === "ctrl+x") {
-      center.pick();
+    if (key === "ctrl+x" || (key === "ctrl+o" && !center.covers())) {
+      if (key === "ctrl+x") center.pick();
+      else sides.menu(undefined, state.channel);
       return true;
     }
     if (key === "backspace" && erase()) return true;
