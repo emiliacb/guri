@@ -24,13 +24,11 @@ const lineOf = (app) => isPage(app) ? 24 : 22.5;
 
 const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), size: SIZE, line: lineOf(app), color: "text", wrap: true, pretty: true, select: true, wide: true, ...props });
 
-/** Each column is as wide as its longest text if they all fit, and else they share the room. */
-function tableNode(app, rows) {
-  const columns = rows[0].map((_, column) => rows.map((cells) => cells[column] ?? []));
-  const longest = columns.map((cells) => Math.max(...cells.map((spans) => spans.map((span) => span.text).join("").length)));
-  const cell = (spans, i, props) => col({ pt: 5, pb: 5, pr: 20, wide: true, ...props, ...(i < rows.length - 1 && { pb: 6, sides: [0, 0, 1, 0] }) }, written(app, spans, i ? {} : { weight: 650 }));
-  if (longest.every((length) => length < 50) && longest.reduce((sum, length) => sum + length * 8 + 20, 0) < 700) return row({ middle: false }, columns.map((cells) => col({ minw: 75 }, cells.map((spans, i) => cell(spans, i)))));
-  return col({ wide: true }, rows.map((cells, i) => row({ middle: false, wide: true }, cells.map((spans) => cell(spans, i, { grow: 1, basis: 0, shrink: true, tall: true })))));
+/** A row can have more cells than the header, or fewer. */
+function tableNode(app, { rows, align }, key) {
+  const columns = Math.max(...rows.map((cells) => cells.length));
+  const cell = (spans, i, column) => spans ? col({ pt: 5, pb: 5, pr: 20, minw: i && spans.some(({ code }) => code) ? 165 : 75, ...(i < rows.length - 1 && { pb: 6, sides: [0, 0, 1, 0] }) }, written(app, spans, { ...(!i && { weight: 650 }), mid: align[column] === "center", right: align[column] === "right" })) : col({});
+  return { ...col({ scroll: "x", key: `${key} table`, wide: true }, rows.flatMap((cells, i) => Array.from({ length: columns }, (_, column) => cell(cells[column], i, column)))), t: "table", columns };
 }
 
 function blockNode(app, block, key) {
@@ -47,7 +45,7 @@ function blockNode(app, block, key) {
   if (block.type === "list") return col({ wide: true }, block.items.map((item, i) => row({ middle: false, wide: true, ...(item.apart && { pt: 6 }) },
     text(item.mark, { size: SIZE, line: lineOf(app), tabular: true, color: "quiet", minw: block.ordered ? 24 : 18.75 }),
     col({ grow: 1, basis: 0, shrink: true }, nodesOf(app, item.blocks, `${key}.${i}`).map((node, at) => item.blocks[at].apart ? col({ pt: 6, wide: true }, node) : node)))));
-  return tableNode(app, block.rows);
+  return tableNode(app, block, key);
 }
 
 const nodesOf = (app, blocks, key) => blocks.map((block, i) => blockNode(app, block, `${key}/${i}`));
