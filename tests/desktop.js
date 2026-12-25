@@ -68,7 +68,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
         program = startWindow({ args: ["--headless", ...args] });
         program.onSay = (said) => said.tested ? waiting[said.tested - 1]() : window.hear(said);
       }
-      desktop.stop = await open({ unix: join(guri.dir, SOCKET), url: "http://guri", state: desktop.state, secrets, start, leave() {} });
+      desktop.stop = await open({ unix: join(guri.dir, SOCKET), url: "http://guri", image: () => desktop.image, state: desktop.state, secrets, start, leave() {} });
     },
     async login(password = PASSWORD) {
       desktop.focus() === "name" && await desktop.write("emilia");

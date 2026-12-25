@@ -80,6 +80,7 @@ export function createMenu({ redraw, focus }) {
 const BAR = [
   { menu: "File", title: "Go to or Create…", name: "search" },
   { menu: "File", title: "New Channel…", keys: "cmd+n", do: ["seek", "#", ""] },
+  { menu: "File", title: "Attach Images…", keys: "cmd+shift+a", do: ["images"] },
   { menu: "View", title: "Left Sidebar", name: "sidebar" },
   { menu: "View", title: "Conversation Above", name: "above" },
   { menu: "View", title: "Conversation Below", name: "below" },

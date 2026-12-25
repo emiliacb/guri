@@ -4,17 +4,19 @@ import { composerTree } from "./composer.js";
 import { FLOATING, act, col, icon, row, text } from "./elements.js";
 import { finderTree, keysTree } from "./finder.js";
 import { goalTree, headerTree } from "./header.js";
+import { createImages } from "./images.js";
 import { createKeys, pressedFor, signs } from "./keys.js";
 import { leftTree } from "./left.js";
+import { imagesOf } from "./markdown.js";
 import { createNaming } from "./naming.js";
 import { barOf, createMenu } from "./menu.js";
 import { PAGE, threadTree, workTree } from "./thread.js";
 
 /**
- * @param {{ app: any, window: any }} options
+ * @param {{ app: any, window: any, image: (path: string) => string, address: { url: string, unix?: string } }} options
  * @returns {{ hear: (said: any, focused: boolean) => void, close: () => void }}
  */
-export function createChat({ app, window }) {
+export function createChat({ app, window, image, address }) {
   const { state } = app;
   const field = {
     text: () => window.field("draft").text,
@@ -31,6 +33,7 @@ export function createChat({ app, window }) {
   const navigation = createNavigation({ app, field, cards: () => [], copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => actions.side("left") });
   app.onAccount = undefined; // it would take the next message as the secret, and here there is nowhere to write one apart
   const work = createWork(app, redraw);
+  const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
@@ -45,6 +48,7 @@ export function createChat({ app, window }) {
   let focus; // the field that gets the keys after the next draw, or none if it is empty
   let shownBar;
   let reached; // what the arrows chose the last time
+  let attaching = Promise.resolve();
 
   state.hidden ??= {}; // the sidebars that are not seen
 
@@ -87,10 +91,12 @@ export function createChat({ app, window }) {
     followSmall();
     work.follow();
     const messages = app.messages(channel);
+    const shown = messages.slice(-size);
     const queue = work.queued(channel);
     const seen = !state.hidden.left;
     const drawer = navigation.drawer();
     const sidebar = navigation.sidebar("left", seen);
+    images.want(shown.flatMap(({ content }) => imagesOf(content.text ?? "")));
     drawClocks();
     window.show("root", row({ key: "chat", wide: true, tall: true, middle: false },
       seen && leftTree(app, sidebar, keysOf("search")),
@@ -131,8 +137,20 @@ export function createChat({ app, window }) {
     });
   }
 
-  function send() {
+  function attach(making) {
+    attaching = attaching.then(async () => {
+      try {
+        field.replace("", await making());
+      } catch (error) { state.notice = error.message; }
+      redraw();
+    });
+  }
+
+  async function send() {
     if (navigation.press("enter")) return;
+    const to = state.channel;
+    await attaching; // an image that is on its way goes too
+    if (state.channel !== to) return; // what is written was for the other one
     const words = field.text().trim();
     keys.remember(words);
     field.set("");
@@ -188,6 +206,7 @@ export function createChat({ app, window }) {
       if (back && edits) field.set([back.text, field.text()].filter(Boolean).join("\n"));
     },
     send,
+    images: () => window.send({ pick: { title: "Attach images", do: ["attach"] } }),
     end: () => window.send({ end: `thread ${channel}` }),
     page: (by) => window.send({ page: `thread ${channel}`, by }),
     press(key) {
@@ -217,8 +236,10 @@ export function createChat({ app, window }) {
   };
 
   /** What brings more than its name. */
-  function takeMore({ act: [name, , , where], x, y, far: isFar }, id) {
+  function takeMore({ act: [name, , , where], x, y, files, data, far: isFar }, id) {
     if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
+    else if (name === "attach" && files?.length) attach(() => images.attach(files));
+    else if (name === "paste") attach(() => images.paste(data));
     else if (name === "scrolled") far = Boolean(isFar);
     else return false;
     return true;
