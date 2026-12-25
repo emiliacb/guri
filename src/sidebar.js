@@ -5,6 +5,7 @@
  */
 
 import { canRename, optionsOf } from "./options.js";
+import { hasTask, workOf } from "./jobs.js";
 import { channelIn, line, viewOf } from "./view.js";
 
 /** The places of an app with the people first. Who has no conversation with the person yet is `empty`, and has their name as the id. */
@@ -29,7 +30,7 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(start: string) => void} [options.seek] opens the field of the place
  * @param {() => void} [options.redraw]
  * @param {boolean} [options.nested] whether what a row has inside goes below it, instead of one level at a time, in a list without statuses
- * @param {boolean} [options.whole] whether the left also has the links of the views that open in the center, the search and the person
+ * @param {boolean} [options.whole] whether the left also has the links of the views that open in the center, the search and the person, and the right only has the work of the agents
  * @param {(path: string) => void} [options.view] opens a view in the center, and then the ones for it are links. The one that is there is in `state.center`
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
  */
@@ -46,7 +47,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   function channelsAt(where) {
     const known = nested ? withPeople(app).sort((a, b) => Number(isDirect(a)) - Number(isDirect(b))) : app.places();
     const places = state.channel === null || known.some(({ id }) => id === state.channel) ? known : [...known, { id: state.channel, name: app.placeName(state.channel) }];
-    const all = places.filter(({ name }) => sideOf(name) === where && !keeperOf({ name })); // those are in their own view
+    const all = places.filter(({ name, task }) => sideOf(name) === where && !keeperOf({ name }) && !(whole && hasTask({ task }))); // those are in their own view
     const here = `${app.placeName(state.channel)}/`;
     const items = all.map((item) => {
       const [parent] = all.filter(({ name }) => item.name.startsWith(`${name}/`)).sort((a, b) => b.name.length - a.name.length);
@@ -82,7 +83,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const all = tabsAt(where);
     return (all.find(({ path }) => path === state.tabs[where]) ?? all[0])?.path;
   }
-  const isEmpty = (where) => !tabsAt(where).length;
+  const isEmpty = (where) => whole && where === "right" ? !app.places().some(hasTask) : !tabsAt(where).length;
   /** Where a side is: it only goes to the level of the conversation on the screen while it does not have the keys. */
   const levelAt = (where) => nested ? null : side?.where === where ? side.above : pathAt(where) ? null : channelsAt(where).level;
 
@@ -93,6 +94,16 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   }
 
   function unfold({ id }, open) { state.unfolded[id] = { open, channel: state.channel }; }
+
+  /** The right of a whole screen: the tasks of the agent of a tab, which is in `state.only`, as sidebar() says it. Each row says its `part`. */
+  function workSide() {
+    const { tabs, rows } = workOf(app.places(), app.agents(), { only: state.only, folded: state.folded.archived });
+    const focused = side?.where === "right";
+    const onBar = focused && (side.id === BAR || !rows.length);
+    const current = state.center ? -1 : rows.findIndex(({ id }) => id === state.channel);
+    const found = rows.findIndex(({ id }) => id === side?.id);
+    return { tabs, rows, focused, onBar, note: "", failed: false, current, held: false, chosen: focused && !onBar ? Math.max(found < 0 ? current : found, 0) : -1 };
+  }
 
   /**
    * What a side shows. If there is more than one of its `tabs` they go above, and `onBar` says that they have the keys. `path` is the view of the one
@@ -110,6 +121,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
    * @param {boolean} [visible] whether it can be seen now. A view that cannot is not asked for
    */
   function sidebar(where, visible = false) {
+    if (whole && where === "right") return workSide();
     const all = tabsAt(where);
     const path = pathAt(where);
     const newsOf = (tab) => tab ? isNewIn(tab) : app.places().some((one) => sideOf(one.name) === where && !keeperOf(one) && isNew(one));
@@ -191,7 +203,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   function leaveName() { side = side?.naming?.back; }
 
   /** The people and the agents have an order of their own. */
-  const canMove = (row) => !row.apart && (!isDirect(row) || row.parent !== undefined);
+  const canMove = (row) => !row.apart && !row.part && (!isDirect(row) || row.parent !== undefined);
   const siblings = (rows, row) => rows.filter((one) => one.parent === row.parent && isDirect(one) === isDirect(row));
 
   const fold = ({ id }, folded) => { state.folded[id.slice(1)] = folded; };
@@ -254,10 +266,12 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
 
   /** Shows another tab, which takes the keys. */
   function choose(where, path) {
-    state.tabs[where] = path;
+    const isWork = whole && where === "right";
+    if (isWork) state.only = path;
+    else state.tabs[where] = path;
     side = undefined;
     side = { where, above: levelAt(where), id: BAR };
-    if (path) app.refresh(path);
+    if (path && !isWork) app.refresh(path);
   }
 
   /** Does an action of a view, for the person. One with a `confirm` asks it before, and unless it `stays` the sidebar gives up the keys. */
@@ -309,6 +323,8 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       away: (bridge) => edit("PUT /agents/:name/away", { name: app.me().name, bridge }),
       create: () => seek(`${row.name}/`),
       rename: () => askName(where, id),
+      stop: () => edit("DELETE /channels/:channel/turn", { channel: id }),
+      archive: () => edit("POST /channels/:channel/archive", { channel: id }),
       action: (action) => api.click(where, id, { action }),
     };
     return optionsOf(row, app.statuses(), app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
@@ -429,8 +445,8 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     sidebar,
     /** Whether there is something new at each side, for a UI that hides it. */
     news() {
-      const at = app.places().filter(isNew).map((one) => keeperOf(one) ? state.sides[keeperOf(one).path] ?? "left" : sideOf(one.name));
-      return { left: at.includes("left"), right: at.includes("right") };
+      const at = app.places().filter((one) => isNew(one) && !(whole && hasTask(one))).map((one) => keeperOf(one) ? state.sides[keeperOf(one).path] ?? "left" : sideOf(one.name));
+      return { left: at.includes("left"), right: at.includes("right") || (whole && app.places().some(({ task }) => task?.state === "needs")) };
     },
     press,
     choose,
@@ -445,6 +461,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       press("enter");
     },
     options,
+    isEmpty,
     enter,
     /** Shows what a row has inside, or not, when they are nested. */
     unfold(where, id) {

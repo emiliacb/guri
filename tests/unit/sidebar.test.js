@@ -3,6 +3,7 @@ import { createSidebars } from "../../src/sidebar.js";
 
 let app, sides, did;
 const views = [{ path: "GET /board", title: "Board", icon: "board", place: "center" }, { path: "GET /wiki", title: "Wiki", place: "center", kind: "pages", channel: "wiki" }, { path: "GET /notes", title: "Notes" }];
+const task = (agent, state, more) => ({ agent, state, since: 1, step: "Thinking", ...more });
 
 beforeEach(() => {
   did = [];
@@ -36,6 +37,42 @@ test("what is new in the channels that a view shows is a mark in its link", () =
   app.fresh.add(4);
   expect(sides.sidebar("left").rows.filter(({ news }) => news).map(({ title }) => title)).toEqual(["Wiki"]);
   expect(sides.news()).toEqual({ left: true, right: false });
+});
+
+test("the tasks are at the right by their part, and not with the conversations", () => {
+  expect(sides.isEmpty("right")).toBe(true);
+  sides.enter("right");
+  expect(sides.isOpen()).toBe(false);
+  app.known.push({ id: 7, name: "@guri/publish it", usual: "all", task: task("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", task: task("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", task: task("guri", "done", { result: "ready" }) });
+  expect(titles()).toEqual(["Board", "Wiki", "Go to or create…", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
+  expect(titles("right")).toEqual(["prices", "publish it", "Archived"]);
+  app.fresh.add(7);
+  expect(sides.news()).toEqual({ left: false, right: true });
+
+  sides.enter("right");
+  sides.press("down");
+  sides.press("down");
+  sides.press("enter");
+  expect(titles("right")).toEqual(["prices", "publish it", "Archived", "texts"]);
+  sides.press("down");
+  sides.press(" ");
+  expect(did).toEqual(["go 9"]);
+  sides.press("down");
+  sides.press("right");
+  expect(titles("right")).toEqual(["publish it", "Archived", "texts"]);
+  expect(sides.sidebar("right").tabs.map(({ title, current }) => title + (current ? "*" : ""))).toEqual(["All", "guri*", "claude"]);
+  sides.press("tab");
+  expect(sides.sidebar("left").focused).toBe(true);
+});
+
+test("a task can be stopped while it works, and archived until it is", () => {
+  app.known.push(...["working", "waiting", "done"].map((state, i) => ({ id: 7 + i, name: `@guri/${state}`, usual: "all", task: task("guri", state) })));
+  const about = (id) => sides.options("right", id).flat().map(({ title }) => title).filter((title) => /it$/.test(title));
+  sides.click("right", "/archived");
+  expect([7, 8, 9].map(about)).toEqual([["Stop it", "Archive it"], ["Archive it"], []]);
+  for (const { is, run } of sides.options("right", 7).flat()) if (["stop", "archive"].includes(is)) run();
+  expect(did).toEqual(['DELETE /channels/:channel/turn {"channel":7}', 'POST /channels/:channel/archive {"channel":7}']);
+  expect(sides.options("right", "/archived").flat().map(({ title }) => title)).toEqual(["Fold"]);
 });
 
 test("the arrows go through the links, the search and the person, and Enter opens each one", () => {
