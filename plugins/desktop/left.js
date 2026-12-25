@@ -1,4 +1,5 @@
 /** The left sidebar: the channels, the people and the agents. */
+import { smallField } from "./naming.js";
 import { LOW, act, avatar, col, dot, icon, row, text } from "./elements.js";
 
 const WIDTH = 248;
@@ -15,15 +16,17 @@ function section(name) {
 }
 
 function channelRow(app, item, { current, chosen }) {
-  const { id, name, title, depth = 0, more, unfolded, unseen, news } = item;
+  const { id, name, title, depth = 0, more, unfolded, naming, unseen, news } = item;
+  if (naming) return row({ h: 32, px: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
   const fresh = unseen > 0 || (news && !unfolded);
   const lead = depth ? undefined : name.startsWith("@") ? avatar(app, name) : row({ w: 20, center: true }, icon(item.private ? "lock" : "hash", { size: 15, color: "faint" }));
   const node = row({
     key: `row ${id}`, h: depth ? 28 : 32, pl: depth ? 22 : 8, pr: 4, gap: 8, radius: 8, wide: true, group: true, role: "button", label: title,
-    hover: current ? "selected" : "hover", ...(current && { fill: "selected" }), ...(chosen && { ring: true }), do: ["row", id],
+    hover: current ? "selected" : "hover", ...(current && { fill: "selected" }), ...(chosen && { ring: true }), do: ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"] }),
   },
   lead,
   text(depth ? title : title.replace(/^[@#]/, ""), { size: depth ? 13.5 : 14, cut: true, grow: 1, basis: 0, shrink: true, color: fresh || current ? "text" : "quiet", weight: current ? 500 : fresh ? 600 : 400 }),
+  !item.empty && row({ hovered: true }, act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}` })),
   more && row({ hovered: true }, act(unfolded ? "chevron-down" : "chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded) })),
   fresh && row({ pr: 4 }, dot("accent", { label: "Something new", role: "status", key: `new in ${id}` })));
   return depth ? row({ pl: depth * 14, wide: true }, node) : node;
@@ -42,6 +45,6 @@ export function leftTree(app, { rows, current, chosen }, keys) {
     row({ px: 10, wide: true }, row({ key: "search", h: 32, px: 10, gap: 8, radius: 8, wide: true, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Go to or create…", help: "Go to or create", helpkeys: [keys], do: ["seek", "", "search"], ...isChosen("search") },
       icon("search", { size: 15 }), text("Go to or create…", { color: "quiet" }))),
     col({ key: "channels", scroll: "y", grow: 1, basis: 0, px: 10, pt: 10, pb: 10, wide: true }, section("channels"), places.slice(0, at).map(draw), col({ h: 14 }), section("direct"), places.slice(at).map(draw)),
-    row({ px: 8, pt: 6, pb: 8, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: 9, wide: true, ...isChosen("me") },
-      avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, weight: 500 }))));
+    row({ px: 8, pt: 6, pb: 8, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: 9, wide: true, hover: "hover", role: "button", label: app.state.person, do: ["me"], ...isChosen("me") },
+      avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, weight: 500 }), icon("chevrons-up-down", { size: 15 }))));
 }
