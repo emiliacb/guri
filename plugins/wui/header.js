@@ -1,5 +1,5 @@
 /** What is above the conversation: where it is, what it is for and what can be done with it. */
-import { channelText } from "/ui.js";
+import { channelText, headOf } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { attend, smallField } from "./field.js";
@@ -67,6 +67,11 @@ export function createHeader({ header, goal, app, navigation, on }) {
     else if (pressed?.act === "menu") on.menu(state.channel, pressed);
   });
 
+  goal.addEventListener("click", ({ target }) => {
+    const { channel } = target.closest("button") ?? {};
+    if (channel) navigation.open(channel);
+  });
+
   return {
     rename(id) {
       renaming = { id, start: app.placeName(id).split("/").at(-1).replace(/^[@#]/, ""), hint: "new name" };
@@ -79,7 +84,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
     update(visible, page) {
       const channel = page ? undefined : app.places().find(({ id }) => id === state.channel);
       const name = page ?? app.placeName(state.channel);
-      const { description, goal: wanted, deadline } = channel ?? {};
+      const { description, deadline } = channel ?? {};
 
       if (renaming && renaming.id !== state.channel) renaming = undefined;
       more.hidden = !channel;
@@ -99,8 +104,13 @@ export function createHeader({ header, goal, app, navigation, on }) {
         if (field) attend(field);
       }
       about.textContent = about.title = renaming ? "" : description ?? "";
-      goal.hidden = !wanted && !deadline;
-      if (!goal.hidden && isNew(goal, "goal", [wanted, deadline])) goal.replaceChildren(icon("target", { size: 14 }), Object.assign(element("span", "", channelText({ goal: wanted, deadline })), { title: wanted ?? "" }));
+      const { goal: wanted, asked } = channel ? headOf(app.places(), state.channel) : {};
+      const wants = [wanted, channelText({ deadline })].filter(Boolean).join(" · ");
+      goal.hidden = !wants && !asked;
+      if (!goal.hidden && isNew(goal, "goal", [wants, asked])) goal.replaceChildren(
+        ...(wants ? [Object.assign(element("span", "", wants), { title: wants })] : []),
+        ...(asked ? [Object.assign(button("up", "up", asked.title), { channel: asked.id })] : []),
+      );
       document.title = name ? `${name} · guri` : "guri";
     },
   };
