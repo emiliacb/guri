@@ -70,5 +70,8 @@ pub fn change(node: &Value, mut made: El, ui: &Ui) -> El {
     if let Some(shown) = node.get("shown").and_then(Value::as_bool) {
         made = made.opacity(f32::from(shown)).opacity_motion(curve(slow));
     }
+    if node.get("sinks").and_then(Value::as_bool) == Some(true) {
+        made = made.press_scale(0.97).press_motion(out(0.16), out(0.16));
+    }
     made
 }
