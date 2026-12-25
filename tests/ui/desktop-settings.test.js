@@ -59,8 +59,56 @@ test("what is wrong is said in the dialog, which stays open", async () => {
   await write("another password");
   await key("enter");
   await sees("They are not the same");
+  expect([desktop.said("select"), desktop.focus()]).toEqual(["form 2", "form 2"]);
   await press("cancel");
   await until(() => !shown().includes("They are not the same"));
+});
+
+test("what is missing in a form is chosen, and not what comes before it", async () => {
+  await press("Change: Password");
+  await write("not mine");
+  await press("save");
+  await sees("Write this first: The new password");
+  expect([desktop.said("select"), desktop.focus()]).toEqual(["form 1", "form 1"]);
+  await press("cancel");
+});
+
+test("what is written while a form waits is not lost, and its answer does not touch another one", async () => {
+  const { verify } = guri.sessions;
+  let answer;
+  guri.sessions.verify = () => new Promise((_, fail) => { answer = () => fail(new Error("that is not it")); });
+  const send = async () => {
+    answer = undefined;
+    await press("Change: Password");
+    for (const text of ["not mine", "a new password", "a new password"]) {
+      await write(text);
+      await key("enter");
+    }
+    await until(() => answer);
+  };
+  try {
+    await send();
+    await write(" and more");
+    const before = desktop.sent.length;
+    answer();
+    await sees("that is not it");
+    expect(desktop.text("form 2")).toBe("a new password and more");
+    expect(desktop.sent.slice(before).filter((line) => line.select || line.focus)).toEqual([]);
+    await press("cancel");
+
+    await send();
+    await press("cancel");
+    await press("Change: Password");
+    await write("another");
+    const after = desktop.sent.length;
+    answer();
+    await Bun.sleep(100);
+    expect(desktop.sent.slice(after).filter((line) => line.select || line.focus)).toEqual([]);
+    expect(shown()).not.toContain("that is not it");
+    await press("cancel");
+  } finally {
+    guri.sessions.verify = verify;
+  }
 });
 
 test("what an agent has is seen when it is opened", async () => {

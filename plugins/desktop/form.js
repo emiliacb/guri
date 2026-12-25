@@ -36,17 +36,25 @@ export function createForm({ window, redraw, focus, menu }) {
     async save() {
       const mine = form;
       if (mine.busy) return;
-      const values = mine.fields.map((one, i) => !isWritten(one) ? mine.chosen[i] : mine.command ? withoutSpaces(window.field(keyOf(i)).text) : window.field(keyOf(i)).text);
-      const empty = mine.fields.find((one, i) => !one.optional && !values[i] && one.type !== "write");
+      const read = () => mine.fields.map((one, i) => !isWritten(one) ? mine.chosen[i] : mine.command ? withoutSpaces(window.field(keyOf(i)).text) : window.field(keyOf(i)).text);
+      const values = read();
+      const empty = mine.fields.findIndex((one, i) => !one.optional && !values[i] && one.type !== "write");
       const different = mine.fields.findIndex(({ again }, i) => again === "again" && values[i] !== values[i - 1]);
-      if (empty) mine.problem = `Write this first: ${empty.title}`;
+      if (empty >= 0) mine.problem = `Write this first: ${mine.fields[empty].title}`;
       else if (different > 0) mine.problem = "They are not the same";
       else {
         Object.assign(mine, { busy: true, problem: "" });
         redraw();
         mine.problem = await mine.save(Object.fromEntries(mine.fields.map(({ name }, i) => [name, values[i]]).filter(([, value]) => value !== ""))) ?? "";
         mine.busy = false;
-        if (!mine.problem && form === mine) return close();
+        if (form !== mine) return;
+        if (!mine.problem) return close();
+        if (read().some((value, i) => value !== values[i])) return redraw(); // somebody writes in it, and would lose it
+      }
+      const wrong = empty >= 0 ? empty : Math.max(different, 0);
+      if (mine.fields[wrong] && isWritten(mine.fields[wrong])) {
+        window.send({ select: keyOf(wrong) });
+        focus(keyOf(wrong));
       }
       redraw();
     },
