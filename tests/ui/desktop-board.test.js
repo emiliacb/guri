@@ -42,6 +42,11 @@ test("a task asks, is answered here, and ends", async () => {
   wait.resolve([call("task/done", { result: "in page.html" })]);
   await until(() => inColumn("Archived").includes("in page.html"));
   expect(inColumn("Working now")).not.toContain("people can buy");
+
+  await key("ctrl+x");
+  for (let i = 0; i < 3; i++) await key("up");
+  await until(() => desktop.nodes().find((node) => node.key === "agent all").ring);
+  await key("escape");
 });
 
 test("one that failed says what went wrong, and is skipped", async () => {
