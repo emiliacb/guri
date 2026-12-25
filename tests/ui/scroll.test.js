@@ -1,14 +1,16 @@
 /** What says that there is more, and the mouse that drags what scrolls to the side. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addPlugin, addTasks, addViews, createGateway } from "../setup.js";
+import { addPlugin, addTasks, addViews, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { click, close, errors, has, login, open, opens, value } = createBrowser(guri);
+const { cdp, click, close, errors, has, login, open, opens, press, still, value } = createBrowser(guri);
 const node = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
 const scrollTo = (selector, to) => value(`${node(selector)}.scrollTo(${JSON.stringify(to)})`);
 /** What it fades at each side, in px. @param {string} [part] the strip of one with a border */
 const fades = (selector, sides = ["start", "end"], part = "") => value(`(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return ${JSON.stringify(sides)}.map((side) => parseFloat(getComputedStyle(${node(selector)}, "${part}" && (side === "start" ? "::before" : "::after")).getPropertyValue("--fade-" + side))); })()`);
+const strips = (selector) => fades(selector, undefined, "strips");
+const size = (width, height) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
@@ -49,5 +51,19 @@ test("what comes into view in a row that goes to the side is out of the fade", a
 test("the fade of the conversation begins under the message that stays over it", async () => {
   await has("#pinned");
   expect(await value('getComputedStyle(document.querySelector("#scroll")).getPropertyValue("--covered") === document.querySelector("#pinned").offsetHeight + "px"')).toBe(true);
+});
+
+test("a box with a border fades what is in it, takes no more room and still goes away", async () => {
+  await size(1300, 170);
+  await click("#header [aria-label^='What to do']");
+  await has(".menu .item", "Rename…");
+  await still();
+  expect(await strips(".menu")).toEqual([0, 24]);
+  expect(await value(`(() => { const menu = ${node(".menu")}; const was = [...document.adoptedStyleSheets]; const all = menu.scrollHeight; const none = new CSSStyleSheet(); none.replaceSync(".menu::before, .menu::after { content: none !important; }"); document.adoptedStyleSheets = [...was, none]; const without = menu.scrollHeight; document.adoptedStyleSheets = was; return all - without; })()`)).toBe(0);
+  await scrollTo(".menu", { top: 99999 });
+  expect(await strips(".menu")).toEqual([24, 0]);
+  await press("Escape");
+  await until(() => value('!document.querySelector(".menu")'), "the menu is not in the page");
+  await size(1300, 760);
   expect(errors).toEqual([]);
 });
