@@ -183,6 +183,7 @@ test("the list of the commands has only the few that there are, in the two scree
   const names = "/help,/clear,/compact,/settings,/quit";
   await browser.press("/", "/");
   await until(() => browser.value('Boolean(document.querySelector("#words .option"))'), "the list");
+  expect(await browser.value('((list) => list.firstChild.offsetWidth > list.offsetWidth - 20)(document.querySelector("#words"))')).toBe(true);
   expect((await browser.value('[...document.querySelectorAll("#words .option span")].map((one) => one.textContent.split(" ")[0]).join()'))).toBe(names);
   await browser.value('document.querySelector("#field").value = ""');
   await terminal.press("/");
