@@ -83,12 +83,12 @@ export function createTerminal(guri) {
     }
   }
 
-  /** Until it asks who it is. */
-  async function start() {
+  /** Until it asks who it is. @param {string[]} args the gateway, if it is not the one of the folder */
+  async function start(...args) {
     for (const folder of ["src", "plugins", "skills"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
     writeFileSync(join(code, "pbcopy"), `#!/bin/sh\ncat > '${copied}'\n`, { mode: 0o755 });
     for (const name of ["open", "xdg-open"]) writeFileSync(join(code, name), `#!/bin/sh\nprintf %s "$1" > '${opened}'\n`, { mode: 0o755 });
-    terminal.screen = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 130, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
+    terminal.screen = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir, ...args], { terminal: { cols: 130, rows: 24, data: (_, data) => read(data) }, env: { ...process.env, PATH: `${code}:${process.env.PATH}`, TERM: "xterm-256color", TERM_PROGRAM: "WezTerm", SSH_CONNECTION: "", KITTY_WINDOW_ID: "", TMUX: "" } });
     await until(() => plain(terminal.output).includes("Username"));
   }
 
