@@ -73,12 +73,33 @@ nav:not(.drawer > nav) .hide { display: none; }
 .rows > .plain:first-child { margin-top: 0; }
 .plain h2 { flex: 1; font-size: 12px; font-weight: 600; }
 
+/* ─── The work of the agents ─── */
+
+#right .tabs { flex: none; padding: 0 10px 6px; border-bottom: 1px solid var(--line); }
+#right:not(.drawer > nav) .top { display: none; }
+#right:not(.drawer > nav) .tabs { padding-top: 9px; }
+#right .agents { max-width: none; }
+#right .list { padding-top: 8px; }
+.job { height: auto; min-height: 48px; color: var(--text); }
+.job .open { flex: 1; gap: 10px; height: auto; min-height: 48px; padding-block: 6px; padding-right: 8px; }
+.about-job { flex: 1; min-width: 0; line-height: 1.35; }
+.about-job b, .about-job small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
+.about-job b { font-weight: 500; }
+.about-job small { color: var(--quiet); font-size: 12.5px; font-weight: 400; }
+.job:has(.news) small { -webkit-line-clamp: 2; }
+.job .since { align-self: start; padding-top: 1px; color: var(--quiet); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.job .news { margin: 0; }
+.old .avatar { opacity: 0.55; }
+.old b { color: var(--quiet); }
+.archive:not(:empty) { flex: none; max-height: 38dvh; overflow: hidden auto; padding: 6px 10px 8px; border-top: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
+.archive .status { margin-top: 0; }
+
 .row.dragged { z-index: 1; background: var(--raised); box-shadow: var(--floating); }
 .row.before::before, .row.after::after { content: ""; position: absolute; inset: -1px 6px auto; height: 2px; border-radius: 1px; background: var(--accent); }
 .row.after::after { inset: auto 6px -1px; }
 
 /* Only who uses the keys needs to know which one they are on. */
-[data-by="keys"] :is(.row, .tab, .view-link, .find, .me).chosen { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
+[data-by="keys"] :is(.row, .tab, .agent, .view-link, .find, .me).chosen { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
 [data-by="keys"] .row.chosen { background: var(--hover); }
 [data-by="keys"] .row.chosen.current { background: var(--selected); }
 [data-by="keys"] :is(.row, .tab).held { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent), var(--floating); }
@@ -88,6 +109,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 .me .icon { color: var(--quiet); }
 
 @media (hover: hover) and (pointer: fine) {
+  .job .acts { position: absolute; inset: 0 0 0 auto; align-items: center; } /* in the place of the clock or the dot, so the text does not move */
+  :is(.job:hover, .job:focus-within, [data-by="keys"] .job.chosen) :is(.since, .news) { visibility: hidden; }
   .row:not(:hover, :focus-within, .chosen) .extra { display: none; }
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   .row.channel:hover:not(.current), .view-link:hover:not(.current), .me:hover { background: var(--hover); color: var(--text); }
