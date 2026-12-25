@@ -381,7 +381,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const enters = key === "enter" || key === " ";
 
     side.id = onBar ? BAR : row?.id; // it can change place now
-    if (key.startsWith("ctrl+")) {
+    if (!key || key.startsWith("ctrl+")) { // an empty one is a shortcut that the person left
       if (key === "ctrl+o" && row) side.choosing = choicesOf(where, row.id);
       else if (key === "ctrl+r" && row && canRename(row)) askName(where, row.id);
       return true;
