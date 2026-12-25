@@ -3,6 +3,7 @@ import { element } from "./element.js";
 import "./sdk.js";
 
 const NARROW = { left: 760, right: 1100 }; // pixels of the page, below which each one is a drawer
+const EDGE = 24; // pixels at each side of the screen, where the gestures of the phone begin
 const KEPT = "guri.hidden"; // apart from the session, so it is the same the next day
 const INSTANT = { response: 0.001 };
 
@@ -51,6 +52,27 @@ export function createSides({ chat, nodes, on }) {
   }
   for (const side of Object.values(sides)) put(side);
 
+  const conversation = chat.querySelector("#conversation");
+  const goesSideways = (node) => node !== conversation && (node.matches("input, textarea") || (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) || goesSideways(node.parentElement));
+  let from; // where a finger began, while it can still take out a sidebar
+  let finger; // the one that is taking it out
+
+  conversation.addEventListener("touchstart", ({ touches: [{ clientX: x, clientY: y }, second], target }) => {
+    from = !second && visualViewport.scale <= 1.01 && x > EDGE && x < innerWidth - EDGE && !goesSideways(target) ? { x, y } : undefined;
+  }, { passive: true });
+  conversation.addEventListener("touchmove", ({ touches: [touch] }) => {
+    if (!from) return;
+    const [x, y] = [touch.clientX - from.x, touch.clientY - from.y];
+    if (Math.hypot(x, y) < 10) return;
+    from = undefined;
+    const side = sides[x > 0 ? "left" : "right"];
+    if (Math.abs(x) < Math.abs(y) || !getSelection().isCollapsed || !side.narrow.matches || empty[side.where]) return;
+    side.open = true;
+    finger = touch;
+    on.redraw();
+  }, { passive: true });
+  for (const end of ["touchend", "touchcancel"]) conversation.addEventListener(end, () => { finger = undefined; });
+
   let seen = {}; // the ones beside the conversation
   const empty = {}; // the ones with nothing to show
 
@@ -79,7 +101,7 @@ export function createSides({ chat, nodes, on }) {
       const visible = {};
       for (const [where, sidebar] of Object.entries(sidebars)) empty[where] = sidebar.isEmpty();
       for (const side of Object.values(sides)) {
-        const { where, node, drawer, narrow } = side;
+        const { where, node, content, drawer, narrow } = side;
         const is = visible[where] = isVisible(side, sidebars[where].focused());
         node.hidden = !narrow.matches && !is;
         chat.classList.toggle(`with-${where}`, !narrow.matches && is);
@@ -88,6 +110,8 @@ export function createSides({ chat, nodes, on }) {
         drawer.setAttribute("modal", on.byKeys() ? "false" : "trap-focus");
         if (is) drawer.api.open();
         else drawer.api.close();
+        if (is && finger) content.dispatchEvent(Object.assign(new Event("touchstart", { bubbles: true }), { touches: [finger], changedTouches: [finger] })); // as if it had begun on the drawer, which then follows it
+        finger = undefined;
       }
       return seen = { empty, left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
     },

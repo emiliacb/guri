@@ -58,9 +58,12 @@ function followKeys() {
 
 /** Safari puts the keyboard of a phone over the page and moves its top out of the screen, instead of making it shorter. */
 function followKeyboard() {
-  const { style } = document.documentElement;
+  const root = document.documentElement;
+  const { style } = root;
   const fit = () => {
-    if (!touch.matches || visualViewport.scale > 1.01) return;
+    const isBigger = visualViewport.scale > 1.01;
+    root.toggleAttribute("data-bigger", isBigger);
+    if (!touch.matches || isBigger) return;
     const covers = innerHeight - visualViewport.height > 1;
     style.setProperty("--height", covers ? `${visualViewport.height}px` : "");
     style.setProperty("--low", covers ? "0px" : "");

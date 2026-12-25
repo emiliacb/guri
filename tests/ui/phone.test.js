@@ -234,4 +234,54 @@ test("a table or a code that goes on at the right shows it, and the date of a ro
   expect(await value(`(${seen(".entry small")}).scrollWidth <= (${seen(".entry small")}).clientWidth`)).toBe(true);
 });
 
+async function swipe(from, to, { y = 400, until: held } = {}) {
+  const move = (type, x) => cdp("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  await move("touchStart", from);
+  for (let i = 1; i <= 8; i++) await move("touchMove", from + (to - from) * i / 8);
+  await held?.();
+  await move("touchEnd");
+  await still();
+}
+test("a finger on the conversation takes out the sidebar of its side, which follows it", async () => {
+  await visit("sales");
+  await still();
+  await swipe(60, 350, { until: () => until(async () => (await boxOf("#left")).right > 200 && (await boxOf("#left")).right < 300, "the drawer is where the finger is") });
+  await until(async () => (await boxOf("#left")).left === 0, "it is whole when the finger leaves");
+  await swipe(280, 20);
+  await gone("#left");
+  await swipe(340, 60);
+  await until(async () => (await boxOf("#right")).right === 390, "the right one");
+  await tap("#right .hide");
+  await gone("#right");
+});
+
+test("a swipe is for the phone at its edges, and for what goes sideways or is selected", async () => {
+  const nothing = async (...swiped) => {
+    await swipe(...swiped);
+    await Bun.sleep(100);
+    expect(await value('[...document.querySelectorAll("ui-drawer")].some((one) => one.api.isOpen())')).toBe(false);
+  };
+  await nothing(8, 300);
+  await value('document.querySelector("#thread .code .wide").scrollIntoView({ block: "center" })');
+  const { top, bottom } = await boxOf("#thread .code .wide");
+  await nothing(300, 100, { y: (top + bottom) / 2 });
+  expect(await value('document.querySelector("#thread .code .wide").scrollLeft')).toBeGreaterThan(50);
+  await value('getSelection().selectAllChildren(document.querySelector("#thread .text"))');
+  await nothing(60, 340);
+  await value("getSelection().empty()");
+});
+
+test("a page that was made bigger moves to the sides with a finger, and does not take out a sidebar", async () => {
+  await cdp("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+  await until(() => value("visualViewport.scale === 2"), "it is bigger");
+  await Bun.sleep(100); // the mark arrives with an event
+  const at = await value("visualViewport.offsetLeft");
+  await swipe(...(at > 50 ? [60, 340] : [340, 60]));
+  await Bun.sleep(100);
+  expect(Math.abs(await value("visualViewport.offsetLeft") - at)).toBeGreaterThan(50);
+  expect(await value('[...document.querySelectorAll("ui-drawer")].some((one) => one.api.isOpen())')).toBe(false);
+  await cdp("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+  await until(() => value("visualViewport.scale === 1"), "it has its size again");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
