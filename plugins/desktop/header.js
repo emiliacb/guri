@@ -27,20 +27,20 @@ export function goalTree(app) {
 }
 
 /** It is in the same place when its sidebar is hidden, and then it says if there is something new in it. */
-function sideButton(where, isSeen, isNew) {
-  const made = iconButton(`panel-${where}`, `${isSeen ? "Hide" : "Show"} the ${where} sidebar`, ["side", where], { expanded: isSeen });
+function sideButton(where, isSeen, isNew, keys) {
+  const made = iconButton(`panel-${where}`, `${isSeen ? "Hide" : "Show"} the ${where} sidebar`, ["side", where], { helpkeys: [keys], expanded: isSeen });
   return isSeen || !isNew ? made : { ...made, in: [...made.in, badge(2, 1, { label: "Something new", role: "status" })] };
 }
 
 /**
  * @param {any} app
- * @param {{ left: boolean, isNew: boolean }} how whether the left sidebar is seen, and has something new
+ * @param {{ left: boolean, isNew: boolean, keys: string }} how whether the left sidebar is seen, and has something new, and the keys of the sidebar
  */
-export function headerTree(app, { left, isNew }) {
+export function headerTree(app, { left, isNew, keys }) {
   const channel = app.places().find(({ id }) => id === app.state.channel);
   const about = channel?.description;
   return row({ key: "header", h: 52, pl: left ? 12 : LIGHTS, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
-    sideButton("left", left, isNew),
+    sideButton("left", left, isNew, keys),
     channel && row({ shrink: true }, crumbs(app, channel.name)),
     about && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && !left && text("guri", { size: 15, weight: 600, track: -0.01 }),
