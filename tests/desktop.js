@@ -63,7 +63,8 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     ask,
     close: () => program?.close(),
     text: (field = focus) => fields[field]?.text ?? "",
-    async open() {
+    /** @param {{ url: string, unix?: string }} [where] the gateway */
+    async open(where = { unix: join(guri.dir, SOCKET), url: "http://guri" }) {
       const { open } = await new Plugins(guri.dir).load("desktop");
       const { createWindow, startWindow } = await import(join(ROOT, "plugins", "desktop", "window.js"));
       const start = () => window = createWindow(send);
@@ -71,10 +72,10 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
         program = startWindow({ args: ["--headless", ...args] });
         program.onSay = (said) => said.tested ? waiting[said.tested - 1]() : window.hear(said);
       }
-      desktop.stop = await open({ unix: join(guri.dir, SOCKET), url: "http://guri", image: () => desktop.image, goOut, state: desktop.state, secrets, start, leave() {} });
+      desktop.stop = await open({ ...where, image: () => desktop.image, goOut, state: desktop.state, secrets, start, leave() {} });
     },
-    async login(password = PASSWORD) {
-      desktop.focus() === "name" && await desktop.write("emilia");
+    async login(password = PASSWORD, name = "emilia") {
+      desktop.focus() === "name" && await desktop.write(name);
       await desktop.key("enter");
       await desktop.write(password);
       await desktop.key("enter");

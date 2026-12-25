@@ -16,7 +16,7 @@ export { machineLines, machineText } from "./machines.js";
 export { KEYS } from "./keys.js";
 export { parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
-export { waysOf, withoutSpaces } from "./secrets.js";
+export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { createPeeks } from "./peeks.js";
 export { canEdit, halfOf, keepHalf, saveText, tellUnsaved } from "./editing.js";
