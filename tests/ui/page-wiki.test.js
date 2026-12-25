@@ -33,12 +33,23 @@ test("a page is written in the field of the messages, and is read with its links
   await has(".page-link:not(.missing)", "Lisbon trip");
 });
 
-test("a page is made from the list, and the list goes to another one", async () => {
+test("a page is made from the list, alone or inside another one, and gets another name", async () => {
   await click(".pages [aria-label='New page']");
   await names("prices");
   await title("Prices");
   await click(".pages .row", "Lisbon trip");
   await title("Lisbon trip");
+  await click(".pages .row.current .open");
+  await click(".pages .row.current [aria-label='What to do with this page']");
+  await click(".menu .item", "New page inside…");
+  await names("museums");
+  await title("Museums");
+  await click(".pages .row.current .open");
+  await click(".pages .row.current [aria-label='What to do with this page']");
+  await click(".menu .item", "Rename…");
+  await names("where to eat");
+  await title("Where to eat");
+  await opens("wiki/lisbon trip/where to eat");
 });
 
 test("what is written below is a part of the page, which is never called a channel", async () => {
