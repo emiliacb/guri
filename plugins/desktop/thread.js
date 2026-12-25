@@ -32,6 +32,7 @@ const isAsked = ({ person, content }) => person && !content.child;
 /** The last message of a person that starts above the screen. */
 function pinnedNode(app, { id, author, content: { text: said } }) {
   return row({ key: "pinned", pin: [0, 0, null, 0], h: 38, px: 20, pb: 1, center: true, group: true, fill: "back", sides: [0, 0, 1, 0], role: "button", label: `${author}: ${said}`, do: ["center message", id] },
+    col({ pin: [38, 0, null, 0], h: 24, fading: "back" }), // the fade of what scrolls, which here begins below it
     row({ maxw: WIDE, wide: true, gap: 10 }, avatar(app, author), text(said.replace(/\s+/g, " "), { size: 13, color: "quiet", lit: "text", cut: true, shrink: true })));
 }
 
