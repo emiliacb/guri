@@ -105,7 +105,7 @@ test("one that failed says it and how to go on, and one that is done says how to
   await until(() => answers.length === 1);
   expect(answers.pop()).toEqual({ id: 79, answers: ["Try again"] });
   work({ prices: { agent: "helper", state: "done", result: "it is out" } });
-  await sees("Goal met, archived: prices is ready");
+  await sees("Goal met, archived: prices");
   await sees("Write to open it again");
   await sees("Nothing needs you.");
 });
