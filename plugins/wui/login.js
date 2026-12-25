@@ -22,6 +22,7 @@ export async function login(door, app, back) {
   const ways = await askWays(app.call);
   const labelOf = ({ title }) => code ? `Choose it and link ${title}` : `Log in with ${title}`;
   const name = Object.assign(element("input"), { autocomplete: "username", autocapitalize: "off", spellcheck: false });
+  name.setAttribute("autocorrect", "off");
   const password = Object.assign(element("input"), { type: "password", autocomplete: code ? "new-password" : "current-password" });
   const send = Object.assign(element("button", "button primary", code ? "Choose my password" : "Log in"), { type: "submit" });
   const others = ways.map((way) => Object.assign(element("button", "button", back?.path === way.path ? `Checking your account of ${way.title}…` : labelOf(way)), { type: code ? "submit" : "button", way }));

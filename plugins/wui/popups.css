@@ -139,6 +139,7 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
 
 @media (max-width: 759.98px), (pointer: coarse) {
   .item, .option { min-height: 42px; }
+  .select select { font-size: 16px; }
   .toast .icon-button { --icon-button: 40px; margin: -10px -4px; }
 }
 @media (prefers-reduced-motion: reduce) {

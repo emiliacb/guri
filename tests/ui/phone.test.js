@@ -142,4 +142,15 @@ test("the keyboard of an iPhone, which goes over the page, leaves the header and
   await value("delete visualViewport.height, delete visualViewport.scale");
 });
 
+test("a phone does not change the names that are written, or make the page bigger to write them", async () => {
+  await tap("#where .place");
+  await has(".places input");
+  expect(await value(`(({ autocapitalize, attributes }) => [autocapitalize, attributes.autocorrect?.value])(${seen(".places input")})`)).toEqual(["none", "off"]);
+  await tap("#header h1");
+  await gone(".places");
+  await value('document.body.append(Object.assign(document.createElement("div"), { className: "select", innerHTML: "<select><option>one" }))');
+  expect(await value('getComputedStyle(document.querySelector(".select select")).fontSize')).toBe("16px");
+  await value('document.querySelector("body > .select").remove()');
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
