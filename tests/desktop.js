@@ -1,5 +1,6 @@
 /** The window of guri without the program that draws it: it keeps the trees that the program would get, with a person that clicks and writes. */
 import { join } from "node:path";
+import { goOut } from "../src/out.js";
 import { Plugins } from "../src/plugins.js";
 import { SOCKET } from "../src/server.js";
 import { PASSWORD, ROOT, until } from "./setup.js";
@@ -68,7 +69,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
         program = startWindow({ args: ["--headless", ...args] });
         program.onSay = (said) => said.tested ? waiting[said.tested - 1]() : window.hear(said);
       }
-      desktop.stop = await open({ unix: join(guri.dir, SOCKET), url: "http://guri", image: () => desktop.image, state: desktop.state, secrets, start, leave() {} });
+      desktop.stop = await open({ unix: join(guri.dir, SOCKET), url: "http://guri", image: () => desktop.image, goOut, state: desktop.state, secrets, start, leave() {} });
     },
     async login(password = PASSWORD) {
       desktop.focus() === "name" && await desktop.write("emilia");

@@ -26,7 +26,7 @@ What `"oauth-google"` can have:
 ## Using it
 
 - **Linking**: in Accounts of the settings. It asks for your password, takes the browser to Google, where you choose the account, and comes back. Only an account that was linked can log in.
-- **Logging in**: the page has a button. In the terminal write `/google` as your username: it opens the browser, which comes back to the terminal by itself, also when the gateway is on another computer. If the browser is the one on another computer, like over ssh, paste in the terminal the address where it ended, even if the page could not be opened.
+- **Logging in**: the page and the desktop have a button. In the terminal write `/google` as your username: it opens the browser, which comes back to the terminal by itself, also when the gateway is on another computer. If the browser is the one on another computer, like over ssh, paste in the terminal the address where it ended, even if the page could not be opened.
 - **With an invitation**: who opens it chooses a password and can link their account in the same step.
 - **Taking it away**: Stop logging in with Google, in the same place. It closes your other sessions.
 

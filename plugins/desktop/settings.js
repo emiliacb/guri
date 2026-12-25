@@ -55,20 +55,30 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
   const current = () => sections().find(({ name }) => name === at) ?? sections()[0];
 
   /** @returns {Promise<string | undefined>} what is wrong */
-  async function send({ title, type }, change, given) {
+  async function send({ title, type }, change, given, signal) {
     try {
-      const { text: said, copy } = await panel.change(change, given);
+      const { text: said, copy } = await panel.change(change, given, { signal, show: () => form.tell("Choose your account in the page that opened in your browser, and then this goes on by itself.") });
       if (copy) setTimeout(() => form.open({ title, help: said, command: copy })); // when the one that asked is closed
       else if (said && ["action", "secret", "keys"].includes(type)) app.state.notice = said;
-    } catch ({ message }) { return message; }
+    } catch ({ message, account }) {
+      if (!account?.locked) return message;
+      setTimeout(() => unlock(message, () => send({ title, type }, change, given)));
+    }
   }
+
+  /** A session that began with another service does not have the key of the accounts, which only the password gives. */
+  const unlock = (help, then) => form.open({ title: "Write your password", help, label: "Go on", fields: [{ name: "password", title: "Your password", type: "secret" }], save: (given) => panel.change({ path: "PUT /sessions/current/password" }, given).then(then, ({ message }) => message) });
+
   /** For what has no dialog to say it in. */
   async function save(...what) {
     app.state.notice = await send(...what) ?? app.state.notice;
     redraw();
   }
   /** A question if there is nothing to write. */
-  const ask = ({ title, help, confirm, command, fields, label = "Save", danger, ...option }) => form.open({ title, label, danger, ...(fields?.length ? { help, confirm, command, fields } : { help: confirm }), save: (given) => send({ title, ...option }, option.change, given) });
+  const ask = ({ title, help, confirm, command, fields, label = "Save", danger, ...option }) => {
+    const leaving = new AbortController();
+    form.open({ title, label, danger, ...(fields?.length ? { help, confirm, command, fields } : { help: confirm }), cancel: () => leaving.abort(), save: (given) => send({ title, ...option }, option.change, given, leaving.signal) });
+  };
 
   /** What a person wrote in a short field and did not save. */
   const isNew = (option) => option.type === "write" && window.field(lineOf(option)).n > 0 && window.field(lineOf(option)).text !== String(option.value ?? "");
