@@ -75,6 +75,14 @@ test("who is in a channel inside, and what was said last there, are in its card"
   expect(shown()).toContain("1 message · ");
 });
 
+test("a message after another of the same person says its time only with the mouse over it", async () => {
+  await press("#sales");
+  for (const words of ["one", "two"]) guri.dispatch({ channel: guri.channelId("sales"), author: "ana", content: { text: words } });
+  await sees("two");
+  expect(desktop.nodes().filter(({ hovered, s }) => hovered && /^\d\d:\d\d$/.test(s))).toHaveLength(1);
+  await press("#terminal");
+});
+
 test("the last message of a person above the screen stays at the top, and a click goes to it", async () => {
   const pinned = () => desktop.nodes().find((node) => node.key === "pinned")?.label;
   const asked = desktop.nodes().filter(({ passed }) => passed);
