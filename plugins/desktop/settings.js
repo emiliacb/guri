@@ -1,6 +1,6 @@
 /** The settings, in the place of the conversation: the sections at the left, and the options of the one that is open. */
 import { createPanel, isLink, saidApart, when } from "guri/ui";
-import { avatar, button, col, icon, iconButton, linkText, longField, row, text } from "./elements.js";
+import { LOW, avatar, button, col, icon, iconButton, linkText, longField, row, text } from "./elements.js";
 import { signs } from "./keys.js";
 import { LIGHTS } from "./left.js";
 
@@ -22,7 +22,7 @@ const CONTROLS = {
   choice: ({ value, choices, other }, at) => choices.length && choices.every(({ color }) => color) ? [
     row({ gap: 10 }, choices.map((one, i) => row({ key: `dot ${at} ${i}`, w: 20, h: 20, radius: 10, fill: one.color, role: "radio", label: one.title, help: one.title, checked: one.value === value, do: ["set", "pick", at, i] }, one.value === value && col({ pin: [-4, -4, -4, -4], radius: 14, border: "text" })))),
     other && small("Another…", ["set", "other", at]),
-  ] : [row({ key: `choose ${at}`, h: 26, px: 10, gap: 5, radius: 7, fill: "raised", border: "strong", hover: "hover", role: "button", label: "Choose", do: ["set", "choose", at] }, text(choices.find((one) => one.value === value)?.title ?? "none", { size: 13, weight: 500, cut: true, maxw: 220 }), icon("chevron-down", { size: 13 }))],
+  ] : [row({ key: `choose ${at}`, h: 26, px: 10, gap: 5, radius: 7, fill: "raised", border: "strong", hover: "hover", shadow: LOW, role: "button", label: "Choose", do: ["set", "choose", at] }, text(choices.find((one) => one.value === value)?.title ?? "none", { size: 13, weight: 500, cut: true, maxw: 220 }), icon("chevron-down", { size: 13 }))],
   switch: ({ title, value, now }, at) => [now !== undefined && short(value ? "not on yet" : "not off yet"), row({ key: `switch ${at}`, w: 36, h: 22, pad: 3, radius: 11, fill: value ? "accent" : "strong", role: "switch", label: title, checked: Boolean(value), end: Boolean(value), do: ["set", "turn", at] }, col({ w: 16, h: 16, radius: 8, fill: "#ffffff", shadow: [1, 2, 0.25, 0.25] }))],
   secret: ({ value, remove }, at) => [remove && small(remove.label, ["set", "remove", at]), small(value ? "Change" : "Connect", ["set", "secret", at])],
   keys: ({ keys }, at) => [small(keys, ["set", "wait", at])],
