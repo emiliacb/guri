@@ -2,7 +2,7 @@
 import { createNavigation, createWork, optionsHere } from "guri/ui";
 import { accountForm } from "./account.js";
 import { composerTree } from "./composer.js";
-import { FLOATING, act, col, icon, row, text } from "./elements.js";
+import { FLOATING, act, col, icon, part, row, text } from "./elements.js";
 import { finderTree, keysTree } from "./finder.js";
 import { createForm } from "./form.js";
 import { goalTree, headerTree } from "./header.js";
@@ -12,8 +12,11 @@ import { leftTree } from "./left.js";
 import { imagesOf } from "./markdown.js";
 import { createNaming } from "./naming.js";
 import { barOf, createMenu } from "./menu.js";
+import { rightTree } from "./right.js";
 import { createSettings } from "./settings.js";
 import { PAGE, threadTree, workTree } from "./thread.js";
+
+const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
  * @param {{ app: any, window: any, image: (path: string) => string, address: { url: string, unix?: string } }} options
@@ -53,9 +56,11 @@ export function createChat({ app, window, image, address }) {
   let shownBar;
   let reached; // what the arrows chose the last time
   let attaching = Promise.resolve();
+  let over = false; // whether the right sidebar is over the conversation, when it does not fit beside it
 
   state.hidden ??= {}; // the sidebars that are not seen
 
+  const isNarrow = () => window.width < NARROW;
   /** What the person presses for a shortcut, as it is read. */
   const keysOf = (name) => signs(navigation.shortcuts.textOf(pressedFor(navigation.shortcuts, name)));
   /** Whether the shortcuts work: nothing that waits for an answer is open, and no field would lose what is written in it. */
@@ -91,6 +96,7 @@ export function createChat({ app, window, image, address }) {
       [channel, size, far] = [state.channel, PAGE, false];
       window.send({ title: app.titleOf(channel) || "guri" });
       naming.leave();
+      over = false;
       focus = "draft";
     }
     followSmall();
@@ -99,6 +105,8 @@ export function createChat({ app, window, image, address }) {
     const shown = messages.slice(-size);
     const queue = work.queued(channel);
     const seen = !state.hidden.left;
+    const isRight = navigation.sidebar("right").focused || (isNarrow() ? over : !state.hidden.right);
+    const right = isRight && !isNarrow();
     const drawer = navigation.drawer();
     const sidebar = navigation.sidebar("left", seen);
     images.want(shown.flatMap(({ content }) => imagesOf(content.text ?? "")));
@@ -106,13 +114,15 @@ export function createChat({ app, window, image, address }) {
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       seen && leftTree(app, sidebar, keysOf("search")),
       col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
-        headerTree(app, { left: seen, isNew: navigation.news().left, naming: naming.at("header"), keys: keysOf("sidebar") }),
+        headerTree(app, { left: seen, right, news: navigation.news(), naming: naming.at("header"), keys: keysOf("sidebar") }),
         goalTree(app),
         threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { size }),
         composerTree(app, { ways: navigation.ways(), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far })),
+      right && part("right"),
+      isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", do: ["side", "right"] }), col({ pin: [0, 0, 0, null] }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
     drawOver();
-    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : small || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, isFree());
+    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : small || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() ? {} : { ...(over && isNarrow() && { escape: ["side", "right"] }) }, isFree());
     const bar = barOf(navigation.shortcuts, settings.isWaiting());
     if (JSON.stringify(bar) !== JSON.stringify(shownBar)) window.send({ menu: shownBar = bar });
     follow();
@@ -131,6 +141,7 @@ export function createChat({ app, window, image, address }) {
   /** What changes each second, apart from the rest. */
   function drawClocks() {
     window.show("work", workTree(app.work(channel), work.lasts(channel)));
+    window.show("right", rightTree(app, navigation.sidebar("right"), isNarrow()));
   }
 
   function redraw() {
@@ -198,7 +209,17 @@ export function createChat({ app, window, image, address }) {
     form: (...what) => form.act(...what),
     me: () => menu.open(state.person, () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     enter: (where) => navigation.enter(where),
-    side(where) { state.hidden[where] = !state.hidden[where]; },
+    only(path) {
+      navigation.choose("right", path || undefined);
+      navigation.close();
+    },
+    halt: (id) => navigation.edit("DELETE /channels/:channel/turn", { channel: id }),
+    side(where) {
+      if (where === "right" && isNarrow()) {
+        over = !over;
+        navigation.close();
+      } else state.hidden[where] = !state.hidden[where];
+    },
     stop: () => app.work(channel) && navigation.edit("DELETE /channels/:channel/turn", { channel }),
     before: () => { size += PAGE; },
     say: (words) => navigation.submit(words),
