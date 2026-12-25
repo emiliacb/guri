@@ -276,6 +276,7 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
   await until(() => value('document.querySelector("#left .note.failed").textContent.startsWith("no notes")'), "what failed");
   await shot("failed");
   await press("Escape");
+  await value('document.querySelector("#left .tab").scrollIntoView()');
   await clickOn("#left .tab", "Channels");
   await press("Escape");
   await until(async () => (await rows("left")).includes("terminal,sales"), "the channels");

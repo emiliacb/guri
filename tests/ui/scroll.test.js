@@ -129,6 +129,25 @@ test("the mouse drags the agents, and only a click chooses one", async () => {
   await click("#right .agent", "All");
 });
 
+test("the tabs go with the mouse, and only a click chooses one", async () => {
+  await drag(await middle("#left .tab"), -40);
+  expect(await left("#left .bar")).toBe(40);
+  expect(await value('document.querySelector("#left .tab").classList.contains("current")')).toBe(true);
+  await scrollTo("#left .bar", { left: 0 });
+  const last = '[...document.querySelectorAll("#left .tab")].at(-1)';
+  await value(`${last}.click()`);
+  await until(() => value(`${last}.classList.contains("current") && ${last}.getBoundingClientRect().right <= document.querySelector("#left .bar").getBoundingClientRect().right`), "the chosen one is whole");
+  await size(740, 760);
+  await click('#header [aria-label="Show the left sidebar"]');
+  await has("#left");
+  await press("Escape");
+  await gone("#left");
+  await size(1300, 760);
+  await has("#right .agent");
+  await until(() => value(`(({ right }) => right > 0 && right <= document.querySelector("#left .bar").getBoundingClientRect().right + 1)(${last}.getBoundingClientRect())`), "it still is when the sidebar gets narrower");
+  await value('document.querySelector("#left .tab").click()');
+});
+
 test("what is let go while it moves goes on a little, but not with less motion", async () => {
   const from = async () => {
     await scrollTo("#right .agents", { left: 0 });

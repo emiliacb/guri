@@ -1,5 +1,6 @@
 /** Where the two sidebars are: beside the conversation, or in drawers when the page is narrow. The person can hide them. */
 import { element } from "./element.js";
+import { isNew } from "./keep.js";
 import { ON_ITS_SIDE } from "./phone.js";
 import "./sdk.js";
 
@@ -114,6 +115,7 @@ export function createSides({ chat, nodes, on }) {
         if (is && finger) content.dispatchEvent(Object.assign(new Event("touchstart", { bubbles: true }), { touches: [finger], changedTouches: [finger] })); // as if it had begun on the drawer, which then follows it
         finger = undefined;
       }
+      if (isNew(chat, "sides", Object.values(sides).map(({ where, narrow }) => [visible[where], narrow.matches]))) on.redraw(); // what they have was drawn before they had this width
       return seen = { empty, left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
     },
     isVisible: (where, focused) => isVisible(sides[where], focused),
