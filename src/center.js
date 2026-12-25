@@ -86,9 +86,12 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     create(name);
   }
 
+  /** Opens the field for the name of a new page, which can be `inside` another one, or for another name of the one that it `renames`. */
+  function ask(options) { naming = { start: "", hint: "name of the page", ...options }; }
+
   /** Makes a page and opens it. Nothing if it went wrong, which edit() says. */
-  async function create(name) {
-    const output = await edit(`${shown().path.replace("GET", "POST")}/pages`, { name });
+  async function create(name, inside) {
+    const output = await edit(`${shown().path.replace("GET", "POST")}/pages`, { name, inside });
     if (output) go(output.join);
     return output;
   }
@@ -110,7 +113,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     if (!kind) return state.channel === null ? [] : threadOf(app.messages(state.channel), false).flatMap(({ message }) => message?.content.text && !message.content.child ? [stopOf(message)] : []);
     return [
       ...pages.map(({ channel, link }) => ({ id: `page ${channel}`, does: [{ title: "opens it", run: () => follow(link) }] })),
-      { id: "new", does: [{ title: "makes a new page", run: () => { naming = { start: "", hint: "name of the page" }; } }] },
+      { id: "new", does: [{ title: "makes a new page", run: () => ask() }] },
       ...(page?.parts ?? []).flatMap((part, i, parts) => [
         ...linksIn(part.content.text).filter((name, at, all) => all.indexOf(name) === at && !parts.slice(0, i).some(({ content }) => linksIn(content.text).includes(name)))
           .map((name) => ({ id: `link ${name}`, does: [{ title: `goes to ${name}`, run: () => follow(name) }] })),
@@ -214,14 +217,17 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
       const goes = id === TABS ? [hint("left right", "change the agent"), hint("down", "goes in")] : [];
       return hasKeys() ? [...goes, ...does.map(({ key, title }, i) => i ? { text: `${key} ${title}`, key } : hint("enter", title)), hint("escape", "goes back")] : undefined;
     },
+    ask,
     naming: () => naming,
     leaveName() { naming = undefined; },
     /** Without a name nothing happens, and with an error the field stays. */
     async giveName(text) {
       const mine = naming;
-      if (!text.trim() || mine.sent) return;
+      const name = text.trim();
+      if (!name || mine.sent) return;
       mine.sent = true;
-      if (await create(text.trim())) naming = undefined;
+      const done = mine.renames ? await edit("PATCH /channels/:channel", { channel: mine.renames, name: name.toLowerCase() }) : await create(name, mine.inside);
+      if (done && naming === mine) naming = undefined;
       mine.sent = false;
       redraw();
     },

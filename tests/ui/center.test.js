@@ -112,6 +112,36 @@ test("Ctrl+O shows the options of the page that is open", async () => {
   await press(ESCAPE);
 });
 
+test("a page gets another name, and one inside it, from its options", async () => {
+  await press("\x0f");
+  await sees("Rename…");
+  await click("Rename…");
+  await sees("Enter renames it");
+  await press("Tiles\r");
+  await goes("Tiles");
+  await until(() => !seen().includes("Museums"));
+  await press("\x0f", DOWN, DOWN);
+  await chooses("New page inside…");
+  await press("\r");
+  await sees("Enter creates it");
+  await press("blue\r");
+  await until(() => seen().includes("Wiki/Tiles/Blue"));
+  await click("Tiles", { after: "+ New page" });
+  await goes("Tiles");
+  await press("\x0f", DOWN, DOWN, DOWN);
+  await chooses("Rename…");
+  await press("\r", "museums\r");
+  await goes("Museums");
+  await click("Wiki", { after: "+ New page" });
+  await goes("Wiki");
+  await press("\x0f");
+  await sees("New page inside…");
+  expect(seen()).not.toContain("Rename…"); // the plugin needs the name of the first one
+  await press(ESCAPE);
+  await click("Museums", { after: "+ New page" });
+  await goes("Museums");
+});
+
 test("a page is found by its title, and nothing says that it is a channel", async () => {
   expect(seen()).toMatch(/Wiki\/Museums/);
   await click("Museums", { after: "◧" });

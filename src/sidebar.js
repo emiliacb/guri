@@ -33,11 +33,12 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {() => void} [options.redraw]
  * @param {boolean} [options.whole] whether the left also has the links of the views that open in the center, the search and the person, and the right only has the work of the agents
  * @param {(path: string) => void} [options.view] opens a view in the center, and then the ones for it are links. The one that is there is in `state.center`
+ * @param {(options: any) => void} [options.askPage] ask() of the center
  * @param {any} [options.changes] what createChanges() has, and `log` shows one of them
  * @param {(place: any) => void} [options.log]
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
  */
-export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}, redraw = () => {}, whole = false, shortcuts, view, changes, log, mine = () => [] }) {
+export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}, redraw = () => {}, whole = false, shortcuts, view, askPage, changes, log, mine = () => [] }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `asking` the action that waits for a yes, `choosing` the options of a row, one level after the other, `clicked` whether the mouse asked for them, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -272,7 +273,8 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const row = shown ? sidebar(where).rows.find((one) => one.id === id) : rowOf(id);
     if (row?.apart === "me") return mine();
     if (!row || row.naming || row.apart || row.empty) return []; // nothing was written yet to that person
-    const page = keeperOf(row)?.kind === "pages";
+    const keeper = keeperOf(row);
+    const page = keeper?.kind === "pages";
     const does = {
       open: () => shown ? api.click(where, id) : go(id),
       inside: () => {
@@ -282,14 +284,14 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       },
       alerts: (level) => edit("PUT /channels/:channel/alerts", { channel: id, level }),
       away: (bridge) => edit("PUT /agents/:name/away", { name: app.me().name, bridge }),
-      create: () => seek(`${row.name}/`),
-      rename: () => askName(where, id),
+      create: () => page ? askPage({ inside: id }) : seek(`${row.name}/`),
+      rename: () => page ? askPage({ renames: id, start: row.title }) : askName(where, id),
       stop: () => edit("DELETE /channels/:channel/turn", { channel: id }),
       archive: () => edit("POST /channels/:channel/archive", { channel: id }),
       changes: () => log({ ...changes.placeOf(row), title: `Changes of ${titleOf(app.views(), row.name)}` }),
       action: (action) => api.click(where, id, { action }),
     };
-    return optionsOf({ ...row, page, changed: changes?.has(row) }, app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
+    return optionsOf({ ...row, page, listed: page ? row.name !== `#${keeper.channel}` : row.listed, changed: changes?.has(row) }, app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
   }
 
   /** The options of a row, to choose one. Whether it has changes is asked now, and that option comes later, at the end. */
