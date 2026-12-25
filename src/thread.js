@@ -7,6 +7,9 @@ export const EMPTY = ["No channel is open", "← channels and direct messages ·
 /** When something was: the time, and the day too if it was not today. */
 export const when = (at) => new Date(at).toLocaleString("en-GB", { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" });
 
+/** What a message says of its last change, below its text. */
+export const editedBy = ({ author, at }) => `edited by ${author}, ${when(at)}`;
+
 /** What a channel has, in a line. */
 export function channelText({ deadline, goal, description }) {
   const [day, hour = "23:59"] = deadline?.split(" ") ?? [];

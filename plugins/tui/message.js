@@ -1,6 +1,6 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
-import { activityOf, lineOf, loadingText } from "guri/ui";
+import { activityOf, editedBy, lineOf, loadingText } from "guri/ui";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 import { face } from "./sidebar.js";
 import { clean, fit, tint } from "./text.js";
@@ -28,16 +28,17 @@ function cardText({ name, ...child }, picked) {
   return `opened a subchannel\n${paint(90, "╭")} ${title}\n${paint(90, `╰ ${activityOf(child)}`)}`;
 }
 
-/** The rows of a message. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
-export function messageRows({ person, author, content, waiting, color }, width, again = false, picked = false) {
-  const called = color ? tint(color, `@${author}`) : `@${author}`;
-  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
+/** The rows of a message, with a last one if it was edited. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
+export function messageRows({ person, author, content, waiting, color, edited }, width, again = false, picked = false) {
+  const called = picked && !content.child ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
+  const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(picked ? 7 : content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
   const text = clean(content.text ?? "");
   const drawn = content.loading || (content.child && cardText(content.child, picked));
   const indent = Bun.stringWidth(who);
   const above = indent > width / 2; // too narrow to indent
   const room = above ? width : width - indent;
   const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting);
+  if (edited) rows.push(paint(90, clean(editedBy(edited))));
 
   if (above) return ["", ...(again ? [] : [who]), ...rows];
   return ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];

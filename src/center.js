@@ -2,7 +2,9 @@
  * What is in the center instead of a conversation: a view of a plugin that is a list or a board, or the page that a channel is. A list and a board
  * cover the conversation, and the input too. A page is written in its input. The browser loads this file too.
  */
+import { canEdit } from "./editing.js";
 import { workOf } from "./jobs.js";
+import { threadOf } from "./thread.js";
 import { channelIn, viewOf } from "./view.js";
 
 const EMPTY = {
@@ -16,19 +18,22 @@ const LINK = /\[\[([^[\]\n]+)\]\]/g;
 export const linksIn = (text) => [...text.matchAll(LINK)].map(([, name]) => name.trim());
 
 /**
- * @typedef {{ id: string | number, column?: number, does: { title: string, key?: string, run: () => void }[] }} Stop something to choose. Enter or a click does the first thing
+ * @typedef {{ id: string | number, column?: number, does: { title: string, name?: string, key?: string, run: () => void }[] }} Stop something to choose. Enter or a click does the first thing. `name` is what the mouse presses
  * @param {object} options
  * @param {any} options.app
  * @param {(path: string, action: any, stays: boolean) => void} options.act does an action of a view
  * @param {(path: string, input: object) => Promise<any>} options.edit
  * @param {(channel: number | string) => void} options.go
  * @param {(start: string) => void} options.seek
+ * @param {(message: any) => void} options.change writes a message again
+ * @param {(text: string) => void} options.copy
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, act, edit, go, seek, redraw }) {
+export function createCenter({ app, act, edit, go, seek, change, copy, redraw }) {
   const { state } = app;
   let at; // the id of the chosen stop
-  let picking = false; // whether the keys are in the page, and not in the input
+  let picking = false; // whether the keys are in the page or in the messages, and not in the input
+  let clicked = false; // a message was chosen with the mouse, and the keys are still for the input
   let naming; // the field for the name of a new page
 
   const covers = () => Boolean(state.center);
@@ -66,23 +71,38 @@ export function createCenter({ app, act, edit, go, seek, redraw }) {
     return output;
   }
 
+  /** @returns {Stop} */
+  const stopOf = (message) => ({ id: `message ${message.id}`, does: [
+    ...(canEdit(message) ? [{ title: "changes it", name: "Edit", key: "e", run: () => change(message) }] : []),
+    { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
+  ] });
+
   /** What there is to choose, in its order. @returns {Stop[]} */
   function stops() {
     const { path, kind, rows, columns, pages, page } = shown() ?? {};
     const doing = (actions) => actions.map(({ title, key }, i) => ({ title, key, run: () => act(path, actions[i], i > 0) }));
     if (kind === "list") return rows.filter(({ actions }) => actions?.length).map(({ id, actions }) => ({ id, does: doing(actions) }));
     if (kind === "board") return columns.flatMap(({ cards }, column) => cards.filter(({ actions }) => actions.length).map(({ id, actions }) => ({ id, column, does: doing(actions) })));
-    if (kind !== "pages") return [];
+    if (!kind) return state.channel === null ? [] : threadOf(app.messages(state.channel), false).flatMap(({ message }) => message?.content.text && !message.content.child ? [stopOf(message)] : []);
     return [
       ...pages.map(({ channel, link }) => ({ id: `page ${channel}`, does: [{ title: "opens it", run: () => follow(link) }] })),
       { id: "new", does: [{ title: "makes a new page", run: () => { naming = { start: "", hint: "name of the page" }; } }] },
-      ...[...new Set((page?.parts ?? []).flatMap(({ content }) => linksIn(content.text)))].map((name) => ({ id: `link ${name}`, does: [{ title: `goes to ${name}`, run: () => follow(name) }] })),
+      ...(page?.parts ?? []).flatMap((part, i, parts) => [
+        ...linksIn(part.content.text).filter((name, at, all) => all.indexOf(name) === at && !parts.slice(0, i).some(({ content }) => linksIn(content.text).includes(name)))
+          .map((name) => ({ id: `link ${name}`, does: [{ title: `goes to ${name}`, run: () => follow(name) }] })),
+        stopOf(part),
+      ]),
       ...(page?.tasks ?? []).map(({ id }) => ({ id: `task ${id}`, does: [{ title: "opens it", run: () => go(id) }] })),
     ];
   }
 
   const hasKeys = () => covers() || picking;
-  const chosen = () => hasKeys() ? stops().find(({ id }) => id === at) ?? stops()[0] : undefined;
+  /** Without one chosen, a conversation starts at its last message. */
+  function chosen() {
+    if (!hasKeys() && !clicked) return;
+    const all = stops();
+    return all.find(({ id }) => id === at) ?? all.at(shown() ? 0 : -1);
+  }
 
   /** The one that an arrow goes to, or nothing out of the columns, which only a board has. */
   function next(all, from, key) {
@@ -96,16 +116,21 @@ export function createCenter({ app, act, edit, go, seek, redraw }) {
     return column === undefined ? undefined : all.find((one) => one.column === column);
   }
 
+  /** Leaves the keys for the input. */
+  function rest() { picking = clicked = false; }
+
   /** Does something of a stop: the first thing, or the one of a key. */
   function run(id, key) {
     const { does } = stops().find((one) => one.id === id) ?? { does: [] };
-    picking = false;
-    (key ? does.slice(1).find((one) => one.key === key) : does[0])?.run();
+    rest();
+    (key ? does.find((one) => one.key === key) : does[0])?.run();
   }
 
   return {
     shown,
     covers,
+    /** Whether the keys choose there, and are not for the input. */
+    hasKeys,
     stops,
     chosen: () => chosen()?.id,
     open(path) {
@@ -118,36 +143,47 @@ export function createCenter({ app, act, edit, go, seek, redraw }) {
     turn() { state.asMessages = state.asMessages === state.channel ? undefined : state.channel; },
     /** Which of the two is there, for a channel that is a page. */
     side: () => covers() || !keeper() ? undefined : state.asMessages === state.channel ? "messages" : "page",
-    /** Gives the keys to what is on the page. */
-    pick() { picking = !covers() && stops().length > 0; },
-    leave() {
-      const had = hasKeys();
+    /** Gives the keys to what is on the page, or to the messages. */
+    pick() {
+      at = undefined;
+      picking = !covers() && stops().length > 0;
+    },
+    /** A click on a message, to see what can be done with it. */
+    choose(id) {
+      at = id;
       picking = false;
+      clicked = stops().some((one) => one.id === id);
+    },
+    rest,
+    leave() {
+      const had = hasKeys() || clicked;
+      rest();
       state.center = undefined;
       return had;
     },
     run,
     /** @returns {boolean | undefined} nothing if the key is not for the center */
     press(key) {
+      if (!hasKeys()) return void rest();
       const from = chosen();
-      if (!hasKeys()) return;
       const isArrow = ["up", "down", "left", "right"].includes(key);
       if (isArrow) {
         const to = from && next(stops(), from, key);
         if (!to && covers() && (key === "left" || key === "right")) return; // for the sidebars
         at = (to ?? from)?.id;
-      } else if (from && (key === "enter" || from.does.slice(1).some((one) => one.key === key))) run(from.id, key === "enter" ? undefined : key);
+      } else if (from && (key === "enter" || from.does.some((one) => one.key === key))) run(from.id, key === "enter" ? undefined : key);
       else if (covers() && (key === "#" || key === "@")) seek(key);
       else if (!covers() && key.length === 1 && key >= " ") {
-        picking = false;
+        rest();
         return false;
       } else if (key.startsWith("ctrl+") || key < " ") return;
       return true;
     },
-    /** What the keys do with the chosen one. */
-    hint() {
-      const [first, ...others] = chosen()?.does ?? [];
-      return hasKeys() ? [first && `Enter ${first.title}`, ...others.map(({ key, title }) => `${key} ${title}`), "Escape goes back"].filter(Boolean).join(" · ") : undefined;
+    /** What can be done with the chosen one, or nothing if the keys are for the input. The mouse presses each one. */
+    ways() {
+      const { id, does = [] } = chosen() ?? {};
+      if (clicked) return does.map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
+      return hasKeys() ? [...does.map(({ key, title }, i) => ({ text: `${i ? key : "Enter"} ${title}`, run: () => run(id, i ? key : undefined) })), { text: "Escape goes back", key: "escape" }] : undefined;
     },
     naming: () => naming,
     leaveName() { naming = undefined; },
