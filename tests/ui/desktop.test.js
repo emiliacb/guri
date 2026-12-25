@@ -21,7 +21,8 @@ afterAll(() => desktop.stop());
 test("a wrong password says so, and the right one opens the channels", async () => {
   await sees("Log in to guri");
   await desktop.login("wrong");
-  await until(() => desktop.focus() === "password" && !text());
+  await sees("Wrong username or password");
+  expect(desktop.focus()).toBe("password");
   expect(desktop.secrets.kept.size).toBe(0);
   await Bun.sleep(1_000); // the gateway does not take another one before
   await write(PASSWORD);

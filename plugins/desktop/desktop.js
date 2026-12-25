@@ -70,7 +70,7 @@ export async function open({ url, unix, image, goOut, state: kept, secrets = Bun
       enter();
     } catch (error) {
       if (signal.aborted) return;
-      window.write("password", "");
+      window.send({ select: "password" });
       showDoor({ problem: error.message });
     }
   }
