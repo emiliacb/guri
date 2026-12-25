@@ -82,6 +82,13 @@ check("who does not see the window can know what is in it", async () => {
   for (const name of ["the title", "Press me", "a part of its own", "Name"]) expect(tree).toContain(name);
 });
 
+check("what is written goes over a text that was selected", async () => {
+  window.write("name", "wrong");
+  window.send({ select: "name" });
+  await act({ do: "write", text: "ok" });
+  expect(window.field("name").text).toBe("ok");
+});
+
 check("a text that the mouse selects arrives with the texts that it has", async () => {
   window.show("root", col({ wide: true, tall: true, pad: 20, together: true, selected: ["selected"], key: "texts" }, text("one two", { select: true }), text("three", { select: true })));
   await act({}); // it is drawn

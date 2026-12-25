@@ -165,6 +165,10 @@ impl Ui {
                     "" => tx.blur(),
                     key => tx.focus_when_shown(key, false),
                 },
+                "select" => if let Some(Field { edit, .. }) = self.fields.get_mut(value.as_str().unwrap_or("")) {
+                    edit.anchor = 0;
+                    edit.focus = edit.text.len();
+                },
                 "end" => tx.scroll_to_bottom_instant(value.as_str().unwrap_or("")),
                 "page" => tx.scroll_page(value.as_str().unwrap_or(""), message.get("by").and_then(Value::as_i64).unwrap_or(1) as i32),
                 "reveal" => tx.scroll_into_view(value.as_str().unwrap_or("")),

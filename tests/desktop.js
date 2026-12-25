@@ -29,6 +29,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
   let program;
   let window;
   let focus;
+  let selected; // the field whose text goes away with what is written next
 
   const nodesOf = (node) => [node, ...(node.t === "part" ? [parts[node.name] ?? {}] : node.in ?? []).flatMap(nodesOf)];
   const nodes = () => ["over", "root"].flatMap((name) => nodesOf(parts[name] ?? {}));
@@ -50,6 +51,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     sent.push(line);
     if (line.part) parts[line.part] = line.tree;
     if (line.focus) focus = line.focus;
+    if (line.select) selected = line.select;
     if (line.forget) delete fields[line.forget];
     if (line.set) fields[line.set.field] = { n: 0, ...fields[line.set.field], text: line.set.text };
   }
@@ -86,6 +88,8 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     },
     async write(text) {
       if (program) return ask({ do: "write", text });
+      if (selected === focus) fields[focus].text = "";
+      selected = undefined;
       const { text: before = "", n = 0 } = fields[focus] ?? {};
       fields[focus] = { text: before + text, n: n + 1 };
       await hear({ typed: focus, text: before + text, before: (before + text).length, n: n + 1 });
