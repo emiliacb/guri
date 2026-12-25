@@ -11,7 +11,7 @@ import "./sdk.js";
  * @param {HTMLElement} options.tools
  * @param {HTMLTextAreaElement} options.field
  * @param {any} options.app
- * @param {any} options.work what createWork() gives
+ * @param {any} options.work what followWork() gives
  * @param {{ place: (from: Element) => void, attach: (files: File[]) => void, mention: () => void, send: () => void, stop: () => void }} options.on
  */
 export function createComposer({ where, tools, field, app, work, on }) {

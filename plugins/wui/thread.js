@@ -55,7 +55,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
  * @param {HTMLElement} options.latest the button that goes to the end
  * @param {any} options.app
  * @param {any} options.navigation
- * @param {any} options.work what createWork() gives
+ * @param {any} options.work what followWork() gives
  * @param {(child: any) => any} options.peek what createPeeks() gives
  * @param {{ stop: () => void, say: (text: string) => void, find: (from: Element) => void, mention: () => void, redraw: () => void, close: () => void }} options.on `close` gives the keys back to the field
  */
@@ -127,7 +127,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     const place = same && state.scroll > AT_END ? anchor() : undefined;
 
     working = doing;
-    const queued = new Set(state.channel === null ? [] : work.queued(state.channel).map(({ id }) => id));
+    const queued = new Set(work.queued(state.channel).map(({ id }) => id));
     const list = state.channel === null ? [] : app.messages(state.channel).filter(({ id }) => !queued.has(id)).map((message) => ({ ...message, waiting: false }));
     const blocks = blocksOf(withTasks(threadOf(list, Boolean(doing))), Boolean(doing));
     drawEmpty(!blocks.length && !queued.size);
