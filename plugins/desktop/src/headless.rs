@@ -16,6 +16,7 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
     stepper.state_mut().cache.get_or_insert_with(|| ImageCache::new(Arc::new(|| {}))); // only a window runs the setup of the app
     stepper.step_frame()?;
     say(json!({ "ready": true, "speaks": SPEAKS }));
+    let mut held = false; // whether the time only goes on when a line says how much
     for line in std::io::stdin().lock().lines() {
         let line = line.map_err(|error| error.to_string())?;
         let message = parse_owned(&line).unwrap_or_default();
@@ -32,6 +33,9 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
                         }
                         None => say(json!({ "missing": string(test, "key") })),
                     },
+                    "down" => runtime.pointer_down(at("x"), at("y")),
+                    "up" => runtime.pointer_up(at("x"), at("y")),
+                    "wheel" => runtime.wheel(at("x"), at("y"), at("by")),
                     "move" => runtime.pointer_move(at("x"), at("y")),
                     "drag" => {
                         runtime.pointer_down(at("x"), at("y"));
@@ -42,23 +46,32 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
                     "write" => for letter in string(test, "text").chars() {
                         runtime.key(event_of(&letter.to_string()));
                     },
+                    "still" => { runtime.set_system_reduced_motion(true); }
+                    "hold" => held = true,
+                    "go on" => held = false,
                     _ => {}
                 }
             }
         }
-        stepper.step_frame()?;
-        let Some(test) = message.get("test") else { continue };
-        stepper.update(|_, _| {}); // an image is read apart, and here nobody wakes the view when it is
-        for _ in 0..30 {
+        let test = message.get("test");
+        if held {
+            stepper.step_by(0.0)?;
+            stepper.step_by(f64::from(test.and_then(|test| number(test.get("pass"))).unwrap_or(0.0)) / 1000.0)?;
+        } else {
             stepper.step_frame()?;
+            if test.is_some() {
+                stepper.update(|_, _| {}); // an image is read apart, and here nobody wakes the view when it is
+                stepper.step_frames(30)?;
+            }
         }
+        let Some(test) = test else { continue };
         if let Some(file) = test.get("picture").and_then(Value::as_str) {
-            let picture = stepper.step_and_read_rgba()?.0;
+            let picture = stepper.read_rgba_buffer()?;
             let png = rune::encode_png_rgba8(picture.width, picture.height, &picture.bytes).map_err(|error| format!("{error:?}"))?;
             std::fs::write(file, png).map_err(|error| error.to_string())?;
         }
         let tree = if test.get("tree").is_some() { stepper.runtime().accessibility_json() } else { Value::Null };
-        say(json!({ "tested": test.get("id").cloned().unwrap_or_default(), "tree": tree }));
+        say(json!({ "tested": test.get("id").cloned().unwrap_or_default(), "tree": tree, "clock": stepper.runtime().clock(), "moves": stepper.runtime().animating() }));
     }
     Ok(())
 }
