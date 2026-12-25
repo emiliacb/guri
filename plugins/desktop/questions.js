@@ -15,7 +15,7 @@ export function questionTree(app, { text: asked, why, many, failed, step, choice
   const place = app.places().find(({ id }) => id === app.state.channel);
   const { agent } = place.task;
   const all = choices.map((choice, i) => ({ ...choice, do: ["ask", i], ring: i === chosen }));
-  return col({ pb: 6, wide: true }, col({ key: "asked", wide: true, border: "strong", radius: 16, fill: "raised", shadow: LOW, px: 14, py: 15, role: "status", label: `${agent} asks` },
+  return col({ key: "question", pb: 6, wide: true, enter: "question" }, col({ key: "asked", wide: true, border: "strong", radius: 16, fill: "raised", shadow: LOW, px: 14, py: 15, role: "status", label: `${agent} asks` },
     row({ gap: 8, px: 1, wide: true }, avatar(app, agent), text(`${agent} ${failed ? "could not go on" : "asks"}`, { size: 13, color: "quiet", grow: 1 }), step && text(step, { size: 13, tabular: true, color: "quiet" })),
     text(asked, { size: 16, line: 21.6, weight: 600, track: -0.005, px: 1, pt: 8, wrap: true, pretty: true, select: true, role: "heading" }),
     why && text(why, { color: "quiet", px: 1, pt: 2, wrap: true, select: true }),
