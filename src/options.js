@@ -1,5 +1,6 @@
 /** What can be done with a row of a sidebar. Each screen shows the same options its own way. The browser loads this file too. */
 import { awayOptions, levelOptions } from "./alerts.js";
+import { viewOf } from "./view.js";
 
 /** A private conversation has the name of its agent, what a view shows is not a channel, and the name is written in its row. */
 export const canRename = ({ view, header, name, listed = true }) => !view && !header && listed && (name.startsWith("#") || name.includes("/"));
@@ -19,4 +20,19 @@ export function optionsOf(row, me, on) {
   const task = row.task ? [[...(row.task.state === "working" ? [{ title: "Stop it", is: "stop", run: on.stop }] : []), ...(row.task.state === "done" ? [] : [{ title: "Archive it", is: "archive", run: on.archive }])]].filter((group) => group.length) : [];
   return [[{ title: "Open", is: "open", run: on.open }, ...inside], ...task, [{ title: "Notify me of", inside: levelOptions(row, on.alerts) }, ...(away.length ? [{ title: "If I do not see it, tell me", inside: away }] : [])],
     [...(row.task ? [] : [{ title: `New ${row.page ? "page" : "channel"} inside…`, is: "create", run: on.create }]), ...(canRename(row) ? [{ title: "Rename…", is: "rename", run: on.rename }] : []), ...(row.changed ? [{ title: "Changes", is: "changes", run: on.changes }] : [])]].filter((group) => group.length);
+}
+
+/**
+ * The ones of the channel on the screen. A page and a task get another name only there. A channel that a view keeps never does, because the view needs its name.
+ * @param {Option[][]} groups all the ones that it has
+ * @param {{ name: string, views: any[], rename: () => void, create?: boolean }} on `rename` opens the field of its name, and with `create` a page can get one inside
+ * @returns {Option[][]}
+ */
+export function optionsHere(groups, { name, views, rename, create = false }) {
+  const isPage = viewOf(views, name)?.kind === "pages";
+  const here = groups.map((group) => group.filter(({ is }) => is !== "open" && is !== "rename" && (is !== "create" || create || !isPage)));
+  const last = here.at(-1);
+  const at = last?.findIndex(({ is }) => is === "changes") ?? -1;
+  if (/^#|\//.test(name) && !views.some(({ channel }) => `#${channel}` === name)) last?.splice(at < 0 ? last.length : at, 0, { title: "Rename…", is: "rename", run: rename });
+  return here.filter((group) => group.length);
 }
