@@ -73,7 +73,7 @@
 .body.writing > .below { display: none; }
 [data-by="keys"] .part.chosen { border-radius: 8px; box-shadow: 0 0 0 6px var(--back), 0 0 0 8px var(--accent); }
 .page-link { display: inline; border-radius: 3px; color: var(--accent); text-decoration: underline 1px; text-underline-offset: 3px; }
-.page-link.missing { color: var(--quiet); text-decoration-style: dashed; }
+.page-link.missing { border-radius: 0; background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px) 0 calc(100% - 2.5px) / 100% 1px no-repeat; color: var(--quiet); text-decoration: none; }
 [data-by="keys"] .page-link.chosen { outline: 2px solid var(--accent); outline-offset: 1px; }
 .wiki article > .quiet { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 @media (hover: hover) and (pointer: fine) {
