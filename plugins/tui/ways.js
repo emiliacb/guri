@@ -1,6 +1,5 @@
 /** The other ways to log in, in the questions of the terminal before there is a screen: the person writes /<way> as their username. */
 import { waysOf } from "guri/ui";
-import { goOut } from "./out.js";
 
 /**
  * @param {{ ask: (label: string) => Promise<string> }} terminal
@@ -22,7 +21,7 @@ export async function createWays(terminal, app, device) {
 
   function go({ path, title }, input) {
     over = false;
-    return goOut(app.call, path, input, { show({ url, give }) {
+    return app.goOut(path, input, { show({ url, give }) {
       console.log(`Choose your account of ${title} in the page that opened in your browser, and then this goes on by itself. If none opened, go to:\n\n${url}\n`);
       if (process.stdin.isTTY) pasting = paste(title, give);
     } }).finally(() => { over = true; });

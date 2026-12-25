@@ -11,6 +11,7 @@ import { Writable } from "node:stream";
 import { connect } from "./client.js";
 import { isOff } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
+import { goOut } from "./out.js";
 import { Plugins, SHARED } from "./plugins.js";
 import { SOCKET, serve } from "./server.js";
 import { MIN_PASSWORD } from "./sessions.js";
@@ -307,7 +308,7 @@ export async function openUi(name, dir, url) {
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
   const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
   // `state` is what the plugin keeps when it is loaded again.
-  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: config[name] ?? {}, image, serveWeb, openTerminal, state: {} };
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: config[name] ?? {}, image, goOut, serveWeb, openTerminal, state: {} };
   let timer;
 
   async function prepare() {

@@ -15,7 +15,6 @@ import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
 import { labelOf, loading, messageRows, pinnedRows, tasksRows } from "./message.js";
-import { goOut } from "./out.js";
 import { nameOf } from "./pressed.js";
 import { selectedParts, selectedText } from "./selection.js";
 import { createSettings } from "./settings.js";
@@ -47,24 +46,24 @@ const copy = (text) => new Promise((done, fail) => {
 // ─── The screen ─────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * @param {object} host what openUi() gives: where the gateway is, in url and unix, and image, openTerminal and state
+ * @param {object} host what openUi() gives: where the gateway is, in url and unix, and image, goOut, openTerminal and state
  * @returns {Promise<() => void>} closes the screen
  */
-export async function open({ url, unix, image, openTerminal, state }) {
+export async function open({ url, unix, image, goOut, openTerminal, state }) {
+  const ready = (app) => Object.assign(app, { goOut: (path, input, on) => goOut(app.call, path, input, on) });
   if (!state.app) {
     const terminal = openTerminal();
-    const app = createApp({ url, unix }, { state: {}, quit: () => process.exit(0) });
+    const app = ready(createApp({ url, unix }, { state: {}, quit: () => process.exit(0) }));
     await login(terminal, app);
     if (!process.stdin.isTTY || !process.stdout.isTTY) return chat(app, terminal.ask);
     terminal.close();
     state.app = app;
-  } else if (state.createApp !== createApp) state.app = await state.app.replace(createApp); // ui.js changed
+  } else if (state.createApp !== createApp) state.app = ready(await state.app.replace(createApp)); // ui.js changed
   state.createApp = createApp;
   return openScreen(state.app, async (path) => (await state.app.call("POST /images", { data: image(path) })).text);
 }
 
 function openScreen(app, attach) {
-  app.goOut = (path, input, on) => goOut(app.call, path, input, on);
   const { state } = app;
   const { stdin, stdout } = process;
   const keys = new PassThrough();
