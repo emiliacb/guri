@@ -32,7 +32,7 @@ export function composerTree(app, { written, words, waiting, far, ways = [] }) {
   const mine = waiting.findLast(({ author }) => author === state.person);
   const label = stops ? waiting.length ? "Stop, and send what waits" : "Stop what the agent is doing" : "Send";
   const off = !stops && !written.trim();
-  return col({ wide: true, middle: true, px: 20, pt: 6, pb: 18 },
+  return col({ wide: true, middle: true, px: 20, pt: 6, pb: 18, drop: ["attach"] },
     far && row({ pin: [-42, null, null, null], wide: true, center: true }, button("Latest messages", ["end"], "", { radius: 16 })),
     col({ maxw: WIDE, wide: true, gap: 6 },
       col({ h: 24, wide: true }, // so its text starts where the field does
@@ -40,6 +40,7 @@ export function composerTree(app, { written, words, waiting, far, ways = [] }) {
       col({ wide: true }, waitingNode(waiting.map((message) => waitingRow(message, message === mine, state.person))), col({ wide: true }, col({ key: "box", wide: true, radius: 14, border: "strong", focused: "focus", fill: "raised", shadow: [1, 3, 0.06, 0.06], pad: 1 },
         col({ wide: true, px: 14, pt: 12, pb: 4 }, { t: "field", key: "draft", long: true, wide: true, minh: 23, maxh: 304, size: 15, color: "text", label: "Message", submit: ["send"], hint: name ? `Message ${name}` : "Go to a channel to write in it" }),
         row({ wide: true, gap: 2, px: 8, pt: 4, pb: 8 },
+          iconButton("image", "Attach images", ["images"], { help: "Attach images. They can be pasted or dropped too" }),
           iconButton("at-sign", "Name somebody", ["mention"], { helpkeys: ["@"] }),
           space(),
           waits && text("Waits until the work ends", { size: 12, color: "quiet", pr: 8 }),

@@ -83,7 +83,7 @@ export function threadTree(app, messages, { size }) {
     if (!message) previous = undefined;
   }
   const isEmpty = !messages.length && !work;
-  return col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], rest: ["focus", "draft"], label: "Messages" },
+  return col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
       isEmpty ? emptyNode(app) : col({ maxw: WIDE, wide: true, together: true, key: "messages" },
         items.length > size && row({ center: true, wide: true }, button("Show the ones before", ["before"])), nodes)));

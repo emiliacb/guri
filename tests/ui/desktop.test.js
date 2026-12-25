@@ -141,6 +141,14 @@ test("the menu of a channel gives it another name", async () => {
   await sees("orchard");
 });
 
+test("an image is attached to what is written", async () => {
+  desktop.image = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0]).toString("base64");
+  await desktop.hear({ act: ["attach"], files: ["/a/photo.png"] });
+  await until(() => /\[image \w+\.jpg\]/.test(text()));
+  await key("enter");
+  await until(() => said("image"));
+});
+
 test("a notification that is clicked opens its channel", async () => {
   const channel = guri.channelId("sales");
   desktop.state.app.onNotify({ channel, title: "ana wrote in #sales", text: "hello" });
