@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { PORT, URL, createBrowser } from "../browser.js";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { addViews, createGateway, provider, routinesOf, until, views } from "../setup.js";
+import { PASSWORD, addViews, createGateway, provider, routinesOf, until, views } from "../setup.js";
 
 const guri = createGateway();
-const { boxOf, cdp, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, still, value, write } = createBrowser(guri);
+const { boxOf, cdp, click, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, still, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
@@ -395,6 +395,45 @@ test("a message that waits for its image does not go to the channel that opens m
   expect(await value('document.querySelector("#field").value')).toContain("only for sales");
   await value('document.querySelector("#field").value = ""');
 });
+
+test("who logs in next in the tab does not get what the one before wrote", async () => {
+  const kept = async () => JSON.parse(await value('dispatchEvent(new Event("pagehide")); sessionStorage.getItem("guri")'));
+  const ways = {
+    async "the session was closed while the page was away"() {
+      await cdp("Page.navigate", { url: "about:blank" });
+      guri.sql("DELETE FROM sessions");
+      await cdp("Page.navigate", { url: URL });
+    },
+    async "the settings"() {
+      await value('location.hash = "#/settings/profile"');
+      await click("#page .setting:last-child button", "Log out");
+      await click(".dialog button", "Log out");
+    },
+    async "/quit"() {
+      await value('document.querySelector("#field").select()');
+      await write("/quit");
+    },
+  };
+  for (const [way, leave] of Object.entries(ways)) {
+    await value('document.querySelector("#field").focus()');
+    await write("#terminal");
+    await opens("#terminal");
+    await write("the secret plan");
+    await cdp("Input.insertText", { text: "half a letter" });
+    const { draft: written, history: [last] } = await kept();
+    expect([written, last]).toEqual(["half a letter", "the secret plan"]);
+    await leave();
+    await until(() => value('Boolean(document.querySelector("#door input[type=password]"))'), "the door");
+    for (const [selector, text] of [["#door input", "emilia"], ["#door input[type=password]", PASSWORD]]) {
+      await value(`document.querySelector("${selector}").focus()`);
+      await cdp("Input.insertText", { text });
+    }
+    await press("Enter", "\r");
+    await until(() => value('!document.querySelector("#door")'), "the chat");
+    const { draft, history } = await kept();
+    expect({ way, draft, history }).toEqual({ way, draft: "", history: [] });
+  }
+}, 20_000);
 
 test("who was invited chooses their password at the door", async () => {
   const { link } = await guri.call("POST /invites", { name: "carl" }, { person: "emilia" });

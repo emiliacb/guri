@@ -358,7 +358,12 @@ test("who was invited chooses their password", async () => {
   other.kill();
 });
 
-test("/quit closes it", async () => {
-  await press("/quit\r");
+test("/quit closes it, and who logs in next does not get what the one before wrote", async () => {
+  await press("\x05\x15", "the secret plan\r", "half a letter", "\x05\x15", "/quit\r");
   expect(await terminal.screen.exited).toBe(0);
-});
+  terminal.output = "";
+  rows.clear();
+  await open();
+  await press(UP);
+  expect(shown()).not.toMatch(/secret plan|half a letter|quit/);
+}, 10_000);
