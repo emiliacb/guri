@@ -57,7 +57,7 @@ pub fn enter(node: &Value, made: El, by_keys: bool) -> El {
     if by_keys && name != "notice" { made.transition_motion(Anim::INSTANT, Anim::INSTANT) } else { made.transition_motion(enter, exit) }
 }
 
-/// What changes while it is there: how much it is turned or moved to the right, and whether it is seen.
+/// What changes while it is there: how much it is turned or moved to the right, and whether it is seen, which can be while a field has the keys.
 pub fn change(node: &Value, mut made: El, ui: &Ui) -> El {
     let curve = |curve: Curve| if ui.by_keys { Anim::INSTANT } else { curve.into() };
     let slow = Curve::tween(0.15, Easing::EASE);
@@ -69,6 +69,9 @@ pub fn change(node: &Value, mut made: El, ui: &Ui) -> El {
     }
     if let Some(shown) = node.get("shown").and_then(Value::as_bool) {
         made = made.opacity(f32::from(shown)).opacity_motion(curve(slow));
+    }
+    if let Some(field) = node.get("with").and_then(Value::as_str) {
+        made = made.opacity(f32::from(ui.fields.get(field).is_some_and(|field| field.edit.focused))).opacity_motion(slow);
     }
     if node.get("sinks").and_then(Value::as_bool) == Some(true) {
         made = made.press_scale(0.97).press_motion(out(0.16), out(0.16));
