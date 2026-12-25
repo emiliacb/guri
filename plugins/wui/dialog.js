@@ -1,7 +1,9 @@
 /** What stops the person until they answer: a question before an action, and the account that an agent needs. */
 import { withoutSpaces } from "/ui.js";
+import { createCommand } from "./command.js";
 import { capital, element } from "./element.js";
 import { icon } from "./icon.js";
+import { signs } from "./shortcuts.js";
 import "./sdk.js";
 
 /** A dialog of UI SDK that is on the page only while it is open. `leave` attends Escape. */
@@ -88,6 +90,17 @@ export function accountDialog({ heading, about, label, send: goes, problem: wron
   return dialog;
 }
 
+/** All the keys, to find one and to do what it does. */
+function keysDialog(navigation) {
+  const command = createCommand(navigation, {
+    placeholder: navigation.small().hint, label: "Find a key",
+    make: ({ title, help, header }) => header ? element("h2", "", title) : element("ui-command-item", "option", element("span", "", capital(help)), element("kbd", "", signs(title))),
+  });
+  const { dialog } = openDialog("keys", "Keys", navigation.leave, command.node);
+  dialog.api.open();
+  return Object.assign(dialog, { update: () => command.update(navigation.small()) });
+}
+
 /**
  * The dialogs that createNavigation() asks for, one at a time.
  * @param {any} navigation
@@ -101,11 +114,12 @@ export function createDialogs(navigation, on) {
       const asking = navigation.asking();
       const { items } = navigation.drawer();
       const question = !asking && !navigation.small()?.place && items.length > 0 && !items[0].word;
-      const wanted = asking ? asking.heading ?? "account" : question ? "question" : undefined;
-      if (wanted === open?.what) return;
+      const wanted = asking ? asking.heading ?? "account" : navigation.small()?.list ? "keys" : question ? "question" : undefined;
+      if (wanted === open?.what) return open?.dialog.update?.();
       open?.dialog.api.close();
-      if (open && !wanted) on.close();
-      open = wanted && { what: wanted, dialog: asking ? accountDialog(asking, { connect: navigation.connect, cancel: navigation.cancel, copy: on.copy }) : questionDialog(items, navigation.pick) };
+      if (open && !wanted && !navigation.small()) on.close();
+      open = wanted && { what: wanted, dialog: wanted === "keys" ? keysDialog(navigation) : asking ? accountDialog(asking, { connect: navigation.connect, cancel: navigation.cancel, copy: on.copy }) : questionDialog(items, navigation.pick) };
+      open?.dialog.update?.();
     },
   };
 }

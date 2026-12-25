@@ -97,4 +97,25 @@ test("Escape goes back to the text from a button", async () => {
   expect(await value("document.activeElement.id")).toBe("field");
 });
 
+test("? shows all the keys, finds one and does what it does, but it is a letter where something is written", async () => {
+  await press("?", "?");
+  expect(await draft()).toBe("a draft?");
+  await gone(".keys");
+  await value('document.execCommand("selectAll") && document.execCommand("delete")');
+  await press("?", "?");
+  await has(".keys h2", "Anywhere");
+  await gone(".keys .option", "Shows the options"); // only of the terminal
+  await type("searches");
+  await gone(".keys .option", "Shows all the keys");
+  await press("Enter", "\r");
+  await gone(".keys");
+  await has(".places .option", "trips");
+  await press("Escape");
+  await press("?", "?");
+  await has(".keys");
+  await press("Escape");
+  await gone(".keys");
+  expect([await draft(), await value("document.activeElement.id")]).toEqual(["", "field"]);
+});
+
 test("the page had no errors", () => expect(errors).toEqual([]));
