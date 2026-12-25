@@ -329,6 +329,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       if (step) seeker.move(step);
       redraw();
     },
+    /** The mouse is over one of what fits. */
+    near(index) {
+      if (!seeker.asked()) return;
+      seeker.near(index);
+      redraw();
+    },
     /** Enter in it. It stays open if something is wrong. */
     finish(text) {
       if (seeker.asked()) seeker.finish();

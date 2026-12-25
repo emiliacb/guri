@@ -245,6 +245,10 @@ export function createChat({ app, window, image, address }) {
       navigation.seek(start ?? undefined);
     },
     step: (by) => navigation.type(window.field("find").text, by),
+    near(i) {
+      reached = `word ${i}`; // it is seen already
+      navigation.near(i);
+    },
     found: () => navigation.finish(window.field("find").text),
     leave: () => navigation.leave(),
     name: () => navigation.finish(window.field("naming").text),

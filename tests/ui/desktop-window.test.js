@@ -48,6 +48,19 @@ check("a click where a menu has nothing does not close it, and one out of it doe
   window.show("over", col({}));
 });
 
+check("what goes below a mouse that is still is not what the mouse is over", async () => {
+  window.show("over", col({ pin: [0, 0, 0, 0] }, col({ key: "found", scroll: "y", h: 100, w: 200 }, Array.from({ length: 12 }, (_, i) => col({ key: `word ${i}`, h: 32, wide: true, near: ["near", i] })))));
+  expect(await act({ do: "move", x: 50, y: 40 })).toContainEqual({ act: ["near", 1] });
+  await act({ do: "key", key: "down" });
+  window.send({ reveal: "word 9" });
+  expect((await act({ do: "key", key: "down" })).filter((said) => said.act)).toEqual([]);
+  await Bun.sleep(100);
+  expect((await act({})).filter((said) => said.act)).toEqual([]);
+  expect((await act({ do: "move", x: 50, y: 42 })).filter((said) => said.act)).toHaveLength(1);
+  expect((await act({ do: "move", x: 50, y: 43 })).filter((said) => said.act)).toEqual([]);
+  window.show("over", col({}));
+});
+
 check("what is written arrives with where the cursor is, and Enter sends it", async () => {
   window.send({ focus: "name" });
   await act({ do: "write", text: "año" });

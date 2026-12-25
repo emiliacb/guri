@@ -113,6 +113,18 @@ test("the options are opened from the list of the keys too", async () => {
   await key("escape");
 });
 
+test("only one is marked in the list to go to a place: the one that the mouse was over last, and Enter goes there", async () => {
+  const marked = () => desktop.nodes().filter(({ key: name, fill, hover }) => /^word /.test(name) && (fill || hover)).map(({ label }) => label);
+  await hear({ act: ["seek"] });
+  await until(() => focus() === "find");
+  const rows = desktop.nodes().filter(({ key: name }) => /^word /.test(name));
+  await hear({ act: rows[2].near });
+  expect(marked()).toEqual([rows[2].label]);
+  await key("down");
+  expect(marked()).toEqual([rows[3].label]);
+  await key("escape");
+});
+
 test("what the mouse selects is copied: a whole message as it was written, and a part as it is seen", async () => {
   const path = `root/messages/message ${ids.other}/row/text`;
   await hear({ act: ["selected"], text: "it is high", texts: [{ path, text: "it is high", whole: true }] });

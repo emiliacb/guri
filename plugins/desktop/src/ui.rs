@@ -28,6 +28,8 @@ pub struct Ui {
     pub dark: HashMap<String, Color>,
     /// Whether the last thing that the person did was with a key: only then what the arrows chose has a ring.
     pub by_keys: bool,
+    /// Whether it said already that the mouse is over what it is over.
+    pub near: bool,
     /// The keys that the plugin takes before the field does, with what to say for each one.
     pub keys: Value,
     pub handle: Option<AppHandle<Ui>>,
