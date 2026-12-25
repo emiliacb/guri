@@ -97,6 +97,7 @@ function openChat(app) {
         return true;
       }
       if (!side && ["enter", "e"].includes(key) && changeChosen()) return true;
+      if (!side && key === "?" && touch.matches) return false; // it is only written
       return navigation.press(key);
     },
     control(key) {
