@@ -61,7 +61,7 @@ function filesOf(plugins, { plugin, browser }) {
  * @param {{ plugin: string, browser: string }} [options.page] the path of the UI for the browser. Without it there is no page, only the API
  * @param {(request: Request, address: string) => Promise<Response>} options.api answers what is not a file
  * @param {() => string[]} [options.proxies] as listen() takes them
- * @returns {{ url: string, stop: Function }} with the address to open
+ * @returns {{ url: string, origins: string[], stop: Function }} with the address to open, and all the ones where it answers
  */
 export function serveWeb({ listen: address, url = [], plugins, page, api, proxies }) {
   const at = address.lastIndexOf(":");
@@ -82,5 +82,5 @@ export function serveWeb({ listen: address, url = [], plugins, page, api, proxie
     return response;
   }
   const server = listen({ hostname: hostname.replace(/^\[|\]$/g, ""), port: Number(port) }, answer, proxies);
-  return { url: origins.at(-1), stop: () => server.stop(true) };
+  return { url: origins.at(-1), origins, stop: () => server.stop(true) };
 }

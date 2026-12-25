@@ -172,7 +172,7 @@ export function serve(guri) {
   try {
     if (address) {
       const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.url, plugins: guri.plugins, page, api: answer, proxies });
-      guri.url = web.url;
+      Object.assign(guri, { url: web.url, origins: web.origins });
       stops.push(web.stop);
     }
   } catch (error) { console.error(`The gateway does not listen on ${address}, only on its file: ${error.message}`); }
