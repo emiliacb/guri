@@ -1,0 +1,100 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createDesktop } from "../desktop.js";
+import { createGateway, until } from "../setup.js";
+
+const guri = createGateway();
+const desktop = createDesktop(guri);
+const { key, press, said, sees, shown, write } = desktop;
+
+beforeAll(async () => {
+  guri.saveAgent({ name: "helper", model: "mine", password: null });
+  await desktop.open();
+  await desktop.login();
+  await sees("No channel is open");
+});
+afterAll(() => desktop.stop());
+
+test("they open from the menu of the person, and Escape goes back", async () => {
+  await press("me");
+  await press("Settings");
+  await sees("How others see you here");
+  expect(shown()).toContain("This guri");
+  await key("escape");
+  await sees("No channel is open");
+});
+
+test("the arrows go to the next section", async () => {
+  await desktop.hear({ act: ["settings"] });
+  await key("down");
+  await sees("What you connect to guri");
+  await press("section profile");
+  await sees("How others see you here");
+});
+
+test("a long text is written in its place", async () => {
+  await press("Edit: About you");
+  expect(desktop.focus()).toBe("long text");
+  await write("I make pages");
+  await press("save the change");
+  await until(() => guri.agent("emilia").profile === "I make pages");
+  await sees("I make pages");
+});
+
+test("a color is chosen with a dot, or with another that is written", async () => {
+  const dot = desktop.nodes().find(({ key: name }) => name?.startsWith("dot "));
+  await press(dot.key);
+  await until(() => guri.agent("emilia").color === dot.fill);
+  await press("Another…: Color");
+  await write("#ff8800");
+  await key("enter");
+  await until(() => guri.agent("emilia").color === "#ff8800");
+});
+
+test("what is wrong is said in the dialog, which stays open", async () => {
+  await press("Change: Password");
+  await write("not mine");
+  await key("enter");
+  await write("a new password");
+  await key("enter");
+  await write("another password");
+  await key("enter");
+  await sees("They are not the same");
+  await press("cancel");
+  await until(() => !shown().includes("They are not the same"));
+});
+
+test("what an agent has is seen when it is opened", async () => {
+  await press("section agents");
+  await press("@helper");
+  await press("Edit: Profile");
+  await write("It helps");
+  await key("cmd+enter");
+  await until(() => guri.agent("helper").profile === "It helps");
+});
+
+test("an invitation asks for a yes, and gives a link to copy", async () => {
+  await press("section people");
+  await press("Invite: Invite somebody");
+  await sees("Whoever can write to an agent");
+  await press("save");
+  await until(() => shown().includes("/#"), () => shown());
+  await press("copy the command");
+  expect(said("copy")).toContain("/#");
+  await press("cancel");
+});
+
+test("a short one is always a field, with a way to save it once it changes", async () => {
+  await press("section advanced");
+  await sees("The most that an agent can do for one answer");
+  const steps = () => desktop.nodes().find(({ t, label }) => t === "field" && label === "Steps");
+  const canSave = () => desktop.nodes().some(({ key: name }) => name?.startsWith("save "));
+  expect(canSave()).toBe(false);
+  await desktop.hear({ typed: steps().key, text: "nothing", before: 7, n: 1 });
+  expect(canSave()).toBe(true);
+  await desktop.hear({ act: steps().submit });
+  await until(() => desktop.nodes().some(({ role, s }) => role === "status" && s));
+  await desktop.hear({ typed: steps().key, text: "30", before: 2, n: 2 });
+  await desktop.hear({ act: steps().submit });
+  await until(() => steps().value === "30");
+  expect(canSave()).toBe(false);
+});
