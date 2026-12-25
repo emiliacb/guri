@@ -57,10 +57,13 @@ pub fn enter(node: &Value, made: El, by_keys: bool) -> El {
     if by_keys && name != "notice" { made.transition_motion(Anim::INSTANT, Anim::INSTANT) } else { made.transition_motion(enter, exit) }
 }
 
-/// What changes while it is there: how much it is moved to the right, and whether it is seen.
+/// What changes while it is there: how much it is turned or moved to the right, and whether it is seen.
 pub fn change(node: &Value, mut made: El, ui: &Ui) -> El {
     let curve = |curve: Curve| if ui.by_keys { Anim::INSTANT } else { curve.into() };
     let slow = Curve::tween(0.15, Easing::EASE);
+    if let Some(turn) = number(node.get("turn")) {
+        made = made.rotate(turn.to_radians()).rotate_motion(curve(out(0.15)));
+    }
     if let Some(x) = number(node.get("x")) {
         made = made.offset(x, 0.0).offset_motion(curve(out(0.18)));
     }
