@@ -1,0 +1,98 @@
+/** The menus: the one that is open over the window, and what guri adds to the menu bar. */
+import { FLOATING, col, icon, row, text } from "./elements.js";
+import { allPressed, pressedFor } from "./keys.js";
+
+const BOX = { minw: 200, maxw: 300, pad: 6, radius: 12, fill: "raised", border: "line", shadow: FLOATING, enter: true, role: "menu" };
+const isAt = (one, other) => one.join() === other.join();
+
+/**
+ * One at a time. The arrows go through it, and what an option has inside is in another one at its side.
+ * @param {{ redraw: () => void, focus: (key: string) => void }} on
+ */
+export function createMenu({ redraw, focus }) {
+  let menu;
+
+  const all = () => menu.groups().flat();
+  /** The options where the last number of a path chooses. */
+  const around = (at) => at.length > 1 ? all()[at[0]].inside : all();
+
+  function close() {
+    menu = undefined;
+    focus("draft");
+  }
+
+  function lineNode({ title, key, image, checked, inside }, at) {
+    const isOpen = inside && at[0] === menu.chosen[0];
+    return row({ key: `menu ${at.join(" ")}`, h: 32, wide: true, pl: checked === undefined ? 9 : 30, pr: 9, gap: 9, radius: 7, role: "menuitem", label: title, checked, ...(inside && { expanded: isOpen }), ...((isOpen || isAt(at, menu.chosen)) && { fill: "hover" }), near: ["menu", "near", ...at], do: ["menu", "pick", ...at] },
+      checked && icon("check", { size: 14, color: "text", pin: [9, null, null, 9] }), image && icon(image), text(title), col({ grow: 1 }), key && text(key, { size: 12, color: "quiet" }), inside && [icon("chevron-right", { size: 12 }), col({ key: `beside ${at[0]}`, pin: [-6, 0, null, null], w: 1, h: 1 })]);
+  }
+
+  const does = {
+    close,
+    near: (...at) => { menu.chosen = at; },
+    pick(...at) {
+      const { run, inside } = around(at)[at.at(-1)];
+      if (inside) return void (menu.chosen = at);
+      close();
+      run();
+    },
+    step(by) {
+      const at = menu.chosen.length ? menu.chosen : [by < 0 ? 0 : -1];
+      const { length } = around(at);
+      menu.chosen = [...at.slice(0, -1), (at.at(-1) + by + length) % length];
+    },
+    enter: () => does.inside() || (menu.chosen.length && does.pick(...menu.chosen)),
+    /** Into what the option has inside, to the one that it has now. */
+    inside() {
+      const { inside } = menu.chosen.length === 1 ? all()[menu.chosen[0]] : {};
+      if (inside) menu.chosen = [...menu.chosen, Math.max(0, inside.findIndex(({ checked }) => checked))];
+      return Boolean(inside);
+    },
+    back: () => { menu.chosen = menu.chosen.slice(0, 1); },
+  };
+
+  return {
+    isOpen: () => Boolean(menu),
+    keys: { up: ["menu", "step", -1], down: ["menu", "step", 1], right: ["menu", "inside"], left: ["menu", "back"], enter: ["menu", "enter"], space: ["menu", "enter"], escape: ["menu", "close"], tab: ["menu", "close"] },
+    /**
+     * @param {string} title the name of what it is for
+     * @param {() => any[][]} groups of options, as navigation.options() gives them, and with an `image` if they have an icon. They are asked for each time that it is drawn
+     * @param {{ key?: string, side?: string, align?: string, x?: number, y?: number }} place what it goes next to, or a point
+     */
+    open(title, groups, place) {
+      menu = { title, groups, place, chosen: [] };
+      focus("");
+      redraw();
+    },
+    act: (what, ...given) => menu && does[what](...given),
+    tree() {
+      const { title, groups, place: { key = "menu place", side = "bottom", align = "start", x, y }, chosen } = menu;
+      const inside = all()[chosen[0]]?.inside;
+      let count = 0;
+      return col({ pin: [0, 0, 0, 0], modal: ["menu", "close"] }, x !== undefined && col({ key, pin: [y, null, null, x], w: 1, h: 0 }),
+        col({ key: "menu", ...BOX, over: { key, side, align, gap: 4 }, label: title }, text(title, { size: 12.5, color: "quiet", px: 9, pt: 4, pb: 5, wrap: true }),
+          groups().map((group, i) => [i > 0 && col({ h: 11, px: 4, py: 5, wide: true }, col({ h: 1, fill: "line", wide: true })), group.map((option) => lineNode(option, [count++]))])),
+        inside && col({ key: "menu inside", ...BOX, over: { key: `beside ${chosen[0]}`, side: "right", align: "start", gap: 0 } }, inside.map((option, i) => lineNode(option, [chosen[0], i]))));
+    },
+  };
+}
+
+const BAR = [
+  { menu: "File", title: "Go to or Create…", name: "search" },
+  { menu: "File", title: "New Channel…", keys: "cmd+n", do: ["seek", "#", ""] },
+  { menu: "View", title: "Left Sidebar", name: "sidebar" },
+  { menu: "View", title: "Conversation Above", name: "above" },
+  { menu: "View", title: "Conversation Below", name: "below" },
+  { menu: "View", title: "All the Keys", name: "keys" },
+  { menu: "Channel", title: "Stop the Agent", keys: "cmd+.", do: ["stop"] },
+  { menu: "Channel", title: "Go to the End", keys: "cmd+down", do: ["end"] },
+];
+
+/**
+ * What guri adds to the menu bar. What is a shortcut has its `name`, and the rest the usual keys of the system, unless the person gave them to a shortcut.
+ * @param {any} shortcuts what navigation.shortcuts has
+ */
+export const barOf = (shortcuts) => BAR.map(({ name, keys, ...item }) => {
+  const own = name ? pressedFor(shortcuts, name) : allPressed(shortcuts).includes(keys) ? "" : keys;
+  return { ...item, ...(name && { do: ["press", own] }), keys: own.length === 1 ? "" : own };
+});
