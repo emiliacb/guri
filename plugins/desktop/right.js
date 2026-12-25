@@ -1,6 +1,6 @@
 /** The right sidebar: what the agents do, and what they need from the person. */
 import { PARTS, lasted, plainText } from "guri/ui";
-import { FLOATING, avatar, badge, col, dot, icon, iconButton, row, text } from "./elements.js";
+import { FLOATING, act, avatar, badge, col, dot, icon, iconButton, row, text } from "./elements.js";
 
 export const RIGHT = 264;
 const DRAWER = 300;
@@ -8,21 +8,21 @@ const DRAWER = 300;
 /** All the agents, or one. It is over the tasks and over a board. */
 export function agentTabs(app, tabs) {
   return row({ gap: 2, role: "navigation", label: "Agents" }, tabs.map(({ title, path, current, news }) => row({
-    key: `agent ${path ?? "all"}`, h: 34, minw: 38, px: 7, radius: 9, center: true, hover: "hover", role: "tab", label: path ?? "All the agents", help: path ? `Only what ${path} does` : "What all the agents do", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected" }),
+    key: `agent ${path ?? "all"}`, h: 34, minw: 38, px: 7, radius: 9, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: `The work of ${path ?? "all the agents"}`, checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected" }),
   }, path ? avatar(app, path) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(6, 6, { key: `needs ${path}`, label: `${path} needs you`, role: "status" }))));
 }
 
-function taskRow(app, { id, name, title, text: said, part, news, goal, task }, isCurrent, isChosen) {
+function taskRow(app, { id, title, text: said, part, news, task }, isCurrent, isChosen) {
   const about = plainText(said);
   const live = part === "working";
-  return row({ key: `work ${id}`, px: 8, py: 6, minh: 48, gap: 10, radius: 8, wide: true, group: true, role: "button", label: `${title}: ${about}`, help: goal || name, hover: "hover", ...(isCurrent && { fill: "selected" }), ...(isChosen && { ring: true }), do: ["row", id, "right"], alt: ["options", id, undefined, "right"] },
+  return row({ key: `work ${id}`, px: 8, py: 6, minh: 48, gap: 10, radius: 8, wide: true, group: true, role: "button", label: `${title}: ${about}`, help: [title, about].filter(Boolean).join(" · "), ...(isCurrent && { fill: "selected" }), ...(isChosen && { ring: true }), do: ["row", id, "right"], alt: ["options", id, undefined, "right"] },
     avatar(app, task.agent, 20, part === "done" && { opacity: 0.55 }),
     col({ grow: 1, basis: 0, shrink: true },
       text(title, { size: 14, line: 18.9, weight: 500, cut: true, ...(part === "done" && { color: "quiet" }) }),
       text(about, { size: 12.5, line: 16.875, color: "quiet", ...(news ? { wrap: true, lines: 2 } : { cut: true }) })),
     live && col({ tall: true, pt: 1, unhovered: true }, text(lasted(Date.now() - task.since), { size: 12, tabular: true, color: "quiet" })),
-    live && row({ key: `stop ${id}`, pin: [12, 4, null, null], w: 24, h: 24, radius: 6, center: true, hovered: true, hover: "hover", role: "button", label: `Stop ${task.agent}`, help: "Stop it", do: ["halt", id] }, icon("stop", { size: 14 })),
-    news && dot("accent", { key: `yours ${id}` }));
+    news && row({ unhovered: true }, dot("accent", { key: `yours ${id}` })),
+    row({ pin: [0, 4, 0, null], hovered: true }, live && act("stop", `Stop ${task.agent}`, ["halt", id], { size: 14, help: "Stop it", key: `stop ${id}` }), act("more", "What to do with it", ["options", id, `more ${id}`, "right"], { key: `more ${id}`, helpkeys: ["⌃O"] })));
 }
 
 /** @param {any} app @param {any} list what navigation.sidebar() says @param {boolean} [over] whether it is over the conversation, with a way to close it */
@@ -42,7 +42,7 @@ export function rightTree(app, { tabs, rows, current, chosen, onBar }, over) {
       !rows.some((one) => one.part === "needs") && text("Nothing needs you.", { size: 13, color: "faint", px: 8 }),
       partOf("working"), partOf("waiting")),
     archived && col({ key: "archived", wide: true, px: 10, pt: 7, pb: 8, maxh: 300, sides: [1, 0, 0, 0] },
-      row({ key: "work archived", h: 28, px: 8, gap: 4, radius: 8, wide: true, hover: "hover", role: "button", label: `Archived, ${archived.count}`, help: "What is finished", expanded: !archived.folded, ...(rows.indexOf(archived) === chosen && { ring: true }), do: ["row", archived.id, "right"] },
-        icon(archived.folded ? "chevron-right" : "chevron-down", { size: 13 }), text(PARTS.done, { size: 12, weight: 600, color: "quiet" }), archived.folded && text(archived.count, { size: 10, weight: 500, tabular: true, color: "quiet", pl: 4 })),
+      row({ key: "work archived", h: 28, px: 8, gap: 4, radius: 8, wide: true, group: true, role: "button", label: `Archived, ${archived.count}`, expanded: !archived.folded, ...(rows.indexOf(archived) === chosen && { ring: true }), do: ["row", archived.id, "right"] },
+        icon(archived.folded ? "chevron-right" : "chevron-down", { size: 13, lit: "text" }), text(PARTS.done, { size: 12, weight: 600, color: "quiet", lit: "text" }), archived.folded && text(archived.count, { size: 10, weight: 500, tabular: true, color: "quiet", lit: "text", pl: 4 })),
       !archived.folded && col({ key: "archived list", scroll: "y", wide: true, shrink: true }, rows.filter((one) => one.part === "done" && !one.header).map(draw))));
 }
