@@ -12,6 +12,7 @@ import { leftTree } from "./left.js";
 import { imagesOf } from "./markdown.js";
 import { createNaming } from "./naming.js";
 import { barOf, createMenu } from "./menu.js";
+import { createSettings } from "./settings.js";
 import { PAGE, threadTree, workTree } from "./thread.js";
 
 /**
@@ -32,12 +33,13 @@ export function createChat({ app, window, image, address }) {
     },
   };
   const copier = (words) => window.send({ copy: words });
-  const navigation = createNavigation({ app, field, cards: () => [], copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => actions.side("left") });
+  const navigation = createNavigation({ app, field, cards: () => [], copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, openSettings: (section) => settings.open(section) });
   const work = createWork(app, redraw);
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
+  const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   let focused = true;
   let queued = false;
@@ -57,7 +59,7 @@ export function createChat({ app, window, image, address }) {
   /** What the person presses for a shortcut, as it is read. */
   const keysOf = (name) => signs(navigation.shortcuts.textOf(pressedFor(navigation.shortcuts, name)));
   /** Whether the shortcuts work: nothing that waits for an answer is open, and no field would lose what is written in it. */
-  const isFree = () => !menu.isOpen() && !form.isOpen() && !naming.isOpen() && (navigation.small() ? navigation.small().place && !navigation.small().list : true);
+  const isFree = () => !menu.isOpen() && !form.isOpen() && !naming.isOpen() && !settings.isWriting() && !settings.isWaiting() && (navigation.small() ? navigation.small().place && !navigation.small().list : true);
 
   function toast() {
     const words = state.notice || navigation.done();
@@ -84,7 +86,7 @@ export function createChat({ app, window, image, address }) {
   }
 
   function draw() {
-    app.look(focused);
+    app.look(focused && !settings.isOpen());
     if (channel !== state.channel) {
       [channel, size, far] = [state.channel, PAGE, false];
       window.send({ title: app.titleOf(channel) || "guri" });
@@ -101,7 +103,7 @@ export function createChat({ app, window, image, address }) {
     const sidebar = navigation.sidebar("left", seen);
     images.want(shown.flatMap(({ content }) => imagesOf(content.text ?? "")));
     drawClocks();
-    window.show("root", row({ key: "chat", wide: true, tall: true, middle: false },
+    window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       seen && leftTree(app, sidebar, keysOf("search")),
       col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, isNew: navigation.news().left, naming: naming.at("header"), keys: keysOf("sidebar") }),
@@ -110,8 +112,8 @@ export function createChat({ app, window, image, address }) {
         composerTree(app, { ways: navigation.ways(), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far })),
       toast()));
     drawOver();
-    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : small || naming.isOpen() ? {} : undefined, isFree());
-    const bar = barOf(navigation.shortcuts);
+    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : small || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, isFree());
+    const bar = barOf(navigation.shortcuts, settings.isWaiting());
     if (JSON.stringify(bar) !== JSON.stringify(shownBar)) window.send({ menu: shownBar = bar });
     follow();
     if (focus !== undefined) window.send({ focus }); // the last one, when what has it is there and nothing is over it
@@ -191,8 +193,10 @@ export function createChat({ app, window, image, address }) {
     unname: () => navigation.leave(),
     word: (i) => navigation.pick(i),
     go: (id) => navigation.open(id),
+    settings: () => settings.open(),
+    set: (...what) => settings.act(...what),
     form: (...what) => form.act(...what),
-    me: () => menu.open(state.person, () => [[{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
+    me: () => menu.open(state.person, () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     enter: (where) => navigation.enter(where),
     side(where) { state.hidden[where] = !state.hidden[where]; },
     stop: () => app.work(channel) && navigation.edit("DELETE /channels/:channel/turn", { channel }),
@@ -218,6 +222,7 @@ export function createChat({ app, window, image, address }) {
       const row = rows[chosen];
       if (navigation.shortcuts.read(key)) {
         if (!isFree()) return;
+        if (navigation.shortcuts.read(key) === "ctrl+k") settings.act("leave"); // it opens over the chat
       } else if (row?.apart === "me" && ["enter", "space", "right"].includes(key)) {
         navigation.close();
         return actions.me();
@@ -234,6 +239,8 @@ export function createChat({ app, window, image, address }) {
     told(id) {
       window.send({ front: true });
       if (form.isOpen()) return; // what is typed next is for it, and it can be a secret
+      if (settings.isWriting()) return void (state.notice = "Save what you wrote here, or leave it as it was, and then click on the notification again");
+      settings.act("leave");
       navigation.open(id);
     },
     quiet: () => { state.notice = ""; },
@@ -273,6 +280,7 @@ export function createChat({ app, window, image, address }) {
     close() {
       closed = true;
       form.close(); // what is written and not saved is of this person
+      if (settings.isOpen()) settings.act("leave");
       clearInterval(clock);
       app.onChange = app.onSettings = app.onNotify = () => {};
       window.send({ menu: [], keys: {} });

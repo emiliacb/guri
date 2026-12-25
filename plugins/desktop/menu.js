@@ -78,6 +78,7 @@ export function createMenu({ redraw, focus }) {
 }
 
 const BAR = [
+  { title: "Settings…", keys: "cmd+,", do: ["settings"] },
   { menu: "File", title: "Go to or Create…", name: "search" },
   { menu: "File", title: "New Channel…", keys: "cmd+n", do: ["seek", "#", ""] },
   { menu: "File", title: "Attach Images…", keys: "cmd+shift+a", do: ["images"] },
@@ -92,8 +93,9 @@ const BAR = [
 /**
  * What guri adds to the menu bar. What is a shortcut has its `name`, and the rest the usual keys of the system, unless the person gave them to a shortcut.
  * @param {any} shortcuts what navigation.shortcuts has
+ * @param {boolean} isWaiting whether a combination is being chosen, and then the menu bar takes none
  */
-export const barOf = (shortcuts) => BAR.map(({ name, keys, ...item }) => {
+export const barOf = (shortcuts, isWaiting) => BAR.map(({ name, keys, ...item }) => {
   const own = name ? pressedFor(shortcuts, name) : allPressed(shortcuts).includes(keys) ? "" : keys;
-  return { ...item, ...(name && { do: ["press", own] }), keys: own.length === 1 ? "" : own };
+  return { ...item, ...(name && { do: ["press", own] }), keys: isWaiting || own.length === 1 ? "" : own };
 });
