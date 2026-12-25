@@ -42,7 +42,8 @@ export function createComposer({ where, tools, field, app, work, on }) {
 
   return {
     place,
-    update() {
+    /** @param {string} asks what to write there, if it is not only a message */
+    update(asks) {
       const name = app.placeName(state.channel);
       const written = Boolean(field.value.trim());
       const working = app.work(state.channel);
@@ -53,7 +54,7 @@ export function createComposer({ where, tools, field, app, work, on }) {
         place.replaceChildren(element("span", "", name || "no channel"), icon("chevron-down", { size: 13 }));
         place.classList.toggle("none", !name);
       }
-      field.placeholder = name ? `Message ${name}` : "Go to a channel to write in it";
+      field.placeholder = name ? asks || `Message ${name}` : "Go to a channel to write in it";
       note.hidden = !written || !working || !(name.startsWith("@") || field.value.includes(`@${working.bot}`)); // another agent does not wait
       sending.toggleAttribute("disabled", !written && !stops);
       if (!isNew(send, "act", [stops, waits])) return;
