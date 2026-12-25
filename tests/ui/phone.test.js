@@ -166,4 +166,34 @@ test("what goes to another place is big enough for a finger, also in the header"
   await opens("#sales");
 });
 
+test("what a finger presses answers at once, without selecting its text", async () => {
+  await openSide("left");
+  await still();
+  const pressed = () => value(`getComputedStyle(${seen("#left .channel .open")}).backgroundImage`);
+  expect(await pressed()).toBe("none");
+  const press = async (states) => { // a touch of these tests does not make anything :active
+    const { root } = await cdp("DOM.getDocument");
+    const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector: "#left .channel .open" });
+    await cdp("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: states });
+  };
+  await cdp("DOM.enable");
+  await cdp("CSS.enable");
+  await press(["active"]);
+  expect(await pressed()).not.toBe("none");
+  await press([]);
+  expect(await value(`getComputedStyle(${seen("#left .channel .open")}).userSelect`)).toBe("none");
+  await tap("#left .hide");
+  await gone("#left");
+  expect(await value(`getComputedStyle(${seen("#thread .text")}).userSelect`)).toBe("auto");
+});
+
+test("the bar of the phone has the color of the header", async () => {
+  for (const scheme of ["light", "dark"]) {
+    await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
+    const [bar, page] = await value(`[[...document.querySelectorAll("meta[name=theme-color]")].find((one) => matchMedia(one.media).matches)?.content, getComputedStyle(document.body).backgroundColor]`);
+    expect(page).toBe(`rgb(${bar?.match(/\w\w/g).map((part) => parseInt(part, 16)).join(", ")})`);
+  }
+  await cdp("Emulation.setEmulatedMedia", { features: [] });
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

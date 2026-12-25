@@ -382,6 +382,7 @@ function openChat(app) {
 }
 
 followKeyboard();
+document.addEventListener("touchstart", () => {}, { passive: true }); // without one, Safari on a phone does not apply :active
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
 const back = comeBack(app.call);
