@@ -138,7 +138,7 @@ test("a narrow terminal hides the sidebars until an arrow asks for one", async (
   await press(ESCAPE);
 });
 
-test("a change in ui.js, in sidebar.js or in tui gets to the screen that is open", async () => {
+test("a change in a file of src or in tui gets to the screen that is open", async () => {
   await press("a draft");
   await sees("a draft");
   writeFileSync(join(code, "src", "thread.js"), readFileSync(join(code, "src", "thread.js"), "utf8").replace("· last", "· LAST"));
