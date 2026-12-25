@@ -1,0 +1,16 @@
+[package]
+name = "guri-desktop"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "guri-desktop"
+path = "src/main.rs"
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }
+
+# Without a workspace of its own cargo looks for one in the folders above.
+[workspace]

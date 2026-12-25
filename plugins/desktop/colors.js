@@ -1,0 +1,5 @@
+/** The colors of the window, by day and by night. They are the ones of the page of guri. */
+export const COLORS = {
+  light: { back: "#ffffff", side: "#f7f5f2", raised: "#ffffff", hover: "#3c2d140e", selected: "#3c2d141a", text: "#23211d", quiet: "#6b665d", faint: "#777168", line: "#e9e5de", strong: "#d9d4ca", focus: "#ada79e", accent: "#b9532f", onaccent: "#ffffff", good: "#2b7a3d", bad: "#b3261e", warn: "#8a5a00", code: "#23211d14", picked: "#80bcff99" },
+  dark: { back: "#191816", side: "#131210", raised: "#23211e", hover: "#fff5e10f", selected: "#fff5e11c", text: "#ece9e2", quiet: "#a59f94", faint: "#8f897e", line: "#2b2925", strong: "#3b3833", focus: "#615c55", accent: "#d97757", onaccent: "#1b120e", good: "#6fcf85", bad: "#ff8a7a", warn: "#e0b050", code: "#ece9e214", picked: "#3f638bcc" },
+};

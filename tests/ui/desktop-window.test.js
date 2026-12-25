@@ -1,0 +1,83 @@
+/** The program that draws the window, without a screen. It is only tested where somebody built it, because to build it takes minutes. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { findProgram, startWindow } from "../../plugins/desktop/window.js";
+import { COLORS } from "../../plugins/desktop/colors.js";
+import { ICONS } from "../../plugins/desktop/icons.js";
+import { until } from "../setup.js";
+
+await import("../../src/plugins.js"); // what makes "guri/ui" be there
+const { button, col, field, part, text } = await import("../../plugins/desktop/elements.js");
+
+const isBuilt = Boolean(findProgram());
+const check = test.skipIf(!isBuilt);
+const heard = [];
+let window;
+let count = 0;
+
+/** Presses, writes or clicks, and says what the program answers since then. */
+async function act(what) {
+  const id = ++count;
+  const from = heard.length;
+  window.send({ test: { id, ...what } });
+  await until(() => heard.some(({ tested }) => tested === id), JSON.stringify(what), 10_000);
+  return heard.slice(from);
+}
+
+beforeAll(() => {
+  if (!isBuilt) return;
+  window = startWindow({ args: ["--headless", "600", "400"] });
+  window.onSay = (said) => heard.push(said);
+  window.send({ theme: COLORS, icons: ICONS });
+  window.show("words", text("a part of its own"));
+  window.show("root", col({ wide: true, tall: true, gap: 8, pad: 20 }, text("the title", { role: "heading" }), field("name", { submit: ["sent"], label: "Name" }), button("Press me", ["pressed", 1]), part("words")));
+});
+afterAll(() => window?.close());
+
+check("a click says what the element does", async () => {
+  expect(await act({ do: "click", key: "button Press me" })).toContainEqual({ act: ["pressed", 1] });
+  expect(await act({ do: "click", key: "nothing" })).toContainEqual({ missing: "nothing" });
+});
+
+check("what is written arrives with where the cursor is, and Enter sends it", async () => {
+  window.send({ focus: "name" });
+  await act({ do: "write", text: "año" });
+  expect(window.field("name")).toEqual({ text: "año", before: 3, n: 3 });
+  expect(await act({ do: "key", key: "enter" })).toContainEqual({ act: ["sent"] });
+});
+
+check("a text for a field that the person changed since then is late", async () => {
+  window.send({ set: { field: "name", text: "late", n: 1 } });
+  await act({ do: "write", text: "s" });
+  expect(window.field("name").text).toBe("años");
+  window.write("name", "other");
+  await act({ do: "write", text: "s" });
+  expect(window.field("name").text).toBe("others");
+});
+
+check("what is written takes the place of a text that was picked", async () => {
+  window.show("words", field("place", { value: "#website", picked: true }));
+  window.send({ focus: "place" });
+  await act({ do: "write", text: "i" });
+  expect(window.field("place").text).toBe("i");
+  window.show("words", text("a part of its own"));
+  window.send({ focus: "name" });
+});
+
+check("the keys that somebody asks for do not get to the field", async () => {
+  window.send({ keys: { escape: ["left"], x: ["x"] } });
+  expect(await act({ do: "key", key: "escape" })).toContainEqual({ act: ["left"] });
+  await act({ do: "write", text: "xy" });
+  expect(window.field("name").text).toBe("othersy");
+});
+
+check("who does not see the window can know what is in it", async () => {
+  const tree = JSON.stringify(await act({ tree: true }));
+  for (const name of ["the title", "Press me", "a part of its own", "Name"]) expect(tree).toContain(name);
+});
+
+check("a text that the mouse selects arrives with the texts that it has", async () => {
+  window.show("root", col({ wide: true, tall: true, pad: 20, together: true, selected: ["selected"], key: "texts" }, text("one two", { select: true }), text("three", { select: true })));
+  await act({}); // it is drawn
+  const said = await act({ do: "drag", x: 21, y: 28, tox: 400, toy: 28 });
+  expect(said).toContainEqual({ act: ["selected"], text: "one two", texts: [{ path: expect.stringContaining("texts/"), text: "one two", whole: true }] });
+});

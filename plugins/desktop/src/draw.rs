@@ -1,0 +1,368 @@
+//! Makes the elements of the trees that the plugin sends. The names that a node can have are in elements.js.
+use rune::rune_json::{Value, json};
+use rune::{Align, CaretStyle, Color, Cursor, Cx, Cycle, El, Image, KeyEvent, Link, ScrollSpec, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
+
+use crate::chord::chord;
+use crate::ui::{Ui, act, files, number, say, string};
+
+const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.0), (0.5, 0.35), (1.0, 1.0)], still: 1.0, fps: 20.0 };
+
+struct Drawing<'a> {
+    ui: &'a Ui,
+    dark: bool,
+}
+
+pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
+    let dark = cx.system_dark();
+    let width = cx.window_width();
+    if ui.width.replace(width) != width {
+        say(json!({ "width": f64::from(width) }));
+    }
+    let drawing = Drawing { ui, dark };
+    let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
+    rune::col().key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+}
+
+fn is(node: &Value, key: &str) -> bool {
+    node.get(key).and_then(Value::as_bool) == Some(true)
+}
+
+fn side(name: &str) -> Side {
+    match name {
+        "top" => Side::Top,
+        "left" => Side::Left,
+        "right" => Side::Right,
+        _ => Side::Bottom,
+    }
+}
+
+fn align(name: &str) -> Align {
+    match name {
+        "end" => Align::End,
+        "center" => Align::Center,
+        _ => Align::Start,
+    }
+}
+
+impl Drawing<'_> {
+    fn color(&self, name: &str) -> Color {
+        self.ui.color(name, self.dark)
+    }
+
+    fn part(&self, name: &str) -> El {
+        self.ui.parts.get(name).map_or_else(rune::el, |tree| self.node(tree))
+    }
+
+    fn font(&self, node: &Value) -> TextStyle {
+        let size = number(node.get("size")).unwrap_or(14.0);
+        let mut font = TextStyle::new(size, number(node.get("weight")).unwrap_or(400.0)).lh(number(node.get("line")).unwrap_or(size * 1.5)).tracking(size * number(node.get("track")).unwrap_or(0.0));
+        if is(node, "tabular") {
+            font = font.features("'tnum' 1");
+        }
+        if is(node, "mono") {
+            font = font.mono();
+        }
+        if is(node, "italic") { font.italic() } else { font }
+    }
+
+    /// A text whose runs can be bold, code or a link.
+    fn runs(&self, runs: &[Value], size: f32) -> El {
+        let mut text = String::new();
+        let mut spans = Vec::new();
+        let mut strikes = Vec::new();
+        let mut links = Vec::new();
+        let mut boxes = Vec::new();
+        let mut lines = Vec::new();
+        for run in runs {
+            let from = text.len();
+            text.push_str(string(run, "s"));
+            let to = text.len();
+            let mut span = Span::new(from, to);
+            if let Some(weight) = number(run.get("weight")) {
+                span = span.weight(weight);
+            }
+            if is(run, "italic") {
+                span = span.italic();
+            }
+            if is(run, "mono") {
+                span = span.mono().size(size * 0.87);
+            }
+            if let Some(color) = run.get("color").and_then(Value::as_str) {
+                span = span.color(self.color(color));
+            }
+            if let Some(color) = run.get("fill").and_then(Value::as_str) {
+                boxes.push((from..to, SpanBox::new().bg(self.color(color)).pad(size * 0.3045).vpad(size * 0.087).radius(5.0)));
+            }
+            if is(run, "strike") {
+                strikes.push((from, to, None));
+            }
+            if let Some(color) = run.get("under").and_then(Value::as_str) {
+                let line = TextDecoration::underline(from..to).color(self.color(color)).thickness(1.0).offset(0.5);
+                lines.push(if is(run, "dashed") { line.dashed() } else { line });
+            }
+            if let Some(what) = run.get("do") {
+                links.push(Link::new(from..to, what.to_string()));
+            }
+            spans.push(span);
+        }
+        let mut made = rune::rich(text, spans).strikes(strikes).span_boxes(boxes).text_decorations(lines);
+        let has_links = !links.is_empty();
+        for link in links {
+            made = made.link(link);
+        }
+        if has_links {
+            made = made.on_link(|_: &mut Ui, what: &str, _: &mut Tx| if let Ok(what) = rune::rune_json::parse_owned(what) { act(&what) });
+        }
+        made
+    }
+
+    /// As large as it is, up to what the node says.
+    fn image(&self, node: &Value, image: &Image) -> El {
+        let made = rune::el().pixels_fit(image.pixels(), SurfaceFit::Fit);
+        let Some([w, h]) = image.size().map(|size| size.map(|side| side as f32)) else { return made };
+        let scale = (number(node.get("maxw")).unwrap_or(w) / w).min(number(node.get("maxh")).unwrap_or(h) / h).min(1.0);
+        made.size(w * scale, h * scale)
+    }
+
+    fn field(&self, node: &Value) -> El {
+        let name = string(node, "key").to_string();
+        let Some(field) = self.ui.fields.get(&name) else { return rune::el() };
+        let mut made = rune::text_input(&field.edit, self.font(node)).placeholder(string(node, "hint"), self.color("quiet")).caret(self.color("accent"), self.color("picked")).caret_blink(!self.ui.headless).caret_style(CaretStyle::new().width(1.0));
+        if !is(node, "long") {
+            made = made.single_line();
+        }
+        if is(node, "secret") {
+            made = made.secure();
+        }
+        let (edited, typed) = (name.clone(), name.clone());
+        made = made.on_edit_opt(move |ui: &mut Ui| ui.fields.get_mut(&edited).map(|field| &mut field.edit)).on_input_change(move |ui: &mut Ui, _| ui.typed(&typed));
+        if let Some(what) = node.get("submit").cloned() {
+            made = made.on_submit(move |_: &mut Ui, _| act(&what));
+        }
+        made
+    }
+
+    fn node(&self, node: &Value) -> El {
+        let size = number(node.get("size")).unwrap_or(14.0);
+        let made = match string(node, "t") {
+            "part" => self.part(string(node, "name")),
+            "row" => rune::row(),
+            "text" => match node.get("runs").and_then(Value::as_array) {
+                Some(runs) => self.runs(runs, size).font(self.font(node)),
+                None => rune::text(string(node, "s").to_string()).font(self.font(node)),
+            },
+            "field" => self.field(node),
+            "icon" => match self.ui.icons.get(string(node, "name")) {
+                Some(icon) => rune::icon(icon, size),
+                None => rune::el().size(size, size),
+            },
+            "image" => match self.ui.images.get(string(node, "name")) {
+                Some(image) => self.image(node, image),
+                None => rune::el(),
+            },
+            _ => rune::col(),
+        };
+        let made = self.press(node, self.look(node, self.lay(node, made)));
+        let children = node.get("in").and_then(Value::as_array).unwrap_or(&[]);
+        made.children(children.iter().map(|child| self.node(child)))
+    }
+
+    fn lay(&self, node: &Value, mut made: El) -> El {
+        if let Some(key) = node.get("key").and_then(Value::as_str) {
+            made = made.key(key.to_string());
+        }
+        for (name, value) in node.as_object().unwrap_or(&[]) {
+            if let Some(n) = value.as_f64().map(|n| n as f32) {
+                made = match name.as_str() {
+                    "w" => made.w(n),
+                    "h" => made.h(n),
+                    "minw" => made.min_w(n),
+                    "minh" => made.min_h(n),
+                    "maxw" => made.max_w(n),
+                    "maxh" => made.max_h(n),
+                    "pad" => made.padding(n),
+                    "gap" => made.gap(n),
+                    "basis" => made.flex_basis(n),
+                    "grow" => made.grow(n),
+                    "radius" => made.radius(n),
+                    "opacity" => made.opacity(n),
+                    "lines" => made.max_lines(n as usize),
+                    "level" => made.level(n as u32),
+                    _ => made,
+                };
+            } else if value.as_bool() == Some(true) {
+                made = match name.as_str() {
+                    "wide" => made.w_full(),
+                    "tall" => made.h_full(),
+                    "whole" => made.min_h_frac(1.0),
+                    "pulse" => made.cycle(PULSE),
+                    "shrink" => made.shrink().min_w(0.0),
+                    "center" => made.center(),
+                    "middle" => made.items_center(),
+                    "baseline" => made.items_baseline(),
+                    "end" => made.justify_end(),
+                    "between" => made.justify_between(),
+                    "flow" => made.flex_wrap(),
+                    "wrap" => if is(node, "pretty") { made.wrap() } else { made.wrap().wrap_greedy() },
+                    "mid" => made.align(Align::Center),
+                    "right" => made.align(Align::End),
+                    "cut" => made.truncate(),
+                    _ => made,
+                };
+            }
+        }
+        // After "pad", because each one is for some sides only.
+        for (name, apply) in [("px", El::px as fn(El, f32) -> El), ("py", El::py), ("pt", El::pt), ("pb", El::pb), ("pl", El::pl), ("pr", El::pr)] {
+            if let Some(n) = number(node.get(name)) {
+                made = apply(made, n);
+            }
+        }
+        if let Some(at) = node.get("pin").and_then(Value::as_array) {
+            let side = |i: usize| number(at.get(i));
+            made = made.pin(side(3), side(0), side(1), side(2));
+        }
+        if let Some(over) = node.get("over") {
+            made = made.anchored(string(over, "key").to_string(), side(string(over, "side")), align(string(over, "align")), number(over.get("gap")).unwrap_or(6.0));
+        }
+        match string(node, "scroll") {
+            "y" => made.scroll(ScrollSpec::default()).min_h(0.0),
+            "end" => made.scroll(ScrollSpec::stick_bottom()).min_h(0.0),
+            "x" => made.scroll_x().min_w(0.0),
+            _ => made,
+        }
+    }
+
+    fn look(&self, node: &Value, mut made: El) -> El {
+        let color = |name: &str| node.get(name).and_then(Value::as_str).map(|name| self.color(name));
+        if let Some(fill) = color("fill") {
+            made = made.fill(fill);
+        }
+        if let Some(fill) = color("hover") {
+            made = made.hover_fill(fill);
+        }
+        if let Some(ink) = color("color") {
+            made = made.color(ink);
+        }
+        if let Some(line) = color("border") {
+            made = made.border(1.0, line);
+        }
+        if let Some(line) = color("focused") {
+            made = made.focus_within_ring(1.0, -1.0, line);
+        }
+        if let Some(line) = color("glow") {
+            made = made.focus_within_ring(3.0, 0.0, line);
+        }
+        if let Some(sides) = node.get("sides").and_then(Value::as_array) {
+            made = made.border_sides([0, 1, 2, 3].map(|i| number(sides.get(i)).unwrap_or(0.0)), color("color").unwrap_or_else(|| self.color("line")));
+        }
+        if is(node, "ring") && self.ui.by_keys {
+            made = made.border_sides([0.0; 4], self.color("line")).border(2.0, self.color("accent"));
+        }
+        if let Some(line) = color("edge") {
+            made = made.hover_border(line);
+        }
+        if let Some(ink) = color("lit") {
+            made = made.group_color(ink);
+        }
+        if let Some([y, blur, light, dark]) = node.get("shadow").and_then(Value::as_array).map(|shadow| [0, 1, 2, 3].map(|i| number(shadow.get(i)).unwrap_or(0.0))) {
+            made = made.shadow(y, blur, Color::srgb(0).alpha(if self.dark { dark } else { light }));
+        }
+        if is(node, "select") {
+            made = made.selectable(true).selection_color(self.color("picked"));
+        }
+        if is(node, "together") {
+            made = made.selection_group(true);
+        }
+        if let Some(what) = node.get("selected").cloned() {
+            made = made.on_selection_change(move |_: &mut Ui, change, _| {
+                let Some(selection) = change.selection().filter(|_| !change.dragging()) else { return };
+                let texts: Vec<Value> = selection.texts().iter().filter(|one| one.is_selected()).map(|one| json!({ "path": one.path(), "text": one.text(), "whole": one.is_whole() })).collect();
+                say(json!({ "act": what.clone(), "text": selection.text(), "texts": Value::Array(texts) }));
+            });
+        }
+        if is(node, "group") {
+            made = made.hover_group();
+        }
+        if is(node, "hovered") {
+            made = made.group_opacity(0.0, 1.0);
+        }
+        if is(node, "unhovered") {
+            made = made.group_opacity(1.0, 0.0);
+        }
+        if is(node, "keyed") && !self.ui.by_keys {
+            made = made.opacity(0.0);
+        }
+        if is(node, "enter") {
+            made = made.transition(Transition::opacity());
+        }
+        if let Some(help) = node.get("help").and_then(Value::as_str) {
+            made = made.help(help.to_string());
+            if let Some(keys) = node.get("helpkeys").and_then(Value::as_array) {
+                made = made.help_keys(keys.iter().filter_map(Value::as_str).map(str::to_string));
+            }
+        }
+        if is(node, "drag") { made.window_drag() } else { made }
+    }
+
+    fn press(&self, node: &Value, mut made: El) -> El {
+        if let Some(role) = node.get("role").and_then(Value::as_str) {
+            // Rune keeps the role for as long as the app runs, and these are all of them.
+            const ROLES: [&str; 18] = ["menu", "menuitem", "button", "link", "heading", "switch", "radio", "checkbox", "tab", "navigation", "main", "complementary", "article", "list", "listitem", "option", "dialog", "status"];
+            if let Some(known) = ROLES.into_iter().find(|known| *known == role) {
+                made = made.role(known);
+            }
+        }
+        if let Some(label) = node.get("label").and_then(Value::as_str) {
+            made = made.label(label.to_string());
+        }
+        if let Some(on) = node.get("checked").and_then(Value::as_bool) {
+            made = made.checked(on);
+        }
+        if let Some(on) = node.get("expanded").and_then(Value::as_bool) {
+            made = made.expanded(on);
+        }
+        if is(node, "off") {
+            return made.disabled(true);
+        }
+        if let Some(what) = node.get("do").cloned() {
+            made = made.on_press(move |ui: &mut Ui| {
+                ui.by_keys = false;
+                act(&what);
+            }).cursor(Cursor::Pointer).press_on_return();
+            // The keys stay in the field, as in any app of the system. With Tab they get here.
+            made = made.focusable(true).keyboard_focus_only().preserve_focus_on_press(true);
+        }
+        if let Some(what) = node.get("rest").cloned() {
+            made = made.on_press(move |_: &mut Ui| act(&what)).focusable(false);
+        }
+        if let Some(what) = node.get("alt").cloned() {
+            made = made.on_secondary_press(move |_: &mut Ui, at, _| say(json!({ "act": what.clone(), "x": f64::from(at.x), "y": f64::from(at.y) })));
+        }
+        if let Some(what) = node.get("near").cloned() {
+            made = made.on_hover(move |ui: &mut Ui| {
+                ui.by_keys = false;
+                act(&what);
+            });
+        }
+        if let Some(what) = node.get("drop").cloned() {
+            made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
+        }
+        if let Some(what) = node.get("scrolled").cloned() {
+            made = made.on_scroll_tail_gap_if(200.0, move |_: &mut Ui, far| {
+                say(json!({ "act": what.clone(), "far": far }));
+                false
+            });
+        }
+        if let Some(keys) = node.get("keys").cloned() {
+            made = made.on_key_preview(move |_: &mut Ui, event: &KeyEvent, _: &mut Tx| {
+                let Some(what) = chord(event, None).and_then(|name| keys.get(&name).cloned()) else { return false };
+                act(&what);
+                true
+            });
+        }
+        if let Some(what) = node.get("modal").cloned() {
+            made = made.modal(true, move |_: &mut Ui| act(&what));
+        }
+        made
+    }
+}

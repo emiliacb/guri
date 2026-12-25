@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { ROOT } from "../setup.js";
 
 const MAX_LINES = 500; // of code, without the blank ones and the comments
-const paths = ["*.{js,md}", ...["src", "plugins", "skills", "tests"].map((folder) => `${folder}/**/*.{js,css,html,sql,json,md}`)].flatMap((glob) => [...new Bun.Glob(glob).scanSync(ROOT)]).filter((path) => !path.includes("node_modules/")).sort();
+const paths = ["*.{js,md}", ...["src", "plugins", "skills", "tests"].map((folder) => `${folder}/**/*.{js,css,html,sql,json,md,rs}`)].flatMap((glob) => [...new Bun.Glob(glob).scanSync(ROOT)]).filter((path) => !path.includes("node_modules/")).sort();
 /** The plugins with a library, which their sdk/build.js makes from the packages of its package.json. */
 const LIBRARIES = { "plugins/wui": ["@ui-sdk/core", "@ui-sdk/web"], "plugins/mcp": ["@modelcontextprotocol/client"] };
 const made = (path) => Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk.js`);
