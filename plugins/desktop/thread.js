@@ -40,7 +40,8 @@ function emptyNode(app) {
   const say = (words) => button(words, ["say", words]);
   if (state.channel === null) {
     const agents = app.places().filter((place) => /^@[^/]+$/.test(place.name) && isAgent(app, place.name.slice(1))).slice(0, 3);
-    return page(undefined, "No channel is open", "Channels are where people and agents work\non the same thing. A direct message is private.", agents.map(({ id, name: agent }) => button(agent.slice(1), ["go", id], "", { lead: avatar(app, agent) })));
+    return page(undefined, "No channel is open", "Channels are where people and agents work\non the same thing. A direct message is private.",
+      button("Go to or create a channel", ["seek", "", "button Go to or create a channel"], "primary", { icon: "search" }), agents.map(({ id, name: agent }) => button(agent.slice(1), ["go", id], "", { lead: avatar(app, agent) })));
   }
   if (who) return page(avatar(app, who, 34), name.slice(1), isAgent(app, who) ? "This conversation is private.\nWrite below and it answers here." : "Only the two of you read this conversation.", ...(isAgent(app, who) && !name.includes("/") ? [say("What can you do?"), say("What did you do today?")] : []));
   return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.", button("Name an agent", ["mention"], "", { icon: "at-sign" }));

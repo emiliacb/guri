@@ -1,0 +1,67 @@
+/** The shortcuts of the person in the window: they are the ones of keys.js, with what the person changed. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createDesktop } from "../desktop.js";
+import { createGateway, until } from "../setup.js";
+
+const guri = createGateway();
+const desktop = createDesktop(guri);
+const { focus, hear, key, press, said, sees, shown, text, write } = desktop;
+const ids = {};
+
+const isOn = (name) => until(() => said("title") === name, `${name}, and it is ${said("title")}`);
+const clear = () => desktop.state.window.write("draft", "");
+
+beforeAll(async () => {
+  for (const path of ["alpha", "beta", "sales"]) guri.create(path, "emilia");
+  ids.mine = guri.dispatch({ channel: guri.channelId("beta"), author: "emilia", content: { text: "the first price" } }).id;
+  ids.other = guri.dispatch({ channel: guri.channelId("beta"), author: "ana", content: { text: "it is **high**" } }).id;
+  await desktop.open();
+  await desktop.login();
+  await press("#beta");
+  await sees("the first price");
+});
+afterAll(() => desktop.stop());
+
+test("the search opens from anywhere, and Escape goes back", async () => {
+  await key("cmd+k");
+  await until(() => focus() === "find");
+  await key("escape");
+  await until(() => focus() === "draft");
+});
+
+test("Alt and the arrows go to the next conversation, and the draft stays", async () => {
+  await write("a draft");
+  await key("alt+up");
+  await isOn("#alpha");
+  await key("alt+down");
+  await isOn("#beta");
+  await key("alt+shift+down");
+  await sees("nothing else waits for you");
+  expect(text("draft")).toBe("a draft");
+  await clear();
+});
+
+test("the left sidebar is shown and hidden", async () => {
+  const isSeen = () => desktop.nodes().some((node) => node.key === "left");
+  await key("cmd+b");
+  await until(() => !isSeen());
+  await key("cmd+b");
+  await until(isSeen);
+});
+
+test("? shows all the keys, which are found and pressed, and is a letter while something is written", async () => {
+  await write("why");
+  expect(await key("?")).toBe(false);
+  await clear();
+  await hear({ typed: "draft", text: "", before: 0, n: 99 });
+  await key("?");
+  await sees("Searches");
+  for (const says of ["Anywhere", "Sidebars", "⌘K", "⌥↑"]) expect(shown().split("\n")).toContain(says);
+  await key("cmd+b"); // the list has the keys
+  expect(desktop.nodes().some((node) => node.key === "left")).toBe(true);
+  await write("searches");
+  await until(() => !shown().includes("Shows or hides"));
+  await key("enter");
+  await until(() => desktop.nodes().some((node) => node.label === "Go to or create" && node.role === "dialog"));
+  await key("escape");
+});

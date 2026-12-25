@@ -119,6 +119,20 @@ test("the arrows go to the channels, and Enter opens the chosen one", async () =
   expect(shown()).not.toContain("The plan");
 });
 
+test("the field over everything finds a channel, and creates one", async () => {
+  await press("search");
+  expect(desktop.focus()).toBe("find");
+  await write("termi");
+  await key("enter");
+  await until(() => said("title") === "#terminal");
+  await press("new channels");
+  await write("garden");
+  await sees("Create #garden");
+  await key("enter");
+  await until(() => said("title") === "#garden");
+  expect(desktop.focus()).toBe("draft");
+});
+
 test("a notification that is clicked opens its channel", async () => {
   const channel = guri.channelId("sales");
   desktop.state.app.onNotify({ channel, title: "ana wrote in #sales", text: "hello" });
