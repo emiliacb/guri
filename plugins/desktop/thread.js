@@ -1,6 +1,6 @@
 /** The conversation: its messages, and what the agent that answers does now. */
 import { blocksOf, dayName, isAgent, threadOf, workTexts, writtenBy } from "guri/ui";
-import { avatar, button, col, dot, part, row, text } from "./elements.js";
+import { avatar, button, col, dot, icon, part, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 
 export const WIDE = 760;
@@ -27,7 +27,8 @@ function messageNode(app, message, again) {
 export function workTree(work, ms) {
   if (!work) return undefined;
   const [doing, long] = workTexts(work, ms);
-  return row({ gap: 8, h: 28, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(doing), long && text(long, { tabular: true, color: "quiet" }));
+  return row({ gap: 8, h: 28, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(doing), long && text(long, { tabular: true, color: "quiet" }),
+    button("Stop", ["stop"], "", { small: true, ink: "quiet", icon: "stop", help: "Stop what it is doing", helpkeys: ["Esc"], key: "stop the work" }));
 }
 
 /** What to do where there is nothing to read. */
@@ -36,12 +37,13 @@ function emptyNode(app) {
   const name = app.placeName(state.channel);
   const who = name.startsWith("@") && name.slice(1).split("/")[0];
   const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), row({ gap: 8, pt: 14, flow: true, center: true }, choices));
+  const say = (words) => button(words, ["say", words]);
   if (state.channel === null) {
     const agents = app.places().filter((place) => /^@[^/]+$/.test(place.name) && isAgent(app, place.name.slice(1))).slice(0, 3);
     return page(undefined, "No channel is open", "Channels are where people and agents work\non the same thing. A direct message is private.", agents.map(({ id, name: agent }) => button(agent.slice(1), ["go", id], "", { lead: avatar(app, agent) })));
   }
-  if (who) return page(avatar(app, who, 34), name.slice(1), isAgent(app, who) ? "This conversation is private." : "Only the two of you read this conversation.");
-  return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.");
+  if (who) return page(avatar(app, who, 34), name.slice(1), isAgent(app, who) ? "This conversation is private.\nWrite below and it answers here." : "Only the two of you read this conversation.", ...(isAgent(app, who) && !name.includes("/") ? [say("What can you do?"), say("What did you do today?")] : []));
+  return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.", button("Name an agent", ["mention"], "", { icon: "at-sign" }));
 }
 
 /**
@@ -59,7 +61,7 @@ export function threadTree(app, messages, { size }) {
     return messageNode(app, message, again);
   });
   const isEmpty = !messages.length && !work;
-  return col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", label: "Messages" },
+  return col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], rest: ["focus", "draft"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
       isEmpty ? emptyNode(app) : col({ maxw: WIDE, wide: true, together: true, key: "messages" },
         items.length > size && row({ center: true, wide: true }, button("Show the ones before", ["before"])), nodes)));
