@@ -2,10 +2,11 @@
 import { Fatal } from "guri";
 
 const HIDDEN = "[the key]";
+const WAIT_MS = 1_000; // the settings do not wait long for a plugin
 const nameOf = (server) => `mcp/${server.name}`;
 
-/** Where the person writes the key. */
-export const askedWith = (server) => `/@mcp-${server.name}`;
+/** Where the person writes the key, or ends a login. */
+export const PLACE = "in the settings, in Accounts";
 
 /** An error that says what a server waits for from its person. It is not wrong, so it stays. */
 export const waiting = (message) => Object.assign(new Fatal(message), { waiting: true });
@@ -15,11 +16,23 @@ export async function secretOf({ call, person }, server) {
   const secret = server.key || server.url ? await call("secret/read", { name: nameOf(server) }, { person }) : undefined;
   if (secret || !server.key) return secret;
   await call("secret/save", { name: nameOf(server) }, { person });
-  throw waiting(`the MCP server ${server.name} needs a key. ${person} has to write ${askedWith(server)} on a screen of guri, and paste it in the field that opens: never in a message`);
+  throw waiting(`the MCP server ${server.name} needs a key. ${person} has to write it ${PLACE}: never in a message`);
 }
 
 export const saveSecret = ({ call, person }, server, secret) => call("secret/save", { name: nameOf(server), secret }, { person });
 export const forgetSecret = (who, server) => saveSecret(who, server, null);
+
+/** The option of the settings where a person writes the key of a server, or ends the login in it. Nothing if it needs neither. */
+export async function optionOf({ call, person }, server) {
+  const change = (path) => ({ path: `${path} /agents/:name/accounts/:model`, input: { name: person, model: nameOf(server) } });
+  const has = Boolean(await Promise.race([call("secret/read", { name: nameOf(server) }, { person }), Bun.sleep(WAIT_MS).then(() => true)]).catch(() => true)); // true if it is there and cannot be opened yet
+  if (server.key) return {
+    name: server.name, type: "secret", title: `The key of ${server.name}`, help: "It is saved encrypted, and only used for you", value: has, change: change("PUT"),
+    fields: [{ name: "secret", title: "The key", help: "The service that it is for gives it to you", type: "secret" }],
+    remove: has ? { label: "Forget", confirm: `The agents will not be able to use ${server.name} until you write it again`, change: change("DELETE") } : undefined,
+  };
+  return has ? { name: server.name, type: "action", title: `Your login in ${server.name}`, help: "The next time that an agent uses it, you log in again", label: "End", danger: true, confirm: `The agents will not be able to use ${server.name} until you log in again`, change: change("DELETE") } : undefined;
+}
 
 /** What a login gave, when that is what is kept and not a key. */
 export const accountOf = (secret) => secret?.startsWith('{"oauth":') ? JSON.parse(secret).oauth : undefined;

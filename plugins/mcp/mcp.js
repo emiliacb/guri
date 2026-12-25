@@ -7,7 +7,7 @@
 import { Fatal, cut } from "guri";
 import { close, isOpen, use } from "./connection.js";
 import { forgetLogin } from "./login.js";
-import { forgetSecret } from "./secret.js";
+import { forgetSecret, optionOf } from "./secret.js";
 import { check, find, forget, keep, personOf, serversOf } from "./servers.js";
 
 const MAX_CHARS = 25_000; // of an answer
@@ -27,6 +27,12 @@ export function list(_, who) {
   const servers = serversOf(who.dir, personOf(who)).map((server) => ({ name: server.name, what: whatOf(server), open: isOpen(who, server) }));
   const lines = servers.map(({ name, what, open }) => `${name}: ${what}${open ? " (open)" : ""}`);
   return { servers, text: [lines.join("\n") || "There are no MCP servers.", ...(who.tool ? [HELP] : [])].join("\n\n") };
+}
+
+/** GET /mcp/keys, what a person gave to their servers */
+export async function keys(_, who) {
+  const servers = serversOf(who.dir, who.person).filter(({ key, url }) => key || url);
+  return { options: (await Promise.all(servers.map((server) => optionOf(who, server)))).filter(Boolean) };
 }
 
 async function drop(who, server) {

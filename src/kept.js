@@ -2,8 +2,8 @@
  * The secrets that a plugin keeps for a person, like a key that they have for a service. They are next to the accounts, in subscriptions,
  * sealed with the key of the person: only that person has one, guri can only read it after they log in, and a new password seals it again.
  *
- * The name of one is <plugin>/<what>, with a / so it is never the one of a model. An empty one was asked for and is still missing: the
- * screens let its person write it with /@<plugin>-<what>, where nobody sees it, and never in a channel.
+ * The name of one is <plugin>/<what>, with a / so it is never the one of a model. An empty one was asked for and is still missing: its
+ * person writes it in the settings, in an option that the plugin adds, and never in a channel.
  */
 import { Fatal } from "./db.js";
 import { seal } from "./vault.js";
@@ -13,14 +13,6 @@ const titleOf = (name) => name.replace("/", "-");
 
 /** Whether that is the name of a secret that a plugin keeps or asked for, and not of a model. */
 export const isKept = (guri, person, name) => NAME.test(name) && name in guri.agent(person).subscriptions && !guri.models.some((model) => model.name === name);
-
-/** The ones of a person as accountsFor() gives the accounts of the bots. Nothing if there are none. */
-export function keptFor(guri, person) {
-  const { subscriptions } = guri.agent(person);
-  const opened = guri.unlocked.get(person)?.accounts ?? subscriptions;
-  const names = Object.keys(subscriptions).filter((name) => isKept(guri, person, name));
-  return names.length ? names.map((name) => ({ bot: titleOf(name), model: name, title: titleOf(name), command: `# the key of ${titleOf(name)}, from its own site`, connected: Boolean(opened[name]) })) : undefined;
-}
 
 /** @param {string | null} secret empty to ask the person for it, or null to forget it */
 export function save(guri, person, name, secret) {

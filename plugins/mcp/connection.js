@@ -5,7 +5,7 @@
 import { Fatal, cut } from "guri";
 import { checkLogin, optionsOf } from "./login.js";
 import { fetchFor } from "./remote.js";
-import { accountOf, askedWith, headersOf, secretOf, without } from "./secret.js";
+import { PLACE, accountOf, headersOf, secretOf, without } from "./secret.js";
 
 const CONNECT_SECONDS = 60; // npx may have to download the server
 const PROBE_SECONDS = 5; // for the first question, which old programs may leave without an answer
@@ -93,7 +93,7 @@ export function close(who, server) {
 function explain(error, server, { transport = {}, secret }) {
   const keyless = server.url && !server.key && !secret && !["SdkError", "ProtocolError"].includes(error.name);
   const reasons = {
-    401: !secret ? "it needs a key" : accountOf(secret) ? `it does not accept the login. Its person ends it with ${askedWith(server)} off, and the next time guri asks for another one` : `it does not accept the key. Its person changes it with ${askedWith(server)}`,
+    401: !secret ? "it needs a key" : accountOf(secret) ? `it does not accept the login. Its person ends it ${PLACE}, and the next time guri asks for another one` : `it does not accept the key. Its person changes it ${PLACE}`,
     REQUEST_TIMEOUT: "it did not answer in time. If it was doing something it may have been done: check it before you do it again",
     CONNECTION_CLOSED: "it ended before it answered. If it was doing something it may have been done: check it before you do it again",
   };
