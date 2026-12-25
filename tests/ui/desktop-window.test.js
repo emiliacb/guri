@@ -7,6 +7,7 @@ import { until } from "../setup.js";
 
 await import("../../src/plugins.js"); // what makes "guri/ui" be there
 const { away, button, col, field, part, text } = await import("../../plugins/desktop/elements.js");
+const { markdownNodes } = await import("../../plugins/desktop/markdown.js");
 
 const isBuilt = Boolean(findProgram());
 const check = test.skipIf(!isBuilt);
@@ -118,6 +119,25 @@ check("a text that the mouse selects arrives with the texts that it has", async 
   await act({}); // it is drawn
   const said = await act({ do: "drag", x: 21, y: 28, tox: 400, toy: 28 });
   expect(said).toContainEqual({ act: ["selected"], text: "one two", texts: [{ path: expect.stringContaining("texts/"), text: "one two", whole: true }] });
+});
+
+check("an image has its place before it arrives, is never wider than the text, and is its name if it cannot be read", async () => {
+  const names = ["1", "2", "3"].map((one) => `${one.repeat(16)}.jpg`);
+  const text = names.map((name) => `[image ${name}]`).join(" and ");
+  const draw = (w) => window.show("root", col({ w, gap: 8 }, markdownNodes({}, { text, images: { [names[0]]: [1200, 400], [names[1]]: [300, 900], [names[2]]: [90, 30] } }, "one")));
+  const sizes = async () => {
+    const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+    return all((await act({ tree: true })).at(-1).tree).filter(({ name }) => /image/.test(name)).map(({ name, bounds }) => [name, ...bounds.slice(2).map(Math.round)]);
+  };
+  const before = [["An image", 420, 140], ["An image", 107, 320], ["An image", 90, 30]];
+  draw(500);
+  expect(await sizes()).toEqual(before);
+  window.send({ image: names[0], data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" });
+  window.send({ image: names[2], data: "" });
+  await until(async () => (await sizes())[2][0] === `[image ${names[2]}]`, "its name");
+  expect((await sizes()).slice(0, 2)).toEqual(before.slice(0, 2));
+  draw(300);
+  expect((await sizes())[0]).toEqual(["An image", 300, 100]);
 });
 
 check("a conversation says when its beginning is near, and again if it is after it gets more", async () => {

@@ -148,12 +148,10 @@ impl Drawing<'_> {
         made
     }
 
-    /// As large as it is, up to what the node says.
-    fn image(&self, node: &Value, image: &Image) -> El {
-        let made = rune::el().pixels_fit(image.pixels(), SurfaceFit::Fit);
-        let Some([w, h]) = image.size().map(|size| size.map(|side| side as f32)) else { return made };
-        let scale = (number(node.get("maxw")).unwrap_or(w) / w).min(number(node.get("maxh")).unwrap_or(h) / h).min(1.0);
-        made.size(w * scale, h * scale)
+    /// As large as the node says, or smaller with the same shape where it does not fit.
+    fn image(&self, node: &Value, image: Option<&Image>) -> El {
+        let made = rune::el().aspect_fit(number(node.get("maxw")).unwrap_or(1.0) / number(node.get("maxh")).unwrap_or(1.0));
+        if let Some(image) = image { made.pixels_fit(image.pixels(), SurfaceFit::Fit) } else { made }
     }
 
     fn field(&self, node: &Value) -> El {
@@ -194,10 +192,13 @@ impl Drawing<'_> {
                 Some(icon) => rune::icon(icon, size),
                 None => rune::el().size(size, size),
             },
-            "image" => match self.ui.images.get(string(node, "name")) {
-                Some(image) => self.image(node, image),
-                None => rune::el(),
-            },
+            "image" => {
+                let image = self.ui.images.get(string(node, "name"));
+                if let (Some(_), Some(name)) = (image.and_then(Image::error), node.get("instead")) {
+                    return self.node(name);
+                }
+                self.image(node, image)
+            }
             _ => rune::col(),
         };
         let made = self.press(node, self.look(node, self.lay(node, made)));

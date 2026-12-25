@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
+import { keep } from "../../src/gateway.js";
 import { createDesktop, createSecrets } from "../desktop.js";
 import { MARKDOWN } from "../markdown.js";
 import { PASSWORD, createGateway, provider, say, settle, until } from "../setup.js";
@@ -176,11 +177,24 @@ test("the menu of a channel gives it another name", async () => {
 });
 
 test("an image is attached to what is written", async () => {
-  desktop.image = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0]).toString("base64");
+  desktop.image = Buffer.from("ffd8ffc0000b08001e005a01011100", "hex").toString("base64"); // it only says that it is 90 x 30
   await desktop.hear({ act: ["attach"], files: ["/a/photo.png"] });
   await until(() => /\[image \w+\.jpg\]/.test(text()));
   await key("enter");
   await until(() => said("image"));
+  expect(said("data")).toBe(desktop.image);
+  expect(desktop.nodes().find(({ t }) => t === "image")).toMatchObject({ name: said("image"), maxw: 90, maxh: 30, radius: 10, fill: "hover" });
+});
+
+test("an image that the gateway does not give is drawn as one that cannot be read", async () => {
+  desktop.image = Buffer.from("ffd8ffc0000b08001e005b01011100", "hex").toString("base64");
+  const real = spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 404 }));
+  const before = said("image");
+  try {
+    guri.send(keep(guri.images, desktop.image), { channel: desktop.state.app.state.channel, author: "emilia" });
+    await until(() => said("image") !== before);
+    expect(said("data")).toBe("");
+  } finally { real.mockRestore(); }
 });
 
 test("what waits for its image is not sent to another channel", async () => {
