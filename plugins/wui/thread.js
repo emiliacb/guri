@@ -102,7 +102,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   const messages = element("div", "messages");
   const machines = element("div", "machines");
   const line = workNode(on.stop);
-  const clickEdits = createEdits({ app, redraw: on.redraw, close: on.close });
+  const clickEdits = createEdits({ app, navigation, redraw: on.redraw, close: on.close });
   const unfolded = new Set(); // the first message of the tasks that are seen one by one
   let shown; // the channel on the screen
   let working;
