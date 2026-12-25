@@ -221,6 +221,8 @@ test("archiving stops a task and keeps it stopped, and writing in it opens it ag
   archive("two");
   archive("one");
   await settle(guri);
+  guri.create("helper/emilia/two/notes", "emilia");
+  await settle(guri);
   expect(["one", "two"].map((name) => taskOf(guri, `helper/emilia/${name}`).state)).toEqual(["done", "done"]);
   expect(guri.logOf("channels", idOf(guri, "helper/emilia/one"))).toEqual([{ at: expect.any(Number), by: "emilia", was: { archived: false } }]);
   close(guri);

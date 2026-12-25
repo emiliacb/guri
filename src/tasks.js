@@ -35,7 +35,7 @@ export function createTasks(guri) {
 
   const nameOf = (channel) => guri.channelPath(channel).split("/").slice(2).join("/");
   /** The last thing that somebody asked the agent. The result of another task is not a reason to open again one that is over. */
-  const lastAsk = ({ agent, opening, rows }) => rows.findLast((row) => row === opening || (row.author !== agent && !row.content.system && !row.content.ended));
+  const lastAsk = ({ agent, opening, rows }) => rows.findLast((row) => row === opening || (row.author !== agent && !row.content.system && !row.content.ended && !row.content.child));
   const isArchived = (task) => lastAsk(task).id <= (task.opening.content.archived?.id ?? 0);
 
   /** The last thing that the agent said to end a turn. What it answers in one that is done leaves it done, unless it says another end. */
