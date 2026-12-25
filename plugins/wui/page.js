@@ -87,7 +87,11 @@ function openChat(app) {
       if (taken) release();
       if (key === "ctrl+t" || (key === "ctrl+x" && navigation.center.shown()?.kind === "pages")) return navigation.press(key);
       const side = Object.values(sidebars).find((one) => one.focused());
-      if (key !== "ctrl+o" || !side) return side && navigation.press(key);
+      if (key === "ctrl+o" && !side) {
+        header.querySelector(".more:not([hidden]) button")?.click();
+        return true;
+      }
+      if (key !== "ctrl+o") return side && navigation.press(key);
       const row = side.chosen();
       const { x, bottom } = row?.getBoundingClientRect() ?? {};
       row?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: x + 10, clientY: bottom }));
