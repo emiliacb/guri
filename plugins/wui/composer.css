@@ -33,7 +33,12 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; 
 @starting-style { #question { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { #question { transition-property: opacity; } }
 @media (hover: hover) and (pointer: fine) { #question .option:not([aria-pressed="true"]):hover { background: var(--hover); } }
-@media (max-width: 759.98px), (pointer: coarse) { #question .option { min-height: 44px; } }
+@media (max-width: 759.98px), (pointer: coarse) {
+  #question { flex: 0 1 auto; min-height: 0; max-height: 60dvh; overflow: hidden auto; }
+  #question .options { max-height: none; overflow: visible; }
+  #question .option { min-height: 44px; }
+  #question .option span { white-space: normal; }
+}
 
 #waiting { max-height: 30dvh; margin: 0 10px -1px; overflow: hidden auto; border: 1px solid var(--line); border-radius: 10px 10px 0 0; background: var(--side); color: var(--quiet); font-size: 13px; scrollbar-width: thin; }
 .wait { display: flex; align-items: center; gap: 2px; min-height: 36px; padding: 0 6px 0 4px; }
@@ -67,7 +72,8 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; 
 }
 @media (max-width: 759.98px), (pointer: coarse) {
   .wait, .wait :is(.words, .link) { min-height: 40px; }
-  footer { padding: 4px 0 max(10px, env(safe-area-inset-bottom)); }
+  footer { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 4px 0 max(10px, env(safe-area-inset-bottom)); }
+  footer > :not(#question) { flex: none; }
   #where, .place { height: 40px; }
   #where { margin-bottom: 0; }
   .send { width: 40px; height: 40px; border-radius: 11px; }
