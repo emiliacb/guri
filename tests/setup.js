@@ -69,6 +69,22 @@ export function addViews(guri) {
   guri.onChange();
 }
 
+/** Channels that are tasks, as plain data: `tasks` has the `task` of each one by its path, and `answers` what the person answered or archived. */
+export function addTasks(guri, tasks) {
+  const { rowOf } = guri.tasks;
+  guri.tasks.rowOf = (id) => {
+    const task = tasks[guri.channelPath(id)];
+    return task ? { waits: [], from: null, ...task } : rowOf(id);
+  };
+  const answers = globalThis.answersForTests = [];
+  addPlugin(guri.dir, "tasks", "export const answer = ({ id, answers }) => { globalThis.answersForTests.push({ id, answers }); return { id }; }; export const archive = ({ channel }) => { globalThis.answersForTests.push({ channel: Number(channel) }); return {}; };", {
+    "POST /channels/:channel/answers": { function: "answer", by: "person", help: "for the tests" },
+    "POST /channels/:channel/archive": { function: "archive", by: "person", help: "for the tests" },
+  });
+  guri.readPaths();
+  return answers;
+}
+
 /** What the plugin routines does, without a path. It imports guri, which has to be there before. */
 export const { routinesOf } = await import("../plugins/routines/routines.js");
 

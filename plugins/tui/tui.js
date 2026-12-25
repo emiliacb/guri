@@ -6,7 +6,7 @@ import { StringDecoder } from "node:string_decoder";
 import { EMPTY, createApp, createNavigation, machineLines, threadOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { centerRows } from "./center.js";
-import { accountRows, drawerRows, inputRows } from "./drawer.js";
+import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
 import { headerRow } from "./header.js";
 import { hitAt, hitsOf, rowOf, textOf } from "./hits.js";
 import { attachImages } from "./images.js";
@@ -249,7 +249,8 @@ function openScreen(app, attach) {
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
-    const options = asking ? accountRows(asking, width, navigation.press).slice(0, Math.max(0, height - size - 3)) : items.length ? drawerRows(items, chosen, height - size - 3, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : [];
+    const asks = navigation.question.shown();
+    const options = asking ? accountRows(asking, width, navigation.press).slice(0, Math.max(0, height - size - 3)) : items.length ? drawerRows(items, chosen, height - size - 3, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : asks && !view ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : [];
     const room = Math.max(0, height - size - 2 - options.length);
 
     if (stale || thread.width !== width || thread.busy !== Boolean(work)) {
@@ -313,7 +314,7 @@ function openScreen(app, attach) {
       sides: ["left", "right"].filter((where) => !navigation.isEmpty(where)).map((where) => ({ where, news: news[where] && !isBeside(where) })),
       view: center.covers() ? view : undefined, page: center.side(), turn: () => { center.turn(); }, choose: (agent) => { state.only = agent; }, go: navigation.open, seek: () => navigation.seek(), menu: () => navigation.menu(undefined, state.channel), toggle,
     });
-    const body = [header, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || asking || small ? row : rowOf({ text: label, run: () => navigation.seek() }, row.slice(label.length)))];
+    const body = [header, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || asking || small ? row : rowOf({ text: label, run: () => navigation.seek() }, row.slice(label.length), written ? "" : paint(90, short(navigation.placeholder(), Math.max(1, width - Bun.stringWidth(row) - 1)))))];
     const rows = body.map(textOf);
     const above = 1 + room - visible.length;
     const opens = (view ? [] : onScreen).map(({ channel, start, end: last }) => ({ top: above + Math.max(start, pinned.length), bottom: above + Math.min(last, visible.length), from: left, to: left + width, run: () => navigation.open(channel) }));
