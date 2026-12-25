@@ -113,6 +113,7 @@ function openChat(app) {
       return true;
     },
     submit: (text) => navigation.submit(text),
+    asking: () => navigation.asking(),
     paste: () => navigation.close(),
     quit: app.quit,
     page: (direction) => conversation.page(direction),
