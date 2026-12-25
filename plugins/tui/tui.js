@@ -107,7 +107,7 @@ function openScreen(app, attach) {
     hide: () => toggle(focusedSide() ?? "left"),
     openSettings: (section) => settings.open(section),
   });
-  const settings = createSettings({ app, redraw, fit, copy: (text) => navigation.copy(text, copy) });
+  const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
 
   state.scroll ??= 0; // rows below the visible part
   state.hidden ??= {}; // the sidebars that the person hid, although there is room

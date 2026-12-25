@@ -50,7 +50,7 @@ test("the menu of the person opens the settings, and each section has its addres
   await has("#page h1", "Profile");
   await has("#page .setting", "@emilia");
   await gone("#chat");
-  for (const name of ["Accounts", "Notifications", "Agents", "People", "Plugins", "Advanced"]) await go(name);
+  for (const name of ["Accounts", "Notifications", "Shortcuts", "Agents", "People", "Plugins", "Advanced"]) await go(name);
   expect(await value("location.hash")).toBe("#/settings/advanced");
   await go("Agents");
   await click("#page button.setting", "@helper");
@@ -69,7 +69,7 @@ test("a narrow window shows the list of the sections, and then one", async () =>
   await value('location.hash = "#/settings"');
   await has(".sections");
   await gone("#page h1");
-  for (const name of ["Profile", "Accounts", "Notifications", "Agents", "People", "Plugins", "Advanced"]) {
+  for (const name of ["Profile", "Accounts", "Notifications", "Shortcuts", "Agents", "People", "Plugins", "Advanced"]) {
     await go(name);
     await gone(".sections");
     expect(await value("document.documentElement.scrollWidth <= innerWidth"), name).toBe(true);
@@ -184,7 +184,7 @@ test("everything can be done with the keys", async () => {
   await focused("field");
   await value('location.hash = "#/settings"');
   await focused("Profile");
-  for (const name of ["Accounts", "Notifications", "Agents"]) {
+  for (const name of ["Accounts", "Notifications", "Shortcuts", "Agents"]) {
     await press("ArrowDown");
     await has("#page h1", name);
   }
