@@ -105,7 +105,7 @@ function openChat(app) {
     write: () => composer?.update(),
     redraw,
   });
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, openSettings: (section) => address.go("settings", section || undefined) });
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, hide: () => { if (!chat.hidden) sides.toggle("left"); }, openSettings: (section) => address.go("settings", section || undefined) });
 
   followShortcuts(field, navigation.shortcuts, (combination, shortcut) => {
     if (taken) release();
