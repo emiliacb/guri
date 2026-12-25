@@ -1,7 +1,7 @@
 /** The list of the keys, and what a person changes of it. */
 import { expect, test } from "bun:test";
 import { nameOf } from "../../plugins/tui/pressed.js";
-import { createShortcuts, hint, textOf } from "../../src/keys.js";
+import { changed, createShortcuts, hint, textOf, warningOf } from "../../src/keys.js";
 
 const titles = (shortcuts, text) => shortcuts.listOf(text, { master: "m", press() {} }).map(({ title }) => title);
 
@@ -32,6 +32,27 @@ test("each person has their own, which the code calls by the usual ones", () => 
   expect([terminal.read("ctrl+k"), mac.kept("cmd+j"), terminal.kept("ctrl+j"), terminal.kept("alt+j")]).toEqual(["ctrl+k", "main+j", "main+j", "alt+j"]);
   mine = { main: "option" };
   expect([terminal.read("alt+k"), mac.read("alt+k"), mac.textOf("main+k")]).toEqual(["ctrl+k", "ctrl+k", "Alt+K"]);
+});
+
+test("only what is not the usual is kept, and what cannot be is refused with the reason", () => {
+  let mine = changed({}, "search", "main+g");
+  expect(mine).toEqual({ search: "main+g" });
+  expect(changed(mine, "search", "main+k")).toEqual({});
+  expect(changed(mine, "search")).toEqual({});
+  mine = changed(mine, "main", "option");
+  expect([mine, changed(mine, "main"), changed(mine)]).toEqual([{ search: "main+g", main: "option" }, { search: "main+g" }, {}]);
+  const wrong = (keys, name = "search") => { try { changed({}, name, keys); } catch ({ message }) { return message; } };
+  for (const keys of ["ctrl+c", "main+d", "main+m"]) expect(wrong(keys)).toMatch(/^Ctrl\+[CDM] (closes the terminal|is Enter)/);
+  for (const keys of ["j", "enter", "escape", "up", "tab", "main+enter", "main+j "]) expect(wrong(keys)).toContain("with the main key");
+  expect([wrong("main+b"), wrong("ctrl+b"), wrong("alt+up")]).toEqual(["shows or hides the left sidebar", "shows or hides the left sidebar", "goes to the conversation above"].map((does) => `those keys are already of the one that ${does}`));
+  expect([wrong("shift", "main"), wrong("main+g", "nothing")]).toEqual(["the main key can be ctrl, cmd, option", "there is no shortcut called nothing"]);
+  expect(() => changed({ search: "alt+b" }, "main", "option")).toThrow("of the one that shows or hides the left sidebar");
+});
+
+test("a combination that a program usually keeps works, with a word about it", () => {
+  const about = (keys, name = "search", main) => warningOf({ main, [name]: keys }, name);
+  expect([about("main+t"), about("alt+j"), about("main+j", "search", "option")]).toEqual([expect.stringContaining("browser"), expect.stringContaining("Meta"), expect.stringContaining("Meta")]);
+  expect([about("main+j"), about("main+w", "options"), about("alt+up"), warningOf({}, "search")]).toEqual([undefined, undefined, undefined, undefined]);
 });
 
 test("a terminal says each combination its own way", () => {

@@ -67,6 +67,46 @@ export const hint = (keys, does) => ({ text: `${textOf(keys)} ${does}`, ...(!key
  * @typedef {{ main?: "ctrl" | "cmd" | "option", [name: string]: string | undefined }} Mine
  */
 const MAINS = { ctrl: "ctrl", cmd: "cmd", option: "alt" };
+const COMBINATION = /^(main|ctrl|cmd|alt)\+(shift\+)?(up|down|left|right|tab|[^\s+A-Z])$/;
+const KEPT = { "ctrl+c": "closes the terminal", "ctrl+d": "closes the terminal", "ctrl+h": "is Backspace in a terminal", "ctrl+i": "is Tab in a terminal", "ctrl+j": "starts a new line in a terminal", "ctrl+m": "is Enter in a terminal" };
+
+/**
+ * What a person has after changing one, or what is wrong with it. Without `keys` it goes back to the usual one, and without a name all of them do.
+ * @param {Mine} mine
+ * @returns {Mine}
+ */
+export function changed(mine, name, keys) {
+  if (name === undefined) return {};
+  const { [name]: _, ...others } = mine;
+  const shortcut = SHORTCUTS.find((one) => one.name === name);
+  if (!shortcut && name !== "main") throw new Error(`there is no shortcut called ${name}`);
+  if (!keys || keys === shortcut?.keys) return checked(others);
+  if (!shortcut && !Object.hasOwn(MAINS, keys)) throw new Error(`the main key can be ${Object.keys(MAINS).join(", ")}`);
+  if (shortcut && !COMBINATION.test(keys)) throw new Error("a shortcut is a letter, a number, a sign, an arrow or Tab with the main key, Ctrl, Cmd or Option. Alone they are to write and to move");
+  return checked({ ...others, [name]: keys });
+}
+
+/** Without a main key of the person it is Ctrl in some screens and Cmd in others, and with Cmd it is Ctrl in the terminal. */
+function checked(mine) {
+  for (const main of mine.main === "option" ? ["alt"] : ["ctrl", "cmd"]) {
+    const seen = new Map();
+    for (const { name, keys: usual, does } of SHORTCUTS) {
+      const keys = (mine[name] ?? usual).replace("main", main);
+      if (KEPT[keys]) throw new Error(`${textOf(keys)} ${KEPT[keys]}`);
+      if (seen.has(keys)) throw new Error(`those keys are already of the one that ${mine[name] ? seen.get(keys) : does}`);
+      seen.set(keys, does);
+    }
+  }
+  return mine;
+}
+
+/** What to know of the one that was changed, which works anyway. */
+export function warningOf(mine, name) {
+  const { terminal } = SHORTCUTS.find((one) => one.name === name) ?? {};
+  const keys = mine[name] ?? "";
+  if (/^alt\+(shift\+)?\w$/.test(keys.replace("main", MAINS[mine.main] ?? "ctrl"))) return "Many terminals of a Mac write a symbol with Option and a letter, until Option is set as Meta in their settings.";
+  if (!terminal && /^(main|ctrl|cmd)\+[tnw]$/.test(keys)) return "The browser usually keeps that one for itself.";
+}
 
 /**
  * The shortcuts of the person in a screen.

@@ -7,7 +7,7 @@
  * To add options of the core, add them to one of the SECTIONS, or a section with a function. A section without options is not there. A plugin adds
  * its own with a path that has `settings`, as Path in guri.js says.
  */
-import { DEFAULTS, pluginsOf, setDefaults, setOwn, setPlugin, waitingOf } from "./config.js";
+import { DEFAULTS, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, waitingOf } from "./config.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { seenBy } from "./rows.js";
 
@@ -256,6 +256,10 @@ export const settingsPaths = (guri) => ({
   "PATCH /config": {
     by: "owner", params: Object.keys(DEFAULTS).map((name) => `${name}?`), help: "change what every channel has if it does not say another thing in config.json",
     run: (values) => ({ text: setDefaults(guri, values) }),
+  },
+  "PUT /keys": {
+    by: "person", params: ["name?", "keys?"], help: "change a shortcut of yours by its name, or the main key with main, which is ctrl, cmd or option. keys is like main+k or alt+up, and without it that one is the usual one again. Without a name all of them are",
+    run: ({ name, keys }, { person }) => ({ text: setKeys(guri, person, name, keys === undefined ? keys : String(keys)) }),
   },
   "config/save": { params: ["name", "values"], help: "change what config.json has for a plugin under that name, for a path of the plugin that already knows who asks. An empty value is taken away", run: ({ name, values }) => setOwn(guri, name, values) },
   "PUT /plugins/:name": {
