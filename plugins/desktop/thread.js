@@ -1,5 +1,5 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { blocksOf, dayName, isAgent, threadOf, when, workTexts, writtenBy } from "guri/ui";
+import { blocksOf, dayName, isAgent, machineLines, threadOf, when, workTexts, writtenBy } from "guri/ui";
 import { avatar, button, col, dot, icon, part, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 
@@ -45,6 +45,15 @@ export function workTree(work, ms) {
     button("Stop", ["stop"], "", { small: true, ink: "quiet", icon: "stop", help: "Stop what it is doing", helpkeys: ["Esc"], key: "stop the work" }));
 }
 
+function quietOf(app) {
+  const { channel } = app.state;
+  if (app.work(channel)) return [];
+  return machineLines(app.machines(channel));
+}
+
+/** What the computers of the agents do while nobody works, apart as well: some lines count the seconds. */
+export const machinesTree = (app) => col({ gap: 4, wide: true, pt: 14, pl: 46, role: "status" }, quietOf(app).map(({ text: said }) => text(said, { size: 13, color: "quiet", wrap: true })));
+
 /** What to do where there is nothing to read. */
 function emptyNode(app) {
   const { state } = app;
@@ -76,8 +85,9 @@ export function threadTree(app, messages, { picked, size, peek }) {
     return messageNode(app, message, again, { picked, peek });
   });
   const isEmpty = !messages.length && !work;
+  const machines = quietOf(app).length > 0 && part("machines");
   return col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
-      isEmpty ? emptyNode(app) : col({ maxw: WIDE, wide: true, together: true, key: "messages" },
-        items.length > size && row({ center: true, wide: true }, button("Show the ones before", ["before"])), nodes)));
+      isEmpty ? [emptyNode(app), machines] : col({ maxw: WIDE, wide: true, together: true, key: "messages" },
+        items.length > size && row({ center: true, wide: true }, button("Show the ones before", ["before"])), nodes, machines)));
 }
