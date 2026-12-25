@@ -4,6 +4,7 @@
  * because it can be a password.
  */
 import { createPanel, when } from "guri/ui";
+import { rowOf, textOf } from "./hits.js";
 import { areaRows, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { paint, wrap } from "./markdown.js";
 
@@ -209,6 +210,22 @@ export function createSettings({ app, redraw, copy, fit }) {
     }
   }
 
+  // The mouse
+
+  /** A click does what choosing it with the arrows and Enter does. */
+  function clickRow(key) {
+    const { settings } = state;
+    const { sections, at, keys } = look();
+    Object.assign(settings, { section: sections[at].name, focus: "options" });
+    choose(key, keys.indexOf(key));
+    press("enter");
+  }
+  function clickSection(name) {
+    dialog = undefined;
+    state.notice = "";
+    Object.assign(state.settings, { section: name, focus: "options", inside: [], key: undefined, index: 0 });
+  }
+
   // How it looks
 
   /** What an option has, in a few words. */
@@ -252,7 +269,7 @@ export function createSettings({ app, redraw, copy, fit }) {
       const first = Math.max(0, Math.min(at - Math.floor(size / 2), choices.length - size));
       const list = choices.slice(first, first + size).map((one, i) => {
         const row = fit(`${now !== undefined && one.value === now ? "✓" : " "} ${oneLine(one.title)}`, room);
-        return first + i === at ? paint(7, ` ${row} `) : ` ${one.danger ? paint(31, row) : tint(one.color, row)}`;
+        return rowOf({ text: first + i === at ? paint(7, ` ${row} `) : ` ${one.danger ? paint(31, row) : tint(one.color, row)}`, run: one.run });
       });
       return [...above, ...list, ...wrong];
     }
@@ -283,7 +300,8 @@ export function createSettings({ app, redraw, copy, fit }) {
       if (part !== sections[i - 1]?.part) rows.push("", ` ${paint(90, fit(oneLine(part), room))} `);
       if (i === at) current = rows.length;
       const row = ` ${fit(oneLine(title), room)} `;
-      rows.push(i !== at ? row : paint(wide || (state.settings.focus === "sections" && !dialog) ? 7 : 1, row));
+      const run = () => clickSection(sections[i].name);
+      rows.push(rowOf({ run, text: i !== at ? row : paint(wide || (state.settings.focus === "sections" && !dialog) ? 7 : 1, row) }));
       if (wide) rows.push(...words(help, room - 2, 90, "   "));
     }
     return rows.slice(Math.max(0, Math.min(current - Math.floor(height / 2), rows.length - height)));
@@ -300,7 +318,7 @@ export function createSettings({ app, redraw, copy, fit }) {
       const before = rows[i - 1];
       if (!before?.title && !(one.item && before?.item)) all.push("");
       if (isChosen) start = all.length;
-      all.push(...optionRows(one, room, isChosen));
+      all.push(...optionRows(one, room, isChosen).map((text) => one.key ? rowOf({ text, run: () => clickRow(one.key) }) : text));
       if (isChosen) end = all.length;
       if (isChosen && end <= height && one === rows.find(({ key }) => key)) start = 0; // with what is said above it
     }
@@ -309,7 +327,20 @@ export function createSettings({ app, redraw, copy, fit }) {
     return all.slice(state.settings.top);
   }
 
-  /** @returns {string[]} the screen, with exactly that many rows */
+  /** What the keys do, where the mouse can press each one. */
+  function keysRows(text, room) {
+    const rows = [];
+    for (const part of text.split(" · ")) {
+      const key = part.match(/^(Enter|Escape|Tab) /)?.[1].toLowerCase();
+      const shown = { text: paint(90, fit(part, Math.min(room, Bun.stringWidth(part)))), ...(key && { run: () => press(key) }) };
+      const last = rows.at(-1);
+      if (last && Bun.stringWidth(textOf(last)) + Bun.stringWidth(part) + 3 <= room) rows[rows.length - 1] = rowOf(last, paint(90, " · "), shown);
+      else rows.push(rowOf(" ", shown));
+    }
+    return rows;
+  }
+
+  /** @returns {import("./hits.js").Row[]} the screen, with exactly that many rows */
   function rows(columns, height, done) {
     const seen = look();
     const isNarrow = columns < NARROW;
@@ -319,13 +350,13 @@ export function createSettings({ app, redraw, copy, fit }) {
 
     const title = ["Settings", ...(isMenu ? [] : [seen.section?.title, ...seen.path.map((one) => one.title)])].filter(Boolean).map(oneLine).join(" › ");
     const said = state.notice ? words(oneLine(state.notice), columns - 2, 31) : [done ? ` ${paint(32, clean(done))}` : ""];
-    const foot = [...said, ...words(keysText(seen), columns - 2, 90)];
+    const foot = [...said, ...keysRows(keysText(seen), columns - 1)];
     const size = Math.max(1, height - foot.length - 2);
     const side = isNarrow && !isMenu ? [] : sectionRows(seen, isMenu ? columns - 2 : SECTIONS - 3, size, isMenu);
     const body = isMenu && !seen.error ? [] : dialog ? dialogRows(room, size) : listRows(seen, room, size);
     const shown = Array.from({ length: size }, (_, i) => {
       if (isNarrow) return side[i] ?? body[i] ?? "";
-      return `${side[i] || " ".repeat(SECTIONS - 1)}${paint(90, "│")}${body[i] ?? ""}`;
+      return rowOf(side[i] || " ".repeat(SECTIONS - 1), paint(90, "│"), body[i] ?? "");
     });
     return [` ${paint(1, fit(title, columns - 2))}`, paint(90, "─".repeat(columns)), ...shown, ...foot].slice(0, height);
   }
