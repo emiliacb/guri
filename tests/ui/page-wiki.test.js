@@ -55,6 +55,11 @@ test("a page is made from the list, alone or inside another one, and gets anothe
 
 test("a page is never called a channel", async () => {
   expect(await value('document.querySelector("#chat").innerText.includes("#wiki")')).toBe(false);
+  await click("#header [aria-label='What to do with it']");
+  await has(".menu", "Notify me of");
+  expect(await value('document.querySelector(".menu").innerText.startsWith("Where to eat")')).toBe(true);
+  await press("Escape");
+  await gone(".menu");
 });
 
 test("a part is changed where it is, with its changes", async () => {

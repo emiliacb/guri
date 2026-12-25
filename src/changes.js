@@ -43,10 +43,10 @@ export function createChanges({ app, redraw }) {
   const placeOf = ({ id, name }) => /^@[^/]+$/.test(name) ? { path: "GET /agents/:name/log", input: { name: name.slice(1) } } : { path: "GET /channels/:channel/log", input: { channel: id } };
   const keyOf = ({ path, input }) => `${path} ${JSON.stringify(input)}`;
 
-  /** Asks for it again. What there was stays until it comes. */
+  /** Asks for it again. What there was stays until it comes, which is when the promise ends. */
   function ask(place) {
     const key = keyOf(place);
-    app.call(place.path, place.input).then((log) => logs.set(key, { log, error: "" }), ({ message }) => logs.set(key, { log: [], error: message })).finally(redraw);
+    return app.call(place.path, place.input).then((log) => logs.set(key, { log, error: "" }), ({ message }) => logs.set(key, { log: [], error: message })).finally(redraw);
   }
 
   return {

@@ -51,6 +51,7 @@ function itemNode(option) {
  * @param {any[][]} groups of options, as options.js says them, and with an `image` if they have an icon
  * @param {Element | { x: number, y: number, width: number, height: number }} place where it goes, below
  * @param {{ close: () => void, side?: string, from?: Element }} on what to do when it is closed, and the node that it was opened from
+ * @returns {{ add: (option: any) => void } | undefined} `add` puts one more at the end, while it is open
  */
 export function openMenu(title, groups, place, { close, side = "bottom", from }) {
   if (!groups.length) return;
@@ -67,4 +68,5 @@ export function openMenu(title, groups, place, { close, side = "bottom", from })
   menu.addEventListener("openchangecomplete", ({ detail }) => { if (!detail.value) menu.remove(); });
   (from?.closest("ui-drawer-content") ?? document.body).append(menu); // outside it, an open drawer would take the keys back
   menu.api.open({ focus: "popup", anchor: { getBoundingClientRect: () => box } });
+  return { add: (option) => content.firstChild.append(itemNode(option)) };
 }

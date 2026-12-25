@@ -8,6 +8,7 @@ const { cdp, click, close, errors, gone, has, login, open, opens, press, value, 
 const type = (text) => cdp("Input.insertText", { text });
 const change = (id, text, from) => guri.call("PATCH /messages/:id", { id, text, from }, { person: "ana" });
 let id;
+const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
 
 beforeAll(async () => {
   guri.create("sales", "emilia");
@@ -49,6 +50,24 @@ test("its changes are one line for each, with what it said in the ones that are 
   await has(".message .text", "the plan is ready and long");
   await change(id, "the plan is short", 2);
   await has(".message .changed", "edited by ana");
+});
+
+test("the changes of a channel are in its options, only when there is one", async () => {
+  await click("#header [aria-label='What to do with it']");
+  await has(".menu .item", "Notify me of");
+  await Bun.sleep(200);
+  await gone(".menu .item", "Changes");
+  await press("Escape");
+  await gone(".menu");
+  await guri.call("PATCH /channels/:channel", { channel: guri.channelId("sales"), goal: "ten new clients" }, { person: "ana" });
+  await control("o", 79);
+  await click(".menu .item", "Changes");
+  await has("#header h1", "Changes of #sales");
+  await has(".change", "ana set the goal");
+  await press("Enter", "\r");
+  await has(".change .version", "It had nothing");
+  await press("Escape");
+  await gone(".change");
 });
 
 test("who writes over a change of somebody else keeps their text, and knows what the other one says", async () => {
