@@ -30,6 +30,9 @@ export const dot = (color = "accent", props) => ({ t: "col", w: 7, h: 7, radius:
 /** There is something new in what it is over, apart from it by a line of the back. */
 export const badge = (top, right, props) => row({ pin: [top - 2, right - 2, null, null], pad: 2, radius: 6, fill: "back" }, dot("accent", props));
 
+/** A quiet text that does something, with a line below while the mouse is over it. */
+export const quietLink = (label, action, size, props) => row({ group: true, role: "button", label, do: action, radius: 4, ...props }, text(label, { size, color: "quiet", lit: "text" }), col({ pin: [null, 0, size > 12 ? 1 : 0, 0], h: 1, fill: "text", hovered: true }));
+
 /** A square with an icon. */
 export const iconButton = (name, label, action, { size = 17, help = label, ...props } = {}) => row({ w: 28, h: 28, radius: 7, center: true, group: true, hover: "hover", role: "button", label, help, do: action, ...props }, icon(name, { size, lit: "text" }));
 
