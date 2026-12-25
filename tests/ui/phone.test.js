@@ -290,4 +290,16 @@ test("a touch outside of the window of the keys closes it", async () => {
   await gone(".keys");
 });
 
+test("the title of a change that takes two lines has its room", async () => {
+  await guri.editChannel(guri.channelId("sales"), { description: "what we sell" }, "somebody-with-a-very-long-name-that-goes-on");
+  guri.onChange();
+  await visit("sales");
+  await tap("#header .more button");
+  await tap(".menu .item", "Changes");
+  await has(".change .open", "somebody");
+  expect(await value('(({ offsetHeight, firstChild, lastChild }) => offsetHeight - lastChild.offsetHeight)(document.querySelector(".change .open"))')).toBeGreaterThanOrEqual(12);
+  await tap(".of-log .small-button", "Back");
+  await gone(".changes");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
