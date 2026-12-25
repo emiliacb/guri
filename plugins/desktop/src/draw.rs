@@ -2,7 +2,7 @@
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, HelpLook, Image, KeyEvent, Link, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Tx};
+use rune::{Align, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, HelpLook, Image, KeyEvent, Link, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Tx};
 
 use crate::chord::chord;
 use crate::motion;
@@ -14,6 +14,8 @@ const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.000), (0.
 struct Drawing<'a> {
     ui: &'a Ui,
     dark: bool,
+    /// Whether the person asked for less motion.
+    less: bool,
 }
 
 pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
@@ -22,7 +24,7 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
-    let drawing = Drawing { ui, dark };
+    let drawing = Drawing { ui, dark, less: cx.system_reduced_motion() };
     cx.help_look(drawing.tooltip());
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
     motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
@@ -69,7 +71,7 @@ impl Drawing<'_> {
             .margin(8.0)
             .delay(0.6)
             .skip_delay(0.4)
-            .fade(0.125, 0.125, 0.97)
+            .fade(0.125, 0.125, if self.less { 1.0 } else { 0.97 })
     }
 
     fn part(&self, name: &str) -> El {
@@ -321,7 +323,7 @@ impl Drawing<'_> {
         if is(node, "hovered") {
             made = made.group_opacity(0.0, 1.0);
             if let Some(ms) = number(node.get("fades")) {
-                let slow = Curve::tween(ms / 1000.0, Easing::EASE);
+                let slow = Curve::tween(ms / 1000.0, Easing::EASE).preserve_reduced_easing();
                 made = made.group_motion(slow, slow);
             }
         }
@@ -331,7 +333,7 @@ impl Drawing<'_> {
         if is(node, "keyed") && !self.ui.by_keys {
             made = made.opacity(0.0);
         }
-        made = motion::change(node, motion::enter(node, made, self.ui.by_keys), self.ui);
+        made = motion::change(node, motion::enter(node, made, self.ui.by_keys, self.less), self.ui, self.less);
         if let Some(help) = node.get("help").and_then(Value::as_str) {
             made = made.help(help.to_string());
             if let Some(keys) = node.get("helpkeys").and_then(Value::as_array) {

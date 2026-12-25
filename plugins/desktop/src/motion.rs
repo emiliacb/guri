@@ -1,8 +1,8 @@
-//! How things move: the times and the curves of the page. Rune takes away by itself what moves from its place when the person asked for less motion.
+//! How things move: the times and the curves of the page. When the person asked for less motion, Rune puts at once in its place what changes of place or size. What fades still does, but for 180 ms at most, and what closes with a curve of Rune.
 use std::sync::LazyLock;
 
 use rune::rune_json::Value;
-use rune::{Anim, Curve, Easing, El, Spring, Transition, Vec2};
+use rune::{Anim, AnimExt, Curve, Easing, El, Spring, Transition, Vec2};
 
 use crate::ui::{Ui, number, string};
 
@@ -37,7 +37,7 @@ pub fn still(made: El) -> El {
 }
 
 /// How something opens and closes. What the keys open is there at once.
-pub fn enter(node: &Value, made: El, by_keys: bool) -> El {
+pub fn enter(node: &Value, made: El, by_keys: bool, less: bool) -> El {
     let grows = |x, y| Transition::scale_anchor(0.97, Vec2::new(x, y));
     let falls = |y| Transition::asymmetric(Transition::offset(0.0, y).combined(Transition::opacity()), Transition::opacity());
     let over = |key| node.get("over").map_or("", |over| string(over, key));
@@ -49,23 +49,24 @@ pub fn enter(node: &Value, made: El, by_keys: bool) -> El {
         "dialog" => (grows(0.5, 0.5), out(0.2), out(0.125)),
         "notice" => (falls(-12.0), out(0.2), out(0.125)),
         "question" => (falls(6.0), out(0.2), Curve::Instant),
+        "side" | "dim" if less => (Transition::opacity(), Curve::tween(0.15, Easing::Linear), Curve::tween(0.15, Easing::Linear)),
         "side" => (Transition::offset(FAR, 0.0).fade_last(0.001), slide(&SIDE), slide(&SIDE)),
         "dim" => (Transition::opacity(), slide(&DIM), slide(&CLEAR)),
         _ => (Transition::opacity(), out(0.2), out(0.125)),
     };
-    let made = made.transition(how);
-    if by_keys && name != "notice" { made.transition_motion(Anim::INSTANT, Anim::INSTANT) } else { made.transition_motion(enter, exit) }
+    let made = made.transition(if less { Transition::opacity() } else { how });
+    if by_keys && name != "notice" { made.transition_motion(Anim::INSTANT, Anim::INSTANT) } else { made.transition_motion(enter.preserve_reduced_easing(), exit) }
 }
 
 /// What changes while it is there: how much it is turned or moved to the right, and whether it is seen, which can be while a field has the keys.
-pub fn change(node: &Value, mut made: El, ui: &Ui) -> El {
-    let curve = |curve: Curve| if ui.by_keys { Anim::INSTANT } else { curve.into() };
-    let slow = Curve::tween(0.15, Easing::EASE);
+pub fn change(node: &Value, mut made: El, ui: &Ui, less: bool) -> El {
+    let curve = |to: Anim| if ui.by_keys { Anim::INSTANT } else { to };
+    let slow = Curve::tween(0.15, Easing::EASE).preserve_reduced_easing();
     if let Some(turn) = number(node.get("turn")) {
-        made = made.rotate(turn.to_radians()).rotate_motion(curve(out(0.15)));
+        made = made.rotate(turn.to_radians()).rotate_motion(curve(out(0.15).into()));
     }
     if let Some(x) = number(node.get("x")) {
-        made = made.offset(x, 0.0).offset_motion(curve(out(0.18)));
+        made = made.offset(x, 0.0).offset_motion(curve(out(0.18).into()));
     }
     if let Some(shown) = node.get("shown").and_then(Value::as_bool) {
         made = made.opacity(f32::from(shown)).opacity_motion(curve(slow));
@@ -73,7 +74,7 @@ pub fn change(node: &Value, mut made: El, ui: &Ui) -> El {
     if let Some(field) = node.get("with").and_then(Value::as_str) {
         made = made.opacity(f32::from(ui.fields.get(field).is_some_and(|field| field.edit.focused))).opacity_motion(slow);
     }
-    if node.get("sinks").and_then(Value::as_bool) == Some(true) {
+    if !less && node.get("sinks").and_then(Value::as_bool) == Some(true) {
         made = made.press_scale(0.97).press_motion(out(0.16), out(0.16));
     }
     made
