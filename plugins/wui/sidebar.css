@@ -29,8 +29,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .find span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .bar { display: flex; gap: 2px; margin: 0 10px 10px; padding: 2px; overflow-x: auto; scrollbar-width: none; border-radius: 9px; background: var(--hover); }
-.bar ui-tabs-tab { flex: 1 0 auto; max-width: 120px; }
-.tab { width: 100%; height: 26px; padding: 0 9px; overflow: hidden; border-radius: 7px; color: var(--quiet); font-size: 13px; font-weight: 500; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.tab { flex: 1 0 auto; max-width: 120px; height: 26px; padding: 0 9px; overflow: hidden; border-radius: 7px; color: var(--quiet); font-size: 13px; font-weight: 500; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .tab.current { background: light-dark(#fff, #34312c); color: var(--text); box-shadow: var(--shadow); }
 
 .list { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 10px 10px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }

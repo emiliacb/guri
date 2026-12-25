@@ -120,6 +120,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
         return tab;
       }));
       const root = element("ui-tabs", "", bar);
+      bar.setAttribute("data-drawer-no-drag", ""); // who drags it moves the tabs, and not the drawer
       bar.setAttribute("aria-label", where === "left" ? "Views" : "More views");
       root.addEventListener("valuechange", ({ detail }) => {
         on.taken();
@@ -131,6 +132,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     if (!all.length) return;
     const current = all.find((tab) => tab.current);
     tabs.firstChild.value = current.path ?? CHANNELS;
+    if (isNew(tabs, "current", current.path)) tabs.querySelectorAll(".tab")[all.indexOf(current)].scrollIntoView({ block: "nearest", inline: "nearest" });
     for (const [i, tab] of [...tabs.querySelectorAll(".tab")].entries()) {
       tab.classList.toggle("current", all[i] === current);
       tab.classList.toggle("unseen", Boolean(all[i].news));
