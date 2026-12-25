@@ -143,6 +143,10 @@ test("the keyboard of an iPhone, which goes over the page, leaves the header and
   await until(async () => (await boxOf("#box")).bottom <= 420, "the field is over the keyboard");
   expect((await boxOf("#header")).top).toBe(0);
   await until(() => value('(() => { const all = document.querySelectorAll("#thread .message"); return all[all.length - 1].getBoundingClientRect().bottom <= document.querySelector("footer").getBoundingClientRect().top; })()'), "the last message is still in sight");
+  await value('(() => { const field = document.querySelector("#field"); field.value = "a line\\n".repeat(30); field.dispatchEvent(new Event("input", { bubbles: true })); })()');
+  await until(async () => (await boxOf("#field")).bottom - (await boxOf("#field")).top > 100, "the field grew");
+  expect((await boxOf("#box")).bottom).toBeLessThanOrEqual(420); // also with a long draft
+  await value('(() => { const field = document.querySelector("#field"); field.value = ""; field.dispatchEvent(new Event("input", { bubbles: true })); })()');
   await keyboard(300, 2); // a page that somebody made bigger with two fingers
   expect((await boxOf("#box")).bottom).toBeGreaterThan(400);
   await keyboard(760);
