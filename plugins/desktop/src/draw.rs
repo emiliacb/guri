@@ -150,7 +150,10 @@ impl Drawing<'_> {
     fn field(&self, node: &Value) -> El {
         let name = string(node, "key").to_string();
         let Some(field) = self.ui.fields.get(&name) else { return rune::el() };
-        let mut made = rune::text_input(&field.edit, self.font(node)).placeholder(string(node, "hint"), self.color("quiet")).caret(self.color("accent"), self.color("picked")).caret_blink(!self.ui.headless).caret_style(CaretStyle::new().width(1.0));
+        // What is picked is as tall as a line, and the caret is shorter than it. The page has both of the same height.
+        let (from, to) = field.edit.range();
+        let font = if from == to && !is(node, "long") { self.font(node).lh(number(node.get("size")).unwrap_or(14.0) * 1.5) } else { self.font(node) };
+        let mut made = rune::text_input(&field.edit, font).placeholder(string(node, "hint"), self.color("quiet")).caret(self.color("accent"), self.color("picked")).caret_blink(!self.ui.headless).caret_style(CaretStyle::new().width(1.0));
         if !is(node, "long") {
             made = made.single_line();
         }
