@@ -80,6 +80,7 @@ function openChat(app) {
         redraw();
         return true;
       }
+      if (!side && ["enter", "e"].includes(key) && changeChosen()) return true;
       return navigation.press(key);
     },
     control(key) {
@@ -101,6 +102,15 @@ function openChat(app) {
     redraw,
   });
   const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, openSettings: (section) => address.go("settings", section || undefined) });
+
+  /** Writes the chosen part of a page again in its place. False if it cannot be changed, or if none is chosen. */
+  function changeChosen() {
+    const edit = navigation.center.hasKeys() && chat.querySelector(".part.chosen .part-edit:not([hidden])");
+    if (!edit) return false;
+    navigation.center.rest();
+    edit.click();
+    return true;
+  }
 
   function release() {
     taken = false;
