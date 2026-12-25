@@ -257,7 +257,7 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
   await press("x", "x");
   await until(() => value('document.querySelector("ui-dialog")?.innerText.includes("Is it")'), "the question");
   await still();
-  await clickOn("ui-dialog .button", "throw away");
+  await clickOn("ui-dialog .button", "Throw away");
   await until(() => views.done.join() === "emilia throw", "it is done");
   await clickOn("#left .channel .open", "milk");
   await until(() => views.done.join() === "emilia throw,emilia taste", "the first action");
@@ -274,31 +274,52 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
   await press("ArrowRight");
   await until(() => value('document.querySelector("#left .note.failed").textContent.startsWith("no notes")'), "what failed");
   await shot("failed");
-  await press("m", "m");
-  await press("ArrowRight");
-  await until(() => value('document.querySelector("#right .tab.held").textContent.startsWith("A title")'), "it is at the right");
-  expect(await value('document.querySelector("#right").checkVisibility()')).toBe(true);
-  await shot("moved");
-  await press("ArrowLeft");
   await press("Escape");
   await clickOn("#left .tab", "Channels");
   await press("Escape");
   await until(async () => (await rows("left")).includes("terminal,sales"), "the channels");
 }, 15_000);
 
-test("the routines are in their own tab, and not with the channels", async () => {
+test("the routines open in the center from their link, with an address, and are not with the channels", async () => {
+  const seesEntries = (text) => until(async () => await value('[...document.querySelectorAll("#center .entry b")].map((one) => one.textContent).join()') === text, text);
   routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
   guri.create("routines/check-mail-1", "emilia");
-  await until(() => value('document.querySelector("#left").textContent.includes("Routines")'), "the tab");
   expect(await rows("left")).not.toContain("#routines");
-  await clickOn("#left .tab", "Routines");
-  await shows("left", "@guri check the mail,▾ opened,check-mail-1");
-  if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/routines.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
-  expect(await value('document.querySelector("#left .about").textContent')).toContain("1d · next 2099-01-01 09:00 UTC");
-  await clickOn("#left .channel .open", "check-mail-1");
-  await opens("#routines/check-mail-1");
-  await clickOn("#left .tab", "Channels");
+  await clickOn(".view-link .open", "Routines");
+  await seesEntries("@guri check the mail,check-mail-1");
+  expect(await value('[document.querySelector("#view").checkVisibility(), document.querySelector("#header .last").textContent, location.hash].join()')).toBe("false,Routines,#/routines");
   await press("Escape");
+  expect(await value('document.querySelector("#view").checkVisibility() + location.hash')).toBe("true");
+  await value("history.back()");
+  await seesEntries("@guri check the mail,check-mail-1");
+  await clickOn("#center .open", "check-mail-1");
+  await opens("#routines/check-mail-1");
+  expect(await value('document.querySelector("#view").checkVisibility() + location.hash')).toBe("true");
+  await press("ArrowLeft");
+  while (!await value('Boolean(document.querySelector(".view-link.chosen")?.textContent.includes("Routines"))')) await press("ArrowUp");
+  await press("Enter", "\r");
+  await seesEntries("@guri check the mail,check-mail-1");
+  while (!await value('document.querySelector(".entry.chosen").textContent.includes("check the mail")')) await press("ArrowUp");
+  await press("Enter", "\r");
+  await opens("#routines");
+  await value("history.back()");
+  await seesEntries("@guri check the mail,check-mail-1");
+  await clickOn("#center .button", "Stop");
+  await until(() => value('document.querySelector("ui-dialog")?.innerText.includes("It will not be written again")'), "the question");
+  await still();
+  await clickOn("ui-dialog .button", "Stop");
+  await seesEntries("check-mail-1");
+  await press("Escape");
+});
+
+test("the list of the names closes while a view covers the text", async () => {
+  await press("@", "@");
+  await until(() => value('Boolean(document.querySelector("#words .option"))'), "the names");
+  await clickOn(".view-link .open", "Routines");
+  await until(() => value('!document.querySelector("#words .option")'), "no names over the view");
+  await press("Escape");
+  await until(() => value('document.querySelector("#view").checkVisibility()'), "the conversation");
+  await press("Backspace");
 });
 
 test("a narrow page hides the sidebars", async () => {

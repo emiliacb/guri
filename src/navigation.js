@@ -58,7 +58,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined });
   }
 
-  const matches = () => hidden || editing.now() ? { items: [], choosing: false } : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
+  const matches = () => hidden || editing.now() || center.covers() ? { items: [], choosing: false } : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
 
   /** Asks the gateway for a change, and says what went wrong. */
   function edit(path, input) {

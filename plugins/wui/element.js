@@ -8,3 +8,5 @@ export function element(tag, className = "", ...children) {
 
 /** Something to click. `act` says what it does to who attends the clicks of its region. */
 export const button = (act, className, ...children) => Object.assign(element("button", className, ...children), { type: "button", act });
+
+export const capital = (text) => text.replace(/^./u, (letter) => letter.toUpperCase());
