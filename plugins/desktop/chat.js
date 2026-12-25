@@ -14,7 +14,7 @@ import { createNaming } from "./naming.js";
 import { barOf, createMenu } from "./menu.js";
 import { rightTree } from "./right.js";
 import { createSettings } from "./settings.js";
-import { PAGE, threadTree, workTree } from "./thread.js";
+import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
 
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
@@ -146,6 +146,7 @@ export function createChat({ app, window, image, address }) {
   /** What changes each second, apart from the rest. */
   function drawClocks() {
     window.show("work", workTree(app.work(channel), work.lasts(channel)));
+    window.show("machines", machinesTree(app));
     window.show("right", rightTree(app, navigation.sidebar("right"), isNarrow()));
   }
 
