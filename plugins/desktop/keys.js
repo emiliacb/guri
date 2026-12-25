@@ -36,7 +36,7 @@ export function createKeys({ app, navigation, field, window }) {
     const { chosen } = navigation.drawer();
     if (side) return ["up", "down", "left", "right", "enter", "space", "tab", "escape", "ctrl+o", "ctrl+r", ...(side.rows[side.chosen]?.actions ?? []).map(({ key }) => key)];
     if (chosen >= 0) return ["up", "down", "tab", "enter", "escape"];
-    if (navigation.picked() !== undefined) return ["up", "down", "enter", "escape"];
+    if (navigation.picked() !== undefined) return ["up", "down", "enter", "escape", "ctrl+x", "ctrl+o"];
     return ["escape", "ctrl+x", "ctrl+o", ...(!field.text() ? ["up", "down", "left", "right", "backspace"] : at < 0 ? [] : ["up", "down"])];
   }
 
