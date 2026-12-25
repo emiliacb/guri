@@ -5,6 +5,7 @@
 import { chmodSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
+import { changed, warningOf } from "./keys.js";
 
 /** What each channel has until config.json says another thing. */
 export const FIRST = {
@@ -82,6 +83,19 @@ export const setOwn = (guri, name, values) => changeConfig(guri, (config) => {
   if (given.length) config[name] = Object.fromEntries(given);
   else delete config[name];
 });
+
+/** Changes a shortcut of a person, as changed() says, and what to know of it. */
+export function setKeys(guri, person, name, keys) {
+  let mine;
+  changeConfig(guri, (config) => {
+    try { mine = changed(config.keys?.[person] ?? {}, name, keys); } catch (error) { throw new Fatal(error.message, 400); }
+    config.keys = { ...config.keys, [person]: mine };
+    if (!Object.keys(mine).length) delete config.keys[person];
+    if (!Object.keys(config.keys).length) delete config.keys;
+  });
+  guri.onChange();
+  return warningOf(mine, name);
+}
 
 // ─── The plugins ─────────────────────────────────────────────────────────────────────────────────
 

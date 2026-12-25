@@ -76,6 +76,17 @@ test("each one gets their sections, and every option is one that they can use", 
   }
 });
 
+test("each person changes their own shortcuts, and config.json only has what is not the usual", async () => {
+  const mine = async (who) => (await who.ask("GET /agents")).find(({ ways }) => ways).keys;
+  const set = (name, keys) => ana.ask("PUT /keys", { name, keys });
+  expect(await set("search", "main+w")).toEqual({ text: expect.stringContaining("browser") });
+  await set("main", "option");
+  await expect(set("options", "main+b")).rejects.toThrow("Alt+B already shows or hides the left sidebar");
+  expect([config().keys, await mine(ana), await mine(emilia)]).toEqual([{ ana: { main: "option", search: "main+w" } }, { main: "option", search: "main+w" }, undefined]);
+  expect(await set()).toEqual({});
+  expect(config().keys).toBe(undefined);
+});
+
 test("no key, token or password is given back, only whether it is there", async () => {
   const { unlocked } = guri;
   const all = JSON.stringify(await read(emilia));

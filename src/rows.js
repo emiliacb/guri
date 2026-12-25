@@ -99,7 +99,7 @@ export function seenBy(guri, person) {
   return {
     rows: {
       channel,
-      agent: guri.agents().map(({ name, model, color, profile, status, password }, order) => ({ id: name, name, model, color, profile, status, access: Boolean(password), account: name === person ? keptFor(guri, person) : accounts.find(({ bot }) => bot === name), ...(name === person && { away: guri.attention.away.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
+      agent: guri.agents().map(({ name, model, color, profile, status, password }, order) => ({ id: name, name, model, color, profile, status, access: Boolean(password), account: name === person ? keptFor(guri, person) : accounts.find(({ bot }) => bot === name), ...(name === person && { keys: guri.config.keys?.[person], away: guri.attention.away.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       status: guri.statuses().map((one, order) => ({ id: one.name, ...one, busy: one.name === WORKING, order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: guri.views().map((view, order) => ({ id: view.path, ...view, order })),
