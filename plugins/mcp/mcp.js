@@ -62,8 +62,9 @@ const describe = ({ name, description, inputSchema, annotations }, whole) => who
   : `${name}: ${lineOf(description)}`;
 
 /** GET /mcp/servers/:server/tools */
-export async function tools({ server: name, tool, words = "" }, who) {
-  const server = find(who.dir, personOf(who), name);
+export async function tools({ server: name, tool, words = "" }, asker) {
+  const who = { ...asker, person: personOf(asker) };
+  const server = find(who.dir, who.person, name);
   const wanted = String(words).toLowerCase().split(/\s+/).filter(Boolean);
   const text = await use(who, server, async (client, options) => {
     const { tools: all } = await client.listTools(undefined, { ...options, cacheMode: "refresh" });
@@ -88,8 +89,9 @@ function textOf({ content = [], structuredContent }) {
 }
 
 /** POST /mcp/servers/:server/tools/:tool */
-export async function run({ server: name, tool, input = {} }, who) {
-  const server = find(who.dir, personOf(who), name);
+export async function run({ server: name, tool, input = {} }, asker) {
+  const who = { ...asker, person: personOf(asker) };
+  const server = find(who.dir, who.person, name);
   const given = typeof input === "string" ? JSON.parse(input) : input;
   let failed;
   const answer = await use(who, server, async (client, options) => {

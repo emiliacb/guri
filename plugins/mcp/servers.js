@@ -38,14 +38,15 @@ export function find(dir, person, name) {
 }
 
 /**
- * The person who asks. A task that a bot gives has no person behind, and nobody's servers.
- * @param {boolean} [changing] then it is not enough that a routine of theirs asks
+ * The person whose servers these are: who asked first, also when an agent gave the work to another one.
+ * @param {boolean} [changing] then that person has to ask for it in this turn
  */
-export function personOf({ person, tool, work }, changing = false) {
-  const asked = tool && work.rows.find((row) => row.asks);
-  if (tool && !asked?.person) throw new Fatal("an MCP server is only used for the person who added it, and here it was a bot who asked");
-  if (changing && asked?.content.asked) throw new Fatal("what a plugin writes in the name of a person cannot add or remove an MCP server: its person has to ask for it");
-  return person;
+export function personOf({ person, starter, tool, work }, changing = false) {
+  if (!tool) return person;
+  if (!starter) throw new Fatal("an MCP server is only used for the person who added it, and no person asked for this");
+  const asked = work.rows.find((row) => row.asks);
+  if (changing && (!asked.person || asked.content.asked)) throw new Fatal("only its person can add or remove an MCP server, and they have to ask for it here");
+  return starter;
 }
 
 /**
