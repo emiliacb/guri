@@ -171,6 +171,12 @@ check("a column of a table is never less than its longest word, and what does no
   expect(new Set(many.slice(0, 4).map(({ y }) => y)).size).toBe(1);
 });
 
+test("a message with a very wide row does not take all the memory", () => {
+  const [table] = markdownNodes({}, { text: `a|b\n-|-\n${"x|".repeat(20_000)}${"\n|".repeat(2_000)}` }, "one");
+  expect(table.columns).toBe(50);
+  expect(table.in.length).toBe(50 * 2_002);
+});
+
 check("the columns of a table share the room as in the page, and a long code does not make it wider", async () => {
   window.show("root", col({ w: 400 }, markdownNodes({}, { text: `| One | Two | Code |\n| --- | --- | --- |\n| a text that asks for a lot of the room | a short text | \`${"long/".repeat(30)}\` |` }, "one")));
   await act({});

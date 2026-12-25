@@ -24,9 +24,11 @@ const lineOf = (app) => isPage(app) ? 24 : 22.5;
 
 const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), size: SIZE, line: lineOf(app), color: "text", wrap: true, pretty: true, select: true, wide: true, ...props });
 
+const MAX_COLUMNS = 50; // each row has a cell in every column, so without it a short message with one very wide row takes all the memory
+
 /** A row can have more cells than the header, or fewer. */
 function tableNode(app, { rows, align }, key) {
-  const columns = Math.max(...rows.map((cells) => cells.length));
+  const columns = Math.min(MAX_COLUMNS, rows.reduce((most, { length }) => Math.max(most, length), 0));
   const cell = (spans, i, column) => {
     if (!spans) return col({});
     const anywhere = i > 0 && spans.some(({ code }) => code); // a long code is cut, and not as wide as it is
