@@ -72,7 +72,7 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; 
 }
 @media (max-width: 759.98px), (pointer: coarse) {
   .wait, .wait :is(.words, .link) { min-height: 40px; }
-  footer { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 4px 0 max(0px, 10px - env(safe-area-inset-bottom)); }
+  footer { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 4px 0 max(0px, 10px - var(--low)); }
   footer > :not(#question) { flex: none; }
   #where, .place { height: 40px; }
   #where { margin-bottom: 0; }

@@ -123,4 +123,23 @@ test("nothing to press is under the camera, the corners or the bar of the phone"
   await size(390, 760);
 });
 
+test("the keyboard of an iPhone, which goes over the page, leaves the header and the field on the screen", async () => {
+  const keyboard = (height, scale = 1) => value(`(() => {
+    for (const [key, value] of Object.entries({ height: ${height}, scale: ${scale} })) Object.defineProperty(visualViewport, key, { configurable: true, value });
+    visualViewport.dispatchEvent(new Event("resize"));
+  })()`);
+  for (let i = 0; i < 30; i++) guri.send(`line ${i}`, { channel: guri.channelId("sales"), author: "emilia" });
+  await visit("sales");
+  await has("#thread .message", "line 29");
+  await keyboard(420);
+  await until(async () => (await boxOf("#box")).bottom <= 420, "the field is over the keyboard");
+  expect((await boxOf("#header")).top).toBe(0);
+  await until(() => value('(() => { const all = document.querySelectorAll("#thread .message"); return all[all.length - 1].getBoundingClientRect().bottom <= document.querySelector("footer").getBoundingClientRect().top; })()'), "the last message is still in sight");
+  await keyboard(300, 2); // a page that somebody made bigger with two fingers
+  expect((await boxOf("#box")).bottom).toBeGreaterThan(400);
+  await keyboard(760);
+  await until(async () => (await boxOf("#box")).bottom > 700, "the page has all its height again");
+  await value("delete visualViewport.height, delete visualViewport.scale");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

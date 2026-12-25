@@ -20,14 +20,16 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --column: min(100% - 40px, 760px);
   --icon-button: 28px;
+  --height: 100dvh; /* page.js changes these two while there is a keyboard over the page */
+  --low: env(safe-area-inset-bottom);
 }
 
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 
 body {
-  height: 100dvh;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  height: var(--height);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--low) env(safe-area-inset-left);
   overflow: hidden;
   background: var(--back);
   color: var(--text);

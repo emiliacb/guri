@@ -68,10 +68,10 @@ ui-dialog-backdrop { transition: opacity 200ms var(--ease-out); }
 ui-dialog-backdrop:is([data-starting-style], [data-ending-style]) { opacity: 0; }
 .dialog {
   position: fixed;
-  inset: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  inset: env(safe-area-inset-top) 0 calc(100dvh - var(--height) + var(--low));
   width: min(100vw - 32px, 420px);
   height: fit-content;
-  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(var(--height) - 32px - env(safe-area-inset-top) - var(--low));
   margin: auto;
   overflow: auto;
   padding: 20px;
