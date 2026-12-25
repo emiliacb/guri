@@ -45,9 +45,10 @@
 /* ─── What fits, over the field, and the place to go to ─── */
 
 .words { width: var(--anchor-width); }
-.words .options { max-height: min(320px, var(--space, 320px)); }
+.popup { --space: var(--available-height, 100dvh); } /* the one of the library does not reach what is inside */
+.words .options { max-height: min(320px, var(--space) - 2px); }
 .places { width: min(400px, 100vw - 16px); }
-.places .options { max-height: 320px; }
+.places .options { max-height: min(320px, var(--space) - 74px); } /* the field and what went wrong go above */
 .options { display: block; overflow: hidden auto; padding: 5px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 .option { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 9px; border-radius: 7px; }
 .option > .icon { width: 20px; color: var(--quiet); mask-size: var(--size); }
