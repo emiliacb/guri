@@ -89,6 +89,21 @@ check("what is written goes over a text that was selected", async () => {
   expect(window.field("name").text).toBe("ok");
 });
 
+check("what scrolls says when its end is far, and each row when it goes over the top", async () => {
+  const draw = (first) => window.show("root", col({ key: "rows", wide: true, tall: true, scroll: "end", scrolled: ["scrolled"] }, Array.from({ length: 20 }, (_, i) => col({ key: `row ${i}`, h: 50, passed: ["passed", i], top: 0, above: i < first }))));
+  draw(0);
+  await act({}); // it is drawn
+  await until(() => heard.some(({ act: said }) => said?.[0] === "passed" && said[1] === 11));
+  expect(heard).toContainEqual({ act: ["passed", 11], above: true });
+  expect(heard).not.toContainEqual({ act: ["passed", 12], above: true });
+  expect(heard).not.toContainEqual({ act: ["scrolled"], far: true });
+  draw(12);
+  window.send({ center: "row 5" });
+  await act({});
+  await until(() => heard.some(({ far }) => far));
+  await until(() => heard.some(({ act: said, above }) => said?.[1] === 11 && above === false));
+});
+
 check("a text that the mouse selects arrives with the texts that it has", async () => {
   window.show("root", col({ wide: true, tall: true, pad: 20, together: true, selected: ["selected"], key: "texts" }, text("one two", { select: true }), text("three", { select: true })));
   await act({}); // it is drawn

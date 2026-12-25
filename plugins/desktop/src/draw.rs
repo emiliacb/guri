@@ -1,4 +1,6 @@
 //! Makes the elements of the trees that the plugin sends. The names that a node can have are in elements.js.
+use std::cell::Cell;
+
 use rune::rune_json::{Value, json};
 use rune::{Align, CaretStyle, Color, Cursor, Cx, Cycle, El, Image, KeyEvent, Link, ScrollSpec, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
@@ -350,9 +352,23 @@ impl Drawing<'_> {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
         }
         if let Some(what) = node.get("scrolled").cloned() {
-            made = made.on_scroll_tail_gap_if(200.0, move |_: &mut Ui, far| {
-                say(json!({ "act": what.clone(), "far": far }));
-                false
+            let was = Cell::new(is(node, "far"));
+            made = made.on_scroll_offset_state(move |_: &mut Ui, at, tx| {
+                let far = at.max[1] - at.offset[1] > at.viewport[1] / 2.0;
+                if was.replace(far) != far {
+                    say(json!({ "act": what.clone(), "far": far }));
+                }
+                tx.live_only();
+            });
+        }
+        if let Some(what) = node.get("passed").cloned() {
+            let (top, was) = (number(node.get("top")).unwrap_or(0.0), Cell::new(is(node, "above")));
+            made = made.on_drawn_layout_tx(move |_: &mut Ui, [_, y, ..], tx| {
+                let above = y < top;
+                if was.replace(above) != above {
+                    say(json!({ "act": what.clone(), "above": above }));
+                }
+                tx.live_only();
             });
         }
         if let Some(keys) = node.get("keys").cloned() {
