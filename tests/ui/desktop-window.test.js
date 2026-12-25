@@ -110,3 +110,17 @@ check("a text that the mouse selects arrives with the texts that it has", async 
   const said = await act({ do: "drag", x: 21, y: 28, tox: 400, toy: 28 });
   expect(said).toContainEqual({ act: ["selected"], text: "one two", texts: [{ path: expect.stringContaining("texts/"), text: "one two", whole: true }] });
 });
+
+check("a conversation says when its beginning is near, and again if it is after it gets more", async () => {
+  const lines = (from) => Array.from({ length: 200 - from }, (_, i) => text(`line ${from + i}`, { key: `line ${from + i}` }));
+  const show = (from) => window.show("root", col({ wide: true, tall: true }, col({ key: "long", scroll: "end", grow: 1, basis: 0, wide: true, scrolled: ["scrolled"], early: ["before"] }, lines(from))));
+  const asked = () => heard.filter(({ act: what }) => what?.[0] === "before").length;
+  show(100);
+  await act({});
+  expect(asked()).toBe(0);
+  window.send({ page: "long", by: -50 });
+  await until(() => asked() === 1, "the beginning is near");
+  await Bun.sleep(300); // it gets to the very top
+  show(50);
+  await until(() => asked() === 2, "the beginning is near again");
+});

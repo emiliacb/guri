@@ -83,6 +83,18 @@ test("a message after another of the same person says its time only with the mou
   await press("#terminal");
 });
 
+test("the old messages are drawn when the person gets near them", async () => {
+  guri.create("long", "emilia");
+  for (let i = 0; i < 170; i++) guri.dispatch({ channel: guri.channelId("long"), author: "ana", content: { text: `line ${i}.` } });
+  await press("#long");
+  await sees("line 169.");
+  expect(shown()).not.toContain("line 0.");
+  await desktop.hear({ act: desktop.nodes().find(({ early }) => early).early });
+  await sees("line 0.");
+  expect(desktop.nodes().some(({ early }) => early)).toBe(false);
+  await press("#terminal");
+});
+
 test("the last message of a person above the screen stays at the top, and a click goes to it", async () => {
   const pinned = () => desktop.nodes().find((node) => node.key === "pinned")?.label;
   const asked = desktop.nodes().filter(({ passed }) => passed);
