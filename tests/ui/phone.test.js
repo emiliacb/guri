@@ -17,13 +17,13 @@ async function tap(selector, text = "") {
   await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
   await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
-async function openLeft() {
-  await tap('#header [aria-label="Show the left sidebar"]');
-  await has("#left");
-  await until(async () => Math.round((await boxOf("#left")).left) === 0, "the drawer is in its place");
+async function openSide(where) {
+  await tap(`#header [aria-label="Show the ${where} sidebar"]`);
+  await has(`#${where}`);
+  await until(async () => Math.round((await boxOf(`#${where}`))[where]) === (where === "left" ? 0 : 390), "the drawer is in its place");
 }
 async function visit(name) {
-  await openLeft();
+  await openSide("left");
   await tap("#left .channel .open", name);
   await opens(`#${name}`);
   await gone("#left");
@@ -43,7 +43,7 @@ afterAll(close);
 
 test("the search of the sidebar stays when the drawer leaves", async () => {
   for (const from of [".find", '[aria-label="Go to or create a channel"]']) {
-    await openLeft();
+    await openSide("left");
     await tap(`#left ${from}`);
     await gone("#left");
     await Bun.sleep(300); // it closed a moment after the drawer
@@ -67,6 +67,25 @@ test("with the keyboard open the lists fit above it, with what is written in sig
   expect((await boxOf(".popup.words")).top).toBeGreaterThanOrEqual(0);
   await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
   await gone(".popup.words");
+  await size(390, 760);
+});
+
+test("a question leaves the field on the screen, and its options are read whole", async () => {
+  const path = "guri/emilia/prices";
+  tasks[path] = { agent: "guri", by: "guri", from: null, state: "needs", step: "", since: Date.now(), result: "", needs: { id: 7, failed: false, text: "Which price goes first?", questions: [
+    { text: "Which price do people see first, the one of each month or the one of the whole year?", why: "It changes the order of the page.", many: false, options: [{ title: "Month", note: "What most pages like this one do, because it looks cheaper to who sees it for the first time" }, { title: "Year, with the discount for who pays the whole of it when it begins" }, { title: "Both" }] },
+  ] } };
+  guri.create(path, "emilia", "guri");
+  guri.editChannel(guri.channelId(path), { goal: "the page has the prices" });
+  guri.onChange();
+  await openSide("right");
+  await tap("#right .job .open", "prices");
+  await gone("#right");
+  await has("#question .option", "Month");
+  for (const text of ["small", "b"]) expect(await value(`Math.max(...[...document.querySelectorAll("#question .option ${text}")].map((one) => one.offsetHeight))`)).toBeGreaterThan(30); // more than one line
+  await size(390, 400);
+  await until(async () => (await boxOf("#box")).bottom <= 400, "the field is on the screen");
+  await tap("#question .after button", "Skip");
   await size(390, 760);
 });
 
