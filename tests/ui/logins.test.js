@@ -228,6 +228,37 @@ test("who has an invitation links their account in the terminal too", async () =
   expect(terminal.output).not.toContain("a password of leo");
 }, 30_000);
 
+test("who has an invitation pastes it in the desktop, chooses a password and links their account", async () => {
+  google.account = { sub: "5005", email: "ada@example.com" };
+  const desktop = createDesktop(guri);
+  const { press, sees, sent } = desktop;
+  const { code } = guri.sessions.invite("ada");
+  await desktop.open();
+  await press("Log in");
+  await sees("paste their link as your username");
+  await desktop.hear({ act: ["focus", "name"] });
+  await desktop.write(`${PAGE}/#invite=${"x".repeat(43)}`);
+  await sees("Welcome to guri");
+  expect(desktop.text("name")).toBe("");
+  await desktop.login("a password of ada", "ada");
+  await sees("that invitation is not valid anymore");
+  await desktop.key("escape");
+  await sees("Log in to guri");
+  await desktop.write(`${PAGE}/#invite=${code}`);
+  await sees("Choose it and link Google");
+  await desktop.write("ada");
+  await desktop.key("enter");
+  await desktop.write("a password of ada");
+  await press("Choose it and link Google");
+  const { open } = await until(() => sent.findLast((line) => line.open), "the browser opens");
+  await sees("Channels");
+  await cdp("Page.navigate", { url: open });
+  await choose();
+  await sees("can log in as you now");
+  expect(linked("ada")).toBe("ada@example.com");
+  desktop.stop();
+}, 20_000);
+
 test("the desktop opens the browser, which comes back to it, and it links and unlinks in its settings", async () => {
   const desktop = createDesktop(guri);
   const { press, sees, sent } = desktop;
