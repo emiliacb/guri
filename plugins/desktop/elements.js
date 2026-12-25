@@ -3,7 +3,7 @@
  *   - t: row, col, text, field, icon, image, or part, which is the tree of that name. `in` is what it has inside, and `key` names it.
  *   - its place: w h minw minh maxw maxh grow shrink basis pad px py pt pr pb pl gap wide tall whole middle center baseline end between flow,
  *     `pin` with the distance to each side, `over` with the `key` that it goes next to, and `scroll`: y, x, or end when it stays at its end.
- *   - its look: fill hover color border edge focused glow sides radius shadow opacity size weight line track mono tabular italic wrap pretty mid right cut lines, `group` with `hovered` and
+ *   - its look: fill hover color border edge focused glow sides radius shadow opacity size weight line track mono tabular italic wrap pretty anywhere mid right cut lines, `group` with `hovered` and
  *     `unhovered` for what is only seen with the mouse over the group, or without it, and with `lit` for the color that it has then, and pulse. `edge` is the border with the mouse over it, `focused` the one with the keys inside, `glow` what is around it then, `ring` says that the arrows chose it, and `keyed` that it is only seen by who uses the keys. `sides` is a border by side, of its color or of the one of the lines. A color is one of colors.js, or "#light|#dark", with "/50" for its opacity.
  *   - what it is for who does not see it: role label checked expanded level help helpkeys.
  *   - what it does: do rest (a click where there is nothing else) alt near (the mouse is over it) drop scrolled selected (what the mouse took of the texts that are `together`) keys modal submit. Each one is what the window says back when it happens. `off` if it cannot now. A field whose text is `picked` is born with it selected.
@@ -20,6 +20,8 @@ const inside = (children) => children.flat(Infinity).filter(Boolean);
 export const row = (props, ...children) => ({ t: "row", middle: true, ...props, in: inside(children) });
 export const col = (props, ...children) => ({ t: "col", ...props, in: inside(children) });
 export const text = (s, props) => ({ t: "text", s: String(s ?? ""), color: "text", ...props });
+/** A link that is said as it is. */
+export const linkText = (href, { under, ...props }) => ({ t: "text", runs: [{ s: href, under, do: ["open", href] }], ...props });
 export const icon = (name, props) => ({ t: "icon", name, size: 16, color: "quiet", ...props });
 export const part = (name, props) => ({ t: "part", name, ...props });
 export const space = (props) => ({ t: "col", grow: 1, ...props });

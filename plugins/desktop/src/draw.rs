@@ -205,6 +205,7 @@ impl Drawing<'_> {
                     "between" => made.justify_between(),
                     "flow" => made.flex_wrap(),
                     "wrap" => if is(node, "pretty") { made.wrap() } else { made.wrap().wrap_greedy() },
+                    "anywhere" => made.wrap_anywhere(),
                     "mid" => made.align(Align::Center),
                     "right" => made.align(Align::End),
                     "cut" => made.truncate(),

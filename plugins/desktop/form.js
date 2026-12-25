@@ -1,6 +1,6 @@
 /** The dialog that asks for something: a yes, a secret, or what a setting needs. There is one at a time. */
-import { withoutSpaces } from "guri/ui";
-import { button, col, field, icon, row, text } from "./elements.js";
+import { isLink, withoutSpaces } from "guri/ui";
+import { button, col, field, icon, linkText, row, text } from "./elements.js";
 
 const isWritten = ({ type }) => type !== "choice";
 const keyOf = (i) => `form ${i}`;
@@ -86,7 +86,7 @@ export function createForm({ window, redraw, focus, menu }) {
           text(title, { size: 16, weight: 600, track: -0.01, role: "heading", wrap: true }),
           col({ gap: 14, wide: true, pt: fields.length ? 8 : 6 }, says(help),
             command && fields.length > 0 && says("Run this in a terminal of yours, and paste here what it gives you:"),
-            command && row({ gap: 8, pl: 13, pr: 7, py: 7, radius: 9, fill: "back", border: "line", wide: true }, text(command, { mono: true, size: 13, select: true, grow: 1, basis: 0, shrink: true, ...(fields.length ? { cut: true } : { wrap: true }) }), button(copied ? "Copied" : "Copy", ["copy", command], "", { minw: 82, small: true, icon: copied ? "check" : "copy", sign: 16, key: "copy the command" })),
+            command && row({ gap: 8, pl: 13, pr: 7, py: 7, radius: 9, fill: "back", border: "line", wide: true }, (isLink(command) ? linkText : text)(command, { mono: true, size: 13, line: 15, select: true, grow: 1, basis: 0, shrink: true, ...(isLink(command) && { color: "accent", under: "accent" }), ...(fields.length ? { cut: true } : { anywhere: true }) }), button(copied ? "Copied" : "Copy", ["copy", command], "", { minw: 82, small: true, icon: copied ? "check" : "copy", sign: 14, key: "copy the command" })),
             fields.map((one, i) => inputNode(one, i, i === fields.length - 1, chosen[i])),
             says(confirm),
             problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),

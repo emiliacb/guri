@@ -1,5 +1,5 @@
 /** The dialogs of the settings: what an option asks for before its change, and what a change answers. */
-import { withoutSpaces } from "/ui.js";
+import { isLink, saidApart, withoutSpaces } from "/ui.js";
 import { openDialog, plain, questionDialog, wrapped } from "./dialog.js";
 import { element } from "./element.js";
 import { icon } from "./icon.js";
@@ -17,16 +17,8 @@ function copyButton(text, copy) {
 
 /** A link opens in another tab. */
 export const linkNode = (href) => Object.assign(element("a", "", href), { href, target: "_blank", rel: "noreferrer" });
-export const isLink = (text) => /^https?:\/\/\S+$/.test(text);
 
 const toCopy = (text, copy) => element("div", "command", element("code", "", isLink(text) ? linkNode(text) : text), copyButton(text, copy));
-
-/** What is said, without what is below it to open or to copy if a sentence ends with it. */
-function without(text, shown) {
-  const [before, after, ...more] = text.split(shown);
-  const says = before.trimEnd();
-  return says.endsWith(":") && !more.length ? `${says.slice(0, -1)}.${after.replace(/^\./, "")}` : text;
-}
 
 /** Asks before a change. @returns {Promise<boolean>} */
 export const sureDialog = ({ title, confirm, label, danger }) => new Promise((done) => {
@@ -43,7 +35,7 @@ export const answerDialog = (title, text, shown, copy) => new Promise((done) => 
     dialog.api.close();
     done();
   };
-  const { dialog } = openDialog("answer", title, leave, element("p", "said-whole", without(text, shown)), toCopy(shown, copy), element("div", "buttons", close));
+  const { dialog } = openDialog("answer", title, leave, element("p", "said-whole", saidApart(text, shown)), toCopy(shown, copy), element("div", "buttons", close));
   close.onclick = leave;
   dialog.api.open();
   close.focus();

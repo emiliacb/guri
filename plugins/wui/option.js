@@ -1,6 +1,7 @@
 /** An option of the settings: what it is, what it has and what changes it, by its type, as src/settings.js says them. This never knows what one is for. */
+import { isLink } from "/ui.js";
 import { button, element } from "./element.js";
-import { isLink, linkNode } from "./form.js";
+import { linkNode } from "./form.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 

@@ -1,6 +1,6 @@
 /** The settings, in the place of the conversation: the sections at the left, and the options of the one that is open. */
-import { createPanel, when } from "guri/ui";
-import { avatar, button, col, icon, iconButton, longField, row, text } from "./elements.js";
+import { createPanel, isLink, saidApart, when } from "guri/ui";
+import { avatar, button, col, icon, iconButton, linkText, longField, row, text } from "./elements.js";
 import { signs } from "./keys.js";
 import { LIGHTS } from "./left.js";
 
@@ -14,10 +14,10 @@ const small = (label, action, ink) => button(label, action, "", { small: true, i
 
 /** By type, what is at the end of the row of an option. `at` finds the option again. */
 const CONTROLS = {
-  text: ({ value }) => [short(String(value ?? ""))],
-  write: ({ title, name, value, kind }, at, isNew) => kind === "long" ? [small("Edit", ["set", "write", at])] : [
+  text: ({ value }) => [(isLink(String(value)) ? linkText : text)(String(value ?? ""), { color: "quiet", under: "strong", anywhere: true, right: true, maxw: 364 })],
+  write: ({ title, name, value, kind, min, max }, at, isNew) => kind === "long" ? [small("Edit", ["set", "write", at])] : [
     isNew && button("Save", ["set", "line", at], "primary", { small: true, key: `save ${name}` }),
-    row({ w: kind === "number" ? 84 : 180, h: 28, px: 9, radius: 7, border: "strong", focused: "accent", fill: "raised" }, { t: "field", key: lineOf({ name }), value: String(value ?? ""), label: title, color: "text", wide: true, right: kind === "number", submit: ["set", "line", at], ...(isNew && { keys: { escape: ["set", "restore", at] } }) }),
+    row({ w: kind === "number" ? 84 : 180, h: 28, px: 9, radius: 7, border: "strong", focused: "accent", fill: "raised", ...(kind === "number" && { help: `From ${min} to ${max}` }) }, { t: "field", key: lineOf({ name }), value: String(value ?? ""), label: title, color: "text", wide: true, right: kind === "number", submit: ["set", "line", at], ...(isNew && { keys: { escape: ["set", "restore", at] } }) }),
   ],
   choice: ({ value, choices, other }, at) => choices.length && choices.every(({ color }) => color) ? [
     row({ gap: 10 }, choices.map((one, i) => row({ key: `dot ${at} ${i}`, w: 20, h: 20, radius: 10, fill: one.color, role: "radio", label: one.title, help: one.title, checked: one.value === value, do: ["set", "pick", at, i] }, one.value === value && col({ pin: [-4, -4, -4, -4], radius: 14, border: "text" })))),
@@ -58,7 +58,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
   async function send({ title, type }, change, given, signal) {
     try {
       const { text: said, copy } = await panel.change(change, given, { signal, show: () => form.tell("Choose your account in the page that opened in your browser, and then this goes on by itself.") });
-      if (copy) setTimeout(() => form.open({ title, help: said, command: copy })); // when the one that asked is closed
+      if (copy) setTimeout(() => form.open({ title, help: saidApart(said, copy), command: copy })); // when the one that asked is closed
       else if (said && ["action", "secret", "keys"].includes(type)) app.state.notice = said;
     } catch ({ message, account }) {
       if (!account?.locked) return message;
@@ -225,7 +225,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     isWriting: () => Boolean(writing) || shown.some(isNew),
     keys: () => waiting ? { any: ["set", "pressed"] } : writing || shown.some(isNew) ? {} : { escape: ["set", "leave"], up: ["set", "step", -1], down: ["set", "step", 1] },
     tree() {
-      const { error, loading } = panel.read();
+      const { error } = panel.read();
       const section = current();
       shown = [];
       return row({ key: "settings", wide: true, tall: true, middle: false },
@@ -237,8 +237,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
           ]))),
         col({ key: `settings ${section?.name}`, scroll: "y", grow: 1, basis: 0, tall: true, middle: true, pl: 21, pr: 20, pt: 44, pb: 44 },
           col({ maxw: 640, wide: true },
-            error && text(`The settings could not be read: ${error}`, { color: "bad", wrap: true, role: "status" }),
-            !section && loading && text("Reading the settings…", { color: "quiet" }),
+            error && text(error, { size: 13, color: "bad", wrap: true, role: "status" }),
             section && [text(section.title, { size: 22, line: 29.7, weight: 600, track: -0.02, role: "heading" }), section.help && text(section.help, { color: "quiet", wrap: true }), section.groups.map((group, i) => groupNodes(section, group, i))])));
     },
   };
