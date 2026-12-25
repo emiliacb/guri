@@ -27,6 +27,11 @@ export const halfOf = ({ state }, { id, edited, content: { text } }) => state.ha
 /** Keeps what is half written in a message, until it is saved or the person leaves it as it was: then there is no `half`. */
 export function keepHalf({ state }, id, half) { state.half = { ...state.half, [id]: half }; }
 
+/** Says that a change was not saved to who is not looking at its message anymore. Its `half` is there. */
+export function tellUnsaved({ state, titleOf }, channel, problem) {
+  state.notice = `What you changed in ${titleOf(channel)} was not saved, and it is there when you change that message again. ${problem}`;
+}
+
 /**
  * @param {object} options
  * @param {any} options.app
@@ -76,19 +81,24 @@ export function createEditing({ app, field, redraw }) {
       if (text === mine.text) return this.cancel();
       if (!text.trim()) return void (state.notice = "write something, or press Escape to leave it as it was");
       mine.sent = true;
+      let problem;
       try {
         const theirs = await saveText(app, mine, text, mine.versions);
         if (theirs) {
           mine.versions = theirs.edited.versions;
-          state.notice = `${theirs.edited.author} changed it before you. Look at it above, and save again to leave yours`;
+          problem = `${theirs.edited.author} changed it before you`;
+          state.notice = `${problem}. Look at it above, and save again to leave yours`;
         } else {
           keepHalf(app, mine.id);
           if (state.editing === mine) stop();
         }
       } catch ({ message }) {
-        state.notice = message;
+        state.notice = problem = message;
       }
-      if (state.editing === mine && !field.text()) field.set(text);
+      if (problem && state.editing !== mine) {
+        keepHalf(app, mine.id, { from: mine.versions, written: text });
+        tellUnsaved(app, mine.channel, problem);
+      } else if (problem && !field.text()) field.set(text);
       mine.sent = false;
       redraw();
     },
