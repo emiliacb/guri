@@ -1,5 +1,6 @@
 /** An option of the settings: what it is, what it has and what changes it, by its type, as src/settings.js says them. This never knows what one is for. */
 import { button, element } from "./element.js";
+import { isLink, linkNode } from "./form.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 
@@ -37,7 +38,7 @@ function dots({ title, choices, value, other }) {
 
 /** By type, what goes at the end of the row. */
 const CONTROLS = {
-  text: ({ value }) => [/^https?:\/\/\S+$/.test(value) ? Object.assign(element("a", "value", value), { href: value, target: "_blank", rel: "noreferrer" }) : quiet(String(value ?? ""))],
+  text: ({ value }) => [isLink(String(value)) ? Object.assign(linkNode(value), { className: "value" }) : quiet(String(value ?? ""))],
   write: (option) => option.kind === "long" ? [press("write", "Edit")] : [lineForm(option)],
   choice: (option) => option.choices.length && option.choices.every(({ color }) => color) ? dots(option) : [Object.assign(press("choose", option.choices.find((one) => one.value === option.value)?.title ?? "none", "choose"), { ariaHasPopup: "menu" })],
   switch: ({ title, value, now }) => [...(now === undefined ? [] : [quiet(value ? "not on yet" : "not off yet")]), Object.assign(button("switch", "switch"), { role: "switch", ariaChecked: String(Boolean(value)), ariaLabel: title })],

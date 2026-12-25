@@ -89,6 +89,7 @@ ui-dialog-title { display: block; font-size: 16px; font-weight: 600; letter-spac
 .dialog p:not(.problem) { color: var(--quiet); }
 .dialog .command { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--back); }
 .dialog code { flex: 1; min-width: 0; overflow-x: auto; font: 13px ui-monospace, monospace; user-select: all; white-space: nowrap; }
+.dialog code a { display: block; color: var(--accent); text-underline-offset: 3px; }
 .command .button { min-width: 82px; }
 .buttons { display: flex; justify-content: end; gap: 8px; margin-top: 4px; }
 .question .buttons { margin-top: 20px; }
