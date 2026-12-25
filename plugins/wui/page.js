@@ -340,9 +340,12 @@ function openChat(app) {
     navigation.close();
     if (getSelection().isCollapsed) focusField();
   });
-  addEventListener("keydown", (event) => { // when nothing has the keys, or the page does. What had them is the target, because a dialog is already closed here
-    if (event.key !== "Escape" || !(event.target === document.body || page.contains(event.target))) return;
-    if (page.hidden) address.leave();
+  addEventListener("keydown", (event) => { // when nothing has the keys, or a button or the page does. What had them is the target, because a dialog is already closed here
+    const { key, target } = event;
+    if (key !== "Escape") return;
+    if (chat.contains(target) && !target.matches("input, textarea")) focusField();
+    else if (target !== document.body && !page.contains(target)) return;
+    else if (page.hidden) address.leave();
     else pages[address.at().name].escape();
   });
   field.addEventListener("input", address.leave); // who writes wants to see it
