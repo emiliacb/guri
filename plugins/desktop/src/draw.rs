@@ -150,7 +150,7 @@ impl Drawing<'_> {
 
     fn field(&self, node: &Value) -> El {
         let name = string(node, "key").to_string();
-        let Some(field) = self.ui.fields.get(&name) else { return rune::el() };
+        let Some(field) = self.ui.fields.get(&name).or_else(|| self.ui.gone.get(&name)) else { return rune::el() };
         // What is picked is as tall as a line, and the caret is shorter than it. The page has both of the same height.
         let (from, to) = field.edit.range();
         let font = if from == to && !is(node, "long") { self.font(node).lh(number(node.get("size")).unwrap_or(14.0) * 1.5) } else { self.font(node) };

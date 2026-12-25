@@ -19,6 +19,8 @@ pub struct Field {
 pub struct Ui {
     pub parts: HashMap<String, Value>,
     pub fields: HashMap<String, Field>,
+    /// The ones that the plugin forgot, while a tree still shows them: what closes is drawn with them.
+    pub gone: HashMap<String, Field>,
     pub icons: HashMap<String, IconSource>,
     pub images: HashMap<String, Image>,
     pub cache: Option<ImageCache>,
@@ -94,6 +96,10 @@ fn colors(value: Option<&Value>) -> HashMap<String, Color> {
     pairs.iter().filter_map(|(name, one)| Some((name.clone(), rune::color::hex(one.as_str()?)?))).collect()
 }
 
+fn has_field(node: &Value, name: &str) -> bool {
+    (string(node, "t") == "field" && string(node, "key") == name) || node.get("in").and_then(Value::as_array).unwrap_or(&[]).iter().any(|child| has_field(child, name))
+}
+
 impl Ui {
     /// A name of the theme, a #color or a "#light|#dark", with "/12" after it for its opacity in percent.
     pub fn color(&self, name: &str, dark: bool) -> Color {
@@ -144,6 +150,7 @@ impl Ui {
                     let tree = message.get("tree").cloned().unwrap_or_default();
                     self.find_fields(&tree);
                     self.parts.insert(value.as_str().unwrap_or("").to_string(), tree);
+                    self.gone.retain(|name, _| self.parts.values().any(|tree| has_field(tree, name)));
                 }
                 "theme" => {
                     self.light = colors(value.get("light"));
@@ -163,7 +170,7 @@ impl Ui {
                     }
                 },
                 "set" => self.set(value),
-                "forget" => { self.fields.remove(value.as_str().unwrap_or("")); }
+                "forget" => self.gone.extend(self.fields.remove_entry(value.as_str().unwrap_or(""))),
                 "focus" => match value.as_str().unwrap_or("") {
                     "" => tx.blur(),
                     key => tx.focus_when_shown(key, false),
