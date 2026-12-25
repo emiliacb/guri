@@ -1,6 +1,7 @@
-/** What is in the center: a list or a board of a plugin. */
+/** What is in the center: a list or a board of a plugin, or what was changed before. */
 import { lasted, plainText } from "guri/ui";
-import { LOW, avatar, button, col, dot, row, text } from "./elements.js";
+import { LOW, avatar, button, col, dot, icon, row, text } from "./elements.js";
+import { markdownNodes } from "./markdown.js";
 
 const COLUMN = 200; // of a board, at least. A narrower window goes through them
 
@@ -38,4 +39,13 @@ export function boardTree(app, { columns, ...view }, chosen, room) {
   return row({ key: "board", middle: false, gap: 14, px: 20, pt: 18, grow: 1, basis: 0, wide: true, ...(!fits && { scroll: "x" }) }, columns.map(({ title, cards }, i) => col({ key: `column ${title}`, ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: COLUMN, minw: COLUMN }), tall: true, gap: 8 },
     row({ gap: 6, px: 4, baseline: true, middle: false }, text(title, { size: 13, weight: 600, color: "quiet", role: "heading" }), cards.length > 0 && text(cards.length, { size: 10.8333, tabular: true, color: "quiet" })),
     col({ key: `cards ${title}`, scroll: "y", grow: 1, basis: 0, wide: true, gap: 8, pb: 18 }, cards.length ? cards.map((card) => cardNode(app, card, card.id === chosen, i === columns.length - 1)) : text("Nothing", { size: 13, color: "quiet", px: 4 })))));
+}
+
+/** One line for each change, which opens to what there was before. */
+export function logTree(app, { rows, ...view }, chosen) {
+  return col({ key: "log", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, pad: 20 }, col({ maxw: 720, wide: true },
+    row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back", help: "Go back to the conversation", helpkeys: ["Esc"] })), col({ h: 14 }), said(view),
+    rows.map(({ id, title: line, open, versions }) => col({ key: `change ${id}`, wide: true },
+      row({ key: `changed ${id}`, minh: 36, px: versions.length ? 8 : 30, gap: 8, radius: 8, wide: true, label: line, ...(id === chosen && { ring: true }), ...(versions.length && { hover: "hover", role: "button", expanded: open, do: ["center", "fold", id] }) }, versions.length > 0 && icon(open ? "chevron-down" : "chevron-right", { size: 14 }), text(line, { wrap: true, grow: 1, basis: 0, shrink: true })),
+      open && col({ wide: true, gap: 10, pt: 4, pb: 12, pl: 30 }, versions.map((one, i) => row({ key: `had ${i}`, middle: false, gap: 12, wide: true }, col({ w: 2, fill: "strong" }), col({ grow: 1, basis: 0, shrink: true }, text(one.title, { size: 12, color: "quiet" }), col({ wide: true, gap: 8 }, markdownNodes(app, one.text, `had ${id} ${i}`))))))))));
 }
