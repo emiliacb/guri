@@ -522,6 +522,7 @@ export class Guri extends Db {
       this.saveConfig(this.config = before);
       throw error;
     }
+    this.refreshViewOf(from);
     this.onChange();
     return id;
   }

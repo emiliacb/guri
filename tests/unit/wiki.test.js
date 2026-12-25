@@ -59,6 +59,10 @@ test("the screens ask again when a page changes, and its channel says that it is
   const written = refreshes();
   await emilia.ask(`PATCH /messages/${id}`, { text: "Hello, all" });
   await until(() => refreshes() > written);
+  const named = refreshes();
+  await emilia.ask(`PATCH /channels/${guri.channelId("wiki/food")}`, { name: "drinks" });
+  await until(() => refreshes() > named);
+  await emilia.ask(`PATCH /channels/${guri.channelId("wiki/drinks")}`, { name: "food" });
   expect(emilia.of("view").find(({ id }) => id === "GET /wiki")).toMatchObject({ kind: "pages", icon: "book", place: "center", channel: "wiki" });
 });
 
