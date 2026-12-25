@@ -296,7 +296,9 @@ test("a phone that is on its side leaves all its width to the conversation, and 
   await gone("#left");
 });
 
-test("a touch outside of the window of the keys closes it", async () => {
+test("a touch outside of the window of the keys closes it, on a tablet", async () => {
+  await size(844, 1100);
+  await until(() => value("!document.documentElement.matches('[data-phone]')"), "it is not a phone");
   await value("document.activeElement.blur()");
   await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "?", code: "Slash", text: "?", windowsVirtualKeyCode: 191 });
   await has(".keys .option", "Searches");
@@ -304,6 +306,8 @@ test("a touch outside of the window of the keys closes it", async () => {
   await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 200, y: 20 }] });
   await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await gone(".keys");
+  await size(390, 760);
+  await gone("#left");
 });
 
 test("a ? in the empty field is only written on a phone", async () => {
@@ -405,6 +409,27 @@ test("the archived are at the foot of the right sidebar, open or not", async () 
   expect(archive.top).toBeGreaterThanOrEqual(list.bottom);
   await tap("#right .hide");
   await gone("#right");
+});
+
+test("a phone, which has no keys, does not speak of them", async () => {
+  await value("document.activeElement.blur()");
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "?", code: "Slash", text: "?", windowsVirtualKeyCode: 191 });
+  await Bun.sleep(100);
+  expect(await value('Boolean(document.querySelector(".keys"))')).toBe(false);
+  await tap("#header .more button"); // now the page is used with the keys, which is when it said them
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
+  await has(".menu .item", "Rename…");
+  expect(await value('[...document.querySelectorAll("kbd, .ways, .item small")].some((one) => one.checkVisibility())')).toBe(false);
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await gone(".menu");
+  await value("location.hash = '#/settings'");
+  await has("#page .sections .open", "Profile");
+  await gone("#page .sections .open", "Shortcuts");
+  await size(1300, 760);
+  await has("#page .sections .open", "Shortcuts");
+  await size(390, 760);
+  await value("location.hash = ''");
+  await has("#header");
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

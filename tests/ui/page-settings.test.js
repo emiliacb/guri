@@ -60,7 +60,7 @@ test("a narrow window shows the list of the sections, and then one", async () =>
   await value('location.hash = "#/settings"');
   await has(".sections");
   await gone("#page h1");
-  for (const name of ["Profile", "Accounts", "Notifications", "Shortcuts", "Agents", "People", "Plugins", "Advanced"]) {
+  for (const name of ["Profile", "Accounts", "Notifications", "Agents", "People", "Plugins", "Advanced"]) {
     await go(name);
     await gone(".sections");
     expect(await value("document.documentElement.scrollWidth <= innerWidth"), name).toBe(true);
