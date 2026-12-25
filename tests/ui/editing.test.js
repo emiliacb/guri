@@ -82,7 +82,9 @@ test("a part of a page is changed in its place", async () => {
   await sees("Eat fish");
   await click("Edit", { after: "Eat fish" });
   await sees("Changing what you wrote");
-  await press(" and rice\r");
+  await press(" and rice");
+  await click("Edit", { after: "Eat fish" }); // it is being changed already
+  await press("\r");
   await sees("Eat fish and rice");
   await sees("edited by emilia");
   await press(PICK);
