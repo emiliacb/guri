@@ -57,7 +57,7 @@ test("a page is never called a channel", async () => {
   expect(await value('document.querySelector("#chat").innerText.includes("#wiki")')).toBe(false);
 });
 
-test("a part is changed where it is", async () => {
+test("a part is changed where it is, with its changes", async () => {
   await write("Two places near the river");
   await click(".part .text", "Two places");
   await click(".part-edit");
@@ -65,7 +65,10 @@ test("a part is changed where it is", async () => {
   await press("Enter"); // a line more
   await click(".part button", "Save");
   await has(".part .text", "Two places near the river, open on Mondays");
-  await has(".part .changed", "edited by emilia");
+  await click(".part .changed", "edited by emilia");
+  await click(".change .open", "emilia changed the text");
+  await has(".change .version", "Two places near the river");
+  await press("Escape");
 });
 
 test("what guri says when an agent could not finish is not for changing", async () => {

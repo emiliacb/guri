@@ -1,4 +1,4 @@
-/** A message of anybody is changed in the browser. */
+/** A message of anybody is changed in the browser, and what it had before is there. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { createGateway } from "../setup.js";
@@ -38,12 +38,25 @@ test("what somebody else wrote is changed in its place, and says who did it", as
   expect(await value('document.querySelectorAll(".message").length')).toBe(1);
 });
 
+test("its changes are one line for each, with what it said in the ones that are opened", async () => {
+  await click(".changed", "edited by emilia");
+  await has("#header h1", "Changes of what ana wrote");
+  await click(".change .open", "emilia changed the text");
+  await has(".change .version", "the plan is ready");
+  await click(".change .open", "emilia changed the text");
+  await gone(".change .version");
+  await click(".of-log .button", "Back");
+  await has(".message .text", "the plan is ready and long");
+  await change(id, "the plan is short", 2);
+  await has(".message .changed", "edited by ana");
+});
+
 test("who writes over a change of somebody else keeps their text, and knows what the other one says", async () => {
-  await click(".message .text", "the plan is ready and long");
+  await click(".message .text", "the plan is short");
   await click(".message:hover .edit");
   await value('document.querySelector(".message textarea").select()');
   await type("my plan");
-  await change(id, "the plan of ana", 2);
+  await change(id, "the plan of ana", 3);
   await click(".message button", "Save");
   await has(".message .problem", "ana changed it while you were writing, and now it says: “the plan of ana”");
   expect(await value('document.querySelector(".message textarea").value')).toBe("my plan");

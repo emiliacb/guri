@@ -1,6 +1,7 @@
 /** What is in the place of the conversation: what a view of a plugin shows. What there is, and what the keys do, is in createCenter(). */
 import { button, capital, element } from "./element.js";
 import { drawBoard } from "./board.js";
+import { drawChanges } from "./changes.js";
 import { isNew, keep } from "./keep.js";
 import { newsDot } from "./sidebar.js";
 import { createWiki } from "./wiki.js";
@@ -21,6 +22,7 @@ function updateItem(node, row) {
 
 const DRAW = {
   board: drawBoard,
+  log: drawChanges,
   list(node, { rows, title }) {
     if (!node.list) node.replaceChildren(node.top = element("h1"), node.list = element("div", "items"));
     node.top.textContent = title;
@@ -43,6 +45,10 @@ export function createCenterPage({ node, app, navigation, on }) {
   node.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     if (!pressed && getSelection().isCollapsed && !target.closest("form")) on.close();
+    if (pressed?.act === "back") {
+      center.leave();
+      on.redraw();
+    }
     if (!pressed || (shown.kind === "pages" && wiki.click(pressed)) || pressed.act !== "run") return;
     const { stop } = pressed.closest(".stop");
     center.run(stop, pressed.key);
@@ -55,7 +61,7 @@ export function createCenterPage({ node, app, navigation, on }) {
       node.hidden = !view;
       if (node.hidden) return;
       if (shown?.path !== view.path || shown?.kind !== view.kind) { // until it is loaded it is a list
-        Object.assign(body, { list: undefined, board: undefined, wiki: undefined });
+        Object.assign(body, { list: undefined, board: undefined, wiki: undefined, changes: undefined });
         body.replaceChildren();
         node.replaceChildren(body, note);
       }

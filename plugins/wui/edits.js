@@ -4,20 +4,21 @@ import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { textForm } from "./text.js";
 
-/** What goes below a text: who changed it, and the button to change it. */
-export const editsNode = (change = button("edit", "icon-button edit", icon("edit", { size: 14 }))) => element("div", "edits", element("p", "changed"), change);
+/** What goes below a text: who changed it, which opens its changes, and the button to change it. */
+export const editsNode = (change = button("edit", "icon-button edit", icon("edit", { size: 14 }))) => element("div", "edits", button("changes", "changed"), change);
 
 export function updateEdits(node, message) {
   const { author, edited } = message;
   const [about, edit] = node.children;
   about.hidden = !edited;
   if (edited) about.textContent = editedBy(edited);
+  if (edited) about.title = "What it said before";
   edit.hidden = !canEdit(message);
   edit.ariaLabel = `Change what ${author} wrote`;
 }
 
-/** @param {{ app: any, redraw: () => void, close: () => void }} options `close` gives the keys back */
-export function createEdits({ app, redraw, close }) {
+/** @param {{ app: any, navigation: any, redraw: () => void, close: () => void }} options `close` gives the keys back */
+export function createEdits({ app, navigation, redraw, close }) {
   /** The text is written again in its place. `body` has it, and the node of its edits. */
   function change(message, body) {
     let from = message.edited?.versions ?? 1;
@@ -30,7 +31,7 @@ export function createEdits({ app, redraw, close }) {
         const theirs = await saveText(app, message, text, from);
         if (!theirs) return;
         from = theirs.edited.versions;
-        return `${theirs.edited.author} changed it while you were writing, and now it says: “${theirs.content.text}”. Save again to leave yours.`;
+        return `${theirs.edited.author} changed it while you were writing, and now it says: “${theirs.content.text}”. Save again to leave yours. The other one stays in its changes.`;
       } catch (error) {
         return error.message;
       }
@@ -40,10 +41,11 @@ export function createEdits({ app, redraw, close }) {
     form.start();
   }
 
-  /** @returns {boolean} whether the button was this one */
+  /** @returns {boolean} whether the button was one of these */
   return function click(pressed, message) {
-    if (pressed.act !== "edit") return false;
-    change(message, pressed.closest(".body"));
+    if (pressed.act === "edit") change(message, pressed.closest(".body"));
+    else if (pressed.act !== "changes") return false;
+    else navigation.center.run(`message ${message.id}`, "h");
     redraw();
     return true;
   };

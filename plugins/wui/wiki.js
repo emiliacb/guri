@@ -30,7 +30,7 @@ function linkPages(node, pages) {
  */
 export function createWiki(app, navigation, on) {
   const { center } = navigation;
-  const clickEdits = createEdits({ app, redraw: on.redraw, close: on.close });
+  const clickEdits = createEdits({ app, navigation, redraw: on.redraw, close: on.close });
   const naming = createNaming(on.redraw); // a page that gets another name, or that gets one inside
   let attended; // the field that already has the keys
 
