@@ -205,7 +205,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (key === "ctrl+x" || (key === "ctrl+o" && !center.covers())) {
       if (key === "ctrl+x") center.pick();
       else if (menu) menu();
-      else sides.menu(undefined, state.channel);
+      else sides.menu(undefined, center.page() ?? state.channel);
       return true;
     }
     if (key === "backspace" && erase()) return true;

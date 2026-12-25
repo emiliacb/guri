@@ -112,6 +112,16 @@ test("Ctrl+O shows the options of the page that is open", async () => {
   await press(ESCAPE);
 });
 
+test("Ctrl+O shows the options of the page that the keys chose in the list", async () => {
+  await press("\x18");
+  await until(async () => { await press(UP); return terminal.chosen().includes("Lisbon trip"); });
+  await press("\x0f");
+  await click("Rename…");
+  await until(() => seen().includes("Enter renames it") && seen().includes("│ lisbon trip"), seen); // its name, and not the title
+  await press(ESCAPE, ESCAPE);
+  await until(() => !seen().includes("Escape goes back"));
+});
+
 test("a page gets another name, and one inside it, from its options", async () => {
   await press("\x0f");
   await sees("Rename…");

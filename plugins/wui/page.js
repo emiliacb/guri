@@ -123,7 +123,7 @@ function openChat(app) {
   /** After the next draw, because a dialog that closes gives the keys to the field. */
   function showOptions() {
     redraw();
-    setTimeout(() => header.querySelector(".more:not([hidden]) button")?.click());
+    setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden]) button"))?.click());
   }
 
   const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, keys: "browser", hide: () => { if (!chat.hidden) sides.toggle("left"); }, menu: showOptions, openSettings: (section) => address.go("settings", section || undefined) });

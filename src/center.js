@@ -112,7 +112,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     if (kind === "board") return [{ id: TABS, does: [] }, ...columns.flatMap(({ cards }, column) => cards.filter(({ actions }) => actions.length).map(({ id, actions }) => ({ id, column, does: doing(actions) })))];
     if (!kind) return state.channel === null ? [] : threadOf(app.messages(state.channel), false).flatMap(({ message }) => message?.content.text && !message.content.child ? [stopOf(message)] : []);
     return [
-      ...pages.map(({ channel, link }) => ({ id: `page ${channel}`, does: [{ title: "opens it", run: () => follow(link) }] })),
+      ...pages.map(({ channel, link }) => ({ id: `page ${channel}`, channel, does: [{ title: "opens it", run: () => follow(link) }] })),
       { id: "new", does: [{ title: "makes a new page", run: () => ask() }] },
       ...(page?.parts ?? []).flatMap((part, i, parts) => [
         ...linksIn(part.content.text).filter((name, at, all) => all.indexOf(name) === at && !parts.slice(0, i).some(({ content }) => linksIn(content.text).includes(name)))
@@ -167,6 +167,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     hasKeys,
     stops,
     chosen: () => chosen()?.id,
+    /** The channel of the page that is chosen in the list of pages. */
+    page: () => chosen()?.channel,
     open(path) {
       const view = app.views().find((one) => one.path === path);
       at = undefined;
