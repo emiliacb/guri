@@ -153,4 +153,17 @@ test("a phone does not change the names that are written, or make the page bigge
   await value('document.querySelector("body > .select").remove()');
 });
 
+test("what goes to another place is big enough for a finger, also in the header", async () => {
+  const path = "guri/emilia/prices";
+  tasks[path].from = guri.channelId("sales");
+  guri.onChange();
+  await openSide("right");
+  await tap("#right .job .open", "prices");
+  await gone("#right");
+  await has("#goal .up", "Asked in #sales");
+  expect(await value('[...document.querySelectorAll("#chat .up")].map((one) => one.offsetHeight)')).toEqual([40, 40]);
+  await tap("#goal .up");
+  await opens("#sales");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
