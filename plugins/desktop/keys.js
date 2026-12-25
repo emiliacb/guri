@@ -2,7 +2,18 @@
  * The keys that the window gives to the navigation instead of to the field. The program needs them before they are pressed, so after each
  * change it gets the ones that would do something now. The rest are for the text, as in any app.
  */
+import { KEYS } from "guri/ui";
+
 const HISTORY = 100;
+const SIGNS = { Ctrl: "⌃", Cmd: "⌘", Alt: "⌥", Shift: "⇧" };
+const SHORTCUTS = Object.values(KEYS).flat().filter(({ name, terminal }) => name && !terminal).map(({ name }) => name);
+
+/** What textOf() of the shortcuts says, as a Mac writes it. */
+export const signs = (text) => text.replace(/(Ctrl|Cmd|Alt|Shift)\+/g, (_, key) => SIGNS[key]);
+
+/** What the person presses for a shortcut, by its name in keys.js of the core. */
+export const pressedFor = (shortcuts, name) => shortcuts.hintsOf("Anywhere", name)[0].key;
+export const allPressed = (shortcuts) => SHORTCUTS.map((name) => pressedFor(shortcuts, name));
 
 /** @param {{ app: any, navigation: any, field: any, window: any }} options */
 export function createKeys({ app, navigation, field, window }) {
@@ -30,8 +41,13 @@ export function createKeys({ app, navigation, field, window }) {
   }
 
   return {
-    update() {
-      const all = Object.fromEntries([...wanted(), "pageup", "pagedown"].map((key) => [key, key.startsWith("page") ? ["page", key === "pageup" ? -1 : 1] : ["press", key]]));
+    /**
+     * @param {Record<string, any>} [others] the ones of what is over the conversation, instead of its own
+     * @param {boolean} [isFree] whether the shortcuts work now. One that is a letter is only for who writes nothing
+     */
+    update(others, isFree) {
+      const all = others ?? Object.fromEntries([...wanted(), "pageup", "pagedown"].map((key) => [key, key.startsWith("page") ? ["page", key === "pageup" ? -1 : 1] : ["press", key]]));
+      if (isFree) for (const key of allPressed(navigation.shortcuts)) if (key.length > 1 || others || !field.text()) all[key.length > 1 || !others ? key : `free ${key}`] = ["press", key];
       if (JSON.stringify(all) === last) return;
       last = JSON.stringify(all);
       window.send({ keys: all });
