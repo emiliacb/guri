@@ -34,10 +34,10 @@ export function createKeys({ app, navigation, field, window }) {
   function wanted() {
     const side = ["left", "right"].map((where) => navigation.sidebar(where)).find((one) => one.focused);
     const { chosen } = navigation.drawer();
-    if (side) return ["up", "down", "left", "right", "enter", "space", "tab", "escape", ...(side.rows[side.chosen]?.actions ?? []).map(({ key }) => key)];
+    if (side) return ["up", "down", "left", "right", "enter", "space", "tab", "escape", "ctrl+o", "ctrl+r", ...(side.rows[side.chosen]?.actions ?? []).map(({ key }) => key)];
     if (chosen >= 0) return ["up", "down", "tab", "enter", "escape"];
     if (navigation.picked() !== undefined) return ["up", "down", "enter", "escape"];
-    return ["escape", ...(!field.text() ? ["up", "down", "left", "backspace"] : at < 0 ? [] : ["up", "down"])];
+    return ["escape", "ctrl+o", ...(!field.text() ? ["up", "down", "left", "backspace"] : at < 0 ? [] : ["up", "down"])];
   }
 
   return {
