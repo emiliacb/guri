@@ -27,7 +27,11 @@ const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), s
 /** A row can have more cells than the header, or fewer. */
 function tableNode(app, { rows, align }, key) {
   const columns = Math.max(...rows.map((cells) => cells.length));
-  const cell = (spans, i, column) => spans ? col({ pt: 5, pb: 5, pr: 20, minw: i && spans.some(({ code }) => code) ? 165 : 75, ...(i < rows.length - 1 && { pb: 6, sides: [0, 0, 1, 0] }) }, written(app, spans, { ...(!i && { weight: 650 }), mid: align[column] === "center", right: align[column] === "right" })) : col({});
+  const cell = (spans, i, column) => {
+    if (!spans) return col({});
+    const anywhere = i > 0 && spans.some(({ code }) => code); // a long code is cut, and not as wide as it is
+    return col({ pt: 5, pb: 5, pr: 20, minw: anywhere ? 165 : 75, ...(i < rows.length - 1 && { pb: 6, sides: [0, 0, 1, 0] }) }, written(app, spans, { ...(!i && { weight: 650 }), anywhere, mid: align[column] === "center", right: align[column] === "right" }));
+  };
   return { ...col({ scroll: "x", key: `${key} table`, wide: true }, rows.flatMap((cells, i) => Array.from({ length: columns }, (_, column) => cell(cells[column], i, column)))), t: "table", columns };
 }
 

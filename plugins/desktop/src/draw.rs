@@ -11,6 +11,9 @@ use crate::ui::{Ui, act, files, number, say, string};
 /// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
 const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.000), (0.0625, 0.980), (0.125, 0.916), (0.1875, 0.810), (0.25, 0.675), (0.3125, 0.540), (0.375, 0.434), (0.4375, 0.370), (0.5, 0.350), (0.5625, 0.370), (0.625, 0.434), (0.6875, 0.540), (0.75, 0.675), (0.8125, 0.810), (0.875, 0.916), (0.9375, 0.980), (1.0, 1.000)], still: 1.0, fps: 20.0 };
 
+/// What a code has at each side, for each point of its letter.
+const CODE_SIDE: f32 = 0.3045;
+
 struct Drawing<'a> {
     ui: &'a Ui,
     dark: bool,
@@ -35,8 +38,24 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
 }
 
+fn children(node: &Value) -> &[Value] {
+    node.get("in").and_then(Value::as_array).unwrap_or(&[])
+}
+
 fn is(node: &Value, key: &str) -> bool {
     node.get(key).and_then(Value::as_bool) == Some(true)
+}
+
+/// What changes how wide a run is.
+fn span_of(run: &Value, from: usize, to: usize, size: f32) -> Span {
+    let mut span = Span::new(from, to);
+    if let Some(weight) = number(run.get("weight")) {
+        span = span.weight(weight);
+    }
+    if is(run, "italic") {
+        span = span.italic();
+    }
+    if is(run, "mono") { span.mono().size(size * 0.87) } else { span }
 }
 
 fn side(name: &str) -> Side {
@@ -108,21 +127,12 @@ impl Drawing<'_> {
             let from = text.len();
             text.push_str(string(run, "s"));
             let to = text.len();
-            let mut span = Span::new(from, to);
-            if let Some(weight) = number(run.get("weight")) {
-                span = span.weight(weight);
-            }
-            if is(run, "italic") {
-                span = span.italic();
-            }
-            if is(run, "mono") {
-                span = span.mono().size(size * 0.87);
-            }
+            let mut span = span_of(run, from, to, size);
             if let Some(color) = run.get("color").and_then(Value::as_str) {
                 span = span.color(self.color(color));
             }
             if let Some(color) = run.get("fill").and_then(Value::as_str) {
-                boxes.push((from..to, SpanBox::new().bg(self.color(color)).pad(size * 0.3045).vpad(size * 0.087).radius(5.0)));
+                boxes.push((from..to, SpanBox::new().bg(self.color(color)).pad(size * CODE_SIDE).vpad(size * 0.087).radius(5.0)));
             }
             if is(run, "strike") {
                 strikes.push((from, to, None));
@@ -179,6 +189,39 @@ impl Drawing<'_> {
         made
     }
 
+    /// The rows of a table, with each column as wide as in a browser: its longest word, and a part of the room that is left, as large as what it needs to be in one line.
+    fn rows(&self, node: &Value) -> (GridTrack, Vec<El>) {
+        let rows = children(node).chunks(number(node.get("columns")).map_or(1, |columns| columns.max(1.0) as usize));
+        let mut widths = vec![(0.0_f32, 0.0_f32); rows.clone().next().map_or(0, <[Value]>::len)];
+        for cells in rows.clone() {
+            for (cell, width) in cells.iter().zip(&mut widths) {
+                let (least, most) = self.widths(cell);
+                *width = (width.0.max(least), width.1.max(most));
+            }
+        }
+        let (least, most) = widths.iter().fold((0.0, 0.0), |(least, most), one| (least + one.0, most + one.1));
+        let row = |cells: &[Value]| rune::row().children(cells.iter().zip(&widths).map(|(cell, (least, most))| self.node(cell).grow(most - least).flex_basis(*least).min_w(*least)));
+        (GridTrack::minmax(GridTrack::fixed(least), GridTrack::fixed(most)), rows.map(row).collect())
+    }
+
+    /// Of a cell: with its longest word, and in one line or as wide as it can be.
+    fn widths(&self, cell: &Value) -> (f32, f32) {
+        let Some(written) = children(cell).first() else { return (0.0, 0.0) };
+        let size = number(written.get("size")).unwrap_or(14.0);
+        let (mut text, mut spans, mut side) = (String::new(), Vec::new(), number(cell.get("pr")).unwrap_or(0.0));
+        for run in written.get("runs").and_then(Value::as_array).unwrap_or(&[]) {
+            let from = text.len();
+            text.push_str(string(run, "s"));
+            spans.push(span_of(run, from, text.len(), size));
+            if run.get("fill").is_some() {
+                side += size * CODE_SIDE * 2.0;
+            }
+        }
+        let (word, line) = rune::text::content_widths(&text, &spans, self.font(written));
+        let least = if is(written, "anywhere") { 0.0 } else { word + side }.max(number(cell.get("minw")).unwrap_or(0.0));
+        (least, (line + side).min(450.0).max(least))
+    }
+
     fn node(&self, node: &Value) -> El {
         let size = number(node.get("size")).unwrap_or(14.0);
         let made = match string(node, "t") {
@@ -200,13 +243,15 @@ impl Drawing<'_> {
                 }
                 self.image(node, image)
             }
-            "table" => rune::el().grid_columns(&vec![GridTrack::fit_content(450.0); number(node.get("columns")).unwrap_or(1.0) as usize]), // no column is less than its longest word
+            "table" => {
+                let (track, rows) = self.rows(node);
+                return self.press(node, self.look(node, self.lay(node, rune::el().grid_columns(&[track])))).children(rows);
+            }
             _ => rune::col(),
         };
         let made = self.press(node, self.look(node, self.lay(node, made)));
-        let children = node.get("in").and_then(Value::as_array).unwrap_or(&[]);
         let inside = if is(node, "group") { Drawing { chosen: (is(node, "ring") || is(node, "chosen")) && self.ui.by_keys, group: string(node, "key"), ..*self } } else { Drawing { ..*self } };
-        made.children(children.iter().map(|child| inside.node(child)))
+        made.children(children(node).iter().map(|child| inside.node(child)))
     }
 
     fn lay(&self, node: &Value, mut made: El) -> El {
