@@ -4,10 +4,11 @@ import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
+import { plainText } from "./markdown.js";
 
 /** @param {any} place the channel of the task */
 function lineNode({ name, task }, app, act) {
-  const says = task.state === "working" ? "Working now" : lineOf(task);
+  const says = task.state === "working" ? "Working now" : plainText(lineOf(task));
   return button(act, `task-line ${task.state}`, avatar(app, task.agent), element("b", "", name.split("/").at(-1)), element("small", "", says));
 }
 
