@@ -17,6 +17,7 @@ export { parseMarkdown } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
 export { waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel } from "./panel.js";
+export { canEdit } from "./editing.js";
 export { PARTS, headOf, lasted, lineOf, withTasks } from "./jobs.js";
 export { EMPTY, activityOf, channelText, editedBy, loadingText, threadOf, when } from "./thread.js";
 export { connect };

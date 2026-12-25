@@ -193,7 +193,7 @@ function openChat(app) {
       redraw,
     },
   });
-  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: createPeeks(app, redraw), on: { stop, say: navigation.submit, find: (from) => goTo(from, ""), mention, redraw } });
+  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: createPeeks(app, redraw), on: { stop, say: navigation.submit, find: (from) => goTo(from, ""), mention, redraw, close: focusField } });
   const composer = createComposer({
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
     on: { place: (from) => goTo(from), attach: editor.attach, mention, send: editor.submit, stop },
@@ -297,7 +297,7 @@ function openChat(app) {
   for (const event of ["resize", "focus", "blur"]) addEventListener(event, redraw);
   document.addEventListener("visibilitychange", redraw);
   scroll.addEventListener("click", ({ target }) => {
-    if (target.closest("button, a")) return;
+    if (target.closest("button, a, form")) return;
     navigation.close();
     if (getSelection().isCollapsed) focusField();
   });

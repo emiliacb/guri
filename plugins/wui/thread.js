@@ -1,6 +1,7 @@
 /** The conversation: its messages, the work of who answers, and the last question while its answer is read. */
 import { machineLines, threadOf, when, withTasks } from "/ui.js";
 import { avatar, isAgent } from "./avatar.js";
+import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
@@ -50,7 +51,7 @@ export function blocksOf(items, busy) {
 }
 
 function messageNode() {
-  return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), element("div", "text")));
+  return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), element("div", "text"), editsNode()));
 }
 
 /** A subchannel, hanging from the message that opened it: who is there, how much was said and the last thing. */
@@ -93,7 +94,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
  * @param {any} options.navigation
  * @param {any} options.work what createWork() gives
  * @param {(child: any) => any} options.peek what createPeeks() gives
- * @param {{ stop: () => void, say: (text: string) => void, find: (from: Element) => void, mention: () => void, redraw: () => void }} options.on
+ * @param {{ stop: () => void, say: (text: string) => void, find: (from: Element) => void, mention: () => void, redraw: () => void, close: () => void }} options.on `close` gives the keys back to the field
  */
 export function createThread({ scroll, thread, pinned, latest, app, navigation, work, peek, on }) {
   const { state } = app;
@@ -101,6 +102,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   const messages = element("div", "messages");
   const machines = element("div", "machines");
   const line = workNode(on.stop);
+  const clickEdits = createEdits({ app, redraw: on.redraw, close: on.close });
   const unfolded = new Set(); // the first message of the tasks that are seen one by one
   let shown; // the channel on the screen
   let working;
@@ -178,6 +180,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
         if (message) {
           node.tasks = tasks;
           updateMessage(node, message, howOf(block), app);
+          updateEdits(node.querySelector(".edits"), message);
         }
         if (type !== "reply" || !isNew(node, "who", [doing.bot, doing.color])) return;
         node.children[0].replaceChildren(avatar(app, doing.bot, "big"));
@@ -224,7 +227,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   latest.addEventListener("click", () => { scroll.scrollTop = scroll.scrollHeight; });
   thread.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
-    if (!pressed) return;
+    if (!pressed || clickEdits(pressed, pressed.closest(".message")?.message)) return;
     if (pressed.act === "card") navigation.open(pressed.closest(".message").message.content.child.id);
     else if (pressed.act === "open" || pressed.act === "task") navigation.open(pressed.channel);
     else if (pressed.act === "together") {
