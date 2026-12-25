@@ -1,11 +1,11 @@
 /** The keys that go from one part of the terminal to another, and that never lose what is being written. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { addTasks, createGateway, until } from "../setup.js";
-import { createTerminal } from "../terminal.js";
+import { ESCAPE, LEFT, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
-const { press, seen, sees } = terminal;
+const { chooses, click, press, seen, sees } = terminal;
 const place = () => seen().split("\n").at(-1);
 const goes = (name, draft = "") => until(() => place().includes(`${name} `) && place().includes(draft), () => `${name} and ${draft} in the input:\n${seen()}`);
 const [ALT_UP, ALT_DOWN, NEXT_THAT_WAITS, BEFORE_THAT_WAITS] = ["\x1b[1;3A", "\x1b[1;3B", "\x1b[1;4B", "\x1b[1;4A"];
@@ -56,4 +56,36 @@ test("with Shift it goes only to what waits for the person, also in the other si
   await press(BEFORE_THAT_WAITS);
   await sees("nothing else waits for you");
   expect(place()).toContain("a draft");
+});
+
+test("Ctrl+K searches from any part, and what needs the person goes first, and then what works", async () => {
+  work("header", { state: "working", step: "Using bash" });
+  await press("\x05\x15", "#sales\r");
+  await goes("#sales");
+  await press("another draft");
+  const searches = async () => {
+    await press("\x0b");
+    await chooses("@guri/prices");
+  };
+  await searches();
+  await sees("Enter goes");
+  expect(seen()).toMatch(/prices +Needs attention[^\n]*\n[^\n]*header +Working now/);
+  await press("sal", "\x0b"); // it starts again
+  await chooses("@guri/prices");
+  await press("\r");
+  await goes("/prices", "another draft");
+  await press("\x05\x15", LEFT);
+  await press("\x0b");
+  await chooses("@guri/header"); // the other one is open
+  await press(ESCAPE, "\x14");
+  await sees("How others see you here");
+  await press("\x0b");
+  await chooses("@guri/header");
+  await press(ESCAPE);
+  await click("Board");
+  await sees("Needs attention");
+  await press("\x0b");
+  await sees("channel or @agent");
+  await press("sales\r");
+  await goes("#sales");
 });

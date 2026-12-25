@@ -134,6 +134,11 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
   function attend(key) {
     if (key !== "backspace") erased.times = 0;
     if (secrets.asking()) return secrets.press(key);
+    if (key === "ctrl+k") {
+      api.leave();
+      api.seek("");
+      return true;
+    }
     if (JUMPS[key]) {
       const next = sides.near(...JUMPS[key]);
       api.leave();

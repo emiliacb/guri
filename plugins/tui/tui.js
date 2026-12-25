@@ -25,7 +25,7 @@ const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x
 const LEAVE = "\x1b[?1004l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
-const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x14": "ctrl+t", "\x18": "ctrl+x", "\x10": "ctrl+p", "\x0e": "ctrl+n", "\x1b[1;3A": "alt+up", "\x1b[1;3B": "alt+down", "\x1b\x1b[A": "alt+up", "\x1b\x1b[B": "alt+down", "\x1b[1;4A": "alt+shift+up", "\x1b[1;4B": "alt+shift+down" };
+const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x14": "ctrl+t", "\x18": "ctrl+x", "\x0b": "ctrl+k", "\x10": "ctrl+p", "\x0e": "ctrl+n", "\x1b[1;3A": "alt+up", "\x1b[1;3B": "alt+down", "\x1b\x1b[A": "alt+up", "\x1b\x1b[B": "alt+down", "\x1b[1;4A": "alt+shift+up", "\x1b[1;4B": "alt+shift+down" };
 const IDLE_MS = 60_000; // without a key
 const SIDEBAR = { left: 24, right: 30 }; // columns
 const PLACE_FIELD = 36; // columns
@@ -264,7 +264,7 @@ function openScreen(app, attach) {
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
     const label = small?.place ? `${lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint)}  ` : labelOf(asking ? "token" : app.placeName(state.channel));
     const view = center.shown();
-    const box = center.covers() ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width);
+    const box = center.covers() && !small?.place ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width);
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
@@ -446,7 +446,7 @@ function openScreen(app, attach) {
         paste(pasted ?? "");
         pasted = undefined;
       } else if (pasted !== undefined) pasted += part;
-      else if (part && part !== "\x03" && settings.isOpen()) settings.press(KEYS[part.replace("O", "[")] ?? part, part); // Ctrl+C closes the screen
+      else if (part && part !== "\x03" && settings.isOpen() && !(KEYS[part] === "ctrl+k" && settings.close())) settings.press(KEYS[part.replace("O", "[")] ?? part, part); // Ctrl+C closes the screen
       else if (part && small && part !== "\x03") typeSmall(part);
       else if (part === " " && navigation.asking() && !navigation.asking().heading) continue;
       else if (part === "\x02" && focusedSide()) toggle(focusedSide());
