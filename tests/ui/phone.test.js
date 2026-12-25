@@ -324,4 +324,21 @@ test("the title of a change that takes two lines has its room", async () => {
   await gone(".changes");
 });
 
+test("the menus of a phone have an icon in each row, and grow up from a button that is low", async () => {
+  const id = guri.channelId("place-9");
+  await guri.editChannel(id, { description: "the last one" }, "emilia"); // so the menu gets one more option when it is already open
+  guri.onChange();
+  await openSide("left");
+  await tap("#left .channel:has([title^='place-9']) [aria-label='What to do with it']");
+  await has(".menu .item", "Changes");
+  await still();
+  const [menu, row] = [await boxOf(".menu"), await boxOf("#left .channel:has([title^='place-9'])")];
+  expect(menu.bottom).toBeLessThanOrEqual(row.bottom);
+  expect(menu.top).toBeGreaterThanOrEqual(0);
+  expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(5).fill(true));
+  await tap(".menu .item", "Open");
+  await opens("#place-9");
+  await gone("#left");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

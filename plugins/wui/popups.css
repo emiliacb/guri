@@ -147,3 +147,11 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
   .tooltip, .menu, .popup, .dialog, .toast { transition-property: opacity; }
   :is(.tooltip, .menu, .popup, .dialog):is([data-starting-style], [data-ending-style]) { transform: none; }
 }
+
+[data-phone] {
+  .menu { padding: 8px; border-radius: 22px; font-size: 16px; }
+  .item { gap: 14px; min-height: 48px; padding: 4px 14px; border-radius: 14px; font-weight: 500; }
+  .item.marked { padding-left: 42px; }
+  .marked ui-menu-item-indicator { left: 14px; }
+  .label { padding: 6px 14px; }
+}

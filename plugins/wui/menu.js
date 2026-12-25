@@ -1,6 +1,7 @@
 /** The menus of the page, of UI SDK: what can be done with a row or with the channel that is open, and the one of the person. */
 import { element } from "./element.js";
 import { icon } from "./icon.js";
+import { phone } from "./phone.js";
 import "./sdk.js";
 
 /** A part that calls `run` with what `event` says. */
@@ -9,6 +10,9 @@ function part(tag, className, children, event, run) {
   if (event) node.addEventListener(event, ({ detail }) => run(detail.value));
   return node;
 }
+
+const IMAGES = { open: "arrow-right", stop: "stop", archive: "archive", alerts: "bell", away: "at-sign", create: "plus", rename: "edit", changes: "clock" }; // what an option `is`, in the menus of a phone
+function imageOf({ is, image = phone.matches ? IMAGES[is] : undefined }) { return image ? [icon(image, { size: phone.matches ? 20 : 16 })] : []; }
 
 const mark = () => part("item-indicator", "", [icon("check")]);
 
@@ -22,7 +26,8 @@ function marked(tag, { title, key, checked }) {
 }
 
 /** The choices of an option, with the one that it has now marked, in a menu of their own or as they are if it is `flat`. Their number is their value, because a status can have any name. */
-function choices({ title, inside, flat }) {
+function choices(option) {
+  const { title, inside, flat } = option;
   const group = part("radio-group", "", inside.map((option, i) => {
     const node = marked("radio-item", option);
     node.setAttribute("value", String(i));
@@ -33,13 +38,13 @@ function choices({ title, inside, flat }) {
   if (flat) return group;
   const content = part("sub-content", "menu", [group]);
   if (innerWidth < 760) content.setAttribute("side", "bottom"); // at the side it would go out of a narrow window
-  return part("sub", "", [part("sub-trigger", "item", [element("span", "", title), icon("chevron-right", { size: 12 })]), content]);
+  return part("sub", "", [part("sub-trigger", "item", [...imageOf(option), element("span", "", title), icon("chevron-right", { size: 12 })]), content]);
 }
 
 function itemNode(option) {
-  const { title, key, image, checked, inside, run } = option;
+  const { title, key, checked, inside, run } = option;
   if (inside) return choices(option);
-  if (checked === undefined) return part("item", "item", [...(image ? [icon(image, { size: 16 })] : []), element("span", "", title), element("small", "", key ?? "")], "select", run);
+  if (checked === undefined) return part("item", "item", [...imageOf(option), element("span", "", title), element("small", "", key ?? "")], "select", run);
   const node = marked("checkbox-item", option);
   node.setAttribute("value", title);
   node.addEventListener("checkedchange", run);
@@ -49,24 +54,32 @@ function itemNode(option) {
 /**
  * @param {string} title the name of what it is for
  * @param {any[][]} groups of options, as options.js says them, and with an `image` if they have an icon
- * @param {Element | { x: number, y: number, width: number, height: number }} place where it goes, below
+ * @param {Element | { x: number, y: number, width: number, height: number }} place where it goes, below, and on a phone to where there is more room
  * @param {{ close: () => void, side?: string, from?: Element }} on what to do when it is closed, and the node that it was opened from
  * @returns {{ add: (option: any) => void } | undefined} `add` puts one more at the end, while it is open
  */
-export function openMenu(title, groups, place, { close, side = "bottom", from }) {
+export function openMenu(title, groups, place, { close, side, from }) {
   if (!groups.length) return;
   const { x, y, width, height } = place.getBoundingClientRect?.() ?? place;
   const box = new DOMRect(x, y, width, height); // and not the button, which is hidden when the mouse leaves its row, and the menu would close with it
+  const goes = side ?? (phone.matches && y + height / 2 > innerHeight / 2 ? "top" : "bottom");
   const items = groups.flatMap((group, i) => [...(i ? [part("separator", "separator", [])] : []), ...group.map(itemNode)]);
   const content = part("content", "menu", [part("group", "", [part("group-label", "label", [title]), ...items])]);
   const menu = element("ui-menu", "", content);
 
-  content.setAttribute("side", side);
+  content.setAttribute("side", goes);
+  if (phone.matches) content.setAttribute("side-offset", "8");
   content.setAttribute("align", place.x < innerWidth / 2 || from?.getBoundingClientRect().x < innerWidth / 2 ? "start" : "end");
   content.setAttribute("final-focus", "none");
-  menu.addEventListener("openchange", ({ detail }) => { if (!detail.value) close(); });
+  const opener = from?.closest("[aria-haspopup]");
+  opener?.setAttribute("aria-expanded", "true");
+  menu.addEventListener("openchange", ({ detail }) => {
+    if (detail.value) return;
+    opener?.setAttribute("aria-expanded", "false");
+    close();
+  });
   menu.addEventListener("openchangecomplete", ({ detail }) => { if (!detail.value) menu.remove(); });
   (from?.closest("ui-drawer-content") ?? document.body).append(menu); // outside it, an open drawer would take the keys back
   menu.api.open({ focus: "popup", anchor: { getBoundingClientRect: () => box } });
-  return { add: (option) => content.firstChild.append(itemNode(option)) };
+  return { add: (option) => goes === "top" ? content.querySelector(".label").after(itemNode(option)) : content.firstChild.append(itemNode(option)) }; // where it does not move the others
 }
