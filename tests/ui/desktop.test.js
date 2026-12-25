@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDesktop, createSecrets } from "../desktop.js";
 import { MARKDOWN } from "../markdown.js";
-import { PASSWORD, createGateway, provider, say, until } from "../setup.js";
+import { PASSWORD, createGateway, provider, say, settle, until } from "../setup.js";
 
 const guri = createGateway();
 const desktop = createDesktop(guri);
@@ -60,6 +60,7 @@ test("a click opens a channel, with its Markdown", async () => {
   await sees("The plan");
   expect(shown()).toContain("code with  spaces");
   expect(shown()).toContain("trip");
+  expect(desktop.focus()).toBe("draft");
   expect(said("title")).toBe("#terminal");
 });
 
@@ -70,6 +71,50 @@ test("the button of the sidebar is the first of the header, also when it is hidd
     await press(label());
     await until(() => label().startsWith(next));
   }
+});
+
+test("Enter sends, and what the agent does is seen until it answers", async () => {
+  let answer;
+  provider.answers = [new Promise((done) => { answer = done; })];
+  await write("@guri work");
+  await key("enter");
+  await sees("Thinking");
+  expect(text()).toBe("");
+  answer("it is done");
+  await sees("it is done");
+  await until(() => !shown().includes("Thinking"));
+});
+
+test("Stop ends the work, with a click and with Escape", async () => {
+  for (const stop of [() => press("Stop"), () => key("escape")]) {
+    provider.answers = [new Promise(() => {})];
+    await write("@guri work more");
+    await key("enter");
+    await sees("Thinking");
+    await stop();
+    await until(() => provider.signal.aborted);
+    await until(() => !shown().includes("Thinking"));
+  }
+  await settle(guri);
+});
+
+test("a name is completed, and the arrows are of the field when there is something in it", async () => {
+  await write("hello @g");
+  await sees("guri");
+  await key("tab");
+  expect(text()).toBe("hello @guri ");
+  expect(await key("left")).toBe(false);
+  await key("escape");
+  desktop.state.window.write("draft", "");
+  await desktop.hear({ typed: "draft", text: "", before: 0, n: 99 });
+});
+
+test("the arrows go to the channels, and Enter opens the chosen one", async () => {
+  await key("left");
+  await key("down");
+  await key("enter");
+  await until(() => said("title") !== "#terminal");
+  expect(shown()).not.toContain("The plan");
 });
 
 test("a notification that is clicked opens its channel", async () => {
