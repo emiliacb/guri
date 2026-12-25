@@ -29,6 +29,6 @@ export function headerRow(places, channel, width, { view, page, chosen, sides, g
     i === parts.length - 1 ? { text: paint(1, cut(title)), ...(!view && { run: seek }) } : { text: paint(90, cut(title)), ...(id && { run: () => go(id) }) },
   ]);
   const says = [...(goal ? [paint(90, cut(`  ${goal}`, asked ? Bun.stringWidth(asked.title) + 2 : 0))] : []), ...(asked ? [paint(90, cut("  ")), { text: paint("4;90", cut(asked.title)), run: () => go(asked.id) }] : [])];
-  const tabs = (view?.tabs ?? []).flatMap(({ title, path, current, news }) => [paint(90, cut("  ")), { text: paint(current ? 1 : "4;90", cut(`${title}${news ? " ●" : ""}`)), run: () => choose(path) }]);
+  const tabs = (view?.tabs ?? []).flatMap(({ title, path, current, news }) => [paint(90, cut("  ")), { text: paint(!current ? "4;90" : chosen === "tabs" ? 7 : 1, cut(`${title}${news ? " ●" : ""}`)), run: () => choose(path) }]);
   return rowOf(...button("left"), ...names, ...tabs, ...says, " ".repeat(Math.max(0, room)), ...end);
 }
