@@ -76,12 +76,14 @@ export const formDialog = ({ title, help, confirm, command, label, danger, field
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (sending.hasAttribute("disabled")) return;
-    const wrong = all.find((one, i) => one.same && one.read() !== all[i - 1].read());
+    const values = all.map(({ read }) => read());
+    const wrong = all.find((one, i) => one.same && values[i] !== values[i - 1]);
     const given = Object.fromEntries(all.filter(({ same }) => !same).map(({ name, read }) => [name, command ? withoutSpaces(read()) : read()]).filter(([, value]) => value !== ""));
     sending.setAttribute("disabled", "");
     problem.textContent = wrong ? "They are not the same" : await save(given) ?? "";
     sending.removeAttribute("disabled");
     if (!problem.textContent) return leave();
+    if (all.some(({ read }, i) => read() !== values[i])) return; // somebody writes in it, and would lose it
     (wrong ?? all[0]).input.focus();
     (wrong ?? all[0]).input.select?.();
   };
