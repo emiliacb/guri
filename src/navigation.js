@@ -354,7 +354,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     placeholder() {
       if (editing.now()) return "";
       const { state: is } = app.places().find(({ id }) => id === state.channel)?.task ?? {};
-      if (center.side() === "page") return "Add to this page, or ask @an agent to do it";
+      if (center.shown()?.kind === "pages") return "Add to this page, or ask @an agent to do it";
       return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again" }[is] ?? "";
     },
     /** What can be done now with a message or in the center, each one with what a click does, or the `key` that it is. */

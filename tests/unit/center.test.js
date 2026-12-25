@@ -40,18 +40,16 @@ test("a board has the cards of one agent or of all, and the arrows go over an em
   expect(center.shown().columns.map(({ cards }) => cards.map(({ id }) => id))).toEqual([[2], [], [3]]);
 });
 
-test("a channel that a view of pages keeps is a page, with a side that has its messages", () => {
+test("a channel that a view of pages keeps is a page", () => {
   center.open("GET /wiki");
   expect(did).toEqual(["go #wiki"]);
   app.state.channel = 5;
-  expect([center.covers(), center.side(), center.chosen(), press("down")]).toEqual([false, "page", undefined, undefined]);
+  expect([center.covers(), center.chosen(), press("down")]).toEqual([false, undefined, undefined]);
   center.pick();
   press("down", "enter");
   center.run("link New one");
   center.run("link trip");
   expect(did.slice(1)).toEqual(["go 6", 'POST /wiki/pages {"name":"New one"}', "go 6"]);
-  center.turn();
-  expect([center.shown(), center.side()]).toEqual([undefined, "messages"]);
   app.state.channel = 6;
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
 });
