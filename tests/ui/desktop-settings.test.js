@@ -78,8 +78,11 @@ test("an invitation asks for a yes, and gives a link to copy", async () => {
   await sees("Whoever can write to an agent");
   await press("save");
   await until(() => shown().includes("/#"), () => shown());
+  expect(shown()).toContain("For somebody new, once and for a day. They");
   await press("copy the command");
   expect(said("copy")).toContain("/#");
+  const link = desktop.nodes().find(({ runs }) => runs?.[0].do?.[0] === "open").runs[0];
+  expect([link.s, link.do[1]]).toEqual([said("copy"), said("copy")]);
   await press("cancel");
 });
 

@@ -3,6 +3,15 @@
  * changes an option. How each type is drawn is of each screen. The browser loads this file too.
  */
 
+export const isLink = (text) => /^https?:\/\/\S+$/.test(text);
+
+/** What a change answers, without what is shown below it, to open or to copy, if a sentence ends with it. */
+export function saidApart(text, shown) {
+  const [before, after, ...more] = text.split(shown);
+  const says = before.trimEnd();
+  return says.endsWith(":") && !more.length ? `${says.slice(0, -1)}.${after.replace(/^\./, "")}` : text;
+}
+
 /**
  * @param {object} options
  * @param {any} options.app what createApp() gives
