@@ -22,7 +22,8 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
 
   /** All of them until something is written, then the ones that have it, and at the end the one that would be created. */
   function items() {
-    const { text, start } = seeking;
+    const { text, start, list } = seeking;
+    if (list) return list(text);
     const places = known();
     const name = nameOf(text);
     if (!name) return places.toSorted((a, b) => urgency(a) - urgency(b)).map(itemOf);
@@ -38,6 +39,11 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
 
   const api = {
     asked: () => seeking,
+    /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. */
+    openList(list, hint) {
+      seeking = { place: true, start: "", text: "", hint, chosen: 1, list };
+      state.notice = "";
+    },
     /** @param {string} [start] what is already written, like #trips/ */
     open(start = app.placeName(state.channel) || "") {
       const chosen = known().findIndex(({ id }) => id === state.channel);
@@ -46,17 +52,24 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
     },
     leave() { seeking = undefined; },
     type(text) {
-      if (text !== seeking.text) Object.assign(seeking, { text, chosen: nameOf(text) ? 0 : -1 });
+      if (text !== seeking.text) Object.assign(seeking, { text, chosen: seeking.list ? 1 : nameOf(text) ? 0 : -1 });
     },
     move(step) {
-      const { length } = items();
-      if (length) seeking.chosen = seeking.chosen < 0 ? (step > 0 ? 0 : length - 1) : (seeking.chosen + step + length) % length;
+      const all = items();
+      if (!all.length) return;
+      seeking.chosen = seeking.chosen < 0 ? (step > 0 ? 0 : all.length - 1) : (seeking.chosen + step + all.length) % all.length;
+      if (all[seeking.chosen].header) api.move(step);
     },
     drawer: () => ({ items: items(), chosen: seeking.chosen }),
     /** Goes to the one that is chosen. With an error the field stays as it is. */
     async finish(index = seeking.chosen) {
       const mine = seeking;
-      const { id, place } = items()[index] ?? {};
+      const { id, place, run, header } = items()[index] ?? {};
+      if (header) return;
+      if (run) {
+        seeking = undefined;
+        return run();
+      }
       if (mine.sent || (id === undefined && !place)) return;
       state.notice = "";
       if (place) {

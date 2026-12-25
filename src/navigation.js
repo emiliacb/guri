@@ -2,6 +2,7 @@
 import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
+import { listOf } from "./keys.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
 import { createSecrets } from "./secrets.js";
@@ -24,9 +25,11 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(text: string) => any} options.copier copies a text
  * @param {() => void} options.redraw everything
  * @param {boolean} [options.whole] for createSidebars()
+ * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
+ * @param {() => void} [options.hide] shows or hides the left sidebar
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, openSettings }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, hide, openSettings }) {
   const { state } = app;
   let chosen = 0; // in the drawer
   let hidden = false; // the drawer, until something is typed
@@ -137,6 +140,15 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
     if (key === "ctrl+k") {
       api.leave();
       api.seek("");
+      return true;
+    }
+    if (key === "ctrl+b" && hide) {
+      hide();
+      return true;
+    }
+    if (key === "?" && keys && !field.text() && !sides.question()) {
+      release();
+      seeker.openList((text) => listOf(text, { terminal: keys === "terminal", press: api.press }), "a key, or what it does");
       return true;
     }
     if (JUMPS[key]) {
