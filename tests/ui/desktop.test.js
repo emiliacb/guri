@@ -133,6 +133,16 @@ test("the field over everything finds a channel, and creates one", async () => {
   expect(desktop.focus()).toBe("draft");
 });
 
+test("the menu of a channel gives it another name", async () => {
+  await press("channel options");
+  await press("Rename…");
+  expect(desktop.focus()).toBe("small name");
+  desktop.state.window.write("small name", "");
+  await write("orchard");
+  await key("enter");
+  await sees("orchard");
+});
+
 test("a notification that is clicked opens its channel", async () => {
   const channel = guri.channelId("sales");
   desktop.state.app.onNotify({ channel, title: "ana wrote in #sales", text: "hello" });
@@ -149,4 +159,11 @@ test("without the account that an agent needs it only says so, and the next mess
   await write("hello to all");
   await key("enter");
   await until(() => guri.find("m.content ->> '$.text' = 'hello to all'").length);
+});
+
+test("to log out closes the session, and goes back to the door", async () => {
+  await press("me");
+  await press("Log out");
+  await sees("Log in to guri");
+  expect(desktop.secrets.kept.size).toBe(0);
 });

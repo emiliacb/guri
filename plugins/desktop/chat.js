@@ -1,11 +1,13 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { createNavigation, createWork } from "guri/ui";
+import { createNavigation, createWork, optionsHere } from "guri/ui";
 import { composerTree } from "./composer.js";
 import { FLOATING, act, col, icon, row, text } from "./elements.js";
 import { finderTree, keysTree } from "./finder.js";
 import { goalTree, headerTree } from "./header.js";
 import { createKeys, pressedFor, signs } from "./keys.js";
 import { leftTree } from "./left.js";
+import { createNaming } from "./naming.js";
+import { barOf, createMenu } from "./menu.js";
 import { PAGE, threadTree, workTree } from "./thread.js";
 
 /**
@@ -26,27 +28,30 @@ export function createChat({ app, window }) {
     },
   };
   const copier = (words) => window.send({ copy: words });
-  const navigation = createNavigation({ app, field, cards: () => [], copier, redraw, whole: true, main: "cmd", keys: "browser", hide: () => actions.side("left") });
+  const navigation = createNavigation({ app, field, cards: () => [], copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => actions.side("left") });
   app.onAccount = undefined; // it would take the next message as the secret, and here there is nowhere to write one apart
   const work = createWork(app, redraw);
   const keys = createKeys({ app, navigation, field, window });
+  const menu = createMenu({ redraw, focus(key) { focus = key; } });
+  const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   let focused = true;
   let queued = false;
   let closed = false;
   let size = PAGE; // how many messages are drawn
   let far = false; // the end of the conversation is not seen
   let channel; // the one on the screen
-  let small; // the field that is open over the others
+  let small; // the field that is open over the others, or in a row
   let from; // the key of what the field to find a channel opens next to
   let focus; // the field that gets the keys after the next draw, or none if it is empty
+  let shownBar;
   let reached; // what the arrows chose the last time
 
   state.hidden ??= {}; // the sidebars that are not seen
 
   /** What the person presses for a shortcut, as it is read. */
   const keysOf = (name) => signs(navigation.shortcuts.textOf(pressedFor(navigation.shortcuts, name)));
-  /** Whether the shortcuts work: not while the list of the keys has them. */
-  const isFree = () => !navigation.small()?.list;
+  /** Whether the shortcuts work: nothing that waits for an answer is open, and no field would lose what is written in it. */
+  const isFree = () => !menu.isOpen() && !naming.isOpen() && (navigation.small() ? navigation.small().place && !navigation.small().list : true);
 
   function toast() {
     const words = state.notice || navigation.done();
@@ -59,16 +64,16 @@ export function createChat({ app, window }) {
   function followSmall() {
     const now = navigation.small();
     if (now === small) return;
-    window.forget("find");
-    if (now) window.write("find", now.start);
-    focus = now ? "find" : "draft";
+    window.forget("find", "naming");
+    if (now) window.write(now.place ? "find" : "naming", now.start);
+    focus = now ? now.place ? "find" : "naming" : focus ?? "draft"; // what closed it can have opened a menu
     small = now;
     if (!now) from = undefined;
   }
 
   function drawOver() {
     const over = small?.list ? keysTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? "place", state.notice) : undefined;
-    window.show("over", over);
+    window.show("over", menu.isOpen() ? col({ pin: [0, 0, 0, 0] }, over, menu.tree()) : over);
   }
 
   function draw() {
@@ -76,6 +81,7 @@ export function createChat({ app, window }) {
     if (channel !== state.channel) {
       [channel, size, far] = [state.channel, PAGE, false];
       window.send({ title: app.titleOf(channel) || "guri" });
+      naming.leave();
       focus = "draft";
     }
     followSmall();
@@ -89,13 +95,15 @@ export function createChat({ app, window }) {
     window.show("root", row({ key: "chat", wide: true, tall: true, middle: false },
       seen && leftTree(app, sidebar, keysOf("search")),
       col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
-        headerTree(app, { left: seen, isNew: navigation.news().left, keys: keysOf("sidebar") }),
+        headerTree(app, { left: seen, isNew: navigation.news().left, naming: naming.at("header"), keys: keysOf("sidebar") }),
         goalTree(app),
         threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { size }),
         composerTree(app, { ways: navigation.ways(), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far })),
       toast()));
     drawOver();
-    keys.update(small ? {} : undefined, isFree());
+    keys.update(menu.isOpen() ? menu.keys : small || naming.isOpen() ? {} : undefined, isFree());
+    const bar = barOf(navigation.shortcuts);
+    if (JSON.stringify(bar) !== JSON.stringify(shownBar)) window.send({ menu: shownBar = bar });
     follow();
     if (focus !== undefined) window.send({ focus }); // the last one, when what has it is there and nothing is over it
     focus = undefined;
@@ -132,8 +140,24 @@ export function createChat({ app, window }) {
     navigation.submit(words);
   }
 
+  /** The options of a row, or of the channel that is open. What is inside is seen with a button of its own. */
+  function openOptions(id, where, place) {
+    const known = app.places().find((one) => one.id === id);
+    const rename = () => naming.ask({ at: "header", start: known.name.split("/").at(-1).replace(/^[@#]/, ""), hint: "new name", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: id, name }) });
+    const groups = () => (where ? navigation.options(where, id) : optionsHere(navigation.options(undefined, id), { name: known.name, views: app.views(), rename })).map((group) => group.filter(({ is }) => is !== "inside").map((option) => where && option.is === "rename" ? { ...option, key: "⌃R" } : option)).filter((group) => group.length);
+    menu.open(known ? app.titleOf(id) : navigation.sidebar(where).rows.find((one) => one.id === id).title, groups, place);
+  }
+
+  /** The ones of the channel on the screen. */
+  function openHere() {
+    if (app.placeName(state.channel)) openOptions(state.channel, undefined, { key: "channel options", align: "end" });
+  }
+
   const actions = {
     row: (id, where = "left") => navigation.click(where, id),
+    options: (id, key, where) => openOptions(id, where, { key, align: where ? "start" : "end" }),
+    menu: (...what) => menu.act(...what),
+    naming: (what) => naming[what](),
     unfold: (id) => navigation.unfold("left", id),
     seek(start, at) {
       from = at;
@@ -142,8 +166,11 @@ export function createChat({ app, window }) {
     step: (by) => navigation.type(window.field("find").text, by),
     found: () => navigation.finish(window.field("find").text),
     leave: () => navigation.leave(),
+    name: () => navigation.finish(window.field("naming").text),
+    unname: () => navigation.leave(),
     word: (i) => navigation.pick(i),
     go: (id) => navigation.open(id),
+    me: () => menu.open(state.person, () => [[{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     enter: (where) => navigation.enter(where),
     side(where) { state.hidden[where] = !state.hidden[where]; },
     stop: () => app.work(channel) && navigation.edit("DELETE /channels/:channel/turn", { channel }),
@@ -163,7 +190,19 @@ export function createChat({ app, window }) {
     end: () => window.send({ end: `thread ${channel}` }),
     page: (by) => window.send({ page: `thread ${channel}`, by }),
     press(key) {
-      if (!navigation.shortcuts.read(key) || isFree()) keys.press(key);
+      const where = ["left", "right"].find((side) => navigation.sidebar(side).focused);
+      const { rows = [], chosen } = where ? navigation.sidebar(where) : {};
+      const row = rows[chosen];
+      if (navigation.shortcuts.read(key)) {
+        if (!isFree()) return;
+      } else if (row?.apart === "me" && ["enter", "space", "right"].includes(key)) {
+        navigation.close();
+        return actions.me();
+      } else if (key === "ctrl+o" && where) {
+        if (row && !row.apart && !row.empty) openOptions(row.id, where, { key: `row ${row.id}` });
+        return;
+      }
+      keys.press(key);
     },
     open: (link) => /^https?:|^mailto:/i.test(link) && window.send({ open: link }),
     copy: (words) => navigation.copy(words, copier),
@@ -176,6 +215,14 @@ export function createChat({ app, window }) {
     quiet: () => { state.notice = ""; },
   };
 
+  /** What brings more than its name. */
+  function takeMore({ act: [name, , , where], x, y, far: isFar }, id) {
+    if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
+    else if (name === "scrolled") far = Boolean(isFar);
+    else return false;
+    return true;
+  }
+
   function hear(said, isFocused) {
     focused = isFocused !== false;
     if (said.typed === "find") navigation.type(said.text);
@@ -184,8 +231,7 @@ export function createChat({ app, window }) {
       navigation.press("typed");
     }
     const [name, ...given] = said.act ?? [];
-    if (name === "scrolled") far = Boolean(said.far);
-    else if (name && Object.hasOwn(actions, name)) actions[name](...given);
+    if (name && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) actions[name](...given);
     redraw();
   }
 
@@ -202,7 +248,7 @@ export function createChat({ app, window }) {
       closed = true;
       clearInterval(clock);
       app.onChange = app.onSettings = app.onNotify = () => {};
-      window.send({ keys: {} });
+      window.send({ menu: [], keys: {} });
     },
   };
 }

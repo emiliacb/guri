@@ -65,3 +65,20 @@ test("? shows all the keys, which are found and pressed, and is a letter while s
   await until(() => desktop.nodes().some((node) => node.label === "Go to or create" && node.role === "dialog"));
   await key("escape");
 });
+
+test("Ctrl+O opens the options of the channel", async () => {
+  await key("ctrl+o");
+  await sees("Notify me of");
+  await key("escape");
+});
+
+test("the options are opened from the list of the keys too", async () => {
+  await hear({ typed: "draft", text: "", before: 0, n: 999 });
+  await key("?");
+  await until(() => focus() === "find");
+  await write("shows the options");
+  await key("enter");
+  await sees("Notify me of");
+  expect(said("focus")).toBe("");
+  await key("escape");
+});

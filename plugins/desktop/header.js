@@ -36,15 +36,16 @@ function sideButton(where, isSeen, isNew, keys) {
 
 /**
  * @param {any} app
- * @param {{ left: boolean, isNew: boolean, keys: string }} how whether the left sidebar is seen, and has something new, and the keys of the sidebar
+ * @param {{ left: boolean, isNew: boolean, naming?: any, keys: string }} how whether the left sidebar is seen, and has something new, the field of another name, and the keys of the sidebar
  */
-export function headerTree(app, { left, isNew, keys }) {
+export function headerTree(app, { left, isNew, naming, keys }) {
   const channel = app.places().find(({ id }) => id === app.state.channel);
   const about = channel?.description;
   return row({ key: "header", h: 52, pl: left ? 12 : LIGHTS, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
     sideButton("left", left, isNew, keys),
-    channel && row({ shrink: true }, crumbs(app, channel.name)),
-    about && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
+    naming ? row({ w: 260 }, naming) : channel && row({ shrink: true }, crumbs(app, channel.name)),
+    about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && !left && text("guri", { size: 15, weight: 600, track: -0.01 }),
-    !about && space());
+    (!about || naming) && space(),
+    channel && iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", helpkeys: ["⌃O"] }));
 }
