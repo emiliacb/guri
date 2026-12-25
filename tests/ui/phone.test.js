@@ -1,7 +1,7 @@
 /** The page on a phone, with a finger and with the keyboard over it. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addTasks, createGateway, until } from "../setup.js";
+import { addPlugin, addTasks, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri);
@@ -33,6 +33,7 @@ setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const name of ["sales", ...Array.from({ length: 12 }, (_, i) => `place-${i}`)]) guri.create(name, "emilia");
   addTasks(guri, tasks);
+  addPlugin(guri.dir, "dates", `export const read = () => ({ title: "Dates", rows: [{ id: 1, title: "check the mail", text: "1d · next 2026-12-25 09:00 UTC (2026-12-25 06:00 here)", actions: [] }] });`, { "GET /dates": { function: "read", by: "person", help: "the dates", view: "Dates", place: "center" } });
   await open();
   await login();
   await size(390, 760);
@@ -209,6 +210,17 @@ test("the names fill their list, and a menu does not say keys that a finger does
   expect(await value('[...document.querySelectorAll(".menu .item small")].some((one) => one.checkVisibility())')).toBe(false);
   await tap(".menu .item", "Open");
   await gone("#left");
+});
+
+test("a table or a code that goes on at the right shows it, and the date of a routine is whole", async () => {
+  guri.send("| a | b |\n|---|---|\n| " + "word ".repeat(12) + " | " + "word ".repeat(12) + " |\n\n```js\n" + "long(); ".repeat(20) + "\n```", { channel: guri.channelId("sales"), author: "emilia" });
+  await visit("sales");
+  await has("#thread .wide");
+  expect(await value('[...document.querySelectorAll("#thread .wide")].map((one) => getComputedStyle(one).backgroundAttachment)')).toEqual(Array(2).fill("local, local, scroll, scroll"));
+  await openSide("left");
+  await tap("#left .view-link .open", "Dates");
+  await has(".entry small", "here)");
+  expect(await value(`(${seen(".entry small")}).scrollWidth <= (${seen(".entry small")}).clientWidth`)).toBe(true);
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
