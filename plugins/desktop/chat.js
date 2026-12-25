@@ -164,7 +164,9 @@ export function createChat({ app, window, image, address }) {
   /** What the arrows choose is always seen. */
   function follow() {
     const { chosen: at } = navigation.drawer();
-    const next = at >= 0 ? `word ${at}` : String(navigation.center.chosen() ?? "").replace("message", navigation.center.shown() ? "part" : "message");
+    const asked = navigation.question.shown();
+    const answer = asked?.choices[asked.chosen]?.number;
+    const next = at >= 0 ? `word ${at}` : String(navigation.center.chosen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
     if (next !== reached && next) window.send({ reveal: next });
     reached = next;
   }
