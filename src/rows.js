@@ -20,7 +20,7 @@ export function placeName(guri, path, person) {
 }
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
-const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "asked", "open", "task", "archived", "end"];
+const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "open", "task", "archived", "end"];
 const shownOf = (content) => Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field)));
 
 /** @type {WeakMap<object, { last: number, by: Map<number, { count: number, last: number }> }>} what was counted in each guri */

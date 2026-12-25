@@ -36,6 +36,13 @@ test("a list opens in the center, over the conversation, and its rows do what th
   expect(place()).not.toContain("#sales");
   routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
   await chooses("@guri check the mail");
+  await press("\r");
+  await goes("#routines");
+  await sees("for later");
+  await press("#sales\r");
+  await goes("#sales");
+  await opens("Routines");
+  await chooses("@guri check the mail");
   await press("s");
   await sees("It will not be written again");
   await press(ESCAPE);

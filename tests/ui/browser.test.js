@@ -302,6 +302,8 @@ test("the routines open in the center from their link, with an address, and are 
   while (!await value('document.querySelector(".entry.chosen").textContent.includes("check the mail")')) await press("ArrowUp");
   await press("Enter", "\r");
   await opens("#routines");
+  guri.dispatch({ channel: guri.channelId("routines"), author: "emilia", content: { text: "@guri check the mail", asked: 1 } });
+  await until(async () => await value('[...document.querySelectorAll(".message.person .who small")].map((one) => one.textContent).join()') === "for later,automatic", "what nobody wrote at that moment");
   await value("history.back()");
   await seesEntries("@guri check the mail,check-mail-1");
   await clickOn("#center .button", "Stop");
