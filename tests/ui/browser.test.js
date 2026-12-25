@@ -4,7 +4,7 @@ import { MARKDOWN, WORDS } from "../markdown.js";
 import { addViews, createGateway, provider, routinesOf, until, views } from "../setup.js";
 
 const guri = createGateway();
-const { boxOf, cdp, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, still, value, write } = createBrowser(guri);
+const { boxOf, cdp, clickOn, close, errors, has, login, mouse, open, opens, place, press, rows, shows, still, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
@@ -378,12 +378,32 @@ test("a whole message is copied as it was written, and a part of one as it is se
   await copies(start, { x: start.x + 300, y: start.y }, "The plan");
 });
 
+const pasteImage = () => value(`(async () => { const canvas = new OffscreenCanvas(9, 9); canvas.getContext("2d").fillRect(0, 0, 9, 9); const files = new DataTransfer(); files.items.add(new File([await canvas.convertToBlob()], "a.png", { type: "image/png" })); const field = document.querySelector("#field"); field.focus(); field.dispatchEvent(new ClipboardEvent("paste", { clipboardData: files, bubbles: true, cancelable: true })); })()`);
+
+test("a message whose image fails is not sent without it", async () => {
+  await value(`{ const real = fetch; window.fetch = async (...given) => { if (!String(given[0]).endsWith("/images")) return real(...given); window.fetch = real; await new Promise((done) => { window.fails = done; }); return Response.json({ error: "the image is too big" }, { status: 400 }); }; }`);
+  await clickOn("#left .row:not(.plain)", "sales");
+  await opens("sales");
+  const count = guri.find("true").length;
+  await pasteImage();
+  await until(() => value("Boolean(window.fails)"), "the image is on its way");
+  await write("look at this");
+  await value("window.fails()");
+  await has(".toast", "the image is too big");
+  await Bun.sleep(200);
+  expect(guri.find("true")).toHaveLength(count);
+  await has(".toast", "the image is too big");
+  expect(await value('document.querySelector("#field").value')).toBe("look at this");
+  await press("Enter", "\r"); // now they know
+  await until(() => guri.find("true").length === count + 1);
+});
+
 test("a message that waits for its image does not go to the channel that opens meanwhile", async () => {
   await value(`{ const real = fetch; window.fetch = async (...given) => { if (String(given[0]).endsWith("/images")) await new Promise((done) => { window.arrives = done; }); return real(...given); }; }`);
   await clickOn("#left .row:not(.plain)", "sales");
   await opens("sales");
   const count = guri.find("true").length;
-  await value(`(async () => { const canvas = new OffscreenCanvas(9, 9); canvas.getContext("2d").fillRect(0, 0, 9, 9); const files = new DataTransfer(); files.items.add(new File([await canvas.convertToBlob()], "a.png", { type: "image/png" })); const field = document.querySelector("#field"); field.focus(); field.dispatchEvent(new ClipboardEvent("paste", { clipboardData: files, bubbles: true, cancelable: true })); })()`);
+  await pasteImage();
   await until(() => value("Boolean(window.arrives)"), "the image is on its way");
   await write("only for sales");
   await clickOn("#left .row:not(.plain)", "terminal");
