@@ -54,7 +54,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   /** To a channel, or to the conversation with a person that is not there yet. */
   function go(channel) {
-    if (editing.now() && channel !== state.channel) editing.cancel(); // it is of the conversation that is left
+    if (editing.now() && channel !== state.channel) editing.leave(); // it is of the conversation that is left
     if (typeof channel === "string") return void app.visit(channel).catch((error) => { state.notice = error.message; }).finally(redraw);
     Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined });
   }

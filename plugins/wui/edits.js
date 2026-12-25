@@ -1,5 +1,5 @@
 /** Changing what somebody wrote, in its place. A conversation and a page of the wiki do it the same way. */
-import { canEdit, editedBy, saveText } from "/ui.js";
+import { canEdit, editedBy, halfOf, keepHalf, saveText } from "/ui.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { textForm } from "./text.js";
@@ -22,8 +22,12 @@ export function createEdits({ app, navigation, redraw, close }) {
   /** The text is written again in its place. `body` has it, and the node of its edits. */
   function change(message, body) {
     if (body.classList.contains("writing")) return body.querySelector("textarea").focus();
-    let from = message.edited?.versions ?? 1;
-    const form = textForm({ text: message.content.text, label: `What ${message.author} wrote`, close() {
+    const { id, author, content } = message;
+    const half = halfOf(app, message);
+    let { from } = half;
+    const write = (written) => keepHalf(app, id, written === content.text ? undefined : { from, written });
+    const form = textForm({ text: content.text, written: half.written, label: `What ${author} wrote`, write, close() {
+      keepHalf(app, id);
       form.remove();
       body.classList.remove("writing");
       close();
@@ -32,6 +36,7 @@ export function createEdits({ app, navigation, redraw, close }) {
         const theirs = await saveText(app, message, text, from);
         if (!theirs) return;
         from = theirs.edited.versions;
+        write(text);
         return `${theirs.edited.author} changed it while you were writing, and now it says: “${theirs.content.text}”. Save again to leave yours. The other one stays in its changes.`;
       } catch (error) {
         return error.message;

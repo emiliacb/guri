@@ -28,7 +28,7 @@ import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 
-const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "scroll", "draft", "history", "half", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, field] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");

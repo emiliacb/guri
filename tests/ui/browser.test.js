@@ -419,9 +419,13 @@ test("who logs in next in the tab does not get what the one before wrote", async
     await write("#terminal");
     await opens("#terminal");
     await write("the secret plan");
+    await click(".message .text", "the secret plan");
+    await click(".message:hover .edit");
+    await cdp("Input.insertText", { text: " of wood" });
+    await value('document.querySelector("#field").focus()');
     await cdp("Input.insertText", { text: "half a letter" });
-    const { draft: written, history: [last] } = await kept();
-    expect([written, last]).toEqual(["half a letter", "the secret plan"]);
+    const { draft: written, history: [last], half: changed } = await kept();
+    expect([written, last, ...Object.values(changed)]).toEqual(["half a letter", "the secret plan", { from: 1, written: "the secret plan of wood" }]);
     await leave();
     await until(() => value('Boolean(document.querySelector("#door input[type=password]"))'), "the door");
     for (const [selector, text] of [["#door input", "emilia"], ["#door input[type=password]", PASSWORD]]) {
@@ -430,8 +434,8 @@ test("who logs in next in the tab does not get what the one before wrote", async
     }
     await press("Enter", "\r");
     await until(() => value('!document.querySelector("#door")'), "the chat");
-    const { draft, history } = await kept();
-    expect({ way, draft, history }).toEqual({ way, draft: "", history: [] });
+    const { draft, history, half } = await kept();
+    expect({ way, draft, history, half }).toEqual({ way, draft: "", history: [], half: undefined });
   }
 }, 20_000);
 

@@ -19,7 +19,7 @@ export { createNavigation } from "./navigation.js";
 export { waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel } from "./panel.js";
 export { createPeeks } from "./peeks.js";
-export { canEdit, saveText } from "./editing.js";
+export { canEdit, halfOf, keepHalf, saveText } from "./editing.js";
 export { PARTS, headOf, lasted, lineOf, withTasks } from "./jobs.js";
 export { EMPTY, activityOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { optionsHere } from "./options.js";
