@@ -2,7 +2,7 @@
 import { createAgents } from "./agents.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
-import { attend, smallField } from "./field.js";
+import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { jobNode, partNode, updateJob, withParts } from "./jobs.js";
 import { isNew, keep } from "./keep.js";
@@ -96,7 +96,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   const archive = element("div", "archive");
   const agents = where === "right" ? createAgents(app, (agent) => { on.taken(); navigation.choose(where, agent); on.redraw(); }) : undefined;
   let shown; // what navigation.sidebar() said last
-  let adding; // the field that only the page has, for a channel `inside` another one
+  const adding = createNaming(on.redraw); // a channel `inside` another one
   let attended; // the field that already has the keys
   let held; // the row that is dragged
   let dropped = false;
@@ -155,11 +155,12 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   /** The rows, with the ones that only the page has: the titles, and the field for a new channel. */
   function itemsOf({ rows, path }) {
     const items = rows.filter(({ apart }) => !apart);
-    const at = adding ? items.findIndex(({ id }) => id === adding.inside.id) : -1;
+    const naming = adding.small();
+    const at = naming ? items.findIndex(({ id }) => id === naming.inside.id) : -1;
     if (at >= 0) {
       const { depth } = items[at];
       const next = items.findIndex((row, i) => i > at && row.depth <= depth);
-      items.splice(next < 0 ? items.length : next, 0, { id: "page/adding", page: true, naming: adding, depth: depth + 1 });
+      items.splice(next < 0 ? items.length : next, 0, { id: "page/adding", page: true, naming, depth: depth + 1 });
     }
     if (where === "right") return withParts(items);
     if (path) return items;
@@ -183,7 +184,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
       make(row) {
         if (row.heading || row.says) return partNode(row);
         if (row.task && where === "right") return jobNode();
-        if (row.naming) return element("div", "row naming", smallField(row.naming, row.naming === adding ? fieldOfPage : navigation));
+        if (row.naming) return element("div", "row naming", smallField(row.naming, row.naming === adding.small() ? adding : navigation));
         return row.section ? sectionNode(row, on) : row.header ? headerNode() : channelNode();
       },
       update(node, row) {
@@ -211,24 +212,6 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   }
 
   // ─── What the mouse does ──────────────────────────────────────────────────────────────────────────
-
-  const fieldOfPage = {
-    small: () => adding,
-    type: () => {},
-    async finish(name) {
-      const mine = adding;
-      if (!name.trim() || mine.sent) return;
-      mine.sent = true;
-      const done = await on.add(name.trim(), mine.inside);
-      mine.sent = false;
-      if (done && adding === mine) adding = undefined;
-      on.redraw();
-    },
-    leave() {
-      adding = undefined;
-      on.redraw();
-    },
-  };
 
   function open({ row }) {
     if (row.id === app.state.channel) on.close(); // nothing else would take the drawer away
@@ -324,8 +307,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     /** Opens the field for a channel inside this row. */
     addInside(row) {
       if (row.more && !row.unfolded) navigation.unfold(where, row.id);
-      adding = { inside: row, start: "", hint: row.name.startsWith("@") ? "new conversation" : "new subchannel" };
-      on.redraw();
+      adding.ask({ inside: row, start: "", hint: row.name.startsWith("@") ? "new conversation" : "new subchannel", save: (name) => on.add(name, row) });
     },
   };
 }
