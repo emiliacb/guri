@@ -5,7 +5,6 @@ import { attend, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { withHint } from "./tooltip.js";
-import { ROUTINES, clock, isRoutine, readRoutine } from "./routine.js";
 import "./sdk.js";
 
 const CHANNELS = "channels"; // the value of the first tab, which has no path
@@ -16,8 +15,7 @@ const keyOf = ({ naming, id }) => naming ?? id;
 /** What goes before the name: the icon of a channel, or who a private conversation is with. One inside another has none. */
 function leadOf(row, app) {
   const { view, name, more, depth } = row;
-  if (isRoutine(row)) return clock();
-  if (view) return view === ROUTINES ? icon("hash", { size: 15 }) : more || depth ? "" : element("span", "dot");
+  if (view) return more || depth ? "" : element("span", "dot");
   if (depth) return "";
   return name.startsWith("@") ? avatar(app, name) : icon(row.private ? "lock" : "hash", { size: 15 });
 }
@@ -58,9 +56,8 @@ function updateChannel(node, row, app) {
   const { title, actions = [], view, more, depth = 0, unfolded, name: place } = row;
   const [open, acts, dot] = node.children;
   const hasNews = Boolean(row.unseen > 0 || (row.news && !unfolded));
-  const routine = isRoutine(row) ? readRoutine(row) : undefined;
-  const text = (routine ? routine.often : row.text) ?? "";
-  const name = routine?.asks ?? (view || depth ? title : title.replace(/^[@#]/, "")); // the icon says it
+  const text = row.text ?? "";
+  const name = view || depth ? title : title.replace(/^[@#]/, ""); // the icon says it
 
   if (isNew(node, "lead", [place, row.private, more, depth, app.colorOf(place?.slice(1))])) open.children[0].replaceChildren(leadOf(row, app));
   open.children[1].textContent = name;
@@ -68,11 +65,10 @@ function updateChannel(node, row, app) {
   open.title = [name, text].filter(Boolean).join(" · ");
   node.style.setProperty("--depth", depth);
   node.classList.toggle("nested", depth > 0);
-  node.classList.toggle("two", Boolean(routine));
   node.classList.toggle("unseen", hasNews);
   dot.hidden = !hasNews;
-  if (isNew(node, "acts", [routine ? [] : actions, view, more, row.empty])) acts.replaceChildren(
-    ...(routine ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
+  if (isNew(node, "acts", [actions, view, more, row.empty])) acts.replaceChildren(
+    ...actions.slice(1).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
     ...(row.empty ? [] : [withHint(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it", "⌃O")]),
     ...(more ? [withHint(button("unfold", "act turn", icon("chevron-right", { size: 15 })), "What is inside", "→")] : []),
   );
@@ -86,7 +82,7 @@ function updateChannel(node, row, app) {
  * @param {HTMLElement} options.list
  * @param {any} options.app
  * @param {any} options.navigation
- * @param {{ menu: (row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, routine: (id: number) => void, leave: () => void, close: () => void, taken: () => void, focus: () => void, seek: (from: Element, start: string) => void, redraw: () => void }} options.on `routine` opens the page of one, and `leave` goes back from it
+ * @param {{ menu: (row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, close: () => void, taken: () => void, focus: () => void, seek: (from: Element, start: string) => void, redraw: () => void }} options.on
  */
 export function createSidebar({ where, tabs, list, app, navigation, on }) {
   const note = element("p", "note");
@@ -144,9 +140,8 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
 
   /**
    * @param {boolean} visible
-   * @param {number} [opened] the routine whose page is on the screen
    */
-  function update(visible, opened) {
+  function update(visible) {
     shown = navigation.sidebar(where, visible);
     if (held) return;
     drawTabs(shown);
@@ -164,7 +159,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
         node.row = row;
         node.style.setProperty("--depth", row.depth ?? 0);
         if (row.naming || row.section) return;
-        const isOpen = isRoutine(row) ? row.id === opened : row.view === ROUTINES ? row.id === `#${app.state.channel}` && opened === undefined : at >= 0 && at === shown.current && opened === undefined;
+        const isOpen = at >= 0 && at === shown.current;
         node.classList.toggle("current", isOpen);
         node.classList.toggle("chosen", at >= 0 && at === shown.chosen);
         node.classList.toggle("held", at >= 0 && at === shown.chosen && shown.held);
@@ -201,8 +196,6 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   };
 
   function open({ row }) {
-    if (isRoutine(row)) return on.routine(row.id);
-    if (!row.header) on.leave();
     if (row.id === app.state.channel) on.close(); // nothing else would take the drawer away
     navigation.click(where, row.id);
   }

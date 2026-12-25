@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { createGateway, provider, routinesOf, until } from "../setup.js";
+import { createGateway, provider, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, clickOn, close, errors, login, mouse, open, opens, press, rows, shows, still, value, write } = createBrowser(guri);
@@ -152,19 +152,6 @@ test("people go before the agents, in a circle, also the ones with nothing writt
   await type("from the title");
   await click(".places .option", "Create #from the title");
   await opens("#from the title");
-});
-
-test("a routine has a page with an address, and what it asks is a line", async () => {
-  routinesOf(guri).create({ first: "2099-01-01T09:00", every: "2h", text: "check the mail" }, { person: "emilia", bot: "guri" });
-  await write("#routines");
-  await click("#thread .event .asks", "check the mail");
-  await has("#routine h1", "check the mail");
-  await cdp("Page.reload");
-  await has("#routine", "Every 2 hours");
-  await press("Escape");
-  await gone("#routine");
-  await has("#thread .event", "a routine of emilia");
-  expect(await value('document.querySelector("#thread .event .author")?.checkVisibility() ?? false')).toBe(false);
 });
 
 test("a hidden sidebar is still hidden after the page is loaded again", async () => {
