@@ -142,6 +142,7 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
   .select select { font-size: 16px; }
   .toast .icon-button { --icon-button: 40px; margin: -10px -4px; }
 }
+@media (pointer: coarse) { [data-by="pointer"] .item small { display: none; } } /* only the keys */
 @media (prefers-reduced-motion: reduce) {
   .tooltip, .menu, .popup, .dialog, .toast { transition-property: opacity; }
   :is(.tooltip, .menu, .popup, .dialog):is([data-starting-style], [data-ending-style]) { transform: none; }
