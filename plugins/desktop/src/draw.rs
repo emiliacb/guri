@@ -18,6 +18,8 @@ struct Drawing<'a> {
     less: bool,
     /// Whether the arrows are on the group that it draws, which is then as with the mouse over it.
     chosen: bool,
+    /// The key of that group. What it only shows with the mouse over it is also seen while the keyboard focuses it.
+    group: &'a str,
 }
 
 pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
@@ -26,7 +28,7 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
-    let drawing = Drawing { ui, dark, chosen: false, less: cx.system_reduced_motion() };
+    let drawing = Drawing { ui, dark, chosen: false, group: "", less: cx.system_reduced_motion() };
     cx.help_look(drawing.tooltip());
     cx.focus_ring(2.0, 1.0, drawing.color("accent"));
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
@@ -199,7 +201,7 @@ impl Drawing<'_> {
         };
         let made = self.press(node, self.look(node, self.lay(node, made)));
         let children = node.get("in").and_then(Value::as_array).unwrap_or(&[]);
-        let inside = Drawing { chosen: if is(node, "group") { (is(node, "ring") || is(node, "chosen")) && self.ui.by_keys } else { self.chosen }, ..*self };
+        let inside = if is(node, "group") { Drawing { chosen: (is(node, "ring") || is(node, "chosen")) && self.ui.by_keys, group: string(node, "key"), ..*self } } else { Drawing { ..*self } };
         made.children(children.iter().map(|child| inside.node(child)))
     }
 
@@ -328,10 +330,10 @@ impl Drawing<'_> {
             });
         }
         if is(node, "group") {
-            made = made.hover_group();
+            made = made.hover_group_pointer();
         }
         if is(node, "hovered") && !self.chosen {
-            made = made.group_opacity(0.0, 1.0);
+            made = made.group_opacity(0.0, 1.0).group_focus_within(self.group.to_string());
             if let Some(ms) = number(node.get("fades")) {
                 let slow = Curve::tween(ms / 1000.0, Easing::EASE).preserve_reduced_easing();
                 made = made.group_motion(slow, slow);
