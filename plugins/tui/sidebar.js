@@ -1,42 +1,151 @@
-/** How a sidebar is drawn. What there is in it, and what the keys do, is in createSidebars(). */
+/** How the sidebars are drawn. What there is in them, and what the keys and the mouse do, is in createSidebars(). */
+import { PARTS, lasted } from "guri/ui";
+import { rowOf } from "./hits.js";
 import { lineRow } from "./line.js";
 import { paint, wrap } from "./markdown.js";
-import { clean, fit, short } from "./text.js";
+import { clean, fit, short, tint } from "./text.js";
 
-export const NEWS = "●"; // there is something new in what is not seen
+export const NEWS = "●"; // there is something new for the person
+const OPTIONS = "…";
+const STOP = "■";
+const SECTIONS = { channels: { title: "Channels", start: "#" }, direct: { title: "Direct messages", start: "@" } };
 
-const newText = (unseen, news, failed) => unseen ? `${unseen > 99 ? "99+" : unseen}${failed ? "!" : ""}${news ? NEWS : ""}` : news && NEWS;
+/** @typedef {{ rows: import("./hits.js").Row[], index?: number }} Line the rows of one thing, and which of the list it is */
 
-/** The titles of the tabs in one row, from the first one that lets the current one be seen. */
-function tabsRow(tabs, onBar, held, width) {
+/** The titles of the tabs in one row, from the first one that lets the current one be seen. The marks at the ends go to the tabs that do not fit. */
+function tabsRow(tabs, onBar, held, width, choose) {
   const at = tabs.findIndex(({ current }) => current);
   const titles = tabs.map(({ title, current, news }) => ` ${short(clean(title), width - (held || news ? 6 : 4))}${news ? ` ${NEWS}` : ""}${current && held ? " ↔" : ""} `);
+  const sizeOf = (list) => Bun.stringWidth(list.join(""));
   let first = 0;
-  while (first < at && Bun.stringWidth(titles.slice(first, at + 1).join("")) + (first ? 2 : 1) > width) first++;
-  return fit(paint(90, first ? "‹" : "") + titles.slice(first).map((title, i) => paint(first + i !== at ? 90 : onBar ? 7 : 1, title)).join(""), width);
+  while (first < at && sizeOf(titles.slice(first, at + 1)) + (first ? 1 : 0) + (at < tabs.length - 1 ? 1 : 0) > width) first++;
+  let last = at;
+  while (last < tabs.length - 1 && sizeOf(titles.slice(first, last + 2)) + (first ? 1 : 0) + (last < tabs.length - 2 ? 1 : 0) <= width) last++;
+  const part = (i) => ({ text: paint(i !== at ? 90 : onBar ? 7 : 1, titles[i]), run: () => choose(tabs[i].path) });
+  const more = (i, text) => tabs[i] ? [{ text: paint(90, text), run: () => choose(tabs[i].path) }] : [];
+  const row = rowOf(...more(first - 1, "‹"), ...tabs.slice(first, last + 1).map((_, i) => part(first + i)), ...(last < tabs.length - 1 ? more(last + 1, "›") : []));
+  return rowOf(row, " ".repeat(Math.max(0, width - Bun.stringWidth(row.text))));
 }
 
-/** The tabs of a side, and one level of what it shows, below the name of the row it is in and grouped by status, with the current one in bold. `small` is what is written in a small field. */
-export function sidebarRows({ tabs, onBar, note, failed, above, rows, bottom, current, chosen, held }, where, height, width, small) {
-  const head = [
-    ...(tabs.length ? [tabsRow(tabs, onBar, held && onBar, width - 1), paint(90, "─".repeat(width - 1))] : []),
-    ...(above ? [paint(above.open ? 1 : 90, above.news ? `${fit(` ‹ ${clean(above.name)}`, width - 3)}${NEWS} ` : fit(` ‹ ${clean(above.name)}`, width - 1))] : []),
-    ...(note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, width - 1))) : []),
+/** The @ of who a private conversation is with has their color. */
+function painted(style, text, color) {
+  const at = color ? text.indexOf("@") : -1;
+  return at < 0 ? paint(style, text) : paint(style, text.slice(0, at)) + tint(color, "@") + paint(style, text.slice(at + 1));
+}
+
+/** The agent of a task: its letter over its color. */
+function face(name, color) {
+  const text = ` ${name.slice(0, 1).toUpperCase()} `;
+  return color ? `${Bun.color(color, "ansi-16m").replace("[38;", "[48;")}\x1b[97m${text}\x1b[0m` : paint(7, text);
+}
+
+/** One row of the list, with its marks at the end, which do something of their own. */
+function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
+  const { title, text, more, unfolded, depth = 0, header, folded, count, unseen, news, color, apart } = row;
+  const hasNews = Boolean(unseen > 0 || (news && !unfolded));
+  const style = chosen ? 7 : current ? 1 : header ? 36 : hasNews ? 39 : 90;
+  const marks = held || dragged ? [{ text: "↕" }] : [
+    ...(text ? [{ text: short(clean(text), Math.floor(width / 3)) }] : []),
+    ...(hasNews ? [{ text: NEWS }] : []),
+    ...(header && folded && count ? [{ text: String(count) }] : []),
+    ...(!apart && !header && !row.empty && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
+    ...(more ? [{ text: unfolded ? "▾" : "▸", run: on.unfold }] : []),
+    ...(apart === "me" ? [{ text: "▴" }] : []),
   ];
-  const first = Math.max(0, (chosen < 0 ? current : chosen) - (height - head.length) + 1);
-  const list = rows.slice(first).map(({ title, text, more, header, folded, count, pinned, key, naming, unseen, news, failed }, i) => {
-    if (naming) return ` ${lineRow(small, width - 3, naming.hint)} `;
-    const at = first + i;
-    const mark = header ? `${folded ? "▸" : "▾"} ` : "";
-    const end = at === chosen && held ? "↕" : header ? [newText(0, news), pinned && "•", key, count].filter(Boolean).join(" ") : [text && short(clean(text), Math.floor(width / 3)), newText(unseen, news, failed), more && "›"].filter(Boolean).join(" ");
-    const row = `${fit(` ${mark}${clean(title)}`, width - 3 - Bun.stringWidth(end))} ${end} `;
-    return paint(at === chosen ? 7 : at === current ? 1 : header ? 36 : unseen || news ? 39 : 90, row);
+  const lead = header ? `${folded ? "▸" : "▾"} ` : "  ".repeat(depth);
+  const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
+  const name = fit(` ${lead}${clean(title)}`, Math.max(1, width - 2 - size));
+  const does = { run: on.open, menu: on.menu, drag: on.drag };
+  return rowOf(
+    { text: over ? paint(4, name) : chosen ? paint(7, name) : painted(style, name, color), ...does },
+    ...marks.map(({ text: mark, run }) => ({ text: paint(style, ` ${mark}`), ...does, ...(run && { run }) })),
+    { text: paint(style, " "), ...does },
+  );
+}
+
+/** A task: its name, which is not the one of its agent, and below what it needs or does. One that works has its clock and what stops it. */
+function taskRows({ title, text, news, task, color }, { chosen, current }, width, on) {
+  const works = task.state === "working";
+  const style = chosen ? 7 : current ? 1 : news ? 39 : 90;
+  const marks = [...(works ? [{ text: lasted(Date.now() - task.since) }, { text: STOP, run: on.stop }] : []), ...(news ? [{ text: NEWS }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
+  const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
+  const does = { run: on.open, menu: on.menu };
+  return [
+    rowOf({ text: face(task.agent, color), ...does }, { text: paint(style, fit(` ${clean(title)}`, Math.max(1, width - 5 - size))), ...does }, ...marks.map(({ text: mark, run }) => ({ text: paint(style, ` ${mark}`), ...does, ...(run && { run }) })), { text: paint(style, " "), ...does }),
+    rowOf({ text: paint(chosen ? 7 : 90, fit(`    ${clean(text).replace(/\n/g, " ")}`, width - 1)), ...does }),
+  ];
+}
+
+const heading = (title, width, ...end) => rowOf(paint(90, fit(` ${title}`, width - 1 - end.length * 2)), ...end);
+
+/** The channels, and below them who the person writes to. Each part has what finds or creates one more. */
+function channelLines(items, width, seek) {
+  const section = ({ title, start }) => ({ rows: [heading(title, width, { text: paint(90, "+ "), run: () => seek(start) })] });
+  const first = items.findIndex(({ row }) => row.name.startsWith("@"));
+  const cut = first < 0 ? items.length : first;
+  return [section(SECTIONS.channels), ...items.slice(0, cut), { rows: [""] }, section(SECTIONS.direct), ...items.slice(cut)];
+}
+
+/** The tasks below the name of their part. The first part is always there, to say that nothing needs the person. */
+function taskLines(items, width) {
+  const parts = Object.keys(PARTS).map((part) => ({ part, inside: items.filter(({ row }) => row.part === part) })).filter(({ part, inside }) => part === "needs" || inside.length);
+  return parts.flatMap(({ part, inside }, i) => [
+    ...(i ? [{ rows: [""] }] : []),
+    ...(part === "done" ? [] : [{ rows: [heading(PARTS[part], width)] }]), // that one has a row that folds it
+    ...inside,
+    ...(inside.length ? [] : [{ rows: [paint(90, fit(" Nothing needs you.", width - 1))] }]),
+  ]);
+}
+
+/** The part of some lines that fits. It follows what is chosen, or else what is open, and stays where the wheel left it until that changes. */
+function scrolled(lines, height, followed, place) {
+  const rows = lines.flatMap(({ rows: inside }) => inside);
+  const at = lines.findIndex(({ index }) => index !== undefined && index === followed.index);
+  if (at >= 0 && place.id !== followed.id) {
+    const start = lines.slice(0, at).flatMap(({ rows: before }) => before).length;
+    const end = start + lines[at].rows.length;
+    place.top = Math.min(at <= 1 ? 0 : start, Math.max(place.top ?? 0, end - height));
+  }
+  place.id = followed.id;
+  place.top = Math.max(0, Math.min(place.top ?? 0, rows.length - height));
+  return rows.slice(place.top, place.top + height);
+}
+
+/**
+ * A side of the screen: its tabs, what is over the list, the list and what is at the bottom.
+ * @param {any} list what navigation.sidebar() says
+ * @param {"left" | "right"} where
+ * @param {number} height
+ * @param {number} width with the line that separates it
+ * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any }, dragged?: { id: any, over?: number }, does: (row: any, index: number) => any, tab: (path?: string) => void, seek: (start: string) => void }} options
+ *   `small` is what is written in a small field, `place` where the list is, and `does` what the mouse does with a row
+ * @returns {import("./hits.js").Row[]}
+ */
+export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, chosen, held }, where, height, width, { small, colorOf, place, dragged, does, tab, seek }) {
+  const inner = width - 1;
+  const items = rows.map((row, index) => {
+    if (row.naming) return { row, index, rows: [` ${lineRow(small, width - 3, row.naming.hint)} `] };
+    const color = row.task ? colorOf(row.task.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;
+    const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };
+    return { row, index, rows: row.task ? taskRows({ ...row, color }, how, width, does(row, index)) : [itemRow({ ...row, color }, how, width, does(row, index))] };
   });
-  const all = [...head, ...list];
-  const space = Array(Math.max(0, height - all.length)).fill(" ".repeat(width - 1));
-  if (bottom >= 0 && space.length) all.splice(head.length + bottom, 0, ...space);
-  return Array.from({ length: height }, (_, i) => {
-    const row = all[i] ?? " ".repeat(width - 1);
-    return where === "left" ? row + paint(90, "│") : paint(90, "│") + row;
+  const isFoot = ({ row }) => row.apart === "me" || (row.part && row.header && row.folded);
+  const isHead = ({ row }) => row.apart && row.apart !== "me";
+  const middle = items.filter((item) => !isHead(item) && !isFoot(item));
+
+  const head = [
+    ...(where === "left" ? [paint(1, fit(" guri", inner)), ...items.filter(isHead).flatMap((item) => item.rows), ""] : []),
+    ...(tabs.length ? [tabsRow(tabs, onBar, held && onBar, inner, tab), paint(90, "─".repeat(inner))] : []),
+    ...(note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, inner))) : []),
+  ];
+  const bottom = items.filter(isFoot).flatMap((item) => item.rows);
+  const followed = chosen >= 0 ? chosen : current;
+  const lines = where === "right" ? taskLines(middle, width) : path ? middle : channelLines(middle, width, seek);
+  const list = scrolled(lines, Math.max(0, height - head.length - bottom.length), { index: followed, id: rows[followed]?.id }, place);
+  const all = [...head, ...list, ...Array(Math.max(0, height - head.length - list.length - bottom.length)).fill(""), ...bottom].slice(0, height);
+
+  return all.map((row) => {
+    const filled = row === "" ? " ".repeat(inner) : row;
+    return where === "left" ? rowOf(filled, paint(90, "│")) : rowOf(paint(90, "│"), filled);
   });
 }

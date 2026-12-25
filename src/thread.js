@@ -2,17 +2,17 @@
 import { machineText } from "./machines.js";
 
 /** What the screen says while no channel is open. */
-export const EMPTY = ["No channel is open", "← channels · dm →", "# goes to one or creates it · @ goes to an agent · / shows the commands"];
+export const EMPTY = ["No channel is open", "← channels and direct messages · → the work of the agents", "# goes to one or creates it · @ goes to an agent · / shows the commands"];
 
 /** When something was: the time, and the day too if it was not today. */
 export const when = (at) => new Date(at).toLocaleString("en-GB", { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" }), hour: "2-digit", minute: "2-digit" });
 
 /** What a channel has, in a line. */
-export function channelText({ status, deadline, goal, description }) {
+export function channelText({ deadline, goal, description }) {
   const [day, hour = "23:59"] = deadline?.split(" ") ?? [];
   const end = new Date(`${day}T${hour}`);
   const due = day && `${end < new Date() ? "was due" : "due"} ${end.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}${deadline.includes(" ") ? ` ${hour}` : ""}`;
-  return [status, due, goal, description].filter(Boolean).join(" · ");
+  return [due, goal, description].filter(Boolean).join(" · ");
 }
 
 /** What the message that a new subchannel leaves in the one above says of it. */

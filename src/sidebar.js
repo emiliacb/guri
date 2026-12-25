@@ -70,7 +70,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   const isTab = ({ kind = "list", place, channel }) => kind === "list" && (place !== "center" || app.places().some(({ name }) => name === `#${channel}`));
 
   /** The channels go first, and then the views of the plugins, which are at the left until the person takes them to the other side. */
-  const tabsAt = (where) => [...(nested && where === "right" ? [] : [{ title: where === "left" ? "Channels" : "Private" }]), ...app.views().filter((one) => !isCenter(one) && isTab(one) && (state.sides[one.path] ?? "left") === where).map(({ path, title }) => ({ path, title: app.view(path).title || line(title) }))];
+  const tabsAt = (where) => [...(nested && where === "right" ? [] : [{ title: where === "left" ? "Channels" : "Private" }]), ...app.views().filter((one) => !isCenter(one) && isTab(one) && (whole ? "left" : state.sides[one.path] ?? "left") === where).map(({ path, title }) => ({ path, title: app.view(path).title || line(title) }))];
 
   /** The rows of a side with what goes over and below them, which is chosen as they are. */
   function around(rows) {
@@ -166,8 +166,8 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const current = rows.findLastIndex((row) => state.center ? row.link === state.center.path : !row.header && !row.naming && !row.apart && isOpen(row));
     const found = rows.findIndex(({ id }) => id === side?.id);
     const bottom = rows.findIndex(({ header, busy, folded }) => header && (busy || folded));
-    const onBar = focused && tabs.length > 0 && (side.id === BAR || !rows.length);
-    const note = error || (path && !rows.length ? loaded ? "Nothing here yet" : "…" : "");
+    const onBar = focused && tabs.length > 0 && (side.id === BAR || (!list.length && found < 0));
+    const note = error || (path && !list.length ? loaded ? "Nothing here yet" : "…" : "");
     return {
       tabs, path, focused, onBar, note, failed: Boolean(error), above: above && { ...above, news: above.unseen > 0 || items.some((item) => item.unseen > 0 && !isWithin(item, above)), open: above.id === state.channel && !path }, up: items.find(({ id }) => id === above?.parent), rows, bottom, current, held: focused && Boolean(side.held),
       chosen: focused && !onBar ? Math.max(0, [found, current, rows.findIndex(({ header, apart }) => !header && !apart)].find((at) => at >= 0) ?? 0) : -1,
@@ -204,7 +204,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
 
   /** The people and the agents have an order of their own. */
   const canMove = (row) => !row.apart && !row.part && (!isDirect(row) || row.parent !== undefined);
-  const siblings = (rows, row) => rows.filter((one) => one.parent === row.parent && isDirect(one) === isDirect(row));
+  const siblings = (rows, row) => rows.filter((one) => !one.apart && one.parent === row.parent && isDirect(one) === isDirect(row));
 
   const fold = ({ id }, folded) => { state.folded[id.slice(1)] = folded; };
 
@@ -318,7 +318,6 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       },
       key: () => enter(where, undefined, id),
       edit: (changes) => edit("PUT /statuses/:name", { name: row.name, ...changes }),
-      status: (status) => edit("PATCH /channels/:channel", { channel: id, status }),
       alerts: (level) => edit("PUT /channels/:channel/alerts", { channel: id, level }),
       away: (bridge) => edit("PUT /agents/:name/away", { name: app.me().name, bridge }),
       create: () => seek(`${row.name}/`),
@@ -327,7 +326,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       archive: () => edit("POST /channels/:channel/archive", { channel: id }),
       action: (action) => api.click(where, id, { action }),
     };
-    return optionsOf(row, app.statuses(), app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
+    return optionsOf(row, app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
   }
 
   /** What a key does while the options are in the drawer. */
@@ -363,6 +362,13 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     return true;
   }
 
+  /** Where an arrow goes from where the keys are, in the order in which it is seen: the tabs are over the list. */
+  function nextStop({ tabs, rows }, step) {
+    const stops = rows.map(({ id }) => id);
+    if (tabs.length) stops.splice(rows.findLastIndex(({ apart }) => apart && apart !== "me") + 1, 0, BAR);
+    return stops[(stops.indexOf(side.id) + step + stops.length) % stops.length];
+  }
+
   /** What a key does on the tabs. Left and Right change the one that is seen, and after the master key they take a view to that side. */
   function barKey(key, { tabs, path, rows, held }) {
     const { where } = side;
@@ -373,13 +379,13 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       delete state.tabs[where];
       choose(key, path);
       side.held = true;
-    } else if (path && key === app.master()) side.held = !held;
+    } else if (path && !whole && key === app.master()) side.held = !held;
     else if (held) side.held = false;
     else if (next) {
       const tab = tabs[tabs.findIndex(({ current }) => current) + next];
       if (tab) choose(where, tab.path);
     } else if (key === "enter" || key === " ") side.id = undefined;
-    else if (key === "up" || key === "down") side.id = rows.at(key === "up" ? -1 : 0)?.id ?? BAR;
+    else if (key === "up" || key === "down") side.id = nextStop({ tabs, rows }, key === "up" ? -1 : 1);
     else {
       side = undefined;
       return false;
@@ -415,8 +421,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     else if (onBar) return barKey(key, shown);
     else if (!row) side = undefined;
     else if (step && held) shift(rows, row, step);
-    else if (step && tabs.length && !rows[at + step]) side.id = BAR;
-    else if (step) side.id = rows[(at + step + rows.length) % rows.length].id;
+    else if (step) side.id = nextStop(shown, step);
     else if (!path && key === app.master() && (!nested || canMove(row))) side.held = !held;
     else if (held) side.held = false;
     else if (row.apart && (enters || key === "right")) openApart(row, key === " ");
@@ -461,6 +466,11 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       press("enter");
     },
     options,
+    /** Opens the options of a row, or of a channel without a side, for the mouse: then the keys go back to the text. */
+    menu(where, id) {
+      const items = options(where, id).flat();
+      side = items.length ? { where, id, clicked: true, choosing: [{ items, chosen: 0 }] } : undefined;
+    },
     isEmpty,
     enter,
     /** Shows what a row has inside, or not, when they are nested. */
@@ -498,11 +508,11 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       const { path, rows, chosen: at, held, onBar } = side ? sidebar(side.where) : { rows: [] };
       const row = rows[at];
       if (side?.choosing) return { text: "Enter chooses · ↑ ↓ move · Escape goes back" };
-      const controls = [row && options(side.where, row.id).length && "O options", !path && row && canRename(row) && "R rename", !path && "S new status"].filter(Boolean);
+      const controls = [row && options(side.where, row.id).length && "O options", !path && row && canRename(row) && "R rename", !path && !nested && "S new status"].filter(Boolean);
       const more = controls.length ? ` · Ctrl+${controls.join(", ")}` : "";
       if (side?.naming) return { text: `Enter ${side.naming.id === undefined ? "creates" : "renames"} it · Escape cancels` };
       if (onBar && held) return { text: "← → take it to that side · Enter leaves it" };
-      if (onBar) return { text: `← → change the tab · ↓ goes in${path ? ` · ${app.master()} moves it` : more}` };
+      if (onBar) return { text: `← → change the tab · ↓ goes in${path && !whole ? ` · ${app.master()} moves it` : more}` };
       if (held) return { text: "arrows move it · Enter leaves it" };
       if (row?.apart) return { text: { link: "Enter opens it", search: "Enter finds a channel, a person or an agent, or creates a channel", me: "Enter shows what you can do here" }[row.apart] };
       if (row?.header) return { text: path ? `Enter folds${more}` : `Enter folds · any key is its shortcut${more}` };

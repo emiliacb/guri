@@ -78,13 +78,16 @@ test("a task can be stopped while it works, and archived until it is", () => {
 test("the arrows go through the links, the search and the person, and Enter opens each one", () => {
   sides.enter("left");
   expect(chosen()).toBe("#zoo");
-  for (const key of ["up", "up", "up"]) sides.press(key);
+  for (const key of ["up", "up", "up", "up"]) sides.press(key);
   expect(chosen()).toBe("Wiki");
   sides.press(" ");
   expect([did.join(), sides.isOpen()]).toEqual(["view GET /wiki", true]);
   sides.press("down");
   sides.press("enter");
   expect([did.at(-1), sides.isOpen()]).toEqual(["seek ", false]);
+  sides.enter("left", null, 1);
+  sides.press("up");
+  expect(sides.sidebar("left").onBar).toBe(true); // the tabs are between the search and the channels
 
   sides.enter("left", null, "me");
   expect(sides.press("m")).toBe(false); // nothing moves it, so it is for the text
@@ -94,6 +97,12 @@ test("the arrows go through the links, the search and the person, and Enter open
   sides.press("down");
   sides.press("enter");
   expect([did.at(-1), sides.isOpen()]).toEqual(["quit", true]);
+});
+
+test("a channel moves only among the ones of its level", () => {
+  sides.enter("left", null, 5);
+  for (const key of ["m", "down", "up"]) sides.press(key);
+  expect(did).toEqual(['PATCH /channels/:channel {"channel":5,"before":1}']);
 });
 
 test("a click does the same, and the keys stay in the text", () => {

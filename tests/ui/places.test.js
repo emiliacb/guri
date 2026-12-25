@@ -93,21 +93,14 @@ test("in the browser a channel gets its name in its row, also with a key", async
   await browser.press("Escape");
 });
 
-test("in the terminal the same keys open the same fields, in the row", async () => {
-  await terminal.press("#terminal\r", LEFT, "\x13");
-  await terminal.sees("new status");
-  await terminal.sees("Enter creates it · Escape cancels");
-  await terminal.press("\r", "todayX\x7f", `${LEFT.repeat(5)}to do `);
-  await until(() => terminal.listed().some((row) => row.startsWith("to do today")), () => terminal.shown());
-  await terminal.press("\r");
-  await until(() => names().includes("to do today"));
-  await terminal.sees("to do today is created");
-  await terminal.press("\x13", "gone", ESCAPE);
-  await until(() => !terminal.shown().includes("gone"));
-  expect(names()).not.toContain("gone");
-
+test("in the terminal a channel gets its name in its row", async () => {
+  await terminal.press("#terminal\r", LEFT);
   await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("new trip"); });
-  await terminal.sees("Ctrl+O options, R rename, S new status");
+  await terminal.sees("Ctrl+O options, R rename");
+  await terminal.press("\x12");
+  await terminal.sees("Enter renames it · Escape cancels");
+  await terminal.press(`X${LEFT.repeat(5)}Y`, ESCAPE);
+  await until(() => terminal.listed().includes("new trip"), () => terminal.shown());
   await terminal.press("\x12", "\x15", "\x1b[200~old\n trip\x1b[201~");
   await until(() => terminal.listed().includes("old trip"), () => terminal.shown());
   await terminal.press("\r");
@@ -234,44 +227,27 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.press("\x0f");
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
-  expect(inTerminal.join()).toBe("Open,See what is inside,Status,Notify me of,New channel inside…,Rename…");
-  expect(inBrowser).toBe("Open,Notify me of,New channel inside…,Rename…"); // what is inside is seen, and the statuses are not
+  expect(inTerminal.join()).toBe("Open,See what is inside,Notify me of,New channel inside…,Rename…");
+  expect(inBrowser).toBe("Open,Notify me of,New channel inside…,Rename…"); // what is inside has a button of its own
 });
 
 test("in the terminal each option does what it says", async () => {
-  const status = () => guri.statuses().find(({ name }) => name === "doing");
-  await terminal.press(DOWN, DOWN, "\r");
-  await terminal.sees("✓ No status");
+  await terminal.press("\x1b[B", "\r");
+  await until(() => terminal.chosen().includes("#terminal") && terminal.listed().includes("made here") === false && terminal.listed().includes("old trip"));
+  await terminal.press("\x0f", DOWN, DOWN, "\r");
+  await terminal.sees("✓ As usual: only what is for me");
   await terminal.press(ESCAPE);
   await terminal.sees("New channel inside…");
-  await terminal.press("\r");
-  await until(async () => { await terminal.press(DOWN); return /(^|,)doing\b/.test(terminal.chosen()); }, terminal.shown);
-  await terminal.press("\r");
-  await until(() => terminal.listed().some((row) => row.includes("▾ doing")), () => terminal.shown());
-  expect(terminal.chosen()).toContain("#terminal");
-
-  await terminal.press("\x0f", DOWN, DOWN, DOWN, DOWN, "\r");
+  await terminal.press(DOWN, "\r");
   await terminal.sees("Enter goes · ↑ ↓ choose · Escape cancels");
   await terminal.press("made here", "\r");
   await until(() => guri.exists("terminal/made here"));
-
-  await terminal.press("#sales\r", LEFT);
-  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("▾ doing"); });
-  await terminal.press("\x0f", DOWN, "\r");
-  await until(() => status().pinned);
-  await terminal.press("\x0f");
-  await terminal.sees("✓ Keep it above the others");
-  await terminal.press(DOWN, DOWN, DOWN, "\r", "z");
-  await until(() => status().key === "z");
-  await terminal.press("\x0f", "\r");
-  await until(() => terminal.listed().some((row) => row.includes("▸ doing")), () => terminal.shown());
-  await terminal.press("\x0f", "\r", ESCAPE);
 });
 
 test("in the terminal the field of a new channel finds the ones that there are, and Escape leaves it", async () => {
   await terminal.press("#sales\r", LEFT);
   await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("#terminal"); });
-  await terminal.press("\x0f", DOWN, DOWN, DOWN, DOWN, "\r", "old", "\t", "\x12"); // the last two write nothing
+  await terminal.press("\x0f", DOWN, DOWN, DOWN, "\r", "old", "\t", "\x12"); // the last two write nothing
   await terminal.sees("#terminal/old trip");
   await terminal.sees("Create #terminal/old");
   await terminal.press(ESCAPE);
