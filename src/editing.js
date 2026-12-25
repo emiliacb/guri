@@ -5,6 +5,22 @@
 /** The same that edit() of guri.js lets: it looks at what a message said first, and a command that a person wrote was never changed. */
 export const canEdit = ({ person, edited, content: { text, system, child, first, ended } }) => Boolean(text) && !system && !child && !first && !ended && !(person && !edited && text.startsWith("/"));
 
+const CHANGED = 409; // what the gateway answers to who did not have the last version
+
+/**
+ * Saves a message over the version that it had.
+ * @returns {Promise<any>} the message as somebody else left it before, if this one is not saved because of that
+ */
+export async function saveText(app, { id, channel }, text, from) {
+  try {
+    await app.call("PATCH /messages/:id", { id, text, from });
+  } catch (error) {
+    const last = app.messages(channel).find((one) => one.id === id);
+    if (error.status !== CHANGED || !last?.edited) throw error;
+    return last;
+  }
+}
+
 /**
  * @param {object} options
  * @param {any} options.app
@@ -38,15 +54,15 @@ export function createEditing({ app, field, redraw }) {
       if (!text.trim()) return void (state.notice = "write something, or press Escape to leave it as it was");
       mine.sent = true;
       try {
-        await app.call("PATCH /messages/:id", { id: mine.id, text, from: mine.versions });
-        if (state.editing === mine) stop();
-      } catch (error) {
-        const last = app.messages(mine.channel).find(({ id }) => id === mine.id)?.edited;
-        const isLate = error.status === 409 && last;
-        if (isLate) mine.versions = last.versions;
-        state.notice = isLate ? `${last.author} changed it before you. Look at it above, and save again to leave yours` : error.message;
-        if (state.editing === mine && !field.text()) field.set(text);
+        const theirs = await saveText(app, mine, text, mine.versions);
+        if (theirs) {
+          mine.versions = theirs.edited.versions;
+          state.notice = `${theirs.edited.author} changed it before you. Look at it above, and save again to leave yours`;
+        } else if (state.editing === mine) stop();
+      } catch ({ message }) {
+        state.notice = message;
       }
+      if (state.editing === mine && !field.text()) field.set(text);
       mine.sent = false;
       redraw();
     },
