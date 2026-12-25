@@ -350,6 +350,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     },
     question,
     editing,
+    changes,
     /** What to say in the input while nothing is written. */
     placeholder() {
       if (editing.now()) return "";
