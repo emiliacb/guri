@@ -12,7 +12,7 @@ const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit"
 const line = (words, key) => row({ key, wide: true, gap: 12, pt: 20 }, col({ grow: 1, h: 1, fill: "line" }), text(words, { size: 12, weight: 500, color: "quiet" }), col({ grow: 1, h: 1, fill: "line" }));
 
 /** The place of who writes, and what goes at its right. */
-const block = (key, side, ...body) => row({ key, middle: false, gap: 12, wide: true, group: true, role: "article" }, col({ w: 34 }, side), col({ grow: 1, basis: 0, shrink: true }, body));
+const block = (key, chosen, side, ...body) => row({ key, middle: false, gap: 12, wide: true, group: true, chosen, role: "article" }, col({ w: 34 }, side), col({ grow: 1, basis: 0, shrink: true }, body));
 
 /** A channel that somebody opened from here. */
 function cardNode(app, { id, name, status, count, last }, { who, opened, author, text: words }, picked) {
@@ -45,8 +45,8 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, tasks, 
     col({ wide: true, gap: 8 }, markdownNodes(app, said?.trim() ? said : "(no reply)", key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), change,
   ];
   const passes = isAsked(message) && { passed: ["passed", id], above: passed.has(id), top: top - 4 };
-  if (again) return col({ pt: 10, wide: true, key: `around ${key}`, ...passes }, block(key, text(clock(at), { size: 11, line: 23, tabular: true, color: "quiet", hovered: true, help: new Date(at).toLocaleString("en-GB") }), ring, words));
-  return col({ pt: 14, wide: true, key: `around ${key}`, ...passes }, block(key, alone ? undefined : avatar(app, author, 34), ring,
+  if (again) return col({ pt: 10, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, text(clock(at), { size: 11, line: 23, tabular: true, color: "quiet", hovered: true, help: new Date(at).toLocaleString("en-GB") }), ring, words));
+  return col({ pt: 14, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, alone ? undefined : avatar(app, author, 34), ring,
     row({ gap: 8, baseline: true, middle: false }, text(alone ? "guri" : author, alone ? { size: 14, line: 18.9, weight: 500, color: "quiet" } : { size: 15, line: 20.25, weight: 600 }), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" })), words));
 }
 
@@ -97,7 +97,7 @@ export function threadTree(app, messages, { picked, chosen, size, far, passed, t
   const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, tasks, at }) => {
     if (type === "day") return line(dayName(at), key);
     if (type === "cleared") return line("Agents start fresh from here", key);
-    if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", avatar(app, work.bot, 34), text(work.bot, { size: 15, line: 20.25, weight: 600 }), part("work")));
+    if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", false, avatar(app, work.bot, 34), text(work.bot, { size: 15, line: 20.25, weight: 600 }), part("work")));
     const cards = tasks && tasksNode(app, tasks.map((one) => one.content.child), { key: `tasks ${message.id}`, open: open(`tasks ${message.id}`), picked: tasks.find((one) => one.id === picked)?.content.child.id });
     return messageNode(app, message, again, { picked, chosen, edits, peek, tasks: cards, passed, top });
   });
