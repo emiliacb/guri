@@ -43,7 +43,9 @@ export function createEditor(field, state, on) {
   }
 
   async function submit() {
+    const to = state.channel;
     await attaching; // an image that is on its way goes too
+    if (state.channel !== to) return; // what is written was for the other one
     const text = field.value.trim();
     if (text && text !== state.history[0]) state.history = [text, ...state.history].slice(0, HISTORY);
     at = -1;

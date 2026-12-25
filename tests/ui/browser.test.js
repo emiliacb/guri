@@ -378,6 +378,24 @@ test("a whole message is copied as it was written, and a part of one as it is se
   await copies(start, { x: start.x + 300, y: start.y }, "The plan");
 });
 
+test("a message that waits for its image does not go to the channel that opens meanwhile", async () => {
+  await value(`{ const real = fetch; window.fetch = async (...given) => { if (String(given[0]).endsWith("/images")) await new Promise((done) => { window.arrives = done; }); return real(...given); }; }`);
+  await clickOn("#left .row:not(.plain)", "sales");
+  await opens("sales");
+  const count = guri.find("true").length;
+  await value(`(async () => { const canvas = new OffscreenCanvas(9, 9); canvas.getContext("2d").fillRect(0, 0, 9, 9); const files = new DataTransfer(); files.items.add(new File([await canvas.convertToBlob()], "a.png", { type: "image/png" })); const field = document.querySelector("#field"); field.focus(); field.dispatchEvent(new ClipboardEvent("paste", { clipboardData: files, bubbles: true, cancelable: true })); })()`);
+  await until(() => value("Boolean(window.arrives)"), "the image is on its way");
+  await write("only for sales");
+  await clickOn("#left .row:not(.plain)", "terminal");
+  await opens("terminal");
+  await value("window.arrives()");
+  await until(() => value('document.querySelector("#field").value.includes("[image")'), "the image is in the field");
+  await Bun.sleep(200);
+  expect(guri.find("true")).toHaveLength(count);
+  expect(await value('document.querySelector("#field").value')).toContain("only for sales");
+  await value('document.querySelector("#field").value = ""');
+});
+
 test("who was invited chooses their password at the door", async () => {
   const { link } = await guri.call("POST /invites", { name: "carl" }, { person: "emilia" });
   expect(link).toStartWith(`${guri.url}/#invite=`);
