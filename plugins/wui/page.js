@@ -2,6 +2,7 @@
 import { createApp, createNavigation } from "/ui.js";
 import { createAddress } from "./address.js";
 import { avatar } from "./avatar.js";
+import { createCenterPage } from "./center.js";
 import { createComposer } from "./composer.js";
 import { createDialogs } from "./dialog.js";
 import { createEditor } from "./editor.js";
@@ -27,7 +28,7 @@ import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
 import { createWork } from "./work.js";
 
-const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "unfolded", "tabs", "sides"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, field] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
@@ -63,10 +64,17 @@ function openChat(app) {
   let queued = false;
   let taken = false; // the mouse gave the keys to a sidebar, which the person does not see
   let channel; // the one on the screen
+  let center; // the view whose address is there
 
   const editor = createEditor(field, state, {
     press(key) {
       if (taken) release();
+      const side = Object.values(sidebars).find((one) => one.focused());
+      if (side?.row()?.apart === "me" && ["enter", " ", "right"].includes(key)) {
+        navigation.close();
+        nodes.left.querySelector(".me").click();
+        return true;
+      }
       if (key === "escape" && sides.close()) {
         redraw();
         return true;
@@ -91,7 +99,7 @@ function openChat(app) {
     write: () => composer?.update(),
     redraw,
   });
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, main: MAIN, openSettings: (section) => address.go("settings", section || undefined) });
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, openSettings: (section) => address.go("settings", section || undefined) });
 
   function release() {
     taken = false;
@@ -135,6 +143,15 @@ function openChat(app) {
     return true;
   }
 
+  /** The view in the center and the address say the same: the one that changed since the last time changes the other. */
+  function followAddress() {
+    const here = app.views().find(({ path, kind }) => kind !== "pages" && path === `GET /${address.view()}`)?.path;
+    if (here !== center) state.center = here && { path: here };
+    else if (state.center?.path) address.go(state.center.path.replace("GET /", ""));
+    else if (center) address.leave();
+    center = state.center?.path;
+  }
+
   /** Takes back a message that nobody read, to write it again or to forget it. */
   async function takeBack(id, edits) {
     const taken = await navigation.edit("DELETE /messages/:id", { id });
@@ -149,6 +166,7 @@ function openChat(app) {
   });
 
   const address = createAddress(redraw);
+  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { redraw } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave: address.leave, copy: copied } }) };
   const work = createWork(app, redraw);
@@ -200,7 +218,7 @@ function openChat(app) {
       ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
       [{ title: "Log out", image: "log-out", run: app.quit }],
     ], me, { side: "top", from: me, close: focusField }));
-    nodes.left.querySelector(".top").after(find);
+    nodes.left.querySelector(".tabs").before(find);
     nodes.left.append(me);
   }
 
@@ -219,19 +237,23 @@ function openChat(app) {
     const { name, of } = address.at();
     const full = pages[name];
     const changes = page.hidden === Boolean(full);
-    app.look(!full && !document.hidden && document.hasFocus());
+    app.look(!full && !state.center && !document.hidden && document.hasFocus());
     const hadField = document.activeElement?.matches(".small");
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
     if (!full && channel !== undefined && channel !== state.channel) address.leave();
     channel = state.channel;
+    if (!full) followAddress();
+    const view = navigation.center.covers() && !full ? navigation.center.shown() : undefined;
     [page.hidden, chat.hidden] = [!full, Boolean(full)];
+    chat.classList.toggle("paged", Boolean(view));
+    over.update(view);
     work.follow();
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()));
-    top.update(sides.update(sidebars));
+    top.update(sides.update(sidebars), view?.title);
     waiting.update();
     composer.update();
-    if (!selecting && !full) conversation.update(); // after what is below it has its height
+    if (!selecting && !full && !view) conversation.update(); // after what is below it has its height
     words.update();
     places.update();
     dialogs.update();
