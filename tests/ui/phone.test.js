@@ -225,10 +225,10 @@ test("the names fill their list, and a menu does not say keys that a finger does
 });
 
 test("a table or a code that goes on at the right shows it, and the date of a routine is whole", async () => {
-  guri.send("| a | b |\n|---|---|\n| " + "word ".repeat(12) + " | " + "word ".repeat(12) + " |\n\n```js\n" + "long(); ".repeat(20) + "\n```", { channel: guri.channelId("sales"), author: "emilia" });
+  guri.send("|" + " a |".repeat(8) + "\n|" + "---|".repeat(8) + "\n|" + " word |".repeat(8) + "\n\n```js\n" + "long(); ".repeat(20) + "\n```", { channel: guri.channelId("sales"), author: "emilia" });
   await visit("sales");
   await has("#thread .wide");
-  expect(await value('[...document.querySelectorAll("#thread .wide")].map((one) => getComputedStyle(one).backgroundAttachment)')).toEqual(Array(2).fill("local, local, scroll, scroll"));
+  expect(await value('[...document.querySelectorAll("#thread .wide")].map((one) => getComputedStyle(one).getPropertyValue("--fade-right"))')).toEqual(["16px", "16px"]);
   await openSide("left");
   await tap("#left .here");
   await tap(".views .item", "Dates");

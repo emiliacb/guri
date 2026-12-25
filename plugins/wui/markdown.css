@@ -9,17 +9,19 @@
 .text code { padding: 0.1em 0.35em; border-radius: 5px; background: color-mix(in srgb, var(--text) 8%, transparent); font: 0.87em ui-monospace, monospace; box-decoration-break: clone; }
 
 .wide { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-@media (max-width: 759.98px), (pointer: coarse) {
-  .wide { /* a shadow at each side where it goes on, which the two first ones cover at the end */
-    --ground: var(--back);
-    --shade: light-dark(rgb(60 45 20 / 0.1), rgb(0 0 0 / 0.4));
-    background:
-      linear-gradient(90deg, var(--ground) 30%, transparent) left / 40px 100% local no-repeat,
-      linear-gradient(-90deg, var(--ground) 30%, transparent) right / 40px 100% local no-repeat,
-      linear-gradient(90deg, var(--shade), transparent) left / 14px 100% scroll no-repeat,
-      linear-gradient(-90deg, var(--shade), transparent) right / 14px 100% scroll no-repeat;
+@supports not (animation-timeline: scroll()) { /* the others have the fade of scroll.css */
+  @media (max-width: 759.98px), (pointer: coarse) {
+    .wide { /* a shadow at each side where it goes on, which the two first ones cover at the end */
+      --ground: var(--back);
+      --shade: light-dark(rgb(60 45 20 / 0.1), rgb(0 0 0 / 0.4));
+      background:
+        linear-gradient(90deg, var(--ground) 30%, transparent) left / 40px 100% local no-repeat,
+        linear-gradient(-90deg, var(--ground) 30%, transparent) right / 40px 100% local no-repeat,
+        linear-gradient(90deg, var(--shade), transparent) left / 14px 100% scroll no-repeat,
+        linear-gradient(-90deg, var(--shade), transparent) right / 14px 100% scroll no-repeat;
+    }
+    .code .wide { --ground: var(--raised); }
   }
-  .code .wide { --ground: var(--raised); }
 }
 .code { border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
 .code small { display: block; padding: 7px 12px 0; color: var(--quiet); font-size: 12px; line-height: 1.3; }

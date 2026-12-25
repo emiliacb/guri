@@ -20,7 +20,7 @@
     animation-range: 0px var(--fade), calc(100% - var(--fade)) 100%;
     scroll-padding-block: calc(var(--covered, 0px) + var(--fade)) var(--fade); /* what the keys choose is whole */
   }
-  :where(.agents, .bar, .dialog code, .of-board) {
+  :where(.agents, .bar, .dialog code, .wide, .of-board) {
     --fade: 16px;
     scroll-padding-inline: var(--fade);
     --across: linear-gradient(90deg, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
@@ -37,7 +37,7 @@
     animation-timeline: scroll(self y), scroll(self y), scroll(self x), scroll(self x);
   }
   @media (max-width: 759.98px) { .of-board { --fade: 14px; } } /* where its columns rest */
-  .dialog code:focus-visible { outline-offset: -2px; } /* or the mask would cut it */
+  :is(.wide, .dialog code):focus-visible { outline-offset: -2px; } /* or the mask would cut it */
   #field { --fade: 12px; }
   #view:has(> #pinned:not([hidden])) #scroll { --covered: var(--pinned); }
 
