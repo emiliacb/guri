@@ -62,15 +62,26 @@ test("Alt with an arrow goes to the conversation above or below with what is bei
 });
 
 test("they are the ones of the person", async () => {
-  setKeys(guri, "emilia", "main", "option");
-  guri.onChange();
-  await until(async () => {
-    await hold(ALT, "k");
+  const searches = (key) => until(async () => {
+    await hold(key, "k");
     return value('Boolean(document.querySelector(".places .option"))');
   }, "the search");
+  setKeys(guri, "emilia", "main", "option");
+  guri.onChange();
+  await searches(ALT);
   await press("Escape");
   setKeys(guri, "emilia", undefined);
   guri.onChange();
+  await searches(MAIN);
+  await press("Escape");
+});
+
+test("the search has first what needs the person, with its state", async () => {
+  await hold(ALT, "ArrowUp");
+  await hold(MAIN, "k");
+  await has(".places .option:first-child", "prices");
+  expect(await value('document.querySelector(".places .option small").textContent')).toBe("Needs attention");
+  await press("Escape");
 });
 
 test("the page had no errors", () => expect(errors).toEqual([]));
