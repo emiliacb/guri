@@ -6,7 +6,7 @@ import { ICONS } from "../../plugins/desktop/icons.js";
 import { until } from "../setup.js";
 
 await import("../../src/plugins.js"); // what makes "guri/ui" be there
-const { button, col, field, part, text } = await import("../../plugins/desktop/elements.js");
+const { away, button, col, field, part, text } = await import("../../plugins/desktop/elements.js");
 
 const isBuilt = Boolean(findProgram());
 const check = test.skipIf(!isBuilt);
@@ -36,6 +36,15 @@ afterAll(() => window?.close());
 check("a click says what the element does", async () => {
   expect(await act({ do: "click", key: "button Press me" })).toContainEqual({ act: ["pressed", 1] });
   expect(await act({ do: "click", key: "nothing" })).toContainEqual({ missing: "nothing" });
+});
+
+check("a click where a menu has nothing does not close it, and one out of it does", async () => {
+  window.show("over", col({ pin: [0, 0, 0, 0] }, away("button Press me", ["closed"]), col({ key: "menu", w: 200, pad: 5, over: { key: "button Press me", side: "bottom", align: "start", gap: 0 } }, text("its title", { h: 60 }), button("Do it", ["did"]))));
+  await act({});
+  expect(await act({ do: "drag", x: 60, y: 160, tox: 60, toy: 160 })).not.toContainEqual({ act: ["closed"] });
+  expect(await act({ do: "click", key: "button Do it" })).toContainEqual({ act: ["did"] });
+  expect(await act({ do: "drag", x: 560, y: 360, tox: 560, toy: 360 })).toContainEqual({ act: ["closed"] });
+  window.show("over", col({}));
 });
 
 check("what is written arrives with where the cursor is, and Enter sends it", async () => {

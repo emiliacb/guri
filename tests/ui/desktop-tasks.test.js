@@ -95,6 +95,16 @@ test("a task at the right cannot get another name there, and the keys go on", as
   await desktop.hear({ typed: "draft", text: "", before: 0, n: 99 });
 });
 
+test("the options that the keys open are beside the task", async () => {
+  await desktop.hear({ act: ["enter", "right"] });
+  await desktop.hear({ act: ["press", "ctrl+o"] });
+  await sees("Notify me of");
+  const { over } = desktop.nodes().find((node) => node.key === "menu");
+  expect(desktop.nodes().map((node) => node.key)).toContain(over.key);
+  await key("escape");
+  await desktop.hear({ act: ["focus", "draft"] });
+});
+
 test("a question is answered with the numbers, and the answers go together at the end", async () => {
   await press("prices: Which price?");
   await sees("1 of 2");

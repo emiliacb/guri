@@ -1,8 +1,8 @@
 /** The menus: the one that is open over the window, and what guri adds to the menu bar. */
-import { FLOATING, col, icon, row, text } from "./elements.js";
+import { FLOATING, away, col, icon, row, text } from "./elements.js";
 import { allPressed, pressedFor } from "./keys.js";
 
-const BOX = { minw: 200, maxw: 300, pad: 6, radius: 12, fill: "raised", border: "line", shadow: FLOATING, enter: true, role: "menu" };
+const BOX = { minw: 200, maxw: 300, pad: 6, radius: 12, fill: "raised", border: "line", shadow: FLOATING, enter: "menu", role: "menu" };
 const isAt = (one, other) => one.join() === other.join();
 
 /**
@@ -69,10 +69,10 @@ export function createMenu({ redraw, focus }) {
       const { title, groups, place: { key = "menu place", side = "bottom", align = "start", x, y }, chosen } = menu;
       const inside = all()[chosen[0]]?.inside;
       let count = 0;
-      return col({ pin: [0, 0, 0, 0], modal: ["menu", "close"] }, x !== undefined && col({ key, pin: [y, null, null, x], w: 1, h: 0 }),
+      return [x !== undefined && col({ key, pin: [y, null, null, x], w: 1, h: 0 }), away(key, ["menu", "close"]),
         col({ key: "menu", ...BOX, over: { key, side, align, gap: 4 }, label: title }, text(title, { size: 12.5, color: "quiet", px: 9, pt: 4, pb: 5, wrap: true }),
           groups().map((group, i) => [i > 0 && col({ h: 11, px: 4, py: 5, wide: true }, col({ h: 1, fill: "line", wide: true })), group.map((option) => lineNode(option, [count++]))])),
-        inside && col({ key: "menu inside", ...BOX, over: { key: `beside ${chosen[0]}`, side: "right", align: "start", gap: 0 } }, inside.map((option, i) => lineNode(option, [chosen[0], i]))));
+        inside && col({ key: "menu inside", ...BOX, over: { key: `beside ${chosen[0]}`, side: "right", align: "start", gap: 0 } }, inside.map((option, i) => lineNode(option, [chosen[0], i])))];
     },
   };
 }
