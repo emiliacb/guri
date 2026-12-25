@@ -1,0 +1,112 @@
+/** The other ways to log in, with a service that believes whatever it is told. */
+import { expect, test } from "bun:test";
+import { PASSWORD, addPlugin, client, close, createData, createGateway, createGuri } from "../setup.js";
+
+const statusOf = (work) => Promise.resolve().then(work).then(() => 200, (error) => error.status);
+
+test("an account is of only one person, also when two link it at once, and each person has one of each service", async () => {
+  const guri = createGuri();
+  const link = (person, account) => statusOf(() => guri.logins.link(person, { way: "moon", account, label: `${account}@moon` }));
+  const who = (account) => guri.bridges.linkOf("login/moon", account)?.person;
+  expect((await Promise.all(["emilia", "ana"].map((person) => link(person, "7")))).toSorted()).toEqual([200, 409]);
+  expect([who("7"), guri.logins.of("ana", "moon")]).toEqual(["emilia", undefined]);
+  expect([await link("ana", "8"), await link("emilia", "9"), await link("ana", "7")]).toEqual([200, 200, 200]); // emilia has another one now
+  guri.logins.link("ana", { way: "sun", account: "9" });
+  expect([who("7"), who("8"), who("9"), who("7@moon")]).toEqual(["ana", undefined, "emilia", undefined]); // the label is nobody
+
+  guri.logins.forget("ana", "moon");
+  expect([who("7"), who("9"), guri.logins.of("ana", "sun").from]).toEqual([undefined, "emilia", "9"]);
+  expect(await link("emilia", "7")).toBe(200);
+  close(guri);
+});
+
+test("who loses their access or gets a new password by invitation loses their accounts, and not who changes it", async () => {
+  const guri = createGuri();
+  const { sessions, logins, bridges } = guri;
+  for (const [left, lose] of [[1, () => sessions.setPassword("ana", { password: "a new password", code: sessions.invite("ana").code }, {})], [0, () => sessions.remove("ana")]]) {
+    guri.saveAgent({ name: "ana", model: null, password: await Bun.password.hash(PASSWORD, { algorithm: "bcrypt", cost: 4 }) });
+    logins.link("ana", { way: "moon", account: "9" });
+    bridges.save({ links: [...bridges.read().links, { bridge: "pigeon", from: "9", person: "ana", channel: 1 }] });
+    await sessions.setPassword("ana", { password: "another password", old: PASSWORD }, { person: "ana" });
+    expect(logins.of("ana", "moon")).toBeDefined();
+    await lose();
+    expect(logins.of("ana", "moon")).toBeUndefined();
+    expect(bridges.read().links).toHaveLength(left); // an invitation leaves the ones of the bridges
+  }
+  close(guri);
+});
+
+/** With a plugin that lets in who says the account that they have in "Moon". */
+function withMoon() {
+  const dir = createData();
+  addPlugin(dir, "moon", `
+    export async function login({ account, password }, { person, call }) {
+      if (!person) return call("login/open", { way: "moon", account, device: "a moon" });
+      await call("login/check", { password });
+      return call("login/link", { way: "moon", account, label: account + "@moon" });
+    }`, { "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", params: ["account", "password?"], help: "log in with Moon" } });
+  return dir;
+}
+
+test("only a linked account comes in, as the person who linked it with their password", async () => {
+  const guri = createGateway(withMoon());
+  const [guest, emilia, ana] = [client(guri), await client(guri).login("emilia"), await client(guri).login("ana")];
+  expect(guri.logins.ways()).toMatchObject([{ name: "moon", title: "Moon" }]);
+  expect((await guest.ask("GET /paths")).paths.find(({ login }) => login)).toMatchObject({ path: "POST /logins/moon", login: "Moon" });
+
+  await expect(guest.ask("POST /logins/moon", { account: "7" })).rejects.toMatchObject({ status: 403, message: expect.stringContaining("nobody here has linked") });
+  await expect(emilia.ask("POST /logins/moon", { account: "7", password: "no" })).rejects.toMatchObject({ status: 401 });
+  guri.sessions.waits.clear();
+  await emilia.ask("POST /logins/moon", { account: "7", password: PASSWORD });
+  expect([guri.logins.of("emilia", "moon").name, guri.logins.of("ana", "moon")]).toEqual(["7@moon", undefined]);
+
+  const { token, person } = await guest.ask("POST /logins/moon", { account: "7" });
+  expect(person).toBe("emilia");
+  expect(await client(guri, token).status("GET /channels")).toBe(200);
+  await expect(guest.ask("POST /logins/moon", { account: "7@moon" })).rejects.toMatchObject({ status: 403 }); // the label is nobody
+  await expect(ana.ask("POST /logins/moon", { account: "7", password: PASSWORD })).rejects.toMatchObject({ status: 409 });
+  expect(await guest.status("POST /login/open", { way: "moon", account: "7" })).toBe(404);
+  guri.close();
+});
+
+test("a new account takes the place of the one before, and unlinking closes the other sessions", async () => {
+  const guri = createGateway(withMoon());
+  const emilia = await client(guri).login("emilia");
+  for (const account of ["7", "8"]) await emilia.ask("POST /logins/moon", { account, password: PASSWORD });
+  await expect(client(guri).ask("POST /logins/moon", { account: "7" })).rejects.toMatchObject({ status: 403 });
+  const { token } = await client(guri).ask("POST /logins/moon", { account: "8" });
+  await emilia.ask("DELETE /logins/moon");
+  expect([await emilia.status("GET /channels"), await client(guri, token).status("GET /channels")]).toEqual([200, 401]);
+  await expect(client(guri).ask("POST /logins/moon", { account: "8" })).rejects.toMatchObject({ status: 403 });
+  await expect(emilia.ask("DELETE /logins/moon")).rejects.toMatchObject({ status: 404 });
+  expect(await statusOf(() => client(guri).login("emilia"))).toBe(200);
+  guri.close();
+});
+
+test("a session that an invitation closed cannot finish a link that it began", async () => {
+  const dir = createData();
+  addPlugin(dir, "moon", `
+    export async function login({ account, password }, { call, guri }) {
+      await call("login/check", { password });
+      await guri.held;
+      return call("login/link", { way: "moon", account });
+    }`, { "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", params: ["account", "password?"], help: "log in with Moon" } });
+  const guri = createGateway(dir);
+  const { promise, resolve } = Promise.withResolvers();
+  guri.held = promise;
+  const ana = await client(guri).login("ana");
+  const linking = statusOf(() => ana.ask("POST /logins/moon", { account: "7", password: PASSWORD }));
+  await guri.sessions.setPassword("ana", { password: "a new password", code: guri.sessions.invite("ana").code }, {});
+  resolve();
+  expect([await linking, guri.logins.of("ana", "moon")]).toEqual([401, undefined]);
+  guri.close();
+});
+
+test("all the screens of a person are told that there is a new way in", async () => {
+  const guri = createGuri();
+  const told = [];
+  guri.onNotice = (_, text, person) => told.push(`${person}: ${text}`);
+  guri.logins.link("emilia", { way: "moon", account: "7", label: "emi" });
+  expect(told).toEqual(["emilia: emi, of moon, can log in as you now. If it was not you, take it away in Accounts of the settings and change your password"]);
+  close(guri);
+});

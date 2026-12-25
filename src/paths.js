@@ -16,6 +16,7 @@ import { FIELDS } from "./db.js";
 import { keep, runProgram } from "./gateway.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { isKept, read, save } from "./kept.js";
+import { loginPaths } from "./logins.js";
 import { readMachines, seenBy } from "./rows.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
@@ -147,6 +148,7 @@ export function createPaths(guri) {
         return { closed, text: closed === 1 ? "1 session was closed." : `${closed} sessions were closed.` };
       },
     },
+    ...loginPaths(guri),
     "POST /invites": {
       by: "owner", params: ["name?"],
       help: "invite a person, or give a new password to one who lost theirs: get what lets them choose it, once and for a day. Whoever can write to a bot can make it run commands on this computer as you, so invite only who could use it",

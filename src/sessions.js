@@ -79,10 +79,18 @@ export class Sessions {
    * @param {string} address where it comes from
    * @returns {Promise<{ token: string, person: string }>} the token is what says who they are from now on, and it is not saved
    */
-  async open({ name, password, device = "" }, address) {
+  async open({ name, password, device }, address) {
     await this.verify(String(name), password, address);
+    return this.begin(name, device, this.guri.unlocked.get(name).key);
+  }
+
+  /**
+   * Opens a session, of somebody who has already said who they are.
+   * @param {Buffer} [accounts] the key of their accounts, only when they gave their password
+   */
+  begin(name, device = "", accounts) {
     const token = newSecret();
-    const key = seal(wrapOf(token), name, this.guri.unlocked.get(name).key.toString("base64"));
+    const key = accounts ? seal(wrapOf(token), name, accounts.toString("base64")) : "";
     this.guri.sql("INSERT INTO sessions (agent, token, key, device, created, used) SELECT id, $token, $key, $device, $now, $now FROM agents WHERE name = $name", { token: hashOf(token), key, device: String(device).slice(0, 80), now: Date.now(), name });
     this.guri.onSettings();
     return { token, person: name };
@@ -134,7 +142,7 @@ export class Sessions {
 
   /**
    * Gives a person their password: with the code of an invitation, or with the password that they have. Their other sessions close,
-   * and with a code also the accounts that they had connected, because only the old password could open them.
+   * and with a code also the accounts that they had connected, because only the old password could open them, and the ones that they logged in with.
    * @param {string} name
    * @param {{ password: string, code?: string, old?: string }} given
    * @param {import("./guri.js").Who} who the session that asks, if there is one, and its address
@@ -158,6 +166,7 @@ export class Sessions {
       await guri.rekey(name, String(password));
     });
     const mine = who.person === name ? who.screen : undefined;
+    if (code) guri.logins.forget(name); // with the sessions, after the waits: one of them could link an account meanwhile
     this.close(name, { keep: mine?.id });
     if (mine) guri.sql("UPDATE sessions SET key = ? WHERE id = ?", seal(wrapOf(mine.token), name, guri.unlocked.get(name).key.toString("base64")), mine.id);
   }

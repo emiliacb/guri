@@ -2,6 +2,9 @@
 /** A secret as it was before a terminal or a chat put spaces and line breaks in it, even the ones that cannot be seen. */
 export const withoutSpaces = (text) => text.replace(/[\s\p{Z}\p{C}]+/gu, "");
 
+/** The other ways to log in, from what GET /paths gives. @returns {{ name: string, title: string, path: string }[]} */
+export const waysOf = (paths) => paths.flatMap(({ login, path }) => login ? { name: path.split("/").at(-1), title: login, path } : []);
+
 /**
  * @param {object} options
  * @param {any} options.app what createApp() gives
