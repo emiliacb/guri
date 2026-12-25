@@ -2,8 +2,9 @@
 import { createNavigation, createWork } from "guri/ui";
 import { composerTree } from "./composer.js";
 import { FLOATING, act, col, icon, row, text } from "./elements.js";
+import { finderTree, keysTree } from "./finder.js";
 import { goalTree, headerTree } from "./header.js";
-import { createKeys } from "./keys.js";
+import { createKeys, pressedFor, signs } from "./keys.js";
 import { leftTree } from "./left.js";
 import { PAGE, threadTree, workTree } from "./thread.js";
 
@@ -35,16 +36,39 @@ export function createChat({ app, window }) {
   let size = PAGE; // how many messages are drawn
   let far = false; // the end of the conversation is not seen
   let channel; // the one on the screen
+  let small; // the field that is open over the others
+  let from; // the key of what the field to find a channel opens next to
   let focus; // the field that gets the keys after the next draw, or none if it is empty
   let reached; // what the arrows chose the last time
 
   state.hidden ??= {}; // the sidebars that are not seen
 
+  /** What the person presses for a shortcut, as it is read. */
+  const keysOf = (name) => signs(navigation.shortcuts.textOf(pressedFor(navigation.shortcuts, name)));
+  /** Whether the shortcuts work: not while the list of the keys has them. */
+  const isFree = () => !navigation.small()?.list;
+
   function toast() {
     const words = state.notice || navigation.done();
-    if (!words) return undefined;
+    if (!words || navigation.small()?.place) return undefined;
     return row({ pin: [60, 0, null, 0], center: true }, row({ key: "toast", w: 400, pl: 14, pr: 9, py: 11, gap: 9, radius: 11, middle: false, fill: "raised", border: "line", shadow: FLOATING, enter: true, role: "status", label: words },
       !state.notice && row({ pt: 2 }, icon("check", { color: "good" })), text(words, { size: 13.5, wrap: true, grow: 1, basis: 0, shrink: true }), row({ h: 20 }, act("x", "Close", ["quiet"]))));
+  }
+
+  /** Before the trees, because the field is born with the first one that has it. */
+  function followSmall() {
+    const now = navigation.small();
+    if (now === small) return;
+    window.forget("find");
+    if (now) window.write("find", now.start);
+    focus = now ? "find" : "draft";
+    small = now;
+    if (!now) from = undefined;
+  }
+
+  function drawOver() {
+    const over = small?.list ? keysTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? "place", state.notice) : undefined;
+    window.show("over", over);
   }
 
   function draw() {
@@ -54,6 +78,7 @@ export function createChat({ app, window }) {
       window.send({ title: app.titleOf(channel) || "guri" });
       focus = "draft";
     }
+    followSmall();
     work.follow();
     const messages = app.messages(channel);
     const queue = work.queued(channel);
@@ -62,14 +87,15 @@ export function createChat({ app, window }) {
     const sidebar = navigation.sidebar("left", seen);
     drawClocks();
     window.show("root", row({ key: "chat", wide: true, tall: true, middle: false },
-      seen && leftTree(app, sidebar),
+      seen && leftTree(app, sidebar, keysOf("search")),
       col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
-        headerTree(app, { left: seen, isNew: navigation.news().left }),
+        headerTree(app, { left: seen, isNew: navigation.news().left, keys: keysOf("sidebar") }),
         goalTree(app),
         threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { size }),
-        composerTree(app, { ways: navigation.ways(), written: field.text(), words: drawer.items.length ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far })),
+        composerTree(app, { ways: navigation.ways(), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far })),
       toast()));
-    keys.update();
+    drawOver();
+    keys.update(small ? {} : undefined, isFree());
     follow();
     if (focus !== undefined) window.send({ focus }); // the last one, when what has it is there and nothing is over it
     focus = undefined;
@@ -109,6 +135,13 @@ export function createChat({ app, window }) {
   const actions = {
     row: (id, where = "left") => navigation.click(where, id),
     unfold: (id) => navigation.unfold("left", id),
+    seek(start, at) {
+      from = at;
+      navigation.seek(start ?? undefined);
+    },
+    step: (by) => navigation.type(window.field("find").text, by),
+    found: () => navigation.finish(window.field("find").text),
+    leave: () => navigation.leave(),
     word: (i) => navigation.pick(i),
     go: (id) => navigation.open(id),
     enter: (where) => navigation.enter(where),
@@ -129,7 +162,9 @@ export function createChat({ app, window }) {
     send,
     end: () => window.send({ end: `thread ${channel}` }),
     page: (by) => window.send({ page: `thread ${channel}`, by }),
-    press: keys.press,
+    press(key) {
+      if (!navigation.shortcuts.read(key) || isFree()) keys.press(key);
+    },
     open: (link) => /^https?:|^mailto:/i.test(link) && window.send({ open: link }),
     copy: (words) => navigation.copy(words, copier),
     focus: (key) => window.send({ focus: key }),
@@ -143,6 +178,7 @@ export function createChat({ app, window }) {
 
   function hear(said, isFocused) {
     focused = isFocused !== false;
+    if (said.typed === "find") navigation.type(said.text);
     if (said.typed === "draft") {
       keys.wrote();
       navigation.press("typed");

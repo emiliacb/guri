@@ -1,10 +1,18 @@
 /** The left sidebar: the channels, the people and the agents. */
-import { act, avatar, col, dot, icon, row, text } from "./elements.js";
+import { LOW, act, avatar, col, dot, icon, row, text } from "./elements.js";
 
 const WIDTH = 248;
 export const LIGHTS = 80; // what the buttons of the window take
 
-const section = (title) => row({ h: 28, pl: 8, pr: 4, wide: true }, text(title, { size: 12, weight: 600, color: "quiet" }));
+const SECTIONS = {
+  channels: { title: "Channels", hint: "New channel", start: "#" },
+  direct: { title: "Direct messages", hint: "Write to somebody", start: "@" },
+};
+
+function section(name) {
+  const { title, hint, start } = SECTIONS[name];
+  return row({ h: 28, pl: 8, pr: 4, wide: true, between: true }, text(title, { size: 12, weight: 600, color: "quiet" }), act("plus", hint, ["seek", start, `new ${name}`], { key: `new ${name}` }));
+}
 
 function channelRow(app, item, { current, chosen }) {
   const { id, name, title, depth = 0, more, unfolded, unseen, news } = item;
@@ -21,8 +29,8 @@ function channelRow(app, item, { current, chosen }) {
   return depth ? row({ pl: depth * 14, wide: true }, node) : node;
 }
 
-/** @param {any} app @param {any} list what navigation.sidebar() says */
-export function leftTree(app, { rows, current, chosen }) {
+/** @param {any} app @param {any} list what navigation.sidebar() says @param {string} keys the ones of the search */
+export function leftTree(app, { rows, current, chosen }, keys) {
   const places = rows.filter(({ apart }) => !apart);
   const isDirect = ({ name }) => name.startsWith("@");
   const at = places.findIndex(isDirect) < 0 ? places.length : places.findIndex(isDirect);
@@ -31,7 +39,9 @@ export function leftTree(app, { rows, current, chosen }) {
   const isChosen = (apart) => rows[chosen]?.apart === apart && { ring: true };
   return col({ key: "left", w: WIDTH, tall: true, pr: 1, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Channels" },
     row({ h: 52, pl: LIGHTS, pr: 10, wide: true, drag: true }, text("guri", { size: 15, weight: 650, track: -0.01 })),
-    col({ key: "channels", scroll: "y", grow: 1, basis: 0, px: 10, pt: 10, pb: 10, wide: true }, section("Channels"), places.slice(0, at).map(draw), col({ h: 14 }), section("Direct messages"), places.slice(at).map(draw)),
+    row({ px: 10, wide: true }, row({ key: "search", h: 32, px: 10, gap: 8, radius: 8, wide: true, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Go to or create…", help: "Go to or create", helpkeys: [keys], do: ["seek", "", "search"], ...isChosen("search") },
+      icon("search", { size: 15 }), text("Go to or create…", { color: "quiet" }))),
+    col({ key: "channels", scroll: "y", grow: 1, basis: 0, px: 10, pt: 10, pb: 10, wide: true }, section("channels"), places.slice(0, at).map(draw), col({ h: 14 }), section("direct"), places.slice(at).map(draw)),
     row({ px: 8, pt: 6, pb: 8, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: 9, wide: true, ...isChosen("me") },
       avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, weight: 500 }))));
 }
