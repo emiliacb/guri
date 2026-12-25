@@ -1,7 +1,8 @@
 /** The wiki in the browser, with the mouse and with the keyboard. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { Fatal } from "../../src/guri.js";
 import { createBrowser } from "../browser.js";
-import { createGateway, until } from "../setup.js";
+import { createGateway, provider, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
@@ -52,10 +53,26 @@ test("a page is made from the list, alone or inside another one, and gets anothe
   await opens("wiki/lisbon trip/where to eat");
 });
 
-test("what is written below is a part of the page, which is never called a channel", async () => {
-  await write("Two places near the river");
-  await has(".part .text", "Two places");
+test("a page is never called a channel", async () => {
   expect(await value('document.querySelector("#chat").innerText.includes("#wiki")')).toBe(false);
+});
+
+test("a part is changed where it is", async () => {
+  await write("Two places near the river");
+  await click(".part .text", "Two places");
+  await click(".part-edit");
+  await type(", open on Mondays");
+  await press("Enter"); // a line more
+  await click(".part button", "Save");
+  await has(".part .text", "Two places near the river, open on Mondays");
+  await has(".part .changed", "edited by emilia");
+});
+
+test("what guri says when an agent could not finish is not for changing", async () => {
+  provider.answers.push(new Fatal("no credits are left"));
+  await write("@guri write the prices");
+  await has(".part .text", "could not finish");
+  expect(await value('[...document.querySelectorAll(".part")].at(-1).querySelector(".part-edit").checkVisibility()')).toBe(false);
 });
 
 test("Ctrl+X gives the keys to the page, and Escape gives them back", async () => {
