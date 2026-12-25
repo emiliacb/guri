@@ -94,6 +94,7 @@ test("each person changes their own shortcuts, and config.json only has what is 
 });
 
 test("the shortcuts are options, with one that goes back to the usual ones once some changed", async () => {
+  expect((await option(ana, "keys.options")).help).toBe("In the browser it is always Ctrl+O");
   const search = await option(ana, "keys.search");
   expect([search.type, search.value, await option(ana, "keys.usual")]).toEqual(["keys", "main+k", undefined]);
   await change(ana, search, "alt+up").catch(({ message }) => expect(message).toContain("goes to the conversation above"));
