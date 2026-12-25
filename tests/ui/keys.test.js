@@ -167,6 +167,12 @@ test("a shortcut is changed in the settings with the combination that is pressed
   await press("\x0b"); // the one before does nothing
   await Bun.sleep(300);
   expect(seen()).not.toContain("Enter goes");
+  await press(LEFT);
+  await sees("Channels · ");
+  await press("\x0b"); // and a sidebar keeps the keys
+  await Bun.sleep(300);
+  expect(seen()).toContain("Channels · ");
+  await press(ESCAPE);
   await press("\x07");
   await sees("Enter goes");
   await press(ESCAPE, "/settings shortcuts\r");
