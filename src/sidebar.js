@@ -251,6 +251,19 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     return hidden && { ...hidden, title: hidden.name.split("/").at(-1), listed: false };
   }
 
+  /**
+   * The conversation before or after the one on the screen, in the order in which they are seen, or nothing if there is no other. With `waits`, only one
+   * with something new or that needs the person, which can also be a page, inside a row that is closed, or a task.
+   */
+  function near(step, waits) {
+    const { items, isOpen } = channels();
+    const under = (parent) => items.filter((one) => one.parent === parent).flatMap((one) => [one, ...(waits || isUnfolded(one, isOpen) ? under(one.id) : [])]);
+    const all = waits ? [...app.places().filter(keeperOf), ...under(), ...workOf(app.places(), app.agents(), { folded: false }).rows] : under();
+    const at = all.findIndex(({ id }) => id === state.channel);
+    const others = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))];
+    return (step > 0 ? others : others.reverse()).find((one) => !one.empty && !one.header && (!waits || (hasTask(one) ? one.task.state === "needs" : isNew(one))))?.id;
+  }
+
   /** The options of a row, for a menu or for the drawer. Without a side, the ones of a channel, that can be out of sight. */
   function options(shown, id) {
     const where = shown ?? "left";
@@ -417,6 +430,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       press("enter");
     },
     options,
+    near,
     /** Opens the options of a row, or of a channel without a side, for the mouse: then the keys go back to the text. */
     menu(where, id) {
       const choosing = choicesOf(where, id);

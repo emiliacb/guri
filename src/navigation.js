@@ -10,6 +10,8 @@ import { createSidebars, withPeople } from "./sidebar.js";
 import { channelText } from "./thread.js";
 import { wordsFor } from "./words.js";
 
+/** What goes to another conversation without leaving what is being written: how many steps, and whether only to what waits for the person. */
+const JUMPS = { "alt+up": [-1], "alt+down": [1], "ctrl+p": [-1], "ctrl+n": [1], "alt+shift+up": [-1, true], "alt+shift+down": [1, true] };
 const HELD_MS = 110; // two Backspaces closer than this are one that is held down
 
 /**
@@ -132,6 +134,14 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, ope
   function attend(key) {
     if (key !== "backspace") erased.times = 0;
     if (secrets.asking()) return secrets.press(key);
+    if (JUMPS[key]) {
+      const next = sides.near(...JUMPS[key]);
+      api.leave();
+      release();
+      if (next) go(next);
+      else tell(JUMPS[key][1] ? "nothing else waits for you" : "there is no other conversation");
+      return true;
+    }
     if (key === "ctrl+t" && openSettings) {
       release();
       openSettings();

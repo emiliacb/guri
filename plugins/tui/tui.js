@@ -25,7 +25,7 @@ const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x
 const LEAVE = "\x1b[?1004l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
-const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x14": "ctrl+t", "\x18": "ctrl+x" };
+const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x14": "ctrl+t", "\x18": "ctrl+x", "\x10": "ctrl+p", "\x0e": "ctrl+n", "\x1b[1;3A": "alt+up", "\x1b[1;3B": "alt+down", "\x1b\x1b[A": "alt+up", "\x1b\x1b[B": "alt+down", "\x1b[1;4A": "alt+shift+up", "\x1b[1;4B": "alt+shift+down" };
 const IDLE_MS = 60_000; // without a key
 const SIDEBAR = { left: 24, right: 30 }; // columns
 const PLACE_FIELD = 36; // columns
@@ -182,6 +182,7 @@ function openScreen(app, attach) {
     if (key === "up" || key === "down") navigation.type(line.text, key === "up" ? -1 : 1);
     else if (key === "enter") navigation.finish(line.text);
     else if (key === "escape") navigation.leave();
+    else if (key?.includes("+")) navigation.press(key);
     else {
       line = typeIn(line, part);
       navigation.type(line.text);
@@ -438,7 +439,7 @@ function openScreen(app, attach) {
     });
     pending = half;
     if (text) selection = undefined; // typing gives up the selection
-    for (const part of text.split(/([\uE001\uE002\x00-\x1a\x7f]|\x1b\[[\d;]*[A-Za-z~]|\x1bO[A-D]|^\x1b$)/)) {
+    for (const part of text.split(/([\uE001\uE002\x00-\x1a\x7f]|\x1b?\x1b\[[\d;]*[A-Za-z~]|\x1bO[A-D]|^\x1b$)/)) {
       followSmall();
       if (part === PASTE) pasted = "";
       else if (part === PASTED) {
