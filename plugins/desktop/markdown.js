@@ -6,6 +6,7 @@ const SIZE = 15;
 const LINE = 22.5;
 const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
 const HEADINGS = [{ size: 19.05, track: -0.01 }, { size: 16.95 }];
+const IMAGE = /\[image ([0-9a-f]{16}\.jpg)\]/;
 
 const runsOf = (app, spans) => spans.map(({ text: s, bold, italic, strike, code, href }) => ({
   s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && { do: ["open", href], under: "quiet" }),
@@ -46,8 +47,14 @@ const nodesOf = (app, blocks, key) => blocks.map((block, i) => blockNode(app, bl
  * @param {any} app
  * @param {string} source
  * @param {string} key of the message, so each code has its own
+ * @returns {any[]} its images are the ones that imagesOf() names
  */
 export function markdownNodes(app, source, key) {
-  const blocks = source.trim() ? parseMarkdown(source.trim()) : [];
-  return nodesOf(app, blocks, key).map((node, at) => ["code", "table"].includes(blocks[at].type) ? node : { ...node, maxw: WIDEST });
+  return source.split(IMAGE).flatMap((piece, i) => {
+    if (i % 2) return [{ t: "image", key: `${key} image ${i}`, name: piece, maxw: 420, maxh: 320, radius: 10, label: "An image" }];
+    const blocks = piece.trim() ? parseMarkdown(piece.trim()) : [];
+    return nodesOf(app, blocks, `${key} ${i}`).map((node, at) => ["code", "table"].includes(blocks[at].type) ? node : { ...node, maxw: WIDEST });
+  });
 }
+
+export const imagesOf = (source) => source.split(IMAGE).filter((_, i) => i % 2);

@@ -11,7 +11,7 @@ import { startWindow } from "./window.js";
 /**
  * @param {object} host what openUi() gives, and what the tests change: the keychain, the window and what to do when it closes
  */
-export async function open({ url, unix, state: kept, secrets = Bun.secrets, start = startWindow, leave = () => process.exit(0) }) {
+export async function open({ url, unix, image, state: kept, secrets = Bun.secrets, start = startWindow, leave = () => process.exit(0) }) {
   const window = kept.window ??= start();
   const session = createSession(secrets, unix ?? url);
   let chat;
@@ -44,7 +44,7 @@ export async function open({ url, unix, state: kept, secrets = Bun.secrets, star
 
   function enter() {
     window.forget("name", "password");
-    chat = createChat({ app: kept.app, window });
+    chat = createChat({ app: kept.app, window, image, address: { url, unix } });
   }
 
   async function login() {
