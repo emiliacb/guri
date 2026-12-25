@@ -56,6 +56,19 @@ function followKeys() {
   return { are: () => document.documentElement.dataset.by === "keys", use: () => set("keys") };
 }
 
+/** Safari puts the keyboard of a phone over the page and moves its top out of the screen, instead of making it shorter. */
+function followKeyboard() {
+  const { style } = document.documentElement;
+  const fit = () => {
+    if (!touch.matches || visualViewport.scale > 1.01) return;
+    const covers = innerHeight - visualViewport.height > 1;
+    style.setProperty("--height", covers ? `${visualViewport.height}px` : "");
+    style.setProperty("--low", covers ? "0px" : "");
+    if (covers) scrollTo(0, 0);
+  };
+  for (const event of ["resize", "scroll"]) visualViewport.addEventListener(event, fit);
+}
+
 function openChat(app) {
   const { state } = app;
   const keys = followKeys();
@@ -337,6 +350,7 @@ function openChat(app) {
     redraw();
   });
   for (const event of ["resize", "focus", "blur"]) addEventListener(event, redraw);
+  visualViewport.addEventListener("resize", redraw);
   document.addEventListener("visibilitychange", redraw);
   scroll.addEventListener("click", ({ target }) => {
     if (target.closest("button, a, form")) return;
@@ -367,6 +381,7 @@ function openChat(app) {
   draw();
 }
 
+followKeyboard();
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
 const back = comeBack(app.call);
