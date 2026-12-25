@@ -111,6 +111,7 @@
 .change .open[aria-expanded="true"] .icon { transform: rotate(90deg); }
 .change .versions:not(:empty) { margin: 4px 0 12px 30px; }
 [data-by="keys"] .change .icon { transition: none; }
+@media (prefers-reduced-motion: reduce) { .change .open .icon { transition: none; } }
 [data-by="keys"] .change.chosen .open { box-shadow: inset 0 0 0 2px var(--accent); }
 @media (hover: hover) and (pointer: fine) { .change .open:enabled:hover { background: var(--hover); } }
 @media (max-width: 759.98px), (pointer: coarse) { .change .open { height: auto; min-height: 44px; padding-block: 6px; } }

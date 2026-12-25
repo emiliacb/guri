@@ -61,6 +61,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .turn .icon { transition: transform 150ms var(--ease-out); }
 .turn[aria-expanded="true"] .icon { transform: rotate(90deg); }
 [data-by="keys"] .turn .icon { transition: none; }
+@media (prefers-reduced-motion: reduce) { .turn .icon { transition: none; } }
 
 .status { height: 28px; margin-top: 12px; font-size: 12px; font-weight: 600; }
 .rows > .status:first-child { margin-top: 0; }
