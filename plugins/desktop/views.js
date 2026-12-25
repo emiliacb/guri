@@ -1,0 +1,41 @@
+/** What is in the center: a list or a board of a plugin. */
+import { lasted, plainText } from "guri/ui";
+import { LOW, avatar, button, col, dot, row, text } from "./elements.js";
+
+const COLUMN = 200; // of a board, at least. A narrower window goes through them
+
+const titled = (words) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** The first action is a click, and the others have a button. All of them are in one box. */
+function rowNode({ id, title, text: about, actions, news, parent }, last, isChosen) {
+  return row({ key: `row ${id}`, minh: last ? 46 : 47, px: 15, gap: 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ring: isChosen, ...(actions.length && { hover: "hover", role: "button", label: title, do: ["center", "run", id, 0] }) },
+    text(title, { weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(parent !== undefined && { pl: 14 }) }), about && text(about, { size: 13, tabular: true, color: "quiet", cut: true, shrink: true }),
+    actions.slice(1).map((action, i) => button(titled(action.title), ["center", "run", id, i + 1], "", { small: true, key: `${action.title} ${id}` })),
+    news && dot("accent", { label: "Something new", role: "status" }));
+}
+
+const said = ({ note, failed }, props) => note && text(note, { ...(failed ? { size: 13, color: "bad" } : { color: "quiet" }), wrap: true, role: "status", ...props });
+
+export function listTree({ title, rows, ...view }, chosen) {
+  const groups = [];
+  for (const one of rows) if (one.header || !groups.length) groups.push({ name: one.header, rows: one.header ? [] : [one] }); else groups.at(-1).rows.push(one);
+  return col({ key: "list", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 }, col({ maxw: 640, wide: true },
+    text(title, { size: 20, line: 27, weight: 600, track: -0.02, role: "heading" }), col({ h: 20 }), said(view),
+    groups.map((group) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: 22, pb: 6 }), col({ key: `group ${group.name}`, wide: true, border: "line", radius: 12, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, i === group.rows.length - 1, one.id === chosen)))])));
+}
+
+function cardNode(app, { id, title, text: about, note, agent, mark, since, live, actions }, isChosen, isDone) {
+  return col({ key: `card ${id}`, wide: true, px: 13, pt: 11, pb: 12, gap: 6, radius: 12, fill: "raised", border: "line", edge: "strong", ring: isChosen, shadow: LOW, role: "button", label: title, ...(actions.length && { do: ["center", "run", id, 0] }) },
+    row({ gap: 8, wide: true }, agent && avatar(app, agent, 20, isDone && { opacity: 0.55 }), text(title, { line: 19.6, weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(isDone && { color: "quiet" }) }), live && since ? text(lasted(Date.now() - since), { size: 12, line: 16.8, tabular: true, color: "quiet" }) : mark && dot("accent", { label: "It needs you", role: "status" })),
+    about && text(about, { size: 13, line: 18.2, color: "quiet", wrap: true, pretty: true }),
+    note && text(plainText(note), { size: 13, line: 18.2, wrap: true, pretty: true }));
+}
+
+/** @param {number} room how wide the place where it goes is */
+export function boardTree(app, { columns, ...view }, chosen, room) {
+  if (view.note) return col({ grow: 1, wide: true, px: 20, py: 18 }, said(view));
+  const fits = room >= columns.length * (COLUMN + 14) + 26;
+  return row({ key: "board", middle: false, gap: 14, px: 20, pt: 18, grow: 1, basis: 0, wide: true, ...(!fits && { scroll: "x" }) }, columns.map(({ title, cards }, i) => col({ key: `column ${title}`, ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: COLUMN, minw: COLUMN }), tall: true, gap: 8 },
+    row({ gap: 6, px: 4, baseline: true, middle: false }, text(title, { size: 13, weight: 600, color: "quiet", role: "heading" }), cards.length > 0 && text(cards.length, { size: 10.8333, tabular: true, color: "quiet" })),
+    col({ key: `cards ${title}`, scroll: "y", grow: 1, basis: 0, wide: true, gap: 8, pb: 18 }, cards.length ? cards.map((card) => cardNode(app, card, card.id === chosen, i === columns.length - 1)) : text("Nothing", { size: 13, color: "quiet", px: 4 })))));
+}

@@ -2,6 +2,7 @@
 import { channelText, headOf, titleOf } from "guri/ui";
 import { avatar, badge, iconButton, row, space, text } from "./elements.js";
 import { LIGHTS } from "./left.js";
+import { agentTabs } from "./right.js";
 
 /** Each part of the name goes to its channel, and the last one is where this is. */
 function crumbs(app, name) {
@@ -37,18 +38,20 @@ function sideButton(where, isSeen, isNew, keys) {
 
 /**
  * @param {any} app
- * @param {{ left: boolean, right: boolean, news: { left: boolean, right: boolean }, naming?: any, keys: string }} how whether each sidebar is seen, and has something
- *   new, the field of another name, and the keys of the left sidebar
+ * @param {{ left: boolean, right: boolean, news: { left: boolean, right: boolean }, center?: any, naming?: any, tabs: any[], keys: string }} how whether each sidebar is seen, and has something
+ *   new, the view that is in the center, the field of another name, the agents, and the keys of the left sidebar
  */
-export function headerTree(app, { left, right, news, naming, keys }) {
-  const channel = app.places().find(({ id }) => id === app.state.channel);
+export function headerTree(app, { left, right, news, center, naming, tabs, keys }) {
+  const isBoard = center?.view.kind === "board";
+  const channel = center ? undefined : app.places().find(({ id }) => id === app.state.channel);
   const about = channel?.description;
   return row({ key: "header", h: 52, pl: left ? 12 : LIGHTS, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
     sideButton("left", left, news.left, keys),
     naming ? row({ w: 260 }, naming) : channel && row({ shrink: true }, crumbs(app, channel.name)),
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
-    !channel && !left && text("guri", { size: 15, weight: 600, track: -0.01 }),
+    !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),
     (!about || naming) && space(),
+    isBoard && agentTabs(app, tabs),
     channel && iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", helpkeys: ["⌃O"] }),
-    sideButton("right", right, news.right, "⌃⌘R"));
+    !isBoard && sideButton("right", right, news.right, "⌃⌘R"));
 }

@@ -2,11 +2,11 @@
 import { PARTS, lasted, plainText } from "guri/ui";
 import { FLOATING, avatar, badge, col, dot, icon, iconButton, row, text } from "./elements.js";
 
-const RIGHT = 264;
+export const RIGHT = 264;
 const DRAWER = 300;
 
-/** All the agents, or one. */
-function agentTabs(app, tabs) {
+/** All the agents, or one. It is over the tasks and over a board. */
+export function agentTabs(app, tabs) {
   return row({ gap: 2, role: "navigation", label: "Agents" }, tabs.map(({ title, path, current, news }) => row({
     key: `agent ${path ?? "all"}`, h: 34, minw: 38, px: 7, radius: 9, center: true, hover: "hover", role: "tab", label: path ?? "All the agents", help: path ? `Only what ${path} does` : "What all the agents do", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected" }),
   }, path ? avatar(app, path) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(6, 6, { key: `needs ${path}`, label: `${path} needs you`, role: "status" }))));
