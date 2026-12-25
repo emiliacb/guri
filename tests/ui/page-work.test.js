@@ -70,6 +70,47 @@ test("the keys choose a task and open it, and the tabs over them", async () => {
   await opens("#sales");
 });
 
+test("a question is answered with the keys, and it says why it is asked", async () => {
+  await click("#right .job .open", "prices");
+  await has("#question", "It changes the order of the page.");
+  await has("#question", "1 of 2");
+  expect(await value('getComputedStyle(document.querySelector("#question .option small")).whiteSpace')).toBe("normal"); // a long note goes on below
+  await until(() => value('document.querySelector("#field").placeholder === "Or answer in your own words"'), "what to write");
+  await press("2", "2");
+  await has("#question h2", "Which plans go in?");
+  await press("1", "1");
+  await press("ArrowDown");
+  await press("Enter", "\r");
+  await has("#question .option[aria-pressed='true']", "Team");
+  await press("ArrowDown");
+  await press("Enter", "\r");
+  await until(() => answers.length === 1);
+  expect(answers.pop()).toEqual({ id: 77, answers: ["Year", ["Free", "Team"]] });
+  await gone("#question");
+});
+
+test("a question is answered with the mouse, and with words", async () => {
+  work({ prices: { agent: "helper", state: "needs", needs: { ...prices, id: 78 } } });
+  await click("#question .option", "Month");
+  await click("#question .button", "Back");
+  await has("#question .option[aria-pressed='true']", "Month");
+  await write("by week");
+  await has("#question", "2 of 2");
+  await click("#question .option", "Free");
+  await click("#question .button", "Send");
+  await until(() => answers.length === 1);
+  expect(answers.pop()).toEqual({ id: 78, answers: ["by week", ["Free"]] });
+});
+
+test("one that failed says it and how to go on", async () => {
+  const text = "The page did not open";
+  work({ prices: { agent: "helper", state: "needs", needs: { id: 79, failed: true, text, questions: [{ text, options: [{ title: "Try again" }, { title: "Skip it" }] }] } } });
+  await has("#question", "helper could not go on");
+  await click("#question .option", "Try again");
+  await until(() => answers.length === 1);
+  expect(answers.pop()).toEqual({ id: 79, answers: ["Try again"] });
+});
+
 test("the one that works is stopped or archived in its row", async () => {
   await click("#right .job .open", "header");
   await click("#right .job.current [aria-label='What to do with it']");

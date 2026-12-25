@@ -16,6 +16,7 @@ import { openMenu } from "./menu.js";
 import { askToNotify, notifyState, showNotifications } from "./notify.js";
 import { createPeeks } from "./peek.js";
 import { createPlaces } from "./places.js";
+import { createQuestionCard } from "./question.js";
 import { createSettings } from "./settings.js";
 import { createSidebar } from "./sidebar.js";
 import { MAIN } from "./shortcuts.js";
@@ -171,6 +172,7 @@ function openChat(app) {
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave: address.leave, copy: copied } }) };
   const work = createWork(app, redraw);
   const waiting = createWaiting(document.getElementById("waiting"), app, work, takeBack);
+  const question = createQuestionCard({ node: document.getElementById("question"), app, navigation, redraw });
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });
   const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
     where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
@@ -252,7 +254,8 @@ function openChat(app) {
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()));
     top.update(sides.update(sidebars), view?.title);
     waiting.update();
-    composer.update();
+    question.update();
+    composer.update(navigation.placeholder());
     if (!selecting && !full && !view) conversation.update(); // after what is below it has its height
     words.update();
     places.update();
