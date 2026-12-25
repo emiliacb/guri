@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addTasks, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, close, errors, gone, has, login, open, still, value } = createBrowser(guri);
+const { cdp, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri);
 const tasks = {};
 const seen = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
 const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(${seen(selector)}.getBoundingClientRect())`);
@@ -21,6 +21,12 @@ async function openLeft() {
   await tap('#header [aria-label="Show the left sidebar"]');
   await has("#left");
   await until(async () => Math.round((await boxOf("#left")).left) === 0, "the drawer is in its place");
+}
+async function visit(name) {
+  await openLeft();
+  await tap("#left .channel .open", name);
+  await opens(`#${name}`);
+  await gone("#left");
 }
 
 setDefaultTimeout(20_000);
@@ -45,6 +51,23 @@ test("the search of the sidebar stays when the drawer leaves", async () => {
     await tap("#header h1");
     await gone(".places");
   }
+});
+
+test("with the keyboard open the lists fit above it, with what is written in sight", async () => {
+  await visit("sales");
+  await tap("#where .place");
+  await has(".places .option", "sales");
+  await size(390, 400);
+  await until(async () => (await boxOf(".places")).top >= 0 && (await boxOf(".places")).bottom <= 400, "the search is on the screen");
+  await tap("#header h1");
+  await gone(".places");
+  await tap("#field");
+  await tap('#tools [aria-label="Name somebody"]');
+  await has(".words .option");
+  expect((await boxOf(".popup.words")).top).toBeGreaterThanOrEqual(0);
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+  await gone(".popup.words");
+  await size(390, 760);
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
