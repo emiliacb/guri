@@ -137,20 +137,24 @@ test("only its person uses a server, and only who has this computer adds a progr
   expect(added).toContain("only emilia can add it");
 });
 
-test("a bot that asks another one brings nobody's servers, and a routine uses them but does not add one", async () => {
+test("a task and a routine use the servers of their person, and do not add or remove one", async () => {
   const server = await add("good");
   const uses = call("POST /mcp/servers/:server/tools/:tool", { server, tool: "echo", input: { said: "x" } });
-  provider.answers = [[call("POST /channels", { channel: "@guri/task" }), call("POST /messages", { channel: "@guri/task", text: "use it" })], "sent"];
-  provider.at = { "guri/emilia/task": [[uses], "done"] };
+  const all = [uses, call("POST /mcp/servers", { name: "more", command: command("good") }), call("DELETE /mcp/servers/:server", { server })];
+  const check = async () => {
+    const given = await until(() => provider.requests.map(({ messages }) => messages.at(-1).content).find((content) => Array.isArray(content) && content.length === all.length));
+    expect(given.map(({ content }) => content)).toEqual([expect.stringContaining("you said x"), ...Array(2).fill(expect.stringContaining("only its person can add or remove"))]);
+    provider.requests = [];
+  };
+  provider.answers = [[call("POST /tasks", { goal: "it is used", text: "use it", name: "task" })], "sent"];
+  provider.at = { "guri/emilia/task": [all, "done"] };
   await say(guri, "give yourself a task", "@guri");
-  expect(JSON.stringify(provider.requests.map(({ messages }) => messages))).toContain("here it was a bot who asked");
+  await check();
 
-  provider.answers = [[uses, call("POST /mcp/servers", { name: "more", command: command("good") }), call("DELETE /mcp/servers/:server", { server })], "done"];
+  provider.answers = [all, "done"];
   guri.dispatch({ channel: guri.enter("terminal", "emilia"), author: "emilia", content: { text: "@guri use it", asked: 1 } });
   guri.pump();
-  await until(() => JSON.stringify(provider.requests.at(-1).messages).includes("cannot add or remove"));
-  const [used, added, removed] = provider.requests.at(-1).messages.at(-1).content.map(({ content }) => content);
-  expect([used.includes("you said x"), added.includes("cannot add or remove"), removed.includes("cannot add or remove")]).toEqual([true, true, true]);
+  await check();
 });
 
 test("when the bots work in another computer no bot adds a program to this one, and the owner does", async () => {
