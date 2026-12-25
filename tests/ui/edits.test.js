@@ -1,7 +1,7 @@
 /** A message of anybody is changed in the browser, and what it had before is there. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { createGateway } from "../setup.js";
+import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
@@ -98,6 +98,20 @@ test("who writes over a change of somebody else keeps their text, and knows what
   await click(".message button", "Save");
   await has(".message .text", "my plan");
   expect(errors).toEqual([]);
+});
+
+test("an edit that starts again is the one that is half written", async () => {
+  await click(".message .text", "my plan");
+  await click(".message:hover .edit");
+  await type(" and more");
+  await click("#field");
+  await control("x", 88);
+  await has(".message.chosen", "my plan");
+  await press("e", "e");
+  await until(() => value('document.activeElement.value === "my plan and more"'));
+  expect(await value('document.querySelectorAll(".message textarea").length')).toBe(1);
+  await press("Escape");
+  await gone(".message textarea");
 });
 
 test("a command and what guri says cannot be changed", async () => {

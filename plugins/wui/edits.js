@@ -21,6 +21,7 @@ export function updateEdits(node, message) {
 export function createEdits({ app, navigation, redraw, close }) {
   /** The text is written again in its place. `body` has it, and the node of its edits. */
   function change(message, body) {
+    if (body.classList.contains("writing")) return body.querySelector("textarea").focus();
     let from = message.edited?.versions ?? 1;
     const form = textForm({ text: message.content.text, label: `What ${message.author} wrote`, close() {
       form.remove();

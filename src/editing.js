@@ -40,6 +40,7 @@ export function createEditing({ app, field, redraw }) {
     /** The message that is being changed: its `author`, and what was `draft` in the input. */
     now: () => state.editing,
     start({ id, author, edited, content: { text } }) {
+      if (state.editing?.id === id) return;
       state.editing = { id, author, channel: state.channel, versions: edited?.versions ?? 1, text, draft: state.editing?.draft ?? field.text() };
       state.notice = "";
       field.set(text);
