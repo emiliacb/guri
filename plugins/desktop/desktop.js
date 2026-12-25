@@ -1,6 +1,6 @@
 /** The window of guri. The program only draws: here is what it shows, with what every screen shares. openUi() loads it again when it changes, and `state` survives, with the window in it. */
 import { hostname } from "node:os";
-import { createApp, waysOf } from "guri/ui";
+import { createApp, invitationOf, waysOf } from "guri/ui";
 import { createChat } from "./chat.js";
 import { COLORS } from "./colors.js";
 import { ICONS } from "./icons.js";
@@ -17,13 +17,14 @@ export async function open({ url, unix, image, goOut, state: kept, secrets = Bun
   let chat;
   let door = {};
   let ways = [];
+  let code; // of an invitation
   let trying = new AbortController(); // the last login, which another one takes the place of while it waits for the browser
 
   function showDoor(how = {}) {
     door = how;
     window.show("over");
-    window.show("root", doorTree({ ways, ...door }));
-    window.send({ keys: {} });
+    window.show("root", doorTree({ ways, code, ...door }));
+    window.send({ keys: code ? { escape: ["invited"] } : {} });
     window.send({ focus: how.problem === undefined ? "name" : "password" });
   }
 
@@ -52,12 +53,31 @@ export async function open({ url, unix, image, goOut, state: kept, secrets = Bun
     chat = createChat({ app: kept.app, window, image, address: { url, unix } });
   }
 
-  /** @param {string} [waits] the name of another way to log in */
-  async function login(waits) {
+  /** With an invitation the door asks for a new password. Without one, it is the door of always. */
+  function invited(given, problem) {
+    code = given;
+    trying.abort();
+    window.forget("name", "password");
+    window.show("root"); // or the same door would not make them again
+    showDoor({ problem });
+    window.send({ focus: "name" });
+  }
+
+  /** Who pastes an invitation as their username has not written it yet. */
+  function readInvitation(text) {
+    try {
+      const given = invitationOf(text, { url, unix });
+      if (given) invited(given);
+    } catch ({ message }) { invited(undefined, message); }
+  }
+
+  /** @param {string} [other] the name of another way to log in, or the one to link to who was invited */
+  async function login(other) {
+    const waits = code ? undefined : other;
     const name = window.field("name").text.trim();
     const password = window.field("password").text;
     const device = `the app of ${hostname()}`;
-    if (door.busy || (!waits && (!name || !password))) return;
+    if (!waits && (!name || !password)) return showDoor({ ...door, problem: code ? "Write your username and a new password." : "Write your username and your password. If somebody invited you, paste their link as your username." });
     trying.abort();
     const { signal } = trying = new AbortController();
     showDoor({ busy: !waits, waits, problem: "" });
@@ -65,15 +85,23 @@ export async function open({ url, unix, image, goOut, state: kept, secrets = Bun
       const { token } = waits ? await kept.app.goOut(ways.find((way) => way.name === waits).path, { device }, { show() {}, signal }) : {};
       if (signal.aborted) return;
       showDoor({ busy: true, waits, problem: "" });
-      await kept.app.login(token ? { token } : { name, password, device });
+      await kept.app.login(token ? { token } : { name, password, code, device });
       await session.keep(kept.state.token);
       enter();
+      if (code && other) link(other, password, signal);
+      code = undefined;
     } catch (error) {
       if (signal.aborted) return;
       window.send({ select: "password" });
       showDoor({ problem: error.message });
     }
   }
+
+  /** Who is already in can link the account later, in the settings. */
+  const link = (other, password, signal) => kept.app.goOut(ways.find(({ name }) => name === other).path, { password }, { show() {}, signal }).catch(({ message }) => {
+    kept.state.notice = message;
+    kept.app.onChange();
+  });
 
   /** What the last time that this was loaded left open, or the session that the keychain has. */
   async function comeBack() {
@@ -98,6 +126,9 @@ export async function open({ url, unix, image, goOut, state: kept, secrets = Bun
   window.onSay = (said) => {
     if (said.focused !== undefined) kept.focused = said.focused;
     if (chat) chat.hear(said, kept.focused);
+    else if (door.busy) return;
+    else if (said.typed === "name") readInvitation(said.text);
+    else if (said.act?.[0] === "invited") invited();
     else if (said.act?.[0] === "login") login(said.act[1]);
     else if (said.act?.[0] === "focus") window.send({ focus: said.act[1] });
   };
