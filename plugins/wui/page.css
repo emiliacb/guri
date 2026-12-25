@@ -191,13 +191,12 @@ ui-field input {
   padding: 0 11px;
   border: 1px solid var(--strong);
   border-radius: 9px;
-  outline: 0;
   background: var(--raised);
   color: var(--text);
   font: inherit;
   caret-color: var(--accent);
 }
-ui-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+ui-field input:focus { border-color: var(--accent); outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 .problem { color: var(--bad); font-size: 13px; overflow-wrap: anywhere; }
 .problem:empty { display: none; }
 @media (pointer: coarse) { ui-field input { height: 44px; font-size: 16px; } }

@@ -151,6 +151,7 @@ test("a color out of the list is written, and an invitation stays until it is cl
   await write("nocolor");
   await has(".dialog .problem", "I do not know the color");
   await value('document.querySelector(".dialog input").select()');
+  expect(await value('getComputedStyle(document.activeElement).outlineStyle')).toBe("none"); // it has a ring of its own
   await write("orange");
   await gone(".dialog");
   await until(() => guri.agent("emilia").color !== "#2b7a3d");
