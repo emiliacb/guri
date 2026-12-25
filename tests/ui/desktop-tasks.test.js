@@ -4,7 +4,7 @@ import { addTasks, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const desktop = createDesktop(guri);
-const { focus, key, press, sees, shown, write } = desktop;
+const { focus, key, press, said, sees, shown, write } = desktop;
 const tasks = {}; // what the gateway says of each channel, by its path
 const called = addTasks(guri, tasks);
 
@@ -123,6 +123,9 @@ test("an answer can be written, and a question can be skipped", async () => {
   put("@guri/prices", { needs: { id: 8, text: "Which price?", questions: [question("Which price?"), question("And then?", { options: [] })] } });
   await sees("Which price?");
   await until(() => focus() === "draft");
+  await until(() => desktop.nodes().some((node) => node.key === "answer 2"));
+  await key("down");
+  await until(() => said("reveal") === "answer 2");
   await write("the cheap one");
   await key("enter");
   await sees("And then?");
