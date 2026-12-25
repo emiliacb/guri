@@ -40,7 +40,7 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, tasks, 
   const key = `message ${id}`;
   const alone = system && !person;
   const ring = key === chosen && around(7, 11);
-  const change = canEdit(message) && row({ pin: [-4, 0, null, null], hovered: true }, iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` }));
+  const change = canEdit(message) && row({ pin: [-4, 0, null, null], hovered: true }, iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { help: null, size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` }));
   const words = tasks ? [tasks] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
     col({ wide: true, gap: 8 }, markdownNodes(app, said?.trim() ? said : "(no reply)", key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), change,
   ];

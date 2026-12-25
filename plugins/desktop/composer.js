@@ -5,11 +5,11 @@ import { WIDE } from "./thread.js";
 
 function waitingRow(message, isMine, person, where) {
   const { id, author, content } = message;
-  const link = (label, action) => row({ px: 8, radius: 6, hover: "hover", role: "button", label, key: `${label} ${id}`, do: action }, text(label, { size: 13, color: "quiet" }));
+  const link = (label, action, props) => row({ px: 8, radius: 6, hover: "hover", role: "button", label, key: `${label} ${id}`, do: action, ...props }, text(label, { size: 13, color: "quiet" }));
   return row({ key: `waits ${id}`, h: 36, wide: true, pl: 16, pr: 6, gap: 2 },
     row({ gap: 12, grow: 1, basis: 0, shrink: true }, text("Waits", { size: 12, color: "quiet" }), author !== person && text(author, { size: 13, weight: 600, color: "quiet" }), text(content.text, { size: 13, cut: true, grow: 1, basis: 0, shrink: true })),
     where && row({ px: 6 }, text(where, { size: 12, color: "quiet" })),
-    (isMine || canEdit(message)) && link("Edit", isMine ? ["take", id, true] : ["edit", "start", id]), isMine && link("Remove", ["take", id, false]));
+    (isMine || canEdit(message)) && link("Edit", isMine ? ["take", id, true] : ["edit", "start", id], { help: "Take it back to where it was written", helpkeys: ["↑"] }), isMine && link("Remove", ["take", id, false]));
 }
 
 /** All of them in a box that goes on behind the field, which hides its end. */
@@ -47,6 +47,6 @@ export function composerTree(app, { written, words, waiting, busyWith, far, hint
           iconButton("at-sign", "Name somebody", ["mention"], { helpkeys: ["@"] }),
           space(),
           waits && text("Waits until the work ends", { size: 12, color: "quiet", pr: 8 }),
-          row({ key: "send", w: 32, h: 32, radius: 9, center: true, role: "button", label, help: label, helpkeys: [stops ? "Esc" : "⏎"], fill: off ? "selected" : stops ? "text" : "accent", off, do: stops ? ["stop"] : ["send"] },
+          row({ key: "send", w: 32, h: 32, radius: 9, center: true, role: "button", label, help: label, helpkeys: [stops ? "Esc" : "Enter"], fill: off ? "selected" : stops ? "text" : "accent", off, do: stops ? ["stop"] : ["send"] },
             icon(stops ? "stop" : "arrow-up", { size: 17, color: off ? "quiet" : stops ? "back" : "onaccent" })))), words && col({ pin: [0, 0, null, 0] }, wordsNode(app, words))))));
 }

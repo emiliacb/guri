@@ -32,7 +32,7 @@ export function goalTree(app) {
 
 /** It is in the same place when its sidebar is hidden, and then it says if there is something new in it. */
 function sideButton(where, isSeen, isNew, keys) {
-  const made = iconButton(`panel-${where}`, `${isSeen ? "Hide" : "Show"} the ${where} sidebar`, ["side", where], { helpkeys: [keys], expanded: isSeen });
+  const made = iconButton(`panel-${where}`, `${isSeen ? "Hide" : "Show"} the ${where} sidebar`, ["side", where], { helpkeys: isSeen ? [] : [keys], expanded: isSeen });
   return isSeen || !isNew ? made : { ...made, in: [...made.in, badge(2, 1, { label: "Something new", role: "status" })] };
 }
 
