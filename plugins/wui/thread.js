@@ -1,6 +1,6 @@
 /** The conversation: its messages, the work of who answers, and the last question while its answer is read. */
-import { machineLines, threadOf, when, withTasks, writtenBy } from "/ui.js";
-import { avatar, isAgent } from "./avatar.js";
+import { isAgent, machineLines, threadOf, when, withTasks, writtenBy } from "/ui.js";
+import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
