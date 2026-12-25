@@ -46,9 +46,9 @@ export function leftTree(app, { rows, current, chosen }) {
   return col({ key: "left", w: WIDTH, tall: true, pr: 1, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Channels" },
     row({ h: 52, pl: LIGHTS, pr: 10, wide: true, drag: true }, text("guri", { size: 15, weight: 650, track: -0.01 })),
     col({ px: 10, pb: 10, wide: true }, rows.filter(({ apart }) => apart === "link").map((item) => linkRow(item, how(item)))),
-    row({ px: 10, wide: true }, row({ key: "search", h: 32, px: 10, gap: 8, radius: 8, wide: true, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Go to or create…", do: ["seek", "", "search"], ...isChosen("search") },
+    row({ px: 10, pb: 10, wide: true }, row({ key: "search", h: 32, px: 10, gap: 8, radius: 8, wide: true, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Go to or create…", do: ["seek", "", "search"], ...isChosen("search") },
       icon("search", { size: 15 }), text("Go to or create…", { color: "quiet" }))),
-    col({ key: "channels", scroll: "y", grow: 1, basis: 0, px: 10, pt: 10, pb: 10, wide: true }, section("channels"), places.slice(0, at).map(draw), col({ h: 14 }), section("direct"), places.slice(at).map(draw)),
+    col({ key: "channels", scroll: "y", grow: 1, basis: 0, px: 10, pb: 10, wide: true }, section("channels"), places.slice(0, at).map(draw), col({ h: 14 }), section("direct"), places.slice(at).map(draw)),
     row({ px: 8, pt: 6, pb: 8, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: 9, wide: true, hover: "hover", role: "button", label: app.state.person, do: ["me"], ...isChosen("me") },
       avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, weight: 500 }), icon("chevrons-up-down", { size: 15 }))));
 }

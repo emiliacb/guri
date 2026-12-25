@@ -2,7 +2,7 @@
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, HelpLook, Image, KeyEvent, Link, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Tx};
+use rune::{Align, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Tx};
 
 use crate::chord::chord;
 use crate::motion;
@@ -271,13 +271,14 @@ impl Drawing<'_> {
             made = made.anchored(string(over, "key").to_string(), side(string(over, "side")), align(string(over, "align")), number(over.get("gap")).unwrap_or(6.0));
             made = made.on_press(|_: &mut Ui| {}).focusable(false).preserve_focus_on_press(true); // or a click where it has nothing would be of what is behind
         }
-        match string(node, "scroll") {
-            "y" => made.scroll(ScrollSpec::default()).min_h(0.0),
-            "end" => made.scroll(ScrollSpec::stick_bottom()).min_h(0.0),
-            "x" => made.scroll_x().min_w(0.0),
-            "xy" => made.scroll_xy().min_w(0.0).min_h(0.0),
-            _ => made,
-        }
+        let (made, fade) = match string(node, "scroll") {
+            "y" => (made.scroll(ScrollSpec::default()).min_h(0.0), 24.0),
+            "end" => (made.scroll(ScrollSpec::stick_bottom()).min_h(0.0), 24.0),
+            "x" => (made.scroll_x().min_w(0.0), 16.0),
+            "xy" => (made.scroll_xy().min_w(0.0).min_h(0.0), 24.0),
+            _ => return made,
+        };
+        made.scroll_fade(ScrollFade::feather(fade)).scroll_margin(fade + f32::from(u8::from(node.get("border").is_some())))
     }
 
     fn look(&self, node: &Value, mut made: El) -> El {
@@ -287,6 +288,9 @@ impl Drawing<'_> {
         }
         if let Some(fill) = color("hover") {
             made = made.hover_fill(fill);
+        }
+        if let Some(from) = color("fading") {
+            made = made.gradient(from, from.alpha(0.0));
         }
         if let Some(ink) = color("color") {
             made = made.color(ink);
