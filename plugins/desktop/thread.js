@@ -96,6 +96,6 @@ export function threadTree(app, messages, { picked, chosen, size, edits, open, p
   const machines = quietOf(app).length > 0 && part("machines");
   return col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
-      isEmpty ? [emptyNode(app), machines] : col({ maxw: WIDE, wide: true, together: true, key: "messages" },
+      isEmpty ? [emptyNode(app), machines] : col({ maxw: WIDE, wide: true, together: true, selected: ["selected"], key: "messages" },
         items.length > size && row({ center: true, wide: true }, button("Show the ones before", ["before"])), nodes, machines)));
 }
