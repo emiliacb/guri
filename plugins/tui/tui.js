@@ -117,7 +117,7 @@ function openScreen(app, attach) {
   function show() {
     const parts = selection?.moved ? selectedParts(shown.rows, selection) : [];
     const { sides, left } = shown;
-    const over = (i) => sides.map(({ column, rows: side }) => `\x1b[0m\x1b[${column}G${side[i]}`).join("");
+    const over = (i) => sides.map(({ column, rows: side }) => i < side.length ? `\x1b[0m\x1b[${column}G${side[i]}` : "").join("");
     const rows = shown.rows.map((row, i) => (left ? `\x1b[${left + 1}G` : "") + row + over(i));
     for (const { row, start, text } of parts) if (text) rows[row] += `\x1b[${row + 1};${left + start + 1}H${paint(7, text)}`;
     const changes = rows.map((row, i) => row === drawn[i] ? "" : `\x1b[${i + 1};1H\x1b[0m\x1b[2K${row}\x1b[0m`).join("");
@@ -160,7 +160,7 @@ function openScreen(app, attach) {
     if (over !== index) navigation.click(where, id, { index: over > index ? over + 1 : over });
   }
 
-  const isOnSide = ({ column }) => shown.sides.some(({ column: from, width }) => column >= from - 1 && column < from - 1 + width);
+  const isOnSide = ({ row, column }) => shown.sides.some(({ column: from, width, rows }) => row < rows.length && column >= from - 1 && column < from - 1 + width);
 
   /** The wheel is for what is under it. */
   function wheel(step, column, row) {
@@ -363,8 +363,9 @@ function openScreen(app, attach) {
 
     const sides = lists.filter(({ where, list }) => isBeside(where) || list.focused).map(({ where, breadth, list }) => {
       const column = where === "left" ? 1 : columns - breadth + 1;
-      const side = sidebarRows(list, where, rows.length, breadth, sideWays(where, list));
-      hits.push({ top: 0, bottom: rows.length, from: column - 1, to: column - 1 + breadth, wheel: (step) => { places[where].top += step * WHEEL_ROWS; } }, ...hitsOf(side, 0, column - 1));
+      const tall = rows.length - (isBeside(where) || !options.length ? 0 : options.length + size + 1); // it does not cover its own options
+      const side = sidebarRows(list, where, tall, breadth, sideWays(where, list));
+      hits.push({ top: 0, bottom: tall, from: column - 1, to: column - 1 + breadth, wheel: (step) => { places[where].top += step * WHEEL_ROWS; } }, ...hitsOf(side, 0, column - 1));
       return { column, width: breadth, rows: side.map(textOf) };
     });
     if (view) hits.unshift({ top: 1, bottom: 1 + room, from: left, to: left + width, wheel: (step) => { places.center.top += step * WHEEL_ROWS; } });
