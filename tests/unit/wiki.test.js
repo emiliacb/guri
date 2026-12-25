@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+import { Fatal } from "../../src/guri.js";
 import { client, createGateway, provider, settle, until } from "../setup.js";
 
 const guri = createGateway();
@@ -36,6 +37,17 @@ test("the parts of a page are its messages with their last version, and not what
   await create("sweets", page);
   const { page: { parts } } = await read(page);
   expect(parts.map(({ author, content, edited }) => [author, content.text, edited?.versions])).toEqual([["emilia", "Eat **fish**", 2], ["guri", "Drink port", undefined]]);
+});
+
+test("a page says that an agent could not finish until something else is written there", async () => {
+  const page = await create("prices");
+  const parts = async () => (await read(page)).page.parts.map(({ content }) => content.text);
+  provider.answers = [new Fatal("no credits are left")];
+  await write(page, "@guri write the prices");
+  await settle(guri);
+  expect(await parts()).toEqual(["guri could not finish: no credits are left"]);
+  await write(page, "It is free");
+  expect(await parts()).toEqual(["It is free"]);
 });
 
 test("the screens ask again when a page changes, and its channel says that it is of the view", async () => {
