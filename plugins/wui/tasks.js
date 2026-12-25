@@ -1,10 +1,9 @@
 /** The tasks that were asked for in a conversation or in a page: one line for each one, with what it needs or does. */
-import { lineOf } from "/ui.js";
+import { lineOf, plainText } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
-import { plainText } from "./markdown.js";
 
 /** @param {any} place the channel of the task */
 function lineNode({ name, task }, app, act) {
