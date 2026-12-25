@@ -1,5 +1,5 @@
 /** The conversation: its messages, the work of who answers, and the last question while its answer is read. */
-import { isAgent, machineLines, threadOf, when, withTasks, writtenBy } from "/ui.js";
+import { blocksOf, dayName, isAgent, machineLines, threadOf, when, withTasks, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
@@ -9,46 +9,9 @@ import { markdownNodes } from "./markdown.js";
 import { drawTogether } from "./tasks.js";
 import { workNode } from "./work.js";
 
-const TOGETHER_MS = 5 * 60_000; // two messages of the same author closer than this are one block
 const AT_END = 1; // pixels
 
 const timeOf = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-const dayOf = (at) => new Date(at).toDateString();
-
-function dayName(at) {
-  const day = new Date(at);
-  const today = new Date();
-  const days = Math.round((today.setHours(0, 0, 0, 0) - new Date(day).setHours(0, 0, 0, 0)) / 86_400_000);
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", ...(day.getFullYear() !== today.getFullYear() && { year: "numeric" }) });
-}
-
-/** What threadOf() says, with the days, and which messages go under the name of the one above. */
-export function blocksOf(items, busy) {
-  const blocks = [];
-  let previous;
-  for (const { type, message, tasks, text } of items) {
-    if (type === "reply") {
-      if (busy) blocks.push({ key: "reply", type });
-      if (busy) previous = undefined;
-      continue;
-    }
-    if (type === "cleared") {
-      blocks.push({ key: "cleared", type });
-      previous = undefined;
-      continue;
-    }
-    if (!previous?.at || dayOf(previous.at) !== dayOf(message.at)) {
-      if (previous || dayOf(message.at) !== dayOf(Date.now())) blocks.push({ key: `day ${message.id}`, type: "day", at: message.at });
-      previous = undefined;
-    }
-    const again = previous?.author === message.author && ![previous, message].some((one) => one.content.system || writtenBy(one)) && Math.abs(message.at - previous.at) < TOGETHER_MS;
-    blocks.push({ key: message.id, type, message, again, tasks, text });
-    previous = message;
-  }
-  return blocks;
-}
 
 function messageNode() {
   return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), element("div", "text"), editsNode()));
