@@ -8,6 +8,7 @@ const terminal = createTerminal(guri);
 const { chooses, click, press, seen, sees } = terminal;
 const place = () => seen().split("\n").at(-1);
 const goes = (name, draft = "") => until(() => place().includes(`${name} `) && place().includes(draft), () => `${name} and ${draft} in the input:\n${seen()}`);
+const listed = () => seen().split("╭")[1] ?? "";
 const [ALT_UP, ALT_DOWN, NEXT_THAT_WAITS, BEFORE_THAT_WAITS] = ["\x1b[1;3A", "\x1b[1;3B", "\x1b[1;4B", "\x1b[1;4A"];
 const tasks = {};
 
@@ -88,4 +89,25 @@ test("Ctrl+K searches from any part, and what needs the person goes first, and t
   await sees("channel or @agent");
   await press("sales\r");
   await goes("#sales");
+});
+
+test("? shows all the keys by parts from any of them, and what is written leaves the ones that say it", async () => {
+  await press("\x05\x15", "?");
+  await chooses("Ctrl+K");
+  expect(listed()).toMatch(/Anywhere[^\n]*\n[^\n]*Ctrl\+K +searches/);
+  await press("sidebar");
+  await until(() => !listed().includes("Ctrl+K"));
+  await sees("shows or hides the left sidebar");
+  await press("\r"); // it does it
+  await until(() => !seen().includes("Direct messages"));
+  await press("\x02");
+  await sees("Direct messages");
+  await press(LEFT, "?");
+  await click("Ctrl+K");
+  await sees("Enter goes");
+  await chooses("@guri/prices");
+  await press(ESCAPE, "why?");
+  await goes("#sales", "why?");
+  expect(listed()).toBe("");
+  await press("\x05\x15");
 });
