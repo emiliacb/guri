@@ -40,4 +40,40 @@
   .dialog code:focus-visible { outline-offset: -2px; } /* or the mask would cut it */
   #field { --fade: 12px; }
   #view:has(> #pinned:not([hidden])) #scroll { --covered: var(--pinned); }
+
+  :where(.menu, .dialog, #waiting, .archive:not(:empty), #question)::before, :where(.menu, .dialog, #waiting, .archive:not(:empty), #question)::after {
+    content: "";
+    position: sticky;
+    z-index: 1;
+    display: block;
+    height: var(--fade);
+    pointer-events: none;
+    animation: fade-start linear both;
+    animation-timeline: scroll(nearest y);
+    animation-range: 0px var(--fade);
+  }
+  :where(.menu, .dialog, #waiting, .archive, #question)::before { /* the margins leave it without a height of its own */
+    top: calc(-1 * var(--above));
+    margin: calc(-1 * var(--above)) calc(-1 * var(--beside)) calc(var(--above) - var(--fade));
+    background: linear-gradient(var(--ground, var(--raised)), transparent var(--fade-start));
+  }
+  :where(.menu, .dialog, #waiting, .archive, #question)::after {
+    bottom: calc(-1 * var(--below));
+    margin: calc(var(--below) - var(--fade)) calc(-1 * var(--beside)) calc(-1 * var(--below));
+    background: linear-gradient(to top, var(--ground, var(--raised)), transparent var(--fade-end));
+    animation-name: fade-end;
+    animation-range: calc(100% - var(--fade)) 100%;
+  }
+  :where(.menu, .dialog, #waiting, .archive, #question) { scroll-padding-block: var(--fade); }
+  .menu { --above: 5px; --beside: 5px; --below: 5px; }
+  .dialog { --above: 20px; --beside: 20px; --below: 20px; }
+  #question { --above: 14px; --beside: 14px; --below: 14px; }
+  #waiting { --ground: var(--side); --above: 0px; --beside: 0px; --below: 0px; }
+  .archive { --ground: var(--side); --above: 6px; --beside: 10px; --below: 8px; }
+  .keys::before, .keys::after, [data-phone] .views::before, [data-phone] .views::after { content: none; }
+
+  [data-phone] {
+    .menu { --above: 8px; --beside: 8px; --below: 8px; }
+    .archive { --beside: 12px; --below: max(12px, var(--low)); }
+  }
 }
