@@ -19,6 +19,7 @@
 .who { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; line-height: 1.35; }
 .who b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .message time { user-select: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.who small { font-size: 12px; user-select: none; }
 .message.again time { display: block; visibility: hidden; font-size: 11px; line-height: 23px; }
 .text { overflow-wrap: anywhere; text-wrap: pretty; white-space: pre-wrap; }
 .system { font-size: 14px; }

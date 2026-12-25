@@ -43,7 +43,7 @@ export function blocksOf(items, busy) {
       if (previous || dayOf(message.at) !== dayOf(Date.now())) blocks.push({ key: `day ${message.id}`, type: "day", at: message.at });
       previous = undefined;
     }
-    const again = previous?.author === message.author && ![previous, message].some((one) => one.content.system) && Math.abs(message.at - previous.at) < TOGETHER_MS;
+    const again = previous?.author === message.author && ![previous, message].some((one) => one.content.system || writtenBy(one)) && Math.abs(message.at - previous.at) < TOGETHER_MS;
     blocks.push({ key: message.id, type, message, again, tasks, text });
     previous = message;
   }
@@ -64,6 +64,9 @@ function cardNode({ name, status, count, last }, { who = [], opened = 0, author,
   return button("card", "card", element("span", "elbow"), element("span", "inside", element("span", "line-one", ...about), element("span", "line-two", ...below)), icon("chevron-right", { size: 15 }));
 }
 
+/** What to say of a message that a plugin writes in the name of a person, and that nobody wrote at that moment. */
+const writtenBy = ({ person, content: { first, asked } }) => person && (first || asked) ? element("small", "quiet", first ? "for later" : "automatic") : "";
+
 /** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string, together?: any }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, and `together` the tasks that it is the first one of */
 function updateMessage(node, message, { again, picked, peek, doing, together }, app) {
   const { person, author, at, color, content: { system, child, text } } = message;
@@ -77,7 +80,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
   if (isNew(node, "who", [author, at, color, again, alone])) {
     const time = Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
     side.replaceChildren(again ? time : alone ? "" : avatar(app, author, "big"));
-    who.replaceChildren(...(again ? [] : [element("b", "", alone ? "guri" : author), time]));
+    who.replaceChildren(...(again ? [] : [element("b", "", alone ? "guri" : author), time, writtenBy(message)]));
     who.hidden = again;
   }
   if (together) drawTogether(words, together, app);
