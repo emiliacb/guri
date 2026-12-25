@@ -12,6 +12,7 @@ import { leftTree } from "./left.js";
 import { imagesOf } from "./markdown.js";
 import { createNaming } from "./naming.js";
 import { barOf, createMenu } from "./menu.js";
+import { questionKeys, questionTree } from "./questions.js";
 import { rightTree } from "./right.js";
 import { createSettings } from "./settings.js";
 import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
@@ -45,6 +46,8 @@ export function createChat({ app, window, image, address }) {
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   const peek = createPeeks(app, redraw);
+  const unfolded = new Set(); // the groups of tasks whose tasks are seen
+  const isOpen = (key) => unfolded.has(key);
   let focused = true;
   let queued = false;
   let closed = false;
@@ -112,6 +115,7 @@ export function createChat({ app, window, image, address }) {
     const seen = !state.hidden.left;
     const isRight = navigation.sidebar("right").focused || (isNarrow() ? over : !state.hidden.right);
     const right = isRight && !isNarrow();
+    const asked = navigation.question.shown();
     const drawer = navigation.drawer();
     const sidebar = navigation.sidebar("left", seen);
     images.want(shown.flatMap(({ content }) => imagesOf(content.text ?? "")));
@@ -121,13 +125,13 @@ export function createChat({ app, window, image, address }) {
       col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, news: navigation.news(), naming: naming.at("header"), keys: keysOf("sidebar") }),
         goalTree(app),
-        threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), size, peek }),
-        composerTree(app, { ways: navigation.ways(), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far })),
+        threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), size, open: isOpen, peek }),
+        composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far })),
       right && part("right"),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", do: ["side", "right"] }), col({ pin: [0, 0, 0, null] }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
     drawOver();
-    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : small || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() ? {} : { ...(over && isNarrow() && { escape: ["side", "right"] }) }, isFree());
+    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : small || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() ? {} : { ...(asked && questionKeys(asked)), ...(over && isNarrow() && { escape: ["side", "right"] }) }, isFree());
     const bar = barOf(navigation.shortcuts, settings.isWaiting());
     if (JSON.stringify(bar) !== JSON.stringify(shownBar)) window.send({ menu: shownBar = bar });
     follow();
@@ -221,6 +225,8 @@ export function createChat({ app, window, image, address }) {
       navigation.close();
     },
     halt: (id) => navigation.edit("DELETE /channels/:channel/turn", { channel: id }),
+    fold(key) { if (!unfolded.delete(key)) unfolded.add(key); },
+    ask: (i) => navigation.question.pick(i),
     side(where) {
       if (where === "right" && isNarrow()) {
         over = !over;

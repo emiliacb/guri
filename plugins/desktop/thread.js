@@ -1,7 +1,8 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { blocksOf, dayName, isAgent, machineLines, threadOf, when, workTexts, writtenBy } from "guri/ui";
+import { blocksOf, dayName, isAgent, machineLines, threadOf, when, withTasks, workTexts, writtenBy } from "guri/ui";
 import { avatar, button, col, dot, icon, part, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
+import { tasksNode } from "./tasks.js";
 
 export const WIDE = 760;
 export const PAGE = 150; // how many messages are drawn, until the person asks for the ones before
@@ -26,11 +27,11 @@ function cardNode(app, { id, name, status, count, last }, { who, opened, author,
     row({ pl: 8 }, icon("chevron-right", { size: 15 }))));
 }
 
-function messageNode(app, message, again, { picked, peek }) {
+function messageNode(app, message, again, { picked, peek, tasks }) {
   const { id, person, author, at, content: { system, child, text: said } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
-  const words = child ? [cardNode(app, child, peek(child), id === picked)] :
+  const words = tasks ? [tasks] : child ? [cardNode(app, child, peek(child), id === picked)] :
     col({ wide: true, gap: 8 }, markdownNodes(app, said?.trim() ? said : "(no reply)", key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node));
   if (again) return col({ pt: 10, wide: true, key: `${key} again` }, block(key, undefined, words));
   return col({ pt: 14, wide: true, key: `${key} first` }, block(key, alone ? undefined : avatar(app, author, 34),
@@ -48,10 +49,11 @@ export function workTree(work, ms) {
 function quietOf(app) {
   const { channel } = app.state;
   if (app.work(channel)) return [];
-  return machineLines(app.machines(channel));
+  const { task } = app.places().find(({ id }) => id === channel) ?? {};
+  return [...(task?.state === "waiting" ? [{ text: `${task.agent} is waiting · ${task.step}` }] : []), ...machineLines(app.machines(channel))];
 }
 
-/** What the computers of the agents do while nobody works, apart as well: some lines count the seconds. */
+/** What a task waits for and what the computers of the agents do while nobody works, apart as well: some lines count the seconds. */
 export const machinesTree = (app) => col({ gap: 4, wide: true, pt: 14, pl: 46, role: "status" }, quietOf(app).map(({ text: said }) => text(said, { size: 13, color: "quiet", wrap: true })));
 
 /** What to do where there is nothing to read. */
@@ -59,13 +61,15 @@ function emptyNode(app) {
   const { state } = app;
   const name = app.placeName(state.channel);
   const who = name.startsWith("@") && name.slice(1).split("/")[0];
-  const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), row({ gap: 8, pt: 14, flow: true, center: true }, choices));
+  const { task } = app.places().find(({ id }) => id === state.channel) ?? {};
+  const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), !task && row({ gap: 8, pt: 14, flow: true, center: true }, choices));
   const say = (words) => button(words, ["say", words]);
   if (state.channel === null) {
     const agents = app.places().filter((place) => /^@[^/]+$/.test(place.name) && isAgent(app, place.name.slice(1))).slice(0, 3);
     return page(undefined, "No channel is open", "Channels are where people and agents work\non the same thing. A direct message is private.",
       button("Go to or create a channel", ["seek", "", "button Go to or create a channel"], "primary", { icon: "search" }), agents.map(({ id, name: agent }) => button(agent.slice(1), ["go", id], "", { lead: avatar(app, agent) })));
   }
+  if (task) return page(avatar(app, task.agent, 34), name.split("/").at(-1), `Here you see how ${task.agent} does this task. What you write below, it reads.`);
   if (who) return page(avatar(app, who, 34), name.slice(1), isAgent(app, who) ? "This conversation is private.\nWrite below and it answers here." : "Only the two of you read this conversation.", ...(isAgent(app, who) && !name.includes("/") ? [say("What can you do?"), say("What did you do today?")] : []));
   return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.", button("Name an agent", ["mention"], "", { icon: "at-sign" }));
 }
@@ -73,16 +77,17 @@ function emptyNode(app) {
 /**
  * @param {any} app
  * @param {any[]} messages the ones to draw
- * @param {{ picked?: number, size: number, peek: (child: any) => any }} how the subchannel that the arrows chose, how many are drawn, and what createPeeks() gives
+ * @param {{ picked?: number, size: number, open: (key: string) => boolean, peek: (child: any) => any }} how the subchannel that the arrows chose, how many are drawn, whether a group of tasks is open, and what createPeeks() gives
  */
-export function threadTree(app, messages, { picked, size, peek }) {
+export function threadTree(app, messages, { picked, size, open, peek }) {
   const work = app.work(app.state.channel);
-  const items = threadOf(messages, Boolean(work));
-  const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, at }) => {
+  const items = withTasks(threadOf(messages, Boolean(work)));
+  const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, tasks, at }) => {
     if (type === "day") return line(dayName(at), key);
     if (type === "cleared") return line("Agents start fresh from here", key);
     if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", avatar(app, work.bot, 34), text(work.bot, { size: 15, line: 20.25, weight: 600 }), part("work")));
-    return messageNode(app, message, again, { picked, peek });
+    const cards = tasks && tasksNode(app, tasks.map((one) => one.content.child), { key: `tasks ${message.id}`, open: open(`tasks ${message.id}`), picked: tasks.find((one) => one.id === picked)?.content.child.id });
+    return messageNode(app, message, again, { picked, peek, tasks: cards });
   });
   const isEmpty = !messages.length && !work;
   const machines = quietOf(app).length > 0 && part("machines");
