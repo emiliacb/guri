@@ -52,7 +52,7 @@ After cloning it, `git config core.hooksPath .githooks` turns on the check of th
 
 Ask a bot in your own words for what guri can do: "check my mail each day at nine" makes a routine, which has a channel of its own and is in the view Routines, and the same goes for a new bot, a profile, a status or the color of your name. The only commands are `/help`, `/clear`, `/compact`, `/settings` and `/quit`.
 
-**Settings.** `/settings` opens them in the place of the conversation, and `/settings accounts` goes to one part of them: your profile, your password and where you are logged in, your accounts and the services that you write from, where you are told of what you have not seen, the agents, and for the owner the people, the plugins and the values of `config.json` that all the channels share. Ctrl+T opens them without losing what you were writing, and in the browser they are in the menu with your name too. A plugin that is turned off keeps what `config.json` has for it, and most of them change when the gateway opens again.
+**Settings.** `/settings` opens them in the place of the conversation, and `/settings accounts` goes to one part of them: your profile, your password and where you are logged in, your accounts and the services that you write from, where you are told of what you have not seen, your shortcuts, the agents, and for the owner the people, the plugins and the values of `config.json` that all the channels share. Ctrl+T opens them without losing what you were writing, and in the browser they are in the menu with your name too. A plugin that is turned off keeps what `config.json` has for it, and most of them change when the gateway opens again.
 
 An agent can open tasks for itself or for others: channels with a goal inside your private conversation with the one that does it, which only you see. Each one works on its own, at the same time as the rest, and knows only what it was given. Its result comes back once to the agent that asked for it. A task that needs you says what for: answer one of its options, or in your own words. Writing in one that ended opens it again. An agent that spends your account only works for you.
 
@@ -71,6 +71,8 @@ The left sidebar has the search, the channels and the direct messages, and what 
 - Tab goes from one part to the next: the text, the left sidebar, the center and the right sidebar. ← and → go to the sidebars too. In each one the arrows choose and Enter opens.
 - Escape goes one step back, until the text, and never loses what you wrote.
 - Ctrl+B shows or hides the sidebar, Ctrl+O the options of a row or of the channel, and Ctrl+X takes the keys to the messages, or to the parts of a page.
+
+The settings have your shortcuts: press another combination for any of them, or change the main key, which is Cmd on a Mac and Ctrl in the rest. In the terminal it is always Ctrl or Option, because Cmd does not arrive there. They are the same in all your screens, and only yours.
 
 **Mouse.** It does the same: a click opens a row, ▸ what it has inside, … or the other button what can be done with it, + finds or creates one, and a channel goes to another place when you drag it. Over the conversation, ◧ and ◨ show or hide the sidebars, a click on the name of the channel finds any other one, and … has its options. A click on a message says what can be done with it, one on "edited by" shows its changes, and the answers of a question, the cards and the settings are clicked too.
 

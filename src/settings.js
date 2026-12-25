@@ -7,7 +7,8 @@
  * To add options of the core, add them to one of the SECTIONS, or a section with a function. A section without options is not there. A plugin adds
  * its own with a path that has `settings`, as Path in guri.js says.
  */
-import { DEFAULTS, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, waitingOf } from "./config.js";
+import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, waitingOf } from "./config.js";
+import { KEYS } from "./keys.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { seenBy } from "./rows.js";
 
@@ -27,12 +28,13 @@ const PLUGIN_MS = 3_000; // what a plugin can take to say its options
  *   - choice: one of the `choices`. With `other`, also anything that is written, and it says what.
  *   - switch: true or false. `confirm` is what to ask before the change that it can have now. With `now`, the `value` is only what it will be, and this is what it still is.
  *   - secret: the `value` only says whether there is one. The `fields` are what to write, `command` what to run before to get it, and `remove` how to take it away.
+ *   - keys: a combination, like main+k or alt+up, which is pressed. `main` is the main key that the person has, and an empty one goes back to the usual one.
  *   - action: `label` is what its button says. It asks for its `fields` first, then for what `confirm` says, and `danger` is for what takes something away.
  *   - list: `items`, each one with its own `options`, and `at`, when it was used, in milliseconds.
  * @typedef {object} Option
  * @property {string} name
  * @property {string} title
- * @property {"text" | "write" | "choice" | "switch" | "secret" | "action" | "list"} type
+ * @property {"text" | "write" | "choice" | "switch" | "secret" | "keys" | "action" | "list"} type
  * @property {string} [help]
  * @property {string} [note]
  * @property {any} [value]
@@ -55,7 +57,7 @@ const PLUGIN_MS = 3_000; // what a plugin can take to say its options
 /** @typedef {{ name: string, title: string, help: string, part: string, groups: Group[] }} Section `part` is the title that it shares with the ones next to it */
 
 /** The facts of each type, so what a plugin says cannot bring anything else to a screen. */
-const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices", "other"], switch: ["confirm", "now"], secret: ["fields", "command", "remove"], action: ["label", "fields", "confirm", "danger"], list: ["items"] };
+const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices", "other"], switch: ["confirm", "now"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "danger"], list: ["items"] };
 
 const COLORS = { Teal: "#0b7285", Green: "#2b7a3d", Violet: "#6a3fd8", Orange: "#b8502f", Brown: "#8a5a00" };
 
@@ -144,6 +146,17 @@ function notifications(guri, { person }) {
   }] }];
 }
 
+function shortcuts(guri, { person }) {
+  const mine = keysOf(guri.config, person);
+  const change = (name) => ({ path: "PUT /keys", input: { name }, field: "keys" });
+  const mains = { "": "The usual one", ctrl: "Ctrl", cmd: "Cmd", option: "Option, or Alt" };
+  return [
+    { options: [{ name: "keys.main", type: "choice", title: "Main key", help: "The one that goes with a letter in most shortcuts. The usual one is Cmd on a Mac and Ctrl in the rest. Cmd does not arrive to a terminal, so there it is Ctrl. With Option, many terminals of a Mac write a symbol until Option is set as Meta", value: mine.main ?? "", choices: Object.entries(mains).map(([value, title]) => ({ value, title })), change: change("main") }] },
+    ...Object.entries(KEYS).map(([title, all]) => ({ title, options: all.filter(({ name }) => name).map(({ name, does, keys, terminal }) => ({ name: `keys.${name}`, type: "keys", title: does[0].toUpperCase() + does.slice(1), help: terminal ? "Only in the terminal" : undefined, value: mine[name] ?? keys, change: change(name) })) })),
+    { options: Object.keys(mine).length ? [{ name: "keys.usual", type: "action", title: "Go back to the usual ones", label: "Go back", danger: true, confirm: "All your shortcuts are the usual ones again", change: { path: "PUT /keys" } }] : [] },
+  ];
+}
+
 async function agents(guri, who) {
   const models = guri.models.map(({ name }) => ({ value: name, title: name }));
   return [{ options: [{
@@ -198,6 +211,7 @@ const SECTIONS = [
   { name: "profile", title: "Profile", help: "How others see you here", part: "You", groups: profile },
   { name: "accounts", title: "Accounts", help: "What you connect to guri. Nobody else sees it", part: "You", groups: accounts },
   { name: "notifications", title: "Notifications", help: "What each channel notifies you of is in the options of that channel", part: "You", groups: notifications },
+  { name: "shortcuts", title: "Shortcuts", help: "The keys that do something, the same in all your screens", part: "You", groups: shortcuts },
   { name: "agents", title: "Agents", help: "Who answers, and how", part: "This guri", groups: agents },
   { name: "people", title: "People", help: "Who can log in", part: "This guri", owner: true, groups: people },
   { name: "plugins", title: "Plugins", help: "What guri has besides its core", part: "This guri", owner: true, groups: plugins },
@@ -249,7 +263,7 @@ async function settingsFor(guri, who, wanted) {
 /** The paths of the settings, which createPaths() adds to the others. None of them is for a bot. */
 export const settingsPaths = (guri) => ({
   "GET /settings": {
-    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, agents, people, plugins and advanced",
+    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, agents, people, plugins and advanced",
     /** As a message it comes from where there is no screen for them, like another service. */
     run: ({ section }, who) => who.work ? "The settings do not open from here. Open them on a screen of guri" : settingsFor(guri, who, section),
   },

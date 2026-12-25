@@ -1,7 +1,7 @@
 /** The keys that go from one part of the terminal to another, and that never lose what is being written. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { addTasks, createGateway, until } from "../setup.js";
-import { ESCAPE, LEFT, createTerminal } from "../terminal.js";
+import { DOWN, ESCAPE, LEFT, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
@@ -151,4 +151,28 @@ test("Escape goes back to the text from any part, and what was written stays", a
     await until(() => seen().split("\n").at(-1).includes("mine"), seen);
   }
   await press("\x05\x15");
+});
+
+test("a shortcut is changed in the settings with the combination that is pressed, and works at once", async () => {
+  await press("/settings shortcuts\r");
+  await until(async () => { await press(DOWN); return terminal.chosen().includes("Searches"); });
+  await press("\r");
+  await sees("Press the new combination. Now it is Ctrl+K");
+  await press("\x02");
+  await sees("of the one that shows or hides the left sidebar");
+  await press("\x07");
+  await until(() => terminal.chosen().includes("Ctrl+G"));
+  await press(ESCAPE, ESCAPE);
+  await sees("Ctrl+G searches");
+  await press("\x0b"); // the one before does nothing
+  await Bun.sleep(300);
+  expect(seen()).not.toContain("Enter goes");
+  await press("\x07");
+  await sees("Enter goes");
+  await press(ESCAPE, "/settings shortcuts\r");
+  await click("Searches");
+  await click("Backspace goes back");
+  await until(() => terminal.chosen().includes("Ctrl+K"));
+  await press(ESCAPE, ESCAPE);
+  await sees("Ctrl+K searches");
 });
