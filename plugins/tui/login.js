@@ -1,25 +1,32 @@
 /** What there is before the screen: the login, and a conversation line by line when there is no terminal to draw on. */
 import { hostname } from "node:os";
+import { invitationOf } from "guri/ui";
 import { createWays } from "./ways.js";
 
 const LOGIN_TRIES = 3;
 
-/** Asks until the gateway says yes. */
-export async function login(terminal, app) {
+/** Asks until the gateway says yes, which is in `where`. */
+export async function login(terminal, app, where) {
   const device = `a terminal of ${hostname()}`;
   const ways = await createWays(terminal, app, device);
   for (let tries = 1; ; tries++) {
     const name = (await terminal.ask("Username: ")).trim();
     if (ways.has(name) && await ways.enter(name)) return;
     if (ways.has(name)) continue;
-    const attempt = { name, password: await terminal.ask("Password: ", true), device };
     try {
-      if (!attempt.password) Object.assign(attempt, { code: (await terminal.ask("Invitation: ", true)).trim(), password: await terminal.ask("New password: ", true) });
+      const attempt = { name, device };
+      for (let code; (code = invitationOf(attempt.name, where)); attempt.name = (await terminal.ask("Username: ")).trim()) attempt.code = code;
+      if (!attempt.code) attempt.password = await terminal.ask("Password: ", true);
+      if (!attempt.password) {
+        attempt.code ??= invitationOf(await terminal.ask("Invitation: ", true), where);
+        if (!attempt.code) throw new Error("That is not an invitation. Paste only its link or its code.");
+        attempt.password = await terminal.ask("New password: ", true);
+      }
       if (attempt.code && attempt.password !== await terminal.ask("Again: ", true)) throw new Error("Wrong: the passwords do not match");
       await app.login(attempt);
       return attempt.code && await ways.offer(attempt.password);
     } catch (error) {
-      if (!error.message.startsWith("Wrong") || tries === LOGIN_TRIES) throw error;
+      if (!/^(Wrong|That (link|is not))/.test(error.message) || tries === LOGIN_TRIES) throw error;
       console.log(error.message);
     }
   }
