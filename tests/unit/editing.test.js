@@ -10,7 +10,7 @@ function open(answer) {
   const state = { channel: 1, notice: "" };
   const sent = [];
   const field = { value: "a draft", text: () => field.value, set(text) { field.value = text; } };
-  const app = { state, messages: () => [message], async call(_, input) { sent.push(input); return answer(message); } };
+  const app = { state, titleOf: () => "#sales", messages: () => [message], async call(_, input) { sent.push(input); return answer(message); } };
   const editing = createEditing({ app, field, redraw() {} });
   /** As Enter does, which empties the field. */
   const save = (text) => { field.value = ""; return editing.save(text); };
@@ -64,14 +64,16 @@ test("what is half written waits while another message is changed, until the per
   expect(field.value).toBe("a draft");
 });
 
-test("with an error after it was left, the text does not go where something else is written", async () => {
-  const { editing, field, message, save } = open(async () => { await Bun.sleep(1); throw new Error("no"); });
+test("with an error after it was left, the text does not go where something else is written, and it waits in its message", async () => {
+  const { editing, field, message, save, state } = open(async () => { await Bun.sleep(1); throw new Error("no"); });
   field.value = "";
   editing.start(message);
   const saved = save("twelve");
-  editing.cancel();
+  editing.leave();
   await saved;
-  expect(field.value).toBe("");
+  expect([field.value, state.notice]).toEqual(["", "What you changed in #sales was not saved, and it is there when you change that message again. no"]);
+  editing.start(message);
+  expect(field.value).toBe("twelve");
 });
 
 test("a message can be changed if the gateway takes it", () => {
