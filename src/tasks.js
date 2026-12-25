@@ -93,6 +93,12 @@ export function createTasks(guri) {
     return row("needs", "", word.at, { needs: { id: word.id, failed: why !== undefined, text: questions[0].text, questions } });
   }
 
+  /** Where what is said in a channel can end: there, and where each task that led to it was asked. */
+  function placesOf(channel) {
+    const from = known.get(channel)?.opening.content.task.from;
+    return [guri.channelPath(channel), ...(from ? placesOf(from) : [])];
+  }
+
   /** Tells who opened a task how it ended. */
   function tell(channel, how) {
     const { agent, opening: { id, content: { task: { from } } } } = known.get(channel);
@@ -147,7 +153,7 @@ export function createTasks(guri) {
   }
 
   return {
-    next, rowOf, open, archive,
+    next, rowOf, open, archive, placesOf,
     has: (channel) => known.has(channel),
     /** Who has to know how a task ended. */
     openerOf: (channel) => known.get(channel)?.opening.author,

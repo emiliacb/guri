@@ -74,6 +74,23 @@ test("nobody else sees a task: not its card, its result, its channel, or where i
   close(guri);
 });
 
+test("a task only reads what everybody who gets its result can read", async () => {
+  const guri = create();
+  provider.at = { "helper/emilia": ["ok"] };
+  write(guri, "my key is PURPLE", "helper/emilia");
+  await settle(guri);
+  const looks = [["recall", { words: "purple" }], ["read", { channel: "helper/emilia" }]];
+  for (const [channel, name, times] of [["terminal", "open", 0], ["guri/emilia", "alone", 2]]) {
+    provider.requests = [];
+    provider.at = { [`helper/emilia/${name}`]: [looks, "done"] };
+    await open(guri, [{ name }], { channel });
+    await settle(guri);
+    const given = provider.requests.map(({ messages }) => JSON.stringify(messages)).findLast((text) => text.includes(`guri in helper/emilia/${name}`));
+    expect(given.split("my key is PURPLE")).toHaveLength(times + 1);
+  }
+  close(guri);
+});
+
 test("a bot that is cut after it said the end tells it once", async () => {
   const guri = create();
   const wait = Promise.withResolvers();
