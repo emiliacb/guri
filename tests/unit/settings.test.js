@@ -94,11 +94,13 @@ test("each person changes their own shortcuts, and config.json only has what is 
 });
 
 test("the shortcuts are options, with one that goes back to the usual ones once some changed", async () => {
-  expect((await option(ana, "keys.options")).help).toBe("In the browser it is always Ctrl+O");
+  expect(await option(ana, "keys.options")).toMatchObject({ help: "In the browser it is always Ctrl+O", value: "ctrl+o" });
   const search = await option(ana, "keys.search");
   expect([search.type, search.value, await option(ana, "keys.usual")]).toEqual(["keys", "main+k", undefined]);
   await change(ana, search, "alt+up").catch(({ message }) => expect(message).toContain("goes to the conversation above"));
   await change(ana, search, "main+g");
+  await change(ana, await option(ana, "keys.options"), "main+y");
+  expect((await option(ana, "keys.options")).value).toBe("ctrl+y"); // a terminal never gets Cmd
   await change(ana, await option(ana, "keys.main"), "cmd");
   expect([(await option(ana, "keys.search")).value, (await option(ana, "keys.main")).value]).toEqual(["main+g", "cmd"]);
   await change(ana, await option(ana, "keys.usual"));
