@@ -34,13 +34,13 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; 
 @media (prefers-reduced-motion: reduce) { #question { transition-property: opacity; } }
 @media (hover: hover) and (pointer: fine) { #question .option:not([aria-pressed="true"]):hover { background: var(--hover); } }
 @media (max-width: 759.98px), (pointer: coarse) {
-  #question { flex: 0 1 auto; min-height: 0; max-height: 60dvh; overflow: hidden auto; }
+  #question { flex: 0 1 auto; min-height: 0; max-height: calc(var(--height) * 0.6); overflow: hidden auto; }
   #question .options { max-height: none; overflow: visible; }
   #question .option { min-height: 44px; }
   #question .option span { white-space: normal; }
 }
 
-#waiting { max-height: 30dvh; margin: 0 10px -1px; overflow: hidden auto; border: 1px solid var(--line); border-radius: 10px 10px 0 0; background: var(--side); color: var(--quiet); font-size: 13px; scrollbar-width: thin; }
+#waiting { max-height: calc(var(--height) * 0.3); margin: 0 10px -1px; overflow: hidden auto; border: 1px solid var(--line); border-radius: 10px 10px 0 0; background: var(--side); color: var(--quiet); font-size: 13px; scrollbar-width: thin; }
 .wait { display: flex; align-items: center; gap: 2px; min-height: 36px; padding: 0 6px 0 4px; }
 .wait + .wait { border-top: 1px solid var(--line); }
 .wait small { flex: none; padding: 0 6px; font-size: 12px; }
@@ -55,7 +55,7 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; 
 
 #box { position: relative; border: 1px solid var(--strong); border-radius: 14px; background: var(--raised); box-shadow: 0 1px 3px rgb(0 0 0 / 0.06); transition: border-color 150ms ease; }
 #box:focus-within { border-color: color-mix(in srgb, var(--faint) 45%, var(--strong)); }
-#field { display: block; width: 100%; min-height: 24px; max-height: min(40dvh, 320px); padding: 12px 14px 4px; border: 0; outline: 0; resize: none; background: none; color: inherit; font: inherit; font-size: 15px; line-height: 1.5; caret-color: var(--accent); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
+#field { display: block; width: 100%; min-height: 24px; max-height: min(var(--height) * 0.4, 320px); padding: 12px 14px 4px; border: 0; outline: 0; resize: none; background: none; color: inherit; font: inherit; font-size: 15px; line-height: 1.5; caret-color: var(--accent); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 #field::placeholder { overflow: hidden; color: var(--quiet); opacity: 1; text-overflow: ellipsis; white-space: nowrap; }
 [data-by="keys"] nav:has(.chosen) ~ #conversation #field { caret-color: transparent; }
 
