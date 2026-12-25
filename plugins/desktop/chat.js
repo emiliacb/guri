@@ -71,6 +71,8 @@ export function createChat({ app, window, image, address }) {
 
   state.hidden ??= {}; // the sidebars that are not seen
 
+  const passed = new Set(); // the messages that start above the screen
+
   const isNarrow = () => window.width < NARROW;
   /** What the person presses for a shortcut, as it is read. */
   const keysOf = (name) => signs(navigation.shortcuts.textOf(pressedFor(navigation.shortcuts, name)));
@@ -139,12 +141,13 @@ export function createChat({ app, window, image, address }) {
     const sidebar = navigation.sidebar("left", seen);
     images.want(shown.flatMap(({ content }) => imagesOf(content.text ?? "")));
     drawClocks();
+    const goal = !center.isAlone() && goalTree(app);
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       seen && leftTree(app, sidebar, keysOf("search")),
       col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, keys: keysOf("sidebar") }),
-        !center.isAlone() && goalTree(app),
-        shownView ? center.tree(shownView, window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0)) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, edits, open: isOpen, peek }),
+        goal,
+        shownView ? center.tree(shownView, window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0)) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek }),
         !center.isAlone() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far })),
       right && part("right"),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", do: ["side", "right"] }), col({ pin: [0, 0, 0, null] }, part("right"))], // not a modal, which would take the keys from the field
@@ -275,6 +278,7 @@ export function createChat({ app, window, image, address }) {
     },
     send,
     images: () => window.send({ pick: { title: "Attach images", do: ["attach"] } }),
+    "center message": (id) => window.send({ center: `around message ${id}` }),
     end: () => window.send({ end: `thread ${channel}` }),
     page: (by) => window.send({ page: `thread ${channel}`, by }),
     press(key) {
@@ -310,7 +314,7 @@ export function createChat({ app, window, image, address }) {
   };
 
   /** What brings more than its name. */
-  function takeMore({ act: [name, , , where], x, y, files, data, far: isFar, ...more }, id) {
+  function takeMore({ act: [name, , , where], x, y, files, data, far: isFar, above, ...more }, id) {
     if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
     else if (name === "attach" && files?.length) attach(() => images.attach(files));
     else if (name === "selected") {
@@ -318,6 +322,7 @@ export function createChat({ app, window, image, address }) {
       if (!navigation.small()) focus = "draft"; // the text took the keys
     } else if (name === "paste") attach(() => images.paste(data));
     else if (name === "scrolled") far = Boolean(isFar);
+    else if (name === "passed") passed[above ? "add" : "delete"](id);
     else return false;
     return true;
   }

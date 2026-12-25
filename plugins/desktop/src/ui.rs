@@ -172,6 +172,7 @@ impl Ui {
                 "end" => tx.scroll_to_bottom_instant(value.as_str().unwrap_or("")),
                 "page" => tx.scroll_page(value.as_str().unwrap_or(""), message.get("by").and_then(Value::as_i64).unwrap_or(1) as i32),
                 "reveal" => tx.scroll_into_view(value.as_str().unwrap_or("")),
+                "center" => tx.scroll_center_in_instant("under", value.as_str().unwrap_or("")),
                 "copy" => tx.copy(value.as_str().unwrap_or("")),
                 "open" => { let _ = tx.open_url(value.as_str().unwrap_or("")); }
                 "title" => tx.set_title(value.as_str().unwrap_or("guri")),

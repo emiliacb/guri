@@ -75,6 +75,18 @@ test("who is in a channel inside, and what was said last there, are in its card"
   expect(shown()).toContain("1 message · ");
 });
 
+test("the last message of a person above the screen stays at the top, and a click goes to it", async () => {
+  const pinned = () => desktop.nodes().find((node) => node.key === "pinned")?.label;
+  const asked = desktop.nodes().filter(({ passed }) => passed);
+  expect(pinned()).toBeUndefined();
+  await desktop.hear({ act: asked[0].passed, above: true });
+  await until(() => pinned() === "emilia: @guri show me the plan");
+  await press("pinned");
+  expect(said("center")).toBe(asked[0].key);
+  await desktop.hear({ act: asked[0].passed, above: false });
+  await until(() => !pinned());
+});
+
 test("Enter sends, and what the agent does is seen until it answers", async () => {
   let answer;
   provider.answers = [new Promise((done) => { answer = done; })];
