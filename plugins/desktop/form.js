@@ -1,0 +1,91 @@
+/** The dialog that asks for something: a yes, a secret, or what a setting needs. There is one at a time. */
+import { withoutSpaces } from "guri/ui";
+import { button, col, field, icon, row, text } from "./elements.js";
+
+const isWritten = ({ type }) => type !== "choice";
+const keyOf = (i) => `form ${i}`;
+
+function inputNode({ title, help, type, kind, value, choices, again }, i, last, chosen) {
+  const label = again === "again" ? `${title}, again` : title;
+  const input = type === "choice"
+    ? row({ key: `choice ${i}`, h: 38, px: 12, radius: 9, wide: true, border: "strong", hover: "hover", role: "button", label, do: ["form", "choices", i] }, text(choices.find((one) => one.value === chosen)?.title ?? "Choose one", { grow: 1 }), icon("chevron-down", { size: 14 }))
+    : field(keyOf(i), { label, value: String(value ?? ""), secret: type === "secret", ...(kind === "long" ? { long: true, minh: 120, maxh: 260 } : { submit: last ? ["form", "save"] : ["focus", keyOf(i + 1)] }), keys: { escape: ["form", "cancel"], "cmd+enter": ["form", "save"] } });
+  return col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), input, help && again !== "again" && text(help, { size: 12.5, color: "quiet", wrap: true }));
+}
+
+/**
+ * @param {{ window: any, redraw: () => void, focus: (key: string) => void, menu: any }} options
+ */
+export function createForm({ window, redraw, focus, menu }) {
+  let form;
+
+  function close() {
+    window.forget(...form.fields.map((_, i) => keyOf(i)));
+    form = undefined;
+    focus("draft");
+    redraw();
+  }
+
+  const does = {
+    cancel() {
+      const { cancel } = form;
+      close();
+      cancel?.();
+    },
+    choices: (i) => menu.open(form.fields[i].title, () => [form.fields[i].choices.map(({ title, value }) => ({ title, checked: value === form.chosen[i], run() { form.chosen[i] = value; } }))], { key: `choice ${i}` }),
+    async save() {
+      const mine = form;
+      if (mine.busy) return;
+      const values = mine.fields.map((one, i) => !isWritten(one) ? mine.chosen[i] : mine.command ? withoutSpaces(window.field(keyOf(i)).text) : window.field(keyOf(i)).text);
+      const empty = mine.fields.find((one, i) => !one.optional && !values[i] && one.type !== "write");
+      const different = mine.fields.findIndex(({ again }, i) => again === "again" && values[i] !== values[i - 1]);
+      if (empty) mine.problem = `Write this first: ${empty.title}`;
+      else if (different > 0) mine.problem = "They are not the same";
+      else {
+        Object.assign(mine, { busy: true, problem: "" });
+        redraw();
+        mine.problem = await mine.save(Object.fromEntries(mine.fields.map(({ name }, i) => [name, values[i]]).filter(([, value]) => value !== ""))) ?? "";
+        mine.busy = false;
+        if (!mine.problem && form === mine) return close();
+      }
+      redraw();
+    },
+  };
+
+  return {
+    /** What is open, by the name that who opened it gave. */
+    name: () => form?.name,
+    isOpen: () => Boolean(form),
+    /** With a field open, it has the keys. */
+    keys: () => form.fields.some(isWritten) ? {} : { enter: ["form", form.label ? "save" : "cancel"], escape: ["form", "cancel"] },
+    /**
+     * @param {{ name?: string, title: string, help?: string, command?: string, fields?: any[], confirm?: string, label?: string, danger?: boolean, save?: (given: any) => Promise<string | void>, cancel?: () => void }} asked
+     * `save` returns what is wrong, and then it stays open. Without a `label` there is nothing to save, only something to read
+     */
+    open(asked) {
+      if (form) window.forget(...form.fields.map((_, i) => keyOf(i)));
+      const fields = (asked.fields ?? []).flatMap((one) => one.again ? [one, { ...one, again: "again" }] : [one]);
+      form = { ...asked, fields, chosen: fields.map(({ value }) => value), problem: "" };
+      fields.forEach((one, i) => { if (isWritten(one)) window.write(keyOf(i), String(one.value ?? "")); });
+      focus(fields.some(isWritten) ? keyOf(fields.findIndex(isWritten)) : "");
+      redraw();
+    },
+    close() { if (form) close(); },
+    act: (what, ...given) => form && does[what]?.(...given),
+    /** @param {boolean} copied whether the command was just copied */
+    tree(copied) {
+      const { title, help, command, fields, confirm, chosen, problem, busy, label, danger } = form;
+      const says = (words) => words && text(words, { color: "quiet", wrap: true });
+      return col({ pin: [0, 0, 0, 0], middle: true, center: true, fill: "#00000052", modal: ["form", "cancel"] },
+        col({ key: "form", w: 420, pad: 21, radius: 14, fill: "raised", border: "line", shadow: [16, 50, 0.25, 0.25], enter: true, role: "dialog", label: title },
+          text(title, { size: 16, weight: 600, track: -0.01, role: "heading", wrap: true }),
+          col({ gap: 14, wide: true, pt: fields.length ? 8 : 6 }, says(help),
+            command && fields.length > 0 && says("Run this in a terminal of yours, and paste here what it gives you:"),
+            command && row({ gap: 8, pl: 13, pr: 7, py: 7, radius: 9, fill: "back", border: "line", wide: true }, text(command, { mono: true, size: 13, select: true, grow: 1, basis: 0, shrink: true, ...(fields.length ? { cut: true } : { wrap: true }) }), button(copied ? "Copied" : "Copy", ["copy", command], "", { minw: 82, small: true, icon: copied ? "check" : "copy", sign: 16, key: "copy the command" })),
+            fields.map((one, i) => inputNode(one, i, i === fields.length - 1, chosen[i])),
+            says(confirm),
+            problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),
+            row({ gap: 8, end: true, wide: true, pt: fields.length ? 4 : command ? 0 : 6 }, label ? [button("Cancel", ["form", "cancel"], "", { key: "cancel" }), button(label, ["form", "save"], danger ? "danger" : "primary", { key: "save", off: busy })] : button("Done", ["form", "cancel"], "primary", { key: "cancel" })))));
+    },
+  };
+}
