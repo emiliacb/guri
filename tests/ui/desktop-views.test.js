@@ -86,11 +86,12 @@ test("a link goes to its page, and creates it if there is none", async () => {
   await sees("Food");
   guri.editChannel(guri.channelId("wiki/food"), { goal: "where to eat" }, "emilia");
   await sees("Goal: where to eat");
-  await key("down");
+  await press("lisbon trip");
   await sees("We go in ");
 });
 
 test("Ctrl+X gives the arrows what is on the page", async () => {
+  await key("up"); // to a card, if there is one
   await key("ctrl+x");
   await key("enter");
   await sees("Nothing here yet.");
