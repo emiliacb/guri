@@ -19,7 +19,7 @@ function linkPages(node, pages) {
     const [name] = linksIn(part);
     if (!name) return part;
     const isThere = pages.some(({ link }) => link === name.toLowerCase());
-    return Object.assign(button("run", `stop page-link ${isThere ? "" : "missing"}`, name), { stop: `link ${name}`, title: isThere ? "" : "There is no page with this name. A click makes it" });
+    return Object.assign(button("run", `stop page-link ${isThere ? "" : "missing"}`, isThere ? name : element("span", "", name)), { stop: `link ${name}`, title: isThere ? "" : "There is no page with this name. A click makes it" });
   }));
 }
 
