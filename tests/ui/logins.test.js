@@ -147,7 +147,7 @@ test("the terminal opens the browser, which comes back to it, and it links and u
   await terminal.press("\r", "/google\r"); // the first Enter ends the question that waited for the address
   await cdp("Page.navigate", { url: await terminal.address() });
   await choose();
-  await has("body", "go back to the terminal");
+  await has("body", "go back to guri");
   await terminal.sees("#sales");
   expect(terminal.screen.exitCode).toBeNull();
 

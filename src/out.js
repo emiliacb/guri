@@ -15,7 +15,7 @@ function answerIn(text) {
 }
 
 function openBrowser(url) {
-  if (process.env.SSH_CONNECTION) return; // it would open on the other computer, or over this screen
+  if (process.env.SSH_CONNECTION) return; // it would open on the other computer, or over this terminal
   execFile(process.platform === "darwin" ? "open" : "xdg-open", [url], () => {}); // without one, the person has the address
 }
 
@@ -23,10 +23,10 @@ function openBrowser(url) {
  * @param {(path: string, input: object) => Promise<any>} call
  * @param {string} path the one of the way, like POST /logins/name
  * @param {object} input
- * @param {{ show: (where: { url: string, give: (address: string) => void }) => void, signal?: AbortSignal }} on `show` gets the address, in case that no browser opens, and what takes the one that is pasted
+ * @param {{ show: (where: { url: string, give: (address: string) => void }) => void, signal?: AbortSignal, open?: (url: string) => void }} on `show` gets the address, in case that no browser opens, and what takes the one that is pasted. `open` opens the browser in another way
  * @returns {Promise<any>} what the way answers once the person has come back
  */
-export async function goOut(call, path, input, { show, signal }) {
+export async function goOut(call, path, input, { show, signal, open = openBrowser }) {
   const back = Promise.withResolvers();
   back.promise.catch(() => {}); // it can fail before anybody waits for it
   const server = Bun.serve({
@@ -35,7 +35,7 @@ export async function goOut(call, path, input, { show, signal }) {
       const login = new URL(request.url).searchParams.get("login");
       if (!login) return new Response("", { status: 404 });
       back.resolve(login);
-      return new Response("Done. Close this tab and go back to the terminal.", { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+      return new Response("Done. Close this tab and go back to guri.", { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
     },
   });
   const timer = setTimeout(() => back.reject(new Error(`nobody came back from the browser in ${MINUTES} minutes`)), MINUTES * 60_000);
@@ -45,7 +45,7 @@ export async function goOut(call, path, input, { show, signal }) {
   try {
     const { url, ticket } = await call(path, { ...input, port: server.port });
     if (!/^https?:\/\//.test(url)) throw new Error("the gateway did not give an address for a browser");
-    if (!signal?.aborted) openBrowser(url);
+    if (!signal?.aborted) open(url);
     show({ url, give: (address) => back.resolve(answerIn(address)) });
     return await call(path, { ticket, answer: await back.promise });
   } finally {
