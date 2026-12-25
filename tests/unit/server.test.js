@@ -40,6 +40,7 @@ test("each path of the core says who can reach it", () => {
   const core = [...guri.paths.values()].filter(({ plugin }) => !plugin).map(({ path, by = "code", slash, as }) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
   expect(core).toEqual([
     "GET /paths | guest person bot /help help", "GET /health | guest", "POST /sessions | guest", "GET /sessions | person", "DELETE /sessions/:id | person",
+    "DELETE /logins/:way | person", "login/check | code", "login/link | code", "login/open | code",
     "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "PUT /screens/:screen | person", "view/refresh | code",
     "path/call | bot call", "GET /messages | person", "POST /messages | person bot", "PATCH /messages/:id | person bot", "GET /messages/:id/log | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person", "POST /images | person", "GET /images/:name | person",
     "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "GET /agents/:name/log | person bot", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | code", "secret/save | code", "PUT /agents/:name/away | person bot",
@@ -60,6 +61,7 @@ const ROUTES = {
   "POST /sessions": [{ name: "ana", password: PASSWORD }, 200, 200, 200],
   "GET /sessions": [undefined, 401, 200, 200],
   "DELETE /sessions/999999": [undefined, 401, 404, 404],
+  "DELETE /logins/nothing": [undefined, 401, 404, 404],
   "POST /invites": [undefined, 401, 403, 200],
   "PUT /agents/nobody/password": [{ password: "long enough", code: "not-a-code" }, 403, 403, 403],
   "DELETE /agents/nobody/password": [undefined, 401, 403, 404],

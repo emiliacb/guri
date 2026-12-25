@@ -11,7 +11,7 @@
  * that a person had written in the channel, when the bot read it, came from there. So what is left to take is computed from the
  * messages, also after the gateway opens again.
  *
- * bridges.json, in the folder of the data, has the `links` and in `sent` the last answer that each bridge took.
+ * bridges.json, in the folder of the data, has the `links`, also of the accounts that people log in with, as logins.js says, and in `sent` the last answer that each bridge took.
  */
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

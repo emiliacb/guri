@@ -21,7 +21,7 @@
  *
  * This file is the bots, and it treats them all the same. What answers for each one is the path of a provider, which offers models,
  * or the path of an agent that a plugin brings: `Ask` says what it gets and returns. server.js lets the screens reach the paths, sessions.js
- * says who logs in, attention.js what each person has not seen yet, and ui.js is what the screens share. db.js reads and changes the tables, which are in schema.sql,
+ * says who logs in, logins.js with what account of another service, attention.js what each person has not seen yet, and ui.js is what the screens share. db.js reads and changes the tables, which are in schema.sql,
  * and bridges.js is what lets a person write from another service.
  *
  * Security:
@@ -40,6 +40,7 @@ import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
 import { FIRST, isOff, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal } from "./db.js";
+import { Logins } from "./logins.js";
 import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
 import { Sessions } from "./sessions.js";
@@ -199,6 +200,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @property {{ name: string, title: string, url: string, env?: string }} [key] the API key that it needs, and the environment variable that can have it
  * @property {string} [when] for a plugin: the name in config.json that turns it on. Without a value there, it is as if the plugin did not say this path
  * @property {string} [settings] the section of GET /settings where what it returns goes, "accounts" or "plugins", or "agent" for each agent, whose name comes in `agent`: { title?, options }, for the person who asks. settings.js says what an Option is
+ * @property {string} [login] for a route "POST /logins/<name>": the title of a service, and then the screens offer it as another way to log in. logins.js says who comes in, and skills/make-plugin what it takes and returns
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
  * @property {string} [kind] for a view: "list", "board" or "pages", as what it returns
  * @property {string} [icon] for a view: the name of its icon, like clock. A UI that does not know it shows only the title
@@ -302,6 +304,7 @@ export class Guri extends Db {
     this.images = join(dir, "images");
     this.core = createPaths(this);
     this.sessions = new Sessions(this);
+    this.logins = new Logins(this);
     this.attention = createAttention(this);
     this.tasks = createTasks(this);
     this.bridges = new Bridges(this);

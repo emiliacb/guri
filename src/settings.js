@@ -77,7 +77,7 @@ function profile(guri, { person, screen }) {
     ] },
     { title: "Security", options: [
       {
-        name: "security.password", type: "secret", title: "Password", help: "To log in. A new one closes your other sessions", value: true, change: { path: "PUT /agents/:name/password", input: { name: person } },
+        name: "security.password", type: "secret", title: "Password", help: "To log in. A new one closes your other sessions, and takes away the accounts of other services that you log in with: link them again after", value: true, change: { path: "PUT /agents/:name/password", input: { name: person } },
         fields: [{ name: "old", title: "The password that you have", type: "secret" }, { name: "password", title: "The new password", help: `${MIN_PASSWORD} characters or more`, type: "secret", again: true }],
       },
       {

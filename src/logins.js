@@ -1,0 +1,72 @@
+/**
+ * The other ways to log in, besides the password: an account of another service, which a plugin asks for in the path POST /logins/<way>.
+ * The plugin only says which account it is. Who comes in with it is decided here: a person who linked it before, while they were logged in
+ * and with their password. Nobody is created or found by what their account says of them.
+ *
+ * The accounts are links of bridges.json, as the ones of the bridges, with login/<way> as their `bridge`: so nothing arrives from there.
+ */
+import { Fatal } from "./db.js";
+import { waysOf } from "./secrets.js";
+
+export class Logins {
+  /** @param {import("./guri.js").Guri} guri */
+  constructor(guri) { this.guri = guri; }
+
+  /** The ones that the plugins bring now. */
+  ways = () => waysOf([...this.guri.paths.values()]);
+  titleOf = (way) => this.ways().find(({ name }) => name === way)?.title ?? way;
+
+  /** The account of a person, with its `name` only to show it. */
+  of = (person, way) => this.guri.bridges.read().links.find((link) => link.person === person && link.bridge === `login/${way}`);
+
+  /** Each person has one account of each service. Another one takes the place of the one before, and closes the other sessions as unlink() does. All their screens say so, in case it was not them. */
+  link({ person, screen }, { way, account, label = "" }) {
+    const link = { bridge: `login/${way}`, from: String(account), name: label, person, at: Date.now() };
+    const before = this.of(person, way);
+    const { links } = this.guri.bridges.read(); // nothing waits from here to save(), so two people cannot link one account
+    if (links.some((one) => one.bridge === link.bridge && one.from === link.from && one.person !== person)) throw new Fatal(`that account of ${this.titleOf(way)} is already linked to somebody else in this guri. Choose another one`, 409);
+    this.guri.bridges.save({ links: [...links.filter((one) => one.bridge !== link.bridge || one.person !== person), link] });
+    if (before && before.from !== link.from) this.guri.sessions.close(person, { keep: screen?.id });
+    const text = `${label || "That account"}, of ${this.titleOf(way)}, can log in as you now. If it was not you, take it away in Accounts of the settings and change your password`;
+    this.guri.onNotice(undefined, text, person);
+    return text;
+  }
+
+  /** Takes away the account of a person, or all that they log in with. */
+  forget(person, way = "") {
+    const { links } = this.guri.bridges.read();
+    this.guri.bridges.save({ links: links.filter((one) => one.person !== person || !(way ? one.bridge === `login/${way}` : one.bridge.startsWith("login/"))) });
+  }
+
+  /** Closes the other sessions too, because any of them can have begun with that account. */
+  unlink({ person, screen }, way) {
+    const title = this.titleOf(way);
+    if (!this.of(person, way)) throw new Fatal(`you do not log in with ${title}`, 404);
+    this.forget(person, way);
+    this.guri.sessions.close(person, { keep: screen?.id });
+    return `Done. That account of ${title} cannot log in as you anymore, and your other sessions were closed. Your password works as always.`;
+  }
+
+  /** A session of the person who linked that account. It opens without the key of what they connected, which only their password gives. */
+  open({ way, account, device }) {
+    const title = this.titleOf(way);
+    const link = this.guri.bridges.linkOf(`login/${way}`, String(account));
+    if (!link) throw new Fatal(`nobody here has linked that account of ${title} yet. Log in with your username and your password, and then link it in Accounts of the settings. From then on you can log in with ${title}`, 403);
+    return this.guri.sessions.begin(link.person, device);
+  }
+}
+
+/** The paths that createPaths() adds to the others. The ones without `by` are for the plugin of a way. */
+export const loginPaths = (guri) => ({
+  "DELETE /logins/:way": {
+    by: "person", params: ["way"], help: "stop logging in with an account of another service. Your other sessions are closed, and your password works as always",
+    run: ({ way }, who) => ({ text: guri.logins.unlink(who, way) }),
+  },
+  "login/check": { params: ["password"], help: "make sure of the password of who asks, before a new way to log in", run: ({ password }, { person, address }) => guri.sessions.verify(person, password, address) },
+  "login/link": { params: ["way", "account", "label?"], help: "let an account of another service log in as who asks", run(login, who) {
+    const { person, screen } = who;
+    if (screen && !guri.sessions.list(person).some(({ id }) => id === screen.id)) throw new Fatal("that session was closed. Log in and start again", 401); // while the service answered
+    return { text: guri.logins.link(who, login) };
+  } },
+  "login/open": { params: ["way", "account", "device?"], help: "log in the person who linked an account of another service", run: (login) => guri.logins.open(login) },
+});
