@@ -21,6 +21,12 @@ export async function saveText(app, { id, channel }, text, from) {
   }
 }
 
+/** What to go on with when a message is changed: what was half `written` there, over the version `from`, or what it says now. */
+export const halfOf = ({ state }, { id, edited, content: { text } }) => state.half?.[id] ?? { from: edited?.versions ?? 1, written: text };
+
+/** Keeps what is half written in a message, until it is saved or the person leaves it as it was: then there is no `half`. */
+export function keepHalf({ state }, id, half) { state.half = { ...state.half, [id]: half }; }
+
 /**
  * @param {object} options
  * @param {any} options.app
@@ -29,6 +35,11 @@ export async function saveText(app, { id, channel }, text, from) {
  */
 export function createEditing({ app, field, redraw }) {
   const { state } = app;
+
+  function keep() {
+    const { id, versions, text, sent } = state.editing ?? {};
+    if (id && !sent) keepHalf(app, id, field.text() === text ? undefined : { from: versions, written: field.text() });
+  }
 
   function stop() {
     const { draft } = state.editing;
@@ -39,19 +50,30 @@ export function createEditing({ app, field, redraw }) {
   return {
     /** The message that is being changed: its `author`, and what was `draft` in the input. */
     now: () => state.editing,
-    start({ id, author, edited, content: { text } }) {
+    start(message) {
+      const { id, author, content: { text } } = message;
       if (state.editing?.id === id) return;
-      state.editing = { id, author, channel: state.channel, versions: edited?.versions ?? 1, text, draft: state.editing?.draft ?? field.text() };
+      keep();
+      const { from, written } = halfOf(app, message);
+      state.editing = { id, author, channel: state.channel, versions: from, text, draft: state.editing?.draft ?? field.text() };
       state.notice = "";
-      field.set(text);
+      field.set(written);
     },
-    cancel: stop,
+    /** Goes to something else: what is half written waits there. */
+    leave() {
+      keep();
+      stop();
+    },
+    cancel() {
+      keepHalf(app, state.editing.id);
+      stop();
+    },
     /** With an error the text stays in the input. If somebody else changed it before, theirs is on the screen, and the next time it goes over it. */
     async save(text) {
       const mine = state.editing;
       if (mine.sent) return;
       state.notice = "";
-      if (text === mine.text) return stop();
+      if (text === mine.text) return this.cancel();
       if (!text.trim()) return void (state.notice = "write something, or press Escape to leave it as it was");
       mine.sent = true;
       try {
@@ -59,7 +81,10 @@ export function createEditing({ app, field, redraw }) {
         if (theirs) {
           mine.versions = theirs.edited.versions;
           state.notice = `${theirs.edited.author} changed it before you. Look at it above, and save again to leave yours`;
-        } else if (state.editing === mine) stop();
+        } else {
+          keepHalf(app, mine.id);
+          if (state.editing === mine) stop();
+        }
       } catch ({ message }) {
         state.notice = message;
       }

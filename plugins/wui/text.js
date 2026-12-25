@@ -7,13 +7,15 @@ const ROWS = 14;
 /**
  * @param {object} options
  * @param {string} options.text what it has now
+ * @param {string} [options.written] what was half written
+ * @param {(text: string) => void} [options.write] says each change
  * @param {string} options.label
  * @param {(text: string) => Promise<string | undefined>} options.save returns what is wrong
  * @param {() => void} options.close
  * @returns {HTMLFormElement & { start: () => void }}
  */
-export function textForm({ text, label, save, close }) {
-  const area = Object.assign(element("textarea"), { value: text, ariaLabel: label, rows: Math.min(ROWS, text.split("\n").length + 2) });
+export function textForm({ text, written = text, label, write, save, close }) {
+  const area = Object.assign(element("textarea"), { value: written, ariaLabel: label, rows: Math.min(ROWS, written.split("\n").length + 2) });
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
   const cancel = plain("button small-button", "Cancel");
   const send = Object.assign(element("button", "button small-button primary", "Save"), { type: "submit" });
@@ -30,6 +32,7 @@ export function textForm({ text, label, save, close }) {
     if (problem.textContent) area.focus();
     else close();
   };
+  area.addEventListener("input", () => write?.(area.value));
   area.addEventListener("keydown", (event) => {
     const { key, metaKey, ctrlKey, isComposing } = event;
     if (isComposing || !(key === "Escape" || (key === "Enter" && (metaKey || ctrlKey)))) return;
@@ -41,6 +44,6 @@ export function textForm({ text, label, save, close }) {
   /** Gives it the keys, at the end of the text. */
   return Object.assign(form, { start() {
     area.focus();
-    area.setSelectionRange(text.length, text.length);
+    area.setSelectionRange(written.length, written.length);
   } });
 }
