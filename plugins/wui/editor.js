@@ -6,7 +6,7 @@ const HISTORY = 200;
 /**
  * @param {HTMLTextAreaElement} field
  * @param {Record<string, any>} state keeps the draft and the history
- * @param {object} on what to do with each thing: press, control, submit, paste, quit, page, attach, write and redraw
+ * @param {object} on what to do with each thing: press, control, submit, asking, paste, quit, page, attach, write and redraw
  */
 export function createEditor(field, state, on) {
   let at = -1; // in the history, from the last one
@@ -43,7 +43,10 @@ export function createEditor(field, state, on) {
   }
 
   async function submit() {
+    const { channel, editing } = state;
+    const asking = on.asking();
     await attaching; // an image that is on its way goes too
+    if (state.channel !== channel || state.editing !== editing || on.asking() !== asking) return; // what is written was for something else
     const text = field.value.trim();
     if (text && text !== state.history[0]) state.history = [text, ...state.history].slice(0, HISTORY);
     at = -1;
