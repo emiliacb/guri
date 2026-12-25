@@ -6,6 +6,7 @@ import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { keep } from "./keep.js";
 import { optionNode, updateOption } from "./option.js";
+import { phone } from "./phone.js";
 import { signs } from "./shortcuts.js";
 import { withHint } from "./tooltip.js";
 
@@ -160,7 +161,8 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
   const api = {
     /** @param {string} [name] the section that the address says. Without one, the first */
     update(name) {
-      const { sections, error } = panel.read();
+      const { sections: all, error } = panel.read();
+      const sections = phone.matches ? all.filter((one) => one.name !== "shortcuts") : all;
       const found = sections.find((one) => one.name === name);
       const section = found ?? sections[0];
       inside = Boolean(name);

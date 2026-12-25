@@ -7,6 +7,7 @@ import { createFoot } from "./foot.js";
 import { icon } from "./icon.js";
 import { jobNode, partNode, updateJob, withParts } from "./jobs.js";
 import { isNew, keep } from "./keep.js";
+import { phone } from "./phone.js";
 import { withHint } from "./tooltip.js";
 import "./sdk.js";
 
@@ -73,8 +74,8 @@ function updateChannel(node, row, app) {
   node.classList.toggle("nested", depth > 0);
   node.classList.toggle("unseen", hasNews);
   dot.hidden = !hasNews;
-  if (isNew(node, "acts", [actions, view, more, row.empty])) acts.replaceChildren(
-    ...actions.slice(1).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
+  if (isNew(node, "acts", [actions, view, more, row.empty, phone.matches])) acts.replaceChildren(
+    ...(phone.matches ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
     ...(row.empty ? [] : [withHint(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it", "⌃O")]),
     ...(more ? [withHint(button("unfold", "act turn", icon("chevron-right", { size: 15 })), "What is inside", "→")] : []),
   );
