@@ -151,7 +151,10 @@ nav:not(.drawer > nav) .hide { display: none; }
   .row.channel, .row.channel .open { height: 46px; border-radius: 23px; }
   .row.channel .open { gap: 12px; padding-left: 14px; }
   .nested.channel .open { padding-left: 28px; }
-  .plain, .note { padding-left: 12px; }
+  .plain { padding: 0 0 0 12px; }
+  .note { padding-left: 12px; }
+  .acts { padding-right: 0; }
+  .act { width: 44px; height: 44px; }
   .lead { width: 24px; }
   .lead .avatar { width: 24px; height: 24px; }
   :is(.lead, .foot) .icon { --size: 20px !important; }

@@ -165,6 +165,14 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   #goal { height: 40px; }
   #chat .up { height: 40px; }
 }
+[data-phone] {
+  :is(#header, nav) { --icon-button: 44px; }
+  #header { padding: 0 8px; }
+  @media (max-width: 759.98px) { #header { padding: 0 2px; } } /* so the icons end where the messages do */
+  .icon:is([style*="/panel-"], [style*="/more."]) { --size: 24px !important; }
+  .icon[style*="/more."] { --icon: url("/plugins/wui/icons/dots.svg") !important; }
+  .side .news { top: calc(50% - 15px); right: calc(50% - 16px); }
+}
 @media (max-width: 759.98px) { :root { --column: calc(100% - 28px); } }
 @media (pointer: coarse) {
   html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
