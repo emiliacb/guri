@@ -1,4 +1,4 @@
-#view { position: relative; flex: 1; min-height: 0; }
+#view { --pinned: 38px; position: relative; flex: 1; min-height: 0; }
 #scroll {
   height: 100%;
   overflow: hidden auto;
@@ -106,7 +106,7 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  height: 38px;
+  height: var(--pinned);
   padding: 0 max(20px, (100% - 760px) / 2);
   border-bottom: 1px solid var(--line);
   background: var(--back);
@@ -118,7 +118,8 @@
 @media (hover: hover) and (pointer: fine) { #pinned:hover { color: var(--text); } }
 
 @media (max-width: 759.98px) {
-  #pinned { height: 44px; padding: 0 14px; }
+  #view { --pinned: 44px; }
+  #pinned { padding: 0 14px; }
   .message { gap: 0 10px; }
 }
 @media (max-width: 759.98px), (pointer: coarse) {

@@ -35,7 +35,7 @@ export function createAgents(app, choose) {
         node.children[i].lastChild.hidden = !news;
       }
       const shown = tabs.findIndex(({ current }) => current);
-      if (phone.matches && shown >= 0 && isNew(node, "shown", [shown, node.clientWidth])) node.scrollLeft = node.children[shown].offsetLeft - (node.clientWidth - node.children[shown].offsetWidth) / 2;
+      if (shown >= 0 && isNew(node, "shown", [shown, node.clientWidth])) node.scrollLeft = node.children[shown].offsetLeft - (node.clientWidth - node.children[shown].offsetWidth) / 2;
     },
   };
 }
