@@ -284,4 +284,14 @@ test("a page that was made bigger moves to the sides with a finger, and does not
   await until(() => value("visualViewport.scale === 1"), "it has its size again");
 });
 
+test("a phone that is on its side leaves all its width to the conversation, and a tablet does not", async () => {
+  const left = async () => (await boxOf("#conversation")).left;
+  await size(844, 1100);
+  await until(async () => await left() === 248, "it is beside the conversation");
+  await size(844, 390);
+  await until(async () => await left() === 0, "it is a drawer");
+  await size(390, 760);
+  await gone("#left");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

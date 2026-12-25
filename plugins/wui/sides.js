@@ -3,6 +3,7 @@ import { element } from "./element.js";
 import "./sdk.js";
 
 const NARROW = { left: 760, right: 1100 }; // pixels of the page, below which each one is a drawer
+const ON_ITS_SIDE = "(pointer: coarse) and (max-width: 959.98px) and (max-height: 500px)"; // a phone, where both are drawers
 const EDGE = 24; // pixels at each side of the screen, where the gestures of the phone begin
 const KEPT = "guri.hidden"; // apart from the session, so it is the same the next day
 const INSTANT = { response: 0.001 };
@@ -19,7 +20,7 @@ export function createSides({ chat, nodes, on }) {
   const sides = Object.fromEntries(Object.entries(nodes).map(([where, node]) => {
     const content = element("ui-drawer-content", "drawer");
     const drawer = element("ui-drawer", "", element("ui-drawer-backdrop", "backdrop"), content);
-    const narrow = matchMedia(`(max-width: ${NARROW[where] - 0.02}px)`);
+    const narrow = matchMedia(`(max-width: ${NARROW[where] - 0.02}px), ${ON_ITS_SIDE}`);
     const side = { where, node, content, drawer, narrow, open: false };
 
     drawer.setAttribute("side", where);
