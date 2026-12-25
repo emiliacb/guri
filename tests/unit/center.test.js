@@ -54,6 +54,7 @@ test("a channel that a view of pages keeps is a page", () => {
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
 });
 
-test("a link has its name without the spaces around it", () => {
+test("a link has its name without the spaces around it, and a code has none", () => {
   expect(linksIn("a [[ one ]] [x] [[two\n]] [[]]")).toEqual(["one"]);
+  expect(linksIn("`[[a]]` [[b]] ``[[c]] ` [[d]]``\n```\n[[e]]\n```\n[[f]]")).toEqual(["b", "f"]);
 });

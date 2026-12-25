@@ -28,7 +28,7 @@ export function createComposer({ where, tools, field, app, work, on }) {
   attach.setAttribute("aria-label", "Attach images");
   mention.setAttribute("aria-label", "Name somebody");
   sending.setAttribute("focusable-when-disabled", "");
-  where.append(withHint(place, "Go to another channel, or create one"));
+  where.append(withHint(place, "Go to another place, or create one"));
   tools.append(withHint(attach, "Attach images. They can be pasted or dropped too"), withHint(mention, "Name somebody", "@"), files, element("span", "space"), note, hint);
 
   place.addEventListener("click", () => on.place(place));
@@ -42,9 +42,12 @@ export function createComposer({ where, tools, field, app, work, on }) {
 
   return {
     place,
-    /** @param {string} asks what to write there, if it is not only a message */
-    update(asks) {
-      const name = app.placeName(state.channel);
+    /**
+     * @param {string} [asks] what to write there, if it is not only a message
+     * @param {boolean} [inWiki] whether it goes to a page of the wiki, which is never called a channel
+     */
+    update(asks, inWiki) {
+      const name = app.placeName(state.channel).slice(inWiki ? 1 : 0);
       const written = Boolean(field.value.trim());
       const working = app.work(state.channel);
       const stops = !written && Boolean(working);
