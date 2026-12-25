@@ -3,7 +3,7 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
@@ -24,6 +24,7 @@ export { PARTS, headOf, lasted, lineOf, withTasks } from "./jobs.js";
 export { EMPTY, activityOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { titleOf } from "./view.js";
 export { colorOf, isAgent } from "./who.js";
+export { createWork, workTexts } from "./works.js";
 export { connect };
 
 const RECONNECT_MS = 1_000;

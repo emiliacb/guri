@@ -26,7 +26,7 @@ import { addTooltip, withHint } from "./tooltip.js";
 import { createWaiting } from "./waiting.js";
 import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
-import { createWork } from "./work.js";
+import { followWork } from "./work.js";
 
 const KEPT = ["channel", "scroll", "draft", "history", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, field] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
@@ -226,7 +226,7 @@ function openChat(app) {
   const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { add, redraw, close: focusField, menu: (one, from, own) => showMenu(one.title, one.channel, from, from, own) } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave: address.leave, copy: copied } }) };
-  const work = createWork(app, redraw);
+  const work = followWork(app, redraw);
   const waiting = createWaiting(document.getElementById("waiting"), app, work, takeBack);
   const question = createQuestionCard({ node: document.getElementById("question"), app, navigation, redraw });
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });

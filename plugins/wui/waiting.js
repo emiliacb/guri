@@ -14,7 +14,7 @@ function waitingNode() {
 /**
  * @param {HTMLElement} node
  * @param {any} app
- * @param {any} work what createWork() gives
+ * @param {any} work what followWork() gives
  * @param {(id: number, edits: boolean) => void} takeBack
  */
 export function createWaiting(node, app, work, takeBack) {
@@ -29,7 +29,7 @@ export function createWaiting(node, app, work, takeBack) {
 
   return {
     update() {
-      const messages = state.channel === null ? [] : work.queued(state.channel);
+      const messages = work.queued(state.channel);
       const last = messages.findLast(({ author }) => author === state.person);
       node.hidden = !messages.length;
       keep(node, messages, {
