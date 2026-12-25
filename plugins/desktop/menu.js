@@ -83,6 +83,7 @@ const BAR = [
   { menu: "File", title: "New Channel…", keys: "cmd+n", do: ["seek", "#", ""] },
   { menu: "File", title: "Attach Images…", keys: "cmd+shift+a", do: ["images"] },
   { menu: "View", title: "Left Sidebar", name: "sidebar" },
+  { menu: "View", title: "Right Sidebar", keys: "cmd+ctrl+r", do: ["side", "right"] },
   { menu: "View", title: "Conversation Above", name: "above" },
   { menu: "View", title: "Conversation Below", name: "below" },
   { menu: "View", title: "All the Keys", name: "keys" },

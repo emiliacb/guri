@@ -57,4 +57,7 @@ export function markdownNodes(app, source, key) {
   });
 }
 
+/** One line without the marks of Markdown, for where there is only room for a text. */
+export const plainText = (source) => source.replace(/^\s*(?:#{1,6}|>|[-*]|```\w*)\s|\*\*|`/gm, "").replace(/\s+/g, " ").trim();
+
 export const imagesOf = (source) => source.split(IMAGE).filter((_, i) => i % 2);
