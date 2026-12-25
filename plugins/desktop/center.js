@@ -50,10 +50,6 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
     },
     /** To a page, a link of a page or a task. */
     follow: (id) => center.run(id),
-    turn(by) {
-      const { pages } = center.shown();
-      if (pages.length) center.run(`page ${pages[(pages.findIndex(({ channel }) => channel === state.channel) + by + pages.length) % pages.length].channel}`);
-    },
     inside(channel) {
       const { title } = center.shown().pages.find((one) => one.channel === channel);
       navigation.changes.ask(navigation.changes.placeOf({ id: channel, name: app.placeName(channel) }));
@@ -73,13 +69,13 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
     },
     /** The rest have a field where the person writes. */
     isAlone: center.covers,
-    /** The arrows go through the pages, until Ctrl+X gives them what is on the page. The letters do more with what is chosen. */
+    /** The letters do more with what is chosen. */
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());
       const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x"].map((key) => [key, ["press", key]]));
       const more = chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : center.covers() ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) ?? [];
       if (chosen) return { ...pressed, enter: ["center", "enter"], ...Object.fromEntries(more) };
-      return center.covers() ? pressed : { up: ["center", "turn", -1], down: ["center", "turn", 1], "ctrl+x": pressed["ctrl+x"] };
+      return center.covers() ? pressed : {};
     },
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
