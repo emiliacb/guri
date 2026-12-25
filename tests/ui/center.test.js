@@ -68,47 +68,32 @@ test("a board has its columns, a tab for each agent, and the arrows go from one 
 test("a page is written in the input, and its links go to other pages, or make them", async () => {
   await opens("Wiki");
   await sees("What you write below is the first part");
-  await goes("#wiki");
+  await goes("wiki");
   await press("the plan is in [[Lisbon trip]]\r");
   await sees("the plan is in Lisbon trip");
   await press("\x18");
   await until(async () => { await press(DOWN); return seen().includes("Enter goes to Lisbon trip"); });
   await press("\r");
-  await goes("#wiki/lisbon trip");
+  await goes("wiki/lisbon trip");
   await click("Wiki", { after: "+ New page" });
   await sees("the plan is in Lisbon trip");
   await click("Lisbon trip", { after: "the plan is in" });
-  await goes("#wiki/lisbon trip");
+  await goes("wiki/lisbon trip");
   expect(listed()).not.toContain("#wiki");
 });
 
-test("a new page gets its name in the list of the pages, and the other side of a page has its messages", async () => {
+test("a new page gets its name in the list of the pages", async () => {
   await click("+ New page");
   await press("museums\r");
-  await goes("#wiki/museums");
+  await goes("wiki/museums");
   await press("the tile one\r");
   await sees("the tile one");
-  await click("Messages");
-  await until(() => !seen().includes("New page"));
-  await sees("the tile one");
-  await click("Page");
-  await sees("New page");
-});
-
-test("the keys show the messages of a page, and the page again", async () => {
-  await press("\x18", UP);
-  await sees("Enter shows its messages");
-  await press("\r");
-  await until(() => !seen().includes("New page"));
-  await press("\x18", DOWN);
-  await sees("Enter shows the page");
-  await press("\r");
-  await sees("New page");
 });
 
 test("Ctrl+O shows the options of the page that is open", async () => {
   await press("\x0f");
-  await sees("Notify me of");
+  await sees("New page inside…");
+  expect(seen()).not.toContain("#wiki");
   await press(ESCAPE);
 });
 

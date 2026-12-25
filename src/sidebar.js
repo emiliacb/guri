@@ -288,7 +288,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       changes: () => log({ ...changes.placeOf(row), title: `Changes of ${row.name}` }),
       action: (action) => api.click(where, id, { action }),
     };
-    return optionsOf({ ...row, changed: changes?.has(row) }, app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
+    return optionsOf({ ...row, page: keeperOf(row)?.kind === "pages", changed: changes?.has(row) }, app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
   }
 
   /** The options of a row, to choose one. Whether it has changes is asked now, and that option comes later, at the end. */
