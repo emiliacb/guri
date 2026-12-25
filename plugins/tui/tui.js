@@ -89,6 +89,7 @@ function openScreen(app, attach) {
   let queued = false;
   let attaching = Promise.resolve(); // the images that are on their way to the gateway, and the keys that came after them
   let busy = 0;
+  let failed = 0; // images
   let small; // the small field that is open, as navigation.small() says it
   let line = lineOf(); // what is written in it
   const navigation = createNavigation({
@@ -399,6 +400,7 @@ function openScreen(app, attach) {
     if (asking) return keys.write(asking.heading ? text : withoutSpaces(text));
     busy++;
     attaching = attaching.then(() => attachImages(text, attach)).catch((error) => {
+      failed++;
       state.notice = error.message;
       return text;
     }).then((result) => {
@@ -409,8 +411,9 @@ function openScreen(app, attach) {
   }
 
   /** Takes the wheel, the page keys, the line breaks and the pastes, and leaves the rest to the editor. */
-  function onData(chunk) {
-    if (busy) return void (attaching = attaching.then(() => onData(chunk)));
+  function onData(chunk, sends = true) {
+    const before = failed;
+    if (busy) return void (attaching = attaching.then(() => onData(chunk, sends && failed === before))); // without its image a message is not sent
     state.focus.typed = Date.now();
     pending += decoder.write(chunk);
     const half = pending.match(/\x1b\[[<\d;]*$/)?.[0] ?? ""; // a sequence that has not arrived whole
@@ -442,6 +445,7 @@ function openScreen(app, attach) {
         paste(pasted ?? "");
         pasted = undefined;
       } else if (pasted !== undefined) pasted += part;
+      else if (part === "\r" && !sends) continue;
       else if (part && part !== "\x03" && settings.isOpen() && !(navigation.shortcuts.read(nameOf(part)) === "ctrl+k" && settings.close())) settings.press(nameOf(part), part); // Ctrl+C closes the screen
       else if (part && small && part !== "\x03") typeSmall(part);
       else if (part === " " && navigation.asking() && !navigation.asking().heading) continue;

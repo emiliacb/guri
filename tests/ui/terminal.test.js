@@ -358,6 +358,28 @@ test("who was invited chooses their password", async () => {
   other.kill();
 });
 
+test("an Enter that waited for an image that fails does not send the message without it", async () => {
+  const image = join(code, "photo.png");
+  writeFileSync(image, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+  const path = guri.paths.get("POST /images");
+  const { run } = path;
+  const asked = Promise.withResolvers();
+  const answer = Promise.withResolvers();
+  path.run = () => { asked.resolve(); return answer.promise; };
+  const before = guri.sql("SELECT count(*) AS n FROM messages");
+  await press("\x05\x15", "look at ", `\x1b[200~${image}\x1b[201~`);
+  await asked.promise;
+  await press("and this", "\r");
+  answer.reject(new Error("the image is too big"));
+  await sees("the image is too big");
+  await sees("photo.pngand this");
+  await Bun.sleep(200); // a message that was sent would be here
+  expect(guri.sql("SELECT count(*) AS n FROM messages")).toEqual(before);
+  expect(shown()).toContain("the image is too big");
+  path.run = run;
+  await press("\x05\x15");
+}, 10_000);
+
 test("/quit closes it, and who logs in next does not get what the one before wrote", async () => {
   await press("\x05\x15", "the secret plan\r", "half a letter", "\x05\x15", "/quit\r");
   expect(await terminal.screen.exited).toBe(0);

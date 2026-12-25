@@ -12,6 +12,7 @@ export function createEditor(field, state, on) {
   let at = -1; // in the history, from the last one
   let search = ""; // what was typed before looking in it
   let attaching = Promise.resolve();
+  let failed = 0; // images
 
   state.history ??= [];
 
@@ -45,7 +46,9 @@ export function createEditor(field, state, on) {
   async function submit() {
     const { channel, editing } = state;
     const asking = on.asking();
+    const before = failed;
     await attaching; // an image that is on its way goes too
+    if (failed !== before) return;
     if (state.channel !== channel || state.editing !== editing || on.asking() !== asking) return; // what is written was for something else
     const text = field.value.trim();
     if (text && text !== state.history[0]) state.history = [text, ...state.history].slice(0, HISTORY);
@@ -58,7 +61,10 @@ export function createEditor(field, state, on) {
     attaching = attaching.then(async () => {
       try {
         insert(await on.attach(files));
-      } catch (error) { state.notice = error.message; }
+      } catch (error) {
+        failed++;
+        state.notice = error.message;
+      }
       on.redraw();
     });
   }
