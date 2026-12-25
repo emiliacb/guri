@@ -2,7 +2,7 @@
 import { linksIn, when } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
-import { attend, smallField } from "./field.js";
+import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { markdownNodes } from "./markdown.js";
@@ -24,33 +24,41 @@ function linkPages(node, pages) {
 /**
  * @param {any} app
  * @param {any} navigation
+ * @param {{ menu: (page: any, from: Element, own: any) => void, add: (name: string, above: any) => Promise<boolean>, redraw: () => void, close: () => void }} on `menu` shows the options of a page, and `close` gives the keys back
  */
-export function createWiki(app, navigation) {
+export function createWiki(app, navigation, on) {
   const { center } = navigation;
+  const naming = createNaming(on.redraw); // a page that gets another name, or that gets one inside
   let attended; // the field that already has the keys
 
   /** The pages, with the field where a name is written. */
   function treeOf(pages) {
+    const asked = naming.small();
+    const rows = pages.map((page) => asked?.renames === page.channel ? { asked, depth: page.depth } : page);
+    const above = pages.findIndex(({ channel }) => channel === asked?.inside);
+    if (above >= 0) rows.splice(above + 1, 0, { asked, depth: pages[above].depth + 1 });
     const made = center.naming();
-    return made ? [...pages, { asked: made, depth: 0 }] : pages;
+    return made ? [...rows, { asked: made, depth: 0 }] : rows;
   }
 
   function drawTree(list, { pages, page }) {
     keep(list, treeOf(pages), {
       key: ({ asked, channel }) => asked ?? channel,
       make({ asked }) {
-        if (asked) return element("div", "row naming", smallField(asked, navigation));
-        return element("div", "row channel stop", button("run", "open", element("span", "name")));
+        if (asked) return element("div", "row naming", smallField(asked, asked === naming.small() ? naming : navigation));
+        const options = button("options", "act extra", icon("more", { size: 15 }));
+        return element("div", "row channel stop", button("run", "open", element("span", "name")), element("span", "acts", withHint(options, "What to do with this page")));
       },
       update(node, row) {
         node.style.setProperty("--depth", row.depth);
         if (row.asked) return;
         const isOpen = row.channel === page?.channel;
-        node.stop = `page ${row.channel}`;
+        Object.assign(node, { stop: `page ${row.channel}`, page: row });
         node.classList.toggle("nested", row.depth > 0);
         node.classList.toggle("current", isOpen);
         node.firstChild.ariaCurrent = isOpen ? "page" : null;
         node.firstChild.firstChild.textContent = row.depth || row.link !== "wiki" ? row.title : "Home";
+        node.lastChild.hidden = row.channel === null;
       },
     });
     const input = list.querySelector(".small");
@@ -94,6 +102,16 @@ export function createWiki(app, navigation) {
       keep(parts, page?.parts ?? [], { key: ({ id }) => id, make: partNode, update: (one, message) => updatePart(one, message, pages) });
       doing.hidden = !work;
       if (work && isNew(doing, "work", work.bot)) doing.replaceChildren(element("span", "pulse"), `${work.bot} is working on this page`);
+    },
+    /** @returns {boolean} whether the button was the one of the options of a page */
+    click(pressed) {
+      if (pressed.act !== "options") return false;
+      const { page } = pressed.closest(".row");
+      on.menu(page, pressed, {
+        create: () => naming.ask({ inside: page.channel, start: "", hint: "name of the page", save: (name) => on.add(name, { name: app.placeName(page.channel) }) }),
+        rename: () => naming.ask({ renames: page.channel, start: page.name, hint: "name of the page", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: page.channel, name }) }),
+      });
+      return true;
     },
   };
 }

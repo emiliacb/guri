@@ -31,19 +31,19 @@ const DRAW = {
   },
 };
 
-/** @param {{ node: HTMLElement, app: any, navigation: any, on: { redraw: () => void, close: () => void } }} options `close` gives the keys back */
+/** @param {{ node: HTMLElement, app: any, navigation: any, on: any }} options `on` has what createWiki() needs */
 export function createCenterPage({ node, app, navigation, on }) {
   const { center } = navigation;
   const body = element("div", "view-body");
   const note = Object.assign(element("p", "quiet note-center"), { role: "status" });
-  const wiki = createWiki(app, navigation);
+  const wiki = createWiki(app, navigation, on);
   const draw = { ...DRAW, pages: wiki.draw };
   let shown; // the path and the kind of what is there
 
   node.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     if (!pressed && getSelection().isCollapsed && !target.closest("form")) on.close();
-    if (!pressed || pressed.act !== "run") return;
+    if (!pressed || (shown.kind === "pages" && wiki.click(pressed)) || pressed.act !== "run") return;
     const { stop } = pressed.closest(".stop");
     center.run(stop, pressed.key);
     on.redraw();

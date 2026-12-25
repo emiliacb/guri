@@ -134,11 +134,11 @@ function openChat(app) {
   }
 
   /** The options of a channel that is on the screen. The one that a view keeps has to have the name that it has, and here a page or a task can get another one. */
-  function optionsAt(id, { rename }) {
+  function optionsAt(id, own) {
     const name = app.placeName(id);
     const isKept = app.views().some(({ channel: kept }) => `#${kept}` === name);
-    const groups = navigation.options(undefined, id).map((group) => group.filter(({ is }) => is !== "open" && is !== "rename"));
-    return isKept || !/^#|\//.test(name) ? groups : [...groups.slice(0, -1), [...groups.at(-1), { title: "Rename…", is: "rename", run: rename }]];
+    const groups = navigation.options(undefined, id).map((group) => group.filter(({ is }) => is !== "open" && is !== "rename" && (is !== "create" || own.create || navigation.center.shown()?.kind !== "pages")));
+    return isKept || !/^#|\//.test(name) ? groups : [...groups.slice(0, -1), [...groups.at(-1), { title: "Rename…", is: "rename", run: own.rename }]];
   }
 
   /** Creates a channel inside another one, or goes to the one that has that name. */
@@ -175,7 +175,7 @@ function openChat(app) {
   });
 
   const address = createAddress(redraw);
-  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { redraw, close: focusField } });
+  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { add, redraw, close: focusField, menu: (one, from, own) => showMenu(one.title, optionsAt(one.channel, own), from, from, own) } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave: address.leave, copy: copied } }) };
   const work = createWork(app, redraw);
