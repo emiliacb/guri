@@ -49,6 +49,14 @@
 .agent .news { position: absolute; top: 6px; right: 6px; box-shadow: 0 0 0 2px var(--back); }
 @media (hover: hover) and (pointer: fine) { .agent:hover:not([aria-pressed="true"]) { background: var(--hover); } }
 @media (max-width: 759.98px), (pointer: coarse) { .agent { min-width: 40px; height: 40px; } }
+[data-phone] {
+  .agents { position: relative; gap: 16px; max-width: none; padding: 14px 18px 8px; overscroll-behavior-x: contain; }
+  .agent { width: 52px; height: 52px; padding: 0; border-radius: 16px; background: var(--selected); }
+  .agent[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
+  &[data-by="keys"] .agent.chosen { outline-color: var(--accent); }
+  .agent .avatar { width: 52px; height: 52px; border-radius: inherit; font-size: 20px; }
+  .agent .news { top: -3px; right: -3px; width: 12px; height: 12px; }
+}
 
 /* ─── A page of the wiki ─── */
 
