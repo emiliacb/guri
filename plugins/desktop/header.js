@@ -1,0 +1,41 @@
+/** What is above the conversation: where it is, and what that channel is for. */
+import { titleOf } from "guri/ui";
+import { avatar, badge, iconButton, row, space, text } from "./elements.js";
+import { LIGHTS } from "./left.js";
+
+/** Each part of the name goes to its channel, and the last one is where this is. */
+function crumbs(app, name) {
+  const parts = name.split("/");
+  return parts.flatMap((part, i) => {
+    const path = parts.slice(0, i + 1).join("/");
+    const last = i === parts.length - 1;
+    const place = !last && app.places().find((one) => one.name === path);
+    const said = titleOf(app.views(), path);
+    const isPage = said !== path;
+    const sign = i ? text("/", { color: "quiet", size: 15, track: -0.01, pl: 5, pr: 4 }) : isPage ? undefined : name.startsWith("@") ? avatar(app, part) : text("#", { color: "quiet", size: 15, track: -0.01 });
+    const gap = !i && !isPage && name.startsWith("@") && row({ w: 8 });
+    const shown = text(isPage ? said : i ? part : part.slice(1), { size: 15, weight: last ? 600 : 400, track: -0.01, color: last ? "text" : "quiet", cut: last });
+    return [sign, gap, place ? row({ key: `up ${place.id}`, radius: 5, hover: "hover", role: "button", label: said, help: `Go to ${said}`, do: ["go", place.id] }, shown) : shown];
+  });
+}
+
+/** It is in the same place when its sidebar is hidden, and then it says if there is something new in it. */
+function sideButton(where, isSeen, isNew) {
+  const made = iconButton(`panel-${where}`, `${isSeen ? "Hide" : "Show"} the ${where} sidebar`, ["side", where], { expanded: isSeen });
+  return isSeen || !isNew ? made : { ...made, in: [...made.in, badge(2, 1, { label: "Something new", role: "status" })] };
+}
+
+/**
+ * @param {any} app
+ * @param {{ left: boolean, isNew: boolean }} how whether the left sidebar is seen, and has something new
+ */
+export function headerTree(app, { left, isNew }) {
+  const channel = app.places().find(({ id }) => id === app.state.channel);
+  const about = channel?.description;
+  return row({ key: "header", h: 52, pl: left ? 12 : LIGHTS, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
+    sideButton("left", left, isNew),
+    channel && row({ shrink: true }, crumbs(app, channel.name)),
+    about && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
+    !channel && !left && text("guri", { size: 15, weight: 600, track: -0.01 }),
+    !about && space());
+}

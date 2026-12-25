@@ -1,3 +1,4 @@
 {
-  "about": { "title": "Desktop", "help": "The screen of guri as an app of the computer. It has to be built once, with Rust" }
+  "about": { "title": "Desktop", "help": "The screen of guri as an app of the computer. It has to be built once, with Rust" },
+  "desktop/ui/open": { "function": "open", "help": "opens the window of guri, and returns what closes it" }
 }
