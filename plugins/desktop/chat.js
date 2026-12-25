@@ -11,7 +11,7 @@ import { goalTree, headerTree } from "./header.js";
 import { createImages } from "./images.js";
 import { createKeys, pressedFor, signs } from "./keys.js";
 import { WIDTH, leftTree } from "./left.js";
-import { imagesOf } from "./markdown.js";
+import { imagesOf, selectedText } from "./markdown.js";
 import { createNaming } from "./naming.js";
 import { barOf, createMenu } from "./menu.js";
 import { questionKeys, questionTree } from "./questions.js";
@@ -305,10 +305,13 @@ export function createChat({ app, window, image, address }) {
   };
 
   /** What brings more than its name. */
-  function takeMore({ act: [name, , , where], x, y, files, data, far: isFar }, id) {
+  function takeMore({ act: [name, , , where], x, y, files, data, far: isFar, ...more }, id) {
     if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
     else if (name === "attach" && files?.length) attach(() => images.attach(files));
-    else if (name === "paste") attach(() => images.paste(data));
+    else if (name === "selected") {
+      navigation.copy(selectedText(app, more, app.messages(channel)), copier);
+      if (!navigation.small()) focus = "draft"; // the text took the keys
+    } else if (name === "paste") attach(() => images.paste(data));
     else if (name === "scrolled") far = Boolean(isFar);
     else return false;
     return true;
