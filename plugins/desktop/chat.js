@@ -228,8 +228,14 @@ export function createChat({ app, window, image, address }) {
     if (app.placeName(state.channel)) openOptions(state.channel, undefined, { key: "channel options", align: "end" });
   }
 
+  /** Who goes to the channel where they are sees its end. */
+  const again = (id) => { if (id === state.channel) window.send({ end: `thread ${id}` }); };
+
   const actions = {
-    row: (id, where = "left") => navigation.click(where, id),
+    row(id, where = "left") {
+      again(id);
+      navigation.click(where, id);
+    },
     options: (id, key, where) => openOptions(id, where, { key, align: where ? "start" : "end" }),
     menu: (...what) => menu.act(...what),
     naming: (what) => naming[what](),
@@ -244,7 +250,10 @@ export function createChat({ app, window, image, address }) {
     name: () => navigation.finish(window.field("naming").text),
     unname: () => navigation.leave(),
     word: (i) => navigation.pick(i),
-    go: (id) => navigation.open(id),
+    go(id) {
+      again(id);
+      navigation.open(id);
+    },
     settings: () => settings.open(),
     set: (...what) => settings.act(...what),
     form: (...what) => form.act(...what),
