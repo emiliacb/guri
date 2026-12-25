@@ -70,7 +70,7 @@ test("in a channel the others get the answer, and not the mail", async () => {
 test("a routine uses it only if its person said so", async () => {
   setSystemTime(new Date("2030-01-01T08:00Z"));
   await guri.call("POST /routines", { first: "09:00", every: "1d", text: "check the mail" }, { person: "ana", channel: guri.enter("terminal", "ana") });
-  for (const [day, place, expected] of [[1, "private", REFUSED], [2, "routines", "for ana"], [3, "all", "for ana"]]) {
+  for (const [day, place, expected] of [[1, "private", REFUSED], [2, "later", "for ana"], [3, "all", "for ana"]]) {
     await guri.call("PATCH /google/account", { place }, { person: "ana" });
     provider.requests = [];
     provider.answers = [search, "done"];
@@ -79,7 +79,7 @@ test("a routine uses it only if its person said so", async () => {
     await settle(guri);
     expect(got()).toContain(expected);
   }
-  await guri.call("PATCH /google/account", { place: "routines" }, { person: "ana" });
+  await guri.call("PATCH /google/account", { place: "later" }, { person: "ana" });
   setSystemTime();
   expect(await use(guri, SEARCH, {}, "terminal", "ana")).toContain(REFUSED);
 });

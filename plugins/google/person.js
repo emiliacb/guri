@@ -27,7 +27,7 @@ export async function account(_, who) {
   const more = missing.length ? [] : [connecting];
   return { options: [
     { ...about, title: "Connected", value: mine.email, help: `The agents that you ask can ${mine.gives.map((name) => GIVES[name].can).join(", ")}`, note: mine.refresh ? undefined : "Google ended the access. Connect it again" },
-    { name: "place", type: "choice", title: "Where the agents can use it", help: "In a channel, all who are in it read what the agents answer about your mail. The answers of your routines are in #routines", value: mine.place, choices: Object.entries(PLACES).map(([value, title]) => ({ value, title })), change: { path: "PATCH /google/account", field: "place" } },
+    { name: "place", type: "choice", title: "Where the agents can use it", help: "In a channel, all who are in it read what the agents answer about your mail", value: mine.place, choices: Object.entries(PLACES).map(([value, title]) => ({ value, title })), change: { path: "PATCH /google/account", field: "place" } },
     ...more,
     { name: "disconnect", type: "action", title: "Disconnect", help: "guri forgets your account, and its access ends in Google too", label: "Disconnect", danger: true, confirm: "The agents will not be able to use your mail or your calendar", change: { path: "DELETE /google/account" } },
   ] };

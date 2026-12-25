@@ -20,7 +20,8 @@ export function asData(what, text) {
 
 /** Whether nobody but the person can read the channel of the turn, because it is their private conversation with an agent or inside it. */
 const isAlone = ({ path, direct }, person) => direct && path.split("/").slice(0, 2).includes(person);
-const isPlace = (row, person, place) => place === "all" || isAlone(row, person) || (place === "routines" && Boolean(row.content.routine));
+/** A person writes with `asked` only by a plugin that does it in their name, like what they scheduled. */
+const isPlace = (row, person, place) => place === "all" || isAlone(row, person) || (place === "later" && row.person && Boolean(row.content.asked));
 
 /**
  * The account for the turn of an agent, or an error that says to it and to the person what is missing.
