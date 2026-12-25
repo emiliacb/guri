@@ -19,9 +19,12 @@ pub fn still(made: El) -> El {
 pub fn enter(node: &Value, made: El, by_keys: bool) -> El {
     let grows = |x, y| Transition::scale_anchor(0.97, Vec2::new(x, y));
     let over = |key| node.get("over").map_or("", |over| string(over, key));
-    let (how, enter, exit) = match string(node, "enter") {
+    let name = string(node, "enter");
+    let (how, enter, exit) = match name {
+        "" => return made.transition(Transition::none()), // or Rune would fade it in
         "menu" => (grows(if over("align") == "end" { 1.0 } else { 0.0 }, if over("side") == "top" { 1.0 } else { 0.0 }), out(0.15), out(0.1)),
-        _ => return made.transition(Transition::none()), // or Rune would fade it in
+        "dialog" => (grows(0.5, 0.5), out(0.2), out(0.125)),
+        _ => (Transition::opacity(), out(0.2), out(0.125)),
     };
     let made = made.transition(how);
     if by_keys { made.transition_motion(Anim::INSTANT, Anim::INSTANT) } else { made.transition_motion(enter, exit) }
