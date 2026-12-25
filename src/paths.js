@@ -148,6 +148,13 @@ export function createPaths(guri) {
         return { closed, text: closed === 1 ? "1 session was closed." : `${closed} sessions were closed.` };
       },
     },
+    "PUT /sessions/current/password": {
+      by: "person", params: ["password"], help: "open the accounts that you connected, in a session that began without your password",
+      async run({ password }, who) {
+        await guri.sessions.openAccounts(password, who);
+        return { text: "Your accounts are open." };
+      },
+    },
     ...loginPaths(guri),
     "POST /invites": {
       by: "owner", params: ["name?"],
@@ -207,7 +214,10 @@ export function createPaths(guri) {
       by: "person bot", params: ["channel", "text"], help: "write in a channel. From a person, what starts with / is a command",
       call: "{channel, text}: writes in another channel. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
       run({ channel, text }, who) {
-        if (!who.tool) return { id: guri.send(String(text), { channel, author: who.person }).id };
+        if (!who.tool) {
+          guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person));
+          return { id: guri.send(String(text), { channel, author: who.person }).id };
+        }
         const id = channelOf(channel, who);
         const { author, person } = askedIn(who.work.rows);
         if (!String(text ?? "").trim()) throw new Error("text is missing");
@@ -280,7 +290,12 @@ export function createPaths(guri) {
     },
     "PUT /agents/:name/accounts/:model": {
       by: "person", params: ["name", "model", "secret"], help: "connect your account for the bots that have that model, or give a secret that a plugin asked you for",
-      run: ({ name, model, secret }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, withoutSpaces(String(secret))) : guri.connect(name, model, withoutSpaces(String(secret))),
+      run({ name, model, secret }, who) {
+        own(name, who);
+        guri.sessions.needOpen(who);
+        const whole = withoutSpaces(String(secret));
+        return isKept(guri, name, model) ? giveSecret(name, model, whole) : guri.connect(name, model, whole);
+      },
     },
     "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, null) : guri.connect(name, model, null) },
     "secret/read": { params: ["name"], help: "a secret that a plugin keeps for the person who asks, by its name, like <plugin>/<what>, or nothing if there is none", run: ({ name }, { person }) => read(guri, person, name) },
@@ -354,8 +369,11 @@ export function createPaths(guri) {
     },
     "GET /channels/:channel": {
       by: "person", params: ["channel"], help: "a channel that you are in, or your private conversation with an agent, as @name: its id is in join",
-      run({ channel }, { person }) {
-        guri.needAccounts(person, [String(channel).replace(/^@/, "")]);
+      run({ channel }, who) {
+        const { person } = who;
+        const bots = [String(channel).replace(/^@/, "")];
+        guri.sessions.needOpen(who, bots);
+        guri.needAccounts(person, bots);
         return { join: guri.enter(channel, person) };
       },
     },
