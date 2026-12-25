@@ -304,6 +304,14 @@ test("a touch outside of the window of the keys closes it", async () => {
   await gone(".keys");
 });
 
+test("a ? in the empty field is only written on a phone", async () => {
+  await tap("#field");
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "?", code: "Slash", text: "?", windowsVirtualKeyCode: 191 });
+  await until(() => value('document.querySelector("#field").value === "?"'), "it is written");
+  await gone(".keys");
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+});
+
 test("the title of a change that takes two lines has its room", async () => {
   await guri.editChannel(guri.channelId("sales"), { description: "what we sell" }, "somebody-with-a-very-long-name-that-goes-on");
   guri.onChange();
