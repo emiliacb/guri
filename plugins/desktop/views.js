@@ -14,7 +14,7 @@ function rowNode({ id, title, text: about, actions, news, parent }, last, isChos
     news && dot("accent", { label: "Something new", role: "status" }));
 }
 
-const said = ({ note, failed }, props) => note && text(note, { ...(failed ? { size: 13, color: "bad" } : { color: "quiet" }), wrap: true, role: "status", ...props });
+export const said = ({ note, failed }, props) => note && text(note, { ...(failed ? { size: 13, color: "bad" } : { color: "quiet" }), wrap: true, role: "status", ...props });
 
 export function listTree({ title, rows, ...view }, chosen) {
   const groups = [];

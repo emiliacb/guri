@@ -1,12 +1,13 @@
-/** What is in the center in the place of the conversation. What there is comes from createCenter() of the navigation. */
+/** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
+import { pagesTree } from "./pages.js";
 import { boardTree, listTree } from "./views.js";
 
 const titled = (words) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /**
- * @param {{ app: any, navigation: any, form: any, redraw: () => void }} options
+ * @param {{ app: any, navigation: any, menu: any, form: any, redraw: () => void }} options
  */
-export function createCenter({ app, navigation, form, redraw }) {
+export function createCenter({ app, navigation, menu, form, redraw }) {
   const { state } = app;
   const { center } = navigation;
   const find = (id) => {
@@ -37,7 +38,17 @@ export function createCenter({ app, navigation, form, redraw }) {
       const id = center.chosen();
       if (id === undefined) return;
       if (center.covers()) does.run(id, 0);
-      else center.run(id);
+      else does.follow(id);
+    },
+    /** To a page, a link of a page or a task. */
+    follow: (id) => center.run(id),
+    turn(by) {
+      const { pages } = center.shown();
+      if (pages.length) center.run(`page ${pages[(pages.findIndex(({ channel }) => channel === state.channel) + by + pages.length) % pages.length].channel}`);
+    },
+    inside(channel) {
+      const { title } = center.shown().pages.find((one) => one.channel === channel);
+      menu.open(title, () => navigation.options(undefined, channel).map((group) => group.filter(({ is }) => is !== "open" && is !== "inside")).filter((group) => group.length), { key: `more of ${channel}` });
     },
   };
 
@@ -46,22 +57,25 @@ export function createCenter({ app, navigation, form, redraw }) {
     /** What is there, with the facts of its view, or nothing. */
     now() {
       const view = center.shown();
-      const known = view && app.views().find(({ path, kind }) => path === view.path && kind !== "pages");
-      if (view && !known) state.center = undefined; // its plugin was taken away, or it is of a kind that is not drawn here
+      const known = view && app.views().find(({ path }) => path === view.path);
+      if (view && !known) state.center = undefined; // its plugin was taken away
       return known && { ...known, view };
     },
+    /** The rest have a field where the person writes. */
     isAlone: center.covers,
-    /** The letters do more with what is chosen. */
+    /** The arrows go through the pages, until Ctrl+X gives them what is on the page. The letters do more with what is chosen. */
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());
       const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x"].map((key) => [key, ["press", key]]));
       const more = chosen?.does.map(({ key }, i) => [key, center.covers() ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) ?? [];
-      return chosen ? { ...pressed, enter: ["center", "enter"], ...Object.fromEntries(more) } : pressed;
+      if (chosen) return { ...pressed, enter: ["center", "enter"], ...Object.fromEntries(more) };
+      return center.covers() ? pressed : { up: ["center", "turn", -1], down: ["center", "turn", 1], "ctrl+x": pressed["ctrl+x"] };
     },
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
     tree({ view, title }, room) {
-      return view.kind === "board" ? boardTree(app, view, center.chosen(), room) : listTree(view, center.chosen());
+      if (view.kind === "pages") return pagesTree(app, view, { naming: center.naming(), chosen: center.chosen() });
+      return (view.kind === "board" ? boardTree(app, view, center.chosen(), room) : listTree(view, center.chosen()));
     },
   };
 }
