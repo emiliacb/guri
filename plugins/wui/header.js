@@ -2,7 +2,7 @@
 import { channelText, headOf } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
-import { attend, smallField } from "./field.js";
+import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 import { newsDot } from "./sidebar.js";
@@ -26,7 +26,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
     return { where, press, show, text, key };
   });
   const more = withHint(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with this channel");
-  let renaming; // the name that changes, while its field is open
+  const naming = createNaming(on.redraw);
 
   header.append(sides[0].show, title, about, more, sides[1].show);
 
@@ -43,23 +43,6 @@ export function createHeader({ header, goal, app, navigation, on }) {
     });
   }
 
-  const fieldOfName = {
-    small: () => renaming,
-    type: () => {},
-    async finish(name) {
-      const mine = renaming;
-      if (!name.trim() || mine.sent) return;
-      mine.sent = true;
-      const done = name.trim() === mine.start || await navigation.edit("PATCH /channels/:channel", { channel: mine.id, name: name.trim() });
-      mine.sent = false;
-      if (done && renaming === mine) fieldOfName.leave();
-    },
-    leave() {
-      renaming = undefined;
-      on.redraw();
-    },
-  };
-
   header.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     if (pressed?.act === "side") on.side(pressed.where);
@@ -74,8 +57,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
 
   return {
     rename(id) {
-      renaming = { id, start: app.placeName(id).split("/").at(-1).replace(/^[@#]/, ""), hint: "new name" };
-      on.redraw();
+      naming.ask({ id, start: app.placeName(id).split("/").at(-1).replace(/^[@#]/, ""), hint: "new name", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: id, name }) });
     },
     /**
      * @param {{ left: boolean, right: boolean, empty: Record<string, boolean> }} visible which sidebars are on the screen, and which ones have nothing to show
@@ -86,7 +68,8 @@ export function createHeader({ header, goal, app, navigation, on }) {
       const name = page ?? app.placeName(state.channel);
       const { description, deadline } = channel ?? {};
 
-      if (renaming && renaming.id !== state.channel) renaming = undefined;
+      if (naming.small() && naming.small().id !== state.channel) naming.leave();
+      const renaming = naming.small();
       more.hidden = !channel;
       const news = navigation.news();
       for (const { where, press, show, text, key } of sides) {
@@ -99,7 +82,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
         show.payload = { text: hint, key: visible[where] ? undefined : key };
       }
       if (isNew(title, "name", [name, page !== undefined, Boolean(renaming)])) {
-        const field = renaming && smallField(renaming, fieldOfName);
+        const field = renaming && smallField(renaming, naming);
         title.replaceChildren(...(field ? [field] : page ? [element("span", "last", page)] : name ? names(name) : [element("span", "nowhere", "guri")]));
         if (field) attend(field);
       }
