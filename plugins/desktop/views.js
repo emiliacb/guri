@@ -9,7 +9,8 @@ const titled = (words) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** The first action is a click, and the others have a button. All of them are in one box. */
 function rowNode({ id, title, text: about, actions, news, parent }, first, last, isChosen) {
-  return row({ key: `row ${id}`, radius: [first, first, last, last].map((is) => is ? 11 : 0), minh: last ? 46 : 47, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0], pb: 1 }), ring: isChosen, ...(actions.length && { hover: "hover", role: "button", label: title, do: ["center", "run", id, 0] }) },
+  const radius = [first, first, last, last].map((is) => is ? 11 : 0);
+  return row({ key: `row ${id}`, radius, minh: last ? 46 : 47, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0], pb: 1 }), ...(actions.length && { hover: "hover", role: "button", label: title, do: ["center", "run", id, 0] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
     row({ gap: 10, grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(parent !== undefined && { pl: 14 }) }), about && text(about, { size: 13, tabular: true, color: "quiet", cut: true, shrink: true })),
     row({ gap: 6, pl: 14, pr: news ? 10 : 0 }, actions.slice(1).map((action, i) => button(titled(action.title), ["center", "run", id, i + 1], "", { small: true, key: `${action.title} ${id}` }))),
     news && dot("accent", { label: "Something new", role: "status" }));
