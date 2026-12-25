@@ -28,10 +28,10 @@ async function answer(text) {
 }
 const linked = (person) => guri.logins.of(person, "google")?.name ?? "";
 
-async function openTerminal() {
+async function openTerminal(...args) {
   const terminal = createTerminal(guri);
   terminals.push(terminal);
-  await terminal.start();
+  await terminal.start(...args);
   terminal.says = (text) => until(() => plain(terminal.output).replace(/\s+/g, " ").includes(text), () => `${text} in:\n${plain(terminal.output)}`);
   terminal.address = async () => {
     await until(() => existsSync(terminal.opened) && readFileSync(terminal.opened, "utf8"), "the browser opens");
@@ -217,7 +217,7 @@ test("who has an invitation links their account in the terminal too", async () =
   google.account = { sub: "4004", email: "leo@example.com" };
   const terminal = await openTerminal();
   const { code } = guri.sessions.invite("leo");
-  for (const [question, answer] of [["Username:", "leo"], ["Password:", ""], ["Invitation:", code], ["New password:", "a password of leo"], ["Again:", "a password of leo"], ["To log in with your account of Google too", "/google"]]) {
+  for (const [question, answer] of [["Username:", "leo"], ["Password:", ""], ["Invitation:", "nothing"], ["Paste only its link or its code. Username:", "leo"], ["code. Username: leo Password:", ""], ["Password: Invitation: That is not an invitation. Paste only its link or its code. Username: leo Password: Invitation:", `Come in: ${PAGE}/#invite=${code}.`], ["New password:", "a password of leo"], ["Again:", "a password of leo"], ["To log in with your account of Google too", "/google"]]) {
     await terminal.says(question);
     await terminal.press(`${answer}\r`);
   }
@@ -227,6 +227,24 @@ test("who has an invitation links their account in the terminal too", async () =
   expect(linked("leo")).toBe("leo@example.com");
   expect(terminal.output).not.toContain("a password of leo");
 }, 30_000);
+
+test("the invitation of another gateway stays out of this one in the terminal", async () => {
+  const terminal = await openTerminal("--url", PAGE);
+  await terminal.press("leo\r", "\r", `http://other:4821/#invite=${"x".repeat(43)}\r`);
+  await terminal.says("That link is for http://other:4821. Open guri with --url http://other:4821, or paste only its code.");
+  await terminal.says("paste only its code. Username:");
+  expect(plain(terminal.output)).not.toContain("New password");
+});
+
+test("an invitation is not taken as a username in the terminal", async () => {
+  const terminal = await openTerminal("--url", PAGE);
+  await terminal.press(`other:4821/#invite=${"x".repeat(43)}\r`);
+  await terminal.says("That is not an invitation. Paste only its link or its code. Username:");
+  for (const code of ["x".repeat(43), guri.sessions.invite("mia").code]) await terminal.press(`${PAGE}/#invite=${code}/\r`);
+  await terminal.press("mia\r", "a password of mia\r", "a password of mia\r");
+  await terminal.says("To log in with your account of Google too");
+  expect(plain(terminal.output)).not.toMatch(/Password:|Invitation:/);
+});
 
 test("who has an invitation pastes it in the desktop, chooses a password and links their account", async () => {
   google.account = { sub: "5005", email: "ada@example.com" };

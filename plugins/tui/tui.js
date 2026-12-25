@@ -54,7 +54,7 @@ export async function open({ url, unix, image, goOut, openTerminal, state }) {
   if (!state.app) {
     const terminal = openTerminal();
     const app = ready(createApp({ url, unix }, { state: {}, quit: () => process.exit(0) }));
-    await login(terminal, app);
+    await login(terminal, app, { url, unix });
     if (!process.stdin.isTTY || !process.stdout.isTTY) return chat(app, terminal.ask);
     terminal.close();
     state.app = app;
