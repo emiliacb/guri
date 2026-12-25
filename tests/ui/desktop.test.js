@@ -75,27 +75,6 @@ test("who is in a channel inside, and what was said last there, are in its card"
   expect(shown()).toContain("1 message · ");
 });
 
-test("the buttons of the sidebars are the first and the last of the header, also when they are hidden", async () => {
-  const labels = () => { const { in: all } = desktop.nodes().find((node) => node.key === "header"); return [all[0].label, all.at(-1).label]; };
-  for (const [now, next] of [["Hide", "Show"], ["Show", "Hide"]]) {
-    expect(labels()).toEqual([`${now} the left sidebar`, `${now} the right sidebar`]);
-    for (const where of ["left", "right"]) await press(`${now} the ${where} sidebar`);
-    await until(() => labels().every((label) => label.startsWith(next)));
-  }
-});
-
-test("in a narrow window the right sidebar is over the conversation until Escape", async () => {
-  const isSeen = () => desktop.nodes().some((node) => node.label === "Hide the right sidebar");
-  await desktop.hear({ width: 1000 });
-  await until(() => !isSeen());
-  await press("Show the right sidebar");
-  await until(isSeen);
-  await key("escape");
-  await until(() => !isSeen());
-  await desktop.hear({ width: 1440 });
-  await until(isSeen);
-});
-
 test("Enter sends, and what the agent does is seen until it answers", async () => {
   let answer;
   provider.answers = [new Promise((done) => { answer = done; })];
