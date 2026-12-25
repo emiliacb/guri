@@ -186,6 +186,10 @@ function openChat(app) {
         const options = navigation.options(undefined, id).map((group) => group.filter(({ is }) => is !== "open"));
         showMenu(app.placeName(id), options, from, from, { rename: () => top.rename(id) });
       },
+      only(agent) {
+        state.only = agent;
+        redraw();
+      },
       redraw,
     },
   });
@@ -252,7 +256,9 @@ function openChat(app) {
     over.update(view);
     work.follow();
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()));
-    top.update(sides.update(sidebars), view?.title);
+    const { left, right } = sidebars;
+    const isDouble = view?.kind === "board" && !right.focused(); // the right one has the same as a board
+    top.update(sides.update({ left, right: { ...right, isEmpty: () => isDouble || right.isEmpty() } }), view);
     waiting.update();
     question.update();
     composer.update(navigation.placeholder());
