@@ -11,7 +11,7 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; 
 
 /* ─── What a task asks ─── */
 
-#question { margin-bottom: 12px; padding: 14px; border: 1px solid var(--strong); border-radius: 16px; background: var(--raised); box-shadow: var(--shadow); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+#question { overflow: clip; margin-bottom: 12px; padding: 14px; border: 1px solid var(--strong); border-radius: 16px; background: var(--raised); box-shadow: var(--shadow); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
 #question header { display: flex; align-items: center; gap: 8px; color: var(--quiet); font-size: 13px; }
 #question header span { flex: 1; }
 #question header .avatar { flex: none; }
