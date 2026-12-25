@@ -14,21 +14,25 @@ function labeled(label, input) {
  * @param {HTMLElement} door
  * @param {any} app
  * @param {{ path: string, finish: () => Promise<any> }} [back] a login with another service that the page comes back from
+ * @returns {Promise<(() => Promise<any>) | undefined>} what is left to do once the person is in
  */
 export async function login(door, app, back) {
   const code = new URLSearchParams(location.hash.slice(1)).get("invite") ?? undefined; // of an invitation, which the server never sees there
   const device = `a browser on ${SYSTEMS[navigator.platform] ?? navigator.platform.split(" ")[0]}`;
-  const ways = code ? [] : await askWays(app.call);
+  const ways = await askWays(app.call);
+  const labelOf = ({ title }) => code ? `Choose it and link ${title}` : `Log in with ${title}`;
   const name = Object.assign(element("input"), { autocomplete: "username", autocapitalize: "off", spellcheck: false });
   const password = Object.assign(element("input"), { type: "password", autocomplete: code ? "new-password" : "current-password" });
   const send = Object.assign(element("button", "button primary", code ? "Choose my password" : "Log in"), { type: "submit" });
-  const others = ways.map((way) => Object.assign(element("button", "button", back?.path === way.path ? `Checking your account of ${way.title}…` : `Log in with ${way.title}`), { type: "button", way }));
+  const others = ways.map((way) => Object.assign(element("button", "button", back?.path === way.path ? `Checking your account of ${way.title}…` : labelOf(way)), { type: code ? "submit" : "button", way }));
   const buttons = [send, ...others].map((button) => element("ui-button", "", button));
+  const hint = code ? `You can also log in with your account of ${ways.map(({ title }) => title).join(" or ")}. If you link it now, you choose it after your password, which works as always.`
+    : "The first time, log in with your password. Then link your account in Accounts of the settings.";
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
   const form = element("form", "", element("h1", "", code ? "Welcome to guri" : "Log in to guri"),
     element("p", "", code ? "Somebody invited you. Write the username that they gave you and choose a password." : "Your channels and your agents, on this gateway."),
     labeled("Username", name), labeled(code ? "New password" : "Password", password), problem, ...buttons,
-    ...(ways.length ? [element("p", "hint", `The first time, log in with your password. Then link your account in Accounts of the settings.`)] : []));
+    ...(ways.length ? [element("p", "hint", hint)] : []));
 
   door.replaceChildren(form);
   name.focus();
@@ -42,16 +46,18 @@ export async function login(door, app, back) {
         password.select();
       }
       for (const one of buttons) one.removeAttribute("disabled");
-      for (const one of others) one.textContent = `Log in with ${one.way.title}`;
+      for (const one of others) one.textContent = labelOf(one.way);
     }
     form.onsubmit = (event) => {
       event.preventDefault();
+      const { way } = event.submitter ?? {};
       attempt(async () => {
         await app.login({ name: name.value.trim(), password: password.value, code, device });
         history.replaceState(null, "", location.pathname);
+        return way && (() => app.goOut(way.path, { password: password.value }));
       });
     };
-    for (const one of others) one.onclick = () => attempt(() => app.goOut(one.way.path, { device }));
-    if (back) attempt(async () => app.login({ token: (await back.finish()).token }));
+    if (!code) for (const one of others) one.onclick = () => attempt(() => app.goOut(one.way.path, { device }));
+    if (back) attempt(async () => { await app.login({ token: (await back.finish()).token }); });
   });
 }
