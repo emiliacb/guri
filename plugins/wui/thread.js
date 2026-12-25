@@ -5,7 +5,6 @@ import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { markdownNodes } from "./markdown.js";
-import { clock, routineOf } from "./routine.js";
 import { workNode } from "./work.js";
 
 const TOGETHER_MS = 5 * 60_000; // two messages of the same author closer than this are one block
@@ -42,7 +41,7 @@ export function blocksOf(items, busy) {
       if (previous || dayOf(message.at) !== dayOf(Date.now())) blocks.push({ key: `day ${message.id}`, type: "day", at: message.at });
       previous = undefined;
     }
-    const again = previous?.author === message.author && ![previous, message].some((one) => one.content.system || routineOf(one)) && Math.abs(message.at - previous.at) < TOGETHER_MS;
+    const again = previous?.author === message.author && ![previous, message].some((one) => one.content.system) && Math.abs(message.at - previous.at) < TOGETHER_MS;
     blocks.push({ key: message.id, type, message, again });
     previous = message;
   }
@@ -63,29 +62,23 @@ function cardNode({ name, status, count, last }, { who = [], opened = 0, author,
   return button("card", "card", element("span", "elbow"), element("span", "inside", element("span", "line-one", ...about), element("span", "line-two", ...below)), icon("chevron-right", { size: 15 }));
 }
 
-/** What a routine asked, or a new one: nobody wrote it now, so it is a line and not a message. */
-function routineNodes({ author, at, content: { first, text } }) {
-  return [button("routine", "asks", text), element("small", "", ` · ${first ? `a routine of ${author}` : "asked by a routine"} · ${timeOf(at)}`)];
-}
-
 /** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string }} how `peek` is what createPeeks() knows of its subchannel, and `doing` who works there */
 function updateMessage(node, message, { again, picked, peek, doing }, app) {
   const { person, author, at, color, content: { system, child, text } } = message;
-  const routine = routineOf(message);
   const [side, body] = node.children;
   const [who, words] = body.children;
   const alone = system && !person;
 
   node.message = message;
   node.className = "message";
-  for (const [kind, is] of Object.entries({ person, again, system: alone, picked, event: routine })) node.classList.toggle(kind, Boolean(is));
+  for (const [kind, is] of Object.entries({ person, again, system: alone, picked })) node.classList.toggle(kind, Boolean(is));
   if (isNew(node, "who", [author, at, color, again, alone])) {
     const time = Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
-    side.replaceChildren(routine ? clock() : again ? time : alone ? "" : avatar(app, author, "big"));
+    side.replaceChildren(again ? time : alone ? "" : avatar(app, author, "big"));
     who.replaceChildren(...(again ? [] : [element("b", "", alone ? "guri" : author), time]));
-    who.hidden = again || Boolean(routine);
+    who.hidden = again;
   }
-  if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : text)) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : routine ? routineNodes(message) : markdownNodes(text?.trim() ? text : "(no reply)")));
+  if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : text)) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : markdownNodes(text?.trim() ? text : "(no reply)")));
 }
 
 /**
@@ -98,7 +91,7 @@ function updateMessage(node, message, { again, picked, peek, doing }, app) {
  * @param {any} options.navigation
  * @param {any} options.work what createWork() gives
  * @param {(child: any) => any} options.peek what createPeeks() gives
- * @param {{ stop: () => void, routine: (id: number) => boolean, say: (text: string) => void, find: (from: Element) => void, mention: () => void }} options.on
+ * @param {{ stop: () => void, say: (text: string) => void, find: (from: Element) => void, mention: () => void }} options.on
  */
 export function createThread({ scroll, thread, pinned, latest, app, navigation, work, peek, on }) {
   const { state } = app;
@@ -191,7 +184,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   /** The last message of a person that starts above the screen stays at the top, and the way to the end stays below. */
   function follow() {
     const top = scroll.getBoundingClientRect().top;
-    const asked = nodes().filter(({ message }) => message.person && !message.content.child && !routineOf(message)).findLast((node) => node.getBoundingClientRect().top < top - 4);
+    const asked = nodes().filter(({ message }) => message.person && !message.content.child).findLast((node) => node.getBoundingClientRect().top < top - 4);
     latest.hidden = !(state.scroll > scroll.clientHeight / 2);
     pinned.hidden = !asked;
     if (pinned.hidden) return;
@@ -220,10 +213,6 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     else if (pressed?.act === "find") on.find(pressed);
     else if (pressed?.act === "mention") on.mention();
     else if (pressed?.act === "say") on.say(pressed.textContent);
-    else if (pressed?.act === "routine") {
-      const routine = routineOf(pressed.closest(".message").message);
-      if (!on.routine(routine)) pressed.classList.toggle("whole"); // it is not there anymore
-    }
   });
   setInterval(tick, 250);
 

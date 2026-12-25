@@ -15,7 +15,6 @@ import { openMenu } from "./menu.js";
 import { askToNotify, notifyState, showNotifications } from "./notify.js";
 import { createPeeks } from "./peek.js";
 import { createPlaces } from "./places.js";
-import { ROUTINES, createRoutinePage, isRoutine, routineOf } from "./routine.js";
 import { createSettings } from "./settings.js";
 import { createSidebar } from "./sidebar.js";
 import { MAIN } from "./shortcuts.js";
@@ -68,16 +67,6 @@ function openChat(app) {
   const editor = createEditor(field, state, {
     press(key) {
       if (taken) release();
-      const row = key === "enter" && Object.values(sidebars).find((one) => one.focused())?.chosen()?.row;
-      if (row && isRoutine(row)) {
-        navigation.close();
-        openRoutine(row.id);
-        return true;
-      }
-      if ((key === "enter" || key === "escape") && address.at().name && !Object.values(sidebars).some((one) => one.focused())) { // the field is not seen
-        address.leave();
-        return true;
-      }
       if (key === "escape" && sides.close()) {
         redraw();
         return true;
@@ -146,14 +135,6 @@ function openChat(app) {
     return true;
   }
 
-  /** @returns {boolean} false if it is not known, because it was stopped or it is of another person */
-  function openRoutine(id) {
-    if (!app.view(ROUTINES, true).items.some((one) => one.id === id)) return false;
-    sides.close();
-    address.go("routines", id);
-    return true;
-  }
-
   /** Takes back a message that nobody read, to write it again or to forget it. */
   async function takeBack(id, edits) {
     const taken = await navigation.edit("DELETE /messages/:id", { id });
@@ -168,7 +149,6 @@ function openChat(app) {
   });
 
   const address = createAddress(redraw);
-  const routine = createRoutinePage(document.getElementById("routine"), app, navigation, { leave: address.leave, close: focusField });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave: address.leave, copy: copied } }) };
   const work = createWork(app, redraw);
@@ -176,7 +156,7 @@ function openChat(app) {
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });
   const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
     where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
-    on: { menu: (row, place, from) => showMenu(row.title, navigation.options(where, row.id), place, from, { create: () => sidebars[where].addInside(row) }), add, routine: openRoutine, leave: address.leave, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
+    on: { menu: (row, place, from) => showMenu(row.title, navigation.options(where, row.id), place, from, { create: () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
   })]));
   const top = createHeader({
     header, goal, app, navigation,
@@ -189,12 +169,12 @@ function openChat(app) {
       redraw,
     },
   });
-  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: createPeeks(app, redraw), on: { stop, routine: openRoutine, say: navigation.submit, find: (from) => goTo(from, ""), mention } });
+  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: createPeeks(app, redraw), on: { stop, say: navigation.submit, find: (from) => goTo(from, ""), mention } });
   const composer = createComposer({
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
     on: { place: (from) => goTo(from), attach: editor.attach, mention, send: editor.submit, stop },
   });
-  const places = createPlaces({ app, navigation, anchor: () => composer.place.offsetWidth ? composer.place : header, close() { address.leave(); focusField(); } });
+  const places = createPlaces({ app, navigation, anchor: () => composer.place.offsetWidth ? composer.place : header, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
   const toasts = createToasts(state, navigation);
@@ -245,17 +225,13 @@ function openChat(app) {
     if (changes || channel !== state.channel) sides.close();
     if (!full && channel !== undefined && channel !== state.channel) address.leave();
     channel = state.channel;
-    const opened = name === "routines" ? Number(of) : undefined;
     [page.hidden, chat.hidden] = [!full, Boolean(full)];
-    chat.classList.toggle("paged", opened !== undefined);
-    routine.update(opened);
     work.follow();
-    for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()), opened);
-    top.update(sides.update(sidebars), opened === undefined ? undefined : "Routines");
+    for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()));
+    top.update(sides.update(sidebars));
     waiting.update();
     composer.update();
     if (!selecting && !full) conversation.update(); // after what is below it has its height
-    if (conversation.messages().some(({ message }) => routineOf(message))) app.view(ROUTINES, true); // so a click finds them
     words.update();
     places.update();
     dialogs.update();
