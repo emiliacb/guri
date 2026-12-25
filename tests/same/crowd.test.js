@@ -20,9 +20,11 @@ const jpegOf = (page, width, height) => page.value(`(async () => {
 
 async function fill({ guri, page }) {
   const put = (channel, author, text) => guri.dispatch({ channel: guri.channelId(channel), author, content: { text } });
+  for (const name of ["a-name-that-is-longer-than-its-row", "a-name-as-long-with-something-new"]) guri.create(name, "emilia");
+  put("a-name-as-long-with-something-new", "ana", "This is new.");
   for (let i = 0; i < 26; i++) guri.create(`place-${i}`, "emilia");
   for (let i = 0; i < 12; i++) guri.saveAgent({ name: `agent-${i}`, model: "sonnet", password: null });
-  for (const name of ["aside", "a-table", "images"]) guri.create(name, "emilia");
+  for (const name of ["aside", "a-table", "images", "aside/a-name-that-is-longer-than-its-row", "aside/b"]) guri.create(name, "emilia");
   put("aside", "ana", `\`\`\`js\n${"long(); ".repeat(40)}\n\`\`\``);
   put("aside", "ana", `| ${Array.from({ length: 14 }, (_, i) => `Column ${i}`).join(" | ")} |\n|${" --- |".repeat(14)}\n|${" what it has |".repeat(14)}`);
   // Not one whose columns share what is left between them, which the browser and Rune do in another way.
@@ -43,7 +45,7 @@ async function fill({ guri, page }) {
 }
 
 const STATES = {
-  "a long sidebar": [go("ideas")],
+  "a long sidebar, and long names": [go("ideas")],
   "a long sidebar, a little down": [go("ideas"), wheel("#left .list", 100)],
   "a long sidebar, at the end": [go("ideas"), wheel("#left .list", 9000)],
   "a long sidebar, at its beginning again": [go("ideas"), wheel("#left .list", 9000), wheel("#left .list", -9000)],
@@ -51,6 +53,7 @@ const STATES = {
   "many agents, after the mouse dragged them": [go("ideas"), drag(".agents", -60)],
   "many agents, back": [go("ideas"), drag(".agents", 200)],
   "a code and a table that are wide": [go("aside")],
+  "a long name inside another channel": [go("aside"), press("ArrowLeft", "ArrowRight", "ArrowDown")],
   "tables that need more than one line": [go("a-table")],
   "images": [go("images")],
   "a long board": [board],

@@ -24,13 +24,15 @@ function channelRow(app, item, { current, chosen }) {
   if (naming) return row({ h: 32, px: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
   const fresh = unseen > 0 || (news && !unfolded);
   const lead = depth ? undefined : name.startsWith("@") ? avatar(app, name) : row({ w: 20, center: true }, icon(item.private ? "lock" : "hash", { size: 15, color: "faint" }));
+  const look = current ? "selected" : "hover";
   const node = row({
     key: `row ${id}`, h: depth ? 28 : 32, pl: depth ? 22 : 8, radius: 8, wide: true, group: true, role: "button", label: title,
-    hover: current ? "selected" : "hover", ...(current && { fill: "selected" }), ...(chosen && { ring: true }), do: ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"] }),
+    hover: look, ...(current && { fill: look }), ...(chosen && { ring: true }), do: ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"] }),
   },
   lead && row({ pr: 8 }, lead),
-  text(depth ? title : title.replace(/^[@#]/, ""), { size: depth ? 13.5 : 14, cut: true, grow: 1, basis: 0, shrink: true, color: fresh || current ? "text" : "quiet", lit: "text", weight: current ? 500 : fresh ? 600 : 400 }),
-  row({ pr: 4, hovered: true }, !item.empty && act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}`, helpkeys: ["⌃O"] }), more && act("chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded), turn: unfolded ? 90 : 0, helpkeys: ["→"] })),
+  text(depth ? title : title.replace(/^[@#]/, ""), { size: depth ? 13.5 : 14, pr: 12, cut: true, grow: 1, basis: 0, shrink: true, color: fresh || current ? "text" : "quiet", lit: "text", weight: current ? 500 : fresh ? 600 : 400 }),
+  // Over a name that is long, which has all the row while the mouse is not there.
+  row({ pin: [depth ? 2 : 4, fresh ? 23 : 4, null, null], radius: 6, fill: "side", hovered: true }, row({ radius: 6, fill: look }, !item.empty && act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}`, helpkeys: ["⌃O"] }), more && act("chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded), turn: unfolded ? 90 : 0, helpkeys: ["→"] }))),
   fresh && row({ pl: 4, pr: 8 }, dot("accent", { label: "Something new", role: "status", key: `new in ${id}` })));
   return depth ? row({ pl: depth * 14, wide: true }, node) : node;
 }
