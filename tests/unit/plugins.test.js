@@ -87,27 +87,28 @@ test("the rows of a view go in one list, with a key for each action, and what is
   expect(() => readView({ rows: [{ title: "no id" }] })).toThrow("needs an id and a title");
 });
 
-test("a sidebar goes back to the first level when what was inside a row is gone", () => {
+test("a view keeps the keys in it when what was inside a row is gone", () => {
   let inside = [{ id: "b", title: "b" }];
-  const app = { state: { channel: null }, views: () => [{ path: "x/y", title: "X" }], view: () => readView({ rows: [{ id: "a", title: "a", inside }, { id: "c", title: "c" }] }), statuses: () => [], me: () => ({}), places: () => [], placeName: () => "", unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {} };
+  const app = { state: { channel: null }, views: () => [{ path: "x/y", title: "X" }], view: () => readView({ rows: [{ id: "a", title: "a", inside }, { id: "c", title: "c" }] }), me: () => ({}), places: () => [], placeName: () => "", unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {} };
   const sides = createSidebars({ app, go() {}, edit: async () => {} });
-  const seen = () => { const { above, rows } = sides.sidebar("left"); return [above?.title, ...rows.map(({ title }) => title)]; };
+  const seen = () => { const { rows, chosen } = sides.sidebar("left"); return rows.map(({ title }, i) => chosen === i ? `>${title}` : title).join(); };
   sides.choose("left", "x/y");
   sides.enter("left", "a");
-  expect(seen()).toEqual(["a", "b"]);
+  sides.press("right");
+  sides.press("right");
+  expect(seen()).toBe("a,>b,c");
   inside = [];
-  expect(seen()).toEqual([undefined, "a", "c"]);
+  expect(seen()).toBe(">a,c");
   sides.press("down");
-  sides.press("up");
-  expect(sides.chosen().row.title).toBe("a");
+  expect(sides.chosen().row.title).toBe("c");
 });
 
-test("a nested sidebar has what is inside a row below it, and the way to the conversation on the screen is open", () => {
+test("a sidebar has what is inside a row below it, and the way to the conversation on the screen is open", () => {
   const state = { channel: 3 };
   const names = { 1: "#a", 2: "#a/b", 3: "#a/b/c", 4: "#z" };
   const places = () => Object.entries(names).map(([id, name]) => ({ id: Number(id), name, usual: "mentions" }));
-  const app = { state, views: () => [], statuses: () => [], me: () => ({}), agents: () => [{ name: "guri", model: "one" }, { name: "ana", model: null }], places, placeName: (id) => names[id] ?? "", work() {}, unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {} };
-  const sides = createSidebars({ app, go() {}, edit: async () => {}, nested: true });
+  const app = { state, views: () => [], me: () => ({}), agents: () => [{ name: "guri", model: "one" }, { name: "ana", model: null }], places, placeName: (id) => names[id] ?? "", work() {}, unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {} };
+  const sides = createSidebars({ app, go() {}, edit: async () => {} });
   const seen = () => sides.sidebar("left").rows.filter(({ name }) => name.startsWith("#")).map(({ title, depth }) => "·".repeat(depth) + title).join();
   expect(seen()).toBe("#a,·b,··c,#z");
   sides.unfold("left", 1);
@@ -116,7 +117,7 @@ test("a nested sidebar has what is inside a row below it, and the way to the con
   expect(seen()).toBe("#a,#z");
   state.channel = 2;
   expect(seen()).toBe("#a,·b,··c,#z"); // it was closed for another conversation
-  sides.enter("left", null, 2);
+  sides.enter("left", 2);
   sides.press("left");
   expect(seen()).toBe("#a,·b,#z");
   sides.press("left");

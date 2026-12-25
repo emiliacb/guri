@@ -267,7 +267,6 @@ export function createApp(where, { state, quit }) {
     agents: () => sorted("agent"),
     /** The row of the person, with `ways`, the services where they can be told of what no screen has seen, and `away`, the one that they chose. */
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
-    statuses: () => sorted("status"),
     colorOf,
     master: () => hello.master,
     isOwner: () => Boolean(hello.owner),
@@ -293,11 +292,10 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => { id: number, channel: number }[]} options.cards the messages that can be seen and opened a subchannel
  * @param {(text: string) => any} options.copier copies a text
  * @param {() => void} options.redraw everything
- * @param {boolean} [options.nested] for createSidebars()
  * @param {boolean} [options.whole] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, nested, whole, openSettings }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, openSettings }) {
   const { state } = app;
   let chosen = 0; // in the drawer
   let hidden = false; // the drawer, until something is typed
@@ -308,10 +306,10 @@ export function createNavigation({ app, field, cards, copier, redraw, nested, wh
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
   const sides = createSidebars({
-    app, go, edit, tell, redraw, nested, whole, seek: (start) => api.seek(start),
+    app, go, edit, tell, redraw, whole, seek: (start) => api.seek(start),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
-  const seeker = createSeeker({ app, go, redraw, ...(nested && { known: () => withPeople(app) }) });
+  const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
 
   /** To a channel, or to the conversation with a person that is not there yet. */

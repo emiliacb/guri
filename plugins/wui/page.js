@@ -101,7 +101,7 @@ function openChat(app) {
     write: () => composer?.update(),
     redraw,
   });
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, nested: true, openSettings: (section) => address.go("settings", section || undefined) });
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, openSettings: (section) => address.go("settings", section || undefined) });
 
   function release() {
     taken = false;
@@ -122,7 +122,7 @@ function openChat(app) {
   }
 
   /**
-   * The options of a row, in the way of this page: what is inside and the statuses are not for it, and the names are written in their place.
+   * The options of a row, in the way of this page: what is inside has a button of its own, and the names are written in their place.
    * @param {any} own what opens the fields: `create` and `rename`, if it does not leave it to createNavigation()
    */
   function showMenu(title, options, place, from, own) {
@@ -130,9 +130,7 @@ function openChat(app) {
       create: ({ run }) => ({ run: own.create ?? run }),
       rename: ({ run }) => own.rename ? { run: own.rename } : { key: "⌃R", run },
     };
-    const groups = options.map((group) => group.filter(({ is }) => !["inside", "status"].includes(is)).map((option) => ({ ...option, ...ways[option.is]?.(option) }))).filter((group) => group.length);
-    const levels = groups.flat().flatMap(({ inside = [] }) => inside);
-    for (const level of levels) level.title = level.title.replace(/, only the count$/, ""); // there are no counts here
+    const groups = options.map((group) => group.filter(({ is }) => is !== "inside").map((option) => ({ ...option, ...ways[option.is]?.(option) }))).filter((group) => group.length);
     openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
   }
 
