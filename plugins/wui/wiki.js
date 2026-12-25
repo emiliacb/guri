@@ -7,6 +7,7 @@ import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { markdownNodes } from "./markdown.js";
+import { drawTasks } from "./tasks.js";
 import { withHint } from "./tooltip.js";
 
 /** Puts a button in the place of each [[name]], but not in a code. */
@@ -93,17 +94,18 @@ export function createWiki(app, navigation, on) {
         const add = Object.assign(button("run", "icon-button stop", icon("plus", { size: 15 })), { stop: "new" });
         const tree = element("nav", "pages", element("div", "row plain", element("h2", "", "Pages", element("kbd", "", "⌃X")), withHint(add, "New page")), element("div", "page-rows"));
         tree.ariaLabel = "Pages";
-        node.wiki = element("div", "wiki", tree, element("article", "", element("h1"), element("div", "parts"), element("p", "quiet")));
+        node.wiki = element("div", "wiki", tree, element("article", "", element("h1"), element("div", "parts"), element("div", "task-lines"), element("p", "quiet")));
         node.replaceChildren(node.wiki);
       }
       const [tree, article] = node.wiki.children;
-      const [title, parts, doing] = article.children;
+      const [title, parts, tasks, doing] = article.children;
       if (note.parentNode !== article) article.append(note);
       const { page, pages } = view;
       const work = app.work(app.state.channel);
       drawTree(tree.lastChild, view);
       title.textContent = page?.title ?? "";
       keep(parts, page?.parts ?? [], { key: ({ id }) => id, make: partNode, update: (one, message) => updatePart(one, message, pages) });
+      drawTasks(tasks, (page?.tasks ?? []).filter(({ task }) => task.state !== "done"), app);
       doing.hidden = !work;
       if (work && isNew(doing, "work", work.bot)) doing.replaceChildren(element("span", "pulse"), `${work.bot} is working on this page`);
     },
