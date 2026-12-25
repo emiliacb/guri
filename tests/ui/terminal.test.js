@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { addViews, createGateway, provider, routinesOf, until, views } from "../setup.js";
+import { addViews, createGateway, provider, until, views } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
 
 const guri = createGateway();
@@ -47,12 +47,12 @@ test("the left arrow opens the channels and the conversations, and Escape goes b
   await press("\x15");
 });
 
-const AROUND = ["guri", "Go to or", "Channels", "Direct messages", "emilia"]; // what is there with any channels
+const AROUND = ["guri", "Board", "Wiki", "Routines", "Go to or", "Channels", "Direct messages", "emilia"]; // what is there with any channels
 const places = () => listed().filter((row) => !AROUND.some((one) => row.startsWith(one)));
 
 test("the sidebar has the channels, with what they have inside below them, and the people before the agents", async () => {
   const is = (...wanted) => until(() => places().join() === wanted.join(), `${wanted} in the sidebar, and not ${places()}`);
-  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Go to or create", "Channels", "Direct messages", "emilia"]);
+  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Board", "Wiki", "Routines", "Go to or create", "Channels", "Direct messages", "emilia"]);
   await is("#sales", "#terminal", "trip", "@ana", "@guri", "@helper");
   await press("#sales\r");
   await is("#sales", "#terminal", "@ana", "@guri", "@helper");
@@ -76,7 +76,7 @@ test("the search and the person are rows of the sidebar", async () => {
   await chooses("Go to or create");
   await press("\r");
   await sees("Enter goes");
-  await press(ESCAPE, LEFT, UP, UP, UP);
+  await press(ESCAPE, LEFT, UP, UP, UP, UP, UP, UP);
   await chooses("emilia");
   await press("\r");
   await chooses("Settings");
@@ -303,31 +303,6 @@ test("a tab that is empty or fails says it, and the keys go on", async () => {
   await until(() => !chosen()); // a view stays where it is, so it is for the text
   await press("\x15");
 });
-
-test("the routines are in their own tab, and not with the channels", async () => {
-  routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
-  guri.create("routines/check-mail-1", "emilia");
-  await sees("Routines");
-  await press(LEFT, LEFT, LEFT);
-  await chooses("Routines");
-  await sees("▾ opened");
-  await press(DOWN);
-  await chooses("@guri che");
-  await sees("1d · next 2099-01-01 09:00 UTC");
-  await press("s");
-  await sees("It will not be written again");
-  await press("\r");
-  await until(() => !shown().includes("@guri check"));
-  await press(ESCAPE, LEFT, "\r"); // the first one that is not a status
-  await until(() => shown().split("\n").at(-1).includes("#routines/check-mail-1"));
-  await press(LEFT, LEFT, LEFT);
-  await chooses("Channels");
-  await sees("#sales");
-  expect(listed()).not.toContain("#routines");
-  await press(ESCAPE, "#terminal\r", LEFT, LEFT, LEFT, RIGHT, RIGHT);
-  await chooses("Notes");
-  await press(ESCAPE);
-}, 10_000);
 
 test("a tab of a sidebar that is hidden is not asked for until it is opened", async () => {
   terminal.screen.terminal.resize(80, 24);

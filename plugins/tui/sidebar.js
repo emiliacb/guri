@@ -34,7 +34,7 @@ function painted(style, text, color) {
 }
 
 /** The agent of a task: its letter over its color. */
-function face(name, color) {
+export function face(name, color) {
   const text = ` ${name.slice(0, 1).toUpperCase()} `;
   return color ? `${Bun.color(color, "ansi-16m").replace("[38;", "[48;")}\x1b[97m${text}\x1b[0m` : paint(7, text);
 }
@@ -98,12 +98,12 @@ function taskLines(items, width) {
 }
 
 /** The part of some lines that fits. It follows what is chosen, or else what is open, and stays where the wheel left it until that changes. */
-function scrolled(lines, height, followed, place) {
+export function scrolled(lines, height, followed, place) {
   const rows = lines.flatMap(({ rows: inside }) => inside);
   const at = lines.findIndex(({ index }) => index !== undefined && index === followed.index);
   if (at >= 0 && place.id !== followed.id) {
     const start = lines.slice(0, at).flatMap(({ rows: before }) => before).length;
-    const end = start + lines[at].rows.length;
+    const end = lines.slice(0, lines.findLastIndex(({ index }) => index === followed.index) + 1).flatMap(({ rows: inside }) => inside).length;
     place.top = Math.min(at <= 1 ? 0 : start, Math.max(place.top ?? 0, end - height));
   }
   place.id = followed.id;

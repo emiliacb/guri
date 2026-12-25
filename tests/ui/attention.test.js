@@ -222,9 +222,9 @@ test("what a routine did is new in its tab", async () => {
   terminal.screen.terminal.resize(130, 24);
   await terminal.sees("Routines");
   guri.dispatch({ channel: guri.channelId("routines/check-mail-1"), author: "guri", content: { text: "no mail" } });
-  await shows(/Routines ●/);
-  await terminal.press(LEFT, LEFT, LEFT, "\x1b[C");
-  await shows(/check-mail-1 +● /);
+  await shows(/Routines +●/);
+  await terminal.click("Routines");
+  await shows(/check-mail-1 +●/);
   await terminal.press(ESCAPE);
 });
 
