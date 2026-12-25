@@ -1,5 +1,5 @@
 /** What an agent asks to go on, over the field: one question at a time. What was answered until now is in createQuestion(). */
-import { LOW, avatar, button, col, icon, row, text } from "./elements.js";
+import { LOW, around, avatar, button, col, icon, row, text } from "./elements.js";
 
 /** With nothing written the numbers choose, and the arrows with Enter. */
 export const questionKeys = ({ choices }) => Object.fromEntries(["up", "down", "enter", ...choices.map(({ number }) => number).filter((number) => number < 10).map(String)].map((key) => [key, ["press", key]]));
@@ -15,13 +15,14 @@ export function questionTree(app, { text: asked, why, many, failed, step, choice
   const place = app.places().find(({ id }) => id === app.state.channel);
   const { agent } = place.task;
   const all = choices.map((choice, i) => ({ ...choice, do: ["ask", i], ring: i === chosen }));
+  const after = all.filter(({ number }) => !number).toSorted((a, b) => (a.title in KINDS) - (b.title in KINDS));
   return col({ key: "question", pb: 6, wide: true, enter: "question" }, col({ key: "asked", wide: true, border: "strong", radius: 16, fill: "raised", shadow: LOW, px: 14, py: 15, role: "status", label: `${agent} asks` },
     row({ gap: 8, px: 1, wide: true }, avatar(app, agent), text(`${agent} ${failed ? "could not go on" : "asks"}`, { size: 13, color: "quiet", grow: 1 }), step && text(step, { size: 13, tabular: true, color: "quiet" })),
     text(asked, { size: 16, line: 21.6, weight: 600, track: -0.005, px: 1, pt: 8, wrap: true, pretty: true, select: true, role: "heading" }),
     why && text(why, { color: "quiet", px: 1, pt: 2, wrap: true, select: true }),
-    all.some(({ number }) => number) && col({ wide: true, pt: 15, pb: 5 }, col({ wide: true, gap: 2, key: `options ${step}` }, all.filter(({ number }) => number).map(({ number, title, note, picked, ring, do: action }) =>
+    all.some(({ number }) => number) && col({ wide: true, pt: 10 }, col({ wide: true, gap: 2, py: 5, key: `options ${step}`, scroll: "y", maxh: 296 }, all.filter(({ number }) => number).map(({ number, title, note, picked, ring, do: action }) =>
       row({ key: `answer ${number}`, middle: false, px: 8, py: 7, gap: 11, radius: 9, wide: true, ring, hover: "hover", role: many ? "checkbox" : "radio", label: title, checked: picked, do: action, ...((picked || ring) && { fill: picked ? "selected" : "hover" }) },
         col({ pt: 1 }, row({ w: 20, h: 20, radius: 6, center: true, ...(picked ? { fill: "accent" } : { border: "strong" }) }, many ? picked && icon("check", { size: 12, color: "onaccent" }) : text(number, { size: 11.5, weight: 500, color: picked ? "onaccent" : "quiet" }))),
         col({ grow: 1, basis: 0, shrink: true }, text(title, { size: 14.5, line: 20.3, weight: 500, wrap: true }), note && text(note, { size: 13, line: 17.55, color: "quiet", wrap: true })))))),
-    row({ gap: 6, wide: true, end: true, px: 1, pt: 10 }, all.filter(({ number }) => !number).map(({ title, ring, do: action }) => button(title, action, KINDS[title], { key: `question ${title}`, help: HELP[title], ring })))));
+    after.length > 0 && row({ gap: 6, wide: true, end: true, px: 1, pt: 10 }, after.map(({ title, ring, do: action }) => button(title, action, KINDS[title], { key: `question ${title}`, help: HELP[title], lead: ring && around(-1, 7) })))));
 }
