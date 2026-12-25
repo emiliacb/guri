@@ -84,6 +84,8 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   .button.danger:hover { background: color-mix(in srgb, var(--bad) 90%, var(--text)); }
 }
 
+[data-phone] :is(kbd, .ways, .item small) { display: none; } /* a phone has no keys */
+
 .link { flex: none; min-height: 26px; padding: 0 8px; border-radius: 6px; color: var(--quiet); }
 @media (hover: hover) and (pointer: fine) { .link:hover { background: var(--hover); color: var(--text); } }
 .unseen-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

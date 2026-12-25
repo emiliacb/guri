@@ -14,6 +14,7 @@ import { login } from "./login.js";
 import { selectedText } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { askToNotify, notifyState, showNotifications } from "./notify.js";
+import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
 import { createQuestionCard } from "./question.js";
 import { createSettings } from "./settings.js";
@@ -96,7 +97,10 @@ function openChat(app) {
         return true;
       }
       if (!side && ["enter", "e"].includes(key) && changeChosen()) return true;
-      if (!side && key === "?" && touch.matches) return false; // it is only written
+      if (key === "?" && (phone.matches || (!side && touch.matches))) { // it is only written
+        if (side) release();
+        return false;
+      }
       return navigation.press(key);
     },
     control(key) {
@@ -129,6 +133,7 @@ function openChat(app) {
   const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, keys: "browser", hide: () => { if (!chat.hidden) sides.toggle("left"); }, menu: showOptions, openSettings: (section) => address.go("settings", section || undefined) });
 
   followShortcuts(field, navigation.shortcuts, (combination, shortcut) => {
+    if (shortcut === "?" && phone.matches) return;
     if (taken) release();
     if (shortcut === "ctrl+k" && !page.hidden) address.leave(); // it opens over the chat
     navigation.press(combination);
