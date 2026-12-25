@@ -178,6 +178,27 @@ test("a color out of the list is written, and an invitation stays until it is cl
   await until(() => !guri.agent("ana")?.password);
 });
 
+test("a shortcut is pressed to change it, and what is wrong with it is said there", async () => {
+  const [main, option] = process.platform === "darwin" ? [4, "⌥G"] : [2, "Alt+G"];
+  const hold = (key, code, modifiers) => cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, modifiers });
+  const mine = () => config().keys?.emilia;
+  await go("Shortcuts");
+  await click("#page .setting .control button", "K");
+  await has("#page .waits", "Press the keys");
+  await hold("b", "KeyB", main);
+  await has("#page .problem", "already");
+  await hold("©", "KeyG", 1); // what a Mac writes with Option
+  await until(() => mine()?.search === "alt+g");
+  await gone("#page .waits");
+  await click("#page .control button", option);
+  await press("Escape");
+  await gone("#page .waits");
+  expect(mine()).toEqual({ search: "alt+g" });
+  await click("#page .control button", option);
+  await press("Backspace");
+  await until(() => !mine());
+});
+
 test("everything can be done with the keys", async () => {
   await press("Escape");
   await gone("#page");

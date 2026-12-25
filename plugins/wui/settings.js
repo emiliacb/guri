@@ -6,9 +6,10 @@ import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { keep } from "./keep.js";
 import { optionNode, updateOption } from "./option.js";
+import { signs } from "./shortcuts.js";
 import { withHint } from "./tooltip.js";
 
-const ICONS = { profile: "user", accounts: "link", notifications: "bell", agents: "bot", people: "users", plugins: "plug", advanced: "sliders" };
+const ICONS = { profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders" };
 
 /** The sections with a title over the ones that share it. */
 const rowsOf = (sections) => sections.flatMap((section, i) => [...(section.part === sections[i - 1]?.part ? [] : [{ name: `part/${section.part}`, part: section.part }]), section]);
@@ -37,9 +38,10 @@ const boxesOf = ({ title: section, groups }) => groups.flatMap(({ title, options
  * @param {HTMLElement} options.node
  * @param {any} options.app
  * @param {() => void} options.redraw
+ * @param {any} options.shortcuts what navigation.shortcuts has
  * @param {{ go: (section?: string) => void, leave: () => void, copy: (text: string) => Promise<boolean> }} options.on `copy` says whether it could
  */
-export function createSettings({ node, app, redraw, on }) {
+export function createSettings({ node, app, redraw, shortcuts, on }) {
   const panel = createPanel({ app, redraw });
   const back = button("leave", "icon-button", icon("chevron-left", { size: 17 }));
   const list = element("div", "list");
@@ -50,7 +52,7 @@ export function createSettings({ node, app, redraw, on }) {
   const body = element("section", "page", element("div", "top", withHint(up, "All the settings", "Esc"), element("b", "", "Settings")), problem, pages);
 
   const opened = new Set(); // the ones of a list, by name
-  const changes = createChanges({ panel, copy: on.copy, say(text) {
+  const changes = createChanges({ panel, shortcuts, copy: on.copy, say(text) {
     app.state.notice = text;
     redraw();
   } });
@@ -93,7 +95,7 @@ export function createSettings({ node, app, redraw, on }) {
   const rows = {
     key: ({ name }) => name,
     make: (row) => row.item ? itemNode(row) : optionNode(...(row.who ? [avatar(app, row.title)] : [])),
-    update: (node, row) => row.item ? updateItem(node, row) : updateOption(node, row),
+    update: (node, row) => row.item ? updateItem(node, row) : updateOption(node, row.type === "keys" ? { ...row, keys: signs(shortcuts.textOf(row.value)) } : row),
   };
 
   function drawSection(page, section) {
