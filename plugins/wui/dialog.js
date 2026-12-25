@@ -97,6 +97,7 @@ function keysDialog(navigation) {
     make: ({ title, help, header }) => header ? element("h2", "", title) : element("ui-command-item", "option", element("span", "", capital(help)), element("kbd", "", signs(title))),
   });
   const { dialog } = openDialog("keys", "Keys", navigation.leave, command.node);
+  dialog.setAttribute("close-on-outside-press", "true"); // a phone has no Escape
   dialog.api.open();
   return Object.assign(dialog, { update: () => command.update(navigation.small()) });
 }
