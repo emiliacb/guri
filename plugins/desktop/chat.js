@@ -150,7 +150,7 @@ export function createChat({ app, window, image, address }) {
         shownView ? center.tree(shownView, window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0)) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek }),
         !center.isAlone() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far })),
       right && part("right"),
-      isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", do: ["side", "right"] }), col({ pin: [0, 0, 0, null] }, part("right"))], // not a modal, which would take the keys from the field
+      isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
     drawOver();
     keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : small || (edits.isOpen() && !isLog) || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() && !navigation.center.hasKeys() ? {} : { ...(asked && questionKeys(asked)), ...((shownView || navigation.center.hasKeys()) && center.keys()), ...(over && isNarrow() && { escape: ["side", "right"] }) }, isFree());
