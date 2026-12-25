@@ -122,9 +122,18 @@ test("a task that was asked for in a page is at its end until it is done", async
 });
 
 test("Ctrl+X gives the keys to the page, and Escape gives them back", async () => {
-  const pick = async () => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key: "x", code: "KeyX", windowsVirtualKeyCode: 88, modifiers: 2 }); };
+  const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
+  const pick = () => control("x", 88);
   await pick();
   await has(".pages .row.chosen");
+  await until(async () => { await press("ArrowDown"); return value('document.querySelector(".pages .chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
+  await control("o", 79);
+  await until(() => value('Boolean(document.querySelector(".menu")?.innerText.startsWith("Lisbon trip"))'), "the options of the chosen one");
+  await click(".menu .item", "Rename…");
+  await until(() => value('document.querySelector(".pages .small")?.value === "lisbon trip"'), "its name");
+  await press("Escape");
+  await gone(".pages .small");
+  await pick();
   await until(async () => { await press("ArrowDown"); return value('document.querySelector(".pages .chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await press("Enter");
   await title("Lisbon trip");
