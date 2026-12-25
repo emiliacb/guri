@@ -1,0 +1,92 @@
+/** The program that draws. It hears a line of JSON for each thing to show, and says one for each thing that the person does. */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
+const HERE = import.meta.dir;
+const TARGET = join(HERE, "..", "..", "dist", "desktop"); // out of the folder of the plugins, which is watched
+
+/** Where cargo left it, or nothing if nobody built it. */
+export const findProgram = () => ["release", "debug"].map((kind) => join(TARGET, kind, "guri-desktop")).find((path) => existsSync(path));
+
+const SPEAKS = 1; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
+const HOW_TO_BUILD = !existsSync(join(HERE, "Cargo.toml")) ? "the desktop is only in the source of guri, and not in this binary" : `the desktop is not built. With Rust, build it once: cargo build --release --manifest-path '${join(HERE, "Cargo.toml")}' --target-dir '${TARGET}'`;
+
+/**
+ * What the window shows and what is written in it.
+ * @param {(line: any) => void} send says something to the program
+ */
+export function createWindow(send) {
+  const parts = new Map(); // what each one shows, to send only the ones that changed
+  const fields = new Map(); // what is written in each one
+
+  const window = {
+    /** What the person did. */
+    onSay: (_said) => {},
+    onEnd: () => {},
+    width: Infinity, // until the program says it
+    send,
+    /** Gets what the program says. */
+    hear(said) {
+      if (said.ready && said.speaks !== SPEAKS) {
+        console.error(`this is another version of the window: ${HOW_TO_BUILD}`);
+        return window.onEnd();
+      }
+      if (said.width !== undefined) window.width = said.width;
+      if (said.typed !== undefined) fields.set(said.typed, { text: said.text, before: said.before, n: said.n });
+      window.onSay(said);
+    },
+    /** @param {string} name @param {any} [tree] what is in it, or nothing to empty it */
+    show(name, tree = {}) {
+      const text = JSON.stringify(tree);
+      if (parts.get(name) === text) return;
+      parts.set(name, text);
+      send({ part: name, tree });
+    },
+    /** What a field has: its text, and how much of it is before the cursor. */
+    field: (name) => fields.get(name) ?? { text: "", before: 0, n: 0 },
+    /** Writes in a field, unless the person wrote more meanwhile. */
+    write(name, text, before = text.length) {
+      const { n } = window.field(name);
+      fields.set(name, { text, before, n });
+      send({ set: { field: name, text, before, n } });
+    },
+    /** The next time that they are shown they are new ones. */
+    forget(...names) {
+      for (const name of names) {
+        fields.delete(name);
+        send({ forget: name });
+      }
+    },
+  };
+  return window;
+}
+
+/**
+ * Opens the program.
+ * @param {{ program?: string, args?: string[] }} [options]
+ */
+export function startWindow({ program = findProgram(), args = [] } = {}) {
+  if (!program) throw new Error(HOW_TO_BUILD);
+  const child = Bun.spawn([program, ...args], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
+  let ended = false;
+  const window = createWindow((line) => {
+    if (ended) return;
+    child.stdin.write(`${JSON.stringify(line)}\n`);
+    child.stdin.flush();
+  });
+
+  async function listen() {
+    const decoder = new TextDecoder();
+    let pending = "";
+    for await (const chunk of child.stdout) {
+      const lines = (pending + decoder.decode(chunk, { stream: true })).split("\n");
+      pending = lines.pop();
+      for (const line of lines) window.hear(JSON.parse(line));
+    }
+    ended = true;
+    window.onEnd();
+  }
+
+  listen();
+  return Object.assign(window, { close: () => child.stdin.end() });
+}

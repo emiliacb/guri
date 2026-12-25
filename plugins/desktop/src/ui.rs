@@ -1,0 +1,213 @@
+//! What the window shows and what it says. It knows elements and nothing about guri: the plugin sends the trees.
+use std::cell::Cell;
+use std::collections::HashMap;
+use std::io::Write;
+
+use crate::base64;
+use rune::rune_json::{Value, json, parse_owned};
+use rune_notify::Notification;
+use rune::{AppHandle, Color, FileDialogOptions, FileDialogRequest, Icon, IconSource, Image, ImageCache, MenuItem, TextEdit, Tx};
+
+/// A text that the person writes.
+pub struct Field {
+    pub edit: TextEdit,
+    /// How many times the person changed it. A text that the plugin sets for an older one is late, and is dropped.
+    pub typed: u64,
+}
+
+#[derive(Default)]
+pub struct Ui {
+    pub parts: HashMap<String, Value>,
+    pub fields: HashMap<String, Field>,
+    pub icons: HashMap<String, IconSource>,
+    pub images: HashMap<String, Image>,
+    pub cache: Option<ImageCache>,
+    pub light: HashMap<String, Color>,
+    pub dark: HashMap<String, Color>,
+    /// Whether the last thing that the person did was with a key: only then what the arrows chose has a ring.
+    pub by_keys: bool,
+    /// The keys that the plugin takes before the field does, with what to say for each one.
+    pub keys: Value,
+    pub handle: Option<AppHandle<Ui>>,
+    /// Without a window nothing can open a menu of the system, so the plugin is told what it would have.
+    pub headless: bool,
+    /// How wide the window was the last time that the plugin was told.
+    pub width: Cell<f32>,
+}
+
+/// The items that the plugin puts in the menu bar, after the ones that every app has.
+fn bar_of(value: &Value) -> Vec<MenuItem<Ui>> {
+    let make = |item: &Value| {
+        let title = string(item, "title");
+        let what = item.get("do").cloned().unwrap_or_default();
+        let mut made = if title.is_empty() { MenuItem::separator() } else { MenuItem::with_action(title, move |_: &mut Ui, _: &mut Tx| act(&what)) };
+        if let Ok(keys) = string(item, "keys").parse() {
+            made = made.key_equivalent(keys);
+        }
+        match string(item, "menu") {
+            "" => made,
+            menu => made.menu(menu),
+        }
+    };
+    value.as_array().unwrap_or(&[]).iter().map(make).collect()
+}
+
+/// Writes a line for the plugin.
+pub fn say(value: Value) {
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "{value}").and_then(|()| out.flush());
+}
+
+pub fn act(what: &Value) {
+    if !what.is_null() {
+        say(json!({ "act": what }));
+    }
+}
+
+pub fn number(value: Option<&Value>) -> Option<f32> {
+    value.and_then(Value::as_f64).map(|n| n as f32)
+}
+
+pub fn string<'a>(value: &'a Value, key: &str) -> &'a str {
+    value.get(key).and_then(Value::as_str).unwrap_or("")
+}
+
+fn utf16_of(text: &str, byte: usize) -> usize {
+    text[..byte.min(text.len())].encode_utf16().count()
+}
+
+fn byte_of(text: &str, utf16: usize) -> usize {
+    let mut seen = 0;
+    for (at, letter) in text.char_indices() {
+        if seen >= utf16 {
+            return at;
+        }
+        seen += letter.len_utf16();
+    }
+    text.len()
+}
+
+fn colors(value: Option<&Value>) -> HashMap<String, Color> {
+    let pairs = value.and_then(Value::as_object).unwrap_or(&[]);
+    pairs.iter().filter_map(|(name, one)| Some((name.clone(), rune::color::hex(one.as_str()?)?))).collect()
+}
+
+impl Ui {
+    /// A name of the theme, a #color or a "#light|#dark", with "/12" after it for its opacity in percent.
+    pub fn color(&self, name: &str, dark: bool) -> Color {
+        let (name, percent) = name.split_once('/').map_or((name, None), |(name, percent)| (name, percent.parse::<f32>().ok()));
+        let name = name.split_once('|').map_or(name, |(light, at_night)| if dark { at_night } else { light });
+        let theme = if dark { &self.dark } else { &self.light };
+        let color = theme.get(name).copied().or_else(|| rune::color::hex(name)).unwrap_or(Color::srgb(0x00ff_00ff));
+        percent.map_or(color, |percent| color.alpha(percent / 100.0))
+    }
+
+    /// A tree can bring fields that nobody wrote in yet.
+    fn find_fields(&mut self, node: &Value) {
+        if string(node, "t") == "field" {
+            let name = string(node, "key");
+            if !self.fields.contains_key(name) {
+                let mut edit = if node.get("secret").is_some() { TextEdit::new(string(node, "value")).secure() } else { TextEdit::new(string(node, "value")) };
+                if node.get("picked").and_then(Value::as_bool) == Some(true) {
+                    edit.anchor = 0;
+                }
+                self.fields.insert(name.to_string(), Field { edit, typed: 0 });
+            }
+        }
+        for child in node.get("in").and_then(Value::as_array).unwrap_or(&[]) {
+            self.find_fields(child);
+        }
+    }
+
+    pub fn typed(&mut self, name: &str) {
+        let Some(field) = self.fields.get_mut(name) else { return };
+        field.typed += 1;
+        let text = &field.edit.text;
+        say(json!({ "typed": name, "text": text.as_str(), "before": utf16_of(text, field.edit.focus) as i64, "n": field.typed as i64 }));
+    }
+
+    /// Does what a line of the plugin says.
+    pub fn hear(&mut self, line: &str, tx: &mut Tx) {
+        let message = match parse_owned(line) {
+            Ok(message) => message,
+            Err(error) => return eprintln!("not JSON: {error}"),
+        };
+        for (what, value) in message.as_object().unwrap_or(&[]) {
+            match what.as_str() {
+                "part" => {
+                    let tree = message.get("tree").cloned().unwrap_or_default();
+                    self.find_fields(&tree);
+                    self.parts.insert(value.as_str().unwrap_or("").to_string(), tree);
+                }
+                "theme" => {
+                    self.light = colors(value.get("light"));
+                    self.dark = colors(value.get("dark"));
+                }
+                "icons" => for (name, svg) in value.as_object().unwrap_or(&[]) {
+                    match Icon::from_restricted_svg(name.as_str(), svg.as_str().unwrap_or("")) {
+                        Ok(icon) => { self.icons.insert(name.clone(), icon.into()); }
+                        Err(error) => eprintln!("the icon {name}: {error:?}"),
+                    }
+                },
+                "image" => self.image(value.as_str().unwrap_or(""), string(&message, "data")),
+                "keys" => self.keys = value.clone(),
+                "menu" => if let Some(handle) = &self.handle {
+                    if let Err(error) = handle.set_menu(bar_of(value)) {
+                        eprintln!("the menu bar: {error:?}");
+                    }
+                },
+                "set" => self.set(value),
+                "forget" => { self.fields.remove(value.as_str().unwrap_or("")); }
+                "focus" => match value.as_str().unwrap_or("") {
+                    "" => tx.blur(),
+                    key => tx.focus_when_shown(key, false),
+                },
+                "end" => tx.scroll_to_bottom_instant(value.as_str().unwrap_or("")),
+                "page" => tx.scroll_page(value.as_str().unwrap_or(""), message.get("by").and_then(Value::as_i64).unwrap_or(1) as i32),
+                "reveal" => tx.scroll_into_view(value.as_str().unwrap_or("")),
+                "copy" => tx.copy(value.as_str().unwrap_or("")),
+                "open" => { let _ = tx.open_url(value.as_str().unwrap_or("")); }
+                "title" => tx.set_title(value.as_str().unwrap_or("guri")),
+                "notify" => { rune_notify::post(&Notification::new(string(value, "id"), string(value, "title")).body(string(value, "text")).info("channel", string(value, "id"))); }
+                "front" => rune_notify::bring_to_front(),
+                "pick" => pick(value.clone(), tx),
+                _ => {}
+            }
+        }
+    }
+
+    fn image(&mut self, name: &str, data: &str) {
+        if let Some(cache) = &self.cache {
+            self.images.insert(name.to_string(), cache.load(base64::decode(data)));
+        }
+    }
+
+    fn set(&mut self, value: &Value) {
+        let Some(field) = self.fields.get_mut(string(value, "field")) else { return };
+        if value.get("n").and_then(Value::as_u64).is_some_and(|n| n < field.typed) {
+            return;
+        }
+        let text = string(value, "text");
+        let at = value.get("before").and_then(Value::as_u64).map_or(text.len(), |before| byte_of(text, before as usize));
+        if field.edit.text != text {
+            field.edit.amend_text(text);
+        }
+        field.edit.anchor = at;
+        field.edit.focus = at;
+    }
+}
+
+/// Asks for files with the dialog of the system.
+fn pick(what: Value, tx: &mut Tx) {
+    let options = FileDialogOptions { title: string(&what, "title").to_string(), ..Default::default() };
+    tx.show_file_dialog(FileDialogRequest::open_files(options), move |_: &mut Ui, choice, _| {
+        if let Ok(Some(choice)) = choice {
+            files(&what, &choice.paths);
+        }
+    });
+}
+
+pub fn files(what: &Value, paths: &[std::path::PathBuf]) {
+    let paths: Vec<Value> = paths.iter().map(|path| Value::from(path.to_string_lossy().into_owned())).collect();
+    say(json!({ "act": what.get("do").cloned().unwrap_or_default(), "files": Value::Array(paths) }));
+}
