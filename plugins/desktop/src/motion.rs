@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 use rune::rune_json::Value;
 use rune::{Anim, Curve, Easing, El, Spring, Transition, Vec2};
 
-use crate::ui::string;
+use crate::ui::{Ui, number, string};
 
 const OUT: Easing = Easing::cubic(0.23, 1.0, 0.32, 1.0);
 
@@ -55,4 +55,17 @@ pub fn enter(node: &Value, made: El, by_keys: bool) -> El {
     };
     let made = made.transition(how);
     if by_keys && name != "notice" { made.transition_motion(Anim::INSTANT, Anim::INSTANT) } else { made.transition_motion(enter, exit) }
+}
+
+/// What changes while it is there: how much it is moved to the right, and whether it is seen.
+pub fn change(node: &Value, mut made: El, ui: &Ui) -> El {
+    let curve = |curve: Curve| if ui.by_keys { Anim::INSTANT } else { curve.into() };
+    let slow = Curve::tween(0.15, Easing::EASE);
+    if let Some(x) = number(node.get("x")) {
+        made = made.offset(x, 0.0).offset_motion(curve(out(0.18)));
+    }
+    if let Some(shown) = node.get("shown").and_then(Value::as_bool) {
+        made = made.opacity(f32::from(shown)).opacity_motion(curve(slow));
+    }
+    made
 }
