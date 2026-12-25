@@ -3,8 +3,9 @@
 /**
  * `keys` are the usual ones, with `main` in the place of the main key, which each person chooses. The ones with a `name` are shortcuts, which do the same from anywhere, and the ones
  * for the `terminal` are only there: the browser or the system already use them for something else.
+ * The `fixed` ones are in the page of the browser too, but only with Ctrl, because with Cmd they are of the browser.
  * `short` is for the line below.
- * @typedef {{ keys: string, does: string, short?: string, name?: string, terminal?: boolean }} Key
+ * @typedef {{ keys: string, does: string, short?: string, name?: string, terminal?: boolean, fixed?: boolean }} Key
  * @type {Record<string, Key[]>}
  */
 export const KEYS = {
@@ -19,7 +20,7 @@ export const KEYS = {
     { name: "next-part", keys: "tab", does: "goes to the next part", short: "next part", terminal: true },
     { name: "part-before", keys: "shift+tab", does: "goes to the part before", terminal: true },
     { name: "sidebar", keys: "main+b", does: "shows or hides the left sidebar" },
-    { name: "options", keys: "main+o", does: "shows the options", short: "options", terminal: true },
+    { name: "options", keys: "main+o", does: "shows the options", short: "options", terminal: true, fixed: true },
     { name: "settings", keys: "main+t", does: "opens the settings", terminal: true },
     { name: "keys", keys: "?", does: "shows all the keys, with nothing written", short: "all the keys" },
     { keys: "escape", does: "goes back" },
@@ -29,7 +30,7 @@ export const KEYS = {
     { keys: "shift+enter", does: "starts a new line" },
     { keys: "up down", does: "bring back what you wrote" },
     { keys: "left right", does: "go to the sidebars, with nothing written" },
-    { name: "messages", keys: "main+x", does: "chooses a message, to change it or to copy it", terminal: true },
+    { name: "messages", keys: "main+x", does: "chooses a message, to change it or to copy it", terminal: true, fixed: true },
   ],
   Sidebars: [
     { keys: "up down", does: "choose" },
@@ -118,6 +119,7 @@ export function createShortcuts({ mine, terminal = false, usual = "ctrl" }) {
   const here = (keys) => keys.replace("main", main());
   const now = ({ name, keys }) => here(mine()[name] ?? keys);
   const has = (one) => terminal || !one.terminal;
+  const listed = (one) => has(one) ? now(one) : one.keys.replace("main", "ctrl");
 
   return {
     /** The shortcut of a combination that was pressed, as the code calls it: its usual one with Ctrl. It is empty for one that the person left, and nothing for what never was one. */
@@ -140,10 +142,10 @@ export function createShortcuts({ mine, terminal = false, usual = "ctrl" }) {
      */
     listOf(text, { master, press }) {
       const word = text.trim().toLowerCase();
-      const titleOf = (one) => textOf(now(one).replace("master", master));
+      const titleOf = (one) => textOf(listed(one).replace("master", master));
       return Object.entries(KEYS).flatMap(([part, all]) => {
-        const found = Object.entries(Object.groupBy(all.filter(has), ({ does }) => does))
-          .map(([does, [one, ...same]]) => ({ id: `${part} ${one.keys}`, title: [one, ...same].map(titleOf).join(" or "), help: does, run: () => one.name && part !== "Sidebars" && press(now(one)) })) // those need a chosen row
+        const found = Object.entries(Object.groupBy(all.filter((one) => has(one) || one.fixed), ({ does }) => does))
+          .map(([does, [one, ...same]]) => ({ id: `${part} ${one.keys}`, title: [one, ...same].map(titleOf).join(" or "), help: does, run: () => one.name && part !== "Sidebars" && press(listed(one)) })) // those need a chosen row
           .filter(({ title, help }) => `${part} ${title} ${help}`.toLowerCase().includes(word));
         return found.length ? [{ id: part, title: part, help: "", header: true }, ...found] : [];
       });

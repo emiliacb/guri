@@ -88,10 +88,7 @@ function openChat(app) {
       if (key === "ctrl+x" && field.selectionStart !== field.selectionEnd) return false; // it cuts
       if (key === "ctrl+t" || key === "ctrl+x") return navigation.press(key);
       const side = Object.values(sidebars).find((one) => one.focused());
-      if (key === "ctrl+o" && !side) {
-        header.querySelector(".more:not([hidden]) button")?.click();
-        return true;
-      }
+      if (key === "ctrl+o" && !side) return navigation.press(key);
       if (key !== "ctrl+o") return side && navigation.press(key);
       const row = side.chosen();
       const { x, bottom } = row?.getBoundingClientRect() ?? {};
@@ -106,7 +103,13 @@ function openChat(app) {
     write: () => composer?.update(),
     redraw,
   });
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, hide: () => { if (!chat.hidden) sides.toggle("left"); }, openSettings: (section) => address.go("settings", section || undefined) });
+  /** After the next draw, because a dialog that closes gives the keys to the field. */
+  function showOptions() {
+    redraw();
+    setTimeout(() => header.querySelector(".more:not([hidden]) button")?.click());
+  }
+
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, keys: "browser", hide: () => { if (!chat.hidden) sides.toggle("left"); }, menu: showOptions, openSettings: (section) => address.go("settings", section || undefined) });
 
   followShortcuts(field, navigation.shortcuts, (combination, shortcut) => {
     if (taken) release();
