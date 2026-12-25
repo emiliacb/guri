@@ -1,0 +1,43 @@
+/* What scrolls fades at each side where there is more, as much as what is hidden there and up to --fade.
+   A mask is right over any color, but it would also fade a border or a shadow: a box with one has a strip of its own color over each end.
+   A browser without animation-timeline shows everything as it is. */
+@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-left { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-right { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes fade-start { to { --fade-start: var(--fade); } }
+@keyframes fade-end { from { --fade-end: var(--fade); } }
+@keyframes fade-left { to { --fade-left: var(--fade); } }
+@keyframes fade-right { from { --fade-right: var(--fade); } }
+
+@supports (animation-timeline: scroll()) {
+  :root { --fade: 24px; }
+  :where(#scroll, .page, .list, .options, #door, #field, ui-toast-title, [data-phone] .views) {
+    --down: linear-gradient(transparent var(--covered, 0px), #000 calc(var(--covered, 0px) + var(--fade-start)), #000 calc(100% - var(--fade-end)), transparent);
+    mask: var(--down);
+    animation: fade-start linear both, fade-end linear both;
+    animation-timeline: scroll(self y);
+    animation-range: 0px var(--fade), calc(100% - var(--fade)) 100%;
+    scroll-padding-block: calc(var(--covered, 0px) + var(--fade)) var(--fade); /* what the keys choose is whole */
+  }
+  :where(.agents, .bar, .dialog code, .of-board) {
+    --fade: 16px;
+    scroll-padding-inline: var(--fade);
+    --across: linear-gradient(90deg, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
+    mask: var(--across);
+    animation: fade-left linear both, fade-right linear both;
+    animation-timeline: scroll(self x);
+    animation-range: 0px var(--fade), calc(100% - var(--fade)) 100%;
+  }
+  .of-board {
+    --fade: 24px;
+    mask: var(--down), var(--across);
+    mask-composite: intersect;
+    animation-name: fade-start, fade-end, fade-left, fade-right;
+    animation-timeline: scroll(self y), scroll(self y), scroll(self x), scroll(self x);
+  }
+  @media (max-width: 759.98px) { .of-board { --fade: 14px; } } /* where its columns rest */
+  .dialog code:focus-visible { outline-offset: -2px; } /* or the mask would cut it */
+  #field { --fade: 12px; }
+  #view:has(> #pinned:not([hidden])) #scroll { --covered: var(--pinned); }
+}

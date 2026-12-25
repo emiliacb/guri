@@ -59,7 +59,7 @@ export function createBrowser(guri) {
   }
 
   /** Waits until nothing moves, because what moves is not where a click would go. */
-  const still = () => until(() => value('document.getAnimations().every((one) => one.effect.getTiming().iterations === Infinity || one.playState !== "running")'), "nothing moves");
+  const still = () => until(() => value('document.getAnimations().every((one) => one.timeline !== document.timeline || one.effect.getTiming().iterations === Infinity || one.playState !== "running")'), "nothing moves");
 
   const find = (selector, text) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(text)}))`;
   const has = (selector, text = "") => until(() => value(`Boolean(${find(selector, text)})`), `${selector} with ${text}`);

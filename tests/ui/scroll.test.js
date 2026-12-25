@@ -1,0 +1,58 @@
+/** What says that there is more, and the mouse that drags what scrolls to the side. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { createBrowser } from "../browser.js";
+import { addPlugin, addTasks, addViews, createGateway } from "../setup.js";
+
+const guri = createGateway();
+const { click, close, errors, has, login, open, opens, press, value } = createBrowser(guri);
+const node = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
+const scrollTo = (selector, to) => value(`${node(selector)}.scrollTo(${JSON.stringify(to)})`);
+/** What it fades at each side, in px. @param {string} [part] the strip of one with a border */
+const fades = (selector, sides = ["start", "end"], part = "") => value(`(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return ${JSON.stringify(sides)}.map((side) => parseFloat(getComputedStyle(${node(selector)}, "${part}" && (side === "start" ? "::before" : "::after")).getPropertyValue("--fade-" + side))); })()`);
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  for (const name of ["sales", ...Array.from({ length: 30 }, (_, i) => `place-${i}`)]) guri.create(name, "emilia");
+  for (let i = 0; i < 12; i++) guri.saveAgent({ name: `agent-${i}`, model: "sonnet", password: null });
+  for (let i = 0; i < 40; i++) guri.send(`${"word ".repeat(30)}\n\n\`\`\`js\n${"long(); ".repeat(60)}\n\`\`\``, { channel: guri.channelId("sales"), author: "emilia" });
+  addPlugin(guri.dir, "board", `export const read = () => ({ kind: "board", title: "Board", columns: [{ title: "Needs attention", cards: [{ id: 1, title: "prices", text: "a page", agent: "guri", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "sales" } }] }] }, { title: "Working now" }, { title: "Waiting" }, { title: "Archived" }] });`, { "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
+  addViews(guri);
+  addPlugin(guri.dir, "more", "export const read = () => ({ title: \"More notes\", rows: [] });", { "GET /more": { function: "read", by: "person", help: "for the tests", view: "More notes" } });
+  addTasks(guri, { "guri/emilia/header": { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" } });
+  guri.create("guri/emilia/header", "emilia", "guri");
+  await open();
+  await login();
+}, 30_000);
+afterAll(close);
+
+test("what scrolls fades only at the side where there is more, as much as what is hidden", async () => {
+  expect(await fades("#left .list")).toEqual([0, 24]);
+  await scrollTo("#left .list", { top: 10 });
+  expect(await fades("#left .list")).toEqual([10, 24]);
+  await scrollTo("#left .list", { top: 99999 });
+  expect(await fades("#left .list")).toEqual([24, 0]);
+  await has("#right", "header");
+  expect(await fades("#right .list")).toEqual([0, 0]);
+  await click("#left .channel .open", "sales");
+  await opens("#sales");
+  expect(await fades("#scroll")).toEqual([24, 0]);
+  await scrollTo("#scroll", { top: 300 });
+  expect(await fades("#scroll")).toEqual([24, 24]);
+});
+
+test("what comes into view in a row that goes to the side is out of the fade", async () => {
+  await value(`${node("#right .agent:nth-child(8)")}.scrollIntoView({ block: "nearest", inline: "nearest" })`);
+  expect(await value(`((row, one) => row.right - one.right)(${node("#right .agents")}.getBoundingClientRect(), ${node("#right .agent:nth-child(8)")}.getBoundingClientRect())`)).toBeGreaterThanOrEqual(16);
+  await scrollTo("#right .agents", { left: 0 });
+});
+
+test("the ring of what the keys are on is inside what fades", async () => {
+  await press("Tab");
+  expect(await value(`(() => { const code = document.createElement("code"); const box = document.createElement("div"); code.tabIndex = 0; box.className = "dialog"; box.append(code); document.body.append(box); code.focus(); const { outlineStyle, outlineOffset } = getComputedStyle(code); box.remove(); document.querySelector("#field").focus(); return [outlineStyle, outlineOffset].join(); })()`)).toBe("solid,-2px");
+});
+
+test("the fade of the conversation begins under the message that stays over it", async () => {
+  await has("#pinned");
+  expect(await value('getComputedStyle(document.querySelector("#scroll")).getPropertyValue("--covered") === document.querySelector("#pinned").offsetHeight + "px"')).toBe(true);
+  expect(errors).toEqual([]);
+});
