@@ -73,3 +73,6 @@ export function selectedText(selection, messages) {
   read(rest);
   return parts.filter(Boolean).join("\n");
 }
+
+/** One line without the marks of Markdown, for where there is only room for a text. */
+export const plainText = (text) => text.replace(/^\s*(?:#{1,6}|>|[-*]|```\w*)\s|\*\*|`/gm, "").replace(/\s+/g, " ").trim();
