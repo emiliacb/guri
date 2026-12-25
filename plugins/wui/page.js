@@ -136,15 +136,23 @@ function openChat(app) {
 
   /**
    * The options of a row, in the way of this page: what is inside has a button of its own, and the names are written in their place.
-   * @param {any} own what opens the fields: `create` and `rename`, if it does not leave it to createNavigation()
+   * @param {any} own the sidebar `where` it is, or nothing for a channel that is on the screen, what opens the fields, `create` and `rename`, if it does not leave it to createNavigation()
    */
-  function showMenu(title, options, place, from, own) {
+  function showMenu(title, id, place, from, own) {
     const ways = {
       create: ({ run }) => ({ run: own.create ?? run }),
       rename: ({ run }) => own.rename ? { run: own.rename } : { key: "⌃R", run },
     };
+    const channel = app.places().find((one) => one.id === id);
+    const options = own.where ? navigation.options(own.where, id) : optionsAt(id, own);
     const groups = options.map((group) => group.filter(({ is }) => is !== "inside").map((option) => ({ ...option, ...ways[option.is]?.(option) }))).filter((group) => group.length);
-    openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
+    const menu = openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
+    const changes = (all) => all.flat().find(({ is }) => is === "changes");
+    if (!menu || !channel || changes(options)) return;
+    navigation.changes.ask(navigation.changes.placeOf(channel)).then(() => {
+      const found = changes(navigation.options(own.where, id));
+      if (found) menu.add(found);
+    });
   }
 
   /** The options of a channel that is on the screen. The one that a view keeps has to have the name that it has, and here a page or a task can get another one. */
@@ -189,7 +197,7 @@ function openChat(app) {
   });
 
   const address = createAddress(redraw);
-  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { add, redraw, close: focusField, menu: (one, from, own) => showMenu(one.title, optionsAt(one.channel, own), from, from, own) } });
+  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { add, redraw, close: focusField, menu: (one, from, own) => showMenu(one.title, one.channel, from, from, own) } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave: address.leave, copy: copied } }) };
   const work = createWork(app, redraw);
@@ -198,15 +206,14 @@ function openChat(app) {
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });
   const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
     where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
-    on: { menu: (row, place, from) => showMenu(row.title, navigation.options(where, row.id), place, from, { create: () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
+    on: { menu: (row, place, from) => showMenu(row.title, row.id, place, from, { where, create: () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
   })]));
   const top = createHeader({
     header, goal, app, navigation,
     on: {
       side: sides.toggle,
       menu(id, from) {
-        const own = { rename: () => top.rename(id) };
-        showMenu(app.placeName(id), optionsAt(id, own), from, from, own);
+        showMenu(app.placeName(id), id, from, from, { rename: () => top.rename(id) });
       },
       only(agent) {
         state.only = agent;
