@@ -128,7 +128,8 @@ impl Drawing<'_> {
                 strikes.push((from, to, None));
             }
             if let Some(color) = run.get("under").and_then(Value::as_str) {
-                let line = TextDecoration::underline(from..to).color(self.color(color)).thickness(1.0).offset(0.5);
+                let line = TextDecoration::underline(from..to).color(self.color(color));
+                let line = if is(run, "thick") { line.thickness(size / 10.0).offset(1.0) } else { line.thickness(1.0).offset(0.5) };
                 lines.push(if is(run, "dashed") { line.dashed() } else { line });
             }
             if let Some(what) = run.get("do") {
