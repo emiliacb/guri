@@ -43,7 +43,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main });
   const changes = createChanges({ app, redraw });
   const sides = createSidebars({
-    app, go, edit, tell, redraw, whole, shortcuts, seek: (start) => api.seek(start), ...(whole && { view: (path) => center.open(path), changes, log: (place) => center.openLog(place) }),
+    app, go, edit, tell, redraw, whole, shortcuts, seek: (start) => api.seek(start), ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const editing = createEditing({ app, field, redraw });
@@ -231,7 +231,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (secrets.asking()) return { part: "Account", ways: [hint("enter", "saves"), hint("escape", "cancels")] };
     if (seeker.asked()) return { part: seeker.asked().list ? "Keys" : "Search", ways: [hint("enter", "goes"), hint("up down", "choose"), hint("escape", "cancels")] };
     if (sides.isOpen()) return sides.hints();
-    if (center.naming()) return { part: "New page", ways: [hint("enter", "creates it"), hint("escape", "cancels")] };
+    if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: [hint("enter", center.naming().renames ? "renames it" : "creates it"), hint("escape", "cancels")] };
     const [first, ...others] = api.ways() ?? [];
     if (editing.now() && first) return { part: first.text, ways: others };
     if (first) return { part: center.shown()?.title || "Messages", ways: [first, ...others] };
