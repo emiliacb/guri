@@ -188,9 +188,12 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
       },
     });
     tick();
+    const chosen = navigation.center.chosen();
+    for (const node of nodes()) node.classList.toggle("chosen", `message ${node.message.id}` === chosen);
     if (place?.node.isConnected) scroll.scrollTop += place.node.getBoundingClientRect().top - place.at;
     else scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight - (state.scroll ?? 0);
     shown = state.channel;
+    if (isNew(messages, "chosen", chosen)) messages.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
     follow();
   }
 

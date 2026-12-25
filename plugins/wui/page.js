@@ -85,7 +85,8 @@ function openChat(app) {
     },
     control(key) {
       if (taken) release();
-      if (key === "ctrl+t" || (key === "ctrl+x" && navigation.center.shown()?.kind === "pages")) return navigation.press(key);
+      if (key === "ctrl+x" && field.selectionStart !== field.selectionEnd) return false; // it cuts
+      if (key === "ctrl+t" || key === "ctrl+x") return navigation.press(key);
       const side = Object.values(sidebars).find((one) => one.focused());
       if (key === "ctrl+o" && !side) {
         header.querySelector(".more:not([hidden]) button")?.click();
@@ -107,9 +108,9 @@ function openChat(app) {
   });
   const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, openSettings: (section) => address.go("settings", section || undefined) });
 
-  /** Writes the chosen part of a page again in its place. False if it cannot be changed, or if none is chosen. */
+  /** Writes the chosen message again in its place. False if it cannot be changed, or if none is chosen. */
   function changeChosen() {
-    const edit = navigation.center.hasKeys() && chat.querySelector(".part.chosen .part-edit:not([hidden])");
+    const edit = navigation.center.hasKeys() && chat.querySelector(":is(.message, .part).chosen :is(.edit, .part-edit):not([hidden])");
     if (!edit) return false;
     navigation.center.rest();
     edit.click();
@@ -293,7 +294,7 @@ function openChat(app) {
     top.update(sides.update({ left, right: { ...right, isEmpty: () => isDouble || right.isEmpty() } }), covers ? view : undefined, inWiki);
     waiting.update();
     question.update();
-    composer.update(navigation.placeholder(), inWiki);
+    composer.update(navigation.placeholder(), inWiki, covers ? undefined : navigation.ways());
     if (!selecting && !full && !view) conversation.update(); // after what is below it has its height
     words.update();
     places.update();

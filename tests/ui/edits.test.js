@@ -70,6 +70,22 @@ test("the changes of a channel are in its options, only when there is one", asyn
   await gone(".change");
 });
 
+test("the keys choose a message, change it and show its changes", async () => {
+  await control("x", 88);
+  await has(".message.chosen", "the plan is short");
+  await has("#where .ways", "Enter changes it");
+  await press("h", "h");
+  await has(".change", "ana changed the text");
+  await press("Escape");
+  await gone(".change");
+  await control("x", 88);
+  await press("Enter", "\r");
+  await has(".message textarea");
+  await press("Escape");
+  await gone(".message textarea");
+  expect(await value("document.activeElement.id")).toBe("field");
+});
+
 test("who writes over a change of somebody else keeps their text, and knows what the other one says", async () => {
   await click(".message .text", "the plan is short");
   await click(".message:hover .edit");
