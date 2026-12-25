@@ -275,6 +275,7 @@ impl Drawing<'_> {
             "y" => made.scroll(ScrollSpec::default()).min_h(0.0),
             "end" => made.scroll(ScrollSpec::stick_bottom()).min_h(0.0),
             "x" => made.scroll_x().min_w(0.0),
+            "xy" => made.scroll_xy().min_w(0.0).min_h(0.0),
             _ => made,
         }
     }
