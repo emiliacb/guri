@@ -1,6 +1,7 @@
 /** The program that draws. It hears a line of JSON for each thing to show, and says one for each thing that the person does. */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { bundled } from "./bundle.js";
 
 const HERE = import.meta.dir;
 const TARGET = join(HERE, "..", "..", "dist", "desktop"); // out of the folder of the plugins, which is watched
@@ -67,7 +68,7 @@ export function createWindow(send) {
  */
 export function startWindow({ program = findProgram(), args = [] } = {}) {
   if (!program) throw new Error(HOW_TO_BUILD);
-  const child = Bun.spawn([program, ...args], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
+  const child = Bun.spawn([args.length ? program : bundled(program), ...args], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
   let ended = false;
   const window = createWindow((line) => {
     if (ended) return;
