@@ -76,6 +76,9 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     return { path, kind, title: title || row?.title || "", ...what, note: error || (loaded && isHere ? isEmpty ? EMPTY[kind] : "" : "…"), failed: Boolean(error) };
   }
 
+  /** Shows the messages of a page, or the page. */
+  function turn() { state.asMessages = state.asMessages === state.channel ? undefined : state.channel; }
+
   /** A page that is not there is created. */
   function follow(name) {
     const page = shown().pages.find(({ link }) => link === name.toLowerCase());
@@ -104,7 +107,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     if (kind === "log") return rows.map(({ id, open, versions }) => ({ id, does: versions.length ? [{ title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } }] : [] }));
     if (kind === "list") return rows.filter(({ actions }) => actions?.length).map(({ id, actions }) => ({ id, does: doing(actions) }));
     if (kind === "board") return columns.flatMap(({ cards }, column) => cards.filter(({ actions }) => actions.length).map(({ id, actions }) => ({ id, column, does: doing(actions) })));
-    if (!kind) return state.channel === null ? [] : threadOf(app.messages(state.channel), false).flatMap(({ message }) => message?.content.text && !message.content.child ? [stopOf(message)] : []);
+    const turns = keeper() ? [{ id: "turn", does: [{ title: kind ? "shows its messages" : "shows the page", run: turn }] }] : [];
+    if (!kind) return state.channel === null ? [] : [...turns, ...threadOf(app.messages(state.channel), false).flatMap(({ message }) => message?.content.text && !message.content.child ? [stopOf(message)] : [])];
     return [
       ...pages.map(({ channel, link }) => ({ id: `page ${channel}`, does: [{ title: "opens it", run: () => follow(link) }] })),
       { id: "new", does: [{ title: "makes a new page", run: () => { naming = { start: "", hint: "name of the page" }; } }] },
@@ -114,6 +118,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
         stopOf(part),
       ]),
       ...(page?.tasks ?? []).map(({ id }) => ({ id: `task ${id}`, does: [{ title: "opens it", run: () => go(id) }] })),
+      ...turns,
     ];
   }
 
@@ -161,8 +166,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
       else Object.assign(state, { center: { path }, notice: "" });
     },
     openLog,
-    /** Shows the messages of a page, or the page. */
-    turn() { state.asMessages = state.asMessages === state.channel ? undefined : state.channel; },
+    turn,
     /** Which of the two is there, for a channel that is a page. */
     side: () => covers() || !keeper() ? undefined : state.asMessages === state.channel ? "messages" : "page",
     /** Gives the keys to what is on the page, or to the messages. */

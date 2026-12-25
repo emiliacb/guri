@@ -95,6 +95,17 @@ test("a new page gets its name in the list of the pages, and the other side of a
   await sees("New page");
 });
 
+test("the keys show the messages of a page, and the page again", async () => {
+  await press("\x18", UP);
+  await sees("Enter shows its messages");
+  await press("\r");
+  await until(() => !seen().includes("New page"));
+  await press("\x18", DOWN);
+  await sees("Enter shows the page");
+  await press("\r");
+  await sees("New page");
+});
+
 test("a page opens at its start, wherever the other one was left", async () => {
   for (const name of ["museums", "lisbon trip"]) guri.save({ channel: guri.channelId(`wiki/${name}`), author: "emilia", content: { text: Array.from({ length: 60 }, (_, i) => `${name} ${i}.`).join("\n\n") } });
   await press("#'wiki/lisbon trip'\r");
