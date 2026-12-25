@@ -61,3 +61,8 @@ export function avatar(app, name, size = 20, props) {
   return row({ w: size, h: size, radius: isAgent(app, known) ? radius : size / 2, center: true, fill: `${mixed(color, "#ffffff", 0.16)}|${mixed(color, "#191816", 0.4)}`, ...props },
     text(first?.segment.toUpperCase() ?? "?", { size: letter, line: letter, weight: 650, color: `${mixed(color, "#000000", 0.82)}|${mixed(color, "#ffffff", 0.38)}` }));
 }
+
+/** One of what fits with what is written: a place, a name or a command. What creates a `place` says it with its whole title. */
+export const choiceNode = (app, { title, help, place, icon: own = "hash" }, i, isChosen) => row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: 7, wide: true, role: "option", label: title, checked: isChosen, hover: "hover", ...(isChosen && { fill: "hover" }), do: ["word", i] },
+  title.startsWith("@") ? avatar(app, title) : !title.startsWith("/") && row({ w: 20, center: true }, icon(place ? "plus" : own, { size: 15 })),
+  text(place ? title : title.replace(/^[@#]/, ""), { cut: true, shrink: true }), text(help, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
