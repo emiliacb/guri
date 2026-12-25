@@ -17,13 +17,14 @@ function crumbs(app, name) {
   });
 }
 
-/** What is below the header: the goal of the channel with its date. */
+/** What is below the header: the goal of the channel with its date, and where a task was asked. */
 export function goalTree(app) {
   const channel = app.places().find(({ id }) => id === app.state.channel);
-  const { goal } = headOf(app.places(), app.state.channel);
+  const { goal, asked } = headOf(app.places(), app.state.channel);
   const wants = [goal, channel && channelText({ deadline: channel.deadline })].filter(Boolean).join(" · ");
-  return wants && row({ key: "goal", h: 32, px: 20, pb: 1, gap: 7, wide: true, sides: [0, 0, 1, 0] },
-    text(wants, { size: 13, color: "quiet", cut: true, shrink: true, help: wants }));
+  return (wants || asked) && row({ key: "goal", h: 32, px: 20, pb: 1, gap: 7, wide: true, sides: [0, 0, 1, 0] },
+    wants && text(wants, { size: 13, color: "quiet", cut: true, shrink: true, help: wants }),
+    asked && row({ key: "asked in", px: 4, radius: 5, hover: "hover", role: "button", label: asked.title, help: "Go to where it was asked", do: ["go", asked.id] }, text(asked.title, { size: 13, color: "quiet" })));
 }
 
 /** It is in the same place when its sidebar is hidden, and then it says if there is something new in it. */

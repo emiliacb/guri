@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDesktop } from "../desktop.js";
-import { addTasks, createGateway } from "../setup.js";
+import { addTasks, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const desktop = createDesktop(guri);
 const { focus, key, press, sees, shown, write } = desktop;
 const tasks = {}; // what the gateway says of each channel, by its path
-addTasks(guri, tasks);
+const called = addTasks(guri, tasks);
 
 /** A task as the gateway says it. */
 function put(name, task) {
@@ -44,4 +44,45 @@ test("each task is in its part, and not at the left", async () => {
   await press("agent guri");
   expect(shown()).toContain("Which price?");
   await press("agent all");
+});
+
+test("a question is answered with the numbers, and the answers go together at the end", async () => {
+  await press("prices: Which price?");
+  await sees("1 of 2");
+  expect(shown()).toContain("guri asks");
+  await key("2");
+  await sees("It changes the page.");
+  expect(called).toEqual([]);
+  await key("1");
+  await key("2");
+  await press("question Send");
+  await until(() => called.length);
+  expect(called.pop()).toEqual({ id: 7, answers: ["Year", ["Month", "Year"]] });
+});
+
+test("an answer can be written, and a question can be skipped", async () => {
+  put("@guri/prices", { needs: { id: 8, text: "Which price?", questions: [question("Which price?"), question("And then?", { options: [] })] } });
+  await sees("Which price?");
+  await until(() => focus() === "draft");
+  await write("the cheap one");
+  await key("enter");
+  await sees("And then?");
+  await press("question Skip");
+  await until(() => called.length);
+  expect(called.pop().answers).toEqual(["the cheap one", null]);
+});
+
+test("the ones that were asked for together say how many are done", async () => {
+  const channel = guri.channelId("sales");
+  for (const name of ["prices", "texts", "photos"]) guri.dispatch({ channel, author: "guri", content: { text: "opened a task", child: guri.channelId(`guri/emilia/${name}`) } });
+  await press("#sales");
+  await press("1 of 3 done");
+  await press("texts: Working now");
+  await sees("Asked in #sales");
+});
+
+test("one that is over says so, and how to open it again", async () => {
+  await press("photos: Goal met");
+  await sees("Goal met, archived: six photos");
+  expect(desktop.nodes().find((node) => node.key === "draft").hint).toBe("Write to open it again");
 });

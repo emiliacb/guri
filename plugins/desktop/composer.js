@@ -21,9 +21,9 @@ function wordsNode(app, { items, chosen }) {
 
 /**
  * @param {any} app
- * @param {{ written: string, words?: any, waiting: any[], far: boolean, ways?: { text: string }[] }} how `far` when the end of the conversation is not seen, and `ways` what the keys do with what they chose
+ * @param {{ written: string, words?: any, waiting: any[], far: boolean, hint?: string, over?: any, ways?: { text: string }[] }} how `far` when the end of the conversation is not seen, `over` what goes over the field, and `ways` what the keys do with what they chose
  */
-export function composerTree(app, { written, words, waiting, far, ways = [] }) {
+export function composerTree(app, { written, words, waiting, far, hint, over, ways = [] }) {
   const { state } = app;
   const name = app.placeName(state.channel);
   const work = app.work(state.channel);
@@ -35,10 +35,11 @@ export function composerTree(app, { written, words, waiting, far, ways = [] }) {
   return col({ wide: true, middle: true, px: 20, pt: 6, pb: 18, drop: ["attach"] },
     far && row({ pin: [-42, null, null, null], wide: true, center: true }, button("Latest messages", ["end"], "", { radius: 16 })),
     col({ maxw: WIDE, wide: true, gap: 6 },
+      over,
       col({ h: 24, wide: true }, // so its text starts where the field does
         row({ pin: [0, 0, null, -4], h: 24, gap: 12 }, row({ key: "place", h: 24, gap: 4, radius: 6, px: 6, hover: "hover", role: "button", label: "Go to another place, or create one", help: "Go to another place, or create one", do: ["seek", undefined, "place"] }, text(name || "no channel", { size: 13, ...(name ? { weight: 500 } : { color: "quiet" }) }), icon("chevron-down", { size: 13 })), ways.length > 0 && text(ways.map((way) => way.text).join(" · "), { size: 12, color: "quiet", cut: true, shrink: true, keyed: true }))),
       col({ wide: true }, waitingNode(waiting.map((message) => waitingRow(message, message === mine, state.person))), col({ wide: true }, col({ key: "box", wide: true, radius: 14, border: "strong", focused: "focus", fill: "raised", shadow: [1, 3, 0.06, 0.06], pad: 1 },
-        col({ wide: true, px: 14, pt: 12, pb: 4 }, { t: "field", key: "draft", long: true, wide: true, minh: 23, maxh: 304, size: 15, color: "text", label: "Message", submit: ["send"], hint: name ? `Message ${name}` : "Go to a channel to write in it" }),
+        col({ wide: true, px: 14, pt: 12, pb: 4 }, { t: "field", key: "draft", long: true, wide: true, minh: 23, maxh: 304, size: 15, color: "text", label: "Message", submit: ["send"], hint: hint ?? (name ? `Message ${name}` : "Go to a channel to write in it") }),
         row({ wide: true, gap: 2, px: 8, pt: 4, pb: 8 },
           iconButton("image", "Attach images", ["images"], { help: "Attach images. They can be pasted or dropped too" }),
           iconButton("at-sign", "Name somebody", ["mention"], { helpkeys: ["@"] }),
