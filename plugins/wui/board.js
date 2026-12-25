@@ -1,8 +1,8 @@
 /** The board: what the agents do, in a column for each state. */
+import { plainText } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { isNew, keep } from "./keep.js";
-import { plainText } from "./markdown.js";
 import { newsDot } from "./sidebar.js";
 import { sinceNode } from "./since.js";
 

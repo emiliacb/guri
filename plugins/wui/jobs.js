@@ -1,10 +1,9 @@
 /** The tasks of the agents at the right: what each one needs, does or waits for. */
-import { PARTS } from "/ui.js";
+import { PARTS, plainText } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
-import { plainText } from "./markdown.js";
 import { newsDot } from "./sidebar.js";
 import { sinceNode } from "./since.js";
 import { withHint } from "./tooltip.js";
