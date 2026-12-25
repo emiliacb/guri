@@ -66,6 +66,9 @@ test("a click opens a channel, with its Markdown", async () => {
   expect(shown()).toContain("trip");
   expect(desktop.focus()).toBe("draft");
   expect(said("title")).toBe("#terminal");
+  expect(said("end")).toBeUndefined();
+  await press("#terminal");
+  expect(said("end")).toBe(`thread ${guri.channelId("terminal")}`); // it is open already, so it goes to what was said last
 });
 
 test("who is in a channel inside, and what was said last there, are in its card", async () => {
