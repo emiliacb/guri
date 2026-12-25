@@ -137,6 +137,7 @@ impl Ui {
             Ok(message) => message,
             Err(error) => return eprintln!("not JSON: {error}"),
         };
+        tx.animated(); // Rune only moves by itself what a person did, and this comes from the plugin
         for (what, value) in message.as_object().unwrap_or(&[]) {
             match what.as_str() {
                 "part" => {

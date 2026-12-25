@@ -2,9 +2,10 @@
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, CaretStyle, Color, Cursor, Cx, Cycle, El, HelpLook, Image, KeyEvent, Link, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
+use rune::{Align, CaretStyle, Color, Cursor, Cx, Cycle, El, HelpLook, Image, KeyEvent, Link, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Tx};
 
 use crate::chord::chord;
+use crate::motion;
 use crate::ui::{Ui, act, files, number, say, string};
 
 /// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
@@ -24,7 +25,7 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     let drawing = Drawing { ui, dark };
     cx.help_look(drawing.tooltip());
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
-    rune::col().key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+    motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
 }
 
 fn is(node: &Value, key: &str) -> bool {
@@ -251,6 +252,9 @@ impl Drawing<'_> {
             let side = |i: usize| number(at.get(i));
             made = made.pin(side(3), side(0), side(1), side(2));
         }
+        if let Some(key) = node.get("behind").and_then(Value::as_str) {
+            made = made.anchored_backdrop(key.to_string()).hover_passes_below();
+        }
         if let Some(over) = node.get("over") {
             made = made.anchored(string(over, "key").to_string(), side(string(over, "side")), align(string(over, "align")), number(over.get("gap")).unwrap_or(6.0));
         }
@@ -322,9 +326,7 @@ impl Drawing<'_> {
         if is(node, "keyed") && !self.ui.by_keys {
             made = made.opacity(0.0);
         }
-        if is(node, "enter") {
-            made = made.transition(Transition::opacity());
-        }
+        made = motion::enter(node, made, self.ui.by_keys);
         if let Some(help) = node.get("help").and_then(Value::as_str) {
             made = made.help(help.to_string());
             if let Some(keys) = node.get("helpkeys").and_then(Value::as_array) {
@@ -363,7 +365,10 @@ impl Drawing<'_> {
             made = made.focusable(true).keyboard_focus_only().preserve_focus_on_press(true);
         }
         if let Some(what) = node.get("rest").cloned() {
-            made = made.on_press(move |_: &mut Ui| act(&what)).focusable(false);
+            made = made.on_press(move |ui: &mut Ui| {
+                ui.by_keys = false;
+                act(&what);
+            }).focusable(false);
         }
         if let Some(what) = node.get("alt").cloned() {
             made = made.on_secondary_press(move |_: &mut Ui, at, _| say(json!({ "act": what.clone(), "x": f64::from(at.x), "y": f64::from(at.y) })));

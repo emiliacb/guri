@@ -104,7 +104,7 @@ export function createChat({ app, window, image, address }) {
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
     const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? keysTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (center.isAlone() ? "header" : "place"), state.notice) : undefined;
-    window.show("over", menu.isOpen() ? col({ pin: [0, 0, 0, 0] }, over, menu.tree()) : over);
+    window.show("over", col({ pin: [0, 0, 0, 0] }, over, menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
   }
 
   /** A board has all that is at the right. */
