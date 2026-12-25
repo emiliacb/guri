@@ -1,5 +1,6 @@
 /** The shortcuts of the person in the window: they are the ones of keys.js, with what the person changed. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { findProgram } from "../../plugins/desktop/window.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
@@ -116,4 +117,20 @@ test("another main key changes them all", async () => {
   expect(await key("cmd+k")).toBe(false);
   await key("alt+k");
   await until(() => focus() === "find");
+});
+
+test.skipIf(!findProgram())("the right sidebar over the conversation leaves the keys in the field", async () => {
+  const narrow = createDesktop(guri, undefined, ["1000", "700"]);
+  await narrow.open();
+  await narrow.login();
+  await narrow.press("#beta");
+  await narrow.sees("the first price");
+  await narrow.write("one");
+  await narrow.press("Show the right sidebar");
+  await narrow.write(" two");
+  expect(narrow.state.window.field("draft").text).toBe("one two");
+  await narrow.ask({ do: "click", key: "behind" });
+  expect(narrow.nodes().some((node) => node.key === "behind")).toBe(false);
+  narrow.stop();
+  narrow.close();
 });
