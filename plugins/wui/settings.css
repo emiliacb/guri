@@ -43,7 +43,7 @@ a.value { text-decoration-color: var(--strong); text-underline-offset: 3px; }
 .writing > .control, .writing .written { display: none; }
 .writes { display: grid; flex: 1 0 100%; gap: 8px; }
 .writes .buttons { margin: 0; }
-.writes textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--strong); border-radius: 9px; outline: 0; resize: vertical; background: var(--back); color: var(--text); font: inherit; caret-color: var(--accent); }
+.writes textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--strong); border-radius: 9px; outline: 0; resize: none; field-sizing: content; background: var(--back); color: var(--text); font: inherit; caret-color: var(--accent); }
 .writes textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 
 /* One of a list, with its options below. */

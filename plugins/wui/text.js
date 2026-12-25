@@ -15,7 +15,9 @@ const ROWS = 14;
  * @returns {HTMLFormElement & { start: () => void }}
  */
 export function textForm({ text, written = text, label, write, save, close }) {
-  const area = Object.assign(element("textarea"), { value: written, ariaLabel: label, rows: Math.min(ROWS, written.split("\n").length + 2) });
+  const area = Object.assign(element("textarea"), { value: written, ariaLabel: label });
+  area.style.minHeight = `calc(${Math.min(ROWS, written.split("\n").length + 2)}lh + 20px)`; // it grows with what is written
+  area.style.maxHeight = `calc(${ROWS}lh + 20px)`;
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
   const cancel = plain("button small-button", "Cancel");
   const send = Object.assign(element("button", "button small-button primary", "Save"), { type: "submit" });

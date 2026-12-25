@@ -57,7 +57,7 @@ export const field = (key, { fill = "raised", py = 8.5, ...props }) => col({ rad
 /** Where a long text is written again, in the place where it is read. `line` is how tall each line is. */
 export const longField = (key, { label, value, size = 14, line, problem }, save, cancel) => {
   const tall = Math.min(14, value.split("\n").length + 2) * line;
-  return col({ key: `writing ${key}`, wide: true, gap: 8 }, field(key, { label, value, size, line, py: 10, long: true, minh: tall, maxh: tall, fill: "back", keys: { escape: cancel, "cmd+enter": save } }),
+  return col({ key: `writing ${key}`, wide: true, gap: 8 }, field(key, { label, value, size, line, py: 10, long: true, minh: tall, maxh: 14 * line, fill: "back", keys: { escape: cancel, "cmd+enter": save } }),
     problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),
     row({ gap: 8, wide: true, end: true }, button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys: ["Esc"], help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" })));
 };
