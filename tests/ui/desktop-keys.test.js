@@ -171,3 +171,23 @@ test.skipIf(!findProgram())("the right sidebar over the conversation leaves the 
   narrow.stop();
   narrow.close();
 });
+
+test.skipIf(!findProgram())("the mouse drags the agents, and only a click chooses one", async () => {
+  guri.join("@guri", "emilia");
+  guri.create("guri/emilia/many", "emilia");
+  for (let i = 0; i < 12; i++) guri.saveAgent({ name: `agent-${i}`, model: "sonnet", password: null });
+  const wide = createDesktop(guri, undefined, ["1300", "700"]);
+  const chosen = () => wide.nodes().find((node) => node.key?.startsWith("agent ") && node.checked).key;
+  await wide.open();
+  await wide.login();
+  await until(() => wide.nodes().some((node) => node.key === "agent agent-9"));
+  const click = () => wide.ask({ do: "click", key: "agent agent-7" });
+  await click(); // it is further than the edge
+  await wide.ask({ do: "drag", x: 1250, y: 26, tox: 1050, toy: 26 });
+  for (let i = 0; i < 4; i++) await wide.ask({}); // it goes on a little
+  expect(chosen()).toBe("agent all");
+  await click();
+  await until(() => chosen() === "agent agent-7");
+  wide.stop();
+  wide.close();
+});
