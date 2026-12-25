@@ -48,15 +48,6 @@
 .picked .card { background: var(--hover); box-shadow: inset 0 0 0 2px var(--accent); }
 @media (hover: hover) and (pointer: fine) { .card:hover { background: var(--hover); } }
 
-/* What a routine asks is not a message of a person. */
-.event { align-items: center; color: var(--quiet); font-size: 13.5px; }
-.event .side { display: grid; justify-items: center; }
-.event .text { display: flex; align-items: baseline; white-space: pre; }
-.event small { flex: none; font-size: 12px; }
-.asks { min-width: 0; overflow: hidden; border-radius: 4px; color: var(--text); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.asks.whole { white-space: pre-wrap; }
-@media (hover: hover) and (pointer: fine) { .asks:hover { text-decoration: underline; text-underline-offset: 3px; } }
-
 /* ─── The work of an agent ─── */
 
 .machines { display: grid; gap: 4px; padding: 14px 0 0 46px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }

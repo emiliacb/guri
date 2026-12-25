@@ -1,4 +1,4 @@
-/** The pages that have an address of their own, after the #: `#/settings` or `#/routines/12`. The conversation has none. */
+/** The pages that have an address of their own, after the #: `#/settings` or `#/settings/agents`. The conversation has none. */
 
 /** @param {() => void} changed */
 export function createAddress(changed) {

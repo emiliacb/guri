@@ -46,12 +46,6 @@ nav:not(.drawer > nav) .hide { display: none; }
 .current:is(.row, .open) { background: var(--selected); color: var(--text); font-weight: 500; }
 .unseen { color: var(--text); font-weight: 600; }
 
-.row.two, .two .open { height: 46px; }
-.two .open { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; gap: 0 8px; }
-.two .lead { grid-row: span 2; width: auto; min-width: 20px; }
-.two .name { color: var(--text); line-height: 1.35; }
-.two .about { color: var(--quiet); font-weight: 400; line-height: 1.35; }
-.two .about:empty { display: none; }
 
 /* What a row has inside is below it, under its name. */
 .nested, .naming { margin-left: calc(var(--depth, 0) * 14px); }
@@ -105,7 +99,6 @@ nav:not(.drawer > nav) .hide { display: none; }
 
 @media (max-width: 759.98px), (pointer: coarse) {
   .row, .open, .nested .open, .find { height: 44px; }
-  .row.two, .two .open { height: 52px; }
   .status, .status .open { height: 40px; }
   .act { width: 40px; height: 40px; }
   .tab { height: 40px; }
