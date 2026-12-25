@@ -6,7 +6,7 @@
 
 import { canRename, optionsOf } from "./options.js";
 import { hasTask, workOf } from "./jobs.js";
-import { hint, hintsOf } from "./keys.js";
+import { hint } from "./keys.js";
 import { channelText } from "./thread.js";
 import { channelIn, line, viewOf } from "./view.js";
 
@@ -37,7 +37,7 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(place: any) => void} [options.log]
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
  */
-export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}, redraw = () => {}, whole = false, view, changes, log, mine = () => [] }) {
+export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}, redraw = () => {}, whole = false, shortcuts, view, changes, log, mine = () => [] }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `asking` the action that waits for a yes, `choosing` the options of a row, one level after the other, `clicked` whether the mouse asked for them, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -482,9 +482,9 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       if (!row) return { part, ways: [] };
       if (row.apart) return { part, ways: [hint("enter", { link: "opens it", search: "finds a channel, a person or an agent", me: "shows what you can do here" }[row.apart])] };
       if (row.header) return { part, ways: [hint("enter", row.folded ? "unfolds it" : "folds it")] };
-      const more = [...(options(side.where, row.id).length ? hintsOf("Sidebars", "options") : []), ...(!path && canRename(row) ? hintsOf("Sidebars", "rename") : [])];
+      const more = [...(options(side.where, row.id).length ? shortcuts.hintsOf("Sidebars", "options") : []), ...(!path && canRename(row) ? shortcuts.hintsOf("Sidebars", "rename") : [])];
       if (path) return { part, info: row.text, ways: [...row.actions.map(({ title, key }, i) => i ? { text: `${key} ${title}`, key } : hint("enter", title)), ...more] };
-      return { part, info: channelText(row), ways: [...hintsOf("Sidebars", "enter", "space"), ...more] };
+      return { part, info: channelText(row), ways: [...shortcuts.hintsOf("Sidebars", "enter", "space"), ...more] };
     },
   };
   return api;

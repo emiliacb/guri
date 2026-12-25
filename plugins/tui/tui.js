@@ -16,6 +16,7 @@ import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
 import { labelOf, loading, messageRows, pinnedRows, tasksRows } from "./message.js";
 import { goOut } from "./out.js";
+import { nameOf } from "./pressed.js";
 import { selectedParts, selectedText } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
@@ -26,7 +27,6 @@ const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x
 const LEAVE = "\x1b[?1004l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b[?1049l";
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
-const KEYS = { "\x7f": "backspace", "\b": "backspace", "\x1b[A": "up", "\x1b[B": "down", "\x1b[C": "right", "\x1b[D": "left", "\r": "enter", "\t": "tab", "\x1b": "escape", "\x0f": "ctrl+o", "\x12": "ctrl+r", "\x14": "ctrl+t", "\x18": "ctrl+x", "\x1b[Z": "shift+tab", "\x02": "ctrl+b", "\x0b": "ctrl+k", "\x10": "ctrl+p", "\x0e": "ctrl+n", "\x1b[1;3A": "alt+up", "\x1b[1;3B": "alt+down", "\x1b\x1b[A": "alt+up", "\x1b\x1b[B": "alt+down", "\x1b[1;4A": "alt+shift+up", "\x1b[1;4B": "alt+shift+down" };
 const IDLE_MS = 60_000; // without a key
 const SIDEBAR = { left: 24, right: 30 }; // columns
 const PLACE_FIELD = 36; // columns
@@ -181,11 +181,11 @@ function openScreen(app, attach) {
 
   /** What is typed while a small field is open. */
   function typeSmall(part) {
-    const key = KEYS[part.replace("O", "[")];
+    const key = nameOf(part);
     if (key === "up" || key === "down") navigation.type(line.text, key === "up" ? -1 : 1);
     else if (key === "enter") navigation.finish(line.text);
     else if (key === "escape") navigation.leave();
-    else if (key?.includes("+")) navigation.press(key);
+    else if (key.includes("+") && navigation.shortcuts.read(key)) navigation.press(key);
     else {
       line = typeIn(line, part);
       navigation.type(line.text);
@@ -435,18 +435,18 @@ function openScreen(app, attach) {
     });
     pending = half;
     if (text) selection = undefined; // typing gives up the selection
-    for (const part of text.split(/([\uE001\uE002\x00-\x1a\x7f]|\x1b?\x1b\[[\d;]*[A-Za-z~]|\x1bO[A-D]|^\x1b$)/)) {
+    for (const part of text.split(/([\uE001\uE002\x00-\x1a\x7f]|\x1b?\x1b\[[\d;]*[A-Za-z~]|\x1bO[A-D]|^\x1b[^\x1b[O]?$)/)) {
       followSmall();
       if (part === PASTE) pasted = "";
       else if (part === PASTED) {
         paste(pasted ?? "");
         pasted = undefined;
       } else if (pasted !== undefined) pasted += part;
-      else if (part && part !== "\x03" && settings.isOpen() && !(KEYS[part] === "ctrl+k" && settings.close())) settings.press(KEYS[part.replace("O", "[")] ?? part, part); // Ctrl+C closes the screen
+      else if (part && part !== "\x03" && settings.isOpen() && !(navigation.shortcuts.read(nameOf(part)) === "ctrl+k" && settings.close())) settings.press(nameOf(part), part); // Ctrl+C closes the screen
       else if (part && small && part !== "\x03") typeSmall(part);
       else if (part === " " && navigation.asking() && !navigation.asking().heading) continue;
       else if (part) {
-        const key = KEYS[part.replace("O", "[")] ?? part;
+        const key = nameOf(part);
         if (!navigation.press(key)) type(key, part);
       }
     }
