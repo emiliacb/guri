@@ -5,7 +5,7 @@ import { markdownNodes } from "./markdown.js";
 import { tasksNode } from "./tasks.js";
 
 export const WIDE = 760;
-export const PAGE = 150; // how many messages are drawn, until the person asks for the ones before
+export const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one
 
 const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
@@ -104,8 +104,8 @@ export function threadTree(app, messages, { picked, chosen, size, far, passed, t
   const isEmpty = !messages.length && !work;
   const machines = quietOf(app).length > 0 && part("machines");
   const pinned = messages.slice(-size).findLast((one) => isAsked(one) && passed.has(one.id));
-  return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], far, rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
+  return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], far, ...(items.length > size && { early: ["before"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
       isEmpty ? [emptyNode(app), machines] : col({ maxw: WIDE, wide: true, together: true, selected: ["selected"], key: "messages" },
-        items.length > size && row({ center: true, wide: true }, button("Show the ones before", ["before"])), nodes, machines))), pinned && pinnedNode(app, pinned));
+        nodes, machines))), pinned && pinnedNode(app, pinned));
 }
