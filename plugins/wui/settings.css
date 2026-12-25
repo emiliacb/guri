@@ -60,7 +60,7 @@ button.setting[aria-expanded="true"] > .icon { transform: rotate(90deg); }
   #page .page { padding: 0 14px 32px; }
   #page .page > .top { display: flex; align-items: center; gap: 6px; height: 52px; margin-left: -10px; padding: 0; }
   #page.inside .sections, #page:not(.inside) .page { display: none; }
-  .sections { border: 0; }
+  .sections { border: 0; background: none; }
   .sections .current { background: none; }
   .sections .open { min-height: 44px; }
   .setting { gap: 12px; padding: 12px 14px; }

@@ -121,8 +121,10 @@ nav:not(.drawer > nav) .hide { display: none; }
 }
 [data-by="pointer"] .row.chosen:not(:hover, :focus-within) .extra { display: none; }
 
-.drawer { display: flex; width: min(300px, 86vw); background: var(--side); box-shadow: var(--floating); outline: 0; }
+.drawer { display: flex; width: min(300px, 86vw); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); background: var(--side); box-shadow: var(--floating); outline: 0; }
 .drawer nav { width: 100%; border: 0; }
+.drawer #left { padding-left: env(safe-area-inset-left); }
+.drawer #right { padding-right: env(safe-area-inset-right); }
 
 @media (max-width: 759.98px), (pointer: coarse) {
   .row, .view-link, .open, .nested .open, .find { height: 44px; }
