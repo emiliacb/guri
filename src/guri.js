@@ -638,8 +638,8 @@ export class Guri extends Db {
    * @returns {string[]} the paths
    */
   visible(bot, channel) {
-    const people = this.pair(channel)?.filter(({ model }) => !model) ?? [];
-    const canRead = (path) => people.length ? people.every(({ name }) => this.isIn(name, path)) : !this.isPrivate(path);
+    const places = this.tasks.placesOf(this.channelId(channel)).map((place) => ({ place, people: this.pair(place)?.filter(({ model }) => !model) ?? [] }));
+    const canRead = (path) => places.every(({ place, people }) => path === place || (people.length ? people.every(({ name }) => this.isIn(name, path)) : !this.isPrivate(path)));
     return this.channels().filter((path) => path === channel || (this.botsIn(path).includes(bot) && canRead(path)));
   }
 
