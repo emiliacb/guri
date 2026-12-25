@@ -196,4 +196,19 @@ test("the bar of the phone has the color of the header", async () => {
   await cdp("Emulation.setEmulatedMedia", { features: [] });
 });
 
+test("the names fill their list, and a menu does not say keys that a finger does not have", async () => {
+  await tap('#tools [aria-label="Name somebody"]');
+  await has(".words .option");
+  const [list, option] = [await boxOf(".popup.words"), await boxOf(".words .option")];
+  expect(list.right - option.right).toBeLessThan(20);
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+  await gone(".popup.words");
+  await openSide("left");
+  await tap("#left .channel .extra");
+  await has(".menu .item", "Rename…");
+  expect(await value('[...document.querySelectorAll(".menu .item small")].some((one) => one.checkVisibility())')).toBe(false);
+  await tap(".menu .item", "Open");
+  await gone("#left");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
