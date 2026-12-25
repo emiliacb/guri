@@ -27,11 +27,12 @@ async function messagesOf(channel, call) {
   return all;
 }
 
-/** Without what somebody asked an agent there, and what the agent said when it only gave the work to others. */
+/** Without what somebody asked an agent there, and what the agent said when it only gave the work to others. That it could not finish is there until something else is written. */
 function partsOf(messages, bots) {
   const isPart = ({ person, author, content: { text, system, child, first, ended } }, i, all) => text.trim() && !system && !child && !first && !ended
     && !(person ? mentionsOf(text).some((name) => bots.has(name)) : all[i - 1]?.content.child && all[i - 1].author === author);
-  return messages.filter(isPart);
+  const gaveUp = ({ content: { system, failed, by } }, i) => system && failed && !by && i === messages.length - 1;
+  return messages.filter((...one) => isPart(...one) || gaveUp(...one));
 }
 
 export async function read({ channel }, { call }) {
