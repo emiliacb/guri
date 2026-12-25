@@ -1,0 +1,32 @@
+/** The tasks, where somebody asked for them: one says how it is, and more than one how many are done, with each one inside. */
+import { lineOf, plainText } from "guri/ui";
+import { avatar, col, icon, row, text } from "./elements.js";
+
+const HIGH = 34;
+
+export const nameOf = ({ name }) => name.split("/").at(-1);
+
+/** One task: whose it is, and what it needs or does. */
+function taskRow(app, { id, task, ...place }, isPicked) {
+  const says = task.state === "working" ? "Working now" : plainText(lineOf(task));
+  return row({ key: `task ${id}`, h: HIGH, px: 8, gap: 9, radius: 8, wide: true, hover: "hover", role: "button", label: `${nameOf(place)}: ${says}`, do: ["go", id], ...(isPicked && { ring: true }) },
+    avatar(app, task.agent, 18), text(nameOf(place), { weight: 500, cut: true, maxw: 232 }),
+    row({ grow: 1, basis: 0, shrink: true, end: true }, text(says, { size: 13, cut: true, shrink: true, color: task.state === "needs" ? "accent" : "quiet" })));
+}
+
+/** One line for each task. They are 8 px at the left, so what is in them starts where the text does. */
+export const linesOf = (app, places, picked) => col({ wide: true, maxw: 472, h: places.length * HIGH }, col({ pin: [0, 0, null, -8] }, places.map((place) => taskRow(app, place, place.id === picked))));
+
+/**
+ * @param {any} app
+ * @param {any[]} places the ones of the tasks, as app.places() gives them
+ * @param {{ key: string, open: boolean, picked?: number }} how whether each one is seen, and the channel that the arrows are on
+ */
+export function tasksNode(app, places, { key, open, picked }) {
+  const done = places.filter(({ task }) => task.state === "done").length;
+  const says = done === places.length ? "All done" : `${done} of ${places.length} done`;
+  const isOpen = open || places.some(({ id }) => id === picked);
+  return col({ key, wide: true, maxw: 472, gap: 8 },
+    places.length > 1 && row({}, row({ key: `${key} fold`, gap: 5, role: "button", label: says, expanded: isOpen, do: ["fold", key] }, text(says, { color: "quiet" }), icon(isOpen ? "chevron-down" : "chevron-right", { size: 13 }))),
+    (isOpen || places.length === 1) && linesOf(app, places, picked));
+}
