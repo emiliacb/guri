@@ -16,8 +16,8 @@ function section(name) {
 }
 
 /** What opens in the center. */
-const linkRow = ({ id, title, icon: sign, news }, { current, chosen }) => row({ key: `row ${id}`, h: 32, px: 8, gap: 8, radius: 8, wide: true, hover: current ? "selected" : "hover", role: "link", label: title, ...(current && { fill: "selected" }), ...(chosen && { ring: true }), do: ["row", id] },
-  row({ w: 20, center: true }, icon(sign ?? "sliders", { color: "faint" })), text(title, { grow: 1, weight: current ? 500 : 400, color: current ? "text" : "quiet" }), news && dot("accent", { label: "Something new", role: "status", key: `new in ${id}` }));
+const linkRow = ({ id, title, icon: sign, news }, { current, chosen }) => row({ key: `row ${id}`, h: 32, px: 8, gap: 8, radius: 8, wide: true, hover: current ? "selected" : "hover", role: "link", label: title, ...(current && { fill: "selected" }), ...(chosen && { ring: true }), do: ["row", id], group: true },
+  row({ w: 20, center: true }, icon(sign ?? "sliders", { color: "faint" })), text(title, { grow: 1, weight: current ? 500 : 400, color: current ? "text" : "quiet", lit: "text" }), news && dot("accent", { label: "Something new", role: "status", key: `new in ${id}` }));
 
 function channelRow(app, item, { current, chosen }) {
   const { id, name, title, depth = 0, more, unfolded, naming, unseen, news } = item;
@@ -25,14 +25,13 @@ function channelRow(app, item, { current, chosen }) {
   const fresh = unseen > 0 || (news && !unfolded);
   const lead = depth ? undefined : name.startsWith("@") ? avatar(app, name) : row({ w: 20, center: true }, icon(item.private ? "lock" : "hash", { size: 15, color: "faint" }));
   const node = row({
-    key: `row ${id}`, h: depth ? 28 : 32, pl: depth ? 22 : 8, pr: 4, gap: 8, radius: 8, wide: true, group: true, role: "button", label: title,
+    key: `row ${id}`, h: depth ? 28 : 32, pl: depth ? 22 : 8, radius: 8, wide: true, group: true, role: "button", label: title,
     hover: current ? "selected" : "hover", ...(current && { fill: "selected" }), ...(chosen && { ring: true }), do: ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"] }),
   },
-  lead,
-  text(depth ? title : title.replace(/^[@#]/, ""), { size: depth ? 13.5 : 14, cut: true, grow: 1, basis: 0, shrink: true, color: fresh || current ? "text" : "quiet", weight: current ? 500 : fresh ? 600 : 400 }),
-  !item.empty && row({ hovered: true }, act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}`, helpkeys: ["⌃O"] })),
-  more && row({ hovered: true }, act(unfolded ? "chevron-down" : "chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded), helpkeys: ["→"] })),
-  fresh && row({ pr: 4 }, dot("accent", { label: "Something new", role: "status", key: `new in ${id}` })));
+  lead && row({ pr: 8 }, lead),
+  text(depth ? title : title.replace(/^[@#]/, ""), { size: depth ? 13.5 : 14, cut: true, grow: 1, basis: 0, shrink: true, color: fresh || current ? "text" : "quiet", lit: "text", weight: current ? 500 : fresh ? 600 : 400 }),
+  row({ pr: 4, hovered: true }, !item.empty && act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}`, helpkeys: ["⌃O"] }), more && act(unfolded ? "chevron-down" : "chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded), helpkeys: ["→"] })),
+  fresh && row({ pl: 4, pr: 8 }, dot("accent", { label: "Something new", role: "status", key: `new in ${id}` })));
   return depth ? row({ pl: depth * 14, wide: true }, node) : node;
 }
 
