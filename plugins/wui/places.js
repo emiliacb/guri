@@ -74,10 +74,11 @@ export function createPlaces({ app, navigation, anchor, close }) {
         make(item) {
           const { title, place } = item;
           const mark = place ? icon("plus", { size: 15 }) : title.startsWith("@") ? avatar(app, title.split("/")[0]) : icon("hash", { size: 15 });
-          const node = element("ui-command-item", "option", mark, element("span", "", place ? title : title.slice(1)));
+          const node = element("ui-command-item", "option", mark, element("span", "", place ? title : title.slice(1)), element("small"));
           node.setAttribute("value", keyOf(item));
           return node;
         },
+        update(node, { help }) { node.lastElementChild.textContent = help; },
       });
       if (typed === asked.text) return;
       typed = asked.text;
