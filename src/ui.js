@@ -22,6 +22,7 @@ export { createPeeks } from "./peeks.js";
 export { canEdit, saveText } from "./editing.js";
 export { PARTS, headOf, lasted, lineOf, withTasks } from "./jobs.js";
 export { EMPTY, activityOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
+export { optionsHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { colorOf, isAgent } from "./who.js";
 export { createWork, workTexts } from "./works.js";

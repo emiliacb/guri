@@ -1,5 +1,5 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { createApp, createNavigation, createPeeks } from "/ui.js";
+import { createApp, createNavigation, createPeeks, optionsHere } from "/ui.js";
 import { createAddress } from "./address.js";
 import { avatar } from "./avatar.js";
 import { createCenterPage } from "./center.js";
@@ -171,7 +171,7 @@ function openChat(app) {
       rename: ({ run }) => own.rename ? { run: own.rename } : { key: "⌃R", run },
     };
     const channel = app.places().find((one) => one.id === id);
-    const options = own.where ? navigation.options(own.where, id) : optionsAt(id, own);
+    const options = own.where ? navigation.options(own.where, id) : optionsHere(navigation.options(undefined, id), { name: app.placeName(id), views: app.views(), ...own, create: Boolean(own.create) });
     const groups = options.map((group) => group.filter(({ is }) => is !== "inside").map((option) => ({ ...option, ...ways[option.is]?.(option) }))).filter((group) => group.length);
     const menu = openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
     const changes = (all) => all.flat().find(({ is }) => is === "changes");
@@ -180,14 +180,6 @@ function openChat(app) {
       const found = changes(navigation.options(own.where, id));
       if (found) menu.add(found);
     });
-  }
-
-  /** The options of a channel that is on the screen. The one that a view keeps has to have the name that it has, and here a page or a task can get another one. */
-  function optionsAt(id, own) {
-    const name = app.placeName(id);
-    const isKept = app.views().some(({ channel: kept }) => `#${kept}` === name);
-    const groups = navigation.options(undefined, id).map((group) => group.filter(({ is }) => is !== "open" && is !== "rename" && (is !== "create" || own.create || navigation.center.shown()?.kind !== "pages")));
-    return isKept || !/^#|\//.test(name) ? groups : [...groups.slice(0, -1), [...groups.at(-1), { title: "Rename…", is: "rename", run: own.rename }]];
   }
 
   /** Creates a channel inside another one, or goes to the one that has that name. */
