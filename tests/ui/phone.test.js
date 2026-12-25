@@ -294,4 +294,14 @@ test("a phone that is on its side leaves all its width to the conversation, and 
   await gone("#left");
 });
 
+test("a touch outside of the window of the keys closes it", async () => {
+  await value("document.activeElement.blur()");
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "?", code: "Slash", text: "?", windowsVirtualKeyCode: 191 });
+  await has(".keys .option", "Searches");
+  await still();
+  await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 200, y: 20 }] });
+  await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await gone(".keys");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
