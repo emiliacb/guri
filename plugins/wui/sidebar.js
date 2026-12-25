@@ -34,6 +34,9 @@ function updateHeader(node, { title, folded, count }) {
   node.classList.toggle("folded", Boolean(folded));
 }
 
+/** A view that opens in the center. */
+const linkNode = ({ icon: name, title }) => element("div", "view-link", button("open", "open", element("span", "lead", icon(name, { size: 16 })), element("span", "name", title)), newsDot());
+
 /** What is above the channels, and above the private conversations. */
 function sectionNode({ section, title, hint, start }, on) {
   const write = button("seek", "act", icon("plus", { size: 15 }));
@@ -87,6 +90,7 @@ function updateChannel(node, row, app) {
 export function createSidebar({ where, tabs, list, app, navigation, on }) {
   const note = element("p", "note");
   const rows = element("div", "rows");
+  const links = element("div", "links");
   let shown; // what navigation.sidebar() said last
   let adding; // the field that only the page has, for a channel `inside` another one
   let attended; // the field that already has the keys
@@ -94,6 +98,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   let dropped = false;
 
   list.append(note, rows);
+  tabs.before(links);
 
   // ─── What it draws ────────────────────────────────────────────────────────────────────────────────
 
@@ -124,9 +129,25 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     }
   }
 
+  /** What is over the channels and below them, which the keys choose too. */
+  function drawApart({ rows: all, chosen, current }) {
+    keep(links, all.filter(({ apart }) => apart === "link"), {
+      key: ({ id }) => id,
+      make: linkNode,
+      update(node, row) {
+        const isOpen = all.indexOf(row) === current;
+        node.row = row;
+        node.classList.toggle("current", isOpen);
+        node.firstChild.ariaCurrent = isOpen ? "page" : null;
+        node.lastChild.hidden = !row.news;
+      },
+    });
+    for (const node of [...links.children, ...list.parentNode.querySelectorAll(".find, .me")]) node.classList.toggle("chosen", (node.row?.id ?? { find: "search", me: "me" }[node.act]) === all[chosen]?.id);
+  }
+
   /** The rows, with the ones that only the page has: the titles, and the field for a new channel. */
   function itemsOf({ rows, path }) {
-    const items = [...rows];
+    const items = rows.filter(({ apart }) => !apart);
     const at = adding ? items.findIndex(({ id }) => id === adding.inside.id) : -1;
     if (at >= 0) {
       const { depth } = items[at];
@@ -148,6 +169,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     note.hidden = !shown.note;
     note.textContent = shown.note;
     note.classList.toggle("failed", shown.failed);
+    drawApart(shown);
     keep(rows, itemsOf(shown), {
       key: keyOf,
       make(row) {
@@ -199,6 +221,13 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     if (row.id === app.state.channel) on.close(); // nothing else would take the drawer away
     navigation.click(where, row.id);
   }
+
+  links.addEventListener("click", ({ target }) => {
+    const { row } = target.closest(".view-link") ?? {};
+    if (!row) return;
+    on.close();
+    navigation.click(where, row.id);
+  });
 
   const click = {
     open,
@@ -269,9 +298,10 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   return {
     update,
     /** The row that the keys chose, with its node. */
-    chosen: () => rows.querySelector(".chosen"),
+    chosen: () => list.parentNode.querySelector(".chosen:not(.tab)"),
+    row: () => shown?.rows[shown.chosen],
     focused: () => Boolean(shown?.focused),
-    isEmpty: () => where === "right" && !shown?.tabs.length,
+    isEmpty: () => navigation.isEmpty(where),
     /** Opens the field for a channel inside this row. */
     addInside(row) {
       if (row.more && !row.unfolded) navigation.unfold(where, row.id);

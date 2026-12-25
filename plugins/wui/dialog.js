@@ -1,6 +1,6 @@
 /** What stops the person until they answer: a question before an action, and the account that an agent needs. */
 import { withoutSpaces } from "/ui.js";
-import { element } from "./element.js";
+import { capital, element } from "./element.js";
 import { icon } from "./icon.js";
 import "./sdk.js";
 
@@ -26,7 +26,7 @@ export const wrapped = (tag, ...children) => element(tag, "", ...children);
 
 /** @param {{ help?: string, title: string, about?: string, danger?: boolean }[]} items the action, with what it asks, and the way out. The keys start in what takes nothing away */
 export function questionDialog([action, cancel], answer) {
-  const buttons = [plain("button", cancel.title), plain(`button ${action.danger ? "danger" : "primary"}`, action.title)];
+  const buttons = [plain("button", cancel.title), plain(`button ${action.danger ? "danger" : "primary"}`, capital(action.title))];
   const { dialog, content } = openDialog("question", action.help, () => answer(1), ...(action.about ? [element("p", "", action.about)] : []), element("div", "buttons", ...buttons));
 
   content.setAttribute("role", "alertdialog");

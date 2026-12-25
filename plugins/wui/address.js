@@ -1,4 +1,4 @@
-/** The pages that have an address of their own, after the #: `#/settings` or `#/settings/agents`. The conversation has none. */
+/** What has an address of its own, after the #: a page, like `#/settings`, or a view, like `#/board`. The conversation has none. */
 
 /** @param {() => void} changed */
 export function createAddress(changed) {
@@ -9,6 +9,8 @@ export function createAddress(changed) {
       const [, name, of] = location.hash.match(/^#\/([a-z]+)(?:\/([^/]+))?$/) ?? [];
       return { name, of: of && decodeURIComponent(of) };
     },
+    /** The path of a view, without its method, which is all the address. */
+    view: () => location.hash.match(/^#\/(.+)$/)?.[1],
     go(name, of) { location.hash = of === undefined ? `/${name}` : `/${name}/${encodeURIComponent(of)}`; },
     /** Goes back to the conversation. */
     leave() {
