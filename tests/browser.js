@@ -53,6 +53,7 @@ export function createBrowser(guri) {
   const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row:not(.plain)")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
   /** Clicks on the first one that starts with a text. */
   async function clickOn(selector, text, button) {
+    await value("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"); // what floats goes to its place a frame after what is in it changed
     const box = await value(`(() => { const { x, y, width, height } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + Math.min(20, width / 2), y: y + height / 2 }; })()`);
     for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, button);
   }
