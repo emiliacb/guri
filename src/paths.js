@@ -106,7 +106,7 @@ export function createPaths(guri) {
     return message;
   };
 
-  /** Keeps or forgets a secret that its person writes. The plugin knows before, in its path <plugin>/forget if it has one, like to end a login in the service that gave it. */
+  /** Keeps a secret that its person writes, or forgets it if it is empty: they can write it again after. The plugin knows before, in its path <plugin>/forget if it has one, like to end a login in the service that gave it. */
   async function giveSecret(person, name, secret) {
     const path = `${name.split("/")[0]}/forget`;
     try {
@@ -297,9 +297,9 @@ export function createPaths(guri) {
         return isKept(guri, name, model) ? giveSecret(name, model, whole) : guri.connect(name, model, whole);
       },
     },
-    "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, null) : guri.connect(name, model, null) },
+    "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, "") : guri.connect(name, model, null) },
     "secret/read": { params: ["name"], help: "a secret that a plugin keeps for the person who asks, by its name, like <plugin>/<what>, or nothing if there is none", run: ({ name }, { person }) => read(guri, person, name) },
-    "secret/save": { params: ["name", "secret?"], help: "keep a secret for the person who asks. Without it, their screens let them write it, and with null it is forgotten", run: ({ name, secret = "" }, { person }) => save(guri, person, name, secret) },
+    "secret/save": { params: ["name", "secret?"], help: "keep a secret for the person who asks. Without it, they can write it with PUT /agents/:name/accounts/:model, and with null it is forgotten", run: ({ name, secret = "" }, { person }) => save(guri, person, name, secret) },
     "PUT /agents/:name/away": {
       by: "person bot", params: ["name?", "bridge?"], help: "choose where you are told of what no screen of yours has seen: the name of a service that you linked in the settings, or empty for nowhere. It only says who wrote and where",
       call: '{bridge}: chooses where the person who asks is told of what no screen of theirs has seen: the name of a service that they linked, or "" for nowhere. It only says who wrote and where, and you cannot write in it.',

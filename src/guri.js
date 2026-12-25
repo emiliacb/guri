@@ -414,12 +414,13 @@ export class Guri extends Db {
     this.unlocked.set(person, { key, accounts });
   }
 
-  /** A new password is a new key. The accounts that are open are sealed again with it, and the ones that are not are lost. */
+  /** A new password is a new key. The accounts that are open are sealed again with it, and the ones that are not are lost: a plugin still waits for its secret. */
   async rekey(person, password) {
     const { accounts = {} } = this.unlocked.get(person) ?? {};
     const salt = newSalt();
     const key = await keyOf(password, salt);
-    const sealed = Object.fromEntries(Object.entries(accounts).map(([model, account]) => [model, seal(key, `${person}/${model}`, account)]));
+    const names = Object.keys(this.agent(person).subscriptions).filter((name) => name in accounts || name.includes("/"));
+    const sealed = Object.fromEntries(names.map((name) => [name, accounts[name] ? seal(key, `${person}/${name}`, accounts[name]) : ""]));
     this.sql("UPDATE agents SET salt = ?, subscriptions = ? WHERE name = ?", salt, JSON.stringify(sealed), person);
     this.unlocked.set(person, { key, accounts });
   }
