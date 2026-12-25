@@ -165,6 +165,7 @@ test("a bot that needs an account asks for it in a pop-up, and the message goes 
   await write("@helper do it");
   await until(async () => (await popup("ui-dialog-title"))?.includes("Connect your Mine account"), "the pop-up");
   expect(await popup("code")).toBe("get a token");
+  await until(() => value('document.activeElement.type === "password"'), "the keys are in its field");
   await cdp("Browser.grantPermissions", { origin: URL, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
   await clickOn("Copy");
   await until(() => value('navigator.clipboard.readText().then((text) => text === "get a token")'), "the command is copied");

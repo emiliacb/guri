@@ -11,6 +11,7 @@ export function openDialog(className, title, leave, ...children) {
   const content = element("ui-dialog-content", `dialog ${className}`, element("ui-dialog-title", "", title), ...children);
   const dialog = element("ui-dialog", "", element("ui-dialog-backdrop", "backdrop"), content);
 
+  content.setAttribute("initial-focus", "none"); // each one gives the keys to its own field, which is not always the first thing that takes them
   content.setAttribute("final-focus", "none");
   dialog.setAttribute("close-on-outside-press", "false");
   dialog.addEventListener("openchange", (event) => {
