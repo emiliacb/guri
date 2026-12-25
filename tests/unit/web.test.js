@@ -33,7 +33,7 @@ test("the gateway gives the page of the UI for the browser, with only its files 
   const page = await fetch(guri.url);
   expect([page.status, page.headers.get("content-type"), page.headers.get("content-security-policy")]).toEqual([200, "text/html; charset=utf-8", CSP]);
   expect(await page.text()).toContain("/plugins/wui/page.js");
-  for (const file of ["/ui.js", "/client.js", "/sidebar.js", "/view.js", "/jobs.js", "/words.js", "/center.js", "/question.js", "/editing.js", "/changes.js", "/places.js", "/secrets.js", "/seek.js", "/options.js", "/machines.js", "/thread.js", "/markdown.js", "/plugins/wui/page.css", "/plugins/wui/sdk.js", "/plugins/wui/menu.js", "/plugins/wui/tooltip.js", "/plugins/wui/icons/more.svg"]) expect([file, await status(guri.url + file)]).toEqual([file, 200]);
+  for (const file of ["/ui.js", "/client.js", "/navigation.js", "/sidebar.js", "/view.js", "/jobs.js", "/words.js", "/center.js", "/question.js", "/editing.js", "/changes.js", "/places.js", "/secrets.js", "/seek.js", "/options.js", "/machines.js", "/thread.js", "/markdown.js", "/plugins/wui/page.css", "/plugins/wui/sdk.js", "/plugins/wui/menu.js", "/plugins/wui/tooltip.js", "/plugins/wui/icons/more.svg"]) expect([file, await status(guri.url + file)]).toEqual([file, 200]);
   for (const file of ["/guri.js", "/src/guri.js", "/config.json", "/plugins/wui/plugin.json", "/plugins/wui/sdk/package.json", "/plugins/wui/sdk/build.js", "/plugins/../config.json", "/%2e%2e/config.json"]) expect([file, await status(guri.url + file)]).toEqual([file, 404]);
   const api = await fetch(`${guri.url}/health`);
   expect([await api.json(), api.headers.get("content-security-policy"), api.headers.get("x-content-type-options")]).toEqual([{ ok: true }, CSP, "nosniff"]);
