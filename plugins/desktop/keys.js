@@ -37,16 +37,18 @@ export function createKeys({ app, navigation, field, window }) {
     if (side) return ["up", "down", "left", "right", "enter", "space", "tab", "escape", "ctrl+o", "ctrl+r", ...(side.rows[side.chosen]?.actions ?? []).map(({ key }) => key)];
     if (chosen >= 0) return ["up", "down", "tab", "enter", "escape"];
     if (navigation.picked() !== undefined) return ["up", "down", "enter", "escape"];
-    return ["escape", "ctrl+o", ...(!field.text() ? ["up", "down", "left", "backspace"] : at < 0 ? [] : ["up", "down"])];
+    return ["escape", "ctrl+o", ...(!field.text() ? ["up", "down", "left", "right", "backspace"] : at < 0 ? [] : ["up", "down"])];
   }
 
   return {
     /**
      * @param {Record<string, any>} [others] the ones of what is over the conversation, instead of its own
+     * @param {Record<string, any>} [first] the ones that go before its own, while no sidebar has the keys
      * @param {boolean} [isFree] whether the shortcuts work now. One that is a letter is only for who writes nothing
      */
-    update(others, isFree) {
+    update(others, first, isFree) {
       const all = others ?? Object.fromEntries([...wanted(), "pageup", "pagedown"].map((key) => [key, key.startsWith("page") ? ["page", key === "pageup" ? -1 : 1] : ["press", key]]));
+      if (!others && !["left", "right"].some((where) => navigation.sidebar(where).focused)) Object.assign(all, first);
       if (isFree) for (const key of allPressed(navigation.shortcuts)) if (key.length > 1 || others || !field.text()) all[key.length > 1 || !others ? key : `free ${key}`] = ["press", key];
       if (JSON.stringify(all) === last) return;
       last = JSON.stringify(all);

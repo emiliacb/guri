@@ -2,8 +2,8 @@
 import { awayOptions, levelOptions } from "./alerts.js";
 import { viewOf } from "./view.js";
 
-/** A private conversation has the name of its agent, what a view shows is not a channel, and the name is written in its row. */
-export const canRename = ({ view, header, name, listed = true }) => !view && !header && listed && (name.startsWith("#") || name.includes("/"));
+/** A private conversation has the name of its agent, what a view shows is not a channel, and the name is written in its row, which a task in its part has no room for. */
+export const canRename = ({ view, header, part, name, listed = true }) => !view && !header && !part && listed && (name.startsWith("#") || name.includes("/"));
 
 /**
  * @typedef {{ title: string, is?: string, key?: string, checked?: boolean, inside?: Option[], run?: () => void }} Option with `inside`, one of those is the one that it has now. `is` names the ones that a screen can do its own way
