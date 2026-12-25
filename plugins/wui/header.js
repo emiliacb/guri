@@ -6,6 +6,7 @@ import { button, element } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
+import { phone } from "./phone.js";
 import { newsDot } from "./sidebar.js";
 import { withHint } from "./tooltip.js";
 
@@ -92,6 +93,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
         title.replaceChildren(...(field ? [field] : page ? [element("span", "last", name)] : name ? names(name) : [element("span", "nowhere", "guri")]));
         if (field) attend(field);
       }
+      if (isNew(agents.node, "place", phone.matches)) (phone.matches ? header : about).after(agents.node);
       agents.node.hidden = !page?.tabs;
       agents.update(page?.tabs ?? [], navigation.center.chosen() === "tabs");
       about.textContent = about.title = renaming ? "" : description ?? "";
