@@ -3,7 +3,7 @@ import { FLOATING, choiceNode, col, icon, row, text } from "./elements.js";
 import { signs } from "./keys.js";
 
 const seekRow = ({ start }, hint) => row({ h: 43, px: 14, pb: 1, gap: 9, wide: true, sides: [0, 0, 1, 0] }, icon("search", { size: 15 }),
-  { t: "field", key: "find", value: start, picked: !/[@#/]$/.test(start), color: "text", grow: 1, basis: 0, hint, label: hint, submit: ["found"], keys: { up: ["step", -1], down: ["step", 1], tab: ["step", 1], escape: ["leave"] } });
+  { t: "field", key: "find", value: start, picked: !/[@#/]$/.test(start), color: "text", line: 17, pt: 1, grow: 1, basis: 0, hint, label: hint, submit: ["found"], keys: { up: ["step", -1], down: ["step", 1], tab: ["step", 1], escape: ["leave"] } });
 
 /** @param {any} app @param {{ items: any[], chosen: number }} drawer @param {{ start: string }} seeking @param {string} from the key of what it opens next to @param {string} [notice] what went wrong */
 export function finderTree(app, { items, chosen }, seeking, from, notice) {
