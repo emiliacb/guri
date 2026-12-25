@@ -13,9 +13,9 @@ function crumbs(app, name) {
     const place = !last && app.places().find((one) => one.name === path);
     const said = titleOf(app.views(), path);
     const isPage = said !== path;
-    const sign = i ? text("/", { color: "quiet", size: 15, track: -0.01, pl: 5, pr: 4 }) : isPage ? undefined : name.startsWith("@") ? avatar(app, part) : text("#", { color: "quiet", size: 15, track: -0.01 });
+    const sign = i ? text("/", { color: "quiet", size: 15, track: -0.01, pl: 4, pr: 4 }) : isPage ? undefined : name.startsWith("@") ? avatar(app, part) : text("#", { color: "quiet", size: 15, track: -0.01 });
     const gap = !i && !isPage && name.startsWith("@") && row({ w: 8 });
-    const shown = text(isPage ? said : i ? part : part.slice(1), { size: 15, weight: last ? 600 : 400, track: -0.01, color: last ? "text" : "quiet", cut: last });
+    const shown = text(isPage ? said : i ? part : part.slice(1), { size: 15, weight: last ? 600 : 400, track: place ? 0 : -0.01, color: last ? "text" : "quiet", cut: last });
     return [sign, gap, place ? row({ key: `up ${place.id}`, radius: 5, hover: "hover", role: "button", label: said, help: `Go to ${said}`, do: ["go", place.id] }, shown) : shown];
   });
 }
