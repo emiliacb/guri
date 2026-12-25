@@ -5,7 +5,7 @@ import { setKeys } from "../../src/config.js";
 import { addTasks, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, still, value, write } = createBrowser(guri);
 const [ALT, SHIFT] = [1, 8];
 const MAIN = process.platform === "darwin" ? 4 : 2; // Cmd or Ctrl
 const CODES = { ArrowUp: 38, ArrowDown: 40, k: 75, b: 66 };
@@ -119,6 +119,10 @@ test("? shows all the keys, finds one and does what it does, but it is a letter 
   await gone(".menu");
   await press("?", "?");
   await has(".keys");
+  await still();
+  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, { x: 20, y: 20 });
+  await Bun.sleep(300);
+  await has(".keys"); // only a finger closes it from outside
   await press("Escape");
   await gone(".keys");
   expect([await draft(), await value("document.activeElement.id")]).toEqual(["", "field"]);

@@ -100,7 +100,7 @@ ui-dialog-title { display: block; font-size: 16px; font-weight: 600; letter-spac
 .said-whole { overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
 .keys { padding: 16px 0 0; }
 .keys ui-dialog-title { padding: 0 14px 4px; }
-.keys .options { max-height: min(420px, 60dvh); }
+.keys .options { max-height: min(420px, var(--height) * 0.6); }
 .keys h2 { padding: 10px 9px 4px; color: var(--quiet); font-size: 12.5px; font-weight: 600; }
 .keys .option span { flex: 1; }
 ui-field small { color: var(--quiet); font-size: 12.5px; }
