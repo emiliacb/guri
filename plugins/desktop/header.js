@@ -1,5 +1,5 @@
 /** What is above the conversation: where it is, and what that channel is for. */
-import { titleOf } from "guri/ui";
+import { channelText, headOf, titleOf } from "guri/ui";
 import { avatar, badge, iconButton, row, space, text } from "./elements.js";
 import { LIGHTS } from "./left.js";
 
@@ -17,6 +17,15 @@ function crumbs(app, name) {
     const shown = text(isPage ? said : i ? part : part.slice(1), { size: 15, weight: last ? 600 : 400, track: -0.01, color: last ? "text" : "quiet", cut: last });
     return [sign, gap, place ? row({ key: `up ${place.id}`, radius: 5, hover: "hover", role: "button", label: said, help: `Go to ${said}`, do: ["go", place.id] }, shown) : shown];
   });
+}
+
+/** What is below the header: the goal of the channel with its date. */
+export function goalTree(app) {
+  const channel = app.places().find(({ id }) => id === app.state.channel);
+  const { goal } = headOf(app.places(), app.state.channel, app.views());
+  const wants = [goal, channel && channelText({ deadline: channel.deadline })].filter(Boolean).join(" · ");
+  return wants && row({ key: "goal", h: 32, px: 20, pb: 1, gap: 7, wide: true, sides: [0, 0, 1, 0] },
+    text(wants, { size: 13, color: "quiet", cut: true, shrink: true, help: wants }));
 }
 
 /** It is in the same place when its sidebar is hidden, and then it says if there is something new in it. */
