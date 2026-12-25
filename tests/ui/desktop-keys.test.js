@@ -8,6 +8,7 @@ const desktop = createDesktop(guri);
 const { focus, hear, key, press, said, sees, shown, text, write } = desktop;
 const ids = {};
 
+const barKeys = (title) => said("menu").find((item) => item.title === title).keys;
 const isOn = (name) => until(() => said("title") === name, `${name}, and it is ${said("title")}`);
 const clear = () => desktop.state.window.write("draft", "");
 
@@ -22,9 +23,12 @@ beforeAll(async () => {
 });
 afterAll(() => desktop.stop());
 
-test("the search opens from anywhere, and Escape goes back", async () => {
+test("the search opens from anywhere, also from the settings, and Escape goes back", async () => {
+  await hear({ act: ["settings"] });
+  await sees("How others see you here");
   await key("cmd+k");
   await until(() => focus() === "find");
+  expect(shown()).not.toContain("How others see you here");
   await key("escape");
   await until(() => focus() === "draft");
 });
@@ -81,4 +85,35 @@ test("the options are opened from the list of the keys too", async () => {
   await sees("Notify me of");
   expect(said("focus")).toBe("");
   await key("escape");
+});
+
+test("a shortcut is changed by pressing it, and the menu bar has it too", async () => {
+  await hear({ act: ["settings"] });
+  await press("section shortcuts");
+  await press("⌘K: Searches");
+  await sees("Press the keys…");
+  expect(barKeys("Go to or Create…")).toBe("");
+  await key("a");
+  await sees("a shortcut is a letter");
+  await key("cmd+y");
+  await sees("⌘Y");
+  expect(guri.config.keys.emilia).toEqual({ search: "main+y" });
+  expect(barKeys("Go to or Create…")).toBe("cmd+y");
+  await press("⌘Y: Searches");
+  await key("escape");
+  await until(() => !shown().includes("Press the keys…"));
+  await press("⌘Y: Searches");
+  await key("backspace");
+  await sees("⌘K");
+  expect(guri.config.keys).toBeUndefined();
+});
+
+test("another main key changes them all", async () => {
+  await guri.call("PUT /keys", { name: "main", keys: "option" }, { person: "emilia" });
+  await sees("⌥K");
+  expect(barKeys("Left Sidebar")).toBe("alt+b");
+  await key("escape");
+  expect(await key("cmd+k")).toBe(false);
+  await key("alt+k");
+  await until(() => focus() === "find");
 });
