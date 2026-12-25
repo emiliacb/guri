@@ -88,6 +88,14 @@ test("Ctrl+X takes the arrows to the messages, to change one, copy it or go back
   await until(() => !desktop.nodes().some(({ ring }) => ring));
 });
 
+test("the field has no caret while the arrows are in the left sidebar", async () => {
+  const away = () => desktop.nodes().find((node) => node.key === "draft").away;
+  await key("left");
+  await until(away);
+  await key("escape");
+  await until(() => !away());
+});
+
 test("Ctrl+O opens the options of the channel", async () => {
   await key("ctrl+o");
   await sees("Notify me of");
