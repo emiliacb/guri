@@ -143,6 +143,53 @@ test("the menu of a channel gives it another name", async () => {
   await sees("orchard");
 });
 
+test("an image is attached to what is written", async () => {
+  desktop.image = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0]).toString("base64");
+  await desktop.hear({ act: ["attach"], files: ["/a/photo.png"] });
+  await until(() => /\[image \w+\.jpg\]/.test(text()));
+  await key("enter");
+  await until(() => said("image"));
+});
+
+test("what waits for its image is not what another message says now", async () => {
+  const { app, state } = desktop.state;
+  const { call } = app;
+  let upload;
+  app.call = (path, input) => path === "POST /images" ? new Promise((done) => { upload = () => done({ text: "[image b.jpg]" }); }) : call(path, input);
+  await write("not a change ");
+  await desktop.hear({ act: ["attach"], files: ["/a/photo.png"] });
+  await key("enter");
+  state.editing = { id: 1, author: "emilia", channel: state.channel, versions: 1, text: "", draft: "" };
+  upload();
+  await until(() => text().includes("[image b.jpg]"));
+  await Bun.sleep(50);
+  expect(text()).toContain("not a change");
+  state.editing = undefined;
+  app.call = call;
+  await desktop.hear({ typed: "draft", text: "", before: 0, n: 999 });
+  desktop.state.window.write("draft", "");
+});
+
+test("what waits for its image is not sent to another channel", async () => {
+  const { app } = desktop.state;
+  const { call } = app;
+  let upload;
+  app.call = (path, input) => path === "POST /images" ? new Promise((done) => { upload = () => done({ text: "[image a.jpg]" }); }) : call(path, input);
+  await write("only for you ");
+  await desktop.hear({ act: ["attach"], files: ["/a/photo.png"] });
+  await key("enter");
+  await press("#sales");
+  await until(() => said("title") === "#sales");
+  upload();
+  await until(() => text().includes("[image a.jpg]"));
+  await Bun.sleep(50);
+  expect(text()).toContain("only for you");
+  expect(guri.find("m.content ->> '$.text' LIKE '%only for you%'")).toEqual([]);
+  app.call = call;
+  await desktop.hear({ typed: "draft", text: "", before: 0, n: 999 });
+  desktop.state.window.write("draft", "");
+});
+
 test("a notification that is clicked opens its channel", async () => {
   const channel = guri.channelId("sales");
   desktop.state.app.onNotify({ channel, title: "ana wrote in #sales", text: "hello" });
