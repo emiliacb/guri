@@ -161,7 +161,7 @@ export function createTasks(guri) {
     changed({ channel, content }) { if (content.task || (known.has(channel) && content.text !== undefined)) read(channel); },
     /** The agent of a task said how it ended. It is told once, and not again because the result of another task came later. */
     ended({ channel, rows }, { done }) {
-      const isLate = askedIn(rows).content.ended && guri.find("m.content ->> '$.ended' = ?", channel).length;
+      const isLate = askedIn(rows).content.ended && guri.find("m.content ->> '$.ended' = ? AND m.id > ?", channel, lastAsk(known.get(channel)).id).length;
       if (done !== undefined && !isLate) tell(channel, `is done: ${done}`);
     },
   };

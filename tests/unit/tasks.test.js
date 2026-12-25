@@ -53,6 +53,11 @@ test("a task is a private channel of the agent that does it, and its result wake
   write(guri, "make it blue", "helper/emilia/page");
   await settle(guri);
   expect(texts(guri, "terminal").filter((text) => text.startsWith("The task"))).toHaveLength(2);
+
+  provider.at = { "helper/emilia/page": [[call("POST /tasks", { name: "photo", goal: "it is taken", text: "take it" })], "I asked for it", [call("task/done", { result: "with a photo" })], "ok"], "helper/emilia/photo": [[call("task/done", { result: "P" })], "ok"] };
+  write(guri, "add a photo", "helper/emilia/page");
+  await settle(guri);
+  expect(texts(guri, "terminal").filter((text) => text.startsWith("The task")).at(-1)).toEndWith("with a photo");
   close(guri);
 });
 
