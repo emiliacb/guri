@@ -6,6 +6,11 @@ nav .top { display: flex; flex: none; align-items: center; justify-content: spac
 nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 nav:not(.drawer > nav) .hide { display: none; }
 
+.links:not(:empty) { padding: 0 10px 10px; }
+.view-link { display: flex; align-items: center; height: 32px; border-radius: 8px; color: var(--quiet); }
+.view-link .open { flex: 1; padding-left: 8px; }
+.view-link .news { margin-right: 8px; }
+
 .find {
   display: flex;
   flex: none;
@@ -43,9 +48,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 .tab.unseen::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
 .acts { display: flex; flex: none; padding-right: 4px; }
 .act { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--quiet); }
-.current:is(.row, .open) { background: var(--selected); color: var(--text); font-weight: 500; }
+.current:is(.row, .view-link, .open) { background: var(--selected); color: var(--text); font-weight: 500; }
 .unseen { color: var(--text); font-weight: 600; }
-
 
 /* What a row has inside is below it, under its name. */
 .nested, .naming { margin-left: calc(var(--depth, 0) * 14px); }
@@ -74,7 +78,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .row.after::after { inset: auto 6px -1px; }
 
 /* Only who uses the keys needs to know which one they are on. */
-[data-by="keys"] :is(.row, .tab).chosen { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
+[data-by="keys"] :is(.row, .tab, .view-link, .find, .me).chosen { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
 [data-by="keys"] .row.chosen { background: var(--hover); }
 [data-by="keys"] .row.chosen.current { background: var(--selected); }
 [data-by="keys"] :is(.row, .tab).held { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent), var(--floating); }
@@ -86,7 +90,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .row:not(:hover, :focus-within, .chosen) .extra { display: none; }
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
-  .row.channel:hover:not(.current), .me:hover { background: var(--hover); color: var(--text); }
+  .row.channel:hover:not(.current), .view-link:hover:not(.current), .me:hover { background: var(--hover); color: var(--text); }
   .status .open:hover { color: var(--text); }
   .act:hover { background: var(--hover); color: var(--text); }
   .find:hover { border-color: var(--strong); }
@@ -98,7 +102,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .drawer nav { width: 100%; border: 0; }
 
 @media (max-width: 759.98px), (pointer: coarse) {
-  .row, .open, .nested .open, .find { height: 44px; }
+  .row, .view-link, .open, .nested .open, .find { height: 44px; }
   .status, .status .open { height: 40px; }
   .act { width: 40px; height: 40px; }
   .tab { height: 40px; }
