@@ -105,6 +105,11 @@ export function createChat({ app, window, image, address }) {
     window.show("over", menu.isOpen() ? col({ pin: [0, 0, 0, 0] }, over, menu.tree()) : over);
   }
 
+  /** A board has all that is at the right. */
+  const hasRight = () => !navigation.isEmpty("right") && (navigation.sidebar("right").focused || center.now()?.view.kind !== "board");
+  /** The one that has the keys is always seen. */
+  const isSeen = (where) => (where === "left" || hasRight()) && (navigation.sidebar(where).focused || (where === "right" && isNarrow() ? over : !state.hidden[where]));
+
   function draw() {
     const shownView = center.now();
     app.look(focused && !settings.isOpen() && !center.isAlone());
@@ -126,8 +131,8 @@ export function createChat({ app, window, image, address }) {
     const messages = app.messages(channel);
     const shown = messages.slice(-size);
     const queue = work.queued(channel).filter((one) => !edits.isOn(one)); // the one that is being changed is where it is written
-    const seen = !state.hidden.left;
-    const isRight = navigation.sidebar("right").focused || (isNarrow() ? over : !state.hidden.right && shownView?.view.kind !== "board");
+    const seen = isSeen("left");
+    const isRight = isSeen("right");
     const right = isRight && !isNarrow();
     const asked = center.isAlone() ? undefined : navigation.question.shown();
     const drawer = navigation.drawer();
@@ -137,7 +142,7 @@ export function createChat({ app, window, image, address }) {
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       seen && leftTree(app, sidebar, keysOf("search")),
       col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
-        headerTree(app, { left: seen, right, news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, keys: keysOf("sidebar") }),
+        headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, keys: keysOf("sidebar") }),
         !center.isAlone() && goalTree(app),
         shownView ? center.tree(shownView, window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0)) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, edits, open: isOpen, peek }),
         !center.isAlone() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far })),
@@ -250,10 +255,10 @@ export function createChat({ app, window, image, address }) {
     ask: (i) => navigation.question.pick(i),
     center: (...what) => center.act(...what),
     side(where) {
-      if (where === "right" && isNarrow()) {
-        over = !over;
-        navigation.close();
-      } else state.hidden[where] = !state.hidden[where];
+      const was = isSeen(where);
+      if (where === "right" && isNarrow()) over = !was;
+      else state.hidden[where] = was;
+      if (was) navigation.close();
     },
     stop: () => app.work(channel) && navigation.edit("DELETE /channels/:channel/turn", { channel }),
     before: () => { size += PAGE; },
