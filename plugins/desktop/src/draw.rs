@@ -2,7 +2,7 @@
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, CaretStyle, Color, Cursor, Cx, Cycle, El, HelpLook, Image, KeyEvent, Link, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Tx};
+use rune::{Align, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, HelpLook, Image, KeyEvent, Link, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Tx};
 
 use crate::chord::chord;
 use crate::motion;
@@ -320,6 +320,10 @@ impl Drawing<'_> {
         }
         if is(node, "hovered") {
             made = made.group_opacity(0.0, 1.0);
+            if let Some(ms) = number(node.get("fades")) {
+                let slow = Curve::tween(ms / 1000.0, Easing::EASE);
+                made = made.group_motion(slow, slow);
+            }
         }
         if is(node, "unhovered") {
             made = made.group_opacity(1.0, 0.0);
