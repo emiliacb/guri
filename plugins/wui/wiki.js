@@ -6,7 +6,7 @@ import { button, element } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
-import { markdownNodes } from "./markdown.js";
+import { messageNodes } from "./markdown.js";
 import { drawTasks } from "./tasks.js";
 import { withHint } from "./tooltip.js";
 
@@ -78,8 +78,8 @@ export function createWiki(app, navigation, on) {
     const { author, at } = message;
     const [text, below] = node.children;
     Object.assign(node, { message, stop: `message ${message.id}` });
-    if (isNew(node, "text", [message.content.text, pages.map(({ link }) => link)])) {
-      text.replaceChildren(...markdownNodes(message.content.text));
+    if (isNew(node, "text", [message.content.text, message.content.images, pages.map(({ link }) => link)])) {
+      text.replaceChildren(...messageNodes(app, message.content));
       linkPages(text, pages);
     }
     if (isNew(node, "who", [author, app.colorOf(author)])) below.children[0].replaceChildren(avatar(app, author));
