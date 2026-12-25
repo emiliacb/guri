@@ -1,5 +1,5 @@
 /** The fields over everything that say what fits below: the one that goes to a place or creates it, and the one that finds a key. */
-import { FLOATING, away, choiceNode, col, icon, row, text } from "./elements.js";
+import { FLOATING, away, choiceNode, col, dialog, icon, row, text } from "./elements.js";
 import { signs } from "./keys.js";
 
 const seekRow = ({ start }, hint) => row({ h: 43, px: 14, pb: 1, gap: 9, wide: true, sides: [0, 0, 1, 0] }, icon("search", { size: 15 }),
@@ -16,12 +16,11 @@ export function finderTree(app, { items, chosen }, seeking, from, notice) {
 
 /** All the keys, to find one and to do what it does. */
 export function keysTree({ items, chosen }, seeking) {
-  return col({ pin: [0, 0, 0, 0], middle: true, center: true, fill: "#00000052", modal: ["leave"] },
-    col({ key: "finder", w: 420, pad: 1, pt: 17, radius: 14, fill: "raised", border: "line", shadow: [16, 50, 0.25, 0.25], enter: true, role: "dialog", label: "Keys" },
-      text("Keys", { size: 16, weight: 600, track: -0.01, px: 14, pb: 4, role: "heading" }),
-      seekRow(seeking, seeking.hint),
-      col({ key: "found", scroll: "y", maxh: 420, pad: 5, wide: true, role: "list" }, items.map(({ title, help, header }, i) => header
-        ? text(title, { size: 12.5, weight: 600, color: "quiet", px: 9, pt: 10, pb: 4, role: "heading" })
-        : row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: 7, wide: true, role: "option", label: help, checked: i === chosen, hover: "hover", ...(i === chosen && { fill: "hover" }), do: ["word", i] },
-          text(help[0].toUpperCase() + help.slice(1), { cut: true, grow: 1, basis: 0, shrink: true }), text(signs(title), { size: 11.5, color: "quiet" }))))));
+  return dialog({ key: "finder", w: 420, pad: 1, pt: 17, label: "Keys" }, ["leave"],
+    text("Keys", { size: 16, weight: 600, track: -0.01, px: 14, pb: 4, role: "heading" }),
+    seekRow(seeking, seeking.hint),
+    col({ key: "found", scroll: "y", maxh: 420, pad: 5, wide: true, role: "list" }, items.map(({ title, help, header }, i) => header
+      ? text(title, { size: 12.5, weight: 600, color: "quiet", px: 9, pt: 10, pb: 4, role: "heading" })
+      : row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: 7, wide: true, role: "option", label: help, checked: i === chosen, hover: "hover", ...(i === chosen && { fill: "hover" }), do: ["word", i] },
+        text(help[0].toUpperCase() + help.slice(1), { cut: true, grow: 1, basis: 0, shrink: true }), text(signs(title), { size: 11.5, color: "quiet" })))));
 }

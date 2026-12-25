@@ -1,6 +1,6 @@
 /** The dialog that asks for something: a yes, a secret, or what a setting needs. There is one at a time. */
 import { isLink, withoutSpaces } from "guri/ui";
-import { button, col, field, icon, linkText, row, text } from "./elements.js";
+import { button, col, dialog, field, icon, linkText, row, text } from "./elements.js";
 
 const isWritten = ({ type }) => type !== "choice";
 const keyOf = (i) => `form ${i}`;
@@ -81,16 +81,15 @@ export function createForm({ window, redraw, focus, menu }) {
     tree(copied) {
       const { title, help, command, fields, confirm, chosen, problem, busy, label, danger } = form;
       const says = (words) => words && text(words, { color: "quiet", wrap: true });
-      return col({ pin: [0, 0, 0, 0], middle: true, center: true, fill: "#00000052", modal: ["form", "cancel"] },
-        col({ key: "form", w: 420, pad: 21, radius: 14, fill: "raised", border: "line", shadow: [16, 50, 0.25, 0.25], enter: true, role: "dialog", label: title },
-          text(title, { size: 16, weight: 600, track: -0.01, role: "heading", wrap: true }),
-          col({ gap: 14, wide: true, pt: fields.length ? 8 : 6 }, says(help),
-            command && fields.length > 0 && says("Run this in a terminal of yours, and paste here what it gives you:"),
-            command && row({ gap: 8, pl: 13, pr: 7, py: 7, radius: 9, fill: "back", border: "line", wide: true }, (isLink(command) ? linkText : text)(command, { mono: true, size: 13, line: 15, select: true, grow: 1, basis: 0, shrink: true, ...(isLink(command) && { color: "accent", under: "accent" }), ...(fields.length ? { cut: true } : { anywhere: true }) }), button(copied ? "Copied" : "Copy", ["copy", command], "", { minw: 82, small: true, icon: copied ? "check" : "copy", sign: 14, key: "copy the command" })),
-            fields.map((one, i) => inputNode(one, i, i === fields.length - 1, chosen[i])),
-            says(confirm),
-            problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),
-            row({ gap: 8, end: true, wide: true, pt: fields.length ? 4 : command ? 0 : 6 }, label ? [button("Cancel", ["form", "cancel"], "", { key: "cancel" }), button(label, ["form", "save"], danger ? "danger" : "primary", { key: "save", off: busy })] : button("Done", ["form", "cancel"], "primary", { key: "cancel" })))));
+      return dialog({ key: "form", w: 420, pad: 21, label: title }, ["form", "cancel"],
+        text(title, { size: 16, weight: 600, track: -0.01, role: "heading", wrap: true }),
+        col({ gap: 14, wide: true, pt: fields.length ? 8 : 6 }, says(help),
+          command && fields.length > 0 && says("Run this in a terminal of yours, and paste here what it gives you:"),
+          command && row({ gap: 8, pl: 13, pr: 7, py: 7, radius: 9, fill: "back", border: "line", wide: true }, (isLink(command) ? linkText : text)(command, { mono: true, size: 13, line: 15, select: true, grow: 1, basis: 0, shrink: true, ...(isLink(command) && { color: "accent", under: "accent" }), ...(fields.length ? { cut: true } : { anywhere: true }) }), button(copied ? "Copied" : "Copy", ["copy", command], "", { minw: 82, small: true, icon: copied ? "check" : "copy", sign: 14, key: "copy the command" })),
+          fields.map((one, i) => inputNode(one, i, i === fields.length - 1, chosen[i])),
+          says(confirm),
+          problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),
+          row({ gap: 8, end: true, wide: true, pt: fields.length ? 4 : command ? 0 : 6 }, label ? [button("Cancel", ["form", "cancel"], "", { key: "cancel" }), button(label, ["form", "save"], danger ? "danger" : "primary", { key: "save", off: busy })] : button("Done", ["form", "cancel"], "primary", { key: "cancel" }))));
     },
   };
 }
