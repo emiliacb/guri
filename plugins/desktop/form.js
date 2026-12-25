@@ -70,6 +70,11 @@ export function createForm({ window, redraw, focus, menu }) {
       focus(fields.some(isWritten) ? keyOf(fields.findIndex(isWritten)) : "");
       redraw();
     },
+    /** Says something else in the place of its help. */
+    tell(help) {
+      if (form) form.help = help;
+      redraw();
+    },
     close() { if (form) close(); },
     act: (what, ...given) => form && does[what]?.(...given),
     /** @param {boolean} copied whether the command was just copied */

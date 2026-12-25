@@ -1,7 +1,8 @@
-/** Logging in with another service in both screens, with a Google that is not Google and a real browser. */
+/** Logging in with another service in the three screens, with a Google that is not Google and a real browser. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { URL as PAGE, createBrowser } from "../browser.js";
+import { createDesktop } from "../desktop.js";
 import { SECRET, createGoogle, dataWith } from "../google.js";
 import { PASSWORD, createGateway, provider, until } from "../setup.js";
 import { createTerminal, plain } from "../terminal.js";
@@ -226,3 +227,60 @@ test("who has an invitation links their account in the terminal too", async () =
   expect(linked("leo")).toBe("leo@example.com");
   expect(terminal.output).not.toContain("a password of leo");
 }, 30_000);
+
+test("the desktop opens the browser, which comes back to it, and it links and unlinks in its settings", async () => {
+  const desktop = createDesktop(guri);
+  const { press, sees, sent } = desktop;
+  const inBrowser = async (account) => {
+    google.account = account;
+    const { open } = await until(() => sent.findLast((line) => line.open), "the browser opens");
+    sent.length = 0;
+    await cdp("Page.navigate", { url: open });
+    await choose();
+  };
+  const [emi, nobody] = [{ sub: "1001", email: "emi@example.com" }, { sub: "9009", email: "nobody@example.com" }];
+  await desktop.open();
+  await press("Log in with Google");
+  await sees("Choose your account in the page");
+  await inBrowser(nobody);
+  await sees("nobody here has linked that account of Google yet");
+  await press("Log in with Google");
+  await until(() => sent.some((line) => line.open));
+  sent.length = 0;
+  await press("Checking your account of Google…"); // the page was closed
+  await inBrowser(emi);
+  await sees("sales");
+  expect(sent).toContainEqual({ front: true });
+  expect(desktop.secrets.kept.size).toBe(1);
+
+  await desktop.hear({ act: ["settings"] });
+  await press("section accounts");
+  await press("Unlink: Stop logging in with Google");
+  await press("save");
+  await until(() => linked("emilia") === "");
+  await press("Link: Log in with Google");
+  await desktop.write(PASSWORD);
+  await press("save");
+  await sees("Choose your account in the page");
+  await press("cancel");
+  await Bun.sleep(50);
+  expect(desktop.shown()).not.toContain("it was cancelled");
+  sent.length = 0;
+  await press("Link: Log in with Google");
+  await desktop.write(PASSWORD);
+  await press("save");
+  await inBrowser(emi);
+  await sees("can log in as you now");
+  expect(linked("emilia")).toBe("emi@example.com");
+
+  guri.unlocked.clear();
+  guri.sql("UPDATE sessions SET key = ''");
+  await press("Change: Mine");
+  await desktop.write("token-DESKTOP");
+  await press("save");
+  await sees("Write your password");
+  await desktop.write(PASSWORD);
+  await press("save");
+  await until(async () => await guri.accountOf("emilia", "mine", "helper").catch(() => "") === "token-DESKTOP");
+  desktop.stop();
+}, 40_000);
