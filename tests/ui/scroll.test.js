@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addPlugin, addTasks, addViews, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, has, login, open, opens, press, still, value } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, press, still, value } = createBrowser(guri);
 const node = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
 const scrollTo = (selector, to) => value(`${node(selector)}.scrollTo(${JSON.stringify(to)})`);
 /** What it fades at each side, in px. @param {string} [part] the strip of one with a border */
@@ -56,6 +56,26 @@ test("the ring of what the keys are on is inside what fades", async () => {
 test("the fade of the conversation begins under the message that stays over it", async () => {
   await has("#pinned");
   expect(await value('getComputedStyle(document.querySelector("#scroll")).getPropertyValue("--covered") === document.querySelector("#pinned").offsetHeight + "px"')).toBe(true);
+});
+
+test("the left sidebar of a phone fades under its bar, and at the top when it goes down", async () => {
+  const both = () => value('(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return [getComputedStyle(document.querySelector("#left")).getPropertyValue("--fade-start"), getComputedStyle(document.querySelector("#left .foot"), "::before").getPropertyValue("--fade-end")]; })()');
+  const phone = (is) => until(() => value(`document.documentElement.hasAttribute("data-phone") === ${is}`), "a phone or not");
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 1, mobile: true });
+  await phone(true);
+  await click('#header [aria-label="Show the left sidebar"]');
+  await has("#left .foot");
+  await scrollTo("#left", { top: 0 });
+  expect(await both()).toEqual(["0px", "96px"]);
+  await scrollTo("#left", { top: 99999 });
+  expect(await both()).toEqual(["24px", "0px"]);
+  await press("Escape");
+  await gone("#left");
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await size(1300, 760);
+  await phone(false);
+  await has("#left");
 });
 
 test("a box with a border fades what is in it, takes no more room and still goes away", async () => {
