@@ -3,16 +3,26 @@ import { parseMarkdown } from "guri/ui";
 import { act, col, row, text } from "./elements.js";
 
 const SIZE = 15;
-const LINE = 22.5;
 const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
 const HEADINGS = [{ size: 19.05, track: -0.01 }, { size: 16.95 }];
+const LINK = /\[\[([^[\]\n]+)\]\]/; // to another page, in one
 const IMAGE = /\[image ([0-9a-f]{16}\.jpg)\]/;
 
-const runsOf = (app, spans) => spans.map(({ text: s, bold, italic, strike, code, href }) => ({
+const isPage = ({ pages }) => Boolean(pages); // only pages.js gives them
+
+/** A name in the text of a page goes to that page. */
+function linked(app, run) {
+  if (run.mono || run.do || !LINK.test(run.s) || !isPage(app)) return [run];
+  return run.s.split(LINK).flatMap((s, i) => i % 2 ? [{ ...run, s, ...(!app.pages.some(({ link }) => link === s.trim().toLowerCase()) ? { color: "quiet", dashed: true, under: "quiet" } : { color: "accent", under: "accent" }), ...(app.chosen === `link ${s.trim()}` && { fill: "selected" }), do: ["center", "follow", `link ${s.trim()}`] }] : s ? [{ ...run, s }] : []);
+}
+
+const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, code, href }) => linked(app, {
   s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && { do: ["open", href], under: "quiet" }),
 }));
 
-const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), size: SIZE, line: LINE, color: "text", wrap: true, pretty: true, select: true, wide: true, ...props });
+const lineOf = (app) => isPage(app) ? 24 : 22.5;
+
+const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), size: SIZE, line: lineOf(app), color: "text", wrap: true, pretty: true, select: true, wide: true, ...props });
 
 /** Each column is as wide as its longest text if they all fit, and else they share the room. */
 function tableNode(app, rows) {
@@ -26,7 +36,7 @@ function tableNode(app, rows) {
 function blockNode(app, block, key) {
   if (block.type === "paragraph") return written(app, block.spans);
   if (block.type === "heading") {
-    const look = { size: SIZE, weight: 650, ...HEADINGS[block.level - 1] };
+    const look = block.level === 1 && isPage(app) ? { size: 17, weight: 600, track: -0.01 } : { size: SIZE, weight: 650, ...HEADINGS[block.level - 1] };
     return written(app, block.spans, { ...look, line: look.size * 1.4, role: "heading", level: block.level });
   }
   if (block.type === "rule") return col({ h: 1, wide: true, fill: "line" });
@@ -36,7 +46,7 @@ function blockNode(app, block, key) {
     col({ scroll: "x", key: `${key} code`, wide: true, px: 13, py: 9 }, text(block.text, { mono: true, size: 13.05, line: 20.2275, select: true })),
     row({ pin: [5, 5, null, null], hovered: true }, act("copy", "Copy", ["copy", block.text], { fill: "raised", key: `${key} copy` })));
   if (block.type === "list") return col({ wide: true }, block.items.map((item, i) => row({ middle: false, wide: true, ...(item.apart && { pt: 6 }) },
-    text(item.mark, { size: SIZE, line: LINE, tabular: true, color: "quiet", minw: block.ordered ? 24 : 18.75 }),
+    text(item.mark, { size: SIZE, line: lineOf(app), tabular: true, color: "quiet", minw: block.ordered ? 24 : 18.75 }),
     col({ grow: 1, basis: 0, shrink: true }, nodesOf(app, item.blocks, `${key}.${i}`).map((node, at) => item.blocks[at].apart ? col({ pt: 6, wide: true }, node) : node)))));
   return tableNode(app, block.rows);
 }

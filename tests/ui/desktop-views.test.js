@@ -46,6 +46,9 @@ test("the arrows choose a row, and an action that cannot be undone asks first", 
   await sees("It will not be written again.");
   await key("enter");
   await until(() => !shown().includes("check the mail"));
+  await key("down"); // there is nothing to choose
+  await key("up");
+  await sees("Routines");
 });
 
 test("a board has its columns, and the arrows go through them", async () => {
@@ -57,4 +60,70 @@ test("a board has its columns, and the arrows go through them", async () => {
   await sees("It goes away.");
   await key("enter");
   await until(() => guri.dropped === 1);
+});
+
+test("a page is created, and written where it is read", async () => {
+  await press("Wiki");
+  await press("New page");
+  await write("Lisbon trip");
+  await key("enter");
+  await sees("What you write below is the first part of the page.");
+  await until(() => focus() === "draft");
+  await write("We go in **May**, see [[food]]");
+  await key("enter");
+  await sees("We go in ");
+});
+
+test("a link goes to its page, and creates it if there is none", async () => {
+  const [run] = desktop.nodes().flatMap(({ runs }) => runs ?? []).filter(({ s }) => s === "food");
+  await desktop.hear({ act: run.do });
+  await until(() => guri.exists("wiki/food"));
+  await sees("Food");
+  guri.editChannel(guri.channelId("wiki/food"), { goal: "where to eat" }, "emilia");
+  await sees("Goal: where to eat");
+  await key("down");
+  await sees("We go in ");
+});
+
+test("Ctrl+X gives the arrows what is on the page", async () => {
+  await key("ctrl+x");
+  await key("enter");
+  await sees("Nothing here yet.");
+  await press("lisbon trip");
+  await sees("We go in ");
+});
+
+test("a page gets another name, and one inside it, from its options", async () => {
+  const more = async (name, option) => {
+    await desktop.hear({ act: ["center", "inside", guri.channelId(name)] });
+    await press(option);
+    await until(() => focus() === "naming");
+  };
+  await more("wiki/food", "Rename…");
+  expect(desktop.text("naming")).toBe("food");
+  desktop.state.window.write("naming", "");
+  await write("places to eat");
+  await key("enter");
+  await until(() => guri.exists("wiki/places to eat"));
+  await sees("Places to eat");
+  await more("wiki/places to eat", "New page inside…");
+  await write("breakfast");
+  await key("enter");
+  await until(() => guri.exists("wiki/places to eat/breakfast"));
+  await sees("Breakfast");
+  expect(shown()).not.toContain("wiki/");
+  await desktop.hear({ act: desktop.nodes().find(({ help }) => help === "Go to Places to eat").do });
+  await until(() => desktop.state.state.channel === guri.channelId("wiki/places to eat"));
+});
+
+test("Ctrl+O has the options of the page that the arrows chose", async () => {
+  await press("Wiki");
+  await key("ctrl+x");
+  await key("down");
+  const chosen = desktop.nodes().find(({ key: name, ring }) => ring && /^page \d/.test(name)).label;
+  await key("ctrl+o");
+  await press("New page inside…");
+  await write("notes");
+  await key("enter");
+  await until(() => guri.exists(`wiki/${chosen}/notes`));
 });
