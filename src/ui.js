@@ -9,13 +9,13 @@ import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
 import { machineText } from "./machines.js";
 import { readPlace, startOfPlace, writePlace } from "./places.js";
-import { createSecrets } from "./secrets.js";
+import { createSecrets, waysOf } from "./secrets.js";
 import { createSeeker } from "./seek.js";
 import { createSidebars, readView, withPeople } from "./sidebar.js";
 
 export { machineLines, machineText } from "./machines.js";
 export { parseMarkdown } from "./markdown.js";
-export { withoutSpaces } from "./secrets.js";
+export { waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel } from "./panel.js";
 export { connect };
 
@@ -126,6 +126,7 @@ export function createApp(where, { state, quit }) {
       for (const known of Object.values(rows)) known.clear();
       gateway.call("GET /paths").then(({ paths }) => {
         const direct = paths.filter(({ direct, by }) => direct && (data.owner || by.includes("person"))).map(({ direct, help, path }) => ({ name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
+        app.ways = waysOf(paths);
         commands = [...paths.filter(({ slash, by }) => slash && by?.includes("person")).map(({ slash, params, help }) => ({ name: slash, params, help })), ...direct];
         changed();
       }, () => {});
@@ -222,6 +223,9 @@ export function createApp(where, { state, quit }) {
     onSettings: () => {}, // what GET /settings gives changed
     /** Gets the `channel`, `title` and `text` of a notification. A UI shows it as it can, and only that: what notifies is decided already. */
     onNotify: () => {},
+    ways: [], // the other ways to log in, as waysOf() gives them
+    /** @type {(path: string, input: object, on?: { show: (where: { url: string, give: (address: string) => void }) => void, signal: AbortSignal }) => Promise<any>} takes the person to the browser for one of those ways, and gives what it answered when they come back. A UI says how */
+    goOut: undefined,
     onAccount: undefined, // gets the account that a message needs, and the message, which was not sent
     /** Another createApp takes its place, with the same session and the same state. */
     async replace(createOther) {
