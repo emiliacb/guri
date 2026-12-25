@@ -1,6 +1,8 @@
 /** What a conversation shows, the same way in every screen. The browser loads this file too. */
 import { machineText } from "./machines.js";
 
+const TOGETHER_MS = 5 * 60_000; // two messages of the same author closer than this are one block
+
 /** What the screen says while no channel is open. */
 export const EMPTY = ["No channel is open", "← channels and direct messages · → the work of the agents", "# goes to one or creates it · @ goes to an agent · / shows the commands"];
 
@@ -66,4 +68,46 @@ export function threadOf(messages, busy) {
     }
   }
   return replied ? items : [...items, { type: "reply" }];
+}
+
+const dayOf = (at) => new Date(at).toDateString();
+
+/** The name of a day, above its messages. */
+export function dayName(at) {
+  const day = new Date(at);
+  const today = new Date();
+  const days = Math.round((today.setHours(0, 0, 0, 0) - new Date(day).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", ...(day.getFullYear() !== today.getFullYear() && { year: "numeric" }) });
+}
+
+/**
+ * What threadOf() says, or withTasks() of it, with the days, for a screen that puts them apart. With `again` a message goes under the name of the one above.
+ * @param {any[]} items
+ * @param {boolean} busy
+ */
+export function blocksOf(items, busy) {
+  const blocks = [];
+  let previous;
+  for (const { type, message, tasks, text } of items) {
+    if (type === "reply") {
+      if (busy) blocks.push({ key: "reply", type });
+      if (busy) previous = undefined;
+      continue;
+    }
+    if (type === "cleared") {
+      blocks.push({ key: "cleared", type });
+      previous = undefined;
+      continue;
+    }
+    if (!previous?.at || dayOf(previous.at) !== dayOf(message.at)) {
+      if (previous || dayOf(message.at) !== dayOf(Date.now())) blocks.push({ key: `day ${message.id}`, type: "day", at: message.at });
+      previous = undefined;
+    }
+    const again = previous?.author === message.author && ![previous, message].some((one) => one.content.system || writtenBy(one)) && Math.abs(message.at - previous.at) < TOGETHER_MS;
+    blocks.push({ key: message.id, type, message, again, tasks, text });
+    previous = message;
+  }
+  return blocks;
 }

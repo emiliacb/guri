@@ -1,10 +1,19 @@
 /** What a conversation shows, for every screen. */
 import { expect, test } from "bun:test";
-import { threadOf, writtenBy } from "../../src/thread.js";
+import { blocksOf, dayName, threadOf, writtenBy } from "../../src/thread.js";
 
 test("a message that nobody wrote at that moment says it, and is never together with another one", () => {
   const messages = [{}, {}, { first: "2099-01-01T09:00:00.000Z" }, { asked: 3 }, {}, {}].map((content, id) => ({ id, author: "emilia", person: true, content: { text: "check the mail", ...content } }));
   expect(messages.map(writtenBy)).toEqual(["", "", "for later", "automatic", "", ""]);
   expect(threadOf(messages, false).filter(({ message }) => message).map(({ again }) => again)).toEqual([false, true, false, false, false, true]);
   expect(writtenBy({ person: false, content: { asked: 3 } })).toBe("");
+});
+
+test("each day has a line, and what one person writes in a row is together", () => {
+  const at = new Date(2020, 4, 1, 12).getTime();
+  const said = [["ana", 0], ["ana", 60_000], ["ana", 6 * 60_000], ["guri", 6 * 60_000], ["guri", 86_400_000]].map(([author, after], id) => ({ id, author, person: true, at: at + after, content: { text: "hi" } }));
+  expect(blocksOf(threadOf(said.slice(0, 1), false), false).map(({ type }) => type)).toEqual(["day", "message"]);
+  expect(blocksOf(threadOf(said, true), true).map(({ type, again }) => again ?? type)).toEqual(["day", false, true, false, false, "day", false, "reply"]);
+  expect(dayName(Date.now())).toBe("Today");
+  expect(dayName(at)).toContain("1 May 2020");
 });
