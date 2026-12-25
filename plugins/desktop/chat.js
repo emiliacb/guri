@@ -87,7 +87,7 @@ export function createChat({ app, window, image, address }) {
     const words = state.notice || navigation.done();
     if (!words || navigation.small()?.place) return undefined;
     return row({ pin: [60, 0, null, 0], center: true }, row({ key: "toast", w: 400, pl: 14, pr: 9, py: 11, gap: 9, radius: 11, middle: false, fill: "raised", border: "line", shadow: FLOATING, enter: true, role: "status", label: words },
-      !state.notice && row({ pt: 2 }, icon("check", { color: "good" })), text(words, { size: 13.5, wrap: true, grow: 1, basis: 0, shrink: true }), row({ h: 20 }, act("x", "Close", ["quiet"]))));
+      !state.notice && row({ pt: 1 }, icon("check", { color: "good" })), text(words, { size: 13.5, wrap: true, grow: 1, basis: 0, shrink: true }), row({ h: 20 }, act("x", "Close", ["quiet"]))));
   }
 
   /** Before the trees, because the field is born with the first one that has it. */
