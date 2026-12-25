@@ -47,6 +47,6 @@ export function composerTree(app, { written, words, waiting, busyWith, far, hint
           iconButton("at-sign", "Name somebody", ["mention"], { helpkeys: ["@"] }),
           space(),
           waits && text("Waits until the work ends", { size: 12, color: "quiet", pr: 8 }),
-          row({ key: "send", w: 32, h: 32, radius: 9, center: true, role: "button", label, help: label, helpkeys: [stops ? "Esc" : "Enter"], fill: off ? "selected" : stops ? "text" : "accent", off, do: stops ? ["stop"] : ["send"] },
+          row({ key: "send", w: 32, h: 32, radius: 9, center: true, sinks: !off, role: "button", label, help: label, helpkeys: [stops ? "Esc" : "Enter"], fill: off ? "selected" : stops ? "text" : "accent", off, do: stops ? ["stop"] : ["send"] },
             icon(stops ? "stop" : "arrow-up", { size: 17, color: off ? "quiet" : stops ? "back" : "onaccent" })))), words && col({ pin: [0, 0, null, 0] }, wordsNode(app, words))))));
 }
