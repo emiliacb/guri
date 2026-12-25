@@ -43,7 +43,8 @@ function sideButton(where, isSeen, isNew, keys) {
  */
 export function headerTree(app, { left, right, news, center, naming, tabs, keys }) {
   const isBoard = center?.view.kind === "board";
-  const channel = center ? undefined : app.places().find(({ id }) => id === app.state.channel);
+  const isPage = center?.kind === "pages";
+  const channel = !center || isPage ? app.places().find(({ id }) => id === app.state.channel) : undefined;
   const about = channel?.description;
   return row({ key: "header", h: 52, pl: left ? 12 : LIGHTS, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
     sideButton("left", left, news.left, keys),
