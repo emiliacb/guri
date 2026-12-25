@@ -229,7 +229,7 @@ test("the binaries carry what they say", async () => {
 
   for (const name of ["guri-core", "guri-full"]) expect(run(name, "tui")).toContain("the gateway is not running");
   const has = (name, path) => existsSync(join(folder, name, "included", path));
-  expect(["skills/make-plugin/SKILL.md", "src/ui.js", "src/client.js", "src/navigation.js", "src/keys.js", "src/sidebar.js", "src/view.js", "src/jobs.js", "src/words.js", "src/center.js", "src/question.js", "src/editing.js", "src/changes.js", "src/places.js", "src/secrets.js", "src/seek.js", "src/options.js", "src/machines.js", "src/thread.js", "src/markdown.js"].every((path) => has("guri-core", path) && has("guri-full", path))).toBe(true);
+  expect(["skills/make-plugin/SKILL.md", "src/ui.js", "src/client.js", "src/navigation.js", "src/keys.js", "src/sidebar.js", "src/view.js", "src/jobs.js", "src/words.js", "src/center.js", "src/question.js", "src/editing.js", "src/changes.js", "src/places.js", "src/secrets.js", "src/seek.js", "src/options.js", "src/machines.js", "src/thread.js", "src/markdown.js", "src/who.js"].every((path) => has("guri-core", path) && has("guri-full", path))).toBe(true);
   expect([has("guri-core", "plugins"), has("guri-full", "plugins/tui/tui.js")]).toEqual([false, true]);
   expect(run("guri-core", "check")).toBe(""); // with no plugin at all: no provider, no agent and no screen
 
