@@ -1,5 +1,6 @@
 /** The small field of the place: a channel or a private conversation is found while its name is written, or it is created. The browser loads this file too. */
 import { PARTS } from "./jobs.js";
+import { titleOf } from "./view.js";
 
 /** What was written, without quotes: here a name has its spaces as they are. */
 const nameOf = (text) => text.replace(/['"]/g, "").trim();
@@ -16,7 +17,12 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
   let seeking; // the field that is open
 
   const partOf = ({ id, task }) => task?.state ?? (app.work(id) ? "working" : undefined);
-  const itemOf = (place) => ({ id: place.id, title: place.name, help: PARTS[partOf(place)] ?? "" });
+  /** A page says in which one it is, because two can have the same title. */
+  function itemOf(place) {
+    const title = titleOf(app.views(), place.name);
+    const above = place.name.split("/").slice(0, -1).join("/");
+    return { id: place.id, title, help: PARTS[partOf(place)] ?? (above && title !== place.name ? titleOf(app.views(), above) : "") };
+  }
   /** What needs the person goes first, and then what works now, but not the one that is open already. */
   const urgency = (place) => place.id === state.channel ? 2 : { needs: 0, working: 1 }[partOf(place)] ?? 2;
 
@@ -44,8 +50,8 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
       seeking = { place: true, start: "", text: "", hint, chosen: 1, list };
       state.notice = "";
     },
-    /** @param {string} [start] what is already written, like #trips/ */
-    open(start = app.placeName(state.channel) || "") {
+    /** @param {string} [start] what is already written, like #trips/. A page writes nothing, because it is read by its title */
+    open(start = app.titleOf(state.channel) === app.placeName(state.channel) ? app.placeName(state.channel) : "") {
       const chosen = known().findIndex(({ id }) => id === state.channel);
       seeking = { place: true, start, text: start, hint: "channel or @agent", chosen: !start || /[@#/]$/.test(start) ? 0 : chosen };
       state.notice = "";

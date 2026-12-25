@@ -44,7 +44,7 @@ export function createWork(app, redraw) {
     const name = app.placeName(channel);
     const bots = name.startsWith("@") ? [name.slice(1).split("/")[0]] : [...(text ?? "").matchAll(/@([^\s@#,.:;!?]+)/g)].map(([, bot]) => bot);
     const bot = bots.find((one) => of(one, channel));
-    return bot && `${bot} is in ${of(bot, channel).name}`;
+    return bot && `${bot} is in ${app.titleOf(of(bot, channel).id)}`;
   }
 
   /** A message is not read at once, and it would go up and down the page if each one was seen as waiting. */

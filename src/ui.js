@@ -9,7 +9,7 @@ import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
 import { readPlace } from "./places.js";
 import { waysOf } from "./secrets.js";
-import { readView } from "./view.js";
+import { readView, titleOf } from "./view.js";
 
 export { linksIn } from "./center.js";
 export { machineLines, machineText } from "./machines.js";
@@ -21,6 +21,7 @@ export { createPanel } from "./panel.js";
 export { canEdit, saveText } from "./editing.js";
 export { PARTS, headOf, lasted, lineOf, withTasks } from "./jobs.js";
 export { EMPTY, activityOf, channelText, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
+export { titleOf } from "./view.js";
 export { connect };
 
 const RECONNECT_MS = 1_000;
@@ -263,6 +264,8 @@ export function createApp(where, { state, quit }) {
     hasFailed: (channel) => app.unseen(channel) > 0 && rows.channel.get(channel)?.failed > 0,
     places: () => sorted("channel"),
     placeName: (channel) => rows.channel.get(channel)?.name ?? "",
+    /** The same as a person reads it: a page is its title. */
+    titleOf: (channel) => titleOf(app.views(), app.placeName(channel)),
     commands: () => commands,
     /** The people and the bots, which have a `model`. */
     agents: () => sorted("agent"),

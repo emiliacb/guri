@@ -223,7 +223,7 @@ function openChat(app) {
     on: {
       side: sides.toggle,
       menu(id, from) {
-        showMenu(navigation.center.shown()?.page?.title ?? app.placeName(id), id, from, from, { rename: () => top.rename(id) });
+        showMenu(app.titleOf(id), id, from, from, { rename: () => top.rename(id) });
       },
       only(agent) {
         state.only = agent;
@@ -291,7 +291,6 @@ function openChat(app) {
     if (!full) followAddress();
     const view = full ? undefined : navigation.center.shown();
     const covers = navigation.center.covers();
-    const inWiki = view?.kind === "pages";
     [page.hidden, chat.hidden] = [!full, Boolean(full)];
     chat.classList.toggle("paged", Boolean(view && covers));
     chat.classList.toggle("reading", Boolean(view));
@@ -300,10 +299,10 @@ function openChat(app) {
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()));
     const { left, right } = sidebars;
     const isDouble = view?.kind === "board" && !right.focused(); // the right one has the same as a board
-    top.update(sides.update({ left, right: { ...right, isEmpty: () => isDouble || right.isEmpty() } }), covers ? view : undefined, inWiki);
+    top.update(sides.update({ left, right: { ...right, isEmpty: () => isDouble || right.isEmpty() } }), covers ? view : undefined);
     waiting.update();
     question.update();
-    composer.update(navigation.placeholder(), inWiki, covers ? undefined : navigation.ways());
+    composer.update(navigation.placeholder(), covers ? undefined : navigation.ways());
     if (!selecting && !full && !view) conversation.update(); // after what is below it has its height
     words.update();
     places.update();

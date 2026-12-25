@@ -8,7 +8,7 @@ import { canRename, optionsOf } from "./options.js";
 import { hasTask, workOf } from "./jobs.js";
 import { hint } from "./keys.js";
 import { channelText } from "./thread.js";
-import { channelIn, line, viewOf } from "./view.js";
+import { channelIn, line, titleOf, viewOf } from "./view.js";
 
 /** The places of an app with the people first. Who has no conversation with the person yet is `empty`, and has their name as the id. */
 export function withPeople(app) {
@@ -286,7 +286,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       rename: () => askName(where, id),
       stop: () => edit("DELETE /channels/:channel/turn", { channel: id }),
       archive: () => edit("POST /channels/:channel/archive", { channel: id }),
-      changes: () => log({ ...changes.placeOf(row), title: `Changes of ${page ? row.title : row.name}` }),
+      changes: () => log({ ...changes.placeOf(row), title: `Changes of ${titleOf(app.views(), row.name)}` }),
       action: (action) => api.click(where, id, { action }),
     };
     return optionsOf({ ...row, page, changed: changes?.has(row) }, app.me(), Object.fromEntries(Object.entries(does).map(([name, run]) => [name, (...given) => { run(...given); redraw(); }])));
