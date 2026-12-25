@@ -60,6 +60,8 @@ In the terminal the right sidebar has the tasks in four parts, Needs attention, 
 
 Anybody in a channel can change a message. Each message, channel and agent keeps what it had before each change, and who made it. In the terminal, Ctrl+X takes the keys to the messages, and Enter changes the chosen one in the input: Enter saves it and Escape leaves it as it was. Changes, in the options of a channel or of an agent, shows theirs, and only if there is one: Enter opens what it had before.
 
+The page in the browser does the same with the mouse, and with the same keys. There a message is changed in its place.
+
 Write `#trips` alone to go to that channel, or to create it if there is none, and `#trips/'new york'` for one inside it with a space in its name. In the browser, click on the name of the channel over the text to find any of them.
 
 The left sidebar has the search, the channels and the direct messages, and what a row has inside goes below it. The right one has the work of the agents, and it is only there while there is some. Over the search are the places that plugins add: Board, Wiki and Routines, and any other view that opens in the center.

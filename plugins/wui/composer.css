@@ -6,6 +6,8 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; 
 .place .icon { color: var(--quiet); }
 .place.none { color: var(--quiet); font-weight: 400; }
 #where ui-tooltip-trigger { min-width: 0; }
+.ways { overflow: hidden; margin-left: 8px; font-size: 12px; text-overflow: ellipsis; }
+[data-by="pointer"] .ways { display: none; }
 
 /* ─── What a task asks ─── */
 
