@@ -59,7 +59,7 @@ test("a board has its columns, and the arrows go through them", async () => {
   await until(() => guri.dropped === 1);
 });
 
-test("a page is created, and written where it is read", async () => {
+test("a page is created, written and changed where it is read", async () => {
   await press("Wiki");
   await press("New page");
   await write("Lisbon trip");
@@ -69,6 +69,10 @@ test("a page is created, and written where it is read", async () => {
   await write("We go in **May**, see [[food]]");
   await key("enter");
   await sees("We go in ");
+  await press("Edit");
+  await write(" and [[museums]]");
+  await key("cmd+enter");
+  await sees("edited by emilia, ");
 });
 
 test("a link goes to its page, and creates it if there is none", async () => {

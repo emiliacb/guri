@@ -1,4 +1,5 @@
 /** Where the person writes: the place that it goes to, what waits to be read, the field and its buttons. */
+import { canEdit } from "guri/ui";
 import { FLOATING, button, choiceNode, col, icon, iconButton, row, space, text } from "./elements.js";
 import { WIDE } from "./thread.js";
 
@@ -8,7 +9,7 @@ function waitingRow(message, isMine, person, where) {
   return row({ key: `waits ${id}`, h: 36, wide: true, pl: 16, pr: 6, gap: 2 },
     row({ gap: 12, grow: 1, basis: 0, shrink: true }, text("Waits", { size: 12, color: "quiet" }), author !== person && text(author, { size: 13, weight: 600, color: "quiet" }), text(content.text, { size: 13, cut: true, grow: 1, basis: 0, shrink: true })),
     where && row({ px: 6 }, text(where, { size: 12, color: "quiet" })),
-    isMine && link("Edit", ["take", id, true]), isMine && link("Remove", ["take", id, false]));
+    (isMine || canEdit(message)) && link("Edit", isMine ? ["take", id, true] : ["edit", "start", id]), isMine && link("Remove", ["take", id, false]));
 }
 
 /** All of them in a box that goes on behind the field, which hides its end. */

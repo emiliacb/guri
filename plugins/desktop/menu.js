@@ -88,6 +88,7 @@ const BAR = [
   { menu: "View", title: "Conversation Below", name: "below" },
   { menu: "View", title: "All the Keys", name: "keys" },
   { menu: "Channel", title: "Stop the Agent", keys: "cmd+.", do: ["stop"] },
+  { menu: "Channel", title: "Change Your Last Message", keys: "cmd+e", do: ["edit", "start"] },
   { menu: "Channel", title: "Go to the End", keys: "cmd+down", do: ["end"] },
 ];
 
