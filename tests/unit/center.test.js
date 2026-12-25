@@ -54,6 +54,15 @@ test("a channel that a view of pages keeps is a page", () => {
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
 });
 
+test("a page has its tasks until they are done", () => {
+  const { page } = data["GET /wiki"];
+  data["GET /wiki"].page = { ...page, tasks: [7, 8, 9] };
+  app.places = () => [{ id: 7, name: "one", task: { state: "working" } }, { id: 8, name: "two", task: { state: "done" } }];
+  app.state.channel = 5;
+  expect(center.shown().page.tasks.map(({ id }) => id)).toEqual([7]);
+  data["GET /wiki"].page = page;
+});
+
 test("a link has its name without the spaces around it, and a code has none", () => {
   expect(linksIn("a [[ one ]] [x] [[two\n]] [[]]")).toEqual(["one"]);
   expect(linksIn("`[[a]]` [[b]] ``[[c]] ` [[d]]``\n```\n[[e]]\n```\n[[f]]")).toEqual(["b", "f"]);
