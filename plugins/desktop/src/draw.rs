@@ -16,6 +16,8 @@ struct Drawing<'a> {
     dark: bool,
     /// Whether the person asked for less motion.
     less: bool,
+    /// Whether the arrows are on the group that it draws, which is then as with the mouse over it.
+    chosen: bool,
 }
 
 pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
@@ -24,7 +26,7 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
-    let drawing = Drawing { ui, dark, less: cx.system_reduced_motion() };
+    let drawing = Drawing { ui, dark, chosen: false, less: cx.system_reduced_motion() };
     cx.help_look(drawing.tooltip());
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
     motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
@@ -193,7 +195,8 @@ impl Drawing<'_> {
         };
         let made = self.press(node, self.look(node, self.lay(node, made)));
         let children = node.get("in").and_then(Value::as_array).unwrap_or(&[]);
-        made.children(children.iter().map(|child| self.node(child)))
+        let inside = Drawing { chosen: if is(node, "group") { (is(node, "ring") || is(node, "chosen")) && self.ui.by_keys } else { self.chosen }, ..*self };
+        made.children(children.iter().map(|child| inside.node(child)))
     }
 
     fn lay(&self, node: &Value, mut made: El) -> El {
@@ -294,12 +297,15 @@ impl Drawing<'_> {
         }
         if is(node, "ring") && self.ui.by_keys {
             made = made.border_sides([0.0; 4], self.color("line")).border(2.0, self.color("accent"));
+            if is(node, "group") && node.get("fill").is_none() {
+                made = made.fill(self.color("hover"));
+            }
         }
         if let Some(line) = color("edge") {
             made = made.hover_border(line);
         }
         if let Some(ink) = color("lit") {
-            made = made.group_color(ink);
+            made = if self.chosen { made.color(ink) } else { made.group_color(ink) };
         }
         if let Some([y, blur, light, dark]) = node.get("shadow").and_then(Value::as_array).map(|shadow| [0, 1, 2, 3].map(|i| number(shadow.get(i)).unwrap_or(0.0))) {
             made = made.shadow(y, blur, Color::srgb(0).alpha(if self.dark { dark } else { light }));
@@ -320,7 +326,7 @@ impl Drawing<'_> {
         if is(node, "group") {
             made = made.hover_group();
         }
-        if is(node, "hovered") {
+        if is(node, "hovered") && !self.chosen {
             made = made.group_opacity(0.0, 1.0);
             if let Some(ms) = number(node.get("fades")) {
                 let slow = Curve::tween(ms / 1000.0, Easing::EASE).preserve_reduced_easing();
@@ -328,7 +334,7 @@ impl Drawing<'_> {
             }
         }
         if is(node, "unhovered") {
-            made = made.group_opacity(1.0, 0.0);
+            made = if self.chosen { made.opacity(0.0) } else { made.group_opacity(1.0, 0.0) };
         }
         if is(node, "keyed") && !self.ui.by_keys {
             made = made.opacity(0.0);
