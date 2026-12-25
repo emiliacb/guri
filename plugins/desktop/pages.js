@@ -1,6 +1,6 @@
 /** Pages that people and agents write together: the names at the left, and the one that is open, by its parts. */
 import { canEdit, when } from "guri/ui";
-import { act, around, avatar, col, dot, iconButton, row, text } from "./elements.js";
+import { act, around, avatar, col, dot, iconButton, quietLink, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { smallField } from "./naming.js";
 import { linesOf } from "./tasks.js";
@@ -12,7 +12,7 @@ function partNode(app, message, edits) {
     app.chosen === `message ${id}` && around(8, 16),
     col({ wide: true, gap: 8 }, markdownNodes(app, content.text, `part ${id}`)),
     row({ gap: 8, h: 30, hovered: true }, avatar(app, author, 16), text(`${author}, ${when(at)}`, { size: 12.5, color: "quiet" }), edits.linkOf(message, 12.5),
-      canEdit(message) && row({ key: `Edit ${id}`, radius: 4, group: true, role: "button", label: "Edit", do: ["edit", "start", id] }, text("Edit", { size: 12.5, color: "quiet", lit: "text" })))]);
+      canEdit(message) && quietLink("Edit", ["edit", "start", id], 12.5, { key: `Edit ${id}` }))]);
 }
 
 /**
@@ -28,7 +28,7 @@ export function pagesTree(app, { pages, page, ...view }, { edits, naming, chosen
   const line = ({ name, title, channel, depth }) => {
     const isOpen = channel === here.channel;
     return naming?.renames === channel ? field(depth) : row({ pl: depth * 14, wide: true }, row({ key: `page ${channel}`, h: depth ? 28 : 32, pl: 8, pr: 4, radius: 8, wide: true, group: true, hover: "hover", role: "button", label: name, ...(isOpen && { fill: "selected" }), ...ring(`page ${channel}`), do: ["center", "follow", `page ${channel}`], alt: ["center", "inside", channel] },
-      text(channel === pages[0].channel ? name : title, { size: depth ? 13.5 : 14, cut: true, grow: 1, basis: 0, shrink: true, color: isOpen ? "text" : "quiet", weight: isOpen ? 500 : 400 }),
+      text(channel === pages[0].channel ? name : title, { size: depth ? 13.5 : 14, cut: true, grow: 1, basis: 0, shrink: true, color: isOpen ? "text" : "quiet", lit: "text", weight: isOpen ? 500 : 400 }),
       row({ hovered: true }, act("more", "What to do with this page", ["center", "inside", channel], { key: `more of ${channel}` }))));
   };
   const work = app.work(state.channel);

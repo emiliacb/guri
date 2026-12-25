@@ -1,6 +1,6 @@
 /** A message that is changed in its place, in a conversation and in a page. */
 import { canEdit, editedBy, halfOf, keepHalf, saveText, tellUnsaved } from "guri/ui";
-import { col, longField, row, text } from "./elements.js";
+import { col, longField, quietLink, text } from "./elements.js";
 
 const FIELD = "edit";
 
@@ -84,7 +84,7 @@ export function createEdits({ app, window, redraw, focus }) {
     linkOf({ id, edited }, size = 12) {
       if (!edited) return undefined;
       const says = editedBy(edited);
-      return row({ key: `versions ${id}`, radius: 4, group: true, role: "button", label: says, help: "What it said before", do: ["center", "log", id] }, text(says, { size, color: "quiet", lit: "text" }));
+      return quietLink(says, ["center", "log", id], size, { key: `versions ${id}`, help: "What it said before" });
     },
   };
 }
