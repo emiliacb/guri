@@ -122,6 +122,7 @@ const ROUTES = {
   "GET /mcp/servers": [undefined, 401, 200, 200],
   "POST /mcp/servers": [{ name: "probe", command: ["no-such-program-for-tests"] }, 401, 403, 400],
   "DELETE /mcp/servers/nothing": [undefined, 401, 404, 404],
+  "GET /mcp/keys": [undefined, 401, 200, 200],
   "GET /mcp/servers/nothing/tools": [undefined, 401, 404, 404],
   "POST /mcp/servers/nothing/tools/echo": [undefined, 401, 404, 404],
   "GET /mcp/login/not-a-login": [undefined, 410, 410, 410],

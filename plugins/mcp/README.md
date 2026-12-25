@@ -7,10 +7,10 @@ The bots use the tools of [MCP](https://modelcontextprotocol.io) servers: progra
 Ask a bot in plain words:
 
 - "Add this MCP server: https://example.com/mcp". If it asks you to log in, the bot gives you a link for your browser. Before anything is given, a page asks if this guri is yours.
-- "Add the MCP server `npx -y a-package@1.2.3`, it needs a key in GITHUB_TOKEN". Then write `/@mcp-name` on a screen, with the name of the server, and paste the key there. **Never write a key in a message**: it would stay in the conversation, and the provider of the bot would get it.
+- "Add the MCP server `npx -y a-package@1.2.3`, it needs a key in GITHUB_TOKEN". Then write the key in the settings, in Accounts. **Never write a key in a message**: it would stay in the conversation, and the provider of the bot would get it.
 - "What can you do with it?", "Which MCP servers do I have?", "Remove that one".
 
-To change a key write `/@mcp-name` again, and `/@mcp-name off` forgets it, or ends a login.
+In Accounts you also change a key, forget it, or end a login.
 
 ## Who can do what
 

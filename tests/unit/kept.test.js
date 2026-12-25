@@ -10,24 +10,21 @@ test("a plugin asks a person for a secret, and only they can write it, read it a
   const guri = createGateway();
   const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).login("ana")];
   const read = (person) => guri.call("secret/read", { name: NAME }, { person });
-  const wanted = async () => (await emilia.ask("GET /agents")).find(({ name }) => name === "emilia").account?.map(({ bot, model, connected }) => ({ bot, model, connected }));
 
   await expect(emilia.ask(`PUT ${route("emilia")}`, { secret: "SECRET" })).rejects.toThrow("does not use the account of anybody"); // nobody asked for it
-  expect(await wanted()).toBeUndefined();
   await guri.call("secret/save", { name: NAME }, { person: "emilia" });
-  expect(await wanted()).toEqual([{ bot: "far-key", model: NAME, connected: false }]);
   expect(await read("emilia")).toBeUndefined();
 
   await expect(ana.ask(`PUT ${route("emilia")}`, { secret: "SECRET" })).rejects.toMatchObject({ status: 403 });
   await emilia.ask(`PUT ${route("emilia")}`, { secret: "SECRET" });
-  expect(await wanted()).toEqual([{ bot: "far-key", model: NAME, connected: true }]);
   expect([await read("emilia"), await read("ana")]).toEqual(["SECRET", undefined]);
   expect(JSON.stringify([await emilia.ask("GET /agents"), await ana.ask("GET /agents")])).not.toContain("SECRET");
-  expect((await ana.ask("GET /agents")).find(({ name }) => name === "emilia").account).toBeUndefined();
   for (const file of readdirSync(guri.dir).filter((name) => name.includes(".db"))) expect(readFileSync(join(guri.dir, file)).includes("SECRET"), file).toBe(false);
 
   await emilia.ask(`DELETE ${route("emilia")}`);
-  expect([await wanted(), await read("emilia")]).toEqual([undefined, undefined]);
+  expect(await read("emilia")).toBeUndefined();
+  await emilia.ask(`PUT ${route("emilia")}`, { secret: "ANOTHER" });
+  expect(await read("emilia")).toBe("ANOTHER");
   guri.close();
 });
 
