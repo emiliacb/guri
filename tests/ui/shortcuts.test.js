@@ -91,4 +91,10 @@ test("The main key and B hide and show the left sidebar", async () => {
   await has("#left");
 });
 
+test("Escape goes back to the text from a button", async () => {
+  await value('document.querySelector("#left .find").focus()');
+  await press("Escape");
+  expect(await value("document.activeElement.id")).toBe("field");
+});
+
 test("the page had no errors", () => expect(errors).toEqual([]));
