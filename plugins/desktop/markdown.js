@@ -67,4 +67,20 @@ export function markdownNodes(app, source, key) {
   });
 }
 
+const textsIn = (nodes) => nodes.flatMap((node) => node.select ? [node] : textsIn(node.in ?? []));
+
+/**
+ * What the mouse selected in a conversation. A message that is whole gives its text as it was written, and a part of one what is seen.
+ * @param {{ text: string, texts: { path: string, text: string, whole: boolean }[] }} selection what the program says
+ * @param {any[]} messages
+ */
+export function selectedText(app, { text, texts }, messages) {
+  const found = Object.entries(Object.groupBy(texts, ({ path }) => path.match(/message (\d+)\//)?.[1] ?? ""));
+  const sourceOf = ([id, parts]) => {
+    const source = messages.find((one) => String(one.id) === id)?.content.text ?? "";
+    return parts.every(({ whole }) => whole) && parts.length === textsIn(markdownNodes(app, source, "")).length ? source : undefined;
+  };
+  return found.some(sourceOf) ? found.map((one) => sourceOf(one) ?? one[1].map((part) => part.text).join("\n")).join("\n") : text;
+}
+
 export const imagesOf = (source) => source.split(IMAGE).filter((_, i) => i % 2);
