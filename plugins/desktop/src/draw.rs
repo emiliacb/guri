@@ -278,7 +278,7 @@ impl Drawing<'_> {
             "xy" => (made.scroll_xy().min_w(0.0).min_h(0.0), 24.0),
             _ => return made,
         };
-        made.scroll_fade(ScrollFade::feather(fade)).scroll_margin(fade + f32::from(u8::from(node.get("border").is_some())))
+        made.scroll_fade(ScrollFade::feather(fade)).scroll_margin(fade + f32::from(u8::from(node.get("border").is_some()))).scroll_mouse_drag(is(node, "drags"))
     }
 
     fn look(&self, node: &Value, mut made: El) -> El {
@@ -358,7 +358,7 @@ impl Drawing<'_> {
                 made = made.help_keys(keys.iter().filter_map(Value::as_str).map(str::to_string));
             }
         }
-        if is(node, "drag") { made.window_drag() } else { made }
+        if is(node, "drag") { made.window_drag() } else if is(node, "drags") { made.hit() } else { made }
     }
 
     fn press(&self, node: &Value, mut made: El) -> El {

@@ -37,7 +37,7 @@ function cardNode(app, { id, title, text: about, note, agent, mark, since, live,
 export function boardTree(app, { columns, ...view }, chosen, room) {
   if (view.note) return col({ grow: 1, wide: true, px: 20, py: 18 }, said(view));
   const fits = room >= columns.length * (COLUMN + 14) + 26;
-  return row({ key: "board", middle: false, gap: 14, px: 20, pt: 18, pb: 18, grow: 1, basis: 0, wide: true, scroll: "xy" }, columns.map(({ title, cards }, i) => col({ key: `column ${title}`, ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: COLUMN, minw: COLUMN }), gap: 8 },
+  return row({ key: "board", middle: false, gap: 14, px: 20, pt: 18, pb: 18, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, columns.map(({ title, cards }, i) => col({ key: `column ${title}`, ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: COLUMN, minw: COLUMN }), gap: 8 },
     row({ gap: 6, px: 4, baseline: true, middle: false }, text(title, { size: 13, weight: 600, color: "quiet", role: "heading" }), cards.length > 0 && text(cards.length, { size: 10.8333, tabular: true, color: "quiet" })),
     col({ key: `cards ${title}`, wide: true, gap: 8 }, cards.length ? cards.map((card) => cardNode(app, card, card.id === chosen, i === columns.length - 1)) : text("Nothing", { size: 13, color: "quiet", px: 4 })))));
 }
