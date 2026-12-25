@@ -2,7 +2,7 @@
 import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
-import { listOf } from "./keys.js";
+import { hint, hintsOf, listOf } from "./keys.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
 import { createSecrets } from "./secrets.js";
@@ -161,9 +161,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       hide();
       return true;
     }
-    if (key === "?" && keys && !field.text() && !sides.question()) {
+    if (key === "?" && keys && !field.text()) {
+      api.leave();
       release();
-      seeker.openList((text) => listOf(text, { terminal: keys === "terminal", press: api.press }), "a key, or what it does");
+      seeker.openList((text) => listOf(text, { terminal: keys === "terminal", master: app.master(), press: api.press }), "a key, or what it does");
       return true;
     }
     if (JUMPS[key]) {
@@ -218,6 +219,20 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     hidden = key === "up" || key === "down"; // a command from the history must not catch the next arrow
     chosen = 0;
     return false;
+  }
+
+  /** The `part` where the keys are, what there is to know there, and some of its keys. */
+  function whereabouts() {
+    if (secrets.asking()) return { part: "Account", ways: [hint("enter", "saves"), hint("escape", "cancels")] };
+    if (seeker.asked()) return { part: seeker.asked().list ? "Keys" : "Search", ways: [hint("enter", "goes"), hint("up down", "choose"), hint("escape", "cancels")] };
+    if (sides.isOpen()) return sides.hints();
+    if (center.naming()) return { part: "New page", ways: [hint("enter", "creates it"), hint("escape", "cancels")] };
+    const [first, ...others] = api.ways() ?? [];
+    if (editing.now() && first) return { part: first.text, ways: others };
+    if (first) return { part: center.shown()?.title || "Messages", ways: [first, ...others] };
+    if (question.shown()) return { part: "Question", ways: [hint("up down", "choose"), hint("enter", "answers"), { text: "or write yours" }] };
+    const { goal, ...open } = app.places().find(({ id }) => id === state.channel) ?? {}; // its goal is over the conversation
+    return { part: "Text", info: channelText(open), ways: hintsOf("Text", "enter", field.text() ? "shift+enter" : "next-part", "search", "options") };
   }
 
   const api = {
@@ -338,21 +353,14 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       if (center.side() === "page") return "Add to this page, or ask @an agent to do it";
       return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again" }[is] ?? "";
     },
-    /** What can be done now, each one with what a click does, or the `key` that it is. Nothing if about() is all that there is to say. */
+    /** What can be done now with a message or in the center, each one with what a click does, or the `key` that it is. */
     ways() {
       if (seeker.asked() || sides.isOpen()) return;
       const { author } = editing.now() ?? {};
-      return author && !center.covers() ? [{ text: `Changing what ${author === state.person ? "you" : author} wrote` }, { text: "Enter saves", key: "enter" }, { text: "Escape leaves it as it was", key: "escape" }] : center.ways();
+      return author && !center.covers() ? [{ text: `Changing what ${author === state.person ? "you" : author} wrote` }, hint("enter", "saves"), hint("escape", "leaves it as it was")] : center.ways();
     },
-    /** What the keys do with what is chosen, and what that channel has, or the one on the screen. */
-    about() {
-      if (seeker.asked()) return "Enter goes · ↑ ↓ choose · Escape cancels";
-      if (!sides.isOpen() && question.shown()) return "↑ ↓ and Enter choose, or the number of an answer · or write yours";
-      const { row, text, keys } = sides.chosen();
-      const { goal, ...open } = app.places().find(({ id }) => id === state.channel) ?? {}; // its goal is over the conversation
-      const info = channelText(row ?? open);
-      return text ?? (row ? (info ? `${info} · Ctrl+O options` : keys) : info);
-    },
+    /** The line below: what whereabouts() says, and the key that shows `all` of them, while it would not be written. */
+    hints: () => ({ ...whereabouts(), all: field.text() || api.small() || secrets.asking() ? undefined : hintsOf("Anywhere", "keys")[0] }),
     /** Something was pasted. */
     close: release,
   };

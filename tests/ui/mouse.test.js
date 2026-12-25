@@ -94,8 +94,7 @@ test("a narrow terminal shows a sidebar with a click, and a click out of it hide
   await click("Notify me of"); // the sidebar leaves room for the options
   await sees("All messages");
   await press(ESCAPE, ESCAPE, ESCAPE, LEFT);
-  await sees("Ctrl+B");
-  await click("Ctrl+B"); // out of it
+  await click("yet"); // out of it
   await until(() => !seen().includes("Direct messages"));
   terminal.rows.clear();
   terminal.screen.terminal.resize(130, 24);

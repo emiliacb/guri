@@ -5,6 +5,7 @@
 import { changesOf } from "./changes.js";
 import { canEdit } from "./editing.js";
 import { workOf } from "./jobs.js";
+import { hint } from "./keys.js";
 import { threadOf } from "./thread.js";
 import { channelIn, viewOf } from "./view.js";
 
@@ -217,8 +218,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     ways() {
       const { id, does = [] } = chosen() ?? {};
       if (clicked) return does.map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
-      const goes = id === TABS ? [{ text: "← → change the agent" }, { text: "↓ goes in", key: "down" }] : [];
-      return hasKeys() ? [...goes, ...does.map(({ key, title }, i) => ({ text: `${i ? key : "Enter"} ${title}`, run: () => run(id, i ? key : undefined) })), { text: "Escape goes back", key: "escape" }] : undefined;
+      const goes = id === TABS ? [hint("left right", "change the agent"), hint("down", "goes in")] : [];
+      return hasKeys() ? [...goes, ...does.map(({ key, title }, i) => i ? { text: `${key} ${title}`, key } : hint("enter", title)), hint("escape", "goes back")] : undefined;
     },
     naming: () => naming,
     leaveName() { naming = undefined; },
