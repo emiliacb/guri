@@ -12,6 +12,16 @@ const fades = (selector, sides = ["start", "end"], part = "") => value(`(async (
 const strips = (selector) => fades(selector, undefined, "strips");
 const size = (width, height) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 const left = (selector) => value(`${node(selector)}.scrollLeft`);
+const middle = (selector) => value(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(${node(selector)}.getBoundingClientRect())`);
+
+/** Moves the mouse to a side while it is pressed, and stops before it is let go, or not. */
+async function drag(from, by, { stops = true } = {}) {
+  await mouse("mouseMoved", from, "none");
+  await mouse("mousePressed", from);
+  for (let i = 1; i <= 5; i++) await mouse("mouseMoved", { x: from.x + by * i / 5, y: from.y });
+  if (stops) await Bun.sleep(150);
+  await mouse("mouseReleased", { x: from.x + by, y: from.y });
+}
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
@@ -99,5 +109,48 @@ test("a box with a border fades what is in it, takes no more room and still goes
   await press("Escape");
   await until(() => value('!document.querySelector(".menu")'), "the menu is not in the page");
   await size(1300, 760);
+});
+
+test("the mouse drags the agents, and only a click chooses one", async () => {
+  const at = await middle("#right .agent:nth-child(4)");
+  expect(await fades("#right .agents", ["left", "right"])).toEqual([0, 16]);
+  await drag(at, -100);
+  expect(await left("#right .agents")).toBe(100);
+  expect(await fades("#right .agents", ["left", "right"])).toEqual([16, 16]);
+  expect(await value('document.querySelector("#right .agent").ariaPressed')).toBe("true");
+  expect(await value(`getComputedStyle(${node("#right .agent")}).cursor`)).toBe("grab");
+  await drag(await middle("#right .agent:nth-child(6)"), 4);
+  await until(() => value('document.querySelector("#right .agent:nth-child(6)").ariaPressed === "true"'), "a small move is a click");
+  await click("#right .agent", "All");
+});
+
+test("what is let go while it moves goes on a little, but not with less motion", async () => {
+  const from = async () => {
+    await scrollTo("#right .agents", { left: 0 });
+    await drag(await middle("#right .agent:nth-child(5)"), -60, { stops: false });
+    await Bun.sleep(900);
+    return left("#right .agents");
+  };
+  expect(await from()).toBeGreaterThan(62);
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  expect(await from()).toBe(60);
+  await cdp("Emulation.setEmulatedMedia", { features: [] });
+});
+
+test("the board goes with the mouse without opening a card, and says so only when there is more", async () => {
+  await click("#left .view-link .open", "Board");
+  await has(".task-card");
+  await mouse("mouseMoved", await middle(".task-card"), "none");
+  expect(await value('document.querySelector("#center").classList.contains("draggable")')).toBe(false);
+  await size(800, 760);
+  await gone("#right");
+  await mouse("mouseMoved", await middle(".board"), "none");
+  const at = await middle(".task-card");
+  await drag(at, -120);
+  expect(await left("#center")).toBe(120);
+  expect(await value('document.querySelector("#center").checkVisibility()')).toBe(true);
+  await scrollTo("#center", { left: 0 });
+  await click(".task-card");
+  await gone("#center");
   expect(errors).toEqual([]);
 });

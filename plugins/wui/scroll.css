@@ -91,3 +91,7 @@
     .drawer .archive { box-shadow: 0 calc(var(--fade-end) / -2) calc(var(--fade-end) / 2) var(--side); }
   }
 }
+
+/* What the mouse can drag, which is what drag.js says */
+.draggable, .draggable button { cursor: grab; }
+.dragging, .dragging button { cursor: grabbing; }
