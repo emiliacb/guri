@@ -60,6 +60,18 @@ export function createBrowser(guri) {
   /** Waits until nothing moves, because what moves is not where a click would go. */
   const still = () => until(() => value('document.getAnimations().every((one) => one.effect.getTiming().iterations === Infinity || one.playState !== "running")'), "nothing moves");
 
+  const find = (selector, text) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(text)}))`;
+  const has = (selector, text = "") => until(() => value(`Boolean(${find(selector, text)})`), `${selector} with ${text}`);
+  const gone = (selector, text = "") => until(() => value(`!${find(selector, text)}`), `no ${selector} with ${text}`);
+  /** Clicks on the first one that can be seen and has a text. */
+  async function click(selector, text = "") {
+    await has(selector, text);
+    await still();
+    const at = await value(`(() => { const one = ${find(selector, text)}; one.scrollIntoView({ block: "nearest" }); const { x, y, width, height } = one.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);
+    await mouse("mouseMoved", at, "none");
+    for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at);
+  }
+
   async function open() {
     if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
     server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${PORT}` } });
@@ -105,5 +117,5 @@ export function createBrowser(guri) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, clickOn, close, errors, login, mouse, open, opens, place, press, rows, shows, still, value, write };
+  return { boxOf, cdp, click, clickOn, close, errors, gone, has, login, mouse, open, opens, place, press, rows, shows, still, value, write };
 }

@@ -11,20 +11,11 @@ addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((do
   about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"), "GET /pigeon/lofts": { ...pigeon("lofts"), by: "owner", settings: "plugins" },
 });
 const guri = createGateway(dir);
-const { cdp, close, errors, login, mouse, open, opens, press, still, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
 const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
 const type = (text) => cdp("Input.insertText", { text });
 const size = (width) => cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
-const find = (selector, text) => `[...document.querySelectorAll('${selector}')].find((one) => one.checkVisibility() && one.textContent.includes('${text}'))`;
-const has = (selector, text = "") => until(() => value(`Boolean(${find(selector, text)})`), `${selector} with ${text}`);
-const gone = (selector, text = "") => until(() => value(`!${find(selector, text)}`), `no ${selector} with ${text}`);
 const focused = (text) => until(async () => (await value("[document.activeElement.textContent, document.activeElement.ariaLabel, document.activeElement.id].join()")).includes(text), `the keys are on ${text}`);
-async function click(selector, text = "") {
-  await has(selector, text);
-  await still();
-  const at = await value(`(() => { const one = ${find(selector, text)}; one.scrollIntoView({ block: "nearest" }); const { x, y, width, height } = one.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);
-  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at);
-}
 /** Opens a section with the mouse, from the settings. */
 async function go(section) {
   await click("#page .open", section);
