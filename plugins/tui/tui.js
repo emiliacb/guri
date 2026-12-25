@@ -261,8 +261,9 @@ function openScreen(app, attach) {
 
     const asking = navigation.asking();
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
-    const label = small?.place ? `${lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint)}  ` : labelOf(asking ? "token" : app.placeName(state.channel));
     const view = center.shown();
+    const isPage = view?.kind === "pages";
+    const label = small?.place ? `${lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint)}  ` : labelOf(asking ? "token" : app.placeName(state.channel).replace(isPage ? "#" : "", ""));
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
     const box = center.covers() && !small?.place ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width);
@@ -303,7 +304,8 @@ function openScreen(app, attach) {
     const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
     const quiet = work ? [] : machineLines(app.machines(state.channel));
     moves = quiet.some((line) => line.moves);
-    const extra = reply ? messageRows(reply, width) : quiet.flatMap(({ text }) => ["", ...wrap(clean(text), width).map((row) => paint(90, row))]);
+    const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
+    const extra = (reply ? messageRows(reply, width) : quiet.flatMap(({ text }) => ["", ...wrap(clean(text), width).map((row) => paint(90, row))])).map((text) => rowOf({ text, run: stop }));
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
     const asked = thread.asked.map((one) => one.start > thread.split ? { ...one, start: one.start + extra.length } : one);
     if (state.scroll && thread.total !== undefined) state.scroll += all.length - thread.total; // what is being read stays still
@@ -348,14 +350,13 @@ function openScreen(app, attach) {
     ]);
     const header = headerRow(app.places(), state.channel, width, {
       sides: ["left", "right"].filter((where) => !navigation.isEmpty(where)).map((where) => ({ where, news: news[where] && !isBeside(where) })),
-      view: center.covers() ? view : undefined, page: center.side(), chosen: center.chosen(), turn: () => { center.turn(); }, choose: (agent) => { state.only = agent; }, go: navigation.open, seek: () => navigation.seek(), menu: () => navigation.menu(undefined, state.channel), toggle,
+      view: center.covers() ? view : undefined, isPage, chosen: center.chosen(), choose: (agent) => { state.only = agent; }, go: navigation.open, seek: () => navigation.seek(), menu: () => navigation.menu(undefined, state.channel), toggle,
     });
     const body = [header, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || asking || small ? row : rowOf({ text: label, run: () => navigation.seek() }, row.slice(label.length), written ? "" : paint(90, short(navigation.placeholder(), Math.max(1, width - Bun.stringWidth(row) - 1)))))];
     const rows = body.map(textOf);
     const above = 1 + room - visible.length;
     const opens = (view ? [] : onScreen).map(({ channel, start, end: last }) => ({ top: above + Math.max(start, pinned.length), bottom: above + Math.min(last, visible.length), from: left, to: left + width, run: () => navigation.open(channel) }));
-    const stops = extra.length && !view ? [{ top: above + thread.split - top, bottom: above + Math.min(thread.split + extra.length - top, visible.length), from: left, to: left + width, run: () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel }) }] : [];
-    const hits = [...opens, ...stops, ...presses, ...hitsOf(body, 0, left)];
+    const hits = [...opens, ...presses, ...hitsOf(body, 0, left)];
 
     const sides = lists.filter(({ where, list }) => isBeside(where) || list.focused).map(({ where, breadth, list }) => {
       const column = where === "left" ? 1 : columns - breadth + 1;
