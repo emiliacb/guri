@@ -89,3 +89,17 @@
 @media (max-width: 759.98px), (pointer: coarse) {
   .part-edit { min-width: 40px; min-height: 40px; }
 }
+
+/* ─── What was changed ─── */
+
+.of-log { padding: 20px; }
+.of-log .view-body { width: min(100%, 720px); margin: 0 auto; }
+.changes { margin-top: 14px; }
+.change .open { gap: 8px; width: 100%; min-height: 36px; padding: 0 8px; border-radius: 8px; text-align: left; }
+.change .open:disabled { padding-left: 30px; color: inherit; }
+.change .open .icon { color: var(--quiet); transition: transform 150ms var(--ease-out); }
+.change .open[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.change .versions:not(:empty) { margin: 4px 0 12px 30px; }
+[data-by="keys"] .change .icon { transition: none; }
+[data-by="keys"] .change.chosen .open { box-shadow: inset 0 0 0 2px var(--accent); }
+@media (hover: hover) and (pointer: fine) { .change .open:enabled:hover { background: var(--hover); } }
