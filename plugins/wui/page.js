@@ -189,7 +189,7 @@ function openChat(app) {
       redraw,
     },
   });
-  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: createPeeks(app, redraw), on: { stop, say: navigation.submit, find: (from) => goTo(from, ""), mention } });
+  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: createPeeks(app, redraw), on: { stop, say: navigation.submit, find: (from) => goTo(from, ""), mention, redraw } });
   const composer = createComposer({
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
     on: { place: (from) => goTo(from), attach: editor.attach, mention, send: editor.submit, stop },

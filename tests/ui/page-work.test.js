@@ -30,8 +30,10 @@ function work(all) {
   for (const [name, task] of Object.entries(all)) {
     const path = `${task.agent}/emilia/${name}`;
     tasks[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: at, waits: [], result: "", ...task };
-    const child = guri.exists(path) ? guri.channelId(path) : guri.create(path, "emilia", task.agent);
+    const isNew = !guri.exists(path);
+    const child = isNew ? guri.create(path, "emilia", task.agent) : guri.channelId(path);
     guri.editChannel(child, { goal: `${name} is ready` });
+    if (isNew) guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a task", child } });
   }
   guri.onChange();
 }
@@ -100,6 +102,23 @@ test("a question is answered with the mouse, and with words", async () => {
   await click("#question .button", "Send");
   await until(() => answers.length === 1);
   expect(answers.pop()).toEqual({ id: 78, answers: ["by week", ["Free"]] });
+});
+
+test("a conversation has how many of its tasks are done, and one line for each", async () => {
+  await click("#goal .up", "Asked in #sales");
+  await opens("#sales");
+  await click(".message .together", "1 of 4 done");
+  await has(".task-line.needs", "Which price do people see first?");
+  await has(".task-line.done", "Goal met");
+  await click(".message .together");
+  await gone(".task-line");
+  await press("ArrowUp");
+  await has(".task-line.chosen", "texts");
+  await press("ArrowUp");
+  await press("Enter", "\r");
+  await opens("publish");
+  await has("#goal", "Goal: publish is ready");
+  await click("#right .job .open", "prices");
 });
 
 test("one that failed says it and how to go on", async () => {
