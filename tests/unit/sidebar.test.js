@@ -65,6 +65,21 @@ test("the tasks are at the right by their part, and not with the conversations",
   expect(sides.sidebar("left").focused).toBe(true);
 });
 
+test("the next conversation is the one below, and the next one that waits can be in a page, in a closed row or in a task", () => {
+  const goes = (step, waits) => { app.state.channel = sides.near(step, waits) ?? app.state.channel; return app.placeName(app.state.channel); };
+  expect([goes(1), goes(1), goes(-1), goes(-1)]).toEqual(["@guri", "#sales", "@guri", "#zoo"]);
+  expect([goes(-1), goes(1)]).toEqual(["#sales", "#sales/may"]); // the one on the screen is open
+  expect(sides.near(1, true)).toBeUndefined();
+
+  app.known.push({ id: 7, name: "@claude/prices", usual: "all", task: task("claude", "needs") }, { id: 8, name: "@claude/header", usual: "all", task: task("claude", "working") });
+  app.state.only = "guri"; // the tab of another agent
+  Object.assign(app.state, { channel: 5 });
+  for (const id of [2, 4, 8]) app.fresh.add(id);
+  expect([goes(1, true), goes(1, true), goes(1, true), goes(-1, true)]).toEqual(["@claude/prices", "#wiki/trip", "#sales/may", "#wiki/trip"]);
+  app.state.channel = 8; // not in what is seen
+  expect([goes(1)]).toEqual(["#sales"]);
+});
+
 test("a task can be stopped while it works, and archived until it is", () => {
   app.known.push(...["working", "waiting", "done"].map((state, i) => ({ id: 7 + i, name: `@guri/${state}`, usual: "all", task: task("guri", state) })));
   const about = (id) => sides.options("right", id).flat().map(({ title }) => title).filter((title) => /it$/.test(title));
