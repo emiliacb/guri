@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { createNavigation, createWork, optionsHere } from "guri/ui";
+import { createNavigation, createPeeks, createWork, optionsHere } from "guri/ui";
 import { accountForm } from "./account.js";
 import { composerTree } from "./composer.js";
 import { FLOATING, act, col, icon, part, row, text } from "./elements.js";
@@ -36,7 +36,7 @@ export function createChat({ app, window, image, address }) {
     },
   };
   const copier = (words) => window.send({ copy: words });
-  const navigation = createNavigation({ app, field, cards: () => [], copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, openSettings: (section) => settings.open(section) });
+  const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, openSettings: (section) => settings.open(section) });
   const work = createWork(app, redraw);
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
@@ -44,6 +44,7 @@ export function createChat({ app, window, image, address }) {
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
+  const peek = createPeeks(app, redraw);
   let focused = true;
   let queued = false;
   let closed = false;
@@ -65,6 +66,10 @@ export function createChat({ app, window, image, address }) {
   const keysOf = (name) => signs(navigation.shortcuts.textOf(pressedFor(navigation.shortcuts, name)));
   /** Whether the shortcuts work: nothing that waits for an answer is open, and no field would lose what is written in it. */
   const isFree = () => !menu.isOpen() && !form.isOpen() && !naming.isOpen() && !settings.isWriting() && !settings.isWaiting() && (navigation.small() ? navigation.small().place && !navigation.small().list : true);
+
+  function cards() {
+    return app.messages(state.channel).slice(-size).filter(({ content }) => content.child).map(({ id, content }) => ({ id, channel: content.child.id }));
+  }
 
   function toast() {
     const words = state.notice || navigation.done();
@@ -116,7 +121,7 @@ export function createChat({ app, window, image, address }) {
       col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, news: navigation.news(), naming: naming.at("header"), keys: keysOf("sidebar") }),
         goalTree(app),
-        threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { size }),
+        threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), size, peek }),
         composerTree(app, { ways: navigation.ways(), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far })),
       right && part("right"),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", do: ["side", "right"] }), col({ pin: [0, 0, 0, null] }, part("right"))], // not a modal, which would take the keys from the field

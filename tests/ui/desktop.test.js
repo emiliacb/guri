@@ -66,6 +66,14 @@ test("a click opens a channel, with its Markdown", async () => {
   expect(said("title")).toBe("#terminal");
 });
 
+test("who is in a channel inside, and what was said last there, are in its card", async () => {
+  const trip = guri.channelId("terminal/trip");
+  guri.dispatch({ channel: trip, author: "ana", content: { text: "we **leave** at nine" } });
+  guri.dispatch({ channel: guri.channelId("terminal"), author: "emilia", content: { text: "opened a channel", child: trip } });
+  await sees("ana: we leave at nine");
+  expect(shown()).toContain("1 message · ");
+});
+
 test("the buttons of the sidebars are the first and the last of the header, also when they are hidden", async () => {
   const labels = () => { const { in: all } = desktop.nodes().find((node) => node.key === "header"); return [all[0].label, all.at(-1).label]; };
   for (const [now, next] of [["Hide", "Show"], ["Show", "Hide"]]) {
