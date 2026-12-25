@@ -19,7 +19,7 @@ function taskRow(app, { id, title, text: said, part, news, task }, isCurrent, is
     avatar(app, task.agent, 20, part === "done" && { opacity: 0.55 }),
     col({ grow: 1, basis: 0, shrink: true },
       text(title, { size: 14, line: 18.9, weight: 500, cut: true, ...(part === "done" && { color: "quiet" }) }),
-      text(about, { size: 12.5, line: 16.875, color: "quiet", ...(news ? { wrap: true, lines: 2 } : { cut: true }) })),
+      about && text(about, { size: 12.5, line: 16.875, color: "quiet", ...(news ? { wrap: true, lines: 2 } : { cut: true }) })),
     live && col({ tall: true, pt: 1, unhovered: true }, text(lasted(Date.now() - task.since), { size: 12, tabular: true, color: "quiet" })),
     news && row({ unhovered: true }, dot("accent", { key: `yours ${id}` })),
     row({ pin: [0, 4, 0, null], hovered: true }, live && act("stop", `Stop ${task.agent}`, ["halt", id], { size: 14, help: "Stop it", key: `stop ${id}` }), act("more", "What to do with it", ["options", id, `more ${id}`, "right"], { key: `more ${id}`, helpkeys: ["⌃O"] })));
@@ -39,7 +39,7 @@ export function rightTree(app, { tabs, rows, current, chosen, onBar }, over) {
     row({ ...(over ? { h: 41, pb: 7 } : { h: 50, pt: 9, pb: 7 }), px: 10, wide: true, drag: true, sides: [0, 0, 1, 0] }, agentTabs(app, tabs, onBar)),
     col({ key: "work list", scroll: "y", grow: 1, basis: 0, px: 10, pt: 8, pb: 10, wide: true },
       head(PARTS.needs), rows.filter((one) => one.part === "needs").map(draw),
-      !rows.some((one) => one.part === "needs") && text("Nothing needs you.", { size: 13, color: "faint", px: 8 }),
+      !rows.some((one) => one.part === "needs") && text("Nothing needs you.", { size: 13, color: "quiet", px: 8, py: 6 }),
       partOf("working"), partOf("waiting")),
     archived && col({ key: "archived", wide: true, px: 10, pt: 7, pb: 8, maxh: 300, sides: [1, 0, 0, 0] },
       row({ key: "work archived", h: 28, px: 8, gap: 4, radius: 8, wide: true, group: true, role: "button", label: `Archived, ${archived.count}`, expanded: !archived.folded, ...(rows.indexOf(archived) === chosen && { ring: true }), do: ["row", archived.id, "right"] },
