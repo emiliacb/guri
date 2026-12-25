@@ -27,6 +27,7 @@ test("each person has their own, which the code calls by the usual ones", () => 
   expect(["ctrl+j", "cmd+j", "alt+s", "ctrl+k", "ctrl+b"].map(terminal.read)).toEqual(["ctrl+k", undefined, "ctrl+b", "", ""]);
   expect(["cmd+j", "ctrl+j", "ctrl+o"].map(mac.read)).toEqual(["ctrl+k", undefined, undefined]);
   expect(titles(mac, "searches")).toEqual(["Anywhere", "Cmd+J"]);
+  expect([titles(mac, "options"), titles(mac, "chooses a message")]).toEqual([["Anywhere", "Ctrl+O"], ["Text", "Ctrl+X"]]);
   expect(terminal.hintsOf("Text", "enter", "search")).toEqual([{ text: "Enter sends", key: "enter" }, { text: "Ctrl+J searches", key: "ctrl+j" }]);
   mine = { main: "cmd" };
   expect([terminal.read("ctrl+k"), mac.kept("cmd+j"), terminal.kept("ctrl+j"), terminal.kept("alt+j")]).toEqual(["ctrl+k", "main+j", "main+j", "alt+j"]);

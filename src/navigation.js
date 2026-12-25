@@ -28,9 +28,10 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
+ * @param {() => void} [options.menu] shows the options of the channel on the screen, in a UI that has menus
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, main, hide, openSettings }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, main, hide, menu, openSettings }) {
   const { state } = app;
   let chosen = 0; // in the drawer
   let hidden = false; // the drawer, until something is typed
@@ -203,6 +204,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (attended !== undefined) return attended;
     if (key === "ctrl+x" || (key === "ctrl+o" && !center.covers())) {
       if (key === "ctrl+x") center.pick();
+      else if (menu) menu();
       else sides.menu(undefined, state.channel);
       return true;
     }
