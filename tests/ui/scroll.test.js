@@ -4,13 +4,14 @@ import { createBrowser } from "../browser.js";
 import { addPlugin, addTasks, addViews, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, press, still, value } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, still, value } = createBrowser(guri);
 const node = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
 const scrollTo = (selector, to) => value(`${node(selector)}.scrollTo(${JSON.stringify(to)})`);
 /** What it fades at each side, in px. @param {string} [part] the strip of one with a border */
 const fades = (selector, sides = ["start", "end"], part = "") => value(`(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return ${JSON.stringify(sides)}.map((side) => parseFloat(getComputedStyle(${node(selector)}, "${part}" && (side === "start" ? "::before" : "::after")).getPropertyValue("--fade-" + side))); })()`);
 const strips = (selector) => fades(selector, undefined, "strips");
 const size = (width, height) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+const left = (selector) => value(`${node(selector)}.scrollLeft`);
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
@@ -51,6 +52,19 @@ test("what comes into view in a row that goes to the side is out of the fade", a
 test("the fade of the conversation begins under the message that stays over it", async () => {
   await has("#pinned");
   expect(await value('getComputedStyle(document.querySelector("#scroll")).getPropertyValue("--covered") === document.querySelector("#pinned").offsetHeight + "px"')).toBe(true);
+});
+
+test("a code fades to the side, and the mouse selects its text", async () => {
+  await scrollTo("#scroll", { top: 0 });
+  await until(() => value('document.querySelector("#scroll").scrollTop === 0'), "it is at the beginning");
+  expect(await fades("#thread .wide", ["left", "right"])).toEqual([0, 16]);
+  const at = await value('(({ x, y }) => ({ x: x + 200, y: y + 18 }))(document.querySelector("#thread .wide").getBoundingClientRect())');
+  await mouse("mouseMoved", at, "none");
+  await mouse("mousePressed", at);
+  await mouse("mouseMoved", { x: at.x - 90, y: at.y });
+  expect(await value("String(getSelection())")).toContain("long()");
+  await mouse("mouseReleased", { x: at.x - 90, y: at.y });
+  expect(await left("#thread .wide")).toBe(0);
 });
 
 test("the left sidebar of a phone fades under its bar, and at the top when it goes down", async () => {
