@@ -1,8 +1,9 @@
 //! The same window without a screen, for the tests: it also hears lines that press keys, click and ask for a picture.
 use std::io::BufRead;
+use std::sync::Arc;
 
 use rune::rune_json::{Value, json, parse_owned};
-use rune::App;
+use rune::{App, ImageCache};
 use rune::tooling::{HeadlessStepper, HeadlessStepperConfig};
 
 use crate::SPEAKS;
@@ -12,6 +13,7 @@ use crate::ui::{Ui, number, say, string};
 pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
     let mut stepper = HeadlessStepper::new(app, HeadlessStepperConfig { size: Some(size), scale: 2.0, dark, ..Default::default() })?;
     stepper.state_mut().headless = true;
+    stepper.state_mut().cache.get_or_insert_with(|| ImageCache::new(Arc::new(|| {}))); // only a window runs the setup of the app
     stepper.step_frame()?;
     say(json!({ "ready": true, "speaks": SPEAKS }));
     for line in std::io::stdin().lock().lines() {
@@ -46,6 +48,7 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
         }
         stepper.step_frame()?;
         let Some(test) = message.get("test") else { continue };
+        stepper.update(|_, _| {}); // an image is read apart, and here nobody wakes the view when it is
         for _ in 0..30 {
             stepper.step_frame()?;
         }
