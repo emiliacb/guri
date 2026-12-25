@@ -271,4 +271,14 @@ test("a swipe is for the phone at its edges, and for what goes sideways or is se
   await value("getSelection().empty()");
 });
 
+test("a phone that is on its side leaves all its width to the conversation, and a tablet does not", async () => {
+  const left = async () => (await boxOf("#conversation")).left;
+  await size(844, 1100);
+  await until(async () => await left() === 248, "it is beside the conversation");
+  await size(844, 390);
+  await until(async () => await left() === 0, "it is a drawer");
+  await size(390, 760);
+  await gone("#left");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
