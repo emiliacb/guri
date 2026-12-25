@@ -43,8 +43,12 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     await Bun.sleep(20);
   };
 
-  /** Asks the program for a key, some letters or a picture. */
-  const ask = (test) => new Promise((done) => { program.send({ test: { id: waiting.push(done), ...test } }); }).then(() => Bun.sleep(60));
+  /** Asks the program for a key, some letters or a picture. What it says has the `clock` of what moves, in seconds. */
+  const ask = async (test) => {
+    const said = await new Promise((done) => { program.send({ test: { id: waiting.push(done), ...test } }); });
+    await Bun.sleep(60);
+    return said;
+  };
 
   function send(line) {
     program?.send(line);
@@ -70,7 +74,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
       const start = () => window = createWindow(send);
       if (args) {
         program = startWindow({ args: ["--headless", ...args] });
-        program.onSay = (said) => said.tested ? waiting[said.tested - 1]() : window.hear(said);
+        program.onSay = (said) => said.tested ? waiting[said.tested - 1](said) : window.hear(said);
       }
       desktop.stop = await open({ ...where, image: () => desktop.image, goOut, state: desktop.state, secrets, start, leave() {} });
     },
