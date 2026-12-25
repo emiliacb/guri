@@ -6,6 +6,18 @@ export const withoutSpaces = (text) => text.replace(/[\s\p{Z}\p{C}]+/gu, "");
 export const waysOf = (paths) => paths.flatMap(({ login, path }) => login ? { name: path.split("/").at(-1), title: login, path } : []);
 
 /**
+ * The code in what a person pastes: the link of an invitation, or only its code when the gateway has no address. Anything else has none.
+ * The link of another gateway throws, because this one would get that code and the password that the person chooses.
+ * @param {{ url?: string, unix?: string }} where the gateway of this screen, as connect() takes it
+ */
+export function invitationOf(text, { url, unix }) {
+  const [, link, code] = /^(?:(https?:\/\/\S*)#invite=)?([\w-]{43})$/.exec(text.trim()) ?? [];
+  const origin = link && URL.parse(link)?.origin;
+  if (link && !unix && origin !== new URL(url).origin) throw new Error(`That link is for ${origin ?? link}. Open guri with --url ${origin ?? link}, or paste only its code.`);
+  return code;
+}
+
+/**
  * @param {object} options
  * @param {any} options.app what createApp() gives
  * @param {{ set: (text: string) => void }} options.field where the messages are written

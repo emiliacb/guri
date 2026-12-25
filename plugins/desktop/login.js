@@ -1,20 +1,23 @@
-/** The door: the name and the password of who opens the window, or another way to log in. */
+/** The door: the name and the password, another way to log in, or for who was invited, the password that they choose. */
 import { button, col, field, text } from "./elements.js";
 
 const labeled = (label, node) => col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), node);
 
-/** @param {{ ways: { name: string, title: string }[], problem?: string, busy?: boolean, waits?: string }} how `waits` is the way whose page is open in the browser */
-export function doorTree({ ways, problem, busy, waits }) {
+/** @param {{ ways: { name: string, title: string }[], problem?: string, busy?: boolean, waits?: string, code?: string }} how `code` is the one of an invitation, and `waits` is the way whose page is open in the browser */
+export function doorTree({ ways, problem, busy, waits, code }) {
   const send = ["login"];
+  const secret = code ? "New password" : "Password";
+  const hint = code ? `You can also log in with your account of ${ways.map(({ title }) => title).join(" or ")}. If you link it now, you choose it after your password, which works as always.`
+    : waits ? "Choose your account in the page that opened in your browser, and then this goes on by itself." : "The first time, log in with your password. Then link your account in Accounts of the settings.";
   return col({ wide: true, tall: true, middle: true, center: true, fill: "back", drag: true },
     col({ w: 320, gap: 14 },
       col({ gap: 6, pb: 6 },
-        text("Log in to guri", { size: 22, line: 28.6, weight: 600, track: -0.02, role: "heading" }),
-        text("Your channels and your agents, on this gateway.", { color: "quiet", wrap: true })),
+        text(code ? "Welcome to guri" : "Log in to guri", { size: 22, line: 28.6, weight: 600, track: -0.02, role: "heading" }),
+        text(code ? "Somebody invited you. Write the username that they gave you and choose a password." : "Your channels and your agents, on this gateway.", { color: "quiet", wrap: true })),
       labeled("Username", field("name", { submit: ["focus", "password"], label: "Username" })),
-      labeled("Password", field("password", { secret: true, submit: send, label: "Password" })),
+      labeled(secret, field("password", { secret: true, submit: send, label: secret })),
       problem && text(problem, { color: "bad", size: 13, wrap: true, role: "status" }),
-      button("Log in", send, "primary", { h: 40, off: busy }),
-      ways.map(({ name, title }) => button(name === waits ? `Checking your account of ${title}…` : `Log in with ${title}`, ["login", name], "", { h: 40, off: busy })),
-      ways.length > 0 && text(waits ? "Choose your account in the page that opened in your browser, and then this goes on by itself." : "The first time, log in with your password. Then link your account in Accounts of the settings.", { color: "quiet", size: 13, wrap: true })));
+      button(code ? "Choose my password" : "Log in", send, "primary", { h: 40, off: busy }),
+      ways.map(({ name, title }) => button(name === waits ? `Checking your account of ${title}…` : code ? `Choose it and link ${title}` : `Log in with ${title}`, ["login", name], "", { h: 40, off: busy })),
+      ways.length > 0 && text(hint, { color: "quiet", size: 13, wrap: true })));
 }
