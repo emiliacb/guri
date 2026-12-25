@@ -1,0 +1,53 @@
+/** The text of a message, as the nodes that draw it. */
+import { parseMarkdown } from "guri/ui";
+import { act, col, row, text } from "./elements.js";
+
+const SIZE = 15;
+const LINE = 22.5;
+const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
+const HEADINGS = [{ size: 19.05, track: -0.01 }, { size: 16.95 }];
+
+const runsOf = (app, spans) => spans.map(({ text: s, bold, italic, strike, code, href }) => ({
+  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && { do: ["open", href], under: "quiet" }),
+}));
+
+const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), size: SIZE, line: LINE, color: "text", wrap: true, pretty: true, select: true, wide: true, ...props });
+
+/** Each column is as wide as its longest text if they all fit, and else they share the room. */
+function tableNode(app, rows) {
+  const columns = rows[0].map((_, column) => rows.map((cells) => cells[column] ?? []));
+  const longest = columns.map((cells) => Math.max(...cells.map((spans) => spans.map((span) => span.text).join("").length)));
+  const cell = (spans, i, props) => col({ pt: 5, pb: 5, pr: 20, wide: true, ...props, ...(i < rows.length - 1 && { pb: 6, sides: [0, 0, 1, 0] }) }, written(app, spans, i ? {} : { weight: 650 }));
+  if (longest.every((length) => length < 50) && longest.reduce((sum, length) => sum + length * 8 + 20, 0) < 700) return row({ middle: false }, columns.map((cells) => col({ minw: 75 }, cells.map((spans, i) => cell(spans, i)))));
+  return col({ wide: true }, rows.map((cells, i) => row({ middle: false, wide: true }, cells.map((spans) => cell(spans, i, { grow: 1, basis: 0, shrink: true, tall: true })))));
+}
+
+function blockNode(app, block, key) {
+  if (block.type === "paragraph") return written(app, block.spans);
+  if (block.type === "heading") {
+    const look = { size: SIZE, weight: 650, ...HEADINGS[block.level - 1] };
+    return written(app, block.spans, { ...look, line: look.size * 1.4, role: "heading", level: block.level });
+  }
+  if (block.type === "rule") return col({ h: 1, wide: true, fill: "line" });
+  if (block.type === "quote") return row({ middle: false, gap: 12, wide: true }, col({ w: 2, fill: "line" }), col({ grow: 1, basis: 0, shrink: true, gap: 8 }, nodesOf(app, block.blocks, key)));
+  if (block.type === "code") return col({ wide: true, group: true, fill: "raised", border: "line", radius: 10, py: 1 },
+    block.language && text(block.language, { size: 12, line: 15.6, color: "quiet", px: 13, pt: 7 }),
+    col({ scroll: "x", key: `${key} code`, wide: true, px: 13, py: 9 }, text(block.text, { mono: true, size: 13.05, line: 20.2275, select: true })),
+    row({ pin: [5, 5, null, null], hovered: true }, act("copy", "Copy", ["copy", block.text], { fill: "raised", key: `${key} copy` })));
+  if (block.type === "list") return col({ wide: true }, block.items.map((item, i) => row({ middle: false, wide: true, ...(item.apart && { pt: 6 }) },
+    text(item.mark, { size: SIZE, line: LINE, tabular: true, color: "quiet", minw: block.ordered ? 24 : 18.75 }),
+    col({ grow: 1, basis: 0, shrink: true }, nodesOf(app, item.blocks, `${key}.${i}`).map((node, at) => item.blocks[at].apart ? col({ pt: 6, wide: true }, node) : node)))));
+  return tableNode(app, block.rows);
+}
+
+const nodesOf = (app, blocks, key) => blocks.map((block, i) => blockNode(app, block, `${key}/${i}`));
+
+/**
+ * @param {any} app
+ * @param {string} source
+ * @param {string} key of the message, so each code has its own
+ */
+export function markdownNodes(app, source, key) {
+  const blocks = source.trim() ? parseMarkdown(source.trim()) : [];
+  return nodesOf(app, blocks, key).map((node, at) => ["code", "table"].includes(blocks[at].type) ? node : { ...node, maxw: WIDEST });
+}

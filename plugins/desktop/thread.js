@@ -1,0 +1,66 @@
+/** The conversation: its messages, and what the agent that answers does now. */
+import { blocksOf, dayName, isAgent, threadOf, workTexts, writtenBy } from "guri/ui";
+import { avatar, button, col, dot, part, row, text } from "./elements.js";
+import { markdownNodes } from "./markdown.js";
+
+export const WIDE = 760;
+export const PAGE = 150; // how many messages are drawn, until the person asks for the ones before
+
+const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+const line = (words, key) => row({ key, wide: true, gap: 12, pt: 20 }, col({ grow: 1, h: 1, fill: "line" }), text(words, { size: 12, weight: 500, color: "quiet" }), col({ grow: 1, h: 1, fill: "line" }));
+
+/** The place of who writes, and what goes at its right. */
+const block = (key, side, ...body) => row({ key, middle: false, gap: 12, wide: true, group: true, role: "article" }, col({ w: 34, middle: true }, side), col({ grow: 1, basis: 0, shrink: true }, body));
+
+function messageNode(app, message, again) {
+  const { id, person, author, at, content: { system, text: said } } = message;
+  const key = `message ${id}`;
+  const alone = system && !person;
+  const words = col({ wide: true, gap: 8 }, markdownNodes(app, said?.trim() ? said : "(no reply)", key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node));
+  if (again) return col({ pt: 10, wide: true, key: `${key} again` }, block(key, undefined, words));
+  return col({ pt: 14, wide: true, key: `${key} first` }, block(key, alone ? undefined : avatar(app, author, 34),
+    row({ gap: 8, baseline: true, middle: false }, text(alone ? "guri" : author, alone ? { size: 14, line: 18.9, weight: 500, color: "quiet" } : { size: 15, line: 20.25, weight: 600 }), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" })), words));
+}
+
+/** What the agent does now, which changes each second, apart from the conversation. */
+export function workTree(work, ms) {
+  if (!work) return undefined;
+  const [doing, long] = workTexts(work, ms);
+  return row({ gap: 8, h: 28, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(doing), long && text(long, { tabular: true, color: "quiet" }));
+}
+
+/** What to do where there is nothing to read. */
+function emptyNode(app) {
+  const { state } = app;
+  const name = app.placeName(state.channel);
+  const who = name.startsWith("@") && name.slice(1).split("/")[0];
+  const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), row({ gap: 8, pt: 14, flow: true, center: true }, choices));
+  if (state.channel === null) {
+    const agents = app.places().filter((place) => /^@[^/]+$/.test(place.name) && isAgent(app, place.name.slice(1))).slice(0, 3);
+    return page(undefined, "No channel is open", "Channels are where people and agents work\non the same thing. A direct message is private.", agents.map(({ id, name: agent }) => button(agent.slice(1), ["go", id], "", { lead: avatar(app, agent) })));
+  }
+  if (who) return page(avatar(app, who, 34), name.slice(1), isAgent(app, who) ? "This conversation is private." : "Only the two of you read this conversation.");
+  return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.");
+}
+
+/**
+ * @param {any} app
+ * @param {any[]} messages the ones to draw
+ * @param {{ size: number }} how many are drawn
+ */
+export function threadTree(app, messages, { size }) {
+  const work = app.work(app.state.channel);
+  const items = threadOf(messages, Boolean(work));
+  const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, at }) => {
+    if (type === "day") return line(dayName(at), key);
+    if (type === "cleared") return line("Agents start fresh from here", key);
+    if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", avatar(app, work.bot, 34), text(work.bot, { size: 15, line: 20.25, weight: 600 }), part("work")));
+    return messageNode(app, message, again);
+  });
+  const isEmpty = !messages.length && !work;
+  return col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", label: "Messages" },
+    col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
+      isEmpty ? emptyNode(app) : col({ maxw: WIDE, wide: true, together: true, key: "messages" },
+        items.length > size && row({ center: true, wide: true }, button("Show the ones before", ["before"])), nodes)));
+}
