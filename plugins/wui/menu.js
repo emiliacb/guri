@@ -2,6 +2,7 @@
 import { element } from "./element.js";
 import { icon } from "./icon.js";
 import { phone } from "./phone.js";
+import { newsDot } from "./sidebar.js";
 import "./sdk.js";
 
 /** A part that calls `run` with what `event` says. */
@@ -42,9 +43,9 @@ function choices(option) {
 }
 
 function itemNode(option) {
-  const { title, key, checked, inside, run } = option;
+  const { title, key, news, checked, inside, run } = option;
   if (inside) return choices(option);
-  if (checked === undefined) return part("item", "item", [...imageOf(option), element("span", "", title), element("small", "", key ?? "")], "select", run);
+  if (checked === undefined) return part("item", "item", [...imageOf(option), element("span", "", title), ...(news ? [newsDot()] : []), element("small", "", key ?? "")], "select", run);
   const node = marked("checkbox-item", option);
   node.setAttribute("value", title);
   node.addEventListener("checkedchange", run);
@@ -55,16 +56,16 @@ function itemNode(option) {
  * @param {string} title the name of what it is for
  * @param {any[][]} groups of options, as options.js says them, and with an `image` if they have an icon
  * @param {Element | { x: number, y: number, width: number, height: number }} place where it goes, below, and on a phone to where there is more room
- * @param {{ close: () => void, side?: string, from?: Element }} on what to do when it is closed, and the node that it was opened from
+ * @param {{ close: () => void, side?: string, from?: Element, look?: string }} on what to do when it is closed, the node that it was opened from, and another class
  * @returns {{ add: (option: any) => void } | undefined} `add` puts one more at the end, while it is open
  */
-export function openMenu(title, groups, place, { close, side, from }) {
+export function openMenu(title, groups, place, { close, side, from, look = "" }) {
   if (!groups.length) return;
   const { x, y, width, height } = place.getBoundingClientRect?.() ?? place;
   const box = new DOMRect(x, y, width, height); // and not the button, which is hidden when the mouse leaves its row, and the menu would close with it
   const goes = side ?? (phone.matches && y + height / 2 > innerHeight / 2 ? "top" : "bottom");
   const items = groups.flatMap((group, i) => [...(i ? [part("separator", "separator", [])] : []), ...group.map(itemNode)]);
-  const content = part("content", "menu", [part("group", "", [part("group-label", "label", [title]), ...items])]);
+  const content = part("content", `menu ${look}`, [part("group", "", [part("group-label", "label", [title]), ...items])]);
   const menu = element("ui-menu", "", content);
 
   content.setAttribute("side", goes);

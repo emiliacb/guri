@@ -108,6 +108,7 @@ test("nothing to press is under the camera, the corners or the bar of the phone"
   await inside("#header .side");
   await inside("#box");
   await openSide("left");
+  await value('document.querySelector("#left").scrollTop = 0');
   await inside("#left .hide");
   await inside("#left .me");
   await tap(".me");
@@ -229,7 +230,8 @@ test("a table or a code that goes on at the right shows it, and the date of a ro
   await has("#thread .wide");
   expect(await value('[...document.querySelectorAll("#thread .wide")].map((one) => getComputedStyle(one).backgroundAttachment)')).toEqual(Array(2).fill("local, local, scroll, scroll"));
   await openSide("left");
-  await tap("#left .view-link .open", "Dates");
+  await tap("#left .here");
+  await tap(".views .item", "Dates");
   await has(".entry small", "here)");
   expect(await value(`(${seen(".entry small")}).scrollWidth <= (${seen(".entry small")}).clientWidth`)).toBe(true);
 });
@@ -338,6 +340,53 @@ test("the menus of a phone have an icon in each row, and grow up from a button t
   expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(5).fill(true));
   await tap(".menu .item", "Open");
   await opens("#place-9");
+  await gone("#left");
+});
+
+test("the views, the search and the person are at the bottom of the left sidebar, and the last row can leave them free", async () => {
+  await visit("sales");
+  await openSide("left");
+  await has("#left .here", "Channels");
+  await value('document.querySelector("#left").scrollTop = 9999');
+  const last = await value('[...document.querySelectorAll("#left .list .row")].at(-1).getBoundingClientRect().bottom');
+  for (const selector of ["#left .here", "#left .find", "#left .me"]) expect((await boxOf(selector)).top).toBeGreaterThanOrEqual(last);
+  const order = () => value('[...document.querySelectorAll("#left :is(.links, .find, .list, .here, .me)")].map((one) => one.className).join()');
+  expect(await order()).toBe("links,list,here,find,me"); // the links are not seen
+
+  await tap("#left .here");
+  await has(".views .item", "Dates");
+  await still();
+  expect((await boxOf(".views .item:last-of-type")).bottom).toBeLessThanOrEqual((await boxOf("#left .here")).top);
+  await tap("#left .here");
+  await gone(".views");
+  await tap("#left .here");
+  await tap(".views .item", "Dates");
+  await has("#header .last", "Dates");
+  await gone("#left");
+  await openSide("left");
+  await has("#left .here", "Dates");
+  await tap("#left .hide");
+  await gone("#left");
+  await size(1300, 760);
+  await until(async () => await order() === "links,find,list,me", "a wide page has them where they were");
+  await has("#left .view-link", "Dates");
+  await size(390, 760);
+  await gone("#left");
+  await visit("sales");
+});
+
+test("a name that is written in the sidebar stays over the keyboard", async () => {
+  await openSide("left");
+  await value('document.querySelector("#left").scrollTop = 9999');
+  await tap("#left .channel:has([title^='place-9']) [aria-label='What to do with it']");
+  await tap(".menu .item", "Rename…");
+  await has("#left .naming .small");
+  await size(390, 420);
+  await until(async () => (await boxOf("#left .naming .small")).bottom <= (await boxOf("#left .find")).top, "the field is in sight");
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await gone("#left .naming");
+  await size(390, 760);
+  await tap("#left .channel .open", "place-9");
   await gone("#left");
 });
 

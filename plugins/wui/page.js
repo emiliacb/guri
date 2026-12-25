@@ -259,6 +259,7 @@ function openChat(app) {
 
   function fillSidebars() {
     const find = button("find", "find", icon("search", { size: 15 }), element("span", "", "Go to or create…"));
+    find.ariaLabel = "Go to or create…"; // a phone only shows the icons
     const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), icon("chevrons-up-down", { size: 15 }));
     for (const [where, text] of [["left", "Hide the left sidebar"], ["right", "Hide the right sidebar"]]) { // a drawer is over the header, with the button that is there
       const hide = button("hide", "icon-button hide", icon(`panel-${where}`, { size: 17 }));
@@ -266,12 +267,13 @@ function openChat(app) {
       nodes[where].querySelector(".top").append(withHint(hide, text));
     }
     find.addEventListener("click", () => goTo(find, ""));
+    me.ariaLabel = state.person;
     me.setAttribute("aria-haspopup", "menu");
     me.addEventListener("click", () => openMenu(state.person, [
       [{ title: "Settings", image: "sliders", run: () => address.go("settings") }],
       ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
       [{ title: "Log out", image: "log-out", run: app.quit }],
-    ], me, { side: "top", from: me, close: focusField }));
+    ], me, { side: "top", from: me, look: "mine", close: focusField }));
     nodes.left.querySelector(".tabs").before(find);
     nodes.left.append(me);
   }

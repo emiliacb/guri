@@ -99,7 +99,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .row.after::after { inset: auto 6px -1px; }
 
 /* Only who uses the keys needs to know which one they are on. */
-[data-by="keys"] :is(.row, .tab, .agent, .view-link, .find, .me).chosen { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
+[data-by="keys"] :is(.row, .tab, .agent, .view-link, .find, .me, .here).chosen { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
 [data-by="keys"] .row.chosen { background: var(--hover); }
 [data-by="keys"] .row.chosen.current { background: var(--selected); }
 [data-by="keys"] :is(.row, .tab).held { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent), var(--floating); }
@@ -133,4 +133,40 @@ nav:not(.drawer > nav) .hide { display: none; }
   .tab { height: 40px; }
   .me { padding: 9px 8px; }
   nav { font-size: 15px; }
+}
+
+/* ─── On a phone, what is touched is at the bottom, over the list ─── */
+
+[data-phone] {
+  .drawer { width: min(324px + env(safe-area-inset-left) + env(safe-area-inset-right), 84vw); padding-bottom: 0; }
+  .drawer:has(#left) { border-radius: 0 26px 26px 0; }
+  .drawer:has(#right) { border-radius: 26px 0 0 26px; }
+  .drawer nav { max-height: calc(var(--height) - env(safe-area-inset-top)); overflow: hidden auto; scroll-padding: 8px 0 92px; border-radius: inherit; font-size: 16px; scrollbar-width: none; }
+  .drawer .top { height: 58px; padding: 10px 14px 0 24px; }
+  .top b { font-size: 20px; }
+  .hide:not(:focus-visible) { opacity: 0; } /* for the keys and who listens to the page: a finger has all what is beside the drawer */
+  .links { display: none; }
+  .list { flex: none; padding: 0 12px; overflow: visible; }
+  .row.channel, .row.channel .open { height: 46px; border-radius: 23px; }
+  .row.channel .open { gap: 12px; padding-left: 14px; }
+  .nested.channel .open { padding-left: 28px; }
+  .plain { padding-left: 12px; }
+  .lead { width: 24px; }
+  .lead .avatar { width: 24px; height: 24px; }
+  :is(.lead, .foot) .icon { --size: 20px !important; }
+
+  .foot { position: sticky; bottom: 0; z-index: 1; display: flex; flex: none; justify-content: center; gap: 8px; margin-top: auto; padding: 10px 14px max(20px, var(--low)); border: 0; pointer-events: none; }
+  .foot > * { border: 1px solid var(--line); background: var(--raised); box-shadow: 0 2px 12px rgb(0 0 0 / 0.12); pointer-events: auto; }
+  .foot > * { display: flex; flex: none; align-items: center; justify-content: center; width: 52px; height: 52px; margin: 0; padding: 0; border-radius: 26px; color: var(--text); }
+  .foot :is(.find span, .me .name, .me .icon) { display: none; }
+  .foot .avatar { width: 32px; height: 32px; border-radius: 50%; }
+  .foot .find { margin-left: auto; }
+  .foot .here { flex: 1; gap: 10px; min-width: 0; padding: 0 16px; font-weight: 600; }
+  .here .name { flex: 1; }
+  @media (max-width: 380px) { .foot .here { gap: 6px; padding: 0 12px; } .here .lead { width: 20px; } }
+  .foot .icon { color: var(--quiet); }
+  .foot > [aria-expanded="true"] { border-color: transparent; background: var(--text); color: var(--back); }
+  .foot > [aria-expanded="true"] :is(.lead, .icon) { color: inherit; }
+  &[data-by="pointer"] nav > :is(.top, .tabs, .list) { transition: opacity 150ms; }
+  nav:has(.foot > [aria-expanded="true"]) > :is(.top, .tabs, .list) { opacity: 0.28; }
 }
