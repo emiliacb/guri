@@ -58,14 +58,9 @@ export function workTree(work, ms) {
     button("Stop", ["stop"], "", { small: true, ink: "quiet", icon: "stop", help: "Stop what it is doing", helpkeys: ["Esc"], key: "stop the work" }));
 }
 
-function quietOf(app) {
-  const { channel } = app.state;
-  if (app.work(channel)) return [];
-  const { task } = app.places().find(({ id }) => id === channel) ?? {};
-  return [...(task?.state === "waiting" ? [{ text: `${task.agent} is waiting · ${task.step}` }] : []), ...machineLines(app.machines(channel))];
-}
+const quietOf = (app) => app.work(app.state.channel) ? [] : machineLines(app.machines(app.state.channel));
 
-/** What a task waits for and what the computers of the agents do while nobody works, apart as well: some lines count the seconds. */
+/** What the computers of the agents do while nobody works, apart as well: some lines count the seconds. */
 export const machinesTree = (app) => col({ gap: 4, wide: true, pt: 14, pl: 46, role: "status" }, quietOf(app).map(({ text: said }) => text(said, { size: 13, color: "quiet", wrap: true })));
 
 /** What to do where there is nothing to read. */
