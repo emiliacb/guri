@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDesktop, createSecrets } from "../desktop.js";
-import { PASSWORD, createGateway, until } from "../setup.js";
+import { MARKDOWN } from "../markdown.js";
+import { PASSWORD, createGateway, provider, say, until } from "../setup.js";
 
 const guri = createGateway();
 const desktop = createDesktop(guri);
@@ -9,6 +10,8 @@ const { key, press, sees, shown, said, text, write } = desktop;
 beforeAll(async () => {
   for (const path of ["terminal/trip", "sales"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
+  provider.answers = [MARKDOWN];
+  await say(guri, "@guri show me the plan");
   await desktop.open();
 });
 afterAll(() => desktop.stop());
@@ -43,6 +46,21 @@ test("a session that was closed asks for the password, and is forgotten", async 
   await other.sees("Your session was closed");
   expect(secrets.kept.size).toBe(0);
   await other.stop();
+});
+
+test("what nobody wrote at that moment says so", async () => {
+  await press("#sales");
+  const channel = guri.channelId("sales");
+  guri.dispatch({ channel, author: "emilia", content: { text: "@guri say what is new", asked: true } });
+  await sees("automatic");
+});
+
+test("a click opens a channel, with its Markdown", async () => {
+  await press("#terminal");
+  await sees("The plan");
+  expect(shown()).toContain("code with  spaces");
+  expect(shown()).toContain("trip");
+  expect(said("title")).toBe("#terminal");
 });
 
 test("the button of the sidebar is the first of the header, also when it is hidden", async () => {
