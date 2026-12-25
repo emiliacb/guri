@@ -19,6 +19,8 @@ struct Drawing<'a> {
     dark: bool,
     /// Whether the person asked for less motion.
     less: bool,
+    /// Whether a click takes the keys, and Tab goes on from it.
+    clicks: bool,
     /// Whether the arrows are on the group that it draws, which is then as with the mouse over it.
     chosen: bool,
     /// The key of that group. What it only shows with the mouse over it is also seen while the keyboard focuses it.
@@ -31,9 +33,12 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
-    let drawing = Drawing { ui, dark, chosen: false, group: "", less: cx.system_reduced_motion() };
+    let drawing = Drawing { ui, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
     cx.help_look(drawing.tooltip());
     cx.focus_ring(2.0, 1.0, drawing.color("accent"));
+    if drawing.clicks {
+        cx.web_focus();
+    }
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
     motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
 }
@@ -434,8 +439,8 @@ impl Drawing<'_> {
                 ui.by_keys = false;
                 act(&what);
             }).cursor(Cursor::Pointer).press_on_return();
-            // The keys stay in the field, as in any app of the system. With Tab they get here.
-            made = made.focusable(true).keyboard_focus_only().preserve_focus_on_press(true);
+            // The keys stay in the field, as in any app of the system, but where there is none that is always there. With Tab they get here.
+            made = made.focusable(true).keyboard_focus_only().preserve_focus_on_press(!self.clicks);
         }
         if let Some(what) = node.get("rest").cloned() {
             made = made.on_press(move |ui: &mut Ui| {
