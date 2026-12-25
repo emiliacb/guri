@@ -146,6 +146,32 @@ test("a password has to be written twice, and what the gateway says does not clo
   await focused("Change");
 });
 
+test("what is written while a form waits is not lost", async () => {
+  const { verify } = guri.sessions;
+  let answer;
+  guri.sessions.verify = () => new Promise((_, fail) => { answer = () => fail(new Error("that is not it")); });
+  try {
+    await go("Profile");
+    await click("#page .setting button", "Change");
+    for (const [i, text] of ["not mine", "a new password", "a new password"].entries()) {
+      await value(`document.querySelectorAll(".dialog input")[${i}].focus()`);
+      await type(text);
+    }
+    await click(".dialog button", "Save");
+    await until(() => answer);
+    await value('document.querySelectorAll(".dialog input")[2].focus()');
+    await type(" and more");
+    answer();
+    await has(".dialog .problem", "that is not it");
+    await type("!");
+    expect(await value('[...document.querySelectorAll(".dialog input")].map((one) => one.value)')).toEqual(["not mine", "a new password", "a new password and more!"]);
+    await click(".dialog button", "Cancel");
+    await gone(".dialog");
+  } finally {
+    guri.sessions.verify = verify;
+  }
+});
+
 test("a color out of the list is written, and an invitation stays until it is closed", async () => {
   await click("#page .setting button", "Another");
   await write("nocolor");
