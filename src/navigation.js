@@ -134,6 +134,21 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     return true;
   }
 
+  /**
+   * Gives the keys to the next part, or to the one before: the text, the left sidebar, the center if there is something to choose in it, and the right
+   * sidebar. What covers the conversation covers the text too, and a board has the place of the right sidebar.
+   */
+  function turn(step) {
+    const { kind } = center.shown() ?? {};
+    const now = sides.where() ?? (center.hasKeys() ? "center" : "text");
+    const has = { text: !center.covers(), left: true, center: center.covers() || kind === "pages", right: kind !== "board" && !sides.isEmpty("right") };
+    const parts = Object.keys(has).filter((one) => has[one] || one === now);
+    const next = parts[(parts.indexOf(now) + step + parts.length) % parts.length];
+    release();
+    if (next === "center") center.pick();
+    else if (next !== "text") sides.enter(next);
+  }
+
   function attend(key) {
     if (key !== "backspace") erased.times = 0;
     if (secrets.asking()) return secrets.press(key);
@@ -167,6 +182,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (editing.now() && !sides.isOpen() && !center.covers()) {
       if (key === "escape") editing.cancel();
       return key === "escape";
+    }
+    if (keys === "terminal" && (key === "tab" || key === "shift+tab") && !sides.question() && (!field.text() || sides.isOpen() || center.hasKeys())) {
+      turn(key === "tab" ? 1 : -1);
+      return true;
     }
     if (key === "escape" && !sides.isOpen() && !matches().items.length && center.leave()) return true;
     if (key === "escape" && !sides.question()) {

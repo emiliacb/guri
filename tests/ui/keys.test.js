@@ -111,3 +111,33 @@ test("? shows all the keys by parts from any of them, and what is written leaves
   expect(listed()).toBe("");
   await press("\x05\x15");
 });
+
+test("Tab goes through the parts and Escape goes back to the text, which keeps what was written", async () => {
+  const [TAB, BACK] = ["\t", "\x1b[Z"];
+  await press("#sales\r");
+  await goes("#sales");
+  await press(TAB);
+  await chooses("#sales");
+  await press(TAB);
+  await chooses("prices");
+  await press(BACK, BACK, "mine", TAB, BACK);
+  await goes("#sales", "mine");
+  await press("\x05\x15");
+  await click("Wiki");
+  await goes("#wiki");
+  await press(TAB, TAB);
+  await sees("Enter opens it"); // the pages
+  await press(TAB);
+  await chooses("prices");
+  await press(TAB, "\t", "\t", ESCAPE, "it is mine");
+  await goes("#wiki", "it is mine");
+  await click("Board");
+  await press(BACK);
+  await chooses("Board");
+  await press(TAB);
+  await chooses("prices"); // the board has no text, and has the place of the other sidebar
+  await press("\x0f", LEFT, ESCAPE);
+  await press(ESCAPE);
+  await goes("#wiki", "it is mine");
+  await press("\x05\x15");
+});
