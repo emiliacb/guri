@@ -16,9 +16,10 @@ const EMPTY = {
 };
 const TABS = "tabs"; // the stop over the columns of a board
 const LINK = /\[\[([^[\]\n]+)\]\]/g;
+const CODE = /(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g;
 
-/** The names of the pages that a text links to. */
-export const linksIn = (text) => [...text.matchAll(LINK)].map(([, name]) => name.trim());
+/** The names of the pages that a text links to, but not in a code. */
+export const linksIn = (text) => [...text.replace(CODE, " ").matchAll(LINK)].map(([, name]) => name.trim());
 
 /**
  * @typedef {{ id: string | number, column?: number, does: { title: string, name?: string, key?: string, run: () => void }[] }} Stop something to choose. Enter or a click does the first thing. `name` is what the mouse presses

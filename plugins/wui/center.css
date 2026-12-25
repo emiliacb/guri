@@ -48,3 +48,36 @@
 .agent .news { position: absolute; top: 6px; right: 6px; box-shadow: 0 0 0 2px var(--back); }
 @media (hover: hover) and (pointer: fine) { .agent:hover:not([aria-pressed="true"]) { background: var(--hover); } }
 @media (max-width: 759.98px), (pointer: coarse) { .agent { min-width: 40px; height: 40px; } }
+
+/* ─── A page of the wiki ─── */
+
+.of-pages { padding: 28px max(20px, (100% - 900px) / 2) 40px; }
+.wiki { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 44px; align-items: start; }
+.pages { position: sticky; top: 0; height: auto; background: none; }
+.pages .plain { margin-top: 0; }
+.pages .nested .open { padding-left: 8px; }
+.pages kbd { margin-left: 8px; font-weight: 400; }
+[data-by="pointer"] .pages kbd { display: none; }
+.wiki h1 { margin-bottom: 14px; font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
+.wiki .text { font-size: 15px; line-height: 1.6; }
+.wiki .text h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.part + .part { margin-top: 6px; }
+.part .below { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 30px; font-size: 12.5px; }
+.part .avatar { width: 16px; height: 16px; border-radius: 5px; font-size: 9px; }
+.part .avatar.person { border-radius: 50%; }
+.part .face { display: grid; }
+[data-by="keys"] .part.chosen { border-radius: 8px; box-shadow: 0 0 0 6px var(--back), 0 0 0 8px var(--accent); }
+.page-link { display: inline; border-radius: 3px; color: var(--accent); text-decoration: underline 1px; text-underline-offset: 3px; }
+.page-link.missing { color: var(--quiet); text-decoration-style: dashed; }
+[data-by="keys"] .page-link.chosen { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wiki article > .quiet { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+@media (hover: hover) and (pointer: fine) {
+  .part .below { opacity: 0; transition: opacity 120ms ease; }
+  .part:is(:hover, :focus-within) .below, [data-by="keys"] .part.chosen .below { opacity: 1; }
+}
+@media (max-width: 759.98px) {
+  .of-pages { padding: 20px 14px; }
+  .wiki { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .wiki article { order: -1; }
+  .pages { position: static; padding-top: 14px; border-top: 1px solid var(--line); }
+}

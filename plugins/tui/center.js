@@ -1,5 +1,5 @@
 /** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
-import { editedBy, lasted, when } from "guri/ui";
+import { editedBy, lasted, linksIn, when } from "guri/ui";
 import { rowOf } from "./hits.js";
 import { lineRow } from "./line.js";
 import { markdownRows, paint, wrap } from "./markdown.js";
@@ -74,10 +74,11 @@ function treeLines({ pages, page }, width, { chosen, run, naming, small }) {
 
 /** The rows of a text where each [[name]] can be pressed. */
 function linkedRows(text, width, { chosen, run }) {
+  const names = linksIn(text);
   const marked = clean(text).replace(/\[\[[^[\]\n]+\]\]/g, (link) => link.replaceAll(" ", SPACE));
   return markdownRows(marked, width).map((row) => rowOf(...row.split(/(\[\[[^[\]]+\]\])/).filter(Boolean).map((part) => {
     const name = part.match(/^\[\[(.+)\]\]$/)?.[1].replaceAll(SPACE, " ").trim();
-    return name ? { text: paint(`link ${name}` === chosen ? 7 : "4;36", name), run: () => run(`link ${name}`) } : part;
+    return names.includes(name) ? { text: paint(`link ${name}` === chosen ? 7 : "4;36", name), run: () => run(`link ${name}`) } : part;
   })));
 }
 
