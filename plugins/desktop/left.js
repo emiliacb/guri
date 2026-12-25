@@ -1,0 +1,37 @@
+/** The left sidebar: the channels, the people and the agents. */
+import { act, avatar, col, dot, icon, row, text } from "./elements.js";
+
+const WIDTH = 248;
+export const LIGHTS = 80; // what the buttons of the window take
+
+const section = (title) => row({ h: 28, pl: 8, pr: 4, wide: true }, text(title, { size: 12, weight: 600, color: "quiet" }));
+
+function channelRow(app, item, { current, chosen }) {
+  const { id, name, title, depth = 0, more, unfolded, unseen, news } = item;
+  const fresh = unseen > 0 || (news && !unfolded);
+  const lead = depth ? undefined : name.startsWith("@") ? avatar(app, name) : row({ w: 20, center: true }, icon(item.private ? "lock" : "hash", { size: 15, color: "faint" }));
+  const node = row({
+    key: `row ${id}`, h: depth ? 28 : 32, pl: depth ? 22 : 8, pr: 4, gap: 8, radius: 8, wide: true, group: true, role: "button", label: title,
+    hover: current ? "selected" : "hover", ...(current && { fill: "selected" }), ...(chosen && { ring: true }), do: ["row", id],
+  },
+  lead,
+  text(depth ? title : title.replace(/^[@#]/, ""), { size: depth ? 13.5 : 14, cut: true, grow: 1, basis: 0, shrink: true, color: fresh || current ? "text" : "quiet", weight: current ? 500 : fresh ? 600 : 400 }),
+  more && row({ hovered: true }, act(unfolded ? "chevron-down" : "chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded) })),
+  fresh && row({ pr: 4 }, dot("accent", { label: "Something new", role: "status", key: `new in ${id}` })));
+  return depth ? row({ pl: depth * 14, wide: true }, node) : node;
+}
+
+/** @param {any} app @param {any} list what navigation.sidebar() says */
+export function leftTree(app, { rows, current, chosen }) {
+  const places = rows.filter(({ apart }) => !apart);
+  const isDirect = ({ name }) => name.startsWith("@");
+  const at = places.findIndex(isDirect) < 0 ? places.length : places.findIndex(isDirect);
+  const how = (item) => ({ current: rows.indexOf(item) === current, chosen: rows.indexOf(item) === chosen });
+  const draw = (item) => channelRow(app, item, how(item));
+  const isChosen = (apart) => rows[chosen]?.apart === apart && { ring: true };
+  return col({ key: "left", w: WIDTH, tall: true, pr: 1, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Channels" },
+    row({ h: 52, pl: LIGHTS, pr: 10, wide: true, drag: true }, text("guri", { size: 15, weight: 650, track: -0.01 })),
+    col({ key: "channels", scroll: "y", grow: 1, basis: 0, px: 10, pt: 10, pb: 10, wide: true }, section("Channels"), places.slice(0, at).map(draw), col({ h: 14 }), section("Direct messages"), places.slice(at).map(draw)),
+    row({ px: 8, pt: 6, pb: 8, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: 9, wide: true, ...isChosen("me") },
+      avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, weight: 500 }))));
+}
