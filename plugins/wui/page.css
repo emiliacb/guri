@@ -187,7 +187,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 
 /* ─── The door ─── */
 
-#door { display: grid; place-items: center; height: 100%; padding: 20px; }
+#door { display: grid; place-items: center; height: 100%; overflow: auto; padding: 20px; }
 #door form { display: grid; gap: 14px; width: min(100%, 320px); }
 #door h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; }
 #door h1 + p { margin: -8px 0 6px; color: var(--quiet); }
