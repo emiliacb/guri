@@ -6,7 +6,8 @@ import { element } from "./element.js";
  * @param {any} on what to do with it: small, type, finish and leave
  */
 export function smallField(asked, on) {
-  const input = Object.assign(element("input", "small"), { asked, value: asked.start, placeholder: asked.hint, autocomplete: "off", spellcheck: false });
+  const input = Object.assign(element("input", "small"), { asked, value: asked.start, placeholder: asked.hint, autocomplete: "off", autocapitalize: "none", spellcheck: false });
+  input.setAttribute("autocorrect", "off");
   input.setAttribute("aria-label", asked.hint);
   input.addEventListener("keydown", (event) => {
     const { key, isComposing } = event;

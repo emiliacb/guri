@@ -13,6 +13,7 @@ const keyOf = ({ id, title }) => id === undefined ? title : String(id);
  */
 export function createCommand(navigation, { placeholder, label, make, update }, ...between) {
   const input = Object.assign(element("input", "small"), { placeholder, autocomplete: "off", spellcheck: false, ariaLabel: label });
+  input.setAttribute("autocorrect", "off");
   const list = element("ui-command-list", "options");
   const command = element("ui-command", "", element("div", "seek", icon("search", { size: 15 }), element("ui-command-input", "", input)), ...between, list);
   let asked; // what the list is for
