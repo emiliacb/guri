@@ -20,7 +20,7 @@ export { machineLines, machineText } from "./machines.js";
 export { parseMarkdown } from "./markdown.js";
 export { waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel } from "./panel.js";
-export { PARTS, headOf, lasted } from "./jobs.js";
+export { PARTS, headOf, lasted, lineOf, withTasks } from "./jobs.js";
 export { EMPTY, activityOf, channelText, loadingText, threadOf, when } from "./thread.js";
 export { connect };
 

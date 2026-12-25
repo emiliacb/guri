@@ -29,6 +29,26 @@ export function headOf(places, channel) {
   return { parts, goal: goal && `${says}: ${line(goal)}`, asked: from && { id: from.id, title: `Asked in ${from.name}` } };
 }
 
+/**
+ * The cards of the tasks that one author opened in a row go together, with how many are done.
+ * @param {any[]} items what threadOf() gives
+ */
+export function withTasks(items) {
+  const joined = [];
+  for (const item of items) {
+    const { type, message } = item;
+    const last = joined.at(-1);
+    if (type !== "message" || !message.content.child?.task) joined.push(item);
+    else if (last?.type === "tasks" && last.message.author === message.author) last.tasks.push(message);
+    else joined.push({ type: "tasks", message, tasks: [message] });
+  }
+  const says = (tasks) => {
+    const done = tasks.filter(({ content }) => content.child.task.state === "done").length;
+    return tasks.length === 1 ? tasks[0].content.text : done === tasks.length ? "All done" : `${done} of ${tasks.length} done`;
+  };
+  return joined.map((item) => item.type === "tasks" ? { ...item, text: says(item.tasks) } : item);
+}
+
 /** How long something takes, as the clock of a task that works. */
 export function lasted(ms) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
