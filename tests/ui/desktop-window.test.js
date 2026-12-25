@@ -153,6 +153,20 @@ check("an image has its place before it arrives, is never wider than the text, a
   expect((await sizes())[0]).toEqual(["An image", 300, 100]);
 });
 
+check("a column of a table is never less than its longest word, and what does not fit is at the side", async () => {
+  const table = (columns) => `|${" Column |".repeat(columns)}\n|${" --- |".repeat(columns)}\n|${" some words |".repeat(columns)}`;
+  const cells = async (columns) => {
+    window.show("root", col({ w: 400 }, markdownNodes({}, { text: table(columns) }, "one")));
+    await act({});
+    const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+    return all((await act({ tree: true })).at(-1).tree).filter(({ name }) => /^(Column|some words)$/.test(name)).map(({ bounds: [x, y, , h] }) => ({ x: Math.round(x), y, h }));
+  };
+  const few = await cells(2), many = await cells(4);
+  expect(few[3].h).toBeLessThan(30); // in one line
+  expect(many.slice(1, 4).every(({ x }, i) => x - many[i].x >= 74)).toBe(true);
+  expect(new Set(many.slice(0, 4).map(({ y }) => y)).size).toBe(1);
+});
+
 check("a conversation says when its beginning is near, and again if it is after it gets more", async () => {
   const lines = (from) => Array.from({ length: 200 - from }, (_, i) => text(`line ${from + i}`, { key: `line ${from + i}` }));
   const show = (from) => window.show("root", col({ wide: true, tall: true }, col({ key: "long", scroll: "end", grow: 1, basis: 0, wide: true, scrolled: ["scrolled"], early: ["before"] }, lines(from))));

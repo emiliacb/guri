@@ -1,6 +1,6 @@
 /**
  * What a tree is made of. draw.rs makes each node, and these are all the names that one can have:
- *   - t: row, col, text, field, icon, image, or part, which is the tree of that name. `in` is what it has inside, and `key` names it.
+ *   - t: row, col, text, field, icon, image, table, which has so many `columns`, or part, which is the tree of that name. `in` is what it has inside, and `key` names it.
  *   - its place: w h minw minh maxw maxh grow shrink basis pad px py pt pr pb pl gap wide tall whole middle center baseline end between flow,
  *     `pin` with the distance to each side, `over` with the `key` that it goes next to, and `scroll`: y, x, or end when it stays at its end.
  *   - its look: fill hover color border edge focused glow sides radius shadow opacity size weight line track mono tabular italic wrap pretty anywhere mid right cut lines, `group` with `hovered` and

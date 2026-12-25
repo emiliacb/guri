@@ -2,7 +2,7 @@
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Tx};
+use rune::{Align, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Tx};
 
 use crate::chord::chord;
 use crate::motion;
@@ -200,6 +200,7 @@ impl Drawing<'_> {
                 }
                 self.image(node, image)
             }
+            "table" => rune::el().grid_columns(&vec![GridTrack::fit_content(450.0); number(node.get("columns")).unwrap_or(1.0) as usize]), // no column is less than its longest word
             _ => rune::col(),
         };
         let made = self.press(node, self.look(node, self.lay(node, made)));
