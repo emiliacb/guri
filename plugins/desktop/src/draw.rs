@@ -373,7 +373,8 @@ impl Drawing<'_> {
         if let Some(what) = node.get("scrolled").cloned() {
             let was = Cell::new(is(node, "far"));
             let early = Cell::new(node.get("early").cloned()); // once for each tree: at the very top it stays near after it gets more
-            made = made.scroll_anchor().on_scroll_offset_state(move |_: &mut Ui, at, tx| {
+            made = made.scroll_anchor().on_scroll_offset_state(move |ui: &mut Ui, at, tx| {
+                ui.seen = [at.offset[1], at.viewport[1]];
                 if at.offset[1] < 1200.0 {
                     if let Some(what) = early.take() {
                         say(json!({ "act": what }));
