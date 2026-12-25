@@ -48,6 +48,11 @@ export function createForm({ window, redraw, focus, menu }) {
         mine.busy = false;
         if (!mine.problem && form === mine) return close();
       }
+      const wrong = Math.max(different, 0);
+      if (mine.fields[wrong] && isWritten(mine.fields[wrong])) {
+        window.send({ select: keyOf(wrong) });
+        focus(keyOf(wrong));
+      }
       redraw();
     },
   };

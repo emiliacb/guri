@@ -59,6 +59,7 @@ test("what is wrong is said in the dialog, which stays open", async () => {
   await write("another password");
   await key("enter");
   await sees("They are not the same");
+  expect([desktop.said("select"), desktop.focus()]).toEqual(["form 2", "form 2"]);
   await press("cancel");
   await until(() => !shown().includes("They are not the same"));
 });
