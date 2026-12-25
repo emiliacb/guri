@@ -5,6 +5,7 @@ import { avatar } from "./avatar.js";
 import { createCenterPage } from "./center.js";
 import { createComposer } from "./composer.js";
 import { createDialogs } from "./dialog.js";
+import "./drag.js";
 import { createEditor } from "./editor.js";
 import { button, element } from "./element.js";
 import { createHeader } from "./header.js";

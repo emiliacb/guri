@@ -13,6 +13,8 @@ import { newsDot } from "./sidebar.js";
 export function createAgents(app, choose) {
   const node = Object.assign(element("div", "agents"), { role: "group", ariaLabel: "Whose work" });
 
+  node.setAttribute("data-drawer-no-drag", ""); // who drags it moves the row, and not the drawer
+
   node.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     if (pressed) choose(pressed.agent);
@@ -24,7 +26,6 @@ export function createAgents(app, choose) {
      * @param {boolean} [chosen] whether they have the keys
      */
     update(tabs, chosen = false) {
-      node.toggleAttribute("data-drawer-no-drag", phone.matches); // a finger moves the row, and not the drawer
       if (isNew(node, "tabs", [phone.matches, ...tabs.map(({ path }) => [path, path && app.colorOf(path)])])) node.replaceChildren(...tabs.map(({ title, path }) => {
         const name = path ? `The work of ${title}` : "The work of all the agents";
         return Object.assign(button("agent", "agent", path ? avatar(app, path) : phone.matches ? icon("users", { size: 20 }) : title, newsDot()), { agent: path, title: name, ariaLabel: name });
