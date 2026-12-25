@@ -171,6 +171,16 @@ check("a column of a table is never less than its longest word, and what does no
   expect(new Set(many.slice(0, 4).map(({ y }) => y)).size).toBe(1);
 });
 
+check("the columns of a table share the room as in the page, and a long code does not make it wider", async () => {
+  window.show("root", col({ w: 400 }, markdownNodes({}, { text: `| One | Two | Code |\n| --- | --- | --- |\n| a text that asks for a lot of the room | a short text | \`${"long/".repeat(30)}\` |` }, "one")));
+  await act({});
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  const drawn = all((await act({ tree: true })).at(-1).tree);
+  const [one, two, code] = ["One", "Two", "Code"].map((of) => drawn.find(({ name }) => name === of).bounds);
+  expect(two[0] - one[0]).toBeGreaterThan(code[0] - two[0]);
+  expect(code[0] + code[2]).toBeLessThanOrEqual(400);
+});
+
 check("a conversation says when its beginning is near, and again if it is after it gets more", async () => {
   const lines = (from) => Array.from({ length: 200 - from }, (_, i) => text(`line ${from + i}`, { key: `line ${from + i}` }));
   const show = (from) => window.show("root", col({ wide: true, tall: true }, col({ key: "long", scroll: "end", grow: 1, basis: 0, wide: true, scrolled: ["scrolled"], early: ["before"] }, lines(from))));

@@ -24,10 +24,10 @@ async function fill({ guri, page }) {
   put("a-name-as-long-with-something-new", "ana", "This is new.");
   for (let i = 0; i < 26; i++) guri.create(`place-${i}`, "emilia");
   for (let i = 0; i < 12; i++) guri.saveAgent({ name: `agent-${i}`, model: "sonnet", password: null });
-  for (const name of ["aside", "a-table", "images", "aside/a-name-that-is-longer-than-its-row", "aside/b"]) guri.create(name, "emilia");
+  for (const name of ["aside", "a-table", "b-table", "images", "aside/a-name-that-is-longer-than-its-row", "aside/b"]) guri.create(name, "emilia");
   put("aside", "ana", `\`\`\`js\n${"long(); ".repeat(40)}\n\`\`\``);
   put("aside", "ana", `| ${Array.from({ length: 14 }, (_, i) => `Column ${i}`).join(" | ")} |\n|${" --- |".repeat(14)}\n|${" what it has |".repeat(14)}`);
-  // Not one whose columns share what is left between them, which the browser and Rune do in another way.
+  put("b-table", "ana", "| One | Two | Three |\n| --- | --- | --- |\n| a cell that is quite long and needs a lot of room | another one that is shorter | and the last one, which is the longest of the three, so it takes more |\n\n| Name | What it does | Command |\n| --- | --- | ---: |\n| **guri** | an agent that is always there, and that does *what somebody asks for* | `bun run send ideas` |");
   put("a-table", "ana", "| Who | What | How many |\n| --- | :---: | ---: |\n| guri | `bun run send` | 7 |\n\n| Short | Row |\n| --- | --- |\n| one | two | three, which the header does not have |\n| only one |\n| the | last |\n\n| One | Two |\n| --- | --- |\n| a cell that is longer than the widest that a column can be, which are thirty letters of the largest size | short |");
   guri.join("images", "ana");
   const [wide, tall, small] = [await jpegOf(page, 1200, 400), await jpegOf(page, 300, 900), await jpegOf(page, 90, 30)].map((one) => keep(guri.images, one));
@@ -55,6 +55,7 @@ const STATES = {
   "a code and a table that are wide": [go("aside")],
   "a long name inside another channel": [go("aside"), press("ArrowLeft", "ArrowRight", "ArrowDown")],
   "tables that need more than one line": [go("a-table")],
+  "tables whose columns share the room": [go("b-table")],
   "images": [go("images")],
   "a long board": [board],
   "a long board, down": [board, wheel(".of-board", 100)],
