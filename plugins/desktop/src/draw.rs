@@ -241,6 +241,9 @@ impl Drawing<'_> {
                 made = apply(made, n);
             }
         }
+        if let Some(corners) = node.get("radius").and_then(Value::as_array) {
+            made = made.corners([0, 1, 2, 3].map(|i| number(corners.get(i)).unwrap_or(0.0)));
+        }
         if let Some(at) = node.get("pin").and_then(Value::as_array) {
             let side = |i: usize| number(at.get(i));
             made = made.pin(side(3), side(0), side(1), side(2));
