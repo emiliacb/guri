@@ -422,4 +422,21 @@ test("a name that is written in the sidebar stays over the keyboard", async () =
   await gone("#left");
 });
 
+test("the archived are at the foot of the right sidebar, open or not", async () => {
+  tasks["guri/emilia/old"] = { agent: "guri", by: "guri", from: null, state: "done", step: "", since: Date.now(), result: "it is there", needs: null };
+  guri.create("guri/emilia/old", "emilia", "guri");
+  guri.onChange();
+  await openSide("right");
+  await has("#right .top b", "Agents");
+  await has("#right .archive .open", "Archived");
+  expect((await boxOf("#right .archive")).bottom).toBe(760);
+  await tap("#right .archive .open", "Archived");
+  await has("#right .archive .job", "old");
+  const [list, archive] = [await boxOf("#right .list"), await boxOf("#right .archive")];
+  expect(archive.bottom).toBe(760);
+  expect(archive.top).toBeGreaterThanOrEqual(list.bottom);
+  await tap("#right .hide");
+  await gone("#right");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
