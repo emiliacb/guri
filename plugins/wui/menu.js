@@ -54,6 +54,8 @@ function itemNode(option) {
  */
 export function openMenu(title, groups, place, { close, side = "bottom", from }) {
   if (!groups.length) return;
+  const { x, y, width, height } = place.getBoundingClientRect?.() ?? place;
+  const box = new DOMRect(x, y, width, height); // and not the button, which is hidden when the mouse leaves its row, and the menu would close with it
   const items = groups.flatMap((group, i) => [...(i ? [part("separator", "separator", [])] : []), ...group.map(itemNode)]);
   const content = part("content", "menu", [part("group", "", [part("group-label", "label", [title]), ...items])]);
   const menu = element("ui-menu", "", content);
@@ -64,5 +66,5 @@ export function openMenu(title, groups, place, { close, side = "bottom", from })
   menu.addEventListener("openchange", ({ detail }) => { if (!detail.value) close(); });
   menu.addEventListener("openchangecomplete", ({ detail }) => { if (!detail.value) menu.remove(); });
   (from?.closest("ui-drawer-content") ?? document.body).append(menu); // outside it, an open drawer would take the keys back
-  menu.api.open({ focus: "popup", anchor: place instanceof Element ? place : { getBoundingClientRect: () => new DOMRect(place.x, place.y, place.width, place.height) } });
+  menu.api.open({ focus: "popup", anchor: { getBoundingClientRect: () => box } });
 }
