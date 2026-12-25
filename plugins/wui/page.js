@@ -381,7 +381,9 @@ document.addEventListener("touchstart", () => {}, { passive: true }); // without
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
 const back = comeBack(app.call);
-const known = saved.token && await app.login({ token: saved.token }).then(() => true, () => false);
+const known = saved.token && await app.login({ token: saved.token }).then(() => true, ({ status }) => {
+  if (status === 401) for (const key in saved) delete saved[key]; // who logs in now can be another person
+});
 const link = known ? back?.finish : await login(door, app, back);
 openChat(app);
 link?.().catch(({ message }) => {
