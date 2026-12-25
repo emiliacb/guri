@@ -420,6 +420,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     press,
     choose,
     isOpen: () => Boolean(side),
+    where: () => side?.where,
     close() { side = undefined; },
     /** What there is to choose in the drawer: the options of a row, or what an action asks before it is done. */
     question,

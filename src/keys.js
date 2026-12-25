@@ -15,6 +15,8 @@ export const KEYS = {
     { name: "waits-below", keys: "alt+shift+down", does: "goes to the one below that waits for you" },
     { name: "terminal-above", keys: "main+p", does: "goes to the conversation above", terminal: true },
     { name: "terminal-below", keys: "main+n", does: "goes to the conversation below", terminal: true },
+    { name: "next-part", keys: "tab", does: "goes to the next part", terminal: true },
+    { name: "part-before", keys: "shift+tab", does: "goes to the part before", terminal: true },
     { name: "sidebar", keys: "main+b", does: "shows or hides the left sidebar" },
     { name: "options", keys: "main+o", does: "shows the options", terminal: true },
     { name: "settings", keys: "main+t", does: "opens the settings", terminal: true },
