@@ -54,6 +54,19 @@ test("an agent that got the work from another one uses the account of who began"
   expect(got()).toContain(`ana ${REFUSED}`);
 });
 
+test("in a task, only if nobody else can read where it was asked", async () => {
+  await setPlace(emilia, "private");
+  for (const [channel, expected] of [["terminal", REFUSED], ["guri/emilia", "for emilia"]]) {
+    provider.requests = [];
+    provider.at = { [channel]: [[["call", { path: "POST /tasks", input: JSON.stringify({ agent: "helper", name: "mail", goal: "it is read", text: "read it" }) }]], "ok"], [`helper/emilia/mail${channel === "terminal" ? "" : " 2"}`]: [search, "done"] };
+    await say(guri, "@guri read my mail", channel, "emilia");
+    await settle(guri);
+    expect(got()).toContain(expected);
+  }
+  provider.at = {};
+  await setPlace(emilia, "all");
+});
+
 test("in a channel the others get the answer, and not the mail", async () => {
   await ana.listen();
   await use(guri, "GET /google/mail/:id", { id: "e1" }, "terminal");
