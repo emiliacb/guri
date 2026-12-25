@@ -75,5 +75,19 @@
   [data-phone] {
     .menu { --above: 8px; --beside: 8px; --below: 8px; }
     .archive { --beside: 12px; --below: max(12px, var(--low)); }
+    .drawer nav { /* what stays at its foot does not fade */
+      mask: linear-gradient(transparent, #000 var(--fade-start));
+      animation: fade-start linear both;
+      animation-timeline: scroll(self y);
+      animation-range: 0px var(--fade);
+    }
+    .drawer .list { mask: none; }
+    .foot::before, .drawer .archive:not(:empty) {
+      animation: fade-end linear both;
+      animation-timeline: scroll(nearest y);
+      animation-range: calc(100% - var(--fade)) 100%;
+    }
+    .foot::before { --fade: 96px; content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: var(--fade); background: linear-gradient(to top, var(--side), transparent var(--fade-end)); }
+    .drawer .archive { box-shadow: 0 calc(var(--fade-end) / -2) calc(var(--fade-end) / 2) var(--side); }
   }
 }
