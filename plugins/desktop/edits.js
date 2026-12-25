@@ -1,5 +1,5 @@
 /** A message that is changed in its place, in a conversation and in a page. */
-import { canEdit, editedBy, saveText } from "guri/ui";
+import { canEdit, editedBy, halfOf, keepHalf, saveText, tellUnsaved } from "guri/ui";
 import { col, longField, row, text } from "./elements.js";
 
 const FIELD = "edit";
@@ -9,11 +9,10 @@ const FIELD = "edit";
  */
 export function createEdits({ app, window, redraw, focus }) {
   let now; // the message that is being changed, with how many versions it had, in `from`
-  const kept = new Map(); // by message, the change that could not be saved after its conversation was left, or that was left half written
 
-  /** What is half written is there when that message is changed again. */
   function keep() {
-    if (now && window.field(FIELD).text !== now.text) kept.set(now.id, Object.assign(now, { written: window.field(FIELD).text }));
+    const { text: written } = window.field(FIELD);
+    if (now) keepHalf(app, now.id, written === now.text ? undefined : { from: now.from, written });
   }
 
   function close() {
@@ -23,33 +22,37 @@ export function createEdits({ app, window, redraw, focus }) {
   }
 
   const does = {
-    start({ id, edited, content }) {
+    start(message) {
+      const { id, author, content } = message;
       if (now?.id === id) return focus(FIELD);
       keep();
-      now = kept.get(id) ?? { id, channel: app.state.channel, from: edited?.versions ?? 1, text: content.text, written: content.text, problem: "" };
-      kept.delete(id);
-      window.write(FIELD, now.written);
+      const { from, written } = halfOf(app, message);
+      now = { id, author, channel: app.state.channel, from, text: content.text, problem: "" };
+      window.write(FIELD, written);
       focus(FIELD);
     },
-    cancel: close,
+    cancel() {
+      if (now) keepHalf(app, now.id);
+      close();
+    },
     async save() {
       const mine = now;
       if (!mine || mine.busy) return;
-      const { text } = window.field(FIELD);
-      if (text === mine.text) return close();
-      Object.assign(mine, { busy: true, written: text, problem: "" });
+      const { text: written } = window.field(FIELD);
+      if (written === mine.text) return does.cancel();
+      Object.assign(mine, { busy: true, problem: "" });
       try {
-        const theirs = await saveText(app, mine, text, mine.from);
+        const theirs = await saveText(app, mine, written, mine.from);
         if (theirs) Object.assign(mine, { from: theirs.edited.versions, problem: `${theirs.edited.author} changed it while you were writing, and now it says: “${theirs.content.text}”. Save again to leave yours. The other one stays in its changes.` });
         else {
-          kept.delete(mine.id);
+          keepHalf(app, mine.id);
           if (now === mine) close();
         }
       } catch ({ message }) { mine.problem = message; }
       mine.busy = false;
       if (now !== mine && mine.problem) {
-        kept.set(mine.id, mine);
-        app.state.notice = `What you changed in ${app.titleOf(mine.channel)} was not saved, and it is there when you change that message again. ${mine.problem}`;
+        keepHalf(app, mine.id, { from: mine.from, written });
+        tellUnsaved(app, mine.channel, mine.problem);
       }
       redraw();
     },
@@ -75,7 +78,7 @@ export function createEdits({ app, window, redraw, focus }) {
     /** The field in the place of the message, or nothing if it is not being changed. */
     formOf({ id }) {
       if (now?.id !== id) return undefined;
-      return col({ wide: true, pt: 4 }, longField(FIELD, { label: "Change the message", value: now.text, size: 15, line: 22.5, problem: now.problem }, ["edit", "save"], ["edit", "cancel"]));
+      return col({ wide: true, pt: 4 }, longField(FIELD, { label: `What ${now.author} wrote`, value: now.text, size: 15, line: 22.5, problem: now.problem }, ["edit", "save"], ["edit", "cancel"]));
     },
     /** Who changed it, which opens what it said before. */
     linkOf({ id, edited }, size = 12) {
