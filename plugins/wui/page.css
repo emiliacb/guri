@@ -135,12 +135,13 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 #header :is(.sign, .slash) { flex: none; color: var(--quiet); }
 #header h1 .avatar { flex: none; margin-right: 8px; }
 #header .slash { padding: 0 4px 0 1px; }
-#header .up { margin: 0 -1px 0 -4px; padding: 2px 4px; border-radius: 5px; color: var(--quiet); }
+#chat .up { margin: 0 -1px 0 -4px; padding: 2px 4px; border-radius: 5px; color: var(--quiet); }
 #header h1 .small { width: 260px; font-weight: 600; }
 #header p { flex: 1 1 0; min-width: 0; overflow: hidden; padding-left: 6px; color: var(--quiet); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-@media (hover: hover) and (pointer: fine) { #header .up:hover { background: var(--hover); color: var(--text); } }
+@media (hover: hover) and (pointer: fine) { #chat .up:hover { background: var(--hover); color: var(--text); } }
 
 #goal { display: flex; flex: none; align-items: center; gap: 7px; height: 32px; padding: 0 20px; border-bottom: 1px solid var(--line); color: var(--quiet); font-size: 13px; }
+#goal .up { flex: none; margin: 0; }
 #goal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 759.98px) {
