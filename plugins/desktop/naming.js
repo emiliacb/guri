@@ -4,7 +4,7 @@ import { row } from "./elements.js";
 const FIELD = "small name";
 
 export const smallField = (key, { start, hint }, submit, leave) => row({ h: 28, px: 9, wide: true, radius: 7, border: "accent", fill: "raised", key: `box of ${key}` },
-  { t: "field", key, value: start, picked: !start.endsWith("/"), hint, label: hint, color: "text", submit, keys: { escape: leave }, wide: true });
+  { t: "field", key, value: start, picked: !start.endsWith("/"), hint, label: hint, color: "text", line: 17, pt: 1, submit, keys: { escape: leave }, wide: true });
 
 /**
  * A name that only this window asks for, one at a time. What asks for it has `save`, which says whether it was done.
