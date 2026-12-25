@@ -33,7 +33,7 @@ export function accountRows({ heading, about, label, bot, title, command, connec
 
 /**
  * The items in a box, around the chosen one if there is one.
- * @param {{ title: string, help: string }[]} items
+ * @param {{ title: string, help: string, header?: boolean }[]} items
  * @param {number} chosen
  * @param {number} room rows
  * @param {number} width
@@ -47,9 +47,9 @@ export function drawerRows(items, chosen, room, width, on) {
   const first = Math.max(0, chosen - size + 1);
   const column = Math.max(...items.map(({ title }) => title.length)) + 2;
   const line = "─".repeat(width - 2);
-  const rows = items.slice(first, first + size).map(({ title, help }, i) => {
+  const rows = items.slice(first, first + size).map(({ title, help, header }, i) => {
     const text = fit(clean(title).padEnd(column) + clean(help), inner);
-    const inside = first + i === chosen ? paint(7, ` ${text} `) : ` ${text.slice(0, column)}${paint(90, text.slice(column))} `;
+    const inside = first + i === chosen || header ? paint(header ? 1 : 7, ` ${text} `) : ` ${text.slice(0, column)}${paint(90, text.slice(column))} `;
     return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(first + i), wheel: on.move, keeps: true });
   });
   return [paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
