@@ -1,8 +1,10 @@
 /** A sidebar: its tabs, and what the one on the screen shows, with what each row has inside below it. It only draws what createNavigation() says, and tells it what the mouse does. */
+import { createAgents } from "./agents.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { attend, smallField } from "./field.js";
 import { icon } from "./icon.js";
+import { jobNode, partNode, updateJob, withParts } from "./jobs.js";
 import { isNew, keep } from "./keep.js";
 import { withHint } from "./tooltip.js";
 import "./sdk.js";
@@ -91,6 +93,8 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   const note = element("p", "note");
   const rows = element("div", "rows");
   const links = element("div", "links");
+  const archive = element("div", "archive");
+  const agents = where === "right" ? createAgents(app, (agent) => { on.taken(); navigation.choose(where, agent); on.redraw(); }) : undefined;
   let shown; // what navigation.sidebar() said last
   let adding; // the field that only the page has, for a channel `inside` another one
   let attended; // the field that already has the keys
@@ -99,10 +103,13 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
 
   list.append(note, rows);
   tabs.before(links);
+  if (agents) tabs.append(agents.node);
+  if (agents) list.after(archive);
 
   // ─── What it draws ────────────────────────────────────────────────────────────────────────────────
 
   function drawTabs({ tabs: all }) {
+    if (agents) return agents.update(all, shown.onBar);
     if (isNew(tabs, "tabs", all.map(({ path, title }) => [path, title]))) {
       const bar = element("ui-tabs-list", "bar", ...all.map(({ path = CHANNELS, title }) => {
         const tab = element("ui-tabs-tab", "", Object.assign(element("button", "tab", title), { title }));
@@ -154,7 +161,8 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
       const next = items.findIndex((row, i) => i > at && row.depth <= depth);
       items.splice(next < 0 ? items.length : next, 0, { id: "page/adding", page: true, naming: adding, depth: depth + 1 });
     }
-    if (path || where === "right") return items;
+    if (where === "right") return withParts(items);
+    if (path) return items;
     const first = rows.find(({ name }) => name.startsWith("@"));
     return [SECTIONS[0], ...items.toSpliced(first ? items.indexOf(first) : items.length, 0, SECTIONS[1])];
   }
@@ -170,9 +178,11 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     note.textContent = shown.note;
     note.classList.toggle("failed", shown.failed);
     drawApart(shown);
-    keep(rows, itemsOf(shown), {
+    const how = {
       key: keyOf,
       make(row) {
+        if (row.heading || row.says) return partNode(row);
+        if (row.task && where === "right") return jobNode();
         if (row.naming) return element("div", "row naming", smallField(row.naming, row.naming === adding ? fieldOfPage : navigation));
         return row.section ? sectionNode(row, on) : row.header ? headerNode() : channelNode();
       },
@@ -180,21 +190,24 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
         const at = shown.rows.indexOf(row);
         node.row = row;
         node.style.setProperty("--depth", row.depth ?? 0);
-        if (row.naming || row.section) return;
+        if (row.naming || (row.page && !row.header)) return;
         const isOpen = at >= 0 && at === shown.current;
         node.classList.toggle("current", isOpen);
         node.classList.toggle("chosen", at >= 0 && at === shown.chosen);
         node.classList.toggle("held", at >= 0 && at === shown.chosen && shown.held);
         node.firstChild.ariaCurrent = isOpen ? "page" : null;
         if (row.header) updateHeader(node, row);
+        else if (node.classList.contains("job")) updateJob(node, row, app);
         else updateChannel(node, row, app);
       },
-    });
+    };
+    keep(rows, itemsOf(shown), how);
+    if (agents) keep(archive, shown.rows.filter(({ part }) => part === "done"), how);
 
     const field = rows.querySelector(".small");
     if (field && field !== attended) attend(field);
     attended = field;
-    if (isNew(rows, "chosen", shown.focused && shown.rows[shown.chosen]?.id)) rows.querySelector(".chosen, .naming")?.scrollIntoView({ block: "nearest" });
+    if (isNew(rows, "chosen", shown.focused && shown.rows[shown.chosen]?.id)) list.parentNode.querySelector(".row.chosen, .naming")?.scrollIntoView({ block: "nearest" });
   }
 
   // ─── What the mouse does ──────────────────────────────────────────────────────────────────────────
@@ -233,23 +246,29 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     open,
     menu: ({ row }, target) => on.menu(row, target, target),
     unfold: ({ row }) => navigation.unfold(where, row.id),
+    stop: ({ row }) => navigation.edit("DELETE /channels/:channel/turn", { channel: row.id }),
     action: ({ row }, { action }) => navigation.click(where, row.id, { action }),
   };
 
-  list.addEventListener("click", ({ target }) => {
+  function press({ target }) {
     const pressed = target.closest("button");
     if (dropped || !click[pressed?.act]) return;
     on.taken();
     click[pressed.act](pressed.closest(".row") ?? {}, pressed);
-  });
+  }
 
-  list.addEventListener("contextmenu", (event) => {
+  function ask(event) {
     const { row } = event.target.closest(".row") ?? {};
-    if (!row || row.page || row.naming || row.empty) return;
+    if (!row || row.page || row.naming || row.empty || row.header) return;
     event.preventDefault();
     held = undefined;
     on.menu(row, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
-  });
+  }
+
+  for (const region of [list, archive]) {
+    region.addEventListener("click", press);
+    region.addEventListener("contextmenu", ask);
+  }
 
   /** The rows that have a place, without the ones that only the page has. */
   const placed = () => [...rows.children].filter(({ row }) => !row.page);
