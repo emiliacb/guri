@@ -19,7 +19,7 @@ import { createPlaces } from "./places.js";
 import { createQuestionCard } from "./question.js";
 import { createSettings } from "./settings.js";
 import { createSidebar } from "./sidebar.js";
-import { MAIN } from "./shortcuts.js";
+import { MAIN, followShortcuts } from "./shortcuts.js";
 import { createSides } from "./sides.js";
 import { createThread } from "./thread.js";
 import { createToasts } from "./toasts.js";
@@ -107,6 +107,12 @@ function openChat(app) {
     redraw,
   });
   const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, openSettings: (section) => address.go("settings", section || undefined) });
+
+  followShortcuts(field, navigation.shortcuts, (combination, shortcut) => {
+    if (taken) release();
+    if (shortcut === "ctrl+k" && !page.hidden) address.leave(); // it opens over the chat
+    navigation.press(combination);
+  });
 
   /** Writes the chosen message again in its place. False if it cannot be changed, or if none is chosen. */
   function changeChosen() {
@@ -302,7 +308,7 @@ function openChat(app) {
     toasts.update(Boolean(navigation.small()?.place));
     full?.update(of);
     if (changes && full) full.focus();
-    else if (changes || (!full && hadKeys && (document.activeElement === document.body || !document.activeElement.checkVisibility()))) focusField(); // what had them is not there anymore
+    else if (!navigation.small() && (changes || (!full && hadKeys && (document.activeElement === document.body || !document.activeElement.checkVisibility())))) focusField(); // what had them is not there anymore
   }
 
   function redraw() {

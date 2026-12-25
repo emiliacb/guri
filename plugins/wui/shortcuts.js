@@ -16,3 +16,22 @@ export function combinationOf({ key, code, ctrlKey, metaKey, altKey, shiftKey })
   const held = [ctrlKey && "ctrl", metaKey && "cmd", altKey && "alt"].filter(Boolean);
   return [...held, ...(shiftKey && (held.length || key.length > 1) ? ["shift"] : []), name].join("+");
 }
+
+/**
+ * The shortcuts do the same from anywhere on the page, before what has the keys gets them.
+ * @param {HTMLElement} field the one of the messages, which keeps its draft. Another one with something written would lose it
+ * @param {any} shortcuts what navigation.shortcuts has
+ * @param {(combination: string, shortcut: string) => void} press
+ */
+export function followShortcuts(field, shortcuts, press) {
+  addEventListener("keydown", (event) => {
+    const { target } = event;
+    const combination = combinationOf(event);
+    const shortcut = combination && shortcuts.read(combination);
+    if (!shortcut || event.isComposing || target.closest("ui-dialog-content, .waits")) return;
+    if (target.matches("input, textarea") && (combination.length === 1 || (target !== field && !target.closest(".places") && target.value !== (target.start ?? "")))) return;
+    event.preventDefault();
+    event.stopPropagation();
+    press(combination, shortcut);
+  }, { capture: true });
+}
