@@ -1,5 +1,5 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { threadOf, writtenBy } from "guri/ui";
+import { threadOf, when, writtenBy } from "guri/ui";
 import { avatar, button, col, dot, icon, isAgent, part, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 
@@ -23,11 +23,25 @@ const line = (words, key) => row({ key, wide: true, gap: 12, pt: 20 }, col({ gro
 /** The place of who writes, and what goes at its right. */
 const block = (key, side, ...body) => row({ key, middle: false, gap: 12, wide: true, group: true, role: "article" }, col({ w: 34, middle: true }, side), col({ grow: 1, basis: 0, shrink: true }, body));
 
-function messageNode(app, message, again) {
-  const { id, person, author, at, content: { system, text: said } } = message;
+/** A channel that somebody opened from here. */
+function cardNode(app, { id, name, status, count, last }, { who, opened, author, text: words }, picked) {
+  const work = app.work(id);
+  const said = count - opened; // what opened the ones inside is not a message of anybody
+  const below = work ? `${work.bot} is working` : author ? `${author}: ${words}` : !said && "Nobody wrote yet";
+  return col({ h: 46.25, wide: true }, row({ key: `card ${id}`, pin: [-5, null, null, 0], h: 56.25, maxw: 540, gap: 10, pr: 10, radius: 10, ring: picked, hover: "hover", role: "button", label: name, do: ["go", id] },
+    col({ tall: true, pt: 7, pl: 4 }, icon("elbow", { color: "strong" })),
+    col({ gap: 1, shrink: true }, row({ gap: 8 }, text(name.split("/").at(-1), { weight: 650, cut: true, shrink: true }), who.length > 0 && col({ w: 4 + 14 * who.length, h: 18 }, who.map((one, i) => row({ pin: [-2, null, null, 14 * i - 2], pad: 2, radius: isAgent(app, one) ? 8 : 11, fill: "back" }, avatar(app, one, 18)))),
+      said > 0 && text(`${said} message${said === 1 ? "" : "s"} · ${when(last)}`, { size: 12, tabular: true, color: "quiet", cut: true, shrink: true }), status && row({ px: 6, radius: 5, fill: "hover" }, text(status, { size: 12, color: "quiet" }))),
+      below && row({ gap: 7 }, work && dot("good", { pulse: true }), text(below, { size: 13.5, color: "quiet", cut: true, shrink: true }))),
+    row({ pl: 8 }, icon("chevron-right", { size: 15 }))));
+}
+
+function messageNode(app, message, again, { picked, peek }) {
+  const { id, person, author, at, content: { system, child, text: said } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
-  const words = col({ wide: true, gap: 8 }, markdownNodes(app, said?.trim() ? said : "(no reply)", key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node));
+  const words = child ? [cardNode(app, child, peek(child), id === picked)] :
+    col({ wide: true, gap: 8 }, markdownNodes(app, said?.trim() ? said : "(no reply)", key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node));
   if (again) return col({ pt: 10, wide: true, key: `${key} again` }, block(key, undefined, words));
   return col({ pt: 14, wide: true, key: `${key} first` }, block(key, alone ? undefined : avatar(app, author, 34),
     row({ gap: 8, baseline: true, middle: false }, text(alone ? "guri" : author, alone ? { size: 14, line: 18.9, weight: 500, color: "quiet" } : { size: 15, line: 20.25, weight: 600 }), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" })), words));
@@ -62,9 +76,9 @@ function emptyNode(app) {
 /**
  * @param {any} app
  * @param {any[]} messages the ones to draw
- * @param {{ size: number }} how many are drawn
+ * @param {{ picked?: number, size: number, peek: (child: any) => any }} how the subchannel that the arrows chose, how many are drawn, and what createPeeks() gives
  */
-export function threadTree(app, messages, { size }) {
+export function threadTree(app, messages, { picked, size, peek }) {
   const work = app.work(app.state.channel);
   const items = threadOf(messages, Boolean(work));
   const shown = items.slice(-size);
@@ -76,7 +90,7 @@ export function threadTree(app, messages, { size }) {
       const sameDay = previous && dayOf(previous.at) === dayOf(at);
       if (!sameDay && (previous || dayOf(at) !== dayOf(Date.now()))) nodes.push(line(dayName(at), `day ${id}`));
       const again = sameDay && previous.author === author && ![previous, message].some((one) => one.content.system || writtenBy(one)) && at - previous.at < TOGETHER_MS && Boolean(content);
-      nodes.push(messageNode(app, message, again));
+      nodes.push(messageNode(app, message, again, { picked, peek }));
       previous = message;
     } else if (type === "cleared") nodes.push(line("Agents start fresh from here", "cleared"));
     else if (work) nodes.push(col({ pt: 14, wide: true, key: "reply" }, block("reply now", avatar(app, work.bot, 34), text(work.bot, { size: 15, line: 20.25, weight: 600 }), part("work"))));
