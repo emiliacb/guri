@@ -190,6 +190,19 @@ test("what waits for its image is not sent to another channel", async () => {
   desktop.state.window.write("draft", "");
 });
 
+test("the account that an agent needs is asked for in a dialog, and never written in the channel", async () => {
+  await guri.connect("emilia", "mine", null);
+  await write("@helper hello");
+  await key("enter");
+  await sees("get a token");
+  expect(desktop.focus()).toBe("form 0");
+  provider.answers = ["with your account"];
+  await write("token-1");
+  await key("enter");
+  await sees("with your account");
+  expect(guri.find("m.content ->> '$.text' LIKE '%token-1%'")).toEqual([]);
+});
+
 test("a notification that is clicked opens its channel", async () => {
   const channel = guri.channelId("sales");
   desktop.state.app.onNotify({ channel, title: "ana wrote in #sales", text: "hello" });
@@ -198,14 +211,55 @@ test("a notification that is clicked opens its channel", async () => {
   expect([said("front"), desktop.state.state.channel]).toEqual([true, channel]);
 });
 
-test("without the account that an agent needs it only says so, and the next message is one more message", async () => {
+test("what waits for its image is never taken as the secret that is asked for meanwhile", async () => {
+  const { app } = desktop.state;
+  const { call } = app;
+  let upload;
+  app.call = (path, input) => path === "POST /images" ? new Promise((done) => { upload = () => done({ text: "[image c.jpg]" }); }) : call(path, input);
+  await press("#sales");
+  await guri.connect("emilia", "mine", null);
+  await write("not a secret ");
+  await desktop.hear({ act: ["attach"], files: ["/a/photo.png"] });
+  await key("enter");
+  await desktop.hear({ act: ["say", "@helper hello"] });
+  await sees("get a token");
+  upload();
+  await until(() => text("draft").includes("[image c.jpg]"));
+  await Bun.sleep(50);
+  expect(text("draft")).toContain("not a secret");
+  expect(shown()).toContain("get a token");
+  await key("escape");
+  app.call = call;
+  desktop.state.window.write("draft", "");
+  await desktop.hear({ typed: "draft", text: "", before: 0, n: 999 });
+});
+
+test("a notification does not take the keys from a dialog that asks for a secret", async () => {
+  await press("#sales");
   await guri.connect("emilia", "mine", null);
   await write("@helper hello");
   await key("enter");
-  await until(() => desktop.state.state.notice);
-  await write("hello to all");
-  await key("enter");
-  await until(() => guri.find("m.content ->> '$.text' = 'hello to all'").length);
+  await sees("get a token");
+  await desktop.hear({ act: ["told", guri.channelId("@guri")] });
+  await write("token-3");
+  expect([desktop.state.state.channel, desktop.focus(), desktop.text("draft")]).toEqual([guri.channelId("sales"), "form 0", ""]);
+  await key("escape");
+});
+
+test("a session that is closed leaves nothing of what was being written", async () => {
+  const other = createDesktop(guri);
+  await other.open();
+  await other.login();
+  await other.press("#sales");
+  await guri.connect("emilia", "mine", null);
+  await other.write("@helper hello");
+  await other.key("enter");
+  await other.sees("get a token");
+  await other.write("token-2");
+  other.state.app.quit();
+  await other.sees("Log in to guri");
+  expect(other.text("form 0")).toBe("");
+  expect(other.state.window.field("form 0").text).toBe("");
 });
 
 test("to log out closes the session, and goes back to the door", async () => {
