@@ -363,6 +363,11 @@ export function createSettings({ app, redraw, copy, fit }) {
 
   return {
     isOpen: () => Boolean(state.settings),
+    /** @returns {boolean} false while something is being written there */
+    close() {
+      if (!dialog) state.settings = undefined;
+      return !dialog;
+    },
     /** @param {string} [section] the name of one. Without it the person chooses */
     open(section) {
       dialog = undefined;
