@@ -1,8 +1,9 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { createNavigation, createPeeks, createWork, optionsHere } from "guri/ui";
+import { canEdit, createNavigation, createPeeks, createWork, optionsHere } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
 import { composerTree } from "./composer.js";
+import { createEdits } from "./edits.js";
 import { FLOATING, act, col, icon, part, row, text } from "./elements.js";
 import { finderTree, keysTree } from "./finder.js";
 import { createForm } from "./form.js";
@@ -45,8 +46,9 @@ export function createChat({ app, window, image, address }) {
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
+  const edits = createEdits({ app, window, redraw, focus(key) { focus = key; } });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
-  const center = createCenter({ app, navigation, menu, form, redraw });
+  const center = createCenter({ app, navigation, menu, form, edits, redraw });
   const peek = createPeeks(app, redraw);
   const unfolded = new Set(); // the groups of tasks whose tasks are seen
   const isOpen = (key) => unfolded.has(key);
@@ -57,10 +59,12 @@ export function createChat({ app, window, image, address }) {
   let far = false; // the end of the conversation is not seen
   let channel; // the one on the screen
   let place; // the view that is in the center
+  let isLog = false; // whether it is what was changed, over something that can be half written
   let small; // the field that is open over the others, or in a row
   let from; // the key of what the field to find a channel opens next to
   let focus; // the field that gets the keys after the next draw, or none if it is empty
   let shownBar;
+  let shownTitle;
   let reached; // what the arrows chose the last time
   let attaching = Promise.resolve();
   let over = false; // whether the right sidebar is over the conversation, when it does not fit beside it
@@ -71,7 +75,7 @@ export function createChat({ app, window, image, address }) {
   /** What the person presses for a shortcut, as it is read. */
   const keysOf = (name) => signs(navigation.shortcuts.textOf(pressedFor(navigation.shortcuts, name)));
   /** Whether the shortcuts work: nothing that waits for an answer is open, and no field would lose what is written in it. */
-  const isFree = () => !menu.isOpen() && !form.isOpen() && !naming.isOpen() && !settings.isWriting() && !settings.isWaiting() && (navigation.small() ? navigation.small().place && !navigation.small().list : true);
+  const isFree = () => !menu.isOpen() && !form.isOpen() && !edits.isOpen() && !naming.isOpen() && !settings.isWriting() && !settings.isWaiting() && (navigation.small() ? navigation.small().place && !navigation.small().list : true);
 
   function cards() {
     return app.messages(state.channel).slice(-size).filter(({ content }) => content.child).map(({ id, content }) => ({ id, channel: content.child.id }));
@@ -104,9 +108,15 @@ export function createChat({ app, window, image, address }) {
   function draw() {
     const shownView = center.now();
     app.look(focused && !settings.isOpen() && !center.isAlone());
-    if (channel !== state.channel || place !== shownView?.path) {
+    if (isLog !== (shownView?.view.kind === "log")) {
+      isLog = !isLog;
+      focus = edits.isOpen() && !isLog ? "edit" : "draft";
+    }
+    const title = shownView && shownView.view.kind !== "pages" ? shownView.title : app.titleOf(state.channel) || "guri";
+    if (title !== shownTitle) window.send({ title: shownTitle = title });
+    if (channel !== state.channel || (!isLog && place !== shownView?.path)) {
       [channel, place, size, far] = [state.channel, shownView?.path, PAGE, false];
-      window.send({ title: shownView && shownView.view.kind !== "pages" ? shownView.title : app.titleOf(state.channel) || "guri" });
+      edits.leave();
       naming.leave();
       over = false;
       focus = "draft";
@@ -115,7 +125,7 @@ export function createChat({ app, window, image, address }) {
     work.follow();
     const messages = app.messages(channel);
     const shown = messages.slice(-size);
-    const queue = work.queued(channel);
+    const queue = work.queued(channel).filter((one) => !edits.isOn(one)); // the one that is being changed is where it is written
     const seen = !state.hidden.left;
     const isRight = navigation.sidebar("right").focused || (isNarrow() ? over : !state.hidden.right && shownView?.view.kind !== "board");
     const right = isRight && !isNarrow();
@@ -129,13 +139,13 @@ export function createChat({ app, window, image, address }) {
       col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, keys: keysOf("sidebar") }),
         !center.isAlone() && goalTree(app),
-        shownView ? center.tree(shownView, window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0)) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, open: isOpen, peek }),
+        shownView ? center.tree(shownView, window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0)) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, edits, open: isOpen, peek }),
         !center.isAlone() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far })),
       right && part("right"),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", do: ["side", "right"] }), col({ pin: [0, 0, 0, null] }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
     drawOver();
-    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : small || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() && !navigation.center.hasKeys() ? {} : { ...(asked && questionKeys(asked)), ...((shownView || navigation.center.hasKeys()) && center.keys()), ...(over && isNarrow() && { escape: ["side", "right"] }) }, isFree());
+    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : small || (edits.isOpen() && !isLog) || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() && !navigation.center.hasKeys() ? {} : { ...(asked && questionKeys(asked)), ...((shownView || navigation.center.hasKeys()) && center.keys()), ...(over && isNarrow() && { escape: ["side", "right"] }) }, isFree());
     const bar = barOf(navigation.shortcuts, settings.isWaiting());
     if (JSON.stringify(bar) !== JSON.stringify(shownBar)) window.send({ menu: shownBar = bar });
     follow();
@@ -179,9 +189,10 @@ export function createChat({ app, window, image, address }) {
   async function send() {
     if (navigation.press("enter")) return;
     const to = state.channel;
+    const changed = edits.now();
     state.notice = "";
     await attaching; // an image that is on its way goes too
-    if (state.channel !== to || navigation.asking() || state.notice) return; // what is written was for the other one, or its image failed, and it is not the secret
+    if (state.channel !== to || edits.now() !== changed || navigation.asking() || state.notice) return; // what is written was for something else, or its image failed, and it is not the secret
     const words = field.text().trim();
     keys.remember(words);
     field.set("");
@@ -194,6 +205,7 @@ export function createChat({ app, window, image, address }) {
     const known = app.places().find((one) => one.id === id);
     const rename = () => naming.ask({ at: "header", start: known.name.split("/").at(-1).replace(/^[@#]/, ""), hint: "new name", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: id, name }) });
     const groups = () => (where ? navigation.options(where, id) : optionsHere(navigation.options(undefined, id), { name: known.name, views: app.views(), rename })).map((group) => group.filter(({ is }) => is !== "inside").map((option) => where && option.is === "rename" ? { ...option, key: "⌃R" } : option)).filter((group) => group.length);
+    if (known) navigation.changes.ask(navigation.changes.placeOf(known)); // they are one more option when they come
     menu.open((known && app.titleOf(id)) ?? navigation.sidebar(where).rows.find((one) => one.id === id).title, groups, place);
   }
 
@@ -222,6 +234,11 @@ export function createChat({ app, window, image, address }) {
     settings: () => settings.open(),
     set: (...what) => settings.act(...what),
     form: (...what) => form.act(...what),
+    edit(what, id) {
+      if (what === "start" && (center.isAlone() || settings.isOpen() || form.isOpen() || menu.isOpen())) return; // the message is not on the screen
+      const message = what !== "start" ? id : app.messages(channel).findLast((one) => (id === undefined ? one.author === state.person && !one.waiting : one.id === id) && canEdit(one));
+      if (message || what === "cancel" || what === "save") edits.act(what, message);
+    },
     me: () => menu.open(state.person, () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {
@@ -326,6 +343,7 @@ export function createChat({ app, window, image, address }) {
       closed = true;
       form.close(); // what is written and not saved is of this person
       if (settings.isOpen()) settings.act("leave");
+      edits.leave();
       clearInterval(clock);
       app.onChange = app.onSettings = app.onNotify = () => {};
       window.send({ menu: [], keys: {} });

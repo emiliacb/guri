@@ -1,6 +1,6 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { blocksOf, dayName, isAgent, machineLines, threadOf, when, withTasks, workTexts, writtenBy } from "guri/ui";
-import { around, avatar, button, col, dot, icon, part, row, text } from "./elements.js";
+import { blocksOf, canEdit, dayName, isAgent, machineLines, threadOf, when, withTasks, workTexts, writtenBy } from "guri/ui";
+import { around, avatar, button, col, dot, icon, iconButton, part, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { tasksNode } from "./tasks.js";
 
@@ -27,13 +27,15 @@ function cardNode(app, { id, name, status, count, last }, { who, opened, author,
     row({ pl: 8 }, icon("chevron-right", { size: 15 }))));
 }
 
-function messageNode(app, message, again, { picked, chosen, peek, tasks }) {
+function messageNode(app, message, again, { picked, chosen, edits, peek, tasks }) {
   const { id, person, author, at, content: { system, child, text: said } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
   const ring = key === chosen && around(7, 11);
-  const words = tasks ? [tasks] : child ? [cardNode(app, child, peek(child), id === picked)] :
-    col({ wide: true, gap: 8 }, markdownNodes(app, said?.trim() ? said : "(no reply)", key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node));
+  const change = canEdit(message) && row({ pin: [-4, 0, null, null], hovered: true }, iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` }));
+  const words = tasks ? [tasks] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
+    col({ wide: true, gap: 8 }, markdownNodes(app, said?.trim() ? said : "(no reply)", key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), change,
+  ];
   if (again) return col({ pt: 10, wide: true, key: `${key} again` }, block(key, undefined, ring, words));
   return col({ pt: 14, wide: true, key: `${key} first` }, block(key, alone ? undefined : avatar(app, author, 34), ring,
     row({ gap: 8, baseline: true, middle: false }, text(alone ? "guri" : author, alone ? { size: 14, line: 18.9, weight: 500, color: "quiet" } : { size: 15, line: 20.25, weight: 600 }), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" })), words));
@@ -78,9 +80,9 @@ function emptyNode(app) {
 /**
  * @param {any} app
  * @param {any[]} messages the ones to draw
- * @param {{ picked?: number, chosen?: string, size: number, open: (key: string) => boolean, peek: (child: any) => any }} how the subchannel and the message that the arrows chose, how many are drawn, whether a group of tasks is open, and what createPeeks() gives
+ * @param {{ picked?: number, chosen?: string, size: number, edits: any, open: (key: string) => boolean, peek: (child: any) => any }} how the subchannel and the message that the arrows chose, how many are drawn, what createEdits() gives, whether a group of tasks is open, and what createPeeks() gives
  */
-export function threadTree(app, messages, { picked, chosen, size, open, peek }) {
+export function threadTree(app, messages, { picked, chosen, size, edits, open, peek }) {
   const work = app.work(app.state.channel);
   const items = withTasks(threadOf(messages, Boolean(work)));
   const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, tasks, at }) => {
@@ -88,7 +90,7 @@ export function threadTree(app, messages, { picked, chosen, size, open, peek }) 
     if (type === "cleared") return line("Agents start fresh from here", key);
     if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", avatar(app, work.bot, 34), text(work.bot, { size: 15, line: 20.25, weight: 600 }), part("work")));
     const cards = tasks && tasksNode(app, tasks.map((one) => one.content.child), { key: `tasks ${message.id}`, open: open(`tasks ${message.id}`), picked: tasks.find((one) => one.id === picked)?.content.child.id });
-    return messageNode(app, message, again, { picked, chosen, peek, tasks: cards });
+    return messageNode(app, message, again, { picked, chosen, edits, peek, tasks: cards });
   });
   const isEmpty = !messages.length && !work;
   const machines = quietOf(app).length > 0 && part("machines");
