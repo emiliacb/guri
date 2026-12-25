@@ -18,5 +18,5 @@ export function optionsOf(row, me, on) {
   const away = awayOptions(me, on.away);
   const task = row.task ? [[...(row.task.state === "working" ? [{ title: "Stop it", is: "stop", run: on.stop }] : []), ...(row.task.state === "done" ? [] : [{ title: "Archive it", is: "archive", run: on.archive }])]].filter((group) => group.length) : [];
   return [[{ title: "Open", is: "open", run: on.open }, ...inside], ...task, [{ title: "Notify me of", inside: levelOptions(row, on.alerts) }, ...(away.length ? [{ title: "If I do not see it, tell me", inside: away }] : [])],
-    [{ title: `New ${row.page ? "page" : "channel"} inside…`, is: "create", run: on.create }, ...(canRename(row) ? [{ title: "Rename…", is: "rename", run: on.rename }] : []), ...(row.changed ? [{ title: "Changes", is: "changes", run: on.changes }] : [])]];
+    [...(row.task ? [] : [{ title: `New ${row.page ? "page" : "channel"} inside…`, is: "create", run: on.create }]), ...(canRename(row) ? [{ title: "Rename…", is: "rename", run: on.rename }] : []), ...(row.changed ? [{ title: "Changes", is: "changes", run: on.changes }] : [])]].filter((group) => group.length);
 }
