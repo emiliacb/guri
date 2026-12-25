@@ -66,6 +66,13 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
   await mouse("mouseMoved", { x: 650, y: 300 }, "none");
 });
 
+test("Ctrl+O while writing shows the options of the channel on the screen", async () => {
+  for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key: "o", code: "KeyO", windowsVirtualKeyCode: 79, modifiers: 2 });
+  await until(() => value('document.querySelector(".menu .label")?.innerText === "#terminal"'), "the menu");
+  await press("Escape");
+  await until(() => value('!document.querySelector("ui-menu") && document.activeElement.id === "field"'), "the text has the keys");
+});
+
 test("each thing of the menu does what it says", async () => {
   const label = () => value('[...document.querySelectorAll(".menu .label")].filter((one) => one.checkVisibility()).map((one) => one.innerText).join()');
   const rightClick = async (text) => {

@@ -26,7 +26,8 @@ export function createHeader({ header, goal, app, navigation, on }) {
     const show = withHint(press, `Show ${text}`, key);
     return { where, press, show, text, key };
   });
-  const more = withHint(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with it");
+  const more = withHint(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with it", "⌃O");
+  more.classList.add("more");
   const agents = createAgents(app, on.only);
   const naming = createNaming(on.redraw);
 
