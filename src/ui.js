@@ -9,7 +9,7 @@ import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
 import { readPlace } from "./places.js";
 import { waysOf } from "./secrets.js";
-import { readView } from "./view.js";
+import { readView, titleOf } from "./view.js";
 
 export { linksIn } from "./center.js";
 export { machineLines, machineText } from "./machines.js";
@@ -21,6 +21,7 @@ export { createPanel } from "./panel.js";
 export { canEdit, saveText } from "./editing.js";
 export { PARTS, headOf, lasted, lineOf, withTasks } from "./jobs.js";
 export { EMPTY, activityOf, channelText, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
+export { titleOf } from "./view.js";
 export { connect };
 
 const RECONNECT_MS = 1_000;
@@ -37,7 +38,7 @@ export function createApp(where, { state, quit }) {
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were taken back, which an answer on its way can still bring
   const lists = new Map(); // what each view of a plugin returned, by its path
-  const alerts = createAlerts({ call: gateway.call, placeName: (channel) => app.placeName(channel), notify: (one) => app.onNotify(one) });
+  const alerts = createAlerts({ call: gateway.call, placeName: (channel) => app.titleOf(channel), notify: (one) => app.onNotify(one) });
   const made = new Map(); // what the UI asked for since the last change, to make it once
   let hello = {}; // who the stream is for
   let commands = [];
@@ -263,6 +264,8 @@ export function createApp(where, { state, quit }) {
     hasFailed: (channel) => app.unseen(channel) > 0 && rows.channel.get(channel)?.failed > 0,
     places: () => sorted("channel"),
     placeName: (channel) => rows.channel.get(channel)?.name ?? "",
+    /** The same as a person reads it: a page is its title. */
+    titleOf: (channel) => titleOf(app.views(), app.placeName(channel)),
     commands: () => commands,
     /** The people and the bots, which have a `model`. */
     agents: () => sorted("agent"),

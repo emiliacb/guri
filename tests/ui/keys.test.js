@@ -124,13 +124,13 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await goes("#sales", "mine");
   await press("\x05\x15");
   await click("Wiki");
-  await goes("wiki");
+  await goes("Wiki");
   await press(TAB, TAB);
   await sees("Enter opens it"); // the pages
   await press(TAB);
   await chooses("prices");
   await press(TAB, "\t", "\t", ESCAPE, "it is mine");
-  await goes("wiki", "it is mine");
+  await goes("Wiki", "it is mine");
   await click("Board");
   await press(BACK);
   await chooses("Board");
@@ -138,7 +138,7 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await chooses("prices"); // the board has no text, and has the place of the other sidebar
   await press("\x0f", LEFT, ESCAPE);
   await press(ESCAPE);
-  await goes("wiki", "it is mine");
+  await goes("Wiki", "it is mine");
   await press("\x05\x15");
 });
 

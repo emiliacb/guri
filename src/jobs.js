@@ -2,7 +2,7 @@
  * The work of the agents, as the right sidebar shows it. A task is a channel with `task`, which the gateway computes: here it is only put in
  * its part. The browser loads this file too.
  */
-import { line } from "./view.js";
+import { line, titleOf } from "./view.js";
 
 /** The parts by the state of what is in them, in their order. */
 export const PARTS = { needs: "Needs attention", working: "Working now", waiting: "Waiting", done: "Archived" };
@@ -20,13 +20,17 @@ export function lineOf({ state, step, needs, result }) {
  * What goes over a conversation: its name in `parts`, each one with the channel that it opens, its `goal`, and where a task was `asked`.
  * @returns {{ parts: { title: string, id?: number }[], goal: string, asked?: { id: number, title: string } }}
  */
-export function headOf(places, channel) {
+export function headOf(places, channel, views = []) {
   const { name = "", goal = "", task } = places.find(({ id }) => id === channel) ?? {};
   const names = name ? name.split("/") : [];
-  const parts = names.map((title, i) => ({ title, id: places.find((one) => one.name === names.slice(0, i + 1).join("/"))?.id }));
+  const parts = names.map((last, i) => {
+    const path = names.slice(0, i + 1).join("/");
+    const title = titleOf(views, path);
+    return { title: title === path ? last : title, id: places.find((one) => one.name === path)?.id };
+  });
   const from = task && places.find(({ id }) => id === task.from);
   const says = task?.state !== "done" ? "Goal" : task.result ? "Goal met, archived" : "Archived";
-  return { parts, goal: goal && `${says}: ${line(goal)}`, asked: from && { id: from.id, title: `Asked in ${from.name}` } };
+  return { parts, goal: goal && `${says}: ${line(goal)}`, asked: from && { id: from.id, title: `Asked in ${titleOf(views, from.name)}` } };
 }
 
 /**

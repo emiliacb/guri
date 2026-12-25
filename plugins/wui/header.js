@@ -1,5 +1,5 @@
 /** What is above the conversation: where it is, what it is for and what can be done with it. */
-import { channelText, headOf } from "/ui.js";
+import { channelText, headOf, titleOf } from "/ui.js";
 import { createAgents } from "./agents.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
@@ -34,13 +34,14 @@ export function createHeader({ header, goal, app, navigation, on }) {
   header.append(sides[0].show, title, about, agents.node, more, sides[1].show);
 
   /** Each part of the name goes to its channel, and the last one is the one on the screen. */
-  function names(name, inWiki) {
+  function names(name) {
     const parts = name.split("/");
     return parts.flatMap((part, i) => {
       const path = parts.slice(0, i + 1).join("/");
-      const said = inWiki ? path.slice(1) : path;
-      const text = i ? part : part.slice(1);
-      const sign = i ? element("span", "slash", "/") : inWiki ? "" : name.startsWith("@") ? avatar(app, part) : element("span", "sign", name[0]);
+      const said = titleOf(app.views(), path);
+      const isPage = said !== path;
+      const text = isPage ? said : i ? part : part.slice(1);
+      const sign = i ? element("span", "slash", "/") : isPage ? "" : name.startsWith("@") ? avatar(app, part) : element("span", "sign", name[0]);
       if (i === parts.length - 1) return [sign, Object.assign(element("span", "last", text), { title: said })];
       const place = app.places().find((one) => one.name === path);
       return [sign, place ? Object.assign(button("up", "up", text), { title: `Go to ${said}`, channel: place.id }) : element("span", "", text)];
@@ -66,11 +67,11 @@ export function createHeader({ header, goal, app, navigation, on }) {
     /**
      * @param {{ left: boolean, right: boolean, empty: Record<string, boolean> }} visible which sidebars are on the screen, and which ones have nothing to show
      * @param {{ title: string, tabs?: any[] }} [page] what is over the conversation, with whose work it can show
-     * @param {boolean} inWiki whether it is a page of the wiki, which is never called a channel
      */
-    update(visible, page, inWiki) {
+    update(visible, page) {
       const channel = page ? undefined : app.places().find(({ id }) => id === state.channel);
       const name = page?.title ?? app.placeName(state.channel);
+      const said = page?.title ?? app.titleOf(state.channel);
       const { description, deadline } = channel ?? {};
 
       if (naming.small() && naming.small().id !== state.channel) naming.leave();
@@ -86,22 +87,22 @@ export function createHeader({ header, goal, app, navigation, on }) {
         press.ariaLabel = hint;
         show.payload = { text: hint, key: visible[where] ? undefined : key };
       }
-      if (isNew(title, "name", [name, page !== undefined, inWiki, Boolean(renaming)])) {
+      if (isNew(title, "name", [name, said, page !== undefined, Boolean(renaming)])) {
         const field = renaming && smallField(renaming, naming);
-        title.replaceChildren(...(field ? [field] : page ? [element("span", "last", name)] : name ? names(name, inWiki) : [element("span", "nowhere", "guri")]));
+        title.replaceChildren(...(field ? [field] : page ? [element("span", "last", name)] : name ? names(name) : [element("span", "nowhere", "guri")]));
         if (field) attend(field);
       }
       agents.node.hidden = !page?.tabs;
       agents.update(page?.tabs ?? [], navigation.center.chosen() === "tabs");
       about.textContent = about.title = renaming ? "" : description ?? "";
-      const { goal: wanted, asked } = channel ? headOf(app.places(), state.channel) : {};
+      const { goal: wanted, asked } = channel ? headOf(app.places(), state.channel, app.views()) : {};
       const wants = [wanted, channelText({ deadline })].filter(Boolean).join(" · ");
       goal.hidden = !wants && !asked;
       if (!goal.hidden && isNew(goal, "goal", [wants, asked])) goal.replaceChildren(
         ...(wants ? [Object.assign(element("span", "", wants), { title: wants })] : []),
         ...(asked ? [Object.assign(button("up", "up", asked.title), { channel: asked.id })] : []),
       );
-      document.title = name ? `${inWiki ? name.slice(1) : name} · guri` : "guri";
+      document.title = said ? `${said} · guri` : "guri";
     },
   };
 }

@@ -23,13 +23,13 @@ afterAll(close);
 test("a page is written in the field of the messages, and is read with its links", async () => {
   await click(".view-link", "Wiki");
   await has(".wiki .quiet", "What you write below is the first part of the page");
-  await opens("wiki");
+  await opens("Wiki");
   await write("We go to [[Lisbon trip]] in `[[code]]`");
   await has(".part", "We go to Lisbon trip in [[code]]");
   await gone(".wiki .quiet", "Nothing here yet");
   await click(".page-link.missing", "Lisbon trip");
   await title("Lisbon trip");
-  await opens("wiki/lisbon trip");
+  await opens("Lisbon trip");
   await click(".pages .row", "Home");
   await has(".page-link:not(.missing)", "Lisbon trip");
 });
@@ -50,11 +50,19 @@ test("a page is made from the list, alone or inside another one, and gets anothe
   await click(".menu .item", "Rename…");
   await names("where to eat");
   await title("Where to eat");
-  await opens("wiki/lisbon trip/where to eat");
+  await opens("Where to eat");
 });
 
-test("a page is never called a channel", async () => {
-  expect(await value('document.querySelector("#chat").innerText.includes("#wiki")')).toBe(false);
+test("a page is read by its title everywhere, and is never called a channel", async () => {
+  expect(await value('document.querySelector("#chat").innerText.toLowerCase().includes("wiki/lisbon")')).toBe(false);
+  expect(await value('document.querySelector("#header h1").textContent + "|" + document.title')).toBe("Wiki/Lisbon trip/Where to eat|Where to eat · guri");
+  await click("#where .place", "Where to eat");
+  await type("where to");
+  await has(".option", "Where to eat");
+  expect(await value('[...document.querySelectorAll(".option")].some((one) => one.textContent.includes("#wiki"))')).toBe(false);
+  expect(await value('[...document.querySelectorAll(".option")].find((one) => one.textContent.includes("Where to eat")).querySelector(".icon").getAttribute("style")')).toContain("/book.svg");
+  await press("Escape");
+  await gone(".option");
   await click("#header [aria-label='What to do with it']");
   await has(".menu", "Notify me of");
   expect(await value('document.querySelector(".menu").innerText.startsWith("Where to eat")')).toBe(true);
@@ -93,6 +101,13 @@ test("what guri says when an agent could not finish is not for changing", async 
   await write("@guri write the prices");
   await has(".part .text", "could not finish");
   expect(await value('[...document.querySelectorAll(".part")].at(-1).querySelector(".part-edit").checkVisibility()')).toBe(false);
+});
+
+test("what an agent did in a page is said with its title", async () => {
+  const region = () => value('document.querySelector(".unseen-text").textContent');
+  provider.answers.push(Bun.sleep(300).then(() => "from ten to six")); // the page has to see that it works
+  await write("@guri write the hours");
+  await until(async () => /^guri (answered|finished) in Where to eat$/.test(await region()), region);
 });
 
 test("a task that was asked for in a page is at its end until it is done", async () => {

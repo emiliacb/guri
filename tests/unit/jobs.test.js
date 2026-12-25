@@ -32,6 +32,9 @@ test("a conversation says its goal, and a task where it was asked", () => {
   expect(headOf(all, 10)).toEqual({ parts: [{ title: "@guri" }, { title: "page", id: 10 }], goal: "Goal met, archived: it is out", asked: { id: 1, title: "Asked in #sales" } });
   expect(headOf(all, 11)).toMatchObject({ parts: [{ title: "@guri" }, { title: "page", id: 10 }, { title: "one", id: 11 }], goal: "Archived: one", asked: undefined });
   expect([headOf(all, 1).goal, headOf(all, null).parts]).toEqual(["", []]);
+  const pages = [{ id: 1, name: "#wiki" }, { id: 2, name: "#wiki/trip" }, { id: 3, name: "@guri/one", task: { state: "working", from: 2 } }];
+  const [page, task] = [2, 3].map((id) => headOf(pages, id, [{ kind: "pages", channel: "wiki" }]));
+  expect([page.parts, task.asked.title]).toEqual([[{ title: "Wiki", id: 1 }, { title: "Trip", id: 2 }], "Asked in Trip"]);
 });
 
 test("the tasks that one opened in a row are one card, with how many are done", () => {

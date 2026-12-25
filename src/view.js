@@ -9,6 +9,13 @@ export const line = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 /** The view that keeps a channel, by its name, and then it is not with the others. */
 export const viewOf = (views, name) => views.find(({ channel }) => channel && `${name}/`.startsWith(`#${channel}/`));
 
+/** How a person reads the name of a channel. A page is its title, and nobody has to know that it is a channel. */
+export function titleOf(views, name) {
+  if (viewOf(views, name)?.kind !== "pages") return name;
+  const last = name.slice(1).split("/").at(-1);
+  return last[0].toUpperCase() + last.slice(1);
+}
+
 /** The channel that a row opens, which it says in its first action. */
 export const channelIn = ({ actions: [first] = [] }) => first?.path === "GET /channels/:channel" ? first.input?.channel : undefined;
 
