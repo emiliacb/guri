@@ -13,6 +13,7 @@ const EMPTY = {
   board: "No agent has work yet. Ask one for something in any conversation, and here you see how it goes.",
   pages: "Nothing here yet. What you write below is the first part of the page.",
 };
+const TABS = "tabs"; // the stop over the columns of a board
 const LINK = /\[\[([^[\]\n]+)\]\]/g;
 
 /** The names of the pages that a text links to. */
@@ -106,7 +107,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     const doing = (actions) => actions.map(({ title, key }, i) => ({ title, key, run: () => act(path, actions[i], i > 0) }));
     if (kind === "log") return rows.map(({ id, open, versions }) => ({ id, does: versions.length ? [{ title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } }] : [] }));
     if (kind === "list") return rows.filter(({ actions }) => actions?.length).map(({ id, actions }) => ({ id, does: doing(actions) }));
-    if (kind === "board") return columns.flatMap(({ cards }, column) => cards.filter(({ actions }) => actions.length).map(({ id, actions }) => ({ id, column, does: doing(actions) })));
+    if (kind === "board") return [{ id: TABS, does: [] }, ...columns.flatMap(({ cards }, column) => cards.filter(({ actions }) => actions.length).map(({ id, actions }) => ({ id, column, does: doing(actions) })))];
     const turns = keeper() ? [{ id: "turn", does: [{ title: kind ? "shows its messages" : "shows the page", run: turn }] }] : [];
     if (!kind) return state.channel === null ? [] : [...turns, ...threadOf(app.messages(state.channel), false).flatMap(({ message }) => message?.content.text && !message.content.child ? [stopOf(message)] : [])];
     return [
@@ -127,17 +128,24 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
   function chosen() {
     if (!hasKeys() && !clicked) return;
     const all = stops();
-    return all.find(({ id }) => id === at) ?? all.at(shown() ? 0 : -1);
+    return all.find(({ id }) => id === at) ?? (shown() ? all.find(({ id }) => id !== TABS) ?? all[0] : all.at(-1));
   }
 
-  /** The one that an arrow goes to, or nothing out of the columns, which only a board has. */
+  /** The one that an arrow goes to, or nothing out of the columns, which only a board has. On its tabs it goes to the board of another agent. */
   function next(all, from, key) {
     const step = key === "up" || key === "left" ? -1 : 1;
     if (key === "up" || key === "down") {
-      const same = all.filter(({ column }) => column === from.column);
+      const above = from.id === TABS ? all[1]?.column : from.column;
+      const same = all.filter(({ id, column }) => id === TABS || column === above);
       return same[(same.findIndex(({ id }) => id === from.id) + step + same.length) % same.length];
     }
-    const columns = [...new Set(all.map(({ column }) => column))];
+    if (from.id === TABS) {
+      const { tabs } = shown();
+      const tab = tabs[tabs.findIndex(({ current }) => current) + step];
+      if (tab) state.only = tab.path;
+      return from;
+    }
+    const columns = [...new Set(all.filter(({ id }) => id !== TABS).map(({ column }) => column))];
     const column = columns[columns.indexOf(from.column) + step];
     return column === undefined ? undefined : all.find((one) => one.column === column);
   }
@@ -209,7 +217,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     ways() {
       const { id, does = [] } = chosen() ?? {};
       if (clicked) return does.map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
-      return hasKeys() ? [...does.map(({ key, title }, i) => ({ text: `${i ? key : "Enter"} ${title}`, run: () => run(id, i ? key : undefined) })), { text: "Escape goes back", key: "escape" }] : undefined;
+      const goes = id === TABS ? [{ text: "← → change the agent" }, { text: "↓ goes in", key: "down" }] : [];
+      return hasKeys() ? [...goes, ...does.map(({ key, title }, i) => ({ text: `${i ? key : "Enter"} ${title}`, run: () => run(id, i ? key : undefined) })), { text: "Escape goes back", key: "escape" }] : undefined;
     },
     naming: () => naming,
     leaveName() { naming = undefined; },

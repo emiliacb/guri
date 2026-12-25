@@ -112,6 +112,20 @@ test("Ctrl+O shows the options of the page that is open", async () => {
   await press(ESCAPE);
 });
 
+test("the tabs of a board are over its columns, where the arrows go to another agent", async () => {
+  await opens("Board");
+  await press(UP);
+  await sees("← → change the agent");
+  await press(RIGHT);
+  await until(() => !seen().includes("prices"));
+  await sees("the logo and");
+  await press(LEFT, LEFT); // there is nothing before the first one
+  await sees("prices");
+  await press(DOWN);
+  await chooses("prices");
+  await press(ESCAPE);
+});
+
 test("a page opens at its start, wherever the other one was left", async () => {
   for (const name of ["museums", "lisbon trip"]) guri.save({ channel: guri.channelId(`wiki/${name}`), author: "emilia", content: { text: Array.from({ length: 60 }, (_, i) => `${name} ${i}.`).join("\n\n") } });
   await press("#'wiki/lisbon trip'\r");
