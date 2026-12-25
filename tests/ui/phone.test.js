@@ -35,12 +35,19 @@ beforeAll(async () => {
   addTasks(guri, tasks);
   addPlugin(guri.dir, "dates", `export const read = () => ({ title: "Dates", rows: [{ id: 1, title: "check the mail", text: "1d · next 2026-12-25 09:00 UTC (2026-12-25 06:00 here)", actions: [] }] });`, { "GET /dates": { function: "read", by: "person", help: "the dates", view: "Dates", place: "center" } });
   await open();
+}, 30_000);
+afterAll(close);
+
+test("the button to log in can be reached on a phone that is on its side, with the keyboard", async () => {
+  await size(740, 200);
+  await cdp("Input.synthesizeScrollGesture", { x: 60, y: 150, yDistance: -140, gestureSourceType: "touch" });
+  expect((await boxOf("#door .primary")).bottom).toBeLessThanOrEqual(200);
+  await size(1300, 760);
   await login();
   await size(390, 760);
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await gone("#left");
-}, 30_000);
-afterAll(close);
+});
 
 test("the search of the sidebar stays when the drawer leaves", async () => {
   for (const from of [".find", '[aria-label="Go to or create a channel"]']) {
