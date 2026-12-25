@@ -1,5 +1,5 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { createApp, createNavigation } from "/ui.js";
+import { createApp, createNavigation, createPeeks } from "/ui.js";
 import { createAddress } from "./address.js";
 import { avatar } from "./avatar.js";
 import { createCenterPage } from "./center.js";
@@ -14,7 +14,6 @@ import { login } from "./login.js";
 import { selectedText } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { askToNotify, notifyState, showNotifications } from "./notify.js";
-import { createPeeks } from "./peek.js";
 import { createPlaces } from "./places.js";
 import { createQuestionCard } from "./question.js";
 import { createSettings } from "./settings.js";
