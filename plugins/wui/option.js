@@ -69,8 +69,16 @@ export function updateOption(node, option) {
   if (isWritten(node) && node.drawn?.value === JSON.stringify(option.value)) return;
   if (!isNew(node, "option", option)) return;
   isNew(node, "value", option.value);
+  const made = CONTROLS[option.type](option);
+  const old = control.lastChild;
+  if (option.type === "switch" && old) { // it moves, and a new one would not
+    while (old.previousSibling) old.previousSibling.remove();
+    old.before(...made.slice(0, -1));
+    old.ariaChecked = made.at(-1).ariaChecked;
+    return;
+  }
   const at = [...control.querySelectorAll("button, input")].indexOf(document.activeElement);
-  control.replaceChildren(...CONTROLS[option.type](option));
+  control.replaceChildren(...made);
   if (option.type === "choice" && control.firstChild.act === "choose") control.firstChild.append(icon("chevron-down", { size: 13 }));
   if (at >= 0) control.querySelectorAll("button, input")[at]?.focus();
 }
