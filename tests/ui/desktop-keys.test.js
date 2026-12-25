@@ -71,6 +71,19 @@ test("? shows all the keys, which are found and pressed, and is a letter while s
   await key("escape");
 });
 
+test("Ctrl+X takes the arrows to the messages, to copy one or go back", async () => {
+  await key("ctrl+x");
+  await until(() => desktop.nodes().some(({ ring }) => ring));
+  expect(said("reveal")).toBe(`message ${ids.other}`);
+  await key("c");
+  expect(said("copy")).toBe("it is **high**");
+  await key("ctrl+x");
+  await key("up");
+  expect(said("reveal")).toBe(`message ${ids.mine}`);
+  await key("escape");
+  await until(() => !desktop.nodes().some(({ ring }) => ring));
+});
+
 test("Ctrl+O opens the options of the channel", async () => {
   await key("ctrl+o");
   await sees("Notify me of");
