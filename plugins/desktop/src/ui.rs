@@ -171,10 +171,14 @@ impl Ui {
                 },
                 "set" => self.set(value),
                 "forget" => self.gone.extend(self.fields.remove_entry(value.as_str().unwrap_or(""))),
-                "focus" => match value.as_str().unwrap_or("") {
-                    "" => tx.blur(),
-                    key => tx.focus_when_shown(key, false),
-                },
+                "focus" => {
+                    let key = value.as_str().unwrap_or("");
+                    // Rune says it a frame later, when nothing moves any more.
+                    for (name, field) in &mut self.fields {
+                        field.edit.focused = name == key;
+                    }
+                    if key.is_empty() { tx.blur() } else { tx.focus_when_shown(key, false) }
+                }
                 "select" => if let Some(Field { edit, .. }) = self.fields.get_mut(value.as_str().unwrap_or("")) {
                     edit.anchor = 0;
                     edit.focus = edit.text.len();
