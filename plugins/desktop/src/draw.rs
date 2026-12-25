@@ -75,6 +75,7 @@ impl Drawing<'_> {
             .shadows([Shadow { x: 0.0, y: 4.0, blur: 14.0, spread: 0.0, color: Color::srgb(0).alpha(0.14), inset: false }])
             .margin(8.0)
             .delay(0.6)
+            .on_focus(true)
             .skip_delay(0.4)
             .fade(0.125, 0.125, if self.less { 1.0 } else { 0.97 })
     }
@@ -293,7 +294,7 @@ impl Drawing<'_> {
             made = made.border(1.0, line);
         }
         if let Some(line) = color("focused") {
-            made = made.focus_within_ring(1.0, -1.0, line);
+            made = made.focus_within_ring(1.0, -1.0, line).focus_within_ring_except(string(node, "except"));
         }
         if let Some(line) = color("glow") {
             made = made.focus_within_ring(3.0, 0.0, line);
