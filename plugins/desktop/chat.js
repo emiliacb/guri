@@ -1,8 +1,10 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
 import { createNavigation } from "guri/ui";
+import { accountForm } from "./account.js";
 import { composerTree } from "./composer.js";
 import { FLOATING, act, col, icon, row, text } from "./elements.js";
 import { finderTree, keysTree } from "./finder.js";
+import { createForm } from "./form.js";
 import { goalTree, headerTree } from "./header.js";
 import { createImages } from "./images.js";
 import { createKeys, pressedFor, signs } from "./keys.js";
@@ -36,6 +38,7 @@ export function createChat({ app, window, image, address }) {
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
+  const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   let focused = true;
   let queued = false;
@@ -55,7 +58,7 @@ export function createChat({ app, window, image, address }) {
   /** What the person presses for a shortcut, as it is read. */
   const keysOf = (name) => signs(navigation.shortcuts.textOf(pressedFor(navigation.shortcuts, name)));
   /** Whether the shortcuts work: nothing that waits for an answer is open, and no field would lose what is written in it. */
-  const isFree = () => !menu.isOpen() && !naming.isOpen() && (navigation.small() ? navigation.small().place && !navigation.small().list : true);
+  const isFree = () => !menu.isOpen() && !form.isOpen() && !naming.isOpen() && (navigation.small() ? navigation.small().place && !navigation.small().list : true);
 
   function toast() {
     const words = state.notice || navigation.done();
@@ -76,7 +79,8 @@ export function createChat({ app, window, image, address }) {
   }
 
   function drawOver() {
-    const over = small?.list ? keysTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? "place", state.notice) : undefined;
+    if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
+    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? keysTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? "place", state.notice) : undefined;
     window.show("over", menu.isOpen() ? col({ pin: [0, 0, 0, 0] }, over, menu.tree()) : over);
   }
 
@@ -107,7 +111,7 @@ export function createChat({ app, window, image, address }) {
         composerTree(app, { ways: navigation.ways(), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far })),
       toast()));
     drawOver();
-    keys.update(menu.isOpen() ? menu.keys : small || naming.isOpen() ? {} : undefined, isFree());
+    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : small || naming.isOpen() ? {} : undefined, isFree());
     const bar = barOf(navigation.shortcuts);
     if (JSON.stringify(bar) !== JSON.stringify(shownBar)) window.send({ menu: shownBar = bar });
     follow();
@@ -187,6 +191,7 @@ export function createChat({ app, window, image, address }) {
     unname: () => navigation.leave(),
     word: (i) => navigation.pick(i),
     go: (id) => navigation.open(id),
+    form: (...what) => form.act(...what),
     me: () => menu.open(state.person, () => [[{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     enter: (where) => navigation.enter(where),
     side(where) { state.hidden[where] = !state.hidden[where]; },

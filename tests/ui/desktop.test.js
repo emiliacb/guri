@@ -10,6 +10,8 @@ const { key, press, sees, shown, said, text, write } = desktop;
 beforeAll(async () => {
   for (const path of ["terminal/trip", "sales"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
+  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.saveConfig(guri.config);
   provider.answers = [MARKDOWN];
   await say(guri, "@guri show me the plan");
   await desktop.open();
@@ -147,6 +149,19 @@ test("an image is attached to what is written", async () => {
   await until(() => /\[image \w+\.jpg\]/.test(text()));
   await key("enter");
   await until(() => said("image"));
+});
+
+test("the account that an agent needs is asked for in a dialog, and never written in the channel", async () => {
+  await guri.connect("emilia", "mine", null);
+  await write("@helper hello");
+  await key("enter");
+  await sees("get a token");
+  expect(desktop.focus()).toBe("form 0");
+  provider.answers = ["with your account"];
+  await write("token-1");
+  await key("enter");
+  await sees("with your account");
+  expect(guri.find("m.content ->> '$.text' LIKE '%token-1%'")).toEqual([]);
 });
 
 test("a notification that is clicked opens its channel", async () => {
