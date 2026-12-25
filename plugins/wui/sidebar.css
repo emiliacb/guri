@@ -5,6 +5,7 @@ nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; height
 nav .top { display: flex; flex: none; align-items: center; justify-content: space-between; height: 52px; padding: 0 10px 0 18px; }
 nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 nav:not(.drawer > nav) .hide { display: none; }
+:root:not([data-phone]) #right .top b { visibility: hidden; }
 
 .links:not(:empty) { padding: 0 10px 10px; }
 .view-link { display: flex; align-items: center; height: 32px; border-radius: 8px; color: var(--quiet); }
@@ -154,6 +155,10 @@ nav:not(.drawer > nav) .hide { display: none; }
   .lead { width: 24px; }
   .lead .avatar { width: 24px; height: 24px; }
   :is(.lead, .foot) .icon { --size: 20px !important; }
+  .job, .job .open { height: auto; border-radius: 14px; }
+  .job .open { gap: 12px; padding: 9px 8px 9px 12px; }
+  .job .avatar { width: 24px; height: 24px; }
+  .archive:not(:empty) { position: sticky; bottom: 0; margin-top: auto; padding: 6px 12px max(12px, var(--low)); background: var(--side); }
 
   .foot { position: sticky; bottom: 0; z-index: 1; display: flex; flex: none; justify-content: center; gap: 8px; margin-top: auto; padding: 10px 14px max(20px, var(--low)); border: 0; pointer-events: none; }
   .foot > * { display: flex; flex: none; align-items: center; justify-content: center; width: 52px; height: 52px; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 26px; background: var(--raised); color: var(--text); box-shadow: 0 2px 12px rgb(0 0 0 / 0.12); pointer-events: auto; }
