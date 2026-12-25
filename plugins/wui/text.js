@@ -2,8 +2,6 @@
 import { plain, wrapped } from "./dialog.js";
 import { element } from "./element.js";
 
-const ROWS = 14;
-
 /**
  * @param {object} options
  * @param {string} options.text what it has now
@@ -15,7 +13,8 @@ const ROWS = 14;
  * @returns {HTMLFormElement & { start: () => void }}
  */
 export function textForm({ text, written = text, label, write, save, close }) {
-  const area = Object.assign(element("textarea"), { value: written, ariaLabel: label, rows: Math.min(ROWS, written.split("\n").length + 2) });
+  const area = Object.assign(element("textarea"), { value: written, ariaLabel: label });
+  area.style.setProperty("--rows", written.split("\n").length + 2);
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
   const cancel = plain("button small-button", "Cancel");
   const send = Object.assign(element("button", "button small-button primary", "Save"), { type: "submit" });
