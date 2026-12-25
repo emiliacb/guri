@@ -1,8 +1,10 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
 import { createNavigation } from "guri/ui";
 import { FLOATING, act, col, icon, row, text } from "./elements.js";
-import { headerTree } from "./header.js";
+import { goalTree, headerTree } from "./header.js";
 import { leftTree } from "./left.js";
+import { PAGE, threadTree, workTree } from "./thread.js";
+import { createWork } from "./work.js";
 
 /**
  * @param {{ app: any, window: any }} options
@@ -13,9 +15,11 @@ export function createChat({ app, window }) {
   const copier = (words) => window.send({ copy: words });
   const field = { text: () => "", before: () => "", set() {}, replace() {} }; // nobody writes here yet
   const navigation = createNavigation({ app, field, cards: () => [], copier, redraw, whole: true, main: "cmd", keys: "browser", hide: () => actions.side("left") });
+  const work = createWork(app);
   let focused = true;
   let queued = false;
   let closed = false;
+  let size = PAGE; // how many messages are drawn
   let channel; // the one on the screen
 
   state.hidden ??= {}; // the sidebars that are not seen
@@ -30,17 +34,25 @@ export function createChat({ app, window }) {
   function draw() {
     app.look(focused);
     if (channel !== state.channel) {
-      channel = state.channel;
+      [channel, size] = [state.channel, PAGE];
       window.send({ title: app.placeName(channel) || "guri" });
     }
+    work.follow();
     const seen = !state.hidden.left;
     const sidebar = navigation.sidebar("left", seen);
+    drawClocks();
     window.show("root", row({ key: "chat", wide: true, tall: true, middle: false },
       seen && leftTree(app, sidebar),
       col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, isNew: navigation.news().left }),
-        channel === null && col({ grow: 1, basis: 0, wide: true, center: true }, text("No channel is open", { size: 15, weight: 600 }))),
+        goalTree(app),
+        threadTree(app, app.messages(channel), { size })),
       toast()));
+  }
+
+  /** What changes each second, apart from the rest. */
+  function drawClocks() {
+    window.show("work", workTree(app.work(channel), work.lasts(channel)));
   }
 
   function redraw() {
@@ -57,6 +69,9 @@ export function createChat({ app, window }) {
     unfold: (id) => navigation.unfold("left", id),
     go: (id) => navigation.open(id),
     side(where) { state.hidden[where] = !state.hidden[where]; },
+    before: () => { size += PAGE; },
+    open: (link) => /^https?:|^mailto:/i.test(link) && window.send({ open: link }),
+    copy: (words) => navigation.copy(words, copier),
     /** A notification that was clicked. */
     told(id) {
       window.send({ front: true });
@@ -72,6 +87,8 @@ export function createChat({ app, window }) {
     redraw();
   }
 
+  const clock = setInterval(drawClocks, 500);
+
   app.onChange = redraw;
   app.onNotify = ({ channel: id, title, text }) => window.send({ notify: { id: String(id), title, text } });
   window.show("over");
@@ -81,6 +98,7 @@ export function createChat({ app, window }) {
     hear,
     close() {
       closed = true;
+      clearInterval(clock);
       app.onChange = app.onSettings = app.onNotify = () => {};
       window.send({ keys: {} });
     },
