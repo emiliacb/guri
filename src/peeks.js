@@ -1,5 +1,5 @@
-/** Who is in a subchannel and what was said last there, for its card. It asks for it once, and again when the subchannel has something new. */
-import { plainText } from "/ui.js";
+/** Who is in a channel inside another and what was said last there, for its card. It is asked for once, and again when that channel has something new. The browser loads this file too. */
+import { plainText } from "./markdown.js";
 
 /**
  * @param {any} app
@@ -9,7 +9,7 @@ export function createPeeks(app, redraw) {
   const peeks = new Map(); // by channel, with the `count` of messages that it is of
 
   return function peek({ id, count }) {
-    const known = peeks.get(id) ?? { who: [] };
+    const known = peeks.get(id) ?? { who: [], opened: 0 };
     if (known.count === count || !count) return known;
     peeks.set(id, { ...known, count });
     app.call("GET /messages", { channel: id }).then((messages) => {
