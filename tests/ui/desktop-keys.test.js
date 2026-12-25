@@ -105,6 +105,15 @@ test("the options are opened from the list of the keys too", async () => {
   await key("escape");
 });
 
+test("what the mouse selects is copied: a whole message as it was written, and a part as it is seen", async () => {
+  const path = `root/messages/message ${ids.other}/row/text`;
+  await hear({ act: ["selected"], text: "it is high", texts: [{ path, text: "it is high", whole: true }] });
+  await until(() => said("copy") === "it is **high**");
+  await sees("copied");
+  await hear({ act: ["selected"], text: "is hi", texts: [{ path, text: "is hi", whole: false }] });
+  await until(() => said("copy") === "is hi");
+});
+
 test("a shortcut is changed by pressing it, and the menu bar has it too", async () => {
   await hear({ act: ["settings"] });
   await press("section shortcuts");
