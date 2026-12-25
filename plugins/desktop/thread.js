@@ -37,13 +37,13 @@ function pinnedNode(app, { id, author, content: { text: said } }) {
 }
 
 function messageNode(app, message, again, { picked, chosen, edits, peek, tasks, passed, top }) {
-  const { id, person, author, at, content: { system, child, text: said } } = message;
+  const { id, person, author, at, content: { system, child, text: said, images } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
   const ring = key === chosen && around(7, 11);
   const change = canEdit(message) && row({ pin: [-4, 0, null, null], hovered: true }, iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { help: null, size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` }));
   const words = tasks ? [tasks] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
-    col({ wide: true, gap: 8 }, markdownNodes(app, said?.trim() ? said : "(no reply)", key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), change,
+    col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), change,
   ];
   const passes = isAsked(message) && { passed: ["passed", id], above: passed.has(id), top: top - 4 };
   if (again) return col({ pt: 10, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, text(clock(at), { size: 11, line: 23, tabular: true, color: "quiet", hovered: true, help: new Date(at).toLocaleString("en-GB") }), ring, words));

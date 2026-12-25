@@ -6,7 +6,7 @@ const SIZE = 15;
 const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
 const HEADINGS = [{ size: 19.05, track: -0.01 }, { size: 16.95 }];
 const LINK = /\[\[([^[\]\n]+)\]\]/; // to another page, in one
-const IMAGE = /\[image ([0-9a-f]{16}\.jpg)\]/;
+const LARGEST = { width: 420, height: 320 }; // of an image
 
 const isPage = ({ pages }) => Boolean(pages); // only pages.js gives them
 
@@ -52,15 +52,22 @@ function blockNode(app, block, key) {
 
 const nodesOf = (app, blocks, key) => blocks.map((block, i) => blockNode(app, block, `${key}/${i}`));
 
+/** It has its place before it arrives, and is its name if it cannot be read. */
+function imageNode(app, name, [width, height], key) {
+  const scale = Math.min(1, LARGEST.width / width, LARGEST.height / height);
+  return { t: "image", key, name, maxw: width * scale, maxh: height * scale, radius: 10, fill: "hover", label: "An image", instead: text(`[image ${name}]`, { size: SIZE, line: lineOf(app), color: "text", wrap: true, anywhere: true, maxw: WIDEST }) };
+}
+
 /**
  * @param {any} app
- * @param {string} source
+ * @param {{ text: string, images?: Record<string, [number, number]> }} content of a message, with the images that the gateway says that it has
  * @param {string} key of the message, so each code has its own
- * @returns {any[]} its images are the ones that imagesOf() names
+ * @returns {any[]}
  */
-export function markdownNodes(app, source, key) {
-  return source.split(IMAGE).flatMap((piece, i) => {
-    if (i % 2) return [{ t: "image", key: `${key} image ${i}`, name: piece, maxw: 420, maxh: 320, radius: 10, label: "An image" }];
+export function markdownNodes(app, { text: source, images = {} }, key) {
+  const names = Object.keys(images);
+  return (names.length ? source.split(new RegExp(`\\[image (${names.join("|")})\\]`)) : [source]).flatMap((piece, i) => {
+    if (i % 2) return [imageNode(app, piece, images[piece], `${key} image ${i}`)];
     const blocks = piece.trim() ? parseMarkdown(piece.trim()) : [];
     return nodesOf(app, blocks, `${key} ${i}`).map((node, at) => ["code", "table"].includes(blocks[at].type) ? node : { ...node, maxw: WIDEST });
   });
@@ -76,10 +83,8 @@ const textsIn = (nodes) => nodes.flatMap((node) => node.select ? [node] : textsI
 export function selectedText(app, { text, texts }, messages) {
   const found = Object.entries(Object.groupBy(texts, ({ path }) => path.match(/message (\d+)\//)?.[1] ?? ""));
   const sourceOf = ([id, parts]) => {
-    const source = messages.find((one) => String(one.id) === id)?.content.text ?? "";
-    return parts.every(({ whole }) => whole) && parts.length === textsIn(markdownNodes(app, source, "")).length ? source : undefined;
+    const { text: source = "", images } = messages.find((one) => String(one.id) === id)?.content ?? {};
+    return parts.every(({ whole }) => whole) && parts.length === textsIn(markdownNodes(app, { text: source, images }, "")).length ? source : undefined;
   };
   return found.some(sourceOf) ? found.map((one) => sourceOf(one) ?? one[1].map((part) => part.text).join("\n")).join("\n") : text;
 }
-
-export const imagesOf = (source) => source.split(IMAGE).filter((_, i) => i % 2);

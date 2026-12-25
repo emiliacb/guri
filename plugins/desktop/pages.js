@@ -10,7 +10,7 @@ function partNode(app, message, edits) {
   const { id, author, at, content } = message;
   return col({ key: `part ${id}`, wide: true, group: true, chosen: app.chosen === `message ${id}` }, edits.formOf(message) ?? [
     app.chosen === `message ${id}` && around(8, 16),
-    col({ wide: true, gap: 8 }, markdownNodes(app, content.text, `part ${id}`)),
+    col({ wide: true, gap: 8 }, markdownNodes(app, content, `part ${id}`)),
     row({ gap: 8, h: 30, hovered: true, fades: 120 }, avatar(app, author, 16), text(`${author}, ${when(at)}`, { size: 12.5, color: "quiet" }), edits.linkOf(message, 12.5),
       canEdit(message) && quietLink("Edit", ["edit", "start", id], 12.5, { key: `Edit ${id}` }))]);
 }

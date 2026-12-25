@@ -11,7 +11,7 @@ import { goalTree, headerTree } from "./header.js";
 import { createImages } from "./images.js";
 import { createKeys, pressedFor, signs } from "./keys.js";
 import { WIDTH, leftTree } from "./left.js";
-import { imagesOf, selectedText } from "./markdown.js";
+import { selectedText } from "./markdown.js";
 import { createNaming } from "./naming.js";
 import { barOf, createMenu } from "./menu.js";
 import { questionKeys, questionTree } from "./questions.js";
@@ -140,7 +140,7 @@ export function createChat({ app, window, image, address }) {
     const asked = center.isAlone() ? undefined : navigation.question.shown();
     const drawer = navigation.drawer();
     const sidebar = navigation.sidebar("left", seen);
-    images.want(shown.flatMap(({ content }) => imagesOf(content.text ?? "")));
+    images.want(shown.flatMap(({ content }) => Object.keys(content.images ?? {})));
     drawClocks();
     const room = window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0);
     const goal = !center.isAlone() && goalTree(app);
