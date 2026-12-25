@@ -30,7 +30,7 @@ function channelRow(app, item, { current, chosen }) {
   },
   lead && row({ pr: 8 }, lead),
   text(depth ? title : title.replace(/^[@#]/, ""), { size: depth ? 13.5 : 14, cut: true, grow: 1, basis: 0, shrink: true, color: fresh || current ? "text" : "quiet", lit: "text", weight: current ? 500 : fresh ? 600 : 400 }),
-  row({ pr: 4, hovered: true }, !item.empty && act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}`, helpkeys: ["⌃O"] }), more && act(unfolded ? "chevron-down" : "chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded), helpkeys: ["→"] })),
+  row({ pr: 4, hovered: true }, !item.empty && act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}`, helpkeys: ["⌃O"] }), more && act("chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded), turn: unfolded ? 90 : 0, helpkeys: ["→"] })),
   fresh && row({ pl: 4, pr: 8 }, dot("accent", { label: "Something new", role: "status", key: `new in ${id}` })));
   return depth ? row({ pl: depth * 14, wide: true }, node) : node;
 }

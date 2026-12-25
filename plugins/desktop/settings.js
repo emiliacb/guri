@@ -195,7 +195,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     const key = `${list}/${name}`;
     const isOpen = opened.has(key);
     return [
-      col({ wide: true, ...(!first && { sides: LINE.sides, pt: 1 }) }, row({ key: `item ${key}`, gap: 12, px: 16, h: 50, radius: 12, wide: true, hover: "hover", role: "button", label: title, expanded: isOpen, do: ["set", "fold", key] }, who && avatar(app, title), text(title, { weight: 500, grow: 1 }), short(about), icon(isOpen ? "chevron-down" : "chevron-right", { size: 15 }))),
+      col({ wide: true, ...(!first && { sides: LINE.sides, pt: 1 }) }, row({ key: `item ${key}`, gap: 12, px: 16, h: 50, radius: 12, wide: true, hover: "hover", role: "button", label: title, expanded: isOpen, do: ["set", "fold", key] }, who && avatar(app, title), text(title, { weight: 500, grow: 1 }), short(about), icon("chevron-right", { size: 15, turn: isOpen ? 90 : 0 }))),
       isOpen && col({ key: `inside ${key}`, wide: true, px: 12, pb: 12 }, col({ wide: true, border: "line", radius: 10, fill: "back", pad: 1 }, options.map((option, i) => nodeOf(option, !i)))),
     ];
   }
