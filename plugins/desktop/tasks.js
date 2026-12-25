@@ -27,6 +27,6 @@ export function tasksNode(app, places, { key, open, picked }) {
   const says = done === places.length ? "All done" : `${done} of ${places.length} done`;
   const isOpen = open || places.some(({ id }) => id === picked);
   return col({ key, wide: true, maxw: 472, gap: 8 },
-    places.length > 1 && row({}, row({ key: `${key} fold`, gap: 5, group: true, role: "button", label: says, expanded: isOpen, do: ["fold", key] }, text(says, { color: "quiet", lit: "text" }), icon(isOpen ? "chevron-down" : "chevron-right", { size: 13, lit: "text" }))),
+    places.length > 1 && row({}, row({ key: `${key} fold`, gap: 5, group: true, role: "button", label: says, expanded: isOpen, do: ["fold", key] }, text(says, { color: "quiet", lit: "text" }), icon("chevron-right", { size: 13, lit: "text", turn: isOpen ? 90 : 0 }))),
     (isOpen || places.length === 1) && linesOf(app, places, picked));
 }
