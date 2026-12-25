@@ -1,6 +1,7 @@
-/** A page of the wiki: the pages at its side, and its parts, which are messages. What a click does is in createCenter(). */
+/** A page of the wiki: the pages at its side, and its parts, which are messages that anybody can change. What a click does is in createCenter(). */
 import { linksIn, when } from "/ui.js";
 import { avatar } from "./avatar.js";
+import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
@@ -28,6 +29,7 @@ function linkPages(node, pages) {
  */
 export function createWiki(app, navigation, on) {
   const { center } = navigation;
+  const clickEdits = createEdits({ app, redraw: on.redraw, close: on.close });
   const naming = createNaming(on.redraw); // a page that gets another name, or that gets one inside
   let attended; // the field that already has the keys
 
@@ -67,19 +69,21 @@ export function createWiki(app, navigation, on) {
   }
 
   function partNode() {
-    return element("section", "stop part body", element("div", "text"), element("div", "below", element("span", "face"), element("span", "quiet")));
+    const change = button("edit", "part-edit", "Edit");
+    return element("section", "stop part body", element("div", "text"), element("div", "below", element("span", "face"), element("span", "quiet"), editsNode(change)));
   }
 
   function updatePart(node, message, pages) {
     const { author, at } = message;
     const [text, below] = node.children;
-    node.stop = `message ${message.id}`;
+    Object.assign(node, { message, stop: `message ${message.id}` });
     if (isNew(node, "text", [message.content.text, pages.map(({ link }) => link)])) {
       text.replaceChildren(...markdownNodes(message.content.text));
       linkPages(text, pages);
     }
     if (isNew(node, "who", [author, app.colorOf(author)])) below.children[0].replaceChildren(avatar(app, author));
     below.children[1].textContent = `${author}, ${when(at)}`;
+    updateEdits(below.querySelector(".edits"), message);
   }
 
   return {
@@ -103,10 +107,12 @@ export function createWiki(app, navigation, on) {
       doing.hidden = !work;
       if (work && isNew(doing, "work", work.bot)) doing.replaceChildren(element("span", "pulse"), `${work.bot} is working on this page`);
     },
-    /** @returns {boolean} whether the button was the one of the options of a page */
+    /** @returns {boolean} whether the button was of a page or of a part */
     click(pressed) {
+      const { message } = pressed.closest(".part") ?? {};
+      const { page } = pressed.closest(".row") ?? {};
+      if (message) return clickEdits(pressed, message);
       if (pressed.act !== "options") return false;
-      const { page } = pressed.closest(".row");
       on.menu(page, pressed, {
         create: () => naming.ask({ inside: page.channel, start: "", hint: "name of the page", save: (name) => on.add(name, { name: app.placeName(page.channel) }) }),
         rename: () => naming.ask({ renames: page.channel, start: page.name, hint: "name of the page", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: page.channel, name }) }),

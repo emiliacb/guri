@@ -66,6 +66,10 @@
 .part .avatar { width: 16px; height: 16px; border-radius: 5px; font-size: 9px; }
 .part .avatar.person { border-radius: 50%; }
 .part .face { display: grid; }
+.part .edits { display: contents; }
+.part .changed { margin: 0; font-size: inherit; }
+.part-edit { color: var(--quiet); }
+.body.writing > .below { display: none; }
 [data-by="keys"] .part.chosen { border-radius: 8px; box-shadow: 0 0 0 6px var(--back), 0 0 0 8px var(--accent); }
 .page-link { display: inline; border-radius: 3px; color: var(--accent); text-decoration: underline 1px; text-underline-offset: 3px; }
 .page-link.missing { color: var(--quiet); text-decoration-style: dashed; }
@@ -74,10 +78,14 @@
 @media (hover: hover) and (pointer: fine) {
   .part .below { opacity: 0; transition: opacity 120ms ease; }
   .part:is(:hover, :focus-within) .below, [data-by="keys"] .part.chosen .below { opacity: 1; }
+  .part-edit:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 }
 @media (max-width: 759.98px) {
   .of-pages { padding: 20px 14px; }
   .wiki { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .wiki article { order: -1; }
   .pages { position: static; padding-top: 14px; border-top: 1px solid var(--line); }
+}
+@media (max-width: 759.98px), (pointer: coarse) {
+  .part-edit { min-width: 40px; min-height: 40px; }
 }
