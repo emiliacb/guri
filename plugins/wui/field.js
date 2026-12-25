@@ -22,6 +22,33 @@ export function smallField(asked, on) {
   return input;
 }
 
+/**
+ * A name that only this page asks for. What asks for it has `save`, which says whether it was done.
+ * @param {() => void} redraw
+ */
+export function createNaming(redraw) {
+  let asked;
+  const naming = {
+    small: () => asked,
+    type() {},
+    ask(what) {
+      asked = what;
+      redraw();
+    },
+    leave: () => naming.ask(undefined),
+    async finish(name) {
+      const mine = asked;
+      if (!name.trim() || mine.sent) return;
+      mine.sent = true;
+      const done = name.trim() === mine.start || await mine.save(name.trim());
+      mine.sent = false;
+      if (done && asked === mine) asked = undefined;
+      redraw();
+    },
+  };
+  return naming;
+}
+
 /** Gives it the keys, with its text selected unless there is more to write after it. */
 export function attend(input) {
   input.focus({ preventScroll: true });
