@@ -509,4 +509,20 @@ test("the buttons of the sidebars and the three dots are big on a phone, and do 
   await gone("#left");
 });
 
+test("a long text grows with what is written, and leaves room for its buttons over the keyboard", async () => {
+  await value('location.hash = "#/settings/profile"');
+  await tap("#page button", "Edit");
+  await size(390, 400);
+  const height = () => value('document.querySelector("#page textarea").offsetHeight');
+  const before = await height();
+  await cdp("Input.insertText", { text: "line\n".repeat(6) });
+  expect(await height()).toBeGreaterThan(before);
+  await cdp("Input.insertText", { text: "line\n".repeat(30) });
+  expect(await height()).toBeLessThanOrEqual(160);
+  await size(390, 760);
+  await tap("#page button", "Cancel");
+  await value("history.back()");
+  await opens("#sales");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
