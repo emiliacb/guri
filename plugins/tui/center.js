@@ -61,14 +61,17 @@ function boardLines(columns, width, on) {
 }
 
 function treeLines({ pages, page }, width, { chosen, run, naming, small }) {
+  const fieldAt = (depth) => ({ index: "field", rows: [` ${"  ".repeat(depth)}${lineRow(small, width - 3 - 2 * depth, naming.hint)}`] });
   return [
     { index: "new", rows: [rowOf(paint(90, fit(" Pages", width - 13)), { text: paint(chosen === "new" ? 7 : 90, " + New page "), run: () => run("new") })] },
-    ...pages.map(({ title, channel, depth }) => {
+    ...pages.flatMap(({ title, channel, depth }) => {
+      if (naming?.renames === channel) return [fieldAt(depth)];
       const id = `page ${channel}`;
       const style = id === chosen ? 7 : channel === page?.channel ? 1 : 90;
-      return { index: id, rows: [rowOf({ text: paint(style, fit(` ${"  ".repeat(depth)}${clean(title)}`, width - 1)), run: () => run(id) })] };
+      const row = { index: id, rows: [rowOf({ text: paint(style, fit(` ${"  ".repeat(depth)}${clean(title)}`, width - 1)), run: () => run(id) })] };
+      return naming?.inside === channel ? [row, fieldAt(depth + 1)] : [row];
     }),
-    ...(naming ? [{ rows: [` ${lineRow(small, width - 3, naming.hint)}`] }] : []),
+    ...(naming && !naming.inside && !naming.renames ? [fieldAt(0)] : []),
   ];
 }
 
@@ -111,7 +114,8 @@ function pageLines(view, width, on) {
  */
 export function centerRows(view, width, height, on) {
   const isWide = view.kind === "pages" && width >= BESIDE;
-  const followed = { index: on.chosen, id: on.chosen };
+  const at = on.naming ? "field" : on.chosen;
+  const followed = { index: at, id: at };
   const lines = {
     list: () => [...said(view, width), ...view.rows.map((row) => itemLines(row, width, on))],
     log: () => [...said(view, width), ...view.rows.map((row) => changeLines(row, width, on))],
