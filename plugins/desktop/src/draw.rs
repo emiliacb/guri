@@ -401,7 +401,12 @@ impl Drawing<'_> {
             made = made.on_secondary_press(move |_: &mut Ui, at, _| say(json!({ "act": what.clone(), "x": f64::from(at.x), "y": f64::from(at.y) })));
         }
         if let Some(what) = node.get("near").cloned() {
-            made = made.on_hover(move |ui: &mut Ui| {
+            // Something can also come below a mouse that is still, when the keys scroll.
+            made = made.on_hover(|ui: &mut Ui| ui.near = false).on_pointer_move_local(move |ui: &mut Ui, _, tx| {
+                if ui.near && !ui.by_keys {
+                    return tx.live_only();
+                }
+                ui.near = true;
                 ui.by_keys = false;
                 act(&what);
             });

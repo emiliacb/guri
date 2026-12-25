@@ -66,6 +66,7 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
       seeking.chosen = seeking.chosen < 0 ? (step > 0 ? 0 : all.length - 1) : (seeking.chosen + step + all.length) % all.length;
       if (all[seeking.chosen].header) api.move(step);
     },
+    near: (index) => { seeking.chosen = index; },
     drawer: () => ({ items: items(), chosen: seeking.chosen }),
     /** Goes to the one that is chosen. With an error the field stays as it is. */
     async finish(index = seeking.chosen) {
