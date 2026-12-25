@@ -100,7 +100,7 @@ test("a view keeps the keys in it when what was inside a row is gone", () => {
   inside = [];
   expect(seen()).toBe(">a,c");
   sides.press("down");
-  expect(sides.chosen().row.title).toBe("c");
+  expect(seen()).toBe("a,>c");
 });
 
 test("a sidebar has what is inside a row below it, and the way to the conversation on the screen is open", () => {
@@ -121,7 +121,8 @@ test("a sidebar has what is inside a row below it, and the way to the conversati
   sides.press("left");
   expect(seen()).toBe("#a,·b,#z");
   sides.press("left");
-  expect(sides.chosen().row.id).toBe(1);
+  const { rows, chosen } = sides.sidebar("left");
+  expect(rows[chosen].id).toBe(1);
   names[5] = "@guri";
   expect(sides.sidebar("left").rows.map(({ id }) => id)).toEqual([1, 2, 4, "@ana", 5]); // the channels, the people and the agents. Nothing was written to ana yet
   expect([sides.sidebar("right").rows, sides.sidebar("right").tabs]).toEqual([[], []]);

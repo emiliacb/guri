@@ -3,7 +3,8 @@
 /**
  * `keys` are the usual ones, with `main` in the place of the main key. The ones with a `name` are shortcuts, which do the same from anywhere, and the ones
  * for the `terminal` are only there: the browser or the system already use them for something else.
- * @typedef {{ keys: string, does: string, name?: string, terminal?: boolean }} Key
+ * `short` is for the line below.
+ * @typedef {{ keys: string, does: string, short?: string, name?: string, terminal?: boolean }} Key
  * @type {Record<string, Key[]>}
  */
 export const KEYS = {
@@ -15,10 +16,10 @@ export const KEYS = {
     { name: "waits-below", keys: "alt+shift+down", does: "goes to the one below that waits for you" },
     { name: "terminal-above", keys: "main+p", does: "goes to the conversation above", terminal: true },
     { name: "terminal-below", keys: "main+n", does: "goes to the conversation below", terminal: true },
-    { name: "next-part", keys: "tab", does: "goes to the next part", terminal: true },
+    { name: "next-part", keys: "tab", does: "goes to the next part", short: "next part", terminal: true },
     { name: "part-before", keys: "shift+tab", does: "goes to the part before", terminal: true },
     { name: "sidebar", keys: "main+b", does: "shows or hides the left sidebar" },
-    { name: "options", keys: "main+o", does: "shows the options", terminal: true },
+    { name: "options", keys: "main+o", does: "shows the options", short: "options", terminal: true },
     { name: "settings", keys: "main+t", does: "opens the settings", terminal: true },
     { name: "keys", keys: "?", does: "shows all the keys, with nothing written" },
     { keys: "escape", does: "goes back" },
@@ -35,7 +36,8 @@ export const KEYS = {
     { keys: "right", does: "opens what is inside" },
     { keys: "left", does: "closes it" },
     { keys: "enter", does: "opens" },
-    { keys: "space", does: "opens and stays" },
+    { keys: "space", does: "opens and stays", short: "stays" },
+    { keys: "master", does: "takes a channel, and the arrows move it" },
     { name: "rename", keys: "main+r", does: "renames", terminal: true },
   ],
   Center: [
@@ -56,15 +58,24 @@ export const pressedBy = (keys) => keys.replace("main", "ctrl");
 /** Some keys as they are read, like Ctrl+K or ↑ ↓. */
 export const textOf = (keys) => pressedBy(keys).split(" ").map((one) => one.length === 1 ? one : one.split("+").map(said).join("+")).join(" ");
 
+/** A key for the line below. A click on it presses it, if it is only one. */
+export const hint = (keys, does) => ({ text: `${textOf(keys)} ${does}`, ...(!keys.includes(" ") && { key: keys === "space" ? " " : pressedBy(keys) }) });
+/** The same for some of a part, by the name of a shortcut or by their keys. */
+export const hintsOf = (part, ...which) => which.map((one) => {
+  const { keys, does, short = does } = [...KEYS[part], ...KEYS.Anywhere].find(({ name, keys }) => one === (name ?? keys));
+  return hint(keys, short);
+});
+
 /**
  * The list of ? as the items of a drawer, with a `header` for each part, and only the ones that say what is written.
  * @param {string} text
- * @param {{ terminal?: boolean, press: (key: string) => void }} options
+ * @param {{ terminal?: boolean, master: string, press: (key: string) => void }} options `master` is the key that takes a channel
  */
-export function listOf(text, { terminal, press }) {
+export function listOf(text, { terminal, master, press }) {
   const word = text.trim().toLowerCase();
+  const titleOf = ({ keys }) => textOf(keys.replace("master", master));
   return Object.entries(KEYS).flatMap(([part, all]) => {
-    const found = all.filter((one) => (terminal || !one.terminal) && `${part} ${textOf(one.keys)} ${one.does}`.toLowerCase().includes(word));
-    return found.length ? [{ id: part, title: part, help: "", header: true }, ...found.map(({ name, keys, does }) => ({ id: `${part} ${keys}`, title: textOf(keys), help: does, run: () => name && press(pressedBy(keys)) }))] : [];
+    const found = all.filter((one) => (terminal || !one.terminal) && `${part} ${titleOf(one)} ${one.does}`.toLowerCase().includes(word));
+    return found.length ? [{ id: part, title: part, help: "", header: true }, ...found.map((one) => ({ id: `${part} ${one.keys}`, title: titleOf(one), help: one.does, run: () => one.name && press(pressedBy(one.keys)) }))] : [];
   });
 }

@@ -142,13 +142,13 @@ test("a change in a file of src or in tui gets to the screen that is open", asyn
   await press("a draft");
   await sees("a draft");
   writeFileSync(join(code, "src", "thread.js"), readFileSync(join(code, "src", "thread.js"), "utf8").replace("· last", "· LAST"));
-  writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("Enter finds a", "ENTER finds a"));
+  writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("finds a channel", "FINDS a channel"));
   await Bun.sleep(1_500);
   await sees("a draft");
   await press("\x15");
   await sees("1 message · LAST");
   await press(LEFT);
-  await until(async () => { await press(UP); return shown().includes("ENTER finds a"); });
+  await until(async () => { await press(UP); return shown().includes("FINDS a channel"); });
   await press(ESCAPE);
   provider.answers = ["after the change"];
   await press("@guri again\r");

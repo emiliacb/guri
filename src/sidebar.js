@@ -6,6 +6,8 @@
 
 import { canRename, optionsOf } from "./options.js";
 import { hasTask, workOf } from "./jobs.js";
+import { hint, hintsOf } from "./keys.js";
+import { channelText } from "./thread.js";
 import { channelIn, line, viewOf } from "./view.js";
 
 /** The places of an app with the people first. Who has no conversation with the person yet is `empty`, and has their name as the id. */
@@ -468,20 +470,21 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       }
       if (side) side = { where, id };
     },
-    /** What to say of the chosen row, or of the tabs. If it is a channel it is in `row`, with its `keys`. */
-    chosen() {
-      const { path, rows, chosen: at, held, onBar } = side ? sidebar(side.where) : { rows: [] };
+    /** The part where the keys are, what there is to know of the chosen row, and what they do there. */
+    hints() {
+      const { path, rows, chosen: at, held, onBar } = sidebar(side.where);
       const row = rows[at];
-      if (side?.choosing) return { text: "Enter chooses · ↑ ↓ move · Escape goes back" };
-      const controls = [row && options(side.where, row.id).length && "O options", !path && row && canRename(row) && "R rename"].filter(Boolean);
-      const more = controls.length ? ` · Ctrl+${controls.join(", ")}` : "";
-      if (side?.naming) return { text: "Enter renames it · Escape cancels" };
-      if (onBar && held) return { text: "← → take it to that side · Enter leaves it" };
-      if (onBar) return { text: `← → change the tab · ↓ goes in${path && !whole ? ` · ${app.master()} moves it` : more}` };
-      if (held) return { text: "arrows move it · Enter leaves it" };
-      if (row?.apart) return { text: { link: "Enter opens it", search: "Enter finds a channel, a person or an agent, or creates a channel", me: "Enter shows what you can do here" }[row.apart] };
-      if (row?.header) return { text: `Enter ${row.folded ? "unfolds" : "folds"} it` };
-      return { row, keys: row && `Enter opens · Space stays${more}`, text: path && row ? [row.text, ...row.actions.map(({ title, key }, i) => `${i ? key : "Enter"} ${title}`)].filter(Boolean).join(" · ") + more : undefined };
+      if (question()) return { part: side.asking ? "Are you sure?" : "Options", ways: [hint("enter", "chooses"), hint("up down", "move"), hint("escape", "goes back")] };
+      if (side.naming) return { part: "Another name", ways: [hint("enter", "renames it"), hint("escape", "cancels")] };
+      const part = side.where === "right" ? "Work" : path ? line(app.view(path).title) : "Channels";
+      if (onBar) return { part, ways: held ? [hint("left right", "take it to that side"), hint("enter", "leaves it")] : [hint("left right", "change the tab"), hint("down", "goes in")] };
+      if (held) return { part, ways: [hint("up down", "move it"), hint("enter", "leaves it")] };
+      if (!row) return { part, ways: [] };
+      if (row.apart) return { part, ways: [hint("enter", { link: "opens it", search: "finds a channel, a person or an agent", me: "shows what you can do here" }[row.apart])] };
+      if (row.header) return { part, ways: [hint("enter", row.folded ? "unfolds it" : "folds it")] };
+      const more = [...(options(side.where, row.id).length ? hintsOf("Sidebars", "options") : []), ...(!path && canRename(row) ? hintsOf("Sidebars", "rename") : [])];
+      if (path) return { part, info: row.text, ways: [...row.actions.map(({ title, key }, i) => i ? { text: `${key} ${title}`, key } : hint("enter", title)), ...more] };
+      return { part, info: channelText(row), ways: [...hintsOf("Sidebars", "enter", "space"), ...more] };
     },
   };
   return api;

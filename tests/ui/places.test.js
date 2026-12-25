@@ -95,7 +95,7 @@ test("in the browser a channel gets its name in its row, also with a key", async
 test("in the terminal a channel gets its name in its row", async () => {
   await terminal.press("#terminal\r", LEFT);
   await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("new trip"); });
-  await terminal.sees("Ctrl+O options, R rename");
+  await terminal.sees("Ctrl+O options · Ctrl+R renames");
   await terminal.press("\x12");
   await terminal.sees("Enter renames it · Escape cancels");
   await terminal.press(`X${LEFT.repeat(5)}Y`, ESCAPE);
