@@ -124,3 +124,12 @@ check("a conversation says when its beginning is near, and again if it is after 
   show(50);
   await until(() => asked() === 2, "the beginning is near again");
 });
+
+check("Page Up goes half of what is seen", async () => {
+  window.show("root", col({ wide: true, tall: true }, col({ key: "half", scroll: "end", grow: 1, basis: 0, wide: true, scrolled: ["scrolled"] }, Array.from({ length: 100 }, (_, i) => text(`line ${i}`)))));
+  await act({});
+  window.send({ page: "half", by: -1 });
+  expect(await act({})).not.toContainEqual({ act: ["scrolled"], far: true });
+  window.send({ page: "half", by: -1 });
+  expect([...await act({}), ...await act({})]).toContainEqual({ act: ["scrolled"], far: true });
+});

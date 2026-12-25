@@ -33,6 +33,8 @@ pub struct Ui {
     pub headless: bool,
     /// How wide the window was the last time that the plugin was told.
     pub width: Cell<f32>,
+    /// Where what scrolls begins to be seen, and how tall it is.
+    pub seen: [f32; 2],
 }
 
 /// The items that the plugin puts in the menu bar, after the ones that every app has.
@@ -170,7 +172,7 @@ impl Ui {
                     edit.focus = edit.text.len();
                 },
                 "end" => tx.scroll_to_bottom_instant(value.as_str().unwrap_or("")),
-                "page" => tx.scroll_page(value.as_str().unwrap_or(""), message.get("by").and_then(Value::as_i64).unwrap_or(1) as i32),
+                "page" => tx.scroll_to_y(value.as_str().unwrap_or(""), self.seen[0] + number(message.get("by")).unwrap_or(1.0) * self.seen[1] / 2.0),
                 "reveal" => tx.scroll_into_view(value.as_str().unwrap_or("")),
                 "center" => tx.scroll_center_in_instant("under", value.as_str().unwrap_or("")),
                 "copy" => tx.copy(value.as_str().unwrap_or("")),
