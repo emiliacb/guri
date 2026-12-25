@@ -41,7 +41,7 @@ export function createPlaces({ app, navigation, anchor, close }) {
       const now = small?.place && !small.list ? small : undefined;
 
       if (now && now !== asked) {
-        const place = from?.offsetWidth ? from : anchor();
+        const place = from?.offsetWidth && !from.closest(".drawer") ? from : anchor(); // a drawer leaves, and it would close with it
         content.setAttribute("side", place.classList.contains("place") ? "top" : "bottom");
         asked = now;
         popover.api.open({ anchor: place });
