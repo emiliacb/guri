@@ -11,6 +11,7 @@ import { readPlace } from "./places.js";
 import { waysOf } from "./secrets.js";
 import { readView } from "./view.js";
 
+export { linksIn } from "./center.js";
 export { machineLines, machineText } from "./machines.js";
 export { KEYS } from "./keys.js";
 export { parseMarkdown } from "./markdown.js";

@@ -1,6 +1,6 @@
 /** The box where the person writes: its keys, its history and what is pasted or dropped in it. */
 const KEYS = { Backspace: "backspace", ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Tab: "tab", Escape: "escape" };
-const CONTROL = ["o", "r", "t"]; // with Ctrl: for what is chosen in a sidebar, and the settings
+const CONTROL = ["o", "r", "t", "x"]; // with Ctrl: for what is chosen in a sidebar, the settings, and what is on a page
 const HISTORY = 200;
 
 /**
@@ -85,7 +85,7 @@ export function createEditor(field, state, on) {
       const kept = key === "u" ? 0 : field.value.slice(0, cursor).search(/\S+\s*$/);
       if (cursor) field.setSelectionRange(Math.max(0, kept), cursor);
       if (cursor) insert("");
-    } else if (ctrlKey && !metaKey && !altKey && !shiftKey && CONTROL.includes(key.toLowerCase())) {
+    } else if (ctrlKey && !metaKey && !altKey && !shiftKey && CONTROL.includes(key.toLowerCase()) && !(key === "x" && cursor !== field.selectionEnd)) { // that one cuts
       if (!on.control(`ctrl+${key.toLowerCase()}`)) return;
     } else if (metaKey || ctrlKey || (name && (shiftKey || altKey))) return; // of the browser
     else if (on.press(name ?? key)) {}

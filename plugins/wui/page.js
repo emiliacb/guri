@@ -84,7 +84,7 @@ function openChat(app) {
     },
     control(key) {
       if (taken) release();
-      if (key === "ctrl+t") return navigation.press(key);
+      if (key === "ctrl+t" || (key === "ctrl+x" && navigation.center.shown()?.kind === "pages")) return navigation.press(key);
       const side = Object.values(sidebars).find((one) => one.focused());
       if (key !== "ctrl+o" || !side) return side && navigation.press(key);
       const row = side.chosen();
@@ -133,6 +133,14 @@ function openChat(app) {
     openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
   }
 
+  /** The options of a channel that is on the screen. The one that a view keeps has to have the name that it has, and here a page or a task can get another one. */
+  function optionsAt(id, { rename }) {
+    const name = app.placeName(id);
+    const isKept = app.views().some(({ channel: kept }) => `#${kept}` === name);
+    const groups = navigation.options(undefined, id).map((group) => group.filter(({ is }) => is !== "open" && is !== "rename"));
+    return isKept || !/^#|\//.test(name) ? groups : [...groups.slice(0, -1), [...groups.at(-1), { title: "Rename…", is: "rename", run: rename }]];
+  }
+
   /** Creates a channel inside another one, or goes to the one that has that name. */
   async function add(name, above) {
     try {
@@ -167,7 +175,7 @@ function openChat(app) {
   });
 
   const address = createAddress(redraw);
-  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { redraw } });
+  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { redraw, close: focusField } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave: address.leave, copy: copied } }) };
   const work = createWork(app, redraw);
@@ -183,8 +191,8 @@ function openChat(app) {
     on: {
       side: sides.toggle,
       menu(id, from) {
-        const options = navigation.options(undefined, id).map((group) => group.filter(({ is }) => is !== "open"));
-        showMenu(app.placeName(id), options, from, from, { rename: () => top.rename(id) });
+        const own = { rename: () => top.rename(id) };
+        showMenu(app.placeName(id), optionsAt(id, own), from, from, own);
       },
       only(agent) {
         state.only = agent;
@@ -244,24 +252,27 @@ function openChat(app) {
     const full = pages[name];
     const changes = page.hidden === Boolean(full);
     app.look(!full && !state.center && !document.hidden && document.hasFocus());
-    const hadField = document.activeElement?.matches(".small");
+    const hadKeys = document.activeElement !== document.body;
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
     if (!full && channel !== undefined && channel !== state.channel) address.leave();
     channel = state.channel;
     if (!full) followAddress();
-    const view = navigation.center.covers() && !full ? navigation.center.shown() : undefined;
+    const view = full ? undefined : navigation.center.shown();
+    const covers = navigation.center.covers();
+    const inWiki = view?.kind === "pages";
     [page.hidden, chat.hidden] = [!full, Boolean(full)];
-    chat.classList.toggle("paged", Boolean(view));
+    chat.classList.toggle("paged", Boolean(view && covers));
+    chat.classList.toggle("reading", Boolean(view));
     over.update(view);
     work.follow();
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()));
     const { left, right } = sidebars;
     const isDouble = view?.kind === "board" && !right.focused(); // the right one has the same as a board
-    top.update(sides.update({ left, right: { ...right, isEmpty: () => isDouble || right.isEmpty() } }), view);
+    top.update(sides.update({ left, right: { ...right, isEmpty: () => isDouble || right.isEmpty() } }), covers ? view : undefined, inWiki);
     waiting.update();
     question.update();
-    composer.update(navigation.placeholder());
+    composer.update(navigation.placeholder(), inWiki);
     if (!selecting && !full && !view) conversation.update(); // after what is below it has its height
     words.update();
     places.update();
@@ -269,7 +280,7 @@ function openChat(app) {
     toasts.update(Boolean(navigation.small()?.place));
     full?.update(of);
     if (changes && full) full.focus();
-    else if (changes || (hadField && document.activeElement === document.body)) focusField();
+    else if (changes || (!full && hadKeys && (document.activeElement === document.body || !document.activeElement.checkVisibility()))) focusField(); // what had them is not there anymore
   }
 
   function redraw() {
@@ -283,7 +294,7 @@ function openChat(app) {
 
   addEventListener("mousedown", (event) => { // the keys stay in the field, but where a text is written or selected
     const { target } = event;
-    if (!target.closest("input, textarea, #thread, #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
+    if (!target.closest("input, textarea, #thread, .parts, #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
   thread.addEventListener("pointerdown", ({ target, pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed && !target.closest("form"); });
   addEventListener("pointerup", async () => {

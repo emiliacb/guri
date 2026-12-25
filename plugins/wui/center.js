@@ -3,6 +3,7 @@ import { button, capital, element } from "./element.js";
 import { drawBoard } from "./board.js";
 import { isNew, keep } from "./keep.js";
 import { newsDot } from "./sidebar.js";
+import { createWiki } from "./wiki.js";
 
 function itemNode({ header }) {
   if (header) return element("h2", "", header);
@@ -30,35 +31,38 @@ const DRAW = {
   },
 };
 
-/** @param {{ node: HTMLElement, app: any, navigation: any, on: { redraw: () => void } }} options */
+/** @param {{ node: HTMLElement, app: any, navigation: any, on: { redraw: () => void, close: () => void } }} options `close` gives the keys back */
 export function createCenterPage({ node, app, navigation, on }) {
   const { center } = navigation;
   const body = element("div", "view-body");
   const note = Object.assign(element("p", "quiet note-center"), { role: "status" });
+  const wiki = createWiki(app, navigation);
+  const draw = { ...DRAW, pages: wiki.draw };
   let shown; // the path and the kind of what is there
 
-  node.append(body, note);
   node.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
-    if (pressed?.act !== "run") return;
+    if (!pressed && getSelection().isCollapsed && !target.closest("form")) on.close();
+    if (!pressed || pressed.act !== "run") return;
     const { stop } = pressed.closest(".stop");
     center.run(stop, pressed.key);
     on.redraw();
   });
 
   return {
-    /** @param {any} view what covers the conversation, or nothing */
+    /** @param {any} view what is in the place of the conversation, or nothing */
     update(view) {
-      node.hidden = !DRAW[view?.kind];
+      node.hidden = !view;
       if (node.hidden) return;
-      if (shown?.path !== view.path || shown.kind !== view.kind) { // until it is loaded it is a list
-        shown = view;
-        Object.assign(body, { list: undefined, board: undefined });
+      if (shown?.path !== view.path || shown?.kind !== view.kind) { // until it is loaded it is a list
+        Object.assign(body, { list: undefined, board: undefined, wiki: undefined });
         body.replaceChildren();
-        node.scrollTop = 0;
+        node.replaceChildren(body, note);
       }
+      if (shown?.path !== view.path || shown?.page?.channel !== view.page?.channel) node.scrollTop = 0;
+      shown = view;
       node.className = `page of-${view.kind}`;
-      DRAW[view.kind](body, view, app);
+      draw[view.kind](body, view, view.kind === "pages" ? note : app);
       note.hidden = !view.note;
       note.textContent = view.note;
       note.classList.toggle("problem", view.failed);

@@ -1,0 +1,63 @@
+/** The wiki in the browser, with the mouse and with the keyboard. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createBrowser } from "../browser.js";
+import { createGateway, until } from "../setup.js";
+
+const guri = createGateway();
+const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
+const type = (text) => cdp("Input.insertText", { text });
+const names = async (text) => {
+  await has(".pages .small");
+  await value('document.activeElement.select?.()');
+  await write(text);
+};
+const title = (text) => has(".wiki h1", text);
+
+beforeAll(async () => {
+  await open();
+  await login();
+}, 30_000);
+afterAll(close);
+
+test("a page is written in the field of the messages, and is read with its links", async () => {
+  await click(".view-link", "Wiki");
+  await has(".wiki .quiet", "What you write below is the first part of the page");
+  await opens("wiki");
+  await write("We go to [[Lisbon trip]] in `[[code]]`");
+  await has(".part", "We go to Lisbon trip in [[code]]");
+  await gone(".wiki .quiet", "Nothing here yet");
+  await click(".page-link.missing", "Lisbon trip");
+  await title("Lisbon trip");
+  await opens("wiki/lisbon trip");
+  await click(".pages .row", "Home");
+  await has(".page-link:not(.missing)", "Lisbon trip");
+});
+
+test("a page is made from the list, and the list goes to another one", async () => {
+  await click(".pages [aria-label='New page']");
+  await names("prices");
+  await title("Prices");
+  await click(".pages .row", "Lisbon trip");
+  await title("Lisbon trip");
+});
+
+test("what is written below is a part of the page, which is never called a channel", async () => {
+  await write("Two places near the river");
+  await has(".part .text", "Two places");
+  expect(await value('document.querySelector("#chat").innerText.includes("#wiki")')).toBe(false);
+});
+
+test("Ctrl+X gives the keys to the page, and Escape gives them back", async () => {
+  const pick = async () => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key: "x", code: "KeyX", windowsVirtualKeyCode: 88, modifiers: 2 }); };
+  await pick();
+  await has(".pages .row.chosen");
+  await until(async () => { await press("ArrowDown"); return value('document.querySelector(".pages .chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
+  await press("Enter");
+  await title("Lisbon trip");
+  await pick();
+  await press("Escape");
+  await gone(".pages .row.chosen");
+  await type("to write");
+  expect(await value("document.activeElement.value")).toBe("to write");
+  expect(errors).toEqual([]);
+});
