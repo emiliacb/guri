@@ -1,24 +1,26 @@
 /** Pages that people and agents write together: the names at the left, and the one that is open, by its parts. */
-import { when } from "guri/ui";
+import { canEdit, when } from "guri/ui";
 import { act, around, avatar, col, dot, iconButton, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { smallField } from "./naming.js";
 import { linesOf } from "./tasks.js";
 import { said } from "./views.js";
 
-function partNode(app, { id, author, at, content }) {
-  return col({ key: `part ${id}`, wide: true, group: true },
+function partNode(app, message, edits) {
+  const { id, author, at, content } = message;
+  return col({ key: `part ${id}`, wide: true, group: true }, edits.formOf(message) ?? [
     app.chosen === `message ${id}` && around(8, 16),
     col({ wide: true, gap: 8 }, markdownNodes(app, content.text, `part ${id}`)),
-    row({ gap: 8, h: 30, hovered: true }, avatar(app, author, 16), text(`${author}, ${when(at)}`, { size: 12.5, color: "quiet" })));
+    row({ gap: 8, h: 30, hovered: true }, avatar(app, author, 16), text(`${author}, ${when(at)}`, { size: 12.5, color: "quiet" }), edits.linkOf(message, 12.5),
+      canEdit(message) && row({ key: `Edit ${id}`, radius: 4, group: true, role: "button", label: "Edit", do: ["edit", "start", id] }, text("Edit", { size: 12.5, color: "quiet", lit: "text" })))]);
 }
 
 /**
  * @param {any} app
  * @param {any} view what is shown() in the center
- * @param {{ naming: any, chosen?: string }} how `naming` is the name that is being written, and `chosen` what the keys are on
+ * @param {{ edits: any, naming: any, chosen?: string }} how `naming` is the name that is being written, and `chosen` what the keys are on
  */
-export function pagesTree(app, { pages, page, ...view }, { naming, chosen }) {
+export function pagesTree(app, { pages, page, ...view }, { edits, naming, chosen }) {
   const { state } = app;
   const here = pages.find(({ channel }) => channel === state.channel) ?? pages[0];
   const ring = (id) => id === chosen && { ring: true };
@@ -36,7 +38,7 @@ export function pagesTree(app, { pages, page, ...view }, { naming, chosen }) {
       row({ h: 28, pl: 8, pr: 4, wide: true, between: true }, row({ gap: 8 }, text("Pages", { size: 12, weight: 600, color: "quiet" }), text("⌃X", { size: 11.5, color: "quiet", keyed: true })), iconButton("plus", "New page", ["center", "follow", "new"], { key: "new page", size: 15, ...ring("new") })), pages.map((one) => [line(one), naming?.inside === one.channel && field(one.depth + 1)]), naming && !naming.renames && !naming.inside && field(0)),
     col({ key: `page of ${here?.channel}`, scroll: "y", grow: 1, basis: 0, tall: true, pt: 28, pb: 40 }, here && col({ wide: true, together: true },
       text(here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, pb: 14, role: "heading" }),
-      col({ gap: 6, wide: true }, page?.parts.map((part) => partNode({ ...app, chosen, pages }, part))),
+      col({ gap: 6, wide: true }, page?.parts.map((part) => partNode({ ...app, chosen, pages }, part, edits))),
       tasks.length > 0 && col({ pt: 4, wide: true }, linesOf(app, tasks, tasks.find(({ id }) => `task ${id}` === chosen)?.id)),
       work && row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" })),
       said(view)))));

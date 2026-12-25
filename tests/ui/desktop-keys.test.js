@@ -71,7 +71,7 @@ test("? shows all the keys, which are found and pressed, and is a letter while s
   await key("escape");
 });
 
-test("Ctrl+X takes the arrows to the messages, to copy one or go back", async () => {
+test("Ctrl+X takes the arrows to the messages, to change one, copy it or go back", async () => {
   await key("ctrl+x");
   await until(() => desktop.nodes().some(({ ring }) => ring));
   expect(said("reveal")).toBe(`message ${ids.other}`);
@@ -80,6 +80,10 @@ test("Ctrl+X takes the arrows to the messages, to copy one or go back", async ()
   await key("ctrl+x");
   await key("up");
   expect(said("reveal")).toBe(`message ${ids.mine}`);
+  await key("e");
+  expect([focus(), text()]).toEqual(["edit", "the first price"]);
+  await key("escape");
+  await key("ctrl+x");
   await key("escape");
   await until(() => !desktop.nodes().some(({ ring }) => ring));
 });
