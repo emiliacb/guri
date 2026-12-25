@@ -26,6 +26,7 @@ pub fn enter(node: &Value, made: El, by_keys: bool) -> El {
         "menu" => (grows(if over("align") == "end" { 1.0 } else { 0.0 }, if over("side") == "top" { 1.0 } else { 0.0 }), out(0.15), out(0.1)),
         "dialog" => (grows(0.5, 0.5), out(0.2), out(0.125)),
         "notice" => (falls(-12.0), out(0.2), out(0.125)),
+        "question" => (falls(6.0), out(0.2), Curve::Instant),
         _ => (Transition::opacity(), out(0.2), out(0.125)),
     };
     let made = made.transition(how);
