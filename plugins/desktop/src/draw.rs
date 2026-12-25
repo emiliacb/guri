@@ -160,6 +160,9 @@ impl Drawing<'_> {
         let (from, to) = field.edit.range();
         let font = if from == to && !is(node, "long") { self.font(node).lh(number(node.get("size")).unwrap_or(14.0) * 1.5) } else { self.font(node) };
         let mut made = rune::text_input(&field.edit, font).placeholder(string(node, "hint"), self.color("quiet")).caret(self.color("accent"), self.color("picked")).caret_blink(!self.ui.headless).caret_style(CaretStyle::new().width(1.0));
+        if is(node, "away") && self.ui.by_keys {
+            made = made.caret(Color::srgb(0).alpha(0.0), self.color("picked"));
+        }
         if !is(node, "long") {
             made = made.single_line();
         }
