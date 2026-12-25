@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { textOf } from "../../plugins/tui/hits.js";
-import { hint, hintsOf } from "../../src/keys.js";
+import { createShortcuts, hint } from "../../src/keys.js";
 import "../../src/plugins.js"; // guri/ui, for the plugin
 
 const { hintsRow } = await import("../../plugins/tui/hints.js");
@@ -19,5 +19,5 @@ test("the line says the part, at most four keys that fit whole, and how to see a
 test("a key is said as it is pressed, and only one that is alone can be clicked", () => {
   expect(hint("up down", "choose")).toEqual({ text: "↑ ↓ choose" });
   expect(hint("space", "stays")).toEqual({ text: "Space stays", key: " " });
-  expect(hintsOf("Text", "enter", "options")).toEqual([{ text: "Enter sends", key: "enter" }, { text: "Ctrl+O options", key: "ctrl+o" }]);
+  expect(createShortcuts({ mine: () => ({}), terminal: true }).hintsOf("Text", "enter", "options")).toEqual([{ text: "Enter sends", key: "enter" }, { text: "Ctrl+O options", key: "ctrl+o" }]);
 });

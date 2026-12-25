@@ -2,7 +2,7 @@
 import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
-import { hint, hintsOf, listOf } from "./keys.js";
+import { createShortcuts, hint } from "./keys.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
 import { createSecrets } from "./secrets.js";
@@ -26,10 +26,11 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => void} options.redraw everything
  * @param {boolean} [options.whole] for createSidebars()
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
+ * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, hide, openSettings }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, main, hide, openSettings }) {
   const { state } = app;
   let chosen = 0; // in the drawer
   let hidden = false; // the drawer, until something is typed
@@ -38,9 +39,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   let taking = false; // a message that waited, to edit it
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
+  const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main });
   const changes = createChanges({ app, redraw });
   const sides = createSidebars({
-    app, go, edit, tell, redraw, whole, seek: (start) => api.seek(start), ...(whole && { view: (path) => center.open(path), changes, log: (place) => center.openLog(place) }),
+    app, go, edit, tell, redraw, whole, shortcuts, seek: (start) => api.seek(start), ...(whole && { view: (path) => center.open(path), changes, log: (place) => center.openLog(place) }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const editing = createEditing({ app, field, redraw });
@@ -149,7 +151,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     else if (next !== "text") sides.enter(next);
   }
 
-  function attend(key) {
+  /** What a key does. `isShortcut` is false for a Tab or a ? that are only typed, because the person has others for what they did. */
+  function attend(key, isShortcut) {
     if (key !== "backspace") erased.times = 0;
     if (secrets.asking()) return secrets.press(key);
     if (key === "ctrl+k") {
@@ -161,10 +164,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       hide();
       return true;
     }
-    if (key === "?" && keys && !field.text()) {
+    if (key === "?" && keys && isShortcut) {
       api.leave();
       release();
-      seeker.openList((text) => listOf(text, { terminal: keys === "terminal", master: app.master(), press: api.press }), "a key, or what it does");
+      seeker.openList((text) => shortcuts.listOf(text, { master: app.master(), press: api.press }), "a key, or what it does");
       return true;
     }
     if (JUMPS[key]) {
@@ -184,7 +187,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       if (key === "escape") editing.cancel();
       return key === "escape";
     }
-    if (keys === "terminal" && (key === "tab" || key === "shift+tab") && !sides.question() && (!field.text() || sides.isOpen() || center.hasKeys())) {
+    if (keys === "terminal" && isShortcut && (key === "tab" || key === "shift+tab") && !sides.question() && !api.small() && (!field.text() || sides.isOpen() || center.hasKeys())) {
       turn(key === "tab" ? 1 : -1);
       return true;
     }
@@ -232,16 +235,17 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (first) return { part: center.shown()?.title || "Messages", ways: [first, ...others] };
     if (question.shown()) return { part: "Question", ways: [hint("up down", "choose"), hint("enter", "answers"), { text: "or write yours" }] };
     const { goal, ...open } = app.places().find(({ id }) => id === state.channel) ?? {}; // its goal is over the conversation
-    return { part: "Text", info: channelText(open), ways: hintsOf("Text", "enter", field.text() ? "shift+enter" : "next-part", "search", "options") };
+    return { part: "Text", info: channelText(open), ways: shortcuts.hintsOf("Text", "enter", field.text() ? "shift+enter" : "next-part", "search", "options") };
   }
 
   const api = {
     /**
-     * @param {string} key up, down, left, right, enter, tab, escape, or anything else for what is typed
+     * @param {string} pressed up, down, left, right, enter, tab, escape, a combination like ctrl+k, or anything else for what is typed
      * @returns {boolean} false if it is for the text
      */
-    press(key) {
-      const taken = attend(key);
+    press(pressed) {
+      const shortcut = pressed.length === 1 && field.text() ? undefined : shortcuts.read(pressed);
+      const taken = attend(shortcut ?? pressed, Boolean(shortcut));
       redraw();
       return taken;
     },
@@ -360,7 +364,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       return author && !center.covers() ? [{ text: `Changing what ${author === state.person ? "you" : author} wrote` }, hint("enter", "saves"), hint("escape", "leaves it as it was")] : center.ways();
     },
     /** The line below: what whereabouts() says, and the key that shows `all` of them, while it would not be written. */
-    hints: () => ({ ...whereabouts(), all: field.text() || api.small() || secrets.asking() ? undefined : hintsOf("Anywhere", "keys")[0] }),
+    hints() {
+      const [all] = shortcuts.hintsOf("Anywhere", "keys");
+      const writes = all.key.length === 1 && (field.text() || api.small());
+      return { ...whereabouts(), all: writes || secrets.asking() ? undefined : all };
+    },
+    shortcuts,
     /** Something was pasted. */
     close: release,
   };
