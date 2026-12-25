@@ -41,6 +41,9 @@ export const button = (label, action, kind = "", { small, lead, icon: name, sign
   }, lead, name && icon(name, { size: sign, color }), text(label, { size: small ? 13 : 14, weight: 500, color }));
 };
 
+/** Around the text that the arrows chose. */
+export const around = (out, radius) => col({ pin: [-out, -out, -out, -out], radius, ring: true });
+
 /** A field with its box. */
 export const field = (key, { fill = "raised", py = 8.5, ...props }) => col({ radius: 9, glow: "accent/18", wide: true }, col({ border: "strong", focused: "accent", radius: 9, fill, px: 12, py, wide: true }, { t: "field", key, size: 14, color: "text", wide: true, ...props }));
 

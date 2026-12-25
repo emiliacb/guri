@@ -1,6 +1,6 @@
 /** The conversation: its messages, and what the agent that answers does now. */
 import { machineLines, machineText, threadOf, when, withTasks, writtenBy } from "guri/ui";
-import { avatar, button, col, dot, icon, isAgent, part, row, text } from "./elements.js";
+import { around, avatar, button, col, dot, icon, isAgent, part, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { tasksNode } from "./tasks.js";
 
@@ -37,14 +37,15 @@ function cardNode(app, { id, name, status, count, last }, { who, opened, author,
     row({ pl: 8 }, icon("chevron-right", { size: 15 }))));
 }
 
-function messageNode(app, message, again, { picked, peek, tasks }) {
+function messageNode(app, message, again, { picked, chosen, peek, tasks }) {
   const { id, person, author, at, content: { system, child, text: said } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
+  const ring = key === chosen && around(7, 11);
   const words = tasks ? [tasks] : child ? [cardNode(app, child, peek(child), id === picked)] :
     col({ wide: true, gap: 8 }, markdownNodes(app, said?.trim() ? said : "(no reply)", key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node));
-  if (again) return col({ pt: 10, wide: true, key: `${key} again` }, block(key, undefined, words));
-  return col({ pt: 14, wide: true, key: `${key} first` }, block(key, alone ? undefined : avatar(app, author, 34),
+  if (again) return col({ pt: 10, wide: true, key: `${key} again` }, block(key, undefined, ring, words));
+  return col({ pt: 14, wide: true, key: `${key} first` }, block(key, alone ? undefined : avatar(app, author, 34), ring,
     row({ gap: 8, baseline: true, middle: false }, text(alone ? "guri" : author, alone ? { size: 14, line: 18.9, weight: 500, color: "quiet" } : { size: 15, line: 20.25, weight: 600 }), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" })), words));
 }
 
@@ -89,9 +90,9 @@ function emptyNode(app) {
 /**
  * @param {any} app
  * @param {any[]} messages the ones to draw
- * @param {{ picked?: number, size: number, open: (key: string) => boolean, peek: (child: any) => any }} how the subchannel that the arrows chose, how many are drawn, whether a group of tasks is open, and what createPeeks() gives
+ * @param {{ picked?: number, chosen?: string, size: number, open: (key: string) => boolean, peek: (child: any) => any }} how the subchannel and the message that the arrows chose, how many are drawn, whether a group of tasks is open, and what createPeeks() gives
  */
-export function threadTree(app, messages, { picked, size, open, peek }) {
+export function threadTree(app, messages, { picked, chosen, size, open, peek }) {
   const work = app.work(app.state.channel);
   const items = withTasks(threadOf(messages, Boolean(work)));
   const shown = items.slice(-size);
@@ -104,7 +105,7 @@ export function threadTree(app, messages, { picked, size, open, peek }) {
       if (!sameDay && (previous || dayOf(at) !== dayOf(Date.now()))) nodes.push(line(dayName(at), `day ${id}`));
       const again = sameDay && previous.author === author && ![previous, message].some((one) => one.content.system || writtenBy(one)) && at - previous.at < TOGETHER_MS && Boolean(content);
       const cards = tasks && tasksNode(app, tasks.map((one) => one.content.child), { key: `tasks ${id}`, open: open(`tasks ${id}`), picked: tasks.find((one) => one.id === picked)?.content.child.id });
-      nodes.push(messageNode(app, message, again, { picked, peek, tasks: cards }));
+      nodes.push(messageNode(app, message, again, { picked, chosen, peek, tasks: cards }));
       previous = tasks?.at(-1) ?? message;
     } else if (type === "cleared") nodes.push(line("Agents start fresh from here", "cleared"));
     else if (work) nodes.push(col({ pt: 14, wide: true, key: "reply" }, block("reply now", avatar(app, work.bot, 34), text(work.bot, { size: 15, line: 20.25, weight: 600 }), part("work"))));

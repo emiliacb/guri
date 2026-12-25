@@ -2,7 +2,7 @@
 import { smallField } from "./naming.js";
 import { LOW, act, avatar, col, dot, icon, row, text } from "./elements.js";
 
-const WIDTH = 248;
+export const WIDTH = 248;
 export const LIGHTS = 80; // what the buttons of the window take
 
 const SECTIONS = {
@@ -14,6 +14,10 @@ function section(name) {
   const { title, hint, start } = SECTIONS[name];
   return row({ h: 28, pl: 8, pr: 4, wide: true, between: true }, text(title, { size: 12, weight: 600, color: "quiet" }), act("plus", hint, ["seek", start, `new ${name}`], { key: `new ${name}` }));
 }
+
+/** What opens in the center. */
+const linkRow = ({ id, title, icon: sign, news }, { current, chosen }) => row({ key: `row ${id}`, h: 32, px: 8, gap: 8, radius: 8, wide: true, hover: current ? "selected" : "hover", role: "link", label: title, ...(current && { fill: "selected" }), ...(chosen && { ring: true }), do: ["row", id] },
+  row({ w: 20, center: true }, icon(sign ?? "sliders", { color: "faint" })), text(title, { grow: 1, weight: current ? 500 : 400, color: current ? "text" : "quiet" }), news && dot("accent", { label: "Something new", role: "status", key: `new in ${id}` }));
 
 function channelRow(app, item, { current, chosen }) {
   const { id, name, title, depth = 0, more, unfolded, naming, unseen, news } = item;
@@ -42,6 +46,7 @@ export function leftTree(app, { rows, current, chosen }, keys) {
   const isChosen = (apart) => rows[chosen]?.apart === apart && { ring: true };
   return col({ key: "left", w: WIDTH, tall: true, pr: 1, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Channels" },
     row({ h: 52, pl: LIGHTS, pr: 10, wide: true, drag: true }, text("guri", { size: 15, weight: 650, track: -0.01 })),
+    col({ px: 10, pb: 10, wide: true }, rows.filter(({ apart }) => apart === "link").map((item) => linkRow(item, how(item)))),
     row({ px: 10, wide: true }, row({ key: "search", h: 32, px: 10, gap: 8, radius: 8, wide: true, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Go to or create…", help: "Go to or create", helpkeys: [keys], do: ["seek", "", "search"], ...isChosen("search") },
       icon("search", { size: 15 }), text("Go to or create…", { color: "quiet" }))),
     col({ key: "channels", scroll: "y", grow: 1, basis: 0, px: 10, pt: 10, pb: 10, wide: true }, section("channels"), places.slice(0, at).map(draw), col({ h: 14 }), section("direct"), places.slice(at).map(draw)),
