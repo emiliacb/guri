@@ -137,6 +137,25 @@ test("what is half written is there after another channel, and Escape forgets it
   await press("Escape");
 });
 
+test("a change that is not saved after going to another channel says so, and waits there", async () => {
+  await click(".message .text", "my plan");
+  await click(".message:hover .edit");
+  await type(" of iron");
+  await value('{ const real = fetch; window.fetch = async (...given) => { if (given[1]?.method !== "PATCH") return real(...given); window.fetch = real; await new Promise((done) => { window.fails = done; }); throw new Error("no network"); }; }');
+  await click(".message button", "Save");
+  await until(() => value("Boolean(window.fails)"));
+  await click("#left .channel", "terminal");
+  await opens("#terminal");
+  await value("window.fails()");
+  await has(".toast", "What you changed in #sales was not saved, and it is there when you change that message again");
+  await click("#left .channel", "sales");
+  await opens("#sales");
+  await click(".message .text", "my plan");
+  await click(".message:hover .edit");
+  await until(() => value('document.activeElement.value === "my plan of iron"'));
+  await press("Escape");
+});
+
 test("a command and what guri says cannot be changed", async () => {
   await write("@guri /help");
   await write("/help");

@@ -1,5 +1,5 @@
 /** Changing what somebody wrote, in its place. A conversation and a page of the wiki do it the same way. */
-import { canEdit, editedBy, halfOf, keepHalf, saveText } from "/ui.js";
+import { canEdit, editedBy, halfOf, keepHalf, saveText, tellUnsaved } from "/ui.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { textForm } from "./text.js";
@@ -22,7 +22,7 @@ export function createEdits({ app, navigation, redraw, close }) {
   /** The text is written again in its place. `body` has it, and the node of its edits. */
   function change(message, body) {
     if (body.classList.contains("writing")) return body.querySelector("textarea").focus();
-    const { id, author, content } = message;
+    const { id, channel, author, content } = message;
     const half = halfOf(app, message);
     let { from } = half;
     const write = (written) => keepHalf(app, id, written === content.text ? undefined : { from, written });
@@ -32,15 +32,17 @@ export function createEdits({ app, navigation, redraw, close }) {
       body.classList.remove("writing");
       close();
     }, async save(text) {
+      let problem;
       try {
         const theirs = await saveText(app, message, text, from);
         if (!theirs) return;
         from = theirs.edited.versions;
-        write(text);
-        return `${theirs.edited.author} changed it while you were writing, and now it says: “${theirs.content.text}”. Save again to leave yours. The other one stays in its changes.`;
-      } catch (error) {
-        return error.message;
-      }
+        problem = `${theirs.edited.author} changed it while you were writing, and now it says: “${theirs.content.text}”. Save again to leave yours. The other one stays in its changes.`;
+      } catch (error) { problem = error.message; }
+      write(text);
+      if (!form.isConnected) tellUnsaved(app, channel, problem);
+      redraw();
+      return problem;
     } });
     body.classList.add("writing");
     body.append(form);
