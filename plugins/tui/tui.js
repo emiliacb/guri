@@ -262,8 +262,7 @@ function openScreen(app, attach) {
     const asking = navigation.asking();
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
     const view = center.shown();
-    const isPage = view?.kind === "pages";
-    const label = small?.place ? `${lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint)}  ` : labelOf(asking ? "token" : app.placeName(state.channel).replace(isPage ? "#" : "", ""));
+    const label = small?.place ? `${lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint)}  ` : labelOf(asking ? "token" : app.titleOf(state.channel));
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
     const box = center.covers() && !small?.place ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width);
@@ -350,7 +349,7 @@ function openScreen(app, attach) {
     ]);
     const header = headerRow(app.places(), state.channel, width, {
       sides: ["left", "right"].filter((where) => !navigation.isEmpty(where)).map((where) => ({ where, news: news[where] && !isBeside(where) })),
-      view: center.covers() ? view : undefined, isPage, chosen: center.chosen(), choose: (agent) => { state.only = agent; }, go: navigation.open, seek: () => navigation.seek(), menu: () => navigation.menu(undefined, state.channel), toggle,
+      view: center.covers() ? view : undefined, views: app.views(), chosen: center.chosen(), choose: (agent) => { state.only = agent; }, go: navigation.open, seek: () => navigation.seek(), menu: () => navigation.menu(undefined, state.channel), toggle,
     });
     const body = [header, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || asking || small ? row : rowOf({ text: label, run: () => navigation.seek() }, row.slice(label.length), written ? "" : paint(90, short(navigation.placeholder(), Math.max(1, width - Bun.stringWidth(row) - 1)))))];
     const rows = body.map(textOf);

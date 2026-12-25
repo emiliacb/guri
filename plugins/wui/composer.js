@@ -45,12 +45,11 @@ export function createComposer({ where, tools, field, app, work, on }) {
     place,
     /**
      * @param {string} asks what to write there, if it is not only a message
-     * @param {boolean} [inWiki] whether it goes to a page of the wiki, which is never called a channel
      * @param {{ text: string }[]} [ways] what the keys do with what they chose
      */
-    update(asks, inWiki, ways = []) {
+    update(asks, ways = []) {
       keys.textContent = ways.map(({ text }) => text).join(" · ");
-      const name = app.placeName(state.channel).slice(inWiki ? 1 : 0);
+      const name = app.titleOf(state.channel);
       const written = Boolean(field.value.trim());
       const working = app.work(state.channel);
       const stops = !written && Boolean(working);

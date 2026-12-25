@@ -16,9 +16,9 @@ export function createPlaces({ app, navigation, anchor, close }) {
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
   const command = createCommand(navigation, {
     placeholder: "A channel, a person or an agent", label: "Channel, person or agent",
-    make({ title, place }) {
-      const mark = place ? icon("plus", { size: 15 }) : title.startsWith("@") ? avatar(app, title.split("/")[0]) : icon("hash", { size: 15 });
-      return element("ui-command-item", "option", mark, element("span", "", place ? title : title.slice(1)), element("small"));
+    make({ title, place, icon: own = "hash" }) {
+      const mark = place ? icon("plus", { size: 15 }) : title.startsWith("@") ? avatar(app, title.split("/")[0]) : icon(own, { size: 15 });
+      return element("ui-command-item", "option", mark, element("span", "", place ? title : title.replace(/^[@#]/, "")), element("small"));
     },
     update(node, { help }) { node.lastElementChild.textContent = help; },
   }, problem);

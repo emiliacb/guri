@@ -1,7 +1,7 @@
 /** What opens in the center of the terminal, with the keys and with the mouse. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { Fatal } from "../../src/guri.js";
-import { addPlugin, createGateway, provider, routinesOf, until } from "../setup.js";
+import { addPlugin, createGateway, provider, routinesOf, say, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -76,24 +76,24 @@ test("a board has its columns, a tab for each agent, and the arrows go from one 
 test("a page is written in the input, and its links go to other pages, or make them", async () => {
   await opens("Wiki");
   await sees("What you write below is the first part");
-  await goes("wiki");
+  await goes("Wiki");
   await press("the plan is in [[Lisbon trip]]\r");
   await sees("the plan is in Lisbon trip");
   await press("\x18");
   await until(async () => { await press(DOWN); return seen().includes("Enter goes to Lisbon trip"); });
   await press("\r");
-  await goes("wiki/lisbon trip");
+  await goes("Lisbon trip");
   await click("Wiki", { after: "+ New page" });
   await sees("the plan is in Lisbon trip");
   await click("Lisbon trip", { after: "the plan is in" });
-  await goes("wiki/lisbon trip");
+  await goes("Lisbon trip");
   expect(listed()).not.toContain("#wiki");
 });
 
 test("a new page gets its name in the list of the pages", async () => {
   await click("+ New page");
   await press("museums\r");
-  await goes("wiki/museums");
+  await goes("Museums");
   await press("the tile one\r");
   await sees("the tile one");
   provider.answers.push(new Promise(() => {}));
@@ -109,8 +109,26 @@ test("a new page gets its name in the list of the pages", async () => {
 test("Ctrl+O shows the options of the page that is open", async () => {
   await press("\x0f");
   await sees("New page inside…");
-  expect(seen()).not.toContain("#wiki");
   await press(ESCAPE);
+});
+
+test("a page is found by its title, and nothing says that it is a channel", async () => {
+  expect(seen()).toMatch(/Wiki\/Museums/);
+  await click("Museums", { after: "◧" });
+  await sees("channel or @agent");
+  await press("museu");
+  await chooses("Museums");
+  expect(seen()).toMatch(/Museums +Wiki/);
+  expect(seen()).not.toContain("#wiki");
+  await press("\r");
+  await goes("Museums");
+});
+
+test("a notification says the title of a page", async () => {
+  await press("#sales\r");
+  await goes("#sales");
+  await say(guri, "@guri how much is it", "wiki/museums", "emilia");
+  await until(() => terminal.output.includes("notify;guri answered in Museums"), "the title");
 });
 
 test("the tabs of a board are over its columns, where the arrows go to another agent", async () => {

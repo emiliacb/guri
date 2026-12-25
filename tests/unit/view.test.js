@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readView } from "../../src/view.js";
+import { readView, titleOf } from "../../src/view.js";
 
 test("the rows of a view go in one list, with a key for each action, and what is wrong is said", () => {
   const { title, items } = readView({ title: " a\nb ", rows: [{ id: 1, title: "one", inside: [{ id: 2, title: "two" }], actions: [{ title: "x", path: "a/b" }, { title: "y", path: "a/c", key: "long" }] }] });
@@ -19,6 +19,11 @@ test("a board has its cards in columns, and an empty column stays", () => {
   expect([kind, items, columns.map(({ title, cards }) => [title, cards.length])]).toEqual(["board", [], [["Needs attention", 1], ["Waiting", 0]]]);
   expect(columns[0].cards[0]).toMatchObject({ title: "prices", text: "the plans", note: "", agent: "claude", mark: true, live: false, actions: [{ key: "1", input: { channel: 31 } }] });
   expect(() => readView({ kind: "board", columns: [{ title: "a", cards: [{ id: 1 }] }] })).toThrow("each card needs an id and a title");
+});
+
+test("a page is read by its title, and any other channel by its name", () => {
+  const views = [{ kind: "pages", channel: "wiki" }, { channel: "routines" }];
+  expect(["#wiki", "#wiki/lisbon trip/where to eat", "#wikis", "#routines/one", "@guri", ""].map((name) => titleOf(views, name))).toEqual(["Wiki", "Where to eat", "#wikis", "#routines/one", "@guri", ""]);
 });
 
 test("the tree of the pages is one list with the depth of each one, next to the page that is open", () => {
