@@ -10,7 +10,7 @@ const place = () => seen().split("\n").at(-1);
 const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
 
 /** A page has its title over it, with what can be done. */
-const reads = (title) => until(() => new RegExp(`│ ${title} +(Edit|Write the page)`).test(seen()), () => `the page ${title}:\n${seen()}`);
+const reads = (title) => until(() => new RegExp(`│ ${title} +Edit`).test(seen()), () => `the page ${title}:\n${seen()}`);
 
 /** To a row of the left sidebar, with the keys. */
 async function opens(link) {
@@ -77,11 +77,11 @@ test("a board has its columns, a tab for each agent, and the arrows go from one 
 
 test("a page is written in the input, which is only there meanwhile, and its links go to other pages, or make them", async () => {
   await opens("Wiki");
-  await sees("Nothing here yet. Write the page");
+  await sees("Nothing here yet.");
   await reads("Wiki");
   await press("xyz"); // there is nowhere to write
   expect(seen()).not.toContain("xyz");
-  await click("Write the page");
+  await click("Edit");
   await sees("Writing Wiki · Enter saves");
   await press("the plan is in [[Lisbon trip]]\r");
   await sees("the plan is in Lisbon trip");
@@ -98,7 +98,7 @@ test("a page is written in the input, which is only there meanwhile, and its lin
 });
 
 test("[[ completes the name of a page while one is written", async () => {
-  await click("Write the page");
+  await click("Edit");
   await sees("Writing Lisbon trip");
   await press("Back to [[wi");
   await until(() => seen().split("\n").some((row) => row.trim().endsWith("Wiki") && row.includes("›")) || terminal.chosen().includes("Wiki"), () => `the page that fits:\n${seen()}`);
@@ -111,7 +111,7 @@ test("a new page gets its name in the list of the pages", async () => {
   await click("+ New page");
   await press("museums\r");
   await reads("Museums");
-  await click("Write the page");
+  await click("Edit");
   await press("the tile one\r");
   await reads("Museums");
   await sees("the tile one");

@@ -77,10 +77,10 @@ export function createWiki(app, navigation, on) {
   });
 
   const listNode = ({ title, rows }, list) => element("section", "", element("h2", "", title), ...rows.map((row, i) =>
-    Object.assign(button("run", "stop linked", element("b", "", row.title), element("span", "", row.text ?? "")), { stop: `row ${list} ${i}` })));
+    Object.assign(button("run", "stop linked", element("b", "", row.title), row.text ? element("span", "", row.text) : ""), { stop: `row ${list} ${i}`, title: row.title })));
 
   function pageNode() {
-    const acts = element("div", "page-acts stop", button("edit", "button small-button part-edit"));
+    const acts = element("div", "page-acts stop", button("edit", "button small-button part-edit", "Edit"));
     const body = element("section", "stop part body", Object.assign(button("run", "changed"), { key: "h", title: "What it said before" }), element("div", "text"));
     acts.stop = body.stop = "text";
     return element("div", "", element("header", "", element("h1"), acts), element("details", "outline", element("summary", "", "On this page")), body);
@@ -90,7 +90,6 @@ export function createWiki(app, navigation, on) {
     const [top, short, body] = node.children;
     const [about, text] = body.children;
     const { content } = message;
-    const [change] = top.lastChild.children;
     top.firstChild.textContent = title;
     body.message = message;
     if (isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link)])) {
@@ -103,23 +102,22 @@ export function createWiki(app, navigation, on) {
     about.hidden = !changed;
     if (changed) about.textContent = `${edited ? "Changed" : "Written"} by ${changed.by}, ${when(changed.at)}`;
     about.disabled = !edited;
-    change.textContent = content.text ? "Edit" : "Write the page";
   }
 
   return {
-    /** @param {any} view what createCenter() has in shown(). The `note` goes after the parts */
+    /** @param {any} view what createCenter() has in shown(). The `note` goes after the text */
     draw(node, view, note) {
       if (!node.wiki) {
         const add = Object.assign(button("run", "icon-button stop", icon("plus", { size: 15 })), { stop: "new" });
         const tree = element("nav", "pages", element("div", "row plain", element("h2", "", "Pages"), withHint(add, "New page")), element("div", "page-rows"), element("div", "outline"));
         tree.ariaLabel = "Pages";
         const find = Object.assign(button("run", "find stop", icon("search", { size: 15 }), element("span", "", "Search the pages…"), element("kbd", "", "/")), { stop: "search" });
-        node.wiki = element("div", "wiki", find, tree, element("article", "", element("div"), element("div", "lists"), element("div", "task-lines"), element("p", "quiet")));
+        node.wiki = element("div", "wiki", find, tree, element("article", "", element("div"), element("div", "task-lines"), element("p", "quiet"), element("div", "lists")));
         node.replaceChildren(node.wiki);
       }
       const [, tree, article] = node.wiki.children;
-      const [open, lists, tasks, doing] = article.children;
-      if (note.parentNode !== article) article.append(note);
+      if (note.parentNode !== article) article.firstChild.after(note);
+      const [open, , tasks, doing, lists] = article.children;
       const { page, pages } = view;
       const work = app.work(app.state.channel);
       const [, rows, outline] = tree.children;
