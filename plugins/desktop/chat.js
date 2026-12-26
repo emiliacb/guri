@@ -19,6 +19,7 @@ import { RIGHT, rightTree } from "./right.js";
 import { createSettings } from "./settings.js";
 import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
 
+const SLIDES_MS = 200; // what motion.rs says that a sidebar takes
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
@@ -68,6 +69,7 @@ export function createChat({ app, window, image, address }) {
   let reached; // what the arrows chose the last time
   let only = "all"; // the agent whose work is seen
   let attaching = Promise.resolve();
+  let slides = 0; // until when a sidebar comes or goes because the person asked for it. Two drawings can be one for the program, so the next ones say it too
   let over = false; // whether the right sidebar is over the conversation, when it does not fit beside it
 
   state.hidden ??= {}; // the sidebars that are not seen
@@ -136,6 +138,7 @@ export function createChat({ app, window, image, address }) {
     const queue = work.queued(channel).filter((one) => !edits.isOn(one)); // the one that is being changed is where it is written
     const seen = isSeen("left");
     const isRight = isSeen("right");
+    const there = performance.now() > slides;
     const right = isRight && !isNarrow();
     const asked = center.isAlone() ? undefined : navigation.question.shown();
     const drawer = navigation.drawer();
@@ -145,13 +148,12 @@ export function createChat({ app, window, image, address }) {
     const room = window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0);
     const goal = !center.isAlone() && goalTree(app);
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
-      seen && leftTree(app, sidebar),
-      col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
+      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
         goal,
         shownView ? center.tree(shownView, room) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek }),
         navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused })),
-      right && part("right"),
+      right && col({ key: "right", w: RIGHT, tall: true, enter: "right", there }, part("right"))),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
     drawOver();
@@ -281,6 +283,7 @@ export function createChat({ app, window, image, address }) {
     },
     side(where) {
       const was = isSeen(where);
+      slides = performance.now() + SLIDES_MS;
       if (where === "right" && isNarrow()) over = !was;
       else state.hidden[where] = was;
       if (was) navigation.close();

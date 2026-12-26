@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 use rune::rune_json::Value;
 use rune::{Anim, AnimExt, Curve, Easing, El, Spring, Transition, Vec2};
 
+use crate::draw::is;
 use crate::ui::{Ui, number, string};
 
 const OUT: Easing = Easing::cubic(0.23, 1.0, 0.32, 1.0);
@@ -43,13 +44,20 @@ pub fn enter(node: &Value, made: El, by_keys: bool, less: bool) -> El {
     let over = |key| node.get("over").map_or("", |over| string(over, key));
     let slide = |easing: &LazyLock<Easing>| Curve::tween(SLIDE, **easing);
     let name = string(node, "enter");
+    let fades = Curve::tween(0.15, Easing::Linear);
     let (how, enter, exit) = match name {
         "" => return made.transition(Transition::none()), // or Rune would fade it in
         "menu" => (grows(if over("align") == "end" { 1.0 } else { 0.0 }, if over("side") == "top" { 1.0 } else { 0.0 }), out(0.15), out(0.1)),
         "dialog" => (grows(0.5, 0.5), out(0.2), out(0.125)),
         "notice" => (falls(-12.0), out(0.2), out(0.125)),
         "question" => (falls(6.0), out(0.2), Curve::Instant),
-        "side" | "dim" if less => (Transition::opacity(), Curve::tween(0.15, Easing::Linear), Curve::tween(0.15, Easing::Linear)),
+        "side" | "dim" if less => (Transition::opacity(), fades, fades),
+        "left" | "right" => {
+            let away = if less { Transition::opacity() } else { Transition::offset(number(node.get("w")).unwrap_or(0.0) * if name == "left" { -1.0 } else { 1.0 }, 0.0).fade_last(0.001) };
+            let how = if is(node, "there") { Transition::asymmetric(Transition::none(), away) } else { away };
+            let curve = if less { fades } else { out(0.2) };
+            return made.paint_order(1).transition(how).transition_motion(if by_keys || is(node, "there") { Anim::INSTANT } else { curve.into() }, if by_keys { Anim::INSTANT } else { curve.into() });
+        }
         "side" => (Transition::offset(FAR, 0.0).fade_last(0.001), slide(&SIDE), slide(&SIDE)),
         "dim" => (Transition::opacity(), slide(&DIM), slide(&CLEAR)),
         _ => (Transition::opacity(), out(0.2), out(0.125)),
@@ -63,7 +71,7 @@ pub fn change(node: &Value, mut made: El, ui: &Ui, less: bool) -> El {
     let curve = |to: Anim| if ui.by_keys { Anim::INSTANT } else { to };
     let slow = Curve::tween(0.15, Easing::EASE).preserve_reduced_easing();
     if let Some(turn) = number(node.get("turn")) {
-        made = made.rotate(turn.to_radians()).rotate_motion(curve(out(0.15).into()));
+        made = made.animated_changes().rotate(turn.to_radians()).rotate_motion(curve(out(0.15).into())); // also in a list that is there at once
     }
     if let Some(x) = number(node.get("x")) {
         made = made.offset(x, 0.0).offset_motion(curve(out(0.18).into()));
