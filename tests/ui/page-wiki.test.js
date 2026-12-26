@@ -90,7 +90,8 @@ test("a page is changed where it is, with its changes", async () => {
   await click(".part .changed", "Changed by emilia");
   await click(".change .open", "emilia changed the text");
   await has(".change .version", "Two places near the river");
-  await press("Escape");
+  await click(".change .button", "Restore what it said before");
+  await until(async () => { const text = await value('document.querySelector(".part .text")?.innerText'); return text === "Two places near the river"; }, "the page as it was");
 });
 
 test("what is half written in a page waits there while another one is open", async () => {
@@ -117,7 +118,7 @@ test("who saves over a page that somebody else changed is told, and nothing is l
   await click(".part button", "Save");
   await has(".part .text", "and in winter");
   await click(".part .changed", "Changed by emilia");
-  await until(() => value('document.querySelectorAll(".change .open").length === 4'), "all the changes");
+  await until(() => value('document.querySelectorAll(".change .open").length === 5'), "all the changes");
   await press("Escape");
 });
 

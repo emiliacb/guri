@@ -101,6 +101,17 @@ test("Ctrl+X gives the arrows what is on the page", async () => {
   await sees("We go in ");
 });
 
+test("a page goes back to what it said before", async () => {
+  await press("page changes");
+  await sees("Changes of Lisbon trip");
+  await key("enter");
+  await sees("Restore what it said before");
+  await key("r");
+  await until(() => !shown().includes("Changes of"));
+  await sees("We go in ");
+  expect(shown()).not.toContain("museums");
+});
+
 test("the headings of a page go to their place, and below it is who links to it", async () => {
   const channel = guri.channelId("wiki/food");
   await guri.call("PATCH /wiki/pages", { channel, text: "# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });

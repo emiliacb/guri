@@ -110,6 +110,7 @@ const STATES = {
   "a page with headings": [view("Wiki"), click(".pages .open", "Museums")],
   "the last heading of a page": [view("Wiki"), click(".pages .open", "Museums"), click(".pages .outline .open", "Money")],
   "the pages that are found": [view("Wiki"), click(".wiki > .find"), write("river")],
+  "what changed in a page": [view("Wiki"), click(".pages .open", "Home"), click(".part .changed"), click(".change .open")],
   "a switch that is not on yet": [() => {
     const { run } = both.guri.paths.get("GET /settings");
     both.guri.paths.get("GET /settings").run = async (...given) => {

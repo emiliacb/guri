@@ -3,7 +3,7 @@
  * cover the conversation, and the input too. A page does the same until somebody writes it. The browser loads this file too.
  */
 import { changesOf } from "./changes.js";
-import { canEdit } from "./editing.js";
+import { canEdit, saveText } from "./editing.js";
 import { workOf } from "./jobs.js";
 import { hint } from "./keys.js";
 import { threadOf } from "./thread.js";
@@ -55,7 +55,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
   function logShown(place) {
     const { log, error } = changes.of(place) ?? {};
     const now = place.now ?? app.messages(state.channel).find(({ id }) => id === place.message)?.content.text;
-    const rows = changesOf(log ?? [], now).map((one) => ({ ...one, open: unfolded.has(one.id) }));
+    const rows = changesOf(log ?? [], now).map((one) => ({ ...one, open: unfolded.has(one.id), restores: Boolean(unfolded.has(one.id) && place.restore && one.before) }));
     return { kind: "log", title: place.title, rows, note: error || (!log ? "…" : rows.length ? "" : "Nothing was changed yet."), failed: Boolean(error) };
   }
 
@@ -127,6 +127,12 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
     }, { heading: "Search the pages", hint: "words in the pages" });
   }
 
+  /** What a page said before is its text again, as one more change of it. */
+  const restore = (page, text) => saveText(app, page, text, page.edited.versions).then((theirs) => {
+    if (theirs) state.notice = `${theirs.edited.author} changed it before you. Look at the page, and open its changes again`;
+    state.center = undefined;
+  }, ({ message }) => { state.notice = message; }).finally(redraw);
+
   /** Opens the field for the name of a new page, which can be `inside` another one, or for another name of the one that it `renames`. */
   function ask(options) { naming = { start: "", hint: "name of the page", ...options }; }
 
@@ -148,7 +154,12 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
   function stops() {
     const { path, kind, rows, columns, pages, page } = shown() ?? {};
     const doing = (actions) => actions.map(({ title, key }, i) => ({ title, key, run: () => act(path, actions[i], i > 0) }));
-    if (kind === "log") return rows.map(({ id, open, versions }) => ({ id, does: versions.length ? [{ title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } }] : [] }));
+    if (kind === "log") {
+      return rows.map(({ id, open, versions, before, restores }) => ({ id, does: [
+        ...(versions.length ? [{ title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } }] : []),
+        ...(restores ? [{ title: "restores what it said before", key: "r", run: () => state.center.log.restore(before) }] : []),
+      ] }));
+    }
     if (kind === "list") return rows.filter(({ actions }) => actions?.length).map(({ id, actions }) => ({ id, does: doing(actions) }));
     if (kind === "board") return [{ id: TABS, does: [] }, ...columns.flatMap(({ cards }, column) => cards.filter(({ actions }) => actions.length).map(({ id, actions }) => ({ id, column, does: doing(actions) })))];
     if (!kind) return state.channel === null ? [] : threadOf(app.messages(state.channel), false).flatMap(({ message }) => message?.content.text && !message.content.child ? [stopOf(message)] : []);
@@ -162,7 +173,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
           { title: page.body.text ? "changes the page" : "writes the page", key: "e", run: () => change(page.text) },
           ...(page.agents.length ? [{ title: "asks an agent", key: "a", run: () => askAgent(pages.find(({ channel }) => channel === page.channel)) }] : []),
           ...(page.body.text ? [{ title: "copies it", key: "c", run: () => copy(page.body.text) }] : []),
-          ...(page.body.edited ? [{ title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: page.body.id }, now: page.body.text, title: `Changes of ${page.title}` }) }] : []),
+          ...(page.body.edited ? [{ title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: page.body.id }, now: page.body.text, title: `Changes of ${page.title}`, restore: (text) => restore(page.text, text) }) }] : []),
         ] },
         ...[...new Set(linksIn(page.body.text))].map((name) => ({ id: `link ${name}`, does: [{ title: `goes to ${name}`, run: () => follow(name) }] })),
         ...page.lists.flatMap(({ rows: links }, list) => links.map(({ title, link }, i) => ({ id: `row ${list} ${i}`, does: [{ title: `goes to ${title}`, run: () => follow(link) }] }))),
