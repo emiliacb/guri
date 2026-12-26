@@ -32,7 +32,7 @@ export const linksIn = (text) => [...text.replace(CODE, " ").matchAll(LINK)].map
  * @param {(channel: number | string) => void} options.go
  * @param {(start: string) => void} options.seek
  * @param {(message: any) => void} options.change writes a message or a page again
- * @param {(message: any) => void} options.quote answers a message
+ * @param {(message: any, thread?: boolean) => void} options.quote answers a message, there or in a thread
  * @param {(quoted: { id: number, channel?: number }) => void} options.find goes to the message that another one quotes
  * @param {(list: (text: string) => any[], how: { heading: string, hint: string }) => void} options.pickFrom
  * @param {(text: string) => void} options.copy
@@ -157,6 +157,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     canEdit(message) && { title: "changes it", name: "Edit", key: "e", run: () => change(message) },
     { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
     { title: "quotes it", name: "Quote", key: "q", run: () => quote(message) },
+    { title: message.thread ? "opens its thread" : "answers it in a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
     message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },
     message.edited && { title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) },
   ].filter(Boolean) });

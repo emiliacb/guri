@@ -1,5 +1,5 @@
 /** The message that is answered: over the field until what quotes it is sent, and then over its text. */
-import { quotedText } from "/ui.js";
+import { answeredIn, quotedText } from "/ui.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
@@ -9,7 +9,7 @@ export function drawQuoted(node, quote) {
   node.hidden = !quote;
   if (!quote || !isNew(node, "quote", quote)) return;
   node.disabled = !quote.channel;
-  node.replaceChildren(...(quote.author ? [element("b", "", quote.author), " "] : []), quotedText(quote));
+  node.replaceChildren(...(quote.author ? [element("b", "", answeredIn(quote)), " "] : []), quotedText(quote));
 }
 
 /**

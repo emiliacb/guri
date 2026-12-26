@@ -18,13 +18,13 @@ export { machineLines, machineText } from "./machines.js";
 export { KEYS } from "./keys.js";
 export { parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
-export { quotedText } from "./quoting.js";
+export { answeredIn, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { createPeeks } from "./peeks.js";
 export { canEdit, halfOf, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { PARTS, headOf, lasted, lineOf, withTasks } from "./jobs.js";
-export { EMPTY, activityOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
+export { EMPTY, activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { optionsHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { colorOf, isAgent } from "./who.js";
@@ -113,9 +113,11 @@ export function createApp(where, { state, quit }) {
     if (live) load(channel);
     return memo(`messages ${channel}`, () => {
       const waiting = new Set(rows.work.get(channel)?.waiting);
-      return [...threads.get(channel)?.messages.values() ?? []].sort((a, b) => a.id - b.id)
-        .filter(({ content }) => !content.ended && (!content.child || rows.channel.has(content.child)))
-        .map((message) => ({ ...message, color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
+      const messages = threads.get(channel)?.messages ?? new Map();
+      const started = new Map([...rows.channel.values()].filter(({ source }) => messages.has(source)).map((row) => [row.source, row]));
+      return [...messages.values()].sort((a, b) => a.id - b.id)
+        .filter(({ content }) => !content.ended && (!content.child || (rows.channel.has(content.child) && !messages.has(rows.channel.get(content.child).source)))) // a thread is seen in its message
+        .map((message) => ({ ...message, thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
     });
   }
 
@@ -235,7 +237,7 @@ export function createApp(where, { state, quit }) {
   async function submit(text, channel, before, quoted) {
     try {
       const place = readPlace(text);
-      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: quoted || moves === before ? channel : state.channel, text, quote: quoted?.id }))); // what was typed after "@guri" is for guri
+      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: quoted || moves === before ? channel : state.channel, text, quote: quoted?.id, thread: quoted?.thread }))); // what was typed after "@guri" is for guri
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
       else tell(error.message);

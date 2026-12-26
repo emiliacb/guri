@@ -105,3 +105,23 @@ test("on a phone one button has all that can be done, and the field gets the key
   await until(() => value('document.activeElement.id === "field"'), "the field has the keyboard");
   expect(errors).toEqual([]);
 });
+
+test("a thread is opened with its first answer, and then from the message", async () => {
+  const { id } = guri.find("m.content ->> '$.text' = 'from a phone'")[0];
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await cdp("Emulation.setEmulatedMedia", { features: [] });
+  await click("#quoting button");
+  await click(".message .text", "from a phone");
+  await click(".message:hover .thread");
+  await has("#quoting", "Thread · ana from a phone");
+  await write("go on");
+  await opens("go on");
+  await has(".message .quoted", "ana from a phone");
+  expect(quoteOf("go on")).toBe(id);
+  await write("#sales");
+  await opens("#sales");
+  await click(".message .answers", "1 answer");
+  await opens("go on");
+  expect(errors).toEqual([]);
+});
