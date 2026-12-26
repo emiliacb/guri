@@ -609,9 +609,10 @@ export class Guri extends Db {
     const path = this.pathOf(target, author);
     const inside = this.isIn(author, path);
 
-    const isHidden = !inside && this.isPrivate(path);
-    if (isHidden && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
-    if (isHidden || !this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
+    if (!inside && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
+    const hidden = path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).find((one) => this.isPrivate(one) && !this.isIn(author, one)); // the one above, or it would say what is inside
+    if (!inside && hidden && this.exists(hidden)) throw new Fatal(`${/^\d+$/.test(target) ? "that channel" : `#${hidden}`} is private. Only the owner of guri can open it to others, in config.json`, 403); // an id does not say its name
+    if (!this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
     if (!inside && !joining) throw new Fatal(`you are not in #${path}. Ask an agent to get you in`, 403);
     if (!inside) this.addMember(path, author);
     if (!this.channels().includes(path)) queueMicrotask(() => this.onChange()); // a private conversation that no screen knows until it is opened
