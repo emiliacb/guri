@@ -340,7 +340,7 @@ export class Guri extends Db {
         return run(input, { ...who, ...given, guri: this, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
       };
       if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
-      paths.set(path, { ...before, ...facts, path, plugin, function: name, run: name ? run : before.run });
+      paths.set(path, { ...before, ...facts, path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
     }
     /** @type {Map<string, Path & { path: string, plugin?: string, function?: string, [fact: string]: any }>} */
     this.paths = paths;

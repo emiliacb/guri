@@ -81,7 +81,7 @@ async function tell(who, machine, state, more) {
   const now = { state, at: machine.now?.state === state ? machine.now.at : Date.now(), ...more };
   if (JSON.stringify(now) === JSON.stringify(machine.now)) return;
   machine.now = now;
-  await who.call("agent/machines/refresh");
+  await who.call("agent/machines/refresh").catch(() => {}); // a start goes on after a stop, when guri does not answer anymore
 }
 
 // ─── The API ─────────────────────────────────────────────────────────────────────────────────────

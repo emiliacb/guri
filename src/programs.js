@@ -31,14 +31,19 @@ export function createPrograms(guri) {
   let gateway; // where the plugins ask
 
   /** Who asks with a pass, as answer() wants it. */
-  function enter(token, { path, plugin, by = "" }) {
+  function enter(token, found) {
     const pass = passes.get(token);
     if (!pass) throw new Fatal("only a plugin can ask here, while it does something", 403);
     const { who, one } = pass;
-    if (path === one.path && one.before) return { who, run: one.before.run };
+    const { path, plugin, replaces } = found;
+    const before = path === one.path ? one.before : undefined;
+    const { by = "", run } = before ?? found;
     const can = /plugin|guest/.test(by) || (who.person && guri.can(who.person, by)) || (who.tool && by.includes("bot"));
-    if (plugin !== one.plugin && !(can && one.uses?.includes(path) && !NEVER.test(path))) throw new Fatal(`the plugin ${one.plugin} cannot ask for ${path}`, 403);
-    return { who };
+    // One that it replaced is not its own, or it would reach any path only by replacing it. One without a method was asked for by guri.
+    const has = plugin === one.plugin && !replaces;
+    const may = before ? can || !path.includes(" ") : can && one.uses?.includes(path);
+    if (!has && (!may || NEVER.test(path))) throw new Fatal(`the plugin ${one.plugin} cannot ask for ${path}`, 403);
+    return { who, run };
   }
 
   function open() {

@@ -107,11 +107,14 @@ test("what a program asked guri for ends with it, and with a stop", async () => 
 
 test("a plugin asks guri only for what it says, for who asked it, and while it does it", async () => {
   const dir = createData();
-  addPlugin(dir, "peek", "export const peek = ({ path, input }, { call }) => { globalThis.callOfPeek = call; return call(path, input); }; export const own = (_, who) => who;", {
+  addPlugin(dir, "peek", "export const peek = ({ path, input }, { call }) => { globalThis.callOfPeek = call; return call(path, input); }; export const own = (_, who) => who; export const before = (input, { call }) => call(input.again ?? \"agent/place\", input);", {
     about: { title: "Peek", help: "Looks", uses: ["GET /channels", "GET /messages", "GET /paths", "POST /invites", "model/ask"] },
     "POST /peek": { function: "peek", help: "asks", by: "person", params: ["path", "input?"] },
     "peek/own": { function: "own", help: "says who asked" },
     "GET /health": "peek",
+    "PUT /plugins/:name": { function: "before", by: "person" }, // only of the owner without this
+    "agent/place": "before",
+    "DELETE /agents/:name/password": "before",
   });
   const guri = createGateway(dir);
   guris.push(guri);
@@ -126,6 +129,12 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
   const { signal, ...who } = await peek(ana, "peek/own");
   expect(who).toEqual({ person: "ana", dir, owner: "emilia", url: guri.url });
   expect(await emilia.ask("GET /health?path=GET%20%2Fhealth")).toEqual({ ok: true }); // the one that it replaced
+  // Replacing a path does not give what it did to who could not have it.
+  const denied = { status: 403 };
+  const input = { name: "nobody", on: true };
+  await expect(ana.ask("PUT /plugins/:name", { ...input, again: "PUT /plugins/:name" })).rejects.toMatchObject(denied);
+  for (const again of ["PUT /plugins/:name", "agent/place", "DELETE /agents/:name/password"]) await expect(peek(ana, again, { ...input, again })).rejects.toMatchObject(denied);
+  await expect(emilia.ask("DELETE /agents/:name/password", { ...input, again: "DELETE /agents/:name/password" })).rejects.toMatchObject(denied);
   await expect(globalThis.callOfPeek("GET /channels")).rejects.toMatchObject({ status: 403 });
 
   const unix = join(dir, readdirSync(dir).find((name) => name.startsWith("plugins-")));
