@@ -80,7 +80,7 @@
 .page-acts { display: flex; justify-content: end; min-width: 122px; } /* as wide as Cancel and Save, so the title keeps its lines */
 .page-acts:has(.saves) .part-edit { display: none; }
 .wiki header:has(~ .writing), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
-.of-pages:has(.writing) { mask: none; scroll-padding-block: 64px 48px; }
+.of-pages:has(.writing) { mask: none; scroll-padding-block: 64px; }
 .part .changed { margin: 0 0 16px; font-size: 12.5px; }
 .part .changed:disabled { cursor: default; text-decoration: none; }
 .part .writes { grid-template-rows: auto 26px; }
