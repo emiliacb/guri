@@ -295,12 +295,12 @@ function openScreen(app, attach) {
           item.tasks.forEach(({ id, content: { child } }, i, { length }) => opened.push({ id, channel: child.id, start: rows.length - length + i, end: rows.length - length + i + 1 }));
         } else {
           const { id, person, content: { child, quote } } = message;
-          if (person && !child) asked.push({ start: rows.length + 1, rows: messageRows({ ...message, content: { ...message.content, quote: undefined } }, width).slice(1) }); // always with the name
+          if (person && !child) asked.push({ start: rows.length + 1, rows: messageRows({ ...message, thread: undefined, content: { ...message.content, quote: undefined } }, width).slice(1) }); // always with the name
           const start = rows.length + 1;
           const isChosen = id === navigation.picked() || `message ${id}` === chosenId;
           rows.push(...messageRows(message, width, again && !isChosen, isChosen));
           if (child) opened.push({ id, channel: child.id, start, end: rows.length });
-          if (message.content.text && !child) written.push({ id: `message ${id}`, quote, start: start + (quote ? 1 : 0), end: rows.length, edited: Boolean(message.edited), text: safe(message.content.text) });
+          if (message.content.text && !child) written.push({ id: `message ${id}`, quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), text: safe(message.content.text) });
         }
       }
       thread = { rows, asked, opened, written, split, busy: Boolean(work), width, chosenId, followed: thread?.followed, total: thread?.width === width ? thread.total : undefined };
@@ -349,10 +349,10 @@ function openScreen(app, attach) {
     });
     const messages = texts.filter((one) => one.start >= covered && one.end <= room + 1);
     const across = { from: left, to: left + width };
-    const presses = texts.filter((one) => one.end > covered && one.start <= room).flatMap(({ id, start, end: last, edited, quote }) => [
+    const presses = texts.filter((one) => one.end > covered && one.start <= room).flatMap(({ id, start, end: last, edited, quote, thread: answers }) => [
       ...(quote?.channel && start > covered ? [{ top: start - 1, bottom: start, ...across, run: () => navigation.find(quote) }] : []),
       { top: Math.max(start, covered), bottom: Math.min(last, room + 1), ...across, run: () => { navigation.close(); center.choose(id); } },
-      ...(edited && last <= room + 1 ? [{ top: last - 1, bottom: last, ...across, run: () => center.run(id, "h") }] : []),
+      ...[answers && (() => center.run(id, "t")), edited && (() => center.run(id, "h"))].filter(Boolean).map((run, i) => ({ top: last - 1 - i, bottom: last - i, ...across, run })).filter(({ bottom }) => bottom > covered && bottom <= room + 1),
     ]);
     const header = headerRow(app.places(), state.channel, width, {
       sides: ["left", "right"].map((where) => ({ where, news: news[where] && !isBeside(where) })),

@@ -1,6 +1,6 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
-import { activityOf, editedBy, lineOf, loadingText, quotedText, writtenBy } from "guri/ui";
+import { activityOf, answeredIn, answersOf, editedBy, lineOf, loadingText, quotedText, writtenBy } from "guri/ui";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 import { face } from "./sidebar.js";
 import { clean, fit, short, tint } from "./text.js";
@@ -29,10 +29,10 @@ function cardText({ name, ...child }, picked) {
 }
 
 /** What a message quotes, in one row. */
-export const quoteRow = (quote, width) => paint(90, short(`▏ ${quote.author ? `@${quote.author} ` : ""}${clean(quotedText(quote))}`, width));
+export const quoteRow = (quote, width) => paint(90, short(`▏ ${quote.author ? `${answeredIn(quote, "@")} ` : ""}${clean(quotedText(quote))}`, width));
 
-/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, and a last one if it was edited. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
-export function messageRows({ person, author, content, waiting, color, edited }, width, again = false, picked = false) {
+/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, and a last one if it has a thread. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
+export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false) {
   const called = picked && !content.child ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
   const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(picked ? 7 : content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
   const text = clean(content.text ?? "");
@@ -45,6 +45,7 @@ export function messageRows({ person, author, content, waiting, color, edited },
   if (content.quote) rows.unshift(quoteRow(content.quote, room));
   if (says) rows.push(paint(90, says));
   if (edited) rows.push(paint(90, clean(editedBy(edited))));
+  if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
 
   if (above) return ["", ...(again ? [] : [who]), ...rows];
   return ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];

@@ -57,3 +57,20 @@ test("the mouse does the same", async () => {
   await click("✕");
   await gone("✕");
 });
+
+test("a thread is opened with its first answer, and then from the message", async () => {
+  await press(PICK, "t");
+  await sees("▏ Thread · @emilia when? ✕");
+  await press("tomorrow\r");
+  await sees("◧ #sales/tomorrow");
+  await sees("▏ @emilia when?");
+  expect(quoteOf("tomorrow")).toBe(guri.find("m.content ->> '$.text' = 'when?'")[0].id);
+  await press("#sales\r");
+  await sees("↳ 1 answer");
+  await click("↳ 1 answer");
+  await sees("◧ #sales/tomorrow");
+  await press("#sales\r");
+  await sees("↳ 1 answer");
+  await press(PICK, "t");
+  await sees("◧ #sales/tomorrow");
+});
