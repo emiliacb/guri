@@ -80,7 +80,7 @@ export function createWiki(app, navigation, on) {
     Object.assign(button("run", "stop linked", element("b", "", row.title), element("span", "", row.text ?? "")), { stop: `row ${list} ${i}` })));
 
   function pageNode() {
-    const acts = element("div", "page-acts stop", button("edit", "button small-button part-edit"));
+    const acts = element("div", "page-acts stop", button("edit", "button small-button part-edit", "Edit"));
     const body = element("section", "stop part body", Object.assign(button("run", "changed"), { key: "h", title: "What it said before" }), element("div", "text"));
     acts.stop = body.stop = "text";
     return element("div", "", element("header", "", element("h1"), acts), element("details", "outline", element("summary", "", "On this page")), body);
@@ -90,7 +90,6 @@ export function createWiki(app, navigation, on) {
     const [top, short, body] = node.children;
     const [about, text] = body.children;
     const { content } = message;
-    const [change] = top.lastChild.children;
     top.firstChild.textContent = title;
     body.message = message;
     if (isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link)])) {
@@ -100,10 +99,9 @@ export function createWiki(app, navigation, on) {
     }
     short.hidden = !outline.length;
     if (isNew(short, "rows", outline)) short.replaceChildren(short.firstChild, ...outlineNodes(outline));
-    about.hidden = !changed;
-    if (changed) about.textContent = `${edited ? "Changed" : "Written"} by ${changed.by}, ${when(changed.at)}`;
+    about.inert = !changed; // its room is there, or the first text would go down when it is saved
+    about.textContent = changed ? `${edited ? "Changed" : "Written"} by ${changed.by}, ${when(changed.at)}` : "\xa0";
     about.disabled = !edited;
-    change.textContent = content.text ? "Edit" : "Write the page";
   }
 
   return {

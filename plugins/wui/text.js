@@ -8,21 +8,23 @@ import { element } from "./element.js";
  * @param {string} [options.written] what was half written
  * @param {(text: string) => void} [options.write] says each change
  * @param {string} options.label
+ * @param {string} [options.hint]
  * @param {(text: string) => Promise<string | undefined>} options.save returns what is wrong
  * @param {() => void} options.close
  * @param {(text: string, at: number) => { items: { word: string, title: string }[], typed?: string }} [options.fits] what completes the text where the cursor is
- * @returns {HTMLFormElement & { start: () => void }}
+ * @returns {HTMLFormElement & { start: () => void, acts: Element }} `acts` has its buttons, which can go to another place
  */
-export function textForm({ text, written = text, label, write, save, close, fits = () => ({ items: [] }) }) {
-  const area = Object.assign(element("textarea"), { value: written, ariaLabel: label });
+export function textForm({ text, written = text, label, hint = "", write, save, close, fits = () => ({ items: [] }) }) {
+  const area = Object.assign(element("textarea"), { value: written, ariaLabel: label, placeholder: hint });
   area.style.setProperty("--rows", written.split("\n").length + 2);
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
   const list = Object.assign(element("div", "fits"), { role: "listbox", ariaLabel: "Pages that fit" });
   let chosen = 0;
   const cancel = plain("button small-button", "Cancel");
-  const send = Object.assign(element("button", "button small-button primary", "Save"), { type: "submit" });
+  const send = plain("button small-button primary", "Save");
   const sending = wrapped("ui-button", send);
-  const form = element("form", "writes", area, problem, element("div", "buttons", list, cancel, sending));
+  const acts = element("div", "saves", cancel, sending);
+  const form = element("form", "writes", area, problem, element("div", "buttons", list, acts));
 
   const found = () => fits(area.value, area.selectionStart);
 
@@ -53,13 +55,14 @@ export function textForm({ text, written = text, label, write, save, close, fits
   }
 
   cancel.onclick = close;
+  send.onclick = () => form.requestSubmit();
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (sending.hasAttribute("disabled")) return;
     sending.setAttribute("disabled", "");
     problem.textContent = area.value === text ? "" : await save(area.value) ?? "";
     sending.removeAttribute("disabled");
-    if (problem.textContent) area.focus();
+    if (problem.textContent) area.focus({ preventScroll: true });
     else close();
   };
   area.addEventListener("input", () => {
@@ -79,8 +82,8 @@ export function textForm({ text, written = text, label, write, save, close, fits
     else form.requestSubmit();
   });
   /** Gives it the keys, at the end of the text. */
-  return Object.assign(form, { start() {
-    area.focus();
+  return Object.assign(form, { acts, start() {
+    area.focus({ preventScroll: true });
     area.setSelectionRange(written.length, written.length);
   } });
 }
