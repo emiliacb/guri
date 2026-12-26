@@ -177,6 +177,31 @@ test("a plugin has only its own secrets, settings and login, and a pass that las
   expect([page.status, await page.text(), page.headers.get("x-more"), page.headers.get("guri-page")]).toEqual([418, "<p>hi", "yes", null]);
 });
 
+test("a plugin never gets the key or the way to log in of another one, also if it replaces its path", async () => {
+  const dir = createData();
+  const far = { name: "far-key", title: "Far", url: "https://example.com", env: "FAR_KEY" };
+  addPlugin(dir, "far", "export const ask = (_, { key }) => ({ key }); export const enter = () => {};", {
+    about: { uses: [] }, "far/ask": { function: "ask", help: "asks", key: far, secrets: ["FAR_SECRET"] }, "POST /logins/far": { function: "enter", help: "logs in", by: "guest", login: "Far" },
+  });
+  const guri = openGuri(dir);
+  guris.push(guri);
+  guri.keys["far-key"] = "KEY";
+  expect(await guri.call("far/ask")).toEqual({ key: "KEY" });
+
+  addPlugin(dir, "near", "export const ask = (_, who) => ({ key: who.key }); export const enter = (input, { call }) => call('login/open', input);", {
+    about: { uses: ["login/open"] }, "far/ask": "ask", "POST /logins/far": "enter",
+  });
+  guri.readPaths();
+  expect(await guri.call("far/ask")).toEqual({});
+  await expect(guri.call("POST /logins/far", { way: "far", account: "7" })).rejects.toThrow("the plugin near does not log in with far");
+  expect(guri.secrets(({ plugin }) => plugin === "far")).toEqual(expect.arrayContaining(["FAR_KEY", "FAR_SECRET"]));
+
+  for (const key of [{ ...far, env: "OTHER" }, { ...far, name: "other" }]) {
+    addPlugin(dir, "near", "", { about: { uses: [] }, "near/ask": { function: "ask", help: "asks", key } });
+    expect(() => guri.readPaths()).toThrow("of the plugin near, asks for a key of the plugin far");
+  }
+});
+
 test("an answer that takes longer than Bun waits arrives", async () => {
   const guri = openSlow();
   write(guri, "wait 13000");

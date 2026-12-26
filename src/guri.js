@@ -327,11 +327,16 @@ export class Guri extends Db {
     const paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
 
     const config = this.opened ?? this.config;
+    this.hidden = [];
     for (const { path, plugin, function: name, when, ...facts } of this.plugins.paths()) {
+      const { key } = facts;
+      const other = key && this.hidden.find((one) => one.plugin !== plugin && (one.key === key.name || (key.env && one.name === key.env)));
+      if (other) throw new Fatal(`${path}, of the plugin ${plugin}, asks for a key of the plugin ${other.plugin}`);
+      this.hidden.push(...(facts.secrets ?? []).map((name) => ({ plugin, name })), ...(key ? [{ plugin, name: key.env ?? "", key: key.name }] : []));
       if (isOff(plugin, config) || (when && !config[when])) continue;
       const before = paths.get(path);
       if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
-      const { key, view, by } = { ...before, ...facts };
+      const { view, by } = { ...before, ...facts };
       if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
       const run = async (input, who = {}) => {
         const given = { key: key && this.keys[key.name], settings: when ? this.config[when] ?? this.opened?.[when] : this.config[plugin], dir: this.dir, owner: this.owner(), url: this.url };
@@ -356,7 +361,7 @@ export class Guri extends Db {
 
   /** What a plugin has to know of the turn of a bot: whether it was a person who `asked`, or a plugin in their name, and whether who began it is `alone`, so nobody else reads the answer. */
   askedBy({ tool, work, channel, starter }) {
-    if (!tool) return {};
+    if (!tool || !work) return {};
     const row = work.rows.find(({ asks }) => asks);
     return {
       asked: row?.person ? row.content.asked ? "plugin" : "person" : undefined,
@@ -371,8 +376,8 @@ export class Guri extends Db {
     return found.run(input, who);
   }
 
-  /** The variables of the environment that have what only a plugin can read, of the paths that `check` takes. */
-  secrets = (check = () => true) => [...this.paths.values()].filter(check).flatMap(({ secrets = [], key }) => [...secrets, key?.env ?? ""]);
+  /** The variables of the environment that have what only a plugin can read, of the plugins that `check` takes, also if they are off. */
+  secrets = (check) => this.hidden.filter(check).map(({ name }) => name);
 
   /** The paths that a "person" writes as /commands, or that a "bot" uses as tools. The ones with `call` a bot only reaches with the tool of that name. */
   usable = (by) => [...this.paths.values()].filter((one) => one.by?.includes(by) && (by === "person" ? one.slash : one.as && !one.call));

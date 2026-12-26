@@ -55,7 +55,8 @@ export class Logins {
 }
 
 function needWay(guri, { way }, { plugin }) {
-  if (plugin && guri.paths.get(`POST /logins/${way}`)?.plugin !== plugin) throw new Fatal(`the plugin ${plugin} does not log in with ${way}`, 403);
+  const path = guri.paths.get(`POST /logins/${way}`);
+  if (plugin && (path?.plugin !== plugin || path.replaces)) throw new Fatal(`the plugin ${plugin} does not log in with ${way}`, 403);
 }
 
 /** The paths that createPaths() adds to the others. The ones of a "plugin" are for the one of a way, and only for its own. */

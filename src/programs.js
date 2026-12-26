@@ -59,7 +59,7 @@ export function createPrograms(guri) {
 
   function start(name) {
     const { promise, resolve, reject } = Promise.withResolvers();
-    const secrets = guri.secrets(({ plugin }) => plugin && programOf(plugin) !== name);
+    const secrets = guri.secrets(({ plugin }) => programOf(plugin) !== name);
     const program = Bun.spawn([process.execPath, ...(guri.plugins.packed ? [] : [join(import.meta.dir, "main.js")]), "run-plugins", newSocket(), "--dir", guri.dir], {
       stdio: ["ignore", "inherit", "inherit"],
       env: Object.fromEntries(Object.entries(process.env).filter(([variable]) => !secrets.includes(variable))),
