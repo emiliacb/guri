@@ -4,7 +4,8 @@ import { client, createGateway, provider, settle, until } from "../setup.js";
 const guri = createGateway();
 const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).login("ana")];
 await emilia.listen();
-afterAll(() => {
+afterAll(async () => {
+  await settle(guri);
   emilia.stop();
   guri.close();
 });
