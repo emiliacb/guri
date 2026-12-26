@@ -34,11 +34,11 @@
 .body { position: relative; }
 .changed { max-width: 100%; margin-top: 2px; border-radius: 4px; color: var(--quiet); font-size: 12px; text-align: left; }
 .edit { position: absolute; top: -4px; right: 0; --icon-button: 26px; background: var(--back); }
-.versions { display: grid; gap: 10px; }
+.versions { display: grid; justify-items: start; gap: 10px; }
 .versions:not(:empty) { margin: 8px 0 4px; }
-.version { padding-left: 12px; border-left: 2px solid var(--strong); color: var(--quiet); font-size: 14px; }
+.version { padding-left: 12px; border-left: 2px solid var(--strong); font-size: 15px; }
 .version .text { white-space: normal; }
-.version small { font-size: 12px; }
+.version small { display: block; color: var(--quiet); font-size: 12px; }
 .body.writing > :is(.text, .edits) { display: none; }
 .body > .writes { margin-top: 4px; }
 .edit:not(.message:hover *, [data-by="keys"] .message.chosen *, :focus-visible) { opacity: 0; pointer-events: none; }

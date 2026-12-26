@@ -68,3 +68,18 @@ test("the private conversation of an agent has the ones of the agent", async () 
   await sees("Changes of @guri");
   await sees("emilia set the profile");
 });
+
+test("a page goes back to what it said before", async () => {
+  const save = async (text) => guri.call("PATCH /wiki/pages", { text, from: (await guri.call("GET /wiki", {}, { person: "emilia" })).page.body.from }, { person: "emilia" });
+  await save("The first one");
+  await save("The second one");
+  await press(ESCAPE, "#wiki\r");
+  await sees("The second one");
+  await press("h");
+  await sees("Changes of Wiki");
+  await press("\r");
+  await sees("Restore what it said before");
+  await press("r");
+  await sees("The first one");
+  await until(() => !seen().includes("Changes of"));
+});

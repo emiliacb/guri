@@ -32,9 +32,10 @@ function itemLines({ id, title, text, actions, header, news }, width, { chosen, 
 }
 
 /** A change, with what there was before it below when it is open. */
-function changeLines({ id, title, open, versions }, width, { chosen, run }) {
+function changeLines({ id, title, open, versions, restores }, width, { chosen, run }) {
   const name = { text: paint(id === chosen ? 7 : 1, fit(` ${versions.length ? open ? "▾" : "▸" : " "} ${clean(title)}`, width - 1)), ...(versions.length && { run: () => run(id) }) };
   const had = open ? versions.flatMap((one) => [paint(90, `   ${clean(one.title)}`), ...wrap(clean(one.text), width - 4).map((row) => `   ${row}`), ""]) : [];
+  if (open && restores) had.push(rowOf("  ", { text: paint(7, " Restore what it said before "), run: () => run(id, "r") }), "");
   return { index: id, rows: [rowOf(name), ...had] };
 }
 
