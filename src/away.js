@@ -50,7 +50,7 @@ export function createAway(guri) {
       retries.delete(person);
     } catch (error) {
       const { tries = 0 } = retries.get(person) ?? {};
-      const wait = error instanceof Fatal ? undefined : waitOf(tries);
+      const wait = waitOf(tries, error);
       if (wait) retries.set(person, { tries: tries + 1, at: Date.now() + wait });
       else done();
       console.error(`${bridge} could not tell ${person} of what is new${wait ? `, trying again in ${wait / 1_000} s` : ""}: ${error.message}`);

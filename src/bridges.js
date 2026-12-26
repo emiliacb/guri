@@ -42,7 +42,8 @@ const STEADY_MS = 60_000; // one that lasted this long was working
 /** What a person had last written in the channel of a message, when the bot that wrote it read there. Not what they took back. */
 const ASKED = "SELECT q.id FROM messages q JOIN agents p ON p.id = q.author WHERE q.channel = m.channel AND q.id <= m.read AND p.model IS NULL AND q.content ->> '$.text' <> '' ORDER BY q.id DESC LIMIT 1";
 
-export const waitOf = (tries) => Math.min(1_000 * 2 ** tries, MAX_WAIT_MS);
+/** How long to wait before trying again, or nothing if it is useless. */
+export const waitOf = (tries, error) => error instanceof Fatal ? undefined : Math.min(1_000 * 2 ** tries, MAX_WAIT_MS);
 
 /** What went wrong, for who has no screen of guri there. */
 const withoutScreen = ({ message, account }) => account ? `${message}. Do it on a screen of guri, never here` : message;
@@ -95,9 +96,9 @@ export class Bridges {
       const began = Date.now();
       const error = await this.guri.call(`bridge/${name}/open`, {}, { signal: this.signal, receive: (message) => this.receive(name, message) }).then(() => new Error("it ended"), (error) => error);
       if (this.signal.aborted) return;
-      if (error instanceof Fatal) return this.guri.onNotice(undefined, `${name} is off until the gateway opens again: ${error.message}`);
       if (Date.now() - began > STEADY_MS) tries = 0;
-      const wait = waitOf(tries++);
+      const wait = waitOf(tries++, error);
+      if (!wait) return this.guri.onNotice(undefined, `${name} is off until the gateway opens again: ${error.message}`);
       this.guri.onNotice(undefined, `${name} failed, trying again in ${wait / 1_000} s: ${error.message}`);
       await this.pause(wait);
     }
@@ -276,14 +277,14 @@ export class Bridges {
         try {
           if (this.linkOf(bridge, from)?.person === asked.author) await guri.call(path, { to, text: answer.content.text, id: String(answer.id) }, { signal: this.signal });
         } catch (error) {
-          const wait = error instanceof Fatal ? undefined : waitOf(tries++);
+          const wait = waitOf(tries++, error);
           if (guri.stopped) return;
-          if (!wait) guri.attention.fail(`${bridge} could not take an answer: ${error.message}`, { channel: answer.channel, author: answer.author, asked: answer.id });
-          else {
+          if (wait) {
             guri.onNotice(answer.channel, `${bridge} could not take an answer, trying again in ${wait / 1_000} s: ${error.message}`);
             await this.pause(wait);
             continue;
           }
+          guri.attention.fail(`${bridge} could not take an answer: ${error.message}`, { channel: answer.channel, author: answer.author, asked: answer.id });
         }
         this.save({ sent: { ...this.read().sent, [bridge]: answer.id } });
         tries = 0;
