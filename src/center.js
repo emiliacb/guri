@@ -5,9 +5,9 @@
 import { changesOf } from "./changes.js";
 import { canEdit } from "./editing.js";
 import { workOf } from "./jobs.js";
-import { ACROSS, STEP, hint, hintsOfActions } from "./keys.js";
+import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { threadOf } from "./thread.js";
-import { channelIn, viewOf } from "./view.js";
+import { byId, channelIn, viewOf } from "./view.js";
 
 const EMPTY = {
   list: "Nothing here yet. Ask an agent for it in any conversation.",
@@ -48,7 +48,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
   /** The changes of something, of kind `log`. */
   function logShown(place) {
     const { log, error } = changes.of(place) ?? {};
-    const now = app.messages(state.channel).find(({ id }) => id === place.message)?.content.text;
+    const now = byId(app.messages(state.channel), place.message)?.content.text;
     const rows = changesOf(log ?? [], now).map((one) => ({ ...one, open: unfolded.has(one.id) }));
     return { kind: "log", title: place.title, rows, note: error || (!log ? "…" : rows.length ? "" : "Nothing was changed yet."), failed: Boolean(error) };
   }
@@ -74,7 +74,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     },
     pages({ pages, page }) {
       if (page?.channel !== state.channel) return [{ pages, page: undefined }]; // the one of another channel can be there until this one comes
-      const tasks = page.tasks.map((id) => app.places().find((one) => one.id === id)).filter((one) => one && one.task.state !== "done");
+      const tasks = page.tasks.map((id) => byId(app.places(), id)).filter((one) => one && one.task.state !== "done");
       return [{ pages, page: { ...page, tasks } }, page.parts.length];
     },
   };
@@ -148,10 +148,9 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
   }
 
   /** Without one chosen, a conversation starts at its last message. */
-  function chosen() {
+  function chosen(all = stops()) {
     if (!hasKeys() && !by) return;
-    const all = stops();
-    return all.find(({ id }) => id === at) ?? (shown() ? all.find(({ id }) => id !== TABS) ?? all[0] : all.at(-1));
+    return byId(all, at) ?? (shown() ? all.find(({ id }) => id !== TABS) ?? all[0] : all.at(-1));
   }
 
   /** The one that an arrow goes to, or nothing out of the columns, which only a board has. On its tabs it goes to the board of another agent. */
@@ -178,7 +177,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
 
   /** Does something of a stop: the first thing, or the one of a key. */
   function run(id, key) {
-    const does = stops().find((one) => one.id === id)?.does ?? [];
+    const does = byId(stops(), id)?.does ?? [];
     rest();
     does.find((one) => !key || one.key === key)?.run();
   }
@@ -207,7 +206,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     /** A click on a message, to see what can be done with it. */
     choose(id) {
       at = id;
-      by = stops().some((one) => one.id === id) ? "mouse" : undefined;
+      by = byId(stops(), id) ? "mouse" : undefined;
     },
     rest,
     leave() {
@@ -221,8 +220,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     press(key) {
       if (!hasKeys()) return void rest();
       const all = stops();
-      const chosenId = chosen()?.id;
-      const from = all.find(({ id }) => id === chosenId);
+      const from = chosen(all);
       if (STEP[key] || ACROSS[key]) {
         const to = from && next(all, from, key);
         if (!to && covers() && ACROSS[key]) return; // for the sidebars
@@ -239,8 +237,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     ways() {
       const { id, does = [] } = chosen() ?? {};
       if (by === "mouse") return does.map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
-      const goes = id === TABS ? [hint("left right", "change the agent"), hint("down", "goes in")] : [];
-      return hasKeys() ? [...goes, ...hintsOfActions(does), hint("escape", "goes back")] : undefined;
+      const goes = id === TABS && { "left right": "change the agent", down: "goes in" };
+      return hasKeys() ? [...hints({ ...goes }), ...hintsOfActions(does), ...hints({ escape: "goes back" })] : undefined;
     },
     ask,
     naming: () => naming,

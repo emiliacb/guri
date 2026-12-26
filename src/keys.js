@@ -61,6 +61,9 @@ export const textOf = (keys) => keys.split(" ").map((one) => one.length === 1 ? 
 /** A key for the line below. A click on it presses it, if it is only one. */
 export const hint = (keys, does) => ({ text: `${textOf(keys)} ${does}`, ...(!keys.includes(" ") && { key: keys === "space" ? " " : keys }) });
 
+/** The hints for some keys, each one with what it does. */
+export const hints = (does) => Object.entries(does).map(([keys, text]) => hint(keys, text));
+
 /** The hints for some actions: Enter does the first one, and each one of the others has its key. */
 export const hintsOfActions = (actions) => actions.map(({ title, key }, i) => i ? { text: `${key} ${title}`, key } : hint("enter", title));
 

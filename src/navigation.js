@@ -2,17 +2,16 @@
 import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
-import { ACROSS, STEP, createShortcuts, hint, moves } from "./keys.js";
+import { ACROSS, STEP, createShortcuts, hints, moves } from "./keys.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
 import { createSecrets } from "./secrets.js";
 import { createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
 import { channelText } from "./thread.js";
+import { byId } from "./view.js";
 import { wordsFor } from "./words.js";
 
-/** What goes to another conversation without leaving what is being written: how many steps, and whether only to what waits for the person. */
-const JUMPS = { "alt+up": [-1], "alt+down": [1], "ctrl+p": [-1], "ctrl+n": [1], "alt+shift+up": [-1, true], "alt+shift+down": [1, true] };
 const HELD_MS = 110; // two Backspaces closer than this are one that is held down
 
 /**
@@ -174,13 +173,14 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   // ─── What they do from anywhere ────────────────────────────────────────────────────────────────
 
-  function jump(step, waits) {
+  /** To another conversation, without leaving what is being written: how many steps, and whether only to what waits for the person. */
+  const jump = (step, waits) => () => {
     const next = sides.near(step, waits);
     leave();
     release();
     if (next) go(next);
     else tell(waits ? "nothing else waits for you" : "there is no other conversation");
-  }
+  };
 
   const anywhere = new Map(Object.entries({
     "ctrl+k": () => { leave(); seek(""); },
@@ -190,7 +190,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       release();
       seeker.openList((text) => shortcuts.listOf(text, { master: app.master(), press: api.press }), "a key, or what it does");
     } }),
-    ...Object.fromEntries(Object.entries(JUMPS).map(([key, how]) => [key, () => jump(...how)])),
+    "alt+up": jump(-1), "alt+down": jump(1), "ctrl+p": jump(-1), "ctrl+n": jump(1), "alt+shift+up": jump(-1, true), "alt+shift+down": jump(1, true),
     ...(openSettings && { "ctrl+t"() { release(); openSettings(); } }),
   }));
 
@@ -258,15 +258,15 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   /** The `part` where the keys are, what there is to know there, and some of its keys. */
   function whereabouts() {
-    if (secrets.asking()) return { part: "Account", ways: [hint("enter", "saves"), hint("escape", "cancels")] };
-    if (seeker.asked()) return { part: seeker.asked().list ? "Keys" : "Search", ways: [hint("enter", "goes"), hint("up down", "choose"), hint("escape", "cancels")] };
+    if (secrets.asking()) return { part: "Account", ways: hints({ enter: "saves", escape: "cancels" }) };
+    if (seeker.asked()) return { part: seeker.asked().list ? "Keys" : "Search", ways: hints({ enter: "goes", "up down": "choose", escape: "cancels" }) };
     if (sides.isOpen()) return sides.hints();
-    if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: [hint("enter", center.naming().renames ? "renames it" : "creates it"), hint("escape", "cancels")] };
+    if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: hints({ enter: center.naming().renames ? "renames it" : "creates it", escape: "cancels" }) };
     const [first, ...others] = ways() ?? [];
     if (editing.now() && first) return { part: first.text, ways: others };
     if (first) return { part: center.shown()?.title || "Messages", ways: [first, ...others] };
-    if (question.shown()) return { part: "Question", ways: [hint("up down", "choose"), hint("enter", "answers"), { text: "or write yours" }] };
-    const { goal, ...open } = app.places().find(({ id }) => id === state.channel) ?? {}; // its goal is over the conversation
+    if (question.shown()) return { part: "Question", ways: [...hints({ "up down": "choose", enter: "answers" }), { text: "or write yours" }] };
+    const { goal, ...open } = byId(app.places(), state.channel) ?? {}; // its goal is over the conversation
     return { part: "Text", info: channelText(open), ways: shortcuts.hintsOf("Text", "enter", field.text() ? "shift+enter" : "next-part", "search", "options") };
   }
 
@@ -274,7 +274,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   function ways() {
     if (seeker.asked() || sides.isOpen()) return;
     const { author } = editing.now() ?? {};
-    return author && !center.covers() ? [{ text: `Changing what ${author === state.person ? "you" : author} wrote` }, hint("enter", "saves"), hint("escape", "leaves it as it was")] : center.ways();
+    return author && !center.covers() ? [{ text: `Changing what ${author === state.person ? "you" : author} wrote` }, ...hints({ enter: "saves", escape: "leaves it as it was" })] : center.ways();
   }
 
   /** What was written goes to who has asked for it, or to the conversation. */
@@ -365,7 +365,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     /** What to say in the input while nothing is written. */
     placeholder() {
       if (editing.now()) return "";
-      const { state: is } = app.places().find(({ id }) => id === state.channel)?.task ?? {};
+      const { state: is } = byId(app.places(), state.channel)?.task ?? {};
       if (center.shown()?.kind === "pages") return "Add to this page, or ask @an agent to do it";
       return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again" }[is] ?? "";
     },
