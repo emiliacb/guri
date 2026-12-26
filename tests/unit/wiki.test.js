@@ -17,7 +17,7 @@ const call = (path, input, channel = "guri/emilia") => guri.call(path, input, { 
 const write = async (channel, text) => (await emilia.ask("POST /messages", { channel, text })).id;
 
 test("without a wiki there is one empty page, and the first one creates it", async () => {
-  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, tasks: [], agents: ["guri"] } });
+  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, outline: [], lists: [], tasks: [], agents: ["guri"] } });
   const trip = await create("Lisbon trip");
   const inside = await create("museums", trip);
   const { pages, page } = await read(inside);
@@ -58,6 +58,20 @@ test("of two who write an empty page at once, only the first one is saved", asyn
   await save(page, "one", from);
   await expect(save(page, "two", from)).rejects.toMatchObject({ status: 409 });
   expect((await bodyOf(page)).text).toBe("one");
+});
+
+test("a page says its headings, and who links to it of the pages that the person sees", async () => {
+  const page = await create("cities");
+  await save(page, "# Lisbon\n\nBy the river\n\n## **Food** in [[trains]]\n\n```\n# no\n```\n\n# Porto");
+  expect((await read(page)).page).toMatchObject({ outline: [{ title: "Lisbon", depth: 0 }, { title: "Food in trains", depth: 1 }, { title: "Porto", depth: 0 }], lists: [] });
+  const trains = await create("trains");
+  await save(trains, "Times\n\n```\n[[cities]]\n```\n\n- To the [[Cities]], **each** hour\n- Back");
+  await save(await create("code"), "`[[cities]]`");
+  await save(page, "One\n\n# Alone, [[cities]]");
+  expect((await read(page)).page).toMatchObject({ outline: [], lists: [{ title: "Links to this page", rows: [{ title: "Trains", text: "To the Cities, each hour", link: "trains" }] }] });
+  const ana = await client(guri).login("ana");
+  guri.join("wiki/cities", "ana");
+  expect((await ana.ask(`GET /wiki?channel=${page}`)).page).toMatchObject({ body: { text: "One\n\n# Alone, [[cities]]" }, lists: [] });
 });
 
 test("what was written in the channel is below the page, until who saw it saves the page", async () => {

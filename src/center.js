@@ -138,6 +138,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
     return [
       ...pages.map(({ channel, link }) => ({ id: `page ${channel}`, channel, does: [{ title: "opens it", run: () => follow(link) }] })),
       { id: "new", does: [{ title: "makes a new page", run: () => ask() }] },
+      ...(page?.outline ?? []).map((_, i) => ({ id: `heading ${i}`, does: [{ title: "goes to it", run: () => { at = `heading ${i}`; } }] })),
       ...(page ? [
         { id: TEXT, message: page.text, does: [
           { title: page.body.text ? "changes the page" : "writes the page", key: "e", run: () => change(page.text) },
@@ -146,6 +147,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
           ...(page.body.edited ? [{ title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: page.body.id }, now: page.body.text, title: `Changes of ${page.title}` }) }] : []),
         ] },
         ...[...new Set(linksIn(page.body.text))].map((name) => ({ id: `link ${name}`, does: [{ title: `goes to ${name}`, run: () => follow(name) }] })),
+        ...page.lists.flatMap(({ rows: links }, list) => links.map(({ title, link }, i) => ({ id: `row ${list} ${i}`, does: [{ title: `goes to ${title}`, run: () => follow(link) }] }))),
       ] : []),
       ...(page?.tasks ?? []).map(({ id }) => ({ id: `task ${id}`, does: [{ title: "opens it", run: () => go(id) }] })),
     ];

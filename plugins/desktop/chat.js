@@ -169,7 +169,7 @@ export function createChat({ app, window, image, address }) {
     const asked = navigation.question.shown();
     const answer = asked?.choices[asked.chosen]?.number;
     const next = at >= 0 ? `word ${at}` : String(navigation.center.chosen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
-    if (next !== reached && next) window.send({ reveal: next });
+    if (next !== reached && next) window.send({ [next.startsWith("heading ") ? "top" : "reveal"]: next });
     reached = next;
     const agent = navigation.sidebar("right").tabs.find(({ current }) => current)?.path ?? "all";
     if (agent !== only) window.send({ reveal: `agent ${only = agent}` });
@@ -275,7 +275,10 @@ export function createChat({ app, window, image, address }) {
     halt: (id) => navigation.edit("DELETE /channels/:channel/turn", { channel: id }),
     fold(key) { if (!unfolded.delete(key)) unfolded.add(key); },
     ask: (i) => navigation.question.pick(i),
-    center: (...what) => center.act(...what),
+    center: (...what) => {
+      reached = undefined; // so a heading that was already chosen is gone to again
+      center.act(...what);
+    },
     side(where) {
       const was = isSeen(where);
       if (where === "right" && isNarrow()) over = !was;

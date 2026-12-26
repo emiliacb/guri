@@ -3,6 +3,7 @@
  * nothing else to keep: who reads it and who changed it are the ones of the channels.
  */
 import { Fatal, mentionsOf, sizesIn } from "guri";
+import { linksIn, parseMarkdown, plainText } from "guri/ui";
 
 const ROOT = "wiki";
 const AROUND = 60; // characters at each side of what a search found
@@ -53,19 +54,37 @@ function bodyOf(guri, { id: channel, path }) {
   };
 }
 
+/** What there is in a text, by its headings. One alone says nothing that the title of the page does not say. */
+function outlineOf(text) {
+  const headings = parseMarkdown(text).filter(({ type }) => type === "heading");
+  const top = Math.min(...headings.map(({ level }) => level));
+  return headings.length < 2 ? [] : headings.map(({ level, spans }) => ({ title: spans.map((span) => span.text).join("").replace(/\[\[|\]\]/g, ""), depth: level - top }));
+}
+
+/** The other pages that name this one, each with the line that does it. */
+function linksTo(guri, pages, { id, link }) {
+  const linked = new Set(guri.find(`(c.path = '${ROOT}' OR c.path LIKE '${ROOT}/%') AND m.content ->> '$.text' LIKE '%[[%'`).map(({ channel }) => channel));
+  const isTo = (text) => linksIn(text).some((name) => name.toLowerCase() === link);
+  return pages.filter((page) => page.id !== id && linked.has(page.id)).flatMap((page) => {
+    const { text } = bodyOf(guri, page);
+    return isTo(text) ? [{ title: page.title, text: plainText(text.replace(/^ *```[\s\S]*?^ *```/gm, "").split("\n").find(isTo) ?? "").replace(/\[\[|\]\]/g, ""), link: page.link }] : [];
+  });
+}
+
 export async function read({ channel }, { call, ...who }) {
   const { guri } = who;
   const pages = pagesFor(who);
   const home = pages.find(({ path }) => path === ROOT);
   const open = pages.find(({ id }) => id === Number(channel)) ?? home;
   const { message, parts, changed, ...body } = open ? bodyOf(guri, open) : { text: "", images: {}, from: "0.0", edited: false };
+  const links = open ? linksTo(guri, pages, open) : [];
   const children = open ? guri.find("c.id = ? AND m.content ->> '$.child' IS NOT NULL", open.id).map(({ content }) => content.child) : [];
   return {
     kind: "pages", title: "Wiki",
     pages: [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, inside: [] }, ...treeOf(pages, ROOT)],
     page: {
       channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
-      body: { id: message?.id ?? null, ...body }, changed, agents: guri.botsIn(open?.path ?? ROOT).filter((name) => guri.agent(name)),
+      body: { id: message?.id ?? null, ...body }, changed, agents: guri.botsIn(open?.path ?? ROOT).filter((name) => guri.agent(name)), outline: outlineOf(body.text), lists: links.length ? [{ title: "Links to this page", rows: links }] : [],
       tasks: children.length ? (await call("GET /channels")).filter(({ id, task }) => task && children.includes(id)).map(({ id }) => id) : [],
     },
   };

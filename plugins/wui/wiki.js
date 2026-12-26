@@ -68,15 +68,26 @@ export function createWiki(app, navigation, on) {
     attended = input;
   }
 
+  /** The headings of the page. They are at its side, and a phone has them over the text, because there the pages go below it. */
+  const outlineNodes = (outline) => outline.map(({ title, depth }, i) => {
+    const node = Object.assign(element("div", "row channel stop", button("run", "open", element("span", "name", title))), { stop: `heading ${i}` });
+    node.classList.toggle("nested", depth > 0);
+    node.style.setProperty("--depth", depth);
+    return node;
+  });
+
+  const listNode = ({ title, rows }, list) => element("section", "", element("h2", "", title), ...rows.map((row, i) =>
+    Object.assign(button("run", "stop linked", element("b", "", row.title), element("span", "", row.text ?? "")), { stop: `row ${list} ${i}` })));
+
   function pageNode() {
     const acts = element("div", "page-acts stop", Object.assign(button("run", "button small-button", "Ask an agent"), { key: "a" }), button("edit", "button small-button part-edit"));
     const body = element("section", "stop part body", Object.assign(button("run", "changed"), { key: "h", title: "What it said before" }), element("div", "text"));
     acts.stop = body.stop = "text";
-    return element("div", "", element("header", "", element("h1"), acts), body);
+    return element("div", "", element("header", "", element("h1"), acts), element("details", "outline", element("summary", "", "On this page")), body);
   }
 
-  function drawPage(node, { text: message, title, body: { edited }, changed, agents }, pages) {
-    const [top, body] = node.children;
+  function drawPage(node, { text: message, title, body: { edited }, changed, agents, outline }, pages) {
+    const [top, short, body] = node.children;
     const [about, text] = body.children;
     const { content } = message;
     const [ask, change] = top.lastChild.children;
@@ -85,7 +96,10 @@ export function createWiki(app, navigation, on) {
     if (isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link)])) {
       text.replaceChildren(...messageNodes(app, content));
       linkPages(text, pages);
+      [...text.children].filter(({ tagName }) => /^H\d$/.test(tagName)).forEach((heading, i) => { Object.assign(heading, { stop: `heading ${i}` }).classList.add("stop"); });
     }
+    short.hidden = !outline.length;
+    if (isNew(short, "rows", outline)) short.replaceChildren(short.firstChild, ...outlineNodes(outline));
     about.hidden = !changed;
     if (changed) about.textContent = `${edited ? "Changed" : "Written"} by ${changed.by}, ${when(changed.at)}`;
     about.disabled = !edited;
@@ -98,17 +112,22 @@ export function createWiki(app, navigation, on) {
     draw(node, view, note) {
       if (!node.wiki) {
         const add = Object.assign(button("run", "icon-button stop", icon("plus", { size: 15 })), { stop: "new" });
-        const tree = element("nav", "pages", element("div", "row plain", element("h2", "", "Pages"), withHint(add, "New page")), element("div", "page-rows"));
+        const tree = element("nav", "pages", element("div", "row plain", element("h2", "", "Pages"), withHint(add, "New page")), element("div", "page-rows"), element("div", "outline"));
         tree.ariaLabel = "Pages";
-        node.wiki = element("div", "wiki", tree, element("article", "", element("div"), element("div", "task-lines"), element("p", "quiet")));
+        node.wiki = element("div", "wiki", tree, element("article", "", element("div"), element("div", "lists"), element("div", "task-lines"), element("p", "quiet")));
         node.replaceChildren(node.wiki);
       }
       const [tree, article] = node.wiki.children;
-      const [open, tasks, doing] = article.children;
+      const [open, lists, tasks, doing] = article.children;
       if (note.parentNode !== article) article.append(note);
       const { page, pages } = view;
       const work = app.work(app.state.channel);
-      drawTree(tree.lastChild, view);
+      const [, rows, outline] = tree.children;
+      const headings = page?.outline ?? [];
+      drawTree(rows, view);
+      outline.hidden = !headings.length;
+      if (isNew(outline, "rows", headings)) outline.replaceChildren(element("h2", "", "On this page"), ...outlineNodes(headings));
+      if (isNew(lists, "rows", page?.lists)) lists.replaceChildren(...(page?.lists ?? []).map(listNode));
       keep(open, page ? [page] : [], { key: ({ channel }) => channel, make: pageNode, update: (one) => drawPage(one, page, pages) });
       drawTasks(tasks, page?.tasks ?? [], app);
       doing.hidden = !work;
@@ -118,7 +137,7 @@ export function createWiki(app, navigation, on) {
     click(pressed) {
       const { page } = pressed.closest(".row") ?? {};
       if (pressed.act === "edit") {
-        const body = pressed.closest("header").nextSibling;
+        const body = pressed.closest("header").parentNode.lastChild;
         return clickEdits({ act: "edit", closest: () => body }, body.message);
       }
       if (pressed.act !== "options") return false;
