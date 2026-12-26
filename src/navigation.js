@@ -48,7 +48,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const editing = createEditing({ app, field, redraw });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek: (start) => api.seek(start), change: editing.start, tell: tellAgent, pickFrom: (...what) => seeker.openList(...what), copy: (text) => api.copy(text, copier), redraw });
+  const center = createCenter({ app, changes, act: sides.act, edit, go, seek: (start) => api.seek(start), change: editing.start, pickFrom: (...what) => seeker.openList(...what), copy: (text) => api.copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
@@ -58,11 +58,6 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (editing.now() && channel !== state.channel) editing.leave(); // it is of the conversation that is left
     if (typeof channel === "string") return void app.visit(channel).catch((error) => { state.notice = error.message; }).finally(redraw);
     Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined });
-  }
-
-  async function tellAgent(name, text) {
-    await app.visit(`@${name}`).then(() => field.set(text + field.text()), warn);
-    redraw();
   }
 
   function matches() {

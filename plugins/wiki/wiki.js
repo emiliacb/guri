@@ -138,7 +138,7 @@ export async function read({ channel }, { call, ...who }) {
     pages: [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, inside: [] }, ...treeOf(pages, ROOT)],
     page: {
       channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
-      body: { id: message?.id ?? null, ...body }, changed, agents: guri.botsIn(open?.path ?? ROOT).filter((name) => guri.agent(name)), outline: outlineOf(body.text), lists: lists.filter(({ rows }) => rows.length),
+      body: { id: message?.id ?? null, ...body }, changed, outline: outlineOf(body.text), lists: lists.filter(({ rows }) => rows.length),
       tasks: children.length ? (await call("GET /channels")).filter(({ id, task }) => task && children.includes(id)).map(({ id }) => id) : [],
     },
   };

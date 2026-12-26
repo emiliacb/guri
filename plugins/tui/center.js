@@ -110,12 +110,12 @@ function bodyLines({ body }, width, on) {
 }
 
 function pageLines(view, width, on) {
-  const { title, body, changed, agents, tasks = [], lists = [] } = view.page ?? {};
+  const { title, body, changed, tasks = [], lists = [] } = view.page ?? {};
   const isChosen = on.chosen === "text";
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
   const about = changed && { text: paint(90, ` ${body.edited ? "Changed" : "Written"} by ${clean(changed.by)}, ${when(changed.at)}`), ...(body.edited && { run: () => on.run("text", "h") }) };
   return [
-    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 32))), does(body.text ? "Edit" : "Write the page", "e"), "  ", agents.length ? does("Ask an agent", "a") : ""), ...(about ? [rowOf(about)] : []), ""] }] : []),
+    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 18))), does(body.text ? "Edit" : "Write the page", "e")), ...(about ? [rowOf(about)] : []), ""] }] : []),
     ...(body?.text ? bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
     ...(body?.text ? [{ rows: [""] }] : []),
     ...said(view, width),
