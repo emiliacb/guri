@@ -6,6 +6,7 @@ import { Fatal, mentionsOf, sizesIn } from "guri";
 import { linksIn, pageOf, parseMarkdown, plainText } from "guri/ui";
 
 const ROOT = "wiki";
+const LATEST = 5;
 const AROUND = 60; // characters at each side of what a search found
 const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
 const titleOf = (path) => path === ROOT ? "Wiki" : nameOf(path)[0].toUpperCase() + nameOf(path).slice(1);
@@ -71,14 +72,16 @@ function outlineOf(text) {
   return headings.length < 2 ? [] : headings.map(({ level, spans }) => ({ title: spans.map((span) => span.text).join(""), depth: level - top }));
 }
 
-/** The other pages that name this one, each with the line that does it. */
-function linksTo(guri, pages, { id }) {
+/** Only the pages that can have a link: to read what each one says takes a while. */
+function linking(guri, pages) {
   const linked = new Set(guri.find(`(c.path = '${ROOT}' OR c.path LIKE '${ROOT}/%') AND m.content ->> '$.text' LIKE '%[[%'`).map(({ channel }) => channel));
+  return pages.filter(({ id }) => linked.has(id));
+}
+
+/** The other pages that name this one, each with the line that does it. */
+function linksTo(read, pages, { id }) {
   const isTo = (text) => linksIn(text).some((name) => pageOf(pages, name)?.id === id);
-  return pages.filter((page) => page.id !== id && linked.has(page.id)).flatMap((page) => {
-    const { text } = bodyOf(guri, page);
-    return isTo(text) ? [{ title: page.title, text: oneLine(text.split("\n").find(isTo) ?? ""), link: page.link }] : [];
-  });
+  return read.filter(({ page, text }) => page.id !== id && isTo(text)).map(({ page, text }) => ({ title: page.title, text: oneLine(text.split("\n").find(isTo) ?? ""), link: page.link }));
 }
 
 /** The pages that have all those words, first the ones that have them in their name. */
@@ -96,20 +99,32 @@ export function search({ q }, who) {
   }).sort((a, b) => isNamed(b) - isNamed(a));
 }
 
+/** What is new in the pages, and the names that link to none yet. */
+function news(read, pages, home) {
+  const latest = read.filter(({ page, changed }) => changed && page !== home).sort((a, b) => b.changed.at - a.changed.at).slice(0, LATEST);
+  const wanted = {};
+  for (const { page, text } of read) for (const name of new Set(linksIn(text).map((one) => one.toLowerCase()))) if (!pageOf(pages, name)) (wanted[name] ??= []).push(page.title);
+  return [
+    { title: "Changed lately", rows: latest.map(({ page, changed }) => ({ title: page.title, text: `by ${changed.by}`, at: changed.at, link: page.link })) },
+    { title: "Not written yet", rows: Object.entries(wanted).map(([name, by]) => ({ title: titleOf(name), text: `in ${by.join(", ")}`, link: name })) },
+  ];
+}
+
 export async function read({ channel }, { call, ...who }) {
   const { guri } = who;
   const pages = pagesFor(who);
   const home = pages.find(({ path }) => path === ROOT);
   const open = pages.find(({ id }) => id === Number(channel)) ?? home;
   const { message, parts, changed, ...body } = open ? bodyOf(guri, open) : { text: "", images: {}, from: "0.0", edited: false };
-  const links = open ? linksTo(guri, pages, open) : [];
+  const others = (open === home ? pages : linking(guri, pages)).map((page) => ({ page, ...bodyOf(guri, page) }));
+  const lists = open ? [{ title: "Links to this page", rows: linksTo(others, pages, open) }, ...(open === home ? news(others, pages, home) : [])] : [];
   const children = open ? guri.find("c.id = ? AND m.content ->> '$.child' IS NOT NULL", open.id).map(({ content }) => content.child) : [];
   return {
     kind: "pages", title: "Wiki",
     pages: [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, inside: [] }, ...treeOf(pages, ROOT)],
     page: {
       channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
-      body: { id: message?.id ?? null, ...body }, changed, agents: guri.botsIn(open?.path ?? ROOT).filter((name) => guri.agent(name)), outline: outlineOf(body.text), lists: links.length ? [{ title: "Links to this page", rows: links }] : [],
+      body: { id: message?.id ?? null, ...body }, changed, agents: guri.botsIn(open?.path ?? ROOT).filter((name) => guri.agent(name)), outline: outlineOf(body.text), lists: lists.filter(({ rows }) => rows.length),
       tasks: children.length ? (await call("GET /channels")).filter(({ id, task }) => task && children.includes(id)).map(({ id }) => id) : [],
     },
   };

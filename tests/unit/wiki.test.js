@@ -86,6 +86,16 @@ test("a link still goes to a page that has another name now, or that is not the 
   expect(await backs(other)).toEqual(["Plan"]);
 });
 
+test("the first page says what changed lately, and which pages are linked and not written", async () => {
+  await save(await create("ideas"), "A [[boat trip]], [[Boat trip]] and [[plan]]");
+  const { page } = await read(guri.channelId("wiki"));
+  const [latest, wanted] = ["Changed lately", "Not written yet"].map((title) => page.lists.find((one) => one.title === title).rows);
+  expect(latest[0]).toEqual({ title: "Ideas", text: "by emilia", at: expect.any(Number), link: "ideas" });
+  expect(latest).toHaveLength(5);
+  expect(wanted).toContainEqual({ title: "Boat trip", text: "in Ideas", link: "boat trip" });
+  expect(wanted.map(({ link }) => link)).not.toContain("plan");
+});
+
 test("words are found in the pages that the person sees, whatever their accents are", async () => {
   await save(await create("breakfast"), `${"Far away. ".repeat(20)}The **Café** is [[near]] the river`);
   await save(await create("river cafe"), "Closed");
