@@ -124,11 +124,6 @@ export function createEditor(field, state, on) {
       attach(files);
     },
     before: () => field.value.slice(0, field.selectionStart),
-    /** Starts the name of somebody, to choose it from the list. */
-    mention() {
-      field.focus();
-      insert(/\S$/.test(field.value.slice(0, field.selectionStart)) ? " @" : "@");
-    },
     replace(typed, word) {
       field.focus();
       field.setSelectionRange(field.selectionStart - typed.length, field.selectionStart);
