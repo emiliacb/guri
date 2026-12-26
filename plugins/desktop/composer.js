@@ -23,11 +23,11 @@ function wordsNode(app, { items, chosen }) {
 
 /**
  * @param {any} app
- * @param {{ written: string, words?: any, waiting: any[], busyWith: (message: any) => string | undefined, far: boolean, hint?: string, over?: any, ways?: { text: string }[], away: boolean }} how `far` when the end of the conversation is not seen, `over` what goes over the field, `ways` what the keys do with what they chose, and `away` when the left sidebar has them
+ * @param {{ written: string, words?: any, waiting: any[], busyWith: (message: any) => string | undefined, far: boolean, hint?: string, over?: any, ways?: { text: string }[], away: boolean, wide?: number }} how `far` when the end of the conversation is not seen, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when the left sidebar has them, and how `wide` it can be
  */
-export function composerTree(app, { written, words, waiting, busyWith, far, hint, over, ways = [], away }) {
+export function composerTree(app, { written, words, waiting, busyWith, far, hint, over, ways = [], away, wide = WIDE }) {
   const { state } = app;
-  const name = app.titleOf(state.channel);
+  const name = app.titleOf(state.channel ?? state.to);
   const work = app.work(state.channel);
   const stops = !written.trim() && Boolean(work);
   const waits = Boolean(written.trim() && work && (name.startsWith("@") || written.includes(`@${work.bot}`)));
@@ -36,12 +36,12 @@ export function composerTree(app, { written, words, waiting, busyWith, far, hint
   const off = !stops && !written.trim();
   return col({ wide: true, middle: true, px: 20, pt: 6, pb: 18, drop: ["attach"] },
     far && row({ pin: [-42, null, null, null], wide: true, center: true }, button("Latest messages", ["end"], "", { radius: 16 })),
-    col({ maxw: WIDE, wide: true, gap: 6 },
+    col({ maxw: wide, wide: true, gap: 6 },
       over,
       col({ h: 24, wide: true }, // so its text starts where the field does
-        row({ pin: [0, 0, null, -4], h: 24, gap: 8 }, row({ key: "place", h: 24, gap: 4, radius: 6, px: 6, hover: "hover", role: "button", label: "Go to another place, or create one", help: "Go to another place, or create one", do: ["seek", undefined, "place"] }, text(name || "no channel", { size: 13, ...(name ? { weight: 500 } : { color: "quiet" }) }), icon("chevron-down", { size: 13 })), ways.length > 0 && text(ways.map((way) => way.text).join(" · "), { size: 12, color: "quiet", cut: true, shrink: true, keyed: true }))),
+        row({ pin: [0, 0, null, -4], h: 24, gap: 8 }, row({ key: "place", h: 24, gap: 4, radius: 6, px: 6, hover: "hover", role: "button", label: "Go to another place, or create one", help: "Go to another place, or create one", do: ["seek", undefined, "place"] }, text(name || "#", { size: 13, ...(name ? { weight: 500 } : { color: "quiet" }) }), icon("chevron-down", { size: 13 })), ways.length > 0 && text(ways.map((way) => way.text).join(" · "), { size: 12, color: "quiet", cut: true, shrink: true, keyed: true }))),
       col({ wide: true }, waitingNode(waiting.map((message) => waitingRow(message, message === mine, state.person, !work && busyWith(message)))), col({ wide: true }, col({ key: "box", wide: true, radius: 14, border: "strong", focused: "focus", except: "draft", fill: "raised", shadow: [1, 3, 0.06, 0.06], pad: 1 }, col({ pin: [0, 0, 0, 0], radius: 14, border: "focus", with: "draft" }),
-        col({ wide: true, px: 14, pt: 12, pb: 4 }, { t: "field", key: "draft", away, long: true, wide: true, minh: 23, maxh: 304, size: 15, color: "text", label: "Message", submit: ["send"], hint: hint ?? (name ? `Message ${name}` : "Go to a channel to write in it") }),
+        col({ wide: true, px: 14, pt: 12, pb: 4 }, { t: "field", key: "draft", away, long: true, wide: true, minh: 23, maxh: 304, size: 15, color: "text", label: "Message", submit: ["send"], hint: hint ?? `Message ${name}` }),
         row({ wide: true, gap: 2, px: 8, pt: 4, pb: 8 },
           iconButton("image", "Attach images", ["images"], { help: "Attach images. They can be pasted or dropped too" }),
           iconButton("at-sign", "Name somebody", ["mention"], { helpkeys: ["@"] }),

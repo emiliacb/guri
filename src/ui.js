@@ -20,7 +20,6 @@ export { parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
-export { createPeeks } from "./peeks.js";
 export { canEdit, halfOf, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { PARTS, headOf, lasted, lineOf, withTasks } from "./jobs.js";
 export { EMPTY, activityOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";

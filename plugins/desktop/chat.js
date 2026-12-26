@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { canEdit, createNavigation, createPeeks, createWork, optionsHere } from "guri/ui";
+import { canEdit, createNavigation, createWork, optionsHere } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
 import { composerTree } from "./composer.js";
@@ -15,6 +15,7 @@ import { selectedText } from "./markdown.js";
 import { createNaming } from "./naming.js";
 import { barOf, createMenu } from "./menu.js";
 import { questionKeys, questionTree } from "./questions.js";
+import { HOME, recentTree, underTop } from "./recent.js";
 import { RIGHT, rightTree } from "./right.js";
 import { createSettings } from "./settings.js";
 import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
@@ -49,7 +50,6 @@ export function createChat({ app, window, image, address }) {
   const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   const center = createCenter({ app, navigation, menu, form, edits, redraw });
-  const peek = createPeeks(app, redraw);
   const unfolded = new Set(); // the groups of tasks whose tasks are seen
   const isOpen = (key) => unfolded.has(key);
   let focused = true;
@@ -104,7 +104,7 @@ export function createChat({ app, window, image, address }) {
 
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
-    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (center.isAlone() ? "header" : "place"), state.notice) : undefined;
+    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (center.isAlone() ? "header" : "place"), state.notice, [isSeen("left") ? WIDTH : 0, isSeen("right") && !isNarrow() ? RIGHT : 0]) : undefined;
     window.show("over", col({ pin: [0, 0, 0, 0] }, over, menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
   }
 
@@ -144,13 +144,14 @@ export function createChat({ app, window, image, address }) {
     drawClocks();
     const room = window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0);
     const goal = !center.isAlone() && goalTree(app);
+    const isHome = !shownView && channel === null;
+    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused, ...(isHome && { wide: HOME }) });
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       seen && leftTree(app, sidebar),
       col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
         goal,
-        shownView ? center.tree(shownView, room) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek }),
-        navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused })),
+        isHome ? underTop(undefined, composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer]),
       right && part("right"),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
@@ -202,11 +203,11 @@ export function createChat({ app, window, image, address }) {
 
   async function send() {
     if (navigation.press("enter")) return;
-    const to = state.channel;
+    const { channel: from, to } = state;
     const changed = edits.now();
     state.notice = "";
     await attaching; // an image that is on its way goes too
-    if (state.channel !== to || edits.now() !== changed || navigation.asking() || state.notice) return; // what is written was for something else, or its image failed, and it is not the secret
+    if (state.channel !== from || state.to !== to || edits.now() !== changed || navigation.asking() || state.notice) return; // what is written was for something else, or its image failed, and it is not the secret
     const words = field.text().trim();
     keys.remember(words);
     field.set("");
