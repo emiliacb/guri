@@ -1,62 +1,123 @@
 /**
- * The wiki: a page is the channel wiki, or one inside it, and its parts are its messages, in order. So there is nothing else to keep: who
- * reads it, who changed it and its versions are the ones of the channels.
+ * The wiki: a page is the channel wiki, or one inside it, and its text is one of its messages, with every version that it had. So there is
+ * nothing else to keep: who reads it and who changed it are the ones of the channels.
  */
-import { Fatal, mentionsOf } from "guri";
+import { Fatal, mentionsOf, sizesIn } from "guri";
 
 const ROOT = "wiki";
-const titleOf = (name) => name[0].toUpperCase() + name.slice(1);
+const AROUND = 60; // characters at each side of what a search found
+const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
+const titleOf = (path) => path === ROOT ? "Wiki" : nameOf(path)[0].toUpperCase() + nameOf(path).slice(1);
+const oneLine = (text) => text.replace(/\s+/g, " ").trim();
+/** The person who asks, or the one behind the work of a bot. */
+const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
 
-/** The pages inside a path. Two with the same name are told apart by where they are. */
-function treeOf(channels, above) {
-  const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
-  return channels.filter(({ path }) => path.startsWith(`${above}/`) && !path.slice(above.length + 1).includes("/")).map(({ id, path }) => {
-    const name = nameOf(path);
-    const isOnly = channels.filter((one) => nameOf(one.path) === name).length === 1;
-    return { name, title: titleOf(name), channel: id, link: isOnly ? name : path.slice(ROOT.length + 1), inside: treeOf(channels, path) };
+/** The pages that somebody can read: a bot, only what everybody who reads its answer could read too. Two with the same name are told apart by where they are. */
+function pagesFor({ guri, tool, bot, channel, ...who }) {
+  const seen = tool ? guri.visible(bot, guri.channelPath(channel)) : guri.channels();
+  const paths = seen.filter((path) => `${path}/`.startsWith(`${ROOT}/`) && guri.isIn(personOf({ tool, ...who }), path)).sort();
+  return paths.map((path) => {
+    const isOnly = paths.filter((one) => nameOf(one) === nameOf(path)).length === 1;
+    return { id: guri.channelId(path), path, title: titleOf(path), link: path === ROOT || isOnly ? nameOf(path) : path.slice(ROOT.length + 1) };
   });
 }
 
-/** Everything that was written in a channel, which GET /messages gives by parts. */
-async function messagesOf(channel, call) {
-  const all = [];
-  for (let more = [1]; more.length;) {
-    more = await call("GET /messages", { channel, before: all[0]?.id });
-    all.unshift(...more);
-  }
-  return all;
+/** One that they can read, by its id or its path. */
+function pageFor(channel, who) {
+  const page = pagesFor(who).find(({ id, path, link }) => id === Number(channel) || path === channel || link === String(channel).toLowerCase());
+  if (!page) throw new Fatal("there is no page like that", 404);
+  return page;
 }
 
-/** Without what somebody asked an agent there, and what the agent said when it only gave the work to others. That it could not finish is there until something else is written. */
-function partsOf(messages, bots) {
-  const isPart = ({ person, author, content: { text, system, child, first, ended } }, i, all) => text.trim() && !system && !child && !first && !ended
-    && !(person ? mentionsOf(text).some((name) => bots.has(name)) : all[i - 1]?.content.child && all[i - 1].author === author);
-  const gaveUp = ({ content: { system, failed, by } }, i) => system && failed && !by && i === messages.length - 1;
-  return messages.filter((...one) => isPart(...one) || gaveUp(...one));
-}
+const treeOf = (pages, above) => pages.filter(({ path }) => path.startsWith(`${above}/`) && !path.slice(above.length + 1).includes("/"))
+  .map(({ id, path, title, link }) => ({ name: nameOf(path), title, channel: id, link, inside: treeOf(pages, path) }));
 
-export async function read({ channel }, { call }) {
-  const all = await call("GET /channels");
-  const channels = all.filter(({ path }) => `${path}/`.startsWith(`${ROOT}/`));
-  const home = channels.find(({ path }) => path === ROOT);
-  const open = channels.find(({ id }) => id === Number(channel)) ?? home;
-  const messages = open ? await messagesOf(open.id, call) : [];
-  const bots = new Set((await call("GET /agents")).filter(({ model }) => model).map(({ name }) => name));
-  const tasks = new Set(all.filter(({ task }) => task).map(({ id }) => id));
-  const name = open && open !== home ? open.path.slice(open.path.lastIndexOf("/") + 1) : "Home";
+/**
+ * What a page says: the message that was saved as the page, and below it what was written in the channel later, like the answer of an agent.
+ * What somebody asked an agent there is not a part, nor what it said when it only gave the work to others. `from` has how many versions that
+ * message had and the last message that is in the text, so who saves it goes over nothing that they did not see.
+ */
+function bodyOf(guri, { id: channel, path }) {
+  const messages = guri.find("c.id = ? AND m.content ->> '$.text' <> ''", channel);
+  const page = messages.find(({ content }) => content.upto !== undefined);
+  const bots = guri.botsIn(path);
+  const isPart = ({ id, person, author, content: { text, system, child, first, ended } }, i) => id > (page?.content.upto ?? 0) && id !== page?.id && text.trim() && !system && !child && !first && !ended
+    && !(person ? mentionsOf(text).some((name) => bots.includes(name)) : messages[i - 1]?.content.child && messages[i - 1].author === author);
+  const all = [...(page ? [page] : []), ...messages.filter(isPart)];
+  const text = all.map(({ content }) => content.text).join("\n\n");
+  const last = all.map(({ author, at, edited }) => ({ author, at, ...edited })).sort((a, b) => b.at - a.at)[0];
   return {
-    kind: "pages", title: "Wiki",
-    pages: [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, inside: [] }, ...treeOf(channels, ROOT)],
-    page: { channel: open?.id ?? null, name, title: open === home ? "Wiki" : titleOf(name), parts: partsOf(messages, bots), tasks: messages.map(({ content }) => content.child).filter((id) => tasks.has(id)) },
+    message: all[0], parts: all, text, images: sizesIn(text, guri.images),
+    from: `${all[0] ? all[0].edited?.versions ?? 1 : 0}.${Math.max(0, ...all.map(({ id }) => id))}`, edited: Boolean(all[0]?.edited),
+    changed: last && { by: last.author, at: last.at },
   };
 }
 
-export function create({ name, inside }, { guri, bot, tool, person, starter }) {
-  const who = starter ?? person;
-  const home = guri.exists(ROOT) ? guri.join(ROOT, who) : guri.create(ROOT, who);
-  const above = guri.channelPath(inside ? guri.enter(inside, who) : home);
+export async function read({ channel }, { call, ...who }) {
+  const { guri } = who;
+  const pages = pagesFor(who);
+  const home = pages.find(({ path }) => path === ROOT);
+  const open = pages.find(({ id }) => id === Number(channel)) ?? home;
+  const { message, parts, changed, ...body } = open ? bodyOf(guri, open) : { text: "", images: {}, from: "0.0", edited: false };
+  const children = open ? guri.find("c.id = ? AND m.content ->> '$.child' IS NOT NULL", open.id).map(({ content }) => content.child) : [];
+  return {
+    kind: "pages", title: "Wiki",
+    pages: [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, inside: [] }, ...treeOf(pages, ROOT)],
+    page: {
+      channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
+      body: { id: message?.id ?? null, ...body }, changed,
+      tasks: children.length ? (await call("GET /channels")).filter(({ id, task }) => task && children.includes(id)).map(({ id }) => id) : [],
+    },
+  };
+}
+
+/** For a bot, as a text: a page, or all of them, or the ones that have some words. */
+export function look({ channel, q }, who) {
+  const { guri } = who;
+  if (channel) {
+    const { text, from } = bodyOf(guri, pageFor(channel, who));
+    return `from: ${from}\n\n${text}`;
+  }
+  const found = pagesFor(who).flatMap((page) => {
+    if (!q) return [page.path];
+    const text = oneLine(bodyOf(guri, page).text);
+    const at = text.toLowerCase().indexOf(q.toLowerCase());
+    if (at < 0 && !page.title.toLowerCase().includes(q.toLowerCase())) return [];
+    return [`${page.path}: ${text.slice(Math.max(0, at - AROUND), Math.max(0, at) + q.length + AROUND)}`];
+  });
+  return found.join("\n") || "There is no page with that.";
+}
+
+/** Saves the whole text of a page, over the one that was read with `from`. */
+export function save({ channel, text, from = "0.0" }, who) {
+  const { guri, bot, tool } = who;
+  const [versions, upto] = String(from).split(".").map(Number);
+  const person = personOf(who);
+  const by = tool ? bot : person;
+  if (!channel && !guri.exists(ROOT)) guri.create(ROOT, person);
+  const page = pageFor(channel ?? ROOT, who);
+  const { message, parts } = bodyOf(guri, page);
+  if (!String(text).trim()) throw new Fatal("text is missing", 400);
+  if (message) {
+    const seen = parts.filter(({ id }) => id === message.id || id <= upto);
+    const whole = guri.edit(message, { text: seen.map(({ content }) => content.text).join("\n\n"), from: versions, by: seen.at(-1).author }); // so what was in more than one message is in its versions too
+    guri.edit(whole, { text: String(text), from: whole.edited?.versions ?? 1, by });
+    guri.sql("UPDATE messages SET content = jsonb_set(content, '$.upto', ?, '$.quiet', jsonb('true')) WHERE id = ?", Math.max(message.id, upto || 0), message.id);
+  } else {
+    guri.dispatch({ channel: page.id, author: by, content: { text: String(text), upto: 0, quiet: true, ...(tool && { sent: true }) } });
+  }
+  return tool ? "Saved." : { join: page.id };
+}
+
+export function create({ name, inside, text }, who) {
+  const { guri, bot, tool } = who;
+  const person = personOf(who);
+  const home = guri.exists(ROOT) ? guri.join(ROOT, person) : guri.create(ROOT, person);
+  const above = guri.channelPath(inside ? guri.enter(inside, person) : home);
   if (!`${above}/`.startsWith(`${ROOT}/`)) throw new Fatal("a page is inside another one", 400);
   const path = `${above}/${String(name).trim().toLowerCase()}`;
-  const id = guri.exists(path) ? guri.join(path, who) : guri.create(path, who, tool ? bot : who);
-  return tool ? `The page is the channel ${path}.` : { join: id };
+  const isThere = guri.exists(path);
+  const id = isThere ? guri.join(path, person) : guri.create(path, person, tool ? bot : person);
+  if (text && !isThere) save({ channel: id, text }, who);
+  return tool ? `The page ${path} ${isThere ? "was already there" : "is made"}.` : { join: id };
 }

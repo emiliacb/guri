@@ -50,12 +50,14 @@ export const iconButton = (name, label, action, { size = 17, help = label, turn,
 /** A smaller one, in a row. */
 export const act = (name, label, action, props) => iconButton(name, label, action, { size: 15, w: 24, h: 24, radius: 6, ...props });
 
+const RAISED = "#f4f3f2|#302d29"; // `hover` over `raised`, because the program puts one in the place of the other
+
 /** A button with a text. `lead` goes before it, `ink` is another color for it, and `sign` the size of its icon. @param {"" | "primary" | "danger"} [kind] */
 export const button = (label, action, kind = "", { small, lead, icon: name, sign = small ? 13 : 15, ink = "text", ...props } = {}) => {
   const color = kind ? "onaccent" : ink;
   return row({
     ...(small ? { h: 26, px: 10, gap: 5, radius: 7 } : { h: 32, px: 13, gap: 7, radius: 8 }), center: true, sinks: true, role: "button", label, do: action, key: `button ${label}`, shadow: LOW,
-    ...(kind ? { fill: kind === "danger" ? "bad" : "accent" } : { border: "strong", fill: "raised", hover: "hover" }), ...props,
+    ...(kind ? { fill: kind === "danger" ? "bad" : "accent" } : { border: "strong", fill: "raised", hover: RAISED }), ...props,
   }, lead, name && icon(name, { size: sign, color }), text(label, { size: small ? 13 : 14, weight: 500, color }));
 };
 
@@ -65,10 +67,10 @@ export const around = (out, radius) => col({ pin: [-out, -out, -out, -out], radi
 /** A field with its box. */
 export const field = (key, { fill = "raised", py = 8.5, ...props }) => col({ radius: 9, glow: "accent/18", wide: true }, col({ border: "strong", focused: "accent", radius: 9, fill, px: 12, py, wide: true }, { t: "field", key, size: 14, color: "text", wide: true, ...props }));
 
-/** Where a long text is written again, in the place where it is read. `line` is how tall each line is. */
-export const longField = (key, { label, value, size = 14, line, problem }, save, cancel) => {
-  const tall = Math.min(14, value.split("\n").length + 2) * line;
-  return col({ key: `writing ${key}`, wide: true, gap: 8 }, field(key, { label, value, size, line, py: 10, long: true, minh: tall, maxh: 14 * line, fill: "back", keys: { escape: cancel, "cmd+enter": save } }),
+/** Where a long text is written again, in the place where it is read. `line` is how tall each line is, and `least` and `most` how many are seen. */
+export const longField = (key, { label, value, size = 14, line, least = 0, most = 14, problem }, save, cancel) => {
+  const tall = Math.min(most, Math.max(least, value.split("\n").length + 2)) * line;
+  return col({ key: `writing ${key}`, wide: true, gap: 8 }, field(key, { label, value, size, line, py: 10, long: true, minh: tall, maxh: most * line, fill: "back", keys: { escape: cancel, "cmd+enter": save } }),
     problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),
     row({ gap: 8, wide: true, end: true }, button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys: ["Esc"], help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" })));
 };

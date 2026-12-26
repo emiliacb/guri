@@ -1,6 +1,5 @@
 /** The wiki in the browser, with the mouse and with the keyboard. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { Fatal } from "../../src/guri.js";
 import { createBrowser } from "../browser.js";
 import { addTasks, createGateway, provider, until } from "../setup.js";
 
@@ -12,6 +11,13 @@ const names = async (text) => {
   await value('document.activeElement.select?.()');
   await write(text);
 };
+/** Writes the page that is open, after what it says. */
+const adds = async (text) => {
+  await click(".part-edit");
+  await type(text);
+  await click(".part button", "Save");
+  await gone(".part textarea");
+};
 const title = (text) => has(".wiki h1", text);
 
 beforeAll(async () => {
@@ -20,11 +26,14 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(close);
 
-test("a page is written in the field of the messages, and is read with its links", async () => {
+test("a page is written in its place, and is read with its links", async () => {
   await click(".view-link", "Wiki");
-  await has(".wiki .quiet", "What you write below is the first part of the page");
-  await opens("Wiki");
-  await write("We go to [[Lisbon trip]] in `[[code]]`");
+  await has(".wiki .quiet", "Nothing here yet. Write the page");
+  expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
+  await type("lost"); // there is nowhere to write
+  expect(await value('document.querySelector("footer textarea").value')).toBe("");
+  await has(".part-edit", "Write the page");
+  await adds("We go to [[Lisbon trip]] in `[[code]]`");
   await has(".part", "We go to Lisbon trip in [[code]]");
   await gone(".wiki .quiet", "Nothing here yet");
   await click(".page-link.missing", "Lisbon trip");
@@ -56,7 +65,7 @@ test("a page is made from the list, alone or inside another one, and gets anothe
 test("a page is read by its title everywhere, and is never called a channel", async () => {
   expect(await value('document.querySelector("#chat").innerText.toLowerCase().includes("wiki/lisbon")')).toBe(false);
   expect(await value('document.querySelector("#header h1").textContent + "|" + document.title')).toBe("Wiki/Lisbon trip/Where to eat|Where to eat · guri");
-  await click("#where .place", "Where to eat");
+  await click("#left button", "Go to or create");
   await type("where to");
   await has(".option", "Where to eat");
   expect(await value('[...document.querySelectorAll(".option")].some((one) => one.textContent.includes("#wiki"))')).toBe(false);
@@ -70,44 +79,60 @@ test("a page is read by its title everywhere, and is never called a channel", as
   await gone(".menu");
 });
 
-test("a part is changed where it is, with its changes", async () => {
-  await write("Two places near the river");
-  await click(".part .text", "Two places");
-  await click(".part-edit");
+test("a page is changed where it is, with its changes", async () => {
+  await adds("Two places near the river");
+  await has(".part .changed", "Written by emilia, ");
+  await click(".part-edit", "Edit");
   await type(", open on Mondays");
   await press("Enter"); // a line more
   await click(".part button", "Save");
   await has(".part .text", "Two places near the river, open on Mondays");
-  await click(".part .changed", "edited by emilia");
+  await click(".part .changed", "Changed by emilia");
   await click(".change .open", "emilia changed the text");
   await has(".change .version", "Two places near the river");
   await press("Escape");
 });
 
-test("what is half written in a part is still there after the changes of another one", async () => {
-  await write("Closed in winter");
-  await click(".part .text", "Closed in winter");
-  await click(".part:last-child .part-edit");
-  await type(" and in autumn");
-  await click(".part .changed", "edited by emilia");
-  await has(".change");
-  await click(".of-log .button", "Back");
+test("what is half written in a page waits there while another one is open", async () => {
+  await click(".part-edit");
+  await type("Closed in autumn");
+  await click(".pages .row", "Lisbon trip");
+  await title("Lisbon trip");
+  await gone("textarea.part, .part textarea");
+  await click(".pages .row", "Where to eat");
+  await title("Where to eat");
+  await click(".part-edit");
   await click(".part button", "Save");
-  await has(".part .text", "Closed in winter and in autumn");
+  await has(".part .text", "Closed in autumn");
 });
 
-test("what guri says when an agent could not finish is not for changing", async () => {
-  provider.answers.push(new Fatal("no credits are left"));
-  await write("@guri write the prices");
-  await has(".part .text", "could not finish");
-  expect(await value('[...document.querySelectorAll(".part")].at(-1).querySelector(".part-edit").checkVisibility()')).toBe(false);
+test("who saves over a page that somebody else changed is told, and nothing is lost", async () => {
+  const channel = guri.channelId("wiki/lisbon trip/where to eat");
+  await click(".part-edit");
+  await type(" and in winter");
+  const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: "By ana", from: page.body.from }, { person: "emilia" });
+  await click(".part button", "Save");
+  await has(".part .problem", "changed it while you were writing");
+  await click(".part button", "Save");
+  await has(".part .text", "and in winter");
+  await click(".part .changed", "Changed by emilia");
+  await until(() => value('document.querySelectorAll(".change .open").length === 4'), "all the changes");
+  await press("Escape");
 });
 
-test("what an agent did in a page is said with its title", async () => {
-  const region = () => value('document.querySelector(".unseen-text").textContent');
-  provider.answers.push(Bun.sleep(300).then(() => "from ten to six")); // the page has to see that it works
-  await write("@guri write the hours");
-  await until(async () => /^guri (answered|finished) in Where to eat$/.test(await region()), region);
+test("an agent is asked in its own conversation, and what it says there is not in the page", async () => {
+  await click(".page-acts button", "Ask an agent");
+  await opens("@guri");
+  expect(await value("document.activeElement.value")).toBe("In the page [[where to eat]] of Wiki, ");
+  provider.answers.push("It opens at ten");
+  await type("write the hours");
+  await press("Enter");
+  await has(".message .text", "It opens at ten");
+  await click(".view-link", "Wiki");
+  await click(".pages .row", "Where to eat");
+  await title("Where to eat");
+  expect(await value('document.querySelector(".part .text").innerText')).not.toContain("It opens at ten");
 });
 
 test("a task that was asked for in a page is at its end until it is done", async () => {
@@ -121,10 +146,19 @@ test("a task that was asked for in a page is at its end until it is done", async
   await gone(".wiki .task-line");
 });
 
-test("Ctrl+X gives the keys to the page, and Escape gives them back", async () => {
+test("with more than one agent, the one to ask about a page is chosen", async () => {
+  guri.saveAgent({ name: "helper", model: guri.agent("guri").model, password: null });
+  guri.onChange();
+  await until(async () => { await click(".page-acts button", "Ask an agent"); return value('Boolean(document.querySelector(".dialog .option"))'); }, "the agents");
+  await has(".dialog ui-dialog-title", "Ask an agent");
+  await click(".option", "@helper");
+  await opens("@helper");
+  await click(".view-link", "Wiki");
+});
+
+test("the keys are in the page", async () => {
   const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
-  const pick = () => control("x", 88);
-  await pick();
+  await press("ArrowDown");
   await has(".pages .row.chosen");
   await until(async () => { await press("ArrowDown"); return value('document.querySelector(".pages .chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await control("o", 79);
@@ -133,14 +167,15 @@ test("Ctrl+X gives the keys to the page, and Escape gives them back", async () =
   await until(() => value('document.querySelector(".pages .small")?.value === "lisbon trip"'), "its name");
   await press("Escape");
   await gone(".pages .small");
-  await pick();
   await until(async () => { await press("ArrowDown"); return value('document.querySelector(".pages .chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await press("Enter");
   await title("Lisbon trip");
-  await pick();
-  await press("Escape");
-  await gone(".pages .row.chosen");
+  await has(".part.chosen");
+  await press("e");
+  await has(".part textarea");
   await type("to write");
   expect(await value("document.activeElement.value")).toBe("to write");
+  await press("Escape");
+  await gone(".part textarea");
   expect(errors).toEqual([]);
 });

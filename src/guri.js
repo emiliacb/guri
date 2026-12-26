@@ -81,6 +81,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  *   - `end`: comes with the last `text` of a turn in a task. How it ended, or what it asks the person.
  *   - `ended`: comes with a `text`. The id of the channel of a task, for who opened it. Only who can see that channel gets it.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
+ *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
@@ -95,6 +96,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @property {boolean} [sent]
  * @property {number} [child]
  * @property {string} [first]
+ * @property {boolean} [quiet]
  * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
  * @property {Block[]} [blocks]
  * @property {number} [began]
@@ -213,7 +215,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
 
 /**
  * What a path with `view` returns: a list, a board with columns or a tree of pages with the one that is open, that any UI can show, as it
- * wants. `title` goes over the one of the path. It is plain data, and its texts are only text, except the ones of the `parts` of a page.
+ * wants. `title` goes over the one of the path. It is plain data, and its texts are only text, except the one of a page.
  * @typedef {{ kind?: "list", title?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[] }[] } | { kind: "pages", title?: string, pages: PageRow[], page: Page }} View
  */
 /**
@@ -222,7 +224,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @typedef {{ id: string | number, title: string, text?: string, note?: string, agent?: string, mark?: boolean, live?: boolean, since?: number, actions?: ViewAction[] }} Card
  */
 /** @typedef {{ channel: number | null, name: string, title: string, link: string, inside: PageRow[] }} PageRow a page is a channel, or null while nothing is in it. `link` is what goes between [[ and ]] to name it */
-/** @typedef {{ channel: number | null, name: string, title: string, parts: object[], tasks: number[] }} Page `parts` are messages, as GET /messages gives them, and `tasks` the channels of the ones asked there */
+/** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, tasks: number[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `tasks` has the channels of the ones asked there */
 /**
  * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it.
  * @typedef {{ id: string | number, title: string, text?: string, status?: string, inside?: ViewRow[], actions?: ViewAction[] }} ViewRow
@@ -688,7 +690,7 @@ export class Guri extends Db {
 
     if (content.task) return bots.includes(bot);
     if (content.ended) return bot === this.tasks.openerOf(content.ended);
-    if (content.system || content.child || content.first || (!person && said.trim() === ACK) || !bots.includes(bot) || (!person && !this.canTalk(author, bot))) return false;
+    if (content.system || content.child || content.first || content.quiet || (!person && said.trim() === ACK) || !bots.includes(bot) || (!person && !this.canTalk(author, bot))) return false;
     if (isCommand(message)) return bot === (names.find((name) => bots.includes(name)) ?? bots[0]);
     return Boolean(this.pair(path) || names.includes(bot)) && !this.tooManyReplies(message);
   }
@@ -795,4 +797,5 @@ export class Guri extends Db {
   }
 }
 
+export { sizesIn } from "./gateway.js";
 export { Fatal };

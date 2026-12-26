@@ -142,7 +142,7 @@ function openChat(app) {
 
   /** Writes the chosen message again in its place. False if it cannot be changed, or if none is chosen. */
   function changeChosen() {
-    const edit = navigation.center.hasKeys() && chat.querySelector(":is(.message, .part).chosen :is(.edit, .part-edit):not([hidden])");
+    const edit = navigation.center.hasKeys() && chat.querySelector(":is(.message, .page-acts).chosen :is(.edit, .part-edit):not([hidden])");
     if (!edit) return false;
     navigation.center.rest();
     edit.click();
@@ -310,6 +310,8 @@ function openChat(app) {
     const covers = navigation.center.covers();
     [page.hidden, chat.hidden] = [!full, Boolean(full)];
     chat.classList.toggle("paged", Boolean(view && covers));
+    chat.classList.toggle("silent", !navigation.center.hasInput());
+    field.readOnly = !navigation.center.hasInput(); // it still has the keys
     chat.classList.toggle("reading", Boolean(view));
     over.update(view);
     work.follow();
@@ -319,7 +321,7 @@ function openChat(app) {
     top.update(sides.update({ left, right }, isDouble), covers ? view : undefined);
     waiting.update();
     question.update();
-    composer.update(navigation.placeholder(), covers ? undefined : navigation.ways());
+    composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways());
     if (!selecting && !full && !view) conversation.update(); // after what is below it has its height
     words.update();
     places.update();
@@ -341,7 +343,7 @@ function openChat(app) {
 
   addEventListener("mousedown", (event) => { // the keys stay in the field, but where a text is written or selected
     const { target } = event;
-    if (!target.closest("input, textarea, #thread, .parts, #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
+    if (!target.closest("input, textarea, #thread, .part, #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
   thread.addEventListener("pointerdown", ({ target, pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed && !target.closest("form"); });
   addEventListener("pointerup", async () => {

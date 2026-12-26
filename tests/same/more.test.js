@@ -102,7 +102,9 @@ const STATES = {
   "the keys on what comes after the field": [go("ideas"), press("Tab")],
   "a routine that the keys chose": [view("Routines"), down(1)],
   "a card of the board that the keys chose": [view("Board"), down(1)],
-  "a part of a page that the keys chose": [view("Wiki"), above],
+  "the text of a page that the keys chose": [view("Wiki"), above],
+  "a page that is written": [view("Wiki"), click(".part-edit")],
+  "a page without anything": [view("Wiki"), click(".pages .open", "Lisbon")],
   "a switch that is not on yet": [() => {
     const { run } = both.guri.paths.get("GET /settings");
     both.guri.paths.get("GET /settings").run = async (...given) => {

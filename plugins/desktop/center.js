@@ -48,8 +48,9 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
       else if (edits.startOn(id)) center.rest();
       else does.follow(id);
     },
-    /** To a page, a link of a page or a task. */
-    follow: (id) => center.run(id),
+    /** To a page, a link of a page or a task, or another thing that can be done with it, by its key. */
+    follow: (id, key) => center.run(id, key),
+    write: () => { edits.startOn("text"); },
     inside(channel) {
       const { title } = center.shown().pages.find((one) => one.channel === channel);
       navigation.changes.ask(navigation.changes.placeOf({ id: channel, name: app.placeName(channel) }));

@@ -68,39 +68,31 @@
 .pages { position: sticky; top: 0; height: auto; background: none; }
 .pages .plain { margin-top: 0; }
 .pages .nested .open { padding-left: 8px; }
-.pages kbd { margin-left: 8px; font-weight: 400; }
-[data-by="pointer"] .pages kbd { display: none; }
-.wiki h1 { margin-bottom: 14px; font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
+.wiki h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
 .wiki .text { font-size: 15px; line-height: 1.6; }
 .wiki .text h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
-.part + .part { margin-top: 6px; }
-.part .below { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 30px; font-size: 12.5px; }
-.part .avatar { width: 16px; height: 16px; border-radius: 5px; font-size: 9px; }
-.part .avatar.person { border-radius: 50%; }
-.part .face { display: grid; }
-.part .edits { display: contents; }
-.part .changed { margin: 0; font-size: inherit; }
-.part-edit { color: var(--quiet); }
-.body.writing > .below { display: none; }
-[data-by="keys"] .part.chosen { border-radius: 8px; box-shadow: 0 0 0 6px var(--back), 0 0 0 8px var(--accent); }
+.wiki header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.wiki header h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.page-acts { display: flex; gap: 6px; }
+.wiki header:has(+ .writing) .page-acts { visibility: hidden; }
+.part .changed { margin: 0 0 16px; font-size: 12.5px; }
+.part .changed:disabled { cursor: default; text-decoration: none; }
+.part .writes { margin: 0; }
+.part .writes textarea { --most: calc(24lh + 20px); min-height: calc(max(var(--rows), 12) * 1lh + 20px); font-size: 15px; line-height: 1.5; }
+[data-by="keys"] .part.chosen { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 2px; }
 .page-link { display: inline; border-radius: 3px; color: var(--accent); text-decoration: underline 1px; text-underline-offset: 3px; }
 .page-link.missing { color: var(--quiet); text-decoration: none; }
 .page-link.missing span { padding-bottom: 3px; background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px) 0 calc(100% - 2.5px) / 100% 1px no-repeat; box-decoration-break: clone; }
 [data-by="keys"] .page-link.chosen { outline: 2px solid var(--accent); outline-offset: 1px; }
 .wiki article > .quiet { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-@media (hover: hover) and (pointer: fine) {
-  .part .below { opacity: 0; transition: opacity 120ms ease; }
-  .part:is(:hover, :focus-within) .below, [data-by="keys"] .part.chosen .below { opacity: 1; }
-  .part-edit:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-}
 @media (max-width: 759.98px) {
   .of-pages { padding: 20px 14px; }
   .wiki { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .wiki article { order: -1; }
+  .wiki header { row-gap: 10px; margin-bottom: 6px; }
+  .wiki header h1 { flex-basis: 100%; }
+  .wiki header:has(+ .writing) .page-acts { display: none; }
   .pages { position: static; padding-top: 14px; border-top: 1px solid var(--line); }
-}
-@media (max-width: 759.98px), (pointer: coarse) {
-  .part-edit { min-width: 40px; min-height: 40px; }
 }
 
 /* ─── What was changed ─── */

@@ -1,7 +1,7 @@
 /** Changing a message in the terminal, with the keys and with the mouse. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createGateway, until } from "../setup.js";
-import { ESCAPE, UP, createTerminal } from "../terminal.js";
+import { DOWN, ESCAPE, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
@@ -86,22 +86,21 @@ test("going to another channel leaves the message as it was", async () => {
   await press(ESCAPE);
 });
 
-test("a part of a page is changed in its place", async () => {
+test("a page is changed in the input, and what was being written comes back after", async () => {
+  await press("\x15");
   await click("Wiki");
   await sees("Eat fish");
-  await click("Edit", { after: "Eat fish" });
-  await sees("Changing what you wrote");
-  await press(" and rice");
-  await click("Edit", { after: "Eat fish" }); // it is being changed already
-  await press("\r");
+  await click("Edit");
+  await sees("Writing Wiki");
+  await press(" and rice\r");
   await sees("Eat fish and rice");
-  await sees("edited by emilia");
-  await press(PICK);
-  await until(async () => { await press(UP); return seen().includes("Enter changes it"); });
+  await sees("Changed by emilia, ");
+  await until(async () => { await press(DOWN); return seen().includes("Enter changes the page"); });
   await press("\r");
-  await sees("Changing what you wrote");
+  await sees("Writing Wiki");
   await press("\x15\r");
   await sees("write something, or press Escape");
   await press(ESCAPE);
+  await until(() => !seen().includes("Writing Wiki"));
   expect(textOf(inside.part)).toBe("Eat fish and rice");
 });

@@ -185,7 +185,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 
 .paged :is(#goal, #view, #question, #waiting, #where, #tools) { display: none; }
 .reading #view { display: none; }
-.paged footer { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; } /* its field still has the keys */
+.silent footer { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; } /* its field still has the keys */
 .page { flex: 1; min-height: 0; overflow: hidden auto; padding: 36px max(20px, (100% - 640px) / 2) 44px; }
 .page h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.35; overflow-wrap: anywhere; }
 .quiet { color: var(--quiet); }

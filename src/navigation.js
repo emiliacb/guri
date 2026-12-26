@@ -47,7 +47,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const editing = createEditing({ app, field, redraw });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek: (start) => api.seek(start), change: editing.start, copy: (text) => api.copy(text, copier), redraw });
+  const center = createCenter({ app, changes, act: sides.act, edit, go, seek: (start) => api.seek(start), change: editing.start, tell: tellAgent, pickFrom: (...what) => seeker.openList(...what), copy: (text) => api.copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
@@ -59,7 +59,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined });
   }
 
-  const matches = () => hidden || editing.now() || center.covers() ? { items: [], choosing: false } : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
+  async function tellAgent(name, text) {
+    await app.visit(`@${name}`).then(() => field.set(text), warn);
+    redraw();
+  }
+
+  const matches = () => hidden || editing.now() || !center.hasInput() ? { items: [], choosing: false } : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
 
   /** Asks the gateway for a change, and says what went wrong. */
   function edit(path, input) {
@@ -144,7 +149,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   function turn(step) {
     const { kind } = center.shown() ?? {};
     const now = sides.where() ?? (center.hasKeys() ? "center" : "text");
-    const has = { text: !center.covers(), left: true, center: center.covers() || kind === "pages", right: kind !== "board" };
+    const has = { text: center.hasInput(), left: true, center: !center.hasInput() || kind === "pages", right: kind !== "board" };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
     const next = parts[(parts.indexOf(now) + step + parts.length) % parts.length];
     release();
@@ -168,7 +173,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (key === "?" && keys && isShortcut) {
       api.leave();
       release();
-      seeker.openList((text) => shortcuts.listOf(text, { master: app.master(), press: api.press }), "a key, or what it does");
+      seeker.openList((text) => shortcuts.listOf(text, { master: app.master(), press: api.press }), { heading: "Keys", hint: "a key, or what it does", isKeys: true });
       return true;
     }
     if (JUMPS[key]) {
@@ -210,7 +215,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     }
     if (key === "backspace" && erase()) return true;
     if (key === "left" || key === "right") {
-      if (field.text() && !center.covers()) return false;
+      if (field.text() && center.hasInput()) return false;
       release();
       sides.enter(key);
       state.notice = "";
@@ -229,7 +234,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** The `part` where the keys are, what there is to know there, and some of its keys. */
   function whereabouts() {
     if (secrets.asking()) return { part: "Account", ways: [hint("enter", "saves"), hint("escape", "cancels")] };
-    if (seeker.asked()) return { part: seeker.asked().list ? "Keys" : "Search", ways: [hint("enter", "goes"), hint("up down", "choose"), hint("escape", "cancels")] };
+    if (seeker.asked()) return { part: seeker.asked().heading ?? "Search", ways: [hint("enter", "goes"), hint("up down", "choose"), hint("escape", "cancels")] };
     if (sides.isOpen()) return sides.hints();
     if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: [hint("enter", center.naming().renames ? "renames it" : "creates it"), hint("escape", "cancels")] };
     const [first, ...others] = api.ways() ?? [];
@@ -362,14 +367,13 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     placeholder() {
       if (editing.now()) return "";
       const { state: is } = app.places().find(({ id }) => id === state.channel)?.task ?? {};
-      if (center.shown()?.kind === "pages") return "Add to this page, or ask @an agent to do it";
       return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again" }[is] ?? "";
     },
     /** What can be done now with a message or in the center, each one with what a click does, or the `key` that it is. */
     ways() {
       if (seeker.asked() || sides.isOpen()) return;
-      const { author } = editing.now() ?? {};
-      return author && !center.covers() ? [{ text: `Changing what ${author === state.person ? "you" : author} wrote` }, hint("enter", "saves"), hint("escape", "leaves it as it was")] : center.ways();
+      const { author, title } = editing.now() ?? {};
+      return author && !center.covers() ? [{ text: title ? `Writing ${title}` : `Changing what ${author === state.person ? "you" : author} wrote` }, hint("enter", "saves"), hint("escape", "leaves it as it was")] : center.ways();
     },
     /** The line below: what whereabouts() says, and the key that shows `all` of them, while it would not be written. */
     hints() {

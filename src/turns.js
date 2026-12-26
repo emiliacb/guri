@@ -6,7 +6,7 @@ const MAX_TURNS = 200; // finished turns a bot keeps in memory
 
 /** What a message said when it was written, which is what decides who answers it. A change of its text wakes nobody. */
 export const saidIn = ({ said, content }) => said ?? content.text;
-export const isCommand = (message) => message.person && saidIn(message).startsWith("/");
+export const isCommand = (message) => message.person && !message.content.quiet && saidIn(message).startsWith("/");
 /** Who started a turn, and with what. */
 export const askedIn = (rows) => rows.find((row) => row.asks);
 
