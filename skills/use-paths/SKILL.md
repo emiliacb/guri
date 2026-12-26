@@ -99,19 +99,20 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | agent/color | bot | color, and name for the person who asks. The tool color |
 | session/quit | person, bot | /quit, and the tool quit |
 | message/read, message/recall, bash/run | bot | channel, words, command. The tools read, recall and bash |
-| view/refresh | code | path. What that view returns changed: the event refresh says it to every screen |
+| view/refresh | plugin | path. What that view returns changed: the event refresh says it to every screen |
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | code | What the plugin of a way to log in uses |
-| program/run | code | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses |
+| program/run | plugin | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
-| agent/machines, agent/machines/refresh | code | What the machine of each bot does, and that it changed |
+| agent/machines | code | What the machine of each bot does |
+| agent/machines/refresh | plugin | That it changed |
 | model/ask | code | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
 | bridge/<name>/open, /send, /typing | code | What connects another service, as skills/make-plugin says |
 | <ui>/ui/open | code | It runs in the screen, not in the gateway |
 
-A path with a method is a route. One without it is not: a person reaches the ones with `slash` as a /command, in `POST /messages`, and a bot the ones with `as` as a tool, and the rest with `call`. The /commands are only /help, /clear, /compact, /settings and /quit, and the ones of the plugins: people ask a bot for everything else, and what is only theirs is in the settings, which a screen shows and a message does not open. So a code or a password never stays in a channel, where the bots read. The ones of code spend or give a key or an account, so only guri and the plugins run them.
+A path with a method is a route. One without it is not: a person reaches the ones with `slash` as a /command, in `POST /messages`, and a bot the ones with `as` as a tool, and the rest with `call`. The /commands are only /help, /clear, /compact, /settings and /quit, and the ones of the plugins: people ask a bot for everything else, and what is only theirs is in the settings, which a screen shows and a message does not open. So a code or a password never stays in a channel, where the bots read. The ones of code spend or give a key or an account, so only guri and the plugins run them, and the ones of plugin only a plugin that says it in its `uses`, while it does something for somebody.
 
 A channel can be its id, its path, or @name for the private conversation with that agent. A name can have single spaces, which here go as they are, like `terminal/new trip`: only who writes one in the text of a screen puts it between quotes. What moves the screen returns the id of the channel in `join`: keep that one, because the path can change. In a private conversation the status is the one of the agent. `before` is the one it goes above, or null for the end.
 

@@ -22,7 +22,6 @@ const START_MS = 180_000;
 const REQUEST_MS = 60_000;
 const POLL_MS = 500;
 const LATE_MS = 1_000; // what the news of the start of a command can take
-const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 const KILLED = 137; // how a program ends when it is stopped by force
 const UP = ["ready", "idle", "running"];
 const PASSING = ["machine_not_running", "sandbox_not_ready", "sandbox_stopping", "sandbox_resuming"]; // nothing was done, and it can be once the machine is there
@@ -45,7 +44,6 @@ const DELETED = "the one before was deleted in boat, with its files";
  * @type {Map<string, { last: Promise<any>, id?: string, prepared?: boolean, until: number, expired?: string, gone?: string, now?: { state: string, at: number, text?: string, again?: number } }>}
  */
 const machines = new Map();
-const timers = new Map(); // by the folder of the data, the one of the next machine that goes to sleep
 const settingsOf = ({ settings }) => ({ ...SETTINGS, ...settings });
 
 /** What makes a machine another one, as boat keeps it: the channel by its id, because its name can change. */
@@ -271,18 +269,15 @@ export async function wake(_, who) {
 }
 
 /** agent/machines. It asks nothing to boat: what is not starting is on until boat stops it. */
-export function list(_, { dir, call }) {
+export function list(_, { dir }) {
   const saved = memoryOf(dir).machines;
   const inMemory = [...machines].filter(([name, { now }]) => now && name.startsWith(`${dir} `)).map(([name]) => name.slice(dir.length + 1));
-  const ends = Object.values(saved).map(({ until }) => until).filter((until) => until > Date.now());
 
-  clearTimeout(timers.get(dir));
-  if (ends.length) timers.set(dir, setTimeout(() => call("agent/machines/refresh"), Math.min(Math.min(...ends) - Date.now(), LONGEST_MS)).unref());
   return [...new Set([...Object.keys(saved), ...inMemory])].map((key) => {
     const [bot, channel, person] = key.split("/");
     const { now } = machines.get(`${dir} ${key}`) ?? {};
     const until = saved[key]?.until;
-    const doing = now && now.state !== "on" ? now : until > Date.now() ? { state: "on", text: now?.text } : { state: "asleep", at: until };
+    const doing = now && now.state !== "on" ? now : until > Date.now() ? { state: "on", text: now?.text, until } : { state: "asleep", at: until };
     return { bot, channel: Number(channel), person, ...doing };
   });
 }
@@ -311,9 +306,6 @@ export async function run({ command, env, input, seconds, maxChars, home }, who)
     }
   }
 }
-
-/** bash/run, only to say in its `help` what is true here */
-export const bash = (_, { before }) => before();
 
 /** agent/place */
 export const place = (_, { bot }) => ({

@@ -8,8 +8,8 @@ import { sizesIn } from "./gateway.js";
 
 /**
  * What a machine of a bot does: `starting` is a new one, and `waking` one that starts again with its files. `at` is since when, `text` why it
- * waits, why it failed or that its files are gone, and `again` when it tries again, or when the person can if it `failed`. The times are in milliseconds.
- * @typedef {{ bot: string, channel: number, person: string, state: "starting" | "waking" | "on" | "asleep" | "failed", at?: number, text?: string, again?: number }} Machine
+ * waits, why it failed or that its files are gone, and `again` when it tries again, or when the person can if it `failed`. One that is on has in `until` when it stops by itself, and then guri asks again what they do. The times are in milliseconds.
+ * @typedef {{ bot: string, channel: number, person: string, state: "starting" | "waking" | "on" | "asleep" | "failed", at?: number, text?: string, again?: number, until?: number }} Machine
  */
 
 /** How a channel is shown to a person: a private conversation has the name of who it is with. */
@@ -26,11 +26,16 @@ function shownOf(guri, content) {
   return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(Object.keys(images).length && { images }) };
 }
 
+const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
+
 /** Asks the plugin that has the machines of the bots what each one does now, and keeps what it says in `guri.machines`. */
 export async function readMachines(guri) {
   try {
     guri.machines = await guri.call("agent/machines");
     guri.onChange();
+    clearTimeout(guri.sleeping);
+    const next = Math.min(...guri.machines.map(({ until }) => until).filter(Boolean)) - Date.now();
+    if (next < Infinity) guri.sleeping = setTimeout(() => readMachines(guri), Math.max(1_000, Math.min(next, LONGEST_MS))).unref();
   } catch (error) { if (!guri.stopped) console.error(`agent/machines: ${error.message}`); }
 }
 

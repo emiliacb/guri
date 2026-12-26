@@ -1,6 +1,7 @@
 /**
  * The programs that have the plugins, and how the gateway asks them for what they do: over HTTP, on a file of the folder of the data.
- * One has all the included plugins, and each plugin of the folder of the data has its own, away from the keys of the others.
+ * One has all the included plugins, and each plugin of the folder of the data has its own, away from the keys of the others. A plugin
+ * without "uses" is still imported in the gateway, except its providers.
  *
  * A request is POST /<plugin>/<function> with { input, who, gateway } in JSON, and the answer is what the function returns, or { error, fatal, badAccount }.
  * Closing the request stops the function. A program opens with the first request, and again with the next one if it died: that is an error
