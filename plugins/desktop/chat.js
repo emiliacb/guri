@@ -66,6 +66,7 @@ export function createChat({ app, window, image, address }) {
   let shownBar;
   let shownTitle;
   let reached; // what the arrows chose the last time
+  let found = navigation.center.found();
   let only = "all"; // the agent whose work is seen
   let attaching = Promise.resolve();
   let over = false; // whether the right sidebar is over the conversation, when it does not fit beside it
@@ -132,6 +133,7 @@ export function createChat({ app, window, image, address }) {
     followSmall();
     work.follow();
     const messages = app.messages(channel);
+    if (found !== navigation.center.found()) size = Math.max(size, messages.length - messages.findIndex(({ id }) => `message ${id}` === navigation.center.chosen()) + 1);
     const shown = messages.slice(-size);
     const queue = work.queued(channel).filter((one) => !edits.isOn(one)); // the one that is being changed is where it is written
     const seen = isSeen("left");
@@ -150,7 +152,7 @@ export function createChat({ app, window, image, address }) {
         headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
         goal,
         shownView ? center.tree(shownView, room) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek }),
-        navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused })),
+        navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused })),
       right && part("right"),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
@@ -169,8 +171,9 @@ export function createChat({ app, window, image, address }) {
     const asked = navigation.question.shown();
     const answer = asked?.choices[asked.chosen]?.number;
     const next = at >= 0 ? `word ${at}` : String(navigation.center.chosen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
-    if (next !== reached && next) window.send({ [next.startsWith("heading ") ? "top" : "reveal"]: next });
-    reached = next;
+    if (found !== navigation.center.found()) window.send({ center: `around ${next}` });
+    else if (next !== reached && next) window.send({ [next.startsWith("heading ") ? "top" : "reveal"]: next });
+    [reached, found] = [next, navigation.center.found()];
     const agent = navigation.sidebar("right").tabs.find(({ current }) => current)?.path ?? "all";
     if (agent !== only) window.send({ reveal: `agent ${only = agent}` });
   }
@@ -294,9 +297,16 @@ export function createChat({ app, window, image, address }) {
       field.replace("", /\S$/.test(field.before()) ? " @" : "@");
       window.send({ focus: "draft" });
     },
+    quote(id) {
+      navigation.center.run(`message ${id}`, "q");
+      focus = "draft";
+    },
+    unquote: () => navigation.quoting.leave(),
+    find: (id, where) => navigation.find({ id, channel: where }),
     async take(id, edits) {
-      const back = await navigation.edit("DELETE /messages/:id", { id });
-      if (back && edits) field.set([back.text, field.text()].filter(Boolean).join("\n"));
+      const words = await navigation.takeBack(id);
+      if (!edits) navigation.quoting.leave();
+      else if (words) field.set([words, field.text()].filter(Boolean).join("\n"));
     },
     send,
     images: () => window.send({ pick: { title: "Attach images", do: ["attach"] } }),
