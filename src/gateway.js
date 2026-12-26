@@ -226,7 +226,7 @@ export async function tryOut(dir) {
       const gateway = connect({ unix: join(copy, SOCKET) });
       const late = Bun.sleep(CHECK_MS).then(() => { throw new Error("the screens get nothing"); });
       await Promise.race([late, gateway.call("POST /sessions", { name: person, password: person })]);
-      await Promise.race([late, new Promise((resolve, reject) => { gateway.listen(resolve).catch(reject); })]);
+      await Promise.race([late, new Promise((resolve, reject) => { gateway.listen((event) => event === "hello" ? resolve() : reject(new Error("the screens get nothing"))).catch(reject); })]);
       await Promise.race([late, gateway.call("GET /paths")]);
       gateway.close();
       const { failed, text } = await guri.run("person", "help", [], { rows: [], channel: null }, BOT);

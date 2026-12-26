@@ -50,12 +50,12 @@ export function createPaths(guri) {
   /** The path of the channel that a bot named, as the person names it, or of the one where it answers. It has to be one that it can use there. */
   const reach = (named, who) => {
     const here = guri.channelPath(who.channel);
-    const path = named ? guri.pathOf(named, personOf(who)) : here;
+    const path = named ? guri.pathOf(named, who.starter ?? who.person) : here;
     if (!`${path}/`.startsWith(`${here}/`) && !guri.visible(who.bot, here).includes(path)) throw new Error(`you cannot use ${path} here`);
     return path;
   };
-  /** Whose channels these are: the person behind the work, also when another bot gave it. */
-  const personOf = ({ person, starter = person }) => starter;
+  /** Whose channels these are: for a bot, the person behind the work, also when another bot gave it. */
+  const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
   const actorOf = ({ tool, bot, person }) => tool ? bot : person;
   const nameOf = (written) => String(written).replace(/^@/, "");
   /** The channel that was named, or the one of the turn. The person has to be in it. */
@@ -481,7 +481,7 @@ export function createPaths(guri) {
       /** `Program` in gateway.js says what it takes. */
       run(program, who) {
         // Everything here can be read by any program, so two people never share it.
-        if (personOf(who) !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here. For more people, turn on a plugin that gives each one another machine`);
+        if ((who.starter ?? who.person) !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here. For more people, turn on a plugin that gives each one another machine`);
         const secrets = [...guri.paths.values()].flatMap(({ secrets: own = [], key }) => [...own, key?.env ?? ""]);
         return runProgram(program, { signal: who.signal, folder: workspace, secrets });
       },
@@ -506,7 +506,7 @@ export function createPaths(guri) {
       params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds"], help: "the next step of a bot, from the provider or the agent that has its model",
       /** With the key or the account that its path says it needs. */
       async run({ model, ...request }, who) {
-        const payer = personOf(who);
+        const payer = who.starter ?? who.person;
         const { path, account } = guri.models.find(({ name }) => name === model) ?? {};
         if (!path) throw new Fatal(`no provider offers the model ${model}`);
         const { key } = guri.paths.get(path);
