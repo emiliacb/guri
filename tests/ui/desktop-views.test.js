@@ -195,3 +195,21 @@ test("with more than one agent, the one to ask about a page is chosen", async ()
   await key("enter");
   await until(() => desktop.text("draft").startsWith("In the page [["), "the text for the agent");
 });
+
+
+test("[[ completes the name of a page, with the keys and with the mouse", async () => {
+  await press("Wiki");
+  await press("Lisbon trip");
+  await press("Edit");
+  await until(() => focus() === "edit");
+  await write(" [[lisb");
+  await until(() => desktop.nodes().some(({ key: name }) => name === "fits 0"), "the page that fits");
+  await key("enter");
+  await write(" and [[lisb");
+  await until(() => desktop.nodes().some(({ key: name }) => name === "fits 0"), "the page that fits again");
+  await press("fits 0");
+  await until(() => !desktop.nodes().some(({ key: name }) => name === "fits 0"), "nothing else to choose");
+  await key("cmd+enter");
+  await until(() => !desktop.nodes().some(({ key: name }) => name === "writing edit"), "the page saved");
+  expect(guri.find("m.content ->> '$.text' LIKE '%[[Lisbon trip]] and [[Lisbon trip]]'")).toHaveLength(1);
+});

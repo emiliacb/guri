@@ -1,5 +1,5 @@
 /** Changing what somebody wrote, in its place. A conversation and a page of the wiki do it the same way. */
-import { canEdit, editedBy, halfOf, keepHalf, saveText, tellUnsaved } from "/ui.js";
+import { canEdit, editedBy, halfOf, keepHalf, linksFor, saveText, tellUnsaved } from "/ui.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { textForm } from "./text.js";
@@ -26,7 +26,8 @@ export function createEdits({ app, navigation, redraw, close }) {
     const half = halfOf(app, message);
     let { from } = half;
     const write = (written) => keepHalf(app, id, written === content.text ? undefined : { from, written });
-    const form = textForm({ text: content.text, written: half.written, label: message.title ?? `What ${author} wrote`, write, close() {
+    const fits = (now, at) => linksFor(navigation.center.shown()?.pages ?? [], now, at);
+    const form = textForm({ fits, text: content.text, written: half.written, label: message.title ?? `What ${author} wrote`, write, close() {
       keepHalf(app, id);
       form.remove();
       body.classList.remove("writing");

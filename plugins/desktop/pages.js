@@ -20,7 +20,7 @@ function bodyNodes(app, { text: message }, chosen) {
 function textNodes(app, page, { edits, chosen }) {
   const { text: message, body, changed } = page;
   const about = changed && `${body.edited ? "Changed" : "Written"} by ${changed.by}, ${when(changed.at)}`;
-  return col({ key: "part text", wide: true, chosen: chosen === "text" }, chosen === "text" && around(4, 8),
+  return col({ key: "part text", wide: true, chosen: chosen === "text" }, chosen === "text" && (about ? around(4, 8) : col({ pin: [0, -4, -4, -4], radius: 8, ring: true })),
     about && row({ pt: 1.5, pb: 16 }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", help: "What it said before" }) : text(about, { size: 12.5, color: "quiet" })),
     edits.formOf(message, { least: 12, most: 24 }) ?? (body.text && col({ wide: true, gap: 8 }, bodyNodes(app, page, chosen))));
 }

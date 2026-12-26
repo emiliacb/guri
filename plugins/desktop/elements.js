@@ -68,11 +68,12 @@ export const around = (out, radius) => col({ pin: [-out, -out, -out, -out], radi
 export const field = (key, { fill = "raised", py = 8.5, ...props }) => col({ radius: 9, glow: "accent/18", wide: true }, col({ border: "strong", focused: "accent", radius: 9, fill, px: 12, py, wide: true }, { t: "field", key, size: 14, color: "text", wide: true, ...props }));
 
 /** Where a long text is written again, in the place where it is read. `line` is how tall each line is, and `least` and `most` how many are seen. */
-export const longField = (key, { label, value, size = 14, line, least = 0, most = 14, problem }, save, cancel) => {
+export const longField = (key, { label, value, size = 14, line, least = 0, most = 14, problem, fits = [], chosen }, save, cancel) => {
   const tall = Math.min(most, Math.max(least, value.split("\n").length + 2)) * line;
-  return col({ key: `writing ${key}`, wide: true, gap: 8 }, field(key, { label, value, size, line, py: 10, long: true, minh: tall, maxh: most * line, fill: "back", keys: { escape: cancel, "cmd+enter": save } }),
+  const choosing = fits.length > 0 && { up: [key, "move", -1], down: [key, "move", 1], enter: [key, "link", chosen], tab: [key, "link", chosen], escape: [key, "hide"] };
+  return col({ key: `writing ${key}`, wide: true, gap: 8 }, field(key, { label, value, size, line, py: 10, long: true, minh: tall, maxh: most * line, fill: "back", keys: { escape: cancel, "cmd+enter": save, ...choosing } }),
     problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),
-    row({ gap: 8, wide: true, end: true }, button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys: ["Esc"], help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" })));
+    row({ gap: 8, wide: true, end: true }, fits.map(({ title }, i) => button(title, [key, "link", i], "", { small: true, key: `fits ${i}`, ...(i === chosen && { border: "accent" }) })), space(), button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys: ["Esc"], help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" })));
 };
 
 const letters = new Intl.Segmenter();

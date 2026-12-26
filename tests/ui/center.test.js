@@ -97,6 +97,16 @@ test("a page is written in the input, which is only there meanwhile, and its lin
   expect(listed()).not.toContain("#wiki");
 });
 
+test("[[ completes the name of a page while one is written", async () => {
+  await click("Write the page");
+  await sees("Writing Lisbon trip");
+  await press("Back to [[wi");
+  await until(() => seen().split("\n").some((row) => row.trim().endsWith("Wiki") && row.includes("›")) || terminal.chosen().includes("Wiki"), () => `the page that fits:\n${seen()}`);
+  await press("\t", "\r");
+  await sees("Back to Wiki");
+  await reads("Lisbon trip");
+});
+
 test("a new page gets its name in the list of the pages", async () => {
   await click("+ New page");
   await press("museums\r");

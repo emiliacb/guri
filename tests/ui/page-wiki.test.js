@@ -215,3 +215,27 @@ test("the keys are in the page", async () => {
   await gone(".part textarea");
   expect(errors).toEqual([]);
 });
+
+
+test("[[ completes the name of a page, with the keys and with the mouse", async () => {
+  await click(".pages .row", "Lisbon trip");
+  await title("Lisbon trip");
+  await click(".part-edit");
+  await type("See [[wher");
+  await has(".fits [aria-selected=true]", "Where to eat");
+  await press("Enter");
+  await gone(".fits button");
+  await type(" and [[");
+  await has(".fits button", "Prices");
+  await press("Escape");
+  await gone(".fits button");
+  await type("pri");
+  await has(".fits button", "Prices");
+  for (const _ of "[[pri") await press("ArrowLeft");
+  await gone(".fits button");
+  for (const _ of "[[pri") await press("ArrowRight");
+  await click(".fits button", "Prices");
+  expect(await value('document.querySelector(".part textarea").value')).toContain("See [[Where to eat]] and [[Prices]]");
+  await click(".part button", "Save");
+  await has(".part .page-link:not(.missing)", "Prices");
+});
