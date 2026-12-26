@@ -71,5 +71,5 @@ export function pinnedRows(asked, first, room, width) {
   return rows.slice(0, next ? next.start - first : rows.length);
 }
 
-/** What goes before the input: the name of the channel, or in gray that there is none. */
-export const labelOf = (channel) => channel ? fill(idle, channel, paint(36, `${channel}> `)) : fill(nowhere, "no channel", paint(90, "no channel> "));
+/** What goes before the input: the name of the channel, or a gray # if there is none. */
+export const labelOf = (channel) => channel ? fill(idle, channel, paint(36, `${channel}> `)) : fill(nowhere, "#", paint(90, "#> "));

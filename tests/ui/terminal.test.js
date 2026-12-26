@@ -18,12 +18,12 @@ beforeAll(async () => {
 });
 
 test("it starts without a channel, and a message has nowhere to go", async () => {
-  await sees("No channel is open");
+  await sees("Message…");
   await press("hello\r");
-  await sees("go to a channel first");
+  await sees("A channel is missing");
   await sees("hello");
-  await press("\x05\x15", "#terminal\r");
-  await until(() => !shown().includes("No channel is open"));
+  await press(ESCAPE, "\x05\x15", "#terminal\r");
+  await until(() => !shown().includes("Message…"));
 });
 afterAll(() => terminal.screen.kill());
 
@@ -92,15 +92,15 @@ test("two Backspaces with nothing written leave the channel, and holding it down
   await press("abc");
   for (let i = 0; i < 9; i++) { terminal.screen.terminal.write("\x7f"); await Bun.sleep(30); }
   await Bun.sleep(300);
-  expect(shown()).not.toContain("No channel is open");
+  expect(shown()).not.toContain("Message…");
   await press("a", "\x7f", "\x7f");
   await Bun.sleep(200);
-  expect(shown()).not.toContain("No channel is open");
+  expect(shown()).not.toContain("Message…");
   await press("x", "\x7f");
   for (let i = 0; i < 2; i++) { await Bun.sleep(150); await press("\x7f"); }
-  await sees("No channel is open");
+  await sees("Message…");
   await press("#terminal\r");
-  await until(() => !shown().includes("No channel is open"));
+  await until(() => !shown().includes("Message…"));
 });
 
 test("the master key moves a channel among the ones of its level, and the people stay", async () => {
@@ -353,7 +353,7 @@ test("who was invited chooses their password", async () => {
     await until(() => said.includes(label), label);
     other.terminal.write(`${line}\r`);
   }
-  await until(() => said.includes("No channel is open"), () => said.slice(-500));
+  await until(() => said.includes("Message…"), () => said.slice(-500));
   expect(said).not.toContain("the password of bea");
   other.kill();
 });
