@@ -23,7 +23,7 @@ test("without a wiki there is one empty page, and the first one creates it", asy
   const { pages, page } = await read(inside);
   expect(pages).toEqual([
     { name: "Home", title: "Wiki", channel: guri.channelId("wiki"), link: "wiki", inside: [] },
-    { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", inside: [] }] },
+    { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", also: ["lisbon trip/museums"], inside: [] }] },
   ]);
   expect(page).toMatchObject({ channel: inside, name: "museums", title: "Museums", body: { text: "" } });
   expect(await create("lisbon trip")).toBe(trip);
@@ -72,6 +72,23 @@ test("a page says its headings, and who links to it of the pages that the person
   const ana = await client(guri).login("ana");
   guri.join("wiki/cities", "ana");
   expect((await ana.ask(`GET /wiki?channel=${page}`)).page).toMatchObject({ body: { text: "One\n\n# Alone, [[cities]]" }, lists: [] });
+});
+
+test("a link still goes to a page that has another name now, or that is not the only one with it", async () => {
+  const page = await create("hotels");
+  await save(await create("plan"), "See [[Hotels]]");
+  await emilia.ask("PATCH /channels/:channel".replace(":channel", String(page)), { name: "where to sleep" });
+  const backs = async (id) => (await read(id)).page.lists.flatMap(({ rows }) => rows.map(({ title }) => title));
+  expect(await backs(page)).toEqual(["Plan"]);
+  const other = await create("hotels");
+  expect([await backs(page), await backs(other)]).toEqual([[], ["Plan"]]); // the one that has the name now goes first
+  const roman = await create("hotels", await create("rome"));
+  expect(await backs(other)).toEqual(["Plan"]);
+  await save(await create("tour"), "[[rome/hotels]]");
+  for (const [id, name] of [[other, "inns"], [guri.channelId("wiki/rome"), "roma"], [roman, "rooms"]]) {
+    await emilia.ask(`PATCH /channels/${id}`, { name });
+    expect(await backs(roman)).toContain("Tour");
+  }
 });
 
 test("words are found in the pages that the person sees, whatever their accents are", async () => {

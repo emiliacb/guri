@@ -42,10 +42,16 @@ const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = 
 }));
 
 /** The tree in one list, each page with its `depth`. */
-const pagesOf = (pages, depth = 0) => listed(pages, "pages").flatMap(({ name, title, channel, link, inside = [] }) => {
+const pagesOf = (pages, depth = 0) => listed(pages, "pages").flatMap(({ name, title, channel, link, also = [], inside = [] }) => {
   if (channel === undefined || !line(name)) throw new Error("each page needs a channel and a name");
-  return [{ name: line(name), title: line(title) || line(name), channel, link: line(link ?? name).toLowerCase(), depth }, ...pagesOf(inside, depth + 1)];
+  return [{ name: line(name), title: line(title) || line(name), channel, link: line(link ?? name).toLowerCase(), also, depth }, ...pagesOf(inside, depth + 1)];
 });
+
+/** The page that a [[name]] goes to: the one that is called so, or else one that `also` was. */
+export function pageOf(pages, name) {
+  const word = name.trim().toLowerCase();
+  return pages.find(({ link }) => link === word) ?? pages.find(({ also }) => also.includes(word));
+}
 
 /**
  * It throws if something is wrong.

@@ -7,7 +7,7 @@ import { canEdit, saveText } from "./editing.js";
 import { workOf } from "./jobs.js";
 import { hint } from "./keys.js";
 import { threadOf } from "./thread.js";
-import { channelIn, readView, viewOf } from "./view.js";
+import { channelIn, pageOf, readView, viewOf } from "./view.js";
 
 const EMPTY = {
   list: "Nothing here yet. Ask an agent for it in any conversation.",
@@ -106,7 +106,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
   /** A page that is not there is created. */
   function follow(name) {
     at = undefined;
-    const page = shown().pages.find(({ link }) => link === name.toLowerCase());
+    const page = pageOf(shown().pages, name);
     if (page) return go(page.channel ?? `#${keeper().channel}`);
     create(name);
   }

@@ -1,5 +1,5 @@
 /** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
-import { lasted, linksIn, when } from "guri/ui";
+import { lasted, linksIn, pageOf, when } from "guri/ui";
 import { rowOf, textOf } from "./hits.js";
 import { lineRow } from "./line.js";
 import { headingsAt, markdownRows, paint, wrap } from "./markdown.js";
@@ -86,12 +86,12 @@ function treeLines({ pages, page }, width, { chosen, run, naming, small }) {
 /** The words of a link stay in one row. */
 const marked = (text) => clean(text).replace(/\[\[[^[\]\n]+\]\]/g, (link) => link.replaceAll(" ", SPACE));
 
-/** The rows of a text where each [[name]] can be pressed. */
-function linkedRows(text, width, { chosen, run }) {
+/** The rows of a text where each [[name]] can be pressed. The one of a page that is not there is gray. */
+function linkedRows(text, width, { chosen, run, pages }) {
   const names = linksIn(text);
   return markdownRows(marked(text), width).map((row) => rowOf(...row.split(/(\[\[[^[\]]+\]\])/).filter(Boolean).map((part) => {
     const name = part.match(/^\[\[(.+)\]\]$/)?.[1].replaceAll(SPACE, " ").trim();
-    return names.includes(name) ? { text: paint(`link ${name}` === chosen ? 7 : "4;36", name), run: () => run(`link ${name}`) } : part;
+    return names.includes(name) ? { text: paint(`link ${name}` === chosen ? 7 : pageOf(pages, name) ? "4;36" : "4;90", name), run: () => run(`link ${name}`) } : part;
   })));
 }
 
@@ -116,7 +116,7 @@ function pageLines(view, width, on) {
   const about = changed && { text: paint(90, ` ${body.edited ? "Changed" : "Written"} by ${clean(changed.by)}, ${when(changed.at)}`), ...(body.edited && { run: () => on.run("text", "h") }) };
   return [
     ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 32))), does(body.text ? "Edit" : "Write the page", "e"), "  ", agents.length ? does("Ask an agent", "a") : ""), ...(about ? [rowOf(about)] : []), ""] }] : []),
-    ...(body?.text ? bodyLines(view.page, width - 2, on) : []),
+    ...(body?.text ? bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
     ...(body?.text ? [{ rows: [""] }] : []),
     ...said(view, width),
     ...lists.flatMap(({ title: name, rows }, list) => [{ rows: [paint(90, ` ${clean(name)}`)] }, ...rows.map((row, i) => ({ index: `row ${list} ${i}`, rows: [rowOf(" ", { text: paint(`row ${list} ${i}` === on.chosen ? 7 : "4;36", clean(row.title)), run: () => on.run(`row ${list} ${i}`) }, paint(90, `  ${short(clean(row.text ?? ""), Math.max(1, width - 4 - Bun.stringWidth(row.title)))}`))] })), { rows: [""] }]),

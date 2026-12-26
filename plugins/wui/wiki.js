@@ -1,5 +1,5 @@
 /** A page of the wiki: the pages at its side, and its text, which anybody can change in its place. What a click does is in createCenter(). */
-import { linksIn, when } from "/ui.js";
+import { linksIn, pageOf, when } from "/ui.js";
 import { createEdits } from "./edits.js";
 import { button, element } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
@@ -17,7 +17,7 @@ function linkPages(node, pages) {
   for (const text of texts) text.replaceWith(...text.data.split(/(\[\[[^[\]\n]+\]\])/).map((part) => {
     const [name] = linksIn(part);
     if (!name) return part;
-    const isThere = pages.some(({ link }) => link === name.toLowerCase());
+    const isThere = pageOf(pages, name);
     return Object.assign(button("run", `stop page-link ${isThere ? "" : "missing"}`, isThere ? name : element("span", "", name)), { stop: `link ${name}`, title: isThere ? "" : "There is no page with this name. A click makes it" });
   }));
 }
