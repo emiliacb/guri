@@ -12,6 +12,7 @@ const USED_MS = 60_000; // how often a session that is being used says so in the
 const MAX_WAIT_MS = 30_000; // after many wrong passwords
 const FORGET_MS = 15 * 60_000; // without another wrong one, and the wait starts short again
 const MAX_IN_LINE = 20; // checks of a password that wait for their turn
+const BUSY = "too many people are logging in. Try again in a moment";
 export const MIN_PASSWORD = 8;
 
 const hashOf = (secret) => new Bun.CryptoHasher("sha256").update(String(secret)).digest("hex");
@@ -36,7 +37,7 @@ export class Sessions {
 
   /** One at a time: hashing a password takes 64 MB, and so does making the key of the accounts. */
   alone(work) {
-    if (this.inLine >= MAX_IN_LINE) throw new Fatal("too many people are logging in. Try again in a moment", 429);
+    if (this.inLine >= MAX_IN_LINE) throw new Fatal(BUSY, 429);
     this.inLine++;
     const result = this.turn.then(work).finally(() => { this.inLine--; });
     this.turn = result.catch(() => {});
@@ -46,11 +47,11 @@ export class Sessions {
   /**
    * Throws if that is not the password of that person, and opens their accounts if it is. Each wrong one makes that name, from
    * anywhere, and that address, with any name, wait twice as long for the next try. A name waits from before the answer is known,
-   * so many tries at once are one. An address does not: several people can be behind one.
+   * so many tries at once are one. An address does not: several people can be behind one. Without an address only the name waits.
    */
   async verify(name, password, address) {
     const now = Date.now();
-    const keys = [`name ${name}`, `address ${address}`];
+    const keys = [`name ${name.slice(0, 80)}`, ...(address ? [`address ${address}`] : [])];
     const fail = (key) => {
       const times = (this.waits.get(key)?.times ?? 0) + 1;
       this.waits.set(key, { times, until: Date.now() + Math.min(MAX_WAIT_MS, 500 * 2 ** times) });
@@ -58,6 +59,7 @@ export class Sessions {
     for (const [key, { until }] of this.waits) if (now - until > FORGET_MS) this.waits.delete(key);
     const until = Math.max(...keys.map((key) => this.waits.get(key)?.until ?? 0));
     if (until > now) throw new Fatal(`too many tries. Wait ${Math.ceil((until - now) / 1_000)} s and try again`, 429);
+    if (this.inLine >= MAX_IN_LINE) throw new Fatal(BUSY, 429); // before its name is kept, or a stranger could fill the memory with names
     fail(keys[0]);
     const right = await this.alone(async () => {
       // Somebody who is not there takes as long as somebody who is, so the time does not say which names exist.
@@ -67,7 +69,7 @@ export class Sessions {
       return true;
     });
     if (!right) {
-      fail(keys[1]);
+      keys.slice(1).forEach(fail);
       throw new Fatal("Wrong username or password.", 401);
     }
     for (const key of keys) this.waits.delete(key);
