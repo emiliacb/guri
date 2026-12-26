@@ -135,6 +135,7 @@ const ROUTES = {
   "POST /routines": [undefined, 401, 200, 200],
   "DELETE /routines/999999": [undefined, 401, 404, 404],
   "GET /wiki": [undefined, 401, 200, 200],
+  "GET /wiki/search": [undefined, 401, 400, 400],
   "POST /wiki/pages": [{ name: "terminal" }, 401, 200, 200],
   "PATCH /wiki/pages": [{ text: "hello" }, 401, 200, 409],
   "GET /probe/who": [undefined, 401, 200, 200],

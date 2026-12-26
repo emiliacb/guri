@@ -1,6 +1,7 @@
 {
   "about": { "title": "Wiki", "help": "Pages that people and agents write together" },
   "GET /wiki": { "function": "read", "by": "person", "params": ["channel?"], "help": "the pages of the wiki, and the one of a channel, or the first one", "view": "Wiki", "kind": "pages", "icon": "book", "place": "center", "order": 1, "channel": "wiki" },
+  "GET /wiki/search": { "function": "search", "by": "person", "params": ["q"], "help": "the pages of the wiki that have some words, with what is around them" },
   "wiki/read": {
     "function": "look",
     "by": "bot",

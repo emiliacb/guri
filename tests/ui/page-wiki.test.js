@@ -154,6 +154,22 @@ test("the headings of a page go to their place, and below it is who links to it"
   await title("Where to eat");
 });
 
+test("the pages are found by what they say", async () => {
+  await press("/");
+  await has(".dialog ui-dialog-title", "Search the pages");
+  await type("for the lisbon");
+  await has(".option", "Prices");
+  await press("Enter");
+  await title("Prices");
+  await click(".wiki > .find");
+  await until(() => value('document.activeElement.ariaLabel === "Search the pages"'), "it has the keys");
+  await type("nowhere at all");
+  await until(() => value('document.body.innerText.includes("No page has that")'), "it says that there is none");
+  await press("Escape");
+  await click(".pages .row", "Where to eat");
+  await title("Where to eat");
+});
+
 test("a task that was asked for in a page is at its end until it is done", async () => {
   const task = { agent: "guri", state: "working", step: "", result: "", since: Date.now() };
   addTasks(guri, { "guri/emilia/hours": task });
@@ -179,8 +195,6 @@ test("with more than one agent, the one to ask about a page is chosen", async ()
 
 test("the keys are in the page", async () => {
   const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
-  await press("ArrowDown");
-  await has(".pages .row.chosen");
   await until(async () => { await press("ArrowDown"); return value('document.querySelector(".pages .chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await control("o", 79);
   await until(() => value('Boolean(document.querySelector(".menu")?.innerText.startsWith("Lisbon trip"))'), "the options of the chosen one");

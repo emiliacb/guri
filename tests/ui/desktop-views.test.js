@@ -118,6 +118,16 @@ test("the headings of a page go to their place, and below it is who links to it"
   await sees("Grilled");
 });
 
+test("the pages are found by what they say", async () => {
+  await press("Search the pages…");
+  await write("grilled");
+  await sees("Fish Grilled Bread");
+  await key("enter");
+  await sees("On this page");
+  await press("lisbon trip");
+  await sees("We go in ");
+});
+
 test("a page gets another name, and one inside it, from its options", async () => {
   const more = async (name, option) => {
     await desktop.hear({ act: ["center", "inside", guri.channelId(name)] });
