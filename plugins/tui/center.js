@@ -14,7 +14,7 @@ const NOTE_ROWS = 2; // of what a card says
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: import("./hits.js").Row[], naming: any }} Ways `extra` is what goes at the end, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: import("./hits.js").Row[], naming: any }} Ways `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -132,8 +132,8 @@ function pageLines(view, width, on) {
     ...said(view, width),
     ...tasks.map(({ id, name, task }) => ({ index: `task ${id}`, rows: [rowOf({ text: ` ${face(task.agent, on.colorOf(task.agent))}${paint(`task ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`task ${id}`) })] })),
     ...(tasks.length ? [{ rows: [""] }] : []),
+    ...(on.extra.length ? [{ rows: [...on.extra, ""] }] : []),
     ...listLines(lists, width, on),
-    { rows: on.extra },
   ];
 }
 
