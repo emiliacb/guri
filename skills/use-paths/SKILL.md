@@ -69,7 +69,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | config/save | code | name, values. What config.json has for a plugin under that name, for its own settings. An empty value is taken away |
 | POST /links | person | bridge, channel. Returns the `code` to send from that service, which is not said again |
 | DELETE /links/:bridge | person | Ends their link with it |
-| POST /tasks | bot | goal, text, and maybe agent, itself without one, name, and in waits the ids of the tasks that have to end before. A channel of its own for the person who asks, and its result comes back once to who opened it |
+| POST /tasks | bot | goal, text, and maybe agent, itself without one, name, and in waits the ids of the tasks that have to end before. A channel of its own for the person who asks, and nothing comes back by itself: its agent sends it with POST /messages to the channel where it was asked, which wakes who opened it |
 | task/done | bot | result, in a task whose goal is met |
 | task/failed | bot | why it cannot be |
 | task/ask | bot | questions, each with its text, why, many and options with a title and a note |
