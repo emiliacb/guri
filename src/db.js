@@ -11,7 +11,24 @@ export const FIELDS = ["status", "goal", "description", "deadline"];
 /** The status of the channels where a bot is answering. */
 export const WORKING = "working";
 
+/** How a row of each table is named here. */
+const KEYS = { messages: "id", channels: "id", agents: "name", statuses: "name" };
+
 const PRAGMAS = "PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;";
+
+/**
+ * What is said in each channel, in memory: the messages with a text, without the result of a task, which only some people see. Nobody keeps
+ * a count: it is asked here each time. In `messages` that would read the steps of the bots too, 40 ms with 50000. The triggers have it up to
+ * date with what this process writes.
+ */
+const SAID = `
+  PRAGMA temp_store = MEMORY;
+  CREATE TEMP TABLE said (channel, id, author, at, quiet, failed, stopped, PRIMARY KEY (channel, id)) WITHOUT ROWID;
+  CREATE TEMP VIEW saying AS SELECT channel, id, author, at, coalesce(content ->> '$.child', content ->> '$.first') IS NOT NULL, content ->> '$.failed' IS NOT NULL, content ->> '$.by'
+    FROM messages WHERE content ->> '$.text' <> '' AND content ->> '$.ended' IS NULL;
+  CREATE TEMP TRIGGER saved AFTER INSERT ON main.messages BEGIN INSERT INTO said SELECT * FROM saying WHERE id = NEW.id; END;
+  CREATE TEMP TRIGGER changed AFTER UPDATE ON main.messages BEGIN DELETE FROM said WHERE channel = NEW.channel AND id = NEW.id; INSERT INTO said SELECT * FROM saying WHERE id = NEW.id; END;
+  INSERT INTO said SELECT * FROM saying;`;
 
 /** An error that retrying will not fix. With a `status`, it is the one of the answer to the request that got it. */
 export class Fatal extends Error {
@@ -19,10 +36,6 @@ export class Fatal extends Error {
     super(message);
     this.status = status;
   }
-}
-
-function checkDeadline(text) {
-  if (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(text) || Number.isNaN(Date.parse(text.replace(" ", "T")))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
 }
 
 /** Only one process can work on a folder at a time. */
@@ -41,6 +54,7 @@ export class Db {
     this.db.exec(PRAGMAS);
     this.db.exec(SCHEMA);
     for (const table of ["channels", "agents"]) if (!this.sql("SELECT 1 FROM pragma_table_info(?) WHERE name = 'log'", table).length) this.db.exec(`ALTER TABLE ${table} ADD COLUMN log BLOB`);
+    this.db.exec(SAID);
   }
 
   sql = (query, ...values) => this.db.query(query).all(...values);
@@ -89,13 +103,13 @@ export class Db {
     const add = (log) => `jsonb_insert(coalesce(${log}, '[]'), '$[#]', jsonb(?))`;
     this.db.transaction(() => {
       save();
-      this.sql(table === "messages" ? `UPDATE messages SET content = jsonb_set(content, '$.log', ${add("content -> '$.log'")}) WHERE id = ?` : `UPDATE ${table} SET log = ${add("log")} WHERE ${table === "agents" ? "name" : "id"} = ?`, JSON.stringify(entry), id);
+      this.sql(table === "messages" ? `UPDATE messages SET content = jsonb_set(content, '$.log', ${add("content -> '$.log'")}) WHERE id = ?` : `UPDATE ${table} SET log = ${add("log")} WHERE ${KEYS[table]} = ?`, JSON.stringify(entry), id);
     })();
     return true;
   }
 
   /** @returns {{ at: number, by: string, was: Record<string, any> }[]} oldest first */
-  logOf = (table, id) => JSON.parse(this.sql(`SELECT json(${table === "messages" ? "content -> '$.log'" : "log"}) AS log FROM ${table} WHERE ${table === "agents" ? "name" : "id"} = ?`, id)[0]?.log ?? "[]");
+  logOf = (table, id) => JSON.parse(this.sql(`SELECT json(${table === "messages" ? "content -> '$.log'" : "log"}) AS log FROM ${table} WHERE ${KEYS[table]} = ?`, id)[0]?.log ?? "[]");
 
   /** Changes fields of the content of a message. */
   amend = ({ id, content }, by, fields) => this.change("messages", id, by, content, fields, () => this.sql("UPDATE messages SET content = jsonb_patch(content, jsonb(?)) WHERE id = ?", JSON.stringify(fields), id));
@@ -138,11 +152,12 @@ export class Db {
   statuses = () => this.sql("SELECT name, key, pinned, collapsed FROM statuses ORDER BY pinned DESC, position");
 
   /** Puts one before another, or at the end, and numbers them all again. */
-  place(table, column, names, name, before) {
-    const others = names.filter((other) => other !== name);
+  place(table, key, before) {
+    const rows = { channels: this.channelRows, agents: this.agents, statuses: this.statuses }[table]();
+    const others = rows.map((row) => row[KEYS[table]]).filter((other) => other !== key);
     const at = others.indexOf(before);
-    others.splice(at < 0 ? others.length : at, 0, name);
-    this.db.transaction(() => others.forEach((other, i) => this.sql(`UPDATE ${table} SET position = ? WHERE ${column} = ?`, i, other)))();
+    others.splice(at < 0 ? others.length : at, 0, key);
+    this.db.transaction(() => others.forEach((other, i) => this.sql(`UPDATE ${table} SET position = ? WHERE ${KEYS[table]} = ?`, i, other)))();
   }
 
   /** @returns {number | null} the id of a status, or nothing without a name */
@@ -155,59 +170,24 @@ export class Db {
   }
 
   /**
-   * @param {string} name of an agent
-   * @param {{ status?: string, model?: string, color?: string, profile?: string, before?: string | null }} changes as in editChannel(), but `before` is the name of another agent
+   * @param {"channels" | "agents"} table
+   * @param {number | string} key the id of a channel, or the name of an agent
+   * @param {Record<string, any>} changes the fields to change, empty to remove one, and `before`, the key of another one to put it there, or null for the end
    * @param {string} by who does it
    */
-  editAgent(name, { status, model, color, profile, before }, by) {
-    const after = Object.fromEntries(Object.entries({ status, model, color, profile }).filter(([, value]) => value !== undefined).map(([field, value]) => [field, value || null]));
+  editRow(table, key, { before, ...changes }, by) {
+    const after = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined).map(([field, value]) => [field, value || null]));
     const values = { ...after, ...("status" in after && { status: this.statusId(after.status) }) };
-    this.change("agents", name, by, this.agent(name), after, () => {
-      for (const [field, value] of Object.entries(values)) this.sql(`UPDATE agents SET ${field} = ? WHERE name = ?`, value, name);
+    const old = table === "agents" ? this.agent(key) : this.channelRows().find((row) => row.id === key);
+    this.change(table, key, by, old, after, () => {
+      for (const [field, value] of Object.entries(values)) this.sql(`UPDATE ${table} SET ${field} = ? WHERE ${KEYS[table]} = ?`, value, key);
     });
-    if (before !== undefined) this.place("agents", "name", this.agents().map((agent) => agent.name), name, before);
+    if (before !== undefined) this.place(table, key, before);
   }
 
   /** @param {string | null} hash of the password of a person, or nothing to take their access away. The log only says whether they had it */
   editPassword(name, hash, by) {
     const save = () => this.sql("UPDATE agents SET password = ? WHERE name = ?", hash, name);
     if (!this.change("agents", name, by, { access: Boolean(this.agent(name).password) }, { access: Boolean(hash) }, save)) save();
-  }
-
-  /**
-   * @param {number} id of a channel
-   * @param {Record<string, any>} changes the FIELDS to change, empty to remove one, and `before`, the id of another channel to put it there, or null for the end
-   * @param {string} by who does it
-   */
-  editChannel(id, { before, ...changes }, by) {
-    const after = Object.fromEntries(FIELDS.filter((field) => changes[field] !== undefined).map((field) => [field, String(changes[field] ?? "").trim() || null]));
-    if (after.deadline) checkDeadline(after.deadline);
-    const values = { ...after, ...("status" in after && { status: this.statusId(after.status) }) };
-    this.change("channels", id, by, this.channelRows().find((row) => row.id === id), after, () => {
-      for (const [field, value] of Object.entries(values)) this.sql(`UPDATE channels SET ${field} = ? WHERE id = ?`, value, id);
-    });
-    if (before !== undefined) this.place("channels", "id", this.channelRows().map((row) => row.id), id, before);
-  }
-
-  /**
-   * Changes a status, or creates it if there is none with that name.
-   * @param {string} name
-   * @param {{ pinned?: boolean, collapsed?: boolean, key?: string, rename?: string, remove?: boolean, before?: string | null }} changes
-   */
-  editStatus(name, { pinned, collapsed, key, rename, remove, before }) {
-    if (![name, rename ?? name].every((one) => /^[^\s/@#][^\n/]{0,29}$/.test(one))) throw new Fatal("a status needs a name, of up to 30 characters and without /");
-    if (name === WORKING && (remove || (rename && rename !== name))) throw new Fatal(`${WORKING} is always there, with that name`);
-    if (key && [...key].length !== 1) throw new Fatal("the key of a status is one character");
-    if (rename && rename !== name && this.statuses().some((one) => one.name === rename)) throw new Fatal(`there is already a status called ${rename}`);
-    if (remove) this.sql("DELETE FROM statuses WHERE name = ?", name);
-    else this.sql("INSERT OR IGNORE INTO statuses (name, position) SELECT ?, coalesce(max(position), 0) + 1 FROM statuses", name);
-
-    const set = (column, value) => this.sql(`UPDATE statuses SET ${column} = ? WHERE name = ?`, value, name);
-    if (pinned !== undefined) set("pinned", pinned ? 1 : 0);
-    if (collapsed !== undefined) set("collapsed", collapsed ? 1 : 0);
-    if (key) this.sql("UPDATE statuses SET key = NULL WHERE key = ?", key);
-    if (key !== undefined) set("key", key || null);
-    if (before !== undefined) this.place("statuses", "name", this.statuses().map((status) => status.name), name, before);
-    if (rename) set("name", rename);
   }
 }

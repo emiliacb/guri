@@ -92,7 +92,7 @@ export function createPaths(guri) {
     if (model && tool && agent.name !== bot) throw new Fatal("a bot only changes its own model", 403);
 
     guri.checkModel(model);
-    guri.editAgent(agent.name, { model: model || undefined, color: hex || undefined, profile: profile === "-" ? "" : profile, ...(!tool && { status, before }) }, tool ? bot : person);
+    guri.editRow("agents", agent.name, { ...(!tool && { status, before }), model: model || undefined, color: hex || undefined, profile: profile === "-" ? "" : profile }, tool ? bot : person);
     guri.onChange();
     guri.onSettings();
     return guri.agent(agent.name);

@@ -11,34 +11,19 @@ const MAX_CHAIN = 50; // messages between what a person asked for and its answer
 
 /** @param {import("./guri.js").Guri} guri */
 export function createAttention(guri) {
-  /** @type {Map<string, { last: number, by: Map<number, number>, failed: Map<number, number> }>} by person, how many are new in each channel, and how many of those say that something failed, counted up to `last` */
-  const counted = new Map();
   const lastSeen = (person, channel) => guri.sql("SELECT s.message FROM seen s JOIN agents a ON a.id = s.agent WHERE a.name = ? AND s.channel IN (?, 0) ORDER BY s.channel DESC LIMIT 1", person, channel)[0]?.message ?? 0;
 
-  /** Without what nobody has to read: a text for later, and that there is a subchannel or that a task ended, which would tell it to who cannot see it. */
-  const count = (person, after, channel = null) => guri.sql(`
-    SELECT m.channel, count(*) AS count, sum(m.content ->> '$.failed' IS NOT NULL AND m.content ->> '$.by' IS NOT a.name) AS failed FROM messages m JOIN agents a ON a.name = $person
-    WHERE m.id > $after AND ($channel IS NULL OR m.channel = $channel) AND m.author <> a.id AND m.content ->> '$.text' <> '' AND m.content ->> '$.child' IS NULL AND m.content ->> '$.first' IS NULL AND m.content ->> '$.ended' IS NULL
-      AND m.id > (SELECT s.message FROM seen s WHERE s.agent = a.id AND s.channel IN (m.channel, 0) ORDER BY s.channel DESC LIMIT 1)
-    GROUP BY m.channel`, { person, after, channel });
+  /**
+   * What is said in each channel, for one person: how many messages, when the last one was, how many of others they have not seen, and how
+   * many of those say that something failed. Not seen is not said of a text for later or of a subchannel, which nobody has to read. They
+   * have every channel: who shows it leaves out the ones where the person is not.
+   */
+  const countsOf = (person) => guri.sql(`
+    WITH mine AS MATERIALIZED (SELECT c.id AS channel, a.id AS me, a.name, (SELECT message FROM seen WHERE agent = a.id AND channel IN (c.id, 0) ORDER BY channel DESC LIMIT 1) AS last FROM channels c JOIN agents a ON a.name = $person)
+    SELECT channel AS id, count(*) AS count, max(at) AS last, sum(NOT quiet AND author <> me AND id > mine.last) AS unseen, sum(NOT quiet AND author <> me AND id > mine.last AND failed AND stopped IS NOT name) AS failed
+    FROM said JOIN mine USING (channel) GROUP BY channel`, { person });
 
-  function mark(person, channel, message) {
-    guri.sql("INSERT INTO seen (agent, channel, message) SELECT id, ?, ? FROM agents WHERE name = ? ON CONFLICT (agent, channel) DO UPDATE SET message = max(message, excluded.message)", channel, message, person);
-    counted.get(person)?.by.delete(channel);
-    counted.get(person)?.failed.delete(channel);
-  }
-
-  /** How many messages of others a person has not seen, by channel, in `by`, and in `failed` how many of those are failures. They have every channel: who shows it leaves out the ones where they are not. */
-  function newsOf(person) {
-    const known = counted.get(person) ?? { last: 0, by: new Map(), failed: new Map() };
-    for (const { channel, count: more, failed } of count(person, known.last)) {
-      known.by.set(channel, more + (known.by.get(channel) ?? 0));
-      known.failed.set(channel, failed + (known.failed.get(channel) ?? 0));
-    }
-    known.last = guri.lastId();
-    counted.set(person, known);
-    return known;
-  }
+  const mark = (person, channel, message) => guri.sql("INSERT INTO seen (agent, channel, message) SELECT id, ?, ? FROM agents WHERE name = ? ON CONFLICT (agent, channel) DO UPDATE SET message = max(message, excluded.message)", channel, message, person);
 
   const ownLevel = (person, path) => guri.sql("SELECT l.level FROM alerts l JOIN agents a ON a.id = l.agent JOIN channels c ON c.id = l.channel WHERE a.name = ? AND c.path = ?", person, path)[0]?.level;
   const levelOf = (person, path) => ownLevel(person, path) ?? usualOf(person, path);
@@ -80,8 +65,8 @@ export function createAttention(guri) {
 
   const api = {
     away: createAway(guri),
-    /** Whether a screen of a person has a channel in front of them. The server knows it. */
-    isLooking: (_person, _channel) => false,
+    /** Whether a screen of a person has a channel in front of them. */
+    isLooking: (person, channel) => guri.screens(person).some(({ looking }) => looking === channel),
     reasonFor,
     /** The person who asked for the first of the things that led to a message. */
     starterOf: (message) => message.person ? message.author : askedBy(message),
@@ -113,20 +98,14 @@ export function createAttention(guri) {
     },
 
     lastSeen,
-    newsOf,
-    unseen: (person) => newsOf(person).by,
-    /** One was taken back, so all of them are counted again. */
-    forget: () => counted.clear(),
+    countsOf,
+    unseen: (person) => new Map(countsOf(person).map(({ id, unseen }) => [id, unseen])),
 
     /** A person has a channel in front of them, up to a message. */
     see(person, channel, message) {
       const upTo = Math.min(Number(message) || 0, guri.lastId());
       if (upTo <= lastSeen(person, channel)) return;
-      const known = newsOf(person);
       mark(person, channel, upTo);
-      const [left] = count(person, upTo, channel);
-      if (left) known.by.set(channel, left.count);
-      if (left) known.failed.set(channel, left.failed);
       guri.onChange();
     },
     /** What is already there is not new for a person who has just been created. */
