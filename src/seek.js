@@ -17,6 +17,9 @@ const nameOf = (text) => text.replace(/['"]/g, "").trim();
 export function createSeeker({ app, go, redraw, known = app.places }) {
   const { state } = app;
   let seeking; // the field that is open
+  const here = () => state.channel ?? state.to;
+  /** A page is only read, so nobody writes to it from outside. */
+  const placesFor = (stays) => stays ? known().filter(({ name }) => viewOf(app.views(), name)?.kind !== "pages") : known();
 
   const partOf = ({ id, task }) => task?.state ?? (app.work(id) ? "working" : undefined);
   /** A page says in which one it is, because two can have the same title. */
@@ -26,13 +29,13 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
     return { id: place.id, title, icon: title === place.name ? undefined : viewOf(app.views(), place.name).icon, help: PARTS[partOf(place)] ?? (above && title !== place.name ? titleOf(app.views(), above) : "") };
   }
   /** What needs the person goes first, and then what works now, but not the one that is open already. */
-  const urgency = (place) => place.id === state.channel ? 2 : { needs: 0, working: 1 }[partOf(place)] ?? 2;
+  const urgency = (place) => place.id === here() ? 2 : { needs: 0, working: 1 }[partOf(place)] ?? 2;
 
   /** All of them until something is written, then the ones that have it, and at the end the one that would be created. */
   function items() {
     const { text, start, list } = seeking;
     if (list) return list(text);
-    const places = known();
+    const places = placesFor(seeking.stays);
     const name = nameOf(text);
     if (!name) return places.toSorted((a, b) => urgency(a) - urgency(b)).map(itemOf);
     if (text === start && !/[@#/]$/.test(name)) return places.map(itemOf);
@@ -52,10 +55,13 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
       seeking = { place: true, start: "", text: "", hint, chosen: firstOf(list("")), list, heading, isKeys };
       state.notice = "";
     },
-    /** @param {string} [start] what is already written, like #trips/. A page writes nothing, because it is read by its title */
-    open(start = app.titleOf(state.channel) === app.placeName(state.channel) ? app.placeName(state.channel) : "") {
-      const chosen = known().findIndex(({ id }) => id === state.channel);
-      seeking = { place: true, start, text: start, hint: "channel or @agent", chosen: !start || /[@#/]$/.test(start) ? 0 : chosen };
+    /**
+     * @param {string} [start] what is already written, like #trips/. A page writes nothing, because it is read by its title
+     * @param {{ stays?: boolean, missing?: boolean }} [how] whether it only says who the next message goes to, and whether one was sent without saying it
+     */
+    open(start = app.titleOf(here()) === app.placeName(here()) ? app.placeName(here()) : "", { stays, missing } = {}) {
+      const chosen = placesFor(stays).findIndex(({ id }) => id === here());
+      seeking = { place: true, start, text: start, stays, missing, ...(missing ? { heading: "A channel is missing", hint: "#" } : { hint: "channel or @agent" }), chosen: !start || /[@#/]$/.test(start) ? 0 : chosen };
       state.notice = "";
     },
     leave() { seeking = undefined; },
@@ -73,7 +79,7 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
     /** Goes to the one that is chosen. With an error the field stays as it is. */
     async finish(index = seeking.chosen) {
       const mine = seeking;
-      const { id, place, run, header } = items()[index] ?? {};
+      const { id, run, header, place = mine.stays && typeof id === "string" ? id : undefined } = items()[index] ?? {};
       if (header) return;
       if (run) {
         seeking = undefined;
@@ -85,7 +91,7 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
       if (place) {
         mine.sent = true;
         try {
-          await app.visit(place);
+          await app.visit(place, mine.stays);
         } catch (error) {
           state.notice = error.message;
           return;
@@ -93,7 +99,8 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
           mine.sent = false;
           redraw();
         }
-      } else go(id);
+      } else if (mine.stays) state.to = id;
+      else go(id);
       if (seeking === mine) seeking = undefined;
       redraw();
     },

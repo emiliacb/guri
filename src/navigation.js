@@ -2,7 +2,9 @@
 import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
+import { recentOf } from "./home.js";
 import { createShortcuts, hint } from "./keys.js";
+import { createPeeks } from "./peeks.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
 import { createSecrets } from "./secrets.js";
@@ -51,13 +53,14 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   const center = createCenter({ app, changes, act: sides.act, edit, go, seek: (start) => api.seek(start), change: editing.start, pickFrom: (...what) => seeker.openList(...what), copy: (text) => api.copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
+  const peek = createPeeks(app, redraw);
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
 
   /** To a channel, or to the conversation with a person that is not there yet. */
   function go(channel) {
     if (editing.now() && channel !== state.channel) editing.leave(); // it is of the conversation that is left
     if (typeof channel === "string") return void app.visit(channel).catch((error) => { state.notice = error.message; }).finally(redraw);
-    Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined });
+    Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined, to: undefined });
   }
 
   function matches() {
@@ -79,14 +82,15 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   }
 
-  /** What a key does with the subchannels on the screen. Up selects one when nothing is typed. False if it is for the text. */
+  /** What a key does with the subchannels on the screen, or with the last conversations, which are below the text. Up selects one when nothing is typed, or Down. False if it is for the text. */
   function cardKey(key) {
-    const shown = cards();
+    const isBelow = state.channel === null;
+    const shown = isBelow ? recentOf(app, peek).flatMap(({ rows }) => rows.map(({ id }) => ({ id, channel: id }))) : cards();
     const at = shown.findIndex(({ id }) => id === picked);
-    if (at < 0 && (key !== "up" || field.text() || !shown.length)) return false;
+    if (at < 0 && (key !== (isBelow ? "down" : "up") || field.text() || !shown.length)) return false;
 
     picked = undefined;
-    if (key === "up") picked = shown[at < 0 ? shown.length - 1 : Math.max(0, at - 1)].id;
+    if (key === "up") picked = shown[at < 0 ? shown.length - 1 : isBelow ? at - 1 : Math.max(0, at - 1)]?.id;
     else if (key === "down") picked = shown[at + 1]?.id;
     else if (key === "enter") go(shown[at].channel);
     return ["up", "down", "enter"].includes(key);
@@ -269,8 +273,14 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
       try {
         const place = readPlace(text);
+        if (state.channel === null && text && !place) {
+          if (!app.placeName(state.to)) {
+            field.set(text);
+            return api.seek(undefined, true);
+          }
+          go(state.to);
+        }
         if (text && !place && !text.startsWith("/") && question.submit(text)) return redraw();
-        if (state.channel === null && text && !place) throw new Error("go to a channel first, with # or @");
         if (text) app.send(text, state.channel);
       } catch (error) {
         state.notice = error.message;
@@ -292,6 +302,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     cancel: secrets.cancel,
     done: () => done?.text,
     picked: () => picked,
+    /** What createPeeks() gives. */
+    peek,
+    /** What there is while no conversation is open, as recentOf() says. */
+    recent: () => recentOf(app, peek),
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
     drawer() {
       if (sides.question()) return sides.question();
@@ -355,9 +369,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       seeker.leave();
       redraw();
     },
-    seek(start) {
+    /** Without a `start` it is the place over the field. While no conversation is open that one only says who the next message goes to, and it can be `missing`. */
+    seek(start, missing) {
       release();
-      seeker.open(start);
+      seeker.open(start, { stays: start === undefined && state.channel === null, missing });
       redraw();
     },
     askName(...what) {
@@ -370,6 +385,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     /** What to say in the input while nothing is written. */
     placeholder() {
       if (editing.now()) return "";
+      if (state.channel === null && !app.placeName(state.to)) return "Message…";
       const { state: is } = app.places().find(({ id }) => id === state.channel)?.task ?? {};
       return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again" }[is] ?? "";
     },
