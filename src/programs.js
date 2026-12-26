@@ -27,13 +27,13 @@ export function createPrograms(guri) {
       env: Object.fromEntries(Object.entries(process.env).filter(([variable]) => !secrets.includes(variable))),
       ipc: resolve,
       onExit() {
-        process.off("exit", kill);
+        guard.kill();
         programs.delete(name);
         reject(new Error("the program of the plugins could not open"));
       },
     });
-    const kill = () => program.kill("SIGKILL"); // one that never stops working does not know that the gateway ended
-    process.once("exit", kill);
+    // Its input closes however the gateway ends, and a program that never stops working would not know it.
+    const guard = Bun.spawn(["sh", "-c", `read _; kill -9 ${program.pid}`], { stdin: "pipe", stdout: "ignore", detached: true });
     programs.set(name, promise);
     return promise;
   }
@@ -47,7 +47,7 @@ export function createPrograms(guri) {
       const response = await fetch(`http://guri/${plugin}/${name}`, {
         unix, signal, method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(given),
         timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
-      });
+      }).catch(() => { throw new Error(`the program of the plugin ${plugin} stopped before it answered`); });
       const output = await response.json();
       if (response.ok) return output;
       throw Object.assign(new (output.fatal ? Fatal : Error)(output.error), { badAccount: output.badAccount });

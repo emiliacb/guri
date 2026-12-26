@@ -81,11 +81,14 @@ test("a stop reaches the provider, and when its program dies in the middle the b
   guri.call("DELETE /channels/:channel/turn", { channel: "guri/emilia" }, { person: "emilia" });
   await until(() => logOf(guri.dir, "stopped").length);
 
+  const notices = [];
+  guri.onNotice = (_, text) => notices.push(text);
   write(guri, "wait 1000");
   const { pid } = await until(() => logOf(guri.dir, "asked")[1]);
   process.kill(pid, "SIGKILL");
   await until(() => answers(guri).includes("answer 1000"), "the answer", 10_000);
   expect(answers(guri)).toEqual(["emilia stopped guri.", "answer 1000"]);
+  expect(notices).toEqual(["guri failed in guri/emilia, retrying: the program of the plugin claude stopped before it answered"]);
   expect(logOf(guri.dir, "asked").map((one) => one.pid === pid)).toEqual([true, true, false]);
 }, 15_000);
 
@@ -118,7 +121,6 @@ test("when the gateway dies in the middle its programs end, and the next one ask
   expect(logOf(dir, "asked")).toHaveLength(2);
   await screen.call("POST /messages", { channel: "guri/emilia", text: "hang it" });
   const stuck = await until(() => logOf(dir, "asked")[2]);
-  second.kill();
-  await second.exited;
+  second.kill("SIGKILL");
   await until(() => !isAlive(stuck.pid));
 }, 30_000);
