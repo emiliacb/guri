@@ -150,6 +150,7 @@ export function centerRows(view, width, height, on) {
   const isWide = view.kind === "pages" && width >= BESIDE;
   const at = on.naming ? "field" : on.writing ? "cursor" : on.chosen;
   const followed = { index: at, id: on.writing ? `cursor ${on.writing.at}` : at };
+  if (String(on.place.id).startsWith("cursor ") !== Boolean(on.writing)) on.place.id = followed.id; // to open and to close the text leaves the page where it is
   const lines = {
     list: () => [...said(view, width), ...view.rows.map((row) => itemLines(row, width, on))],
     log: () => [...said(view, width), ...view.rows.map((row) => changeLines(row, width, on))],
