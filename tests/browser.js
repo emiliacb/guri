@@ -1,5 +1,5 @@
 /** The page of a gateway in a Chrome without a window, with a person that writes and uses the mouse. */
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "./folders.js";
 import { PASSWORD, ROOT, newPort, until } from "./setup.js";
@@ -11,6 +11,8 @@ const CODES = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Backs
 const TITLE = `((row) => (row.matches(".status") ? row.matches(".folded") ? "▸ " : "▾ " : "") + (row.querySelector(".name")?.textContent ?? ""))`;
 
 const PREFERENCES = { credentials_enable_service: false, profile: { password_manager_enabled: false, password_manager_leak_detection: false } }; // its window about the password takes the keys and the mouse from the page
+
+const FASTER = 20; // what moves in the page
 
 export { PORT, URL };
 
@@ -30,6 +32,7 @@ export function createBrowser(guri, more = []) {
   });
   /** The value of an expression in the page. */
   const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
+  const settled = () => value("settled()");
   /** What is seen, with the row that the keys chose after a >, and a · for each one that a row is inside of. The titles are not rows. The private conversations of the left are apart, in "direct". */
   const rows = (side) => value(`[...document.querySelectorAll("#${side === "right" ? "right" : "left"} .row:not(.plain)")].filter(({ row }) => (!row.view && (row.name ?? "").startsWith("@")) === ${side === "direct"}).map((row) => (row.classList.contains("chosen") ? ">" : "") + "·".repeat(row.row.depth ?? 0) + ${TITLE}(row)).join()`);
   const shows = (side, text) => {
@@ -42,10 +45,11 @@ export function createBrowser(guri, more = []) {
   async function press(key, text) {
     await cdp("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key, code: key, windowsVirtualKeyCode: CODES[key], text });
     await cdp("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: CODES[key] });
-    await Bun.sleep(60);
+    await settled();
   }
 
   async function write(text) {
+    await settled(); // what is seen can still be about to take the keys
     await cdp("Input.insertText", { text });
     await press("Enter", "\r");
   }
@@ -82,7 +86,7 @@ export function createBrowser(guri, more = []) {
     const profile = newFolder();
     mkdirSync(join(profile, "Default"));
     writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify(PREFERENCES));
-    chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, "about:blank"], { stdout: "ignore", stderr: "pipe" });
+    chrome = Bun.spawn([CHROME, "--headless=new", "--disable-frame-rate-limit", "--disable-gpu-vsync", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, "about:blank"], { stdout: "ignore", stderr: "pipe" });
     let said = "";
     for await (const part of chrome.stderr) {
       said += new TextDecoder().decode(part);
@@ -100,8 +104,12 @@ export function createBrowser(guri, more = []) {
     };
     await cdp("Runtime.enable");
     await cdp("Log.enable");
+    await cdp("Page.enable");
+    await cdp("Animation.enable");
+    await cdp("Animation.setPlaybackRate", { playbackRate: FASTER });
+    await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `{ ${readFileSync(join(ROOT, "tests", "settled.js"), "utf8")} }` });
     await cdp("Page.navigate", { url: URL });
-    await until(() => value('Boolean(document.querySelector("#door input[type=password]"))'), "the login");
+    await until(() => value('Boolean(globalThis.settled && document.querySelector("#door input[type=password]"))'), "the login");
   }
 
   async function login() {
@@ -119,5 +127,5 @@ export function createBrowser(guri, more = []) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, click, clickOn, close, errors, gone, has, login, mouse, open, opens, place, press, rows, shows, still, value, write };
+  return { boxOf, cdp, click, clickOn, close, errors, gone, has, login, mouse, open, opens, place, press, rows, settled, shows, still, value, write };
 }

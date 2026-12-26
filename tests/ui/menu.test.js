@@ -112,8 +112,9 @@ test("each thing of the menu does what it says", async () => {
 }, 20_000);
 
 test("a row of a view has its actions in the menu, and one that asks still asks", async () => {
+  await value("window.before = true");
   addViews(guri);
-  await Bun.sleep(1_500); // the page is loaded again, because there is another plugin
+  await until(() => value('!window.before && document.readyState === "complete"'), "the page is loaded again, because there is another plugin");
   await until(() => value('document.querySelectorAll("#left .tab").length === 4'), "the tabs");
   await clickOn("#left .tab", "Notes");
   await until(() => value('document.querySelector("#left .channel")?.textContent.startsWith("milk")'), "the view");

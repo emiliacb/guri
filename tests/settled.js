@@ -1,0 +1,34 @@
+/**
+ * `settled()` waits until a screen did all that a key makes it do, instead of some time: what it asked the gateway for is answered,
+ * the events that came of it arrived and it is drawn. It runs inside of what is tested: the page, the program of the terminal and,
+ * for the window, the test.
+ */
+const LIMIT_MS = 300; // of an answer that a test holds back
+const real = globalThis.fetch;
+let gateway; // the last one that the screen talked to
+let asked = 0;
+let waiting = 0;
+
+globalThis.fetch = async (address, options) => {
+  const { origin, pathname } = new URL(address.url ?? address, globalThis.location?.href);
+  if (pathname === "/events") return real(address, options); // it does not end
+  gateway = [`${origin}/health`, { unix: options?.unix }];
+  asked++;
+  waiting++;
+  const answer = real(address, options);
+  answer.then((response) => response.clone().arrayBuffer()).catch(() => {}).finally(() => { waiting--; });
+  return answer;
+};
+
+const turn = () => new Promise((done) => setTimeout(done)); // the screens draw in one
+
+globalThis.settled = async () => {
+  const end = performance.now() + LIMIT_MS;
+  for (let before; (waiting || asked !== before) && performance.now() < end;) {
+    before = asked;
+    await turn();
+    if (gateway) await real(...gateway).catch(() => {}); // the events that the gateway sent before this answer are here with it
+    await turn();
+  }
+  if (globalThis.requestAnimationFrame) await new Promise(requestAnimationFrame); // what the page does with its new sizes
+};
