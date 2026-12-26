@@ -49,7 +49,7 @@ test("with Shift it goes only to what waits for the person, also in the other si
   await sees("nothing else waits for you");
   work("prices", { state: "needs", needs: { id: 77, failed: false, text: "Which one?", questions: [] } });
   guri.send("hello", { channel: "terminal/rome", author: "ana" });
-  await sees("Needs attention");
+  await sees("Which one?");
   await press(NEXT_THAT_WAITS);
   await goes("#terminal/rome", "a draft");
   await press(NEXT_THAT_WAITS);

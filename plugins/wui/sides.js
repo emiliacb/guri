@@ -76,7 +76,7 @@ export function createSides({ chat, nodes, on }) {
   for (const end of ["touchend", "touchcancel"]) conversation.addEventListener(end, () => { finger = undefined; });
 
   let seen = {}; // the ones beside the conversation
-  const empty = {}; // the ones with nothing to show
+  const empty = {}; // the ones that what is in the center leaves without a place
 
   const isVisible = ({ where, narrow, open }, focused) => !empty[where] && (focused || (narrow.matches ? open : !hidden[where]));
 
@@ -98,10 +98,13 @@ export function createSides({ chat, nodes, on }) {
       for (const side of open) side.open = false;
       return open.length > 0;
     },
-    /** @param {Record<string, { focused: () => boolean, isEmpty: () => boolean }>} sidebars the one that has the keys has to be seen */
-    update(sidebars) {
+    /**
+     * @param {Record<string, { focused: () => boolean }>} sidebars the one that has the keys has to be seen
+     * @param {boolean} isDouble whether the center has what is at the right
+     */
+    update(sidebars, isDouble) {
       const visible = {};
-      for (const [where, sidebar] of Object.entries(sidebars)) empty[where] = sidebar.isEmpty();
+      empty.right = isDouble;
       for (const side of Object.values(sides)) {
         const { where, node, content, drawer, narrow } = side;
         const is = visible[where] = isVisible(side, sidebars[where].focused());

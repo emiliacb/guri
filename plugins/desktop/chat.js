@@ -109,7 +109,7 @@ export function createChat({ app, window, image, address }) {
   }
 
   /** A board has all that is at the right. */
-  const hasRight = () => !navigation.isEmpty("right") && (navigation.sidebar("right").focused || center.now()?.view.kind !== "board");
+  const hasRight = () => navigation.sidebar("right").focused || center.now()?.view.kind !== "board";
   /** The one that has the keys is always seen. */
   const isSeen = (where) => (where === "left" || hasRight()) && (navigation.sidebar(where).focused || (where === "right" && isNarrow() ? over : !state.hidden[where]));
 

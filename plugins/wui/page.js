@@ -64,8 +64,8 @@ function followKeyboard() {
   const fit = () => {
     const isBigger = visualViewport.scale > 1.01;
     root.toggleAttribute("data-bigger", isBigger);
-    if (!touch.matches || isBigger) return;
-    const covers = innerHeight - visualViewport.height > 1;
+    if (isBigger) return;
+    const covers = touch.matches && innerHeight - visualViewport.height > 1;
     style.setProperty("--height", covers ? `${visualViewport.height}px` : "");
     style.setProperty("--low", covers ? "0px" : "");
     if (covers) scrollTo(0, 0);
@@ -316,7 +316,7 @@ function openChat(app) {
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()));
     const { left, right } = sidebars;
     const isDouble = view?.kind === "board" && !right.focused(); // the right one has the same as a board
-    top.update(sides.update({ left, right: { ...right, isEmpty: () => isDouble || right.isEmpty() } }), covers ? view : undefined);
+    top.update(sides.update({ left, right }, isDouble), covers ? view : undefined);
     waiting.update();
     question.update();
     composer.update(navigation.placeholder(), covers ? undefined : navigation.ways());

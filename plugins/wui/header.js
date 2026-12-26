@@ -66,7 +66,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
       naming.ask({ id, start: app.placeName(id).split("/").at(-1).replace(/^[@#]/, ""), hint: "new name", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: id, name }) });
     },
     /**
-     * @param {{ left: boolean, right: boolean, empty: Record<string, boolean> }} visible which sidebars are on the screen, and which ones have nothing to show
+     * @param {{ left: boolean, right: boolean, empty: Record<string, boolean> }} visible which sidebars are on the screen, and which ones have no place now
      * @param {{ title: string, tabs?: any[] }} [page] what is over the conversation, with whose work it can show
      */
     update(visible, page) {

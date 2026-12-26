@@ -97,7 +97,7 @@ test("a narrow terminal shows a sidebar with a click, and a click out of it hide
   await click("yet"); // out of it
   await until(() => !seen().includes("Direct messages"));
   terminal.rows.clear();
-  terminal.screen.terminal.resize(130, 24);
+  terminal.screen.terminal.resize(160, 24);
   await sees("Direct messages");
 });
 

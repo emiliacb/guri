@@ -219,7 +219,7 @@ test("what a routine did is new in its tab", async () => {
   routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
   guri.create("routines/check-mail-1", "emilia");
   terminal.rows.clear();
-  terminal.screen.terminal.resize(130, 24);
+  terminal.screen.terminal.resize(160, 24);
   await terminal.sees("Routines");
   guri.dispatch({ channel: guri.channelId("routines/check-mail-1"), author: "guri", content: { text: "no mail" } });
   await shows(/Routines +●/);

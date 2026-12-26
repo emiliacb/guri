@@ -126,9 +126,6 @@ test("a sidebar has what is inside a row below it, and the way to the conversati
   names[5] = "@guri";
   expect(sides.sidebar("left").rows.map(({ id }) => id)).toEqual([1, 2, 4, "@ana", 5]); // the channels, the people and the agents. Nothing was written to ana yet
   expect([sides.sidebar("right").rows, sides.sidebar("right").tabs]).toEqual([[], []]);
-  sides.close();
-  sides.enter("right");
-  expect(sides.isOpen()).toBe(false);
 });
 
 test("the script of the guide uses the paths from outside", async () => {
