@@ -47,7 +47,7 @@ export function createPrograms(guri) {
       const response = await fetch(`http://guri/${plugin}/${name}`, {
         unix, signal, method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(given),
         timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
-      }).catch(() => { throw new Error(`the program of the plugin ${plugin} stopped before it answered`); });
+      }).catch(() => { throw new Error(`the program of the plugin ${plugin} stopped in the middle`); });
       const output = await response.json();
       if (response.ok) return output;
       throw Object.assign(new (output.fatal ? Fatal : Error)(output.error), { badAccount: output.badAccount });
