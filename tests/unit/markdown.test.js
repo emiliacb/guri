@@ -71,6 +71,10 @@ test("a table, with cells of more and codes with a |", () => {
   expect(types("a | b\nc | d")).toBe("paragraph");
 });
 
+test("a ] after two \\ closes no link, and the text ends", () => {
+  expect(inline("[\\\\](https://e.com) https://e.com")).toBe("[\\]({https://e.com}(https://e.com)) {https://e.com}(https://e.com)");
+});
+
 test("strange texts do not lose words, fail or take long", () => {
   const pieces = ["*", "**", "_", "~~", "`", "```", "[", "](", ")", "!", "|", "|-|-|", "\n", "\n\n", "> ", "- ", "1. ", "# ", "  ", "\\", "https://x.y", "[x] ", "word", "ñ", "👩‍🚀", "日本"];
   let seed = 7;
