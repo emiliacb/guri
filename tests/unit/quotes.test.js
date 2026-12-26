@@ -1,5 +1,7 @@
 /** A person answers one message: it is quoted by its id, and who reads it gets what it says now. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { Guri } from "../../src/guri.js";
+import { seenBy } from "../../src/rows.js";
 import { client, close, createGateway, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
 
 const last = (guri, where = "TRUE") => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`).at(-1);
@@ -82,6 +84,67 @@ test("a screen gets who wrote it and the start of what it says now, and again wh
   wait.resolve("ok");
   await settle(guri);
   emilia.stop();
+});
+
+test("a thread in the conversation with an agent is a task, whose goal is the answer, and the second one goes to the same", async () => {
+  const guri = createGuri();
+  provider.answers = ["the plan"];
+  await say(guri, "a plan", "guri/emilia");
+  const plan = last(guri);
+  const answer = async (text, more) => {
+    const output = await guri.call("POST /messages", { channel: "@guri", text, quote: plan.id, thread: true, ...more }, { person: "emilia" });
+    await settle(guri);
+    return output;
+  };
+  const { join } = await answer("Make it shorter, please, for all of us");
+  expect(guri.channelPath(join)).toBe("guri/emilia/make it shorter please for");
+  expect(guri.tasks.rowOf(join)).toMatchObject({ agent: "guri", by: "emilia", from: plan.channel });
+  expect(guri.channelRows().find(({ id }) => id === join).goal).toBe("Make it shorter, please, for all of us");
+  expect(lastRead()).toContain("Make it shorter, please, for all of us\\n[It answers this message of guri in guri/emilia");
+  expect(lastRead()).toContain("> the plan");
+  expect(await answer("/shorter")).toMatchObject({ join });
+  expect(guri.find("c.id = ? AND m.author = 'emilia'", join).map(({ content }) => content.text)).toEqual(["Make it shorter, please, for all of us", " /shorter"]);
+  expect(guri.quotes.sourceOf(join)).toBe(plan.id);
+
+  const other = last(guri, `c.id = ${join}`);
+  const inside = await answer("[image 0123456789abcdef.jpg]", { channel: join, quote: other.id });
+  expect(guri.channelPath(inside.join)).toBe("guri/emilia/task");
+  expect(() => guri.quotes.thread("", { channel: plan.channel, author: "emilia", quote: 999 })).toThrow("there is no message");
+  close(guri);
+});
+
+test("in a channel a thread is a channel inside it, and its bot does not repeat what somebody there cannot read", async () => {
+  const guri = createGuri();
+  const secret = guri.create("secret", "emilia");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, secret: { private: true } } });
+  const { id } = guri.send("the price is 10", { channel: secret, author: "emilia" });
+  const thread = guri.quotes.thread("@guri is it?", { channel: secret, author: "emilia", quote: id });
+  await settle(guri);
+  expect(guri.channelPath(thread)).toBe("secret/guri is it");
+  expect(guri.tasks.has(thread)).toBe(false);
+  expect(lastRead()).toContain("> the price is 10");
+  guri.addMember("secret/guri is it", "ana");
+  guri.send("@guri and now?", { channel: thread, author: "ana" });
+  await settle(guri);
+  expect(JSON.stringify(provider.requests.at(-1).messages)).not.toContain("the price is 10");
+  const seen = (person) => seenBy(guri, person).messages("m.channel = ? AND m.content ->> '$.quote' = ?", thread, id)[0].content.quote;
+  expect(seen("emilia")).toMatchObject({ text: "the price is 10" });
+  expect(seen("ana")).toEqual({ id });
+  close(guri);
+  const again = new Guri(guri.dir);
+  expect(again.quotes.sourceOf(thread)).toBe(id);
+  close(again);
+});
+
+test("who cannot read the thread of a message opens another one", () => {
+  const guri = createGuri();
+  const { id, channel } = guri.send("the price is 10", { channel: "terminal", author: "emilia" });
+  const first = guri.quotes.thread("why?", { channel, author: "emilia", quote: id });
+  expect(guri.quotes.thread("because", { channel, author: "ana", quote: id })).toBe(first);
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "terminal/why": { private: true } } });
+  guri.sql("DELETE FROM seen WHERE agent = 'ana' AND channel = ?", first);
+  expect(guri.channelPath(guri.quotes.thread("mine", { channel, author: "ana", quote: id }))).toBe("terminal/mine");
+  close(guri);
 });
 
 test("only a message of that channel that can be read there is quoted", async () => {

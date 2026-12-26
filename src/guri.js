@@ -765,6 +765,7 @@ export class Guri extends Db {
 
     if (content.text !== undefined) this.refreshViewOf(path);
     this.tasks.changed(message);
+    this.quotes.saved(message);
     for (const bot of this.bots) this.show(bot, message);
     if (!person && content.text && !content.system && !content.task && !content.ended) {
       const others = this.botsIn(path).filter((bot) => bot !== author && mentionsOf(content.text).includes(bot) && this.canTalk(author, bot));

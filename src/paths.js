@@ -214,9 +214,15 @@ export function createPaths(guri) {
       },
     },
     "POST /messages": {
-      by: "person bot", params: ["channel", "text", "quote?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers",
+      by: "person bot", params: ["channel", "text", "quote?", "thread?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers. With thread true it goes to a channel inside that one, where that message is answered, and the screen goes there",
       call: "{channel, text}: writes in another channel. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
-      run({ channel, text, quote }, who) {
+      run({ channel, text, quote, thread }, who) {
+        if (!who.tool && thread) {
+          const above = guri.enter(channel, who.person);
+          guri.sessions.needOpen(who, guri.wakes(` ${text}`, guri.channelPath(above), who.person, quote));
+          const join = guri.quotes.thread(String(text), { channel: above, author: who.person, quote });
+          return { join, id: guri.lastId() };
+        }
         if (!who.tool) {
           guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person, quote));
           return { id: guri.send(String(text), { channel, author: who.person, quote }).id };

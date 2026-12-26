@@ -20,6 +20,14 @@ const SKIP = "Skip it";
  * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done", step: string, since: number, waits: number[], result: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
  */
 
+/** The path of a new channel inside another one, whose name is the first words of a text. */
+export function pathFrom(guri, above, text, other = "task") {
+  const words = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 5).join(" ").slice(0, 40).trim() ?? other;
+  let path = `${above}/${words}`;
+  for (let i = 2; guri.exists(path); i++) path = `${above}/${words} ${i}`;
+  return path;
+}
+
 /** @param {import("./guri.js").Guri} guri */
 export function createTasks(guri) {
   /** @type {Map<number, Task>} by channel */
@@ -131,10 +139,8 @@ export function createTasks(guri) {
     const { id: asked } = askedIn(work.rows);
     if (guri.attention.causesOf({ content: { asked } }).filter(({ content }) => content.task).length >= MAX_CHAIN) throw new Fatal(`${MAX_CHAIN} tasks led to this one. Ask the person before you go on`);
 
-    const words = String(name ?? goal).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 5).join(" ").slice(0, 40).trim() ?? "task";
     const above = guri.pathOf(`@${doer}`, starter);
-    let path = `${above}/${words}`;
-    for (let i = 2; guri.exists(path); i++) path = `${above}/${words} ${i}`;
+    const path = pathFrom(guri, above, String(name ?? goal));
     guri.channelId(above);
     return { channel: start(path, bot, String(goal), { text: String(text), from, waits: before, sent: true, asked }), path };
   }

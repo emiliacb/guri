@@ -119,7 +119,7 @@ CREATE TABLE IF NOT EXISTS messages (
   -- The type Content in guri.js explains each field. These are the usual ones:
   --   {"text": "hello"}                                         what somebody said
   --   {"text": "@helper look for it", "sent": true, "asked": 8}  what a bot wrote in another channel, with the id of the message that made it do it
-  --   {"text": "and the dates?", "quote": 7}                    what a person answered to the message 7
+  --   {"text": "and the dates?", "quote": 7}                    what a person answered to the message 7. If that one is in another channel, this one starts a thread of it
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
   --   {"text": "opened a task", "child": 31}                    the same for a task, which is a channel with a goal where one agent works
   --   {"text": "Write the page", "sent": true, "asked": 8, "task": {"from": 4, "waits": [30]}}
