@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { connect } from "../../src/client.js";
+import { openServices } from "../../src/gateway.js";
 import { Fatal, Guri } from "../../src/guri.js";
 import { PASSWORD, ROOT, addPlugin, client, close, createData, createGateway, createGuri, newPort, openGuri, until } from "../setup.js";
 
@@ -229,6 +230,19 @@ test("a bridge gives each message once, whenever its program dies, and only for 
   expect(texts()).toEqual([expect.stringMatching(/^one\n!?\[/), "two"]);
   expect(texts()[0]).not.toContain("could not read");
   guri.stopping.resolve();
+}, 15_000);
+
+test("what a plugin does on its own runs again when its program dies, and not when it fails", async () => {
+  const dir = createData();
+  const code = (what) => `import { appendFileSync, readFileSync } from "node:fs"; export function open(_, { dir }) { appendFileSync(dir + "/ran", "${what}"); if (readFileSync(dir + "/ran", "utf8").match(/${what}/g).length < 3) { ${what === "a" ? "process.kill(process.pid, 'SIGKILL')" : "throw new Error('no')"}; } }`;
+  for (const [name, what] of [["dies", "a"], ["fails", "b"]]) addPlugin(dir, name, code(what), { about: { uses: [] }, [`service/${name}/open`]: { function: "open", help: "is for the tests" } });
+  const guri = new Guri(dir);
+  guris.push(guri);
+  openServices(guri);
+  const ran = () => existsSync(join(dir, "ran")) ? [...readFileSync(join(dir, "ran"), "utf8")].sort().join("") : "";
+  await until(() => ran() === "aaab", "it ran", 10_000);
+  await Bun.sleep(1_500);
+  expect(ran()).toBe("aaab");
 }, 15_000);
 
 test("an answer that takes longer than Bun waits arrives", async () => {

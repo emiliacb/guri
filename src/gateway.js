@@ -20,6 +20,7 @@ import { serveWeb } from "./web.js";
 
 const RELOAD_MS = 300; // without more changes in the code of the screens
 const CHECK_MS = 5_000;
+const SERVICE_MS = 1_000; // before one whose program died runs again
 const MAX_IMAGE = 4 * 1024 * 1024; // bytes of one that is already reduced
 const IMAGE_MARK = /\[image ([0-9a-f]{16}\.jpg)\]/g; // how the text of a message names an image of the images folder
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
@@ -173,9 +174,18 @@ export async function findKey({ name, title, url, env = "" }, ask, change) {
   return key;
 }
 
-/** Runs what the plugins do on their own, without waiting for it. */
+/** Runs what the plugins do on their own, without waiting for it. One whose program died runs again. */
 export function openServices(guri) {
-  for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) Promise.resolve().then(() => guri.call(path)).catch(({ message }) => console.error(`${path}: ${message}`));
+  const run = async (path) => {
+    try { await guri.call(path); } catch ({ message, stopped }) {
+      if (guri.stopped) return;
+      console.error(`${path}: ${message}`);
+      if (!stopped) return;
+      await guri.bridges.pause(SERVICE_MS);
+      if (!guri.stopped) run(path);
+    }
+  };
+  for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) run(path);
 }
 
 /**

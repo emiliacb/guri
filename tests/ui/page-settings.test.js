@@ -10,6 +10,7 @@ const pigeon = (name) => ({ function: name, help: "is for the tests", when: "pig
 addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((done) => signal.addEventListener('abort', done)); export const send = () => {}; export const lofts = () => ({ options: [{ name: 'loft', title: 'Loft', type: 'text', value: 'https://example.com/loft' }, { name: 'food', title: 'Food', type: 'text', value: 'javascript:alert(1)' }] });", {
   about: { title: "Pigeon", help: "Letters by air" }, "bridge/pigeon/open": pigeon("open"), "bridge/pigeon/send": pigeon("send"), "GET /pigeon/lofts": { ...pigeon("lofts"), by: "owner", settings: "plugins" },
 });
+addPlugin(dir, "far", "export const open = () => {};", { about: { title: "Far", help: "Tells the news", uses: ["plugin/write"] }, "far/open": { function: "open", help: "is for the tests" } });
 const guri = createGateway(dir);
 const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
 const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
@@ -254,6 +255,23 @@ test("/settings opens them, and Ctrl+T without losing what was being written", a
   await press("Escape");
   await gone("#page");
   expect(await value('document.getElementById("field").value')).toBe("half a message");
+  expect(errors).toEqual([]);
+});
+
+test("a person gives a plugin a channel, and reads what it writes there", async () => {
+  const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
+  await value('location.hash = "#/settings/accounts"');
+  await click("#page button", "Choose");
+  await has(".dialog", "Let Far write in a channel");
+  await shot("grant-dialog");
+  await click(".dialog button", "Choose");
+  await has("#page .setting", "Writes on its own");
+  await shot("grant-settings");
+  await click('#page [aria-label^="Back"]');
+  await gone("#page");
+  guri.grants.write("far", "emilia", "it is **down**, @guri");
+  await has("#chat b", "far (plugin)");
+  await shot("grant-message");
   expect(errors).toEqual([]);
 });
 
