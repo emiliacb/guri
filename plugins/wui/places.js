@@ -23,9 +23,12 @@ export function createPlaces({ app, navigation, anchor, close }) {
     update(node, { help }) { node.lastElementChild.textContent = help; },
   }, problem);
   const content = element("ui-popover-content", "popup places", command.node);
+  const input = command.node.querySelector("input");
+  const { ariaLabel: label, placeholder } = input;
   const popover = element("ui-popover", "", content);
   let asked; // what createNavigation() asks for, while this is open
   let from;
+  let over; // the place that it is open at
 
   content.setAttribute("align", "start");
   content.setAttribute("initial-focus", "none");
@@ -42,7 +45,14 @@ export function createPlaces({ app, navigation, anchor, close }) {
 
       if (now && now !== asked) {
         const place = from?.offsetWidth && !from.closest(".drawer") ? from : anchor(); // a drawer leaves, and it would close with it
+        const { missing, heading, hint } = now;
         content.setAttribute("side", place.classList.contains("place") ? "top" : "bottom");
+        content.setAttribute("side-offset", missing ? -place.offsetHeight : 4); // its field goes over the place
+        content.classList.toggle("missing", Boolean(missing));
+        input.ariaInvalid = missing ? "true" : null;
+        input.ariaLabel = missing ? heading : label;
+        input.placeholder = missing ? hint : placeholder;
+        over = place;
         asked = now;
         popover.api.open({ anchor: place });
       } else if (!now && asked) {
@@ -52,6 +62,7 @@ export function createPlaces({ app, navigation, anchor, close }) {
         close();
       }
       if (!asked) return;
+      if (over.classList.contains("place")) content.style.setProperty("--space", `${over.getBoundingClientRect().top + (asked.missing ? over.offsetHeight - 8 : 12)}px`); // or it would go below, over what is written
       problem.textContent = app.state.notice ?? "";
       problem.hidden = !app.state.notice;
       command.update(asked);

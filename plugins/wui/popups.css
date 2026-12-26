@@ -59,6 +59,23 @@
 .seek { display: flex; align-items: center; gap: 9px; padding: 0 14px; border-bottom: 1px solid var(--line); color: var(--quiet); }
 .seek .small { height: 42px; padding: 0; border: 0; border-radius: 0; background: none; }
 .places .problem { padding: 8px 14px 0; }
+/* A message was sent without a place: its field is where the place was, with the list over it. */
+.missing { border: 0; border-radius: 0; background: none; box-shadow: none; }
+.missing ui-command { display: flex; flex-direction: column-reverse; align-items: start; gap: 6px; }
+.missing .seek { width: 220px; height: 24px; padding: 0 5px; border: 1px solid var(--bad); border-radius: 6px; background: color-mix(in srgb, var(--bad) 10%, var(--back)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); }
+.missing .seek .icon { display: none; }
+.missing .seek .small { height: 100%; color: var(--bad); font-size: 13px; caret-color: var(--bad); }
+.missing .small::placeholder { color: var(--bad); }
+.missing .options { max-height: min(320px, var(--space) - 30px); mask: none; }
+.missing:has(.problem:not([hidden])) .options { max-height: min(320px, var(--space) - 74px); }
+.missing :is(.options, .problem) { width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--floating); }
+.missing .problem { padding: 8px 14px; }
+@media (max-width: 759.98px), (pointer: coarse) {
+  .missing .seek { height: 40px; }
+  .missing .options { max-height: min(320px, var(--space) - 46px); }
+  .missing:has(.problem:not([hidden])) .options { max-height: min(320px, var(--space) - 90px); }
+  .missing .seek .small { font-size: 16px; }
+}
 @media (hover: hover) and (pointer: fine) { .words .option:hover { background: var(--hover); } }
 
 /* ─── Dialogs ─── */
