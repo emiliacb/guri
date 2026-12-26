@@ -321,11 +321,31 @@ test("agents that send messages to each other, or open tasks, without end stop, 
       expect(lastRead()).toContain("20 tasks and messages led to this one. Ask the person");
     }
   }
+  const five = [1, 2, 3, 4, 5].map((i) => `bot${i}`);
+  for (const name of five) guri.saveAgent({ name, model: "sonnet", password: null });
+  provider.at = Object.fromEntries(five.map((name) => [`${name}/emilia/all`, always(send("guri/emilia", "again"))]));
+  await open(guri, five.map((agent) => ({ name: "all", agent })), { channel: "guri/emilia" });
+  provider.requests = [];
+  provider.at["guri/emilia"] = always(...five.map((name) => send(`${name}/emilia/all`, "again")));
+  write(guri, "go on", "guri/emilia");
+  await settle(guri);
+  expect(provider.requests.length).toBeLessThan(500); // without reading together what they send there would be no end to see
   provider.at = { terminal: [[call("POST /tasks", { ...more, agent: "helper" })], "ok"] };
   for (let i = 1; i <= 30; i++) provider.at[`helper/emilia/more${i > 1 ? ` ${i}` : ""}`] = always(call("POST /tasks", more));
   write(guri, "@guri begin");
   await settle(guri);
   expect(guri.channels().filter((path) => path.startsWith("helper/emilia/more"))).toHaveLength(20);
+  close(guri);
+});
+
+test("a task that a person opened sends to the agent of the channel where they did", async () => {
+  const guri = create();
+  const [from, channel] = ["guri/emilia", "guri/emilia/plan"].map((path) => idOf(guri, path));
+  provider.at = { "guri/emilia/plan": [[send("guri/emilia", "PLAN")], "ok"], "guri/emilia": [[send(channel, "MORE")], "ok"] };
+  guri.dispatch({ channel, author: "emilia", content: { text: "plan it", task: { from, waits: [] } } });
+  guri.pump();
+  await settle(guri);
+  expect([heard(guri, "guri/emilia")[0], heard(guri, "guri/emilia/plan")[0]]).toEqual([expect.stringContaining("PLAN"), expect.stringContaining("MORE")]);
   close(guri);
 });
 

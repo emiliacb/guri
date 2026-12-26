@@ -35,6 +35,8 @@ export function createTasks(guri) {
   for (const { channel } of guri.sql("SELECT DISTINCT channel FROM messages WHERE content -> '$.task' IS NOT NULL")) read(channel);
 
   const fromOf = (channel) => known.get(channel)?.opening.content.task.from;
+  /** The bot that a task sends messages to: the one that opened it, or the one of the channel where a person did. */
+  const openerOf = ({ person, author, content }) => person ? guri.botsIn(guri.channelPath(content.task.from))[0] : author;
   const nameOf = (channel) => guri.channelPath(channel).split("/").slice(2).join("/");
   /** The last thing that a person asked the agent. What another agent sends is not a reason to open again one that they archived. */
   const lastAsk = ({ opening, rows }) => rows.findLast((row) => row === opening || (row.person && !row.content.child));
@@ -101,7 +103,7 @@ export function createTasks(guri) {
   /** Whether a path is where the task of a turn was asked, or a task that the bot opened from there. It can write in both, even if it reads neither. */
   function isNear(path, { bot, channel }) {
     const id = guri.exists(path) && guri.channelId(path);
-    const isBelow = fromOf(id) === channel && known.get(id).opening.author === bot;
+    const isBelow = fromOf(id) === channel && openerOf(known.get(id).opening) === bot;
     if (isBelow && isArchived(known.get(id))) throw new Fatal(`a person archived ${path}, and only they can open it again`);
     return isBelow || fromOf(channel) === id;
   }
@@ -153,7 +155,7 @@ export function createTasks(guri) {
     has: (channel) => known.has(channel),
     isNear, checkChain, openingOf: (channel) => known.get(channel)?.opening,
     /** Who a message between a task and where it was asked is for. */
-    heardBy: ({ channel, content: { from } }) => fromOf(from) === channel ? known.get(from).opening.author : known.get(channel)?.agent,
+    heardBy: ({ channel, content: { from } }) => fromOf(from) === channel ? openerOf(known.get(from).opening) : known.get(channel)?.agent,
     /** A message was saved or changed. */
     changed({ channel, content }) { if (content.task || (known.has(channel) && content.text !== undefined)) read(channel); },
   };
