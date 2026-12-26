@@ -69,4 +69,53 @@ test("a sidebar is there at once with the keys, and when the page is loaded", as
   expect(await value("early")).toBe(0);
 });
 
+const TITLE = '.rows .plain:nth-child(n + 2)'; // what is below the channels
+const top = () => value(`(async () => { const node = document.querySelector("${TITLE}"); const [moving] = node.getAnimations(); moving?.pause(); await moving?.ready; return node.getBoundingClientRect().top; })()`);
+
+test("what a channel has inside pushes the rest, which turns around halfway", async () => {
+  const folded = await top();
+  await slowly(0.05);
+  await clickNow("#left .turn");
+  await has("#left .row", "trip");
+  await until(() => value(`document.querySelector("${TITLE}").getBoundingClientRect().top > ${folded + 5}`), "it goes down");
+  const halfway = await top();
+  expect(halfway).toBeLessThan(folded + 56);
+  await clickNow("#left .turn");
+  await gone("#left .row", "trip");
+  expect(await value(`new DOMMatrix(document.querySelector("${TITLE}").getAnimations()[0].effect.getKeyframes()[0].transform).f`)).toBeCloseTo(halfway - folded, 0);
+  await slowly(1);
+  await still();
+  expect(await top()).toBe(folded);
+});
+
+test("a new channel moves the ones below it, and not what is only drawn again", async () => {
+  await watch();
+  guri.dispatch({ channel: guri.channelId("ideas"), author: "ana", content: { text: "something new" } });
+  await has("#left .row.unseen", "ideas");
+  await clickNow("#left .row .open", "ideas");
+  await opens("#ideas");
+  expect(await moved()).toEqual([]);
+  await guri.call("POST /channels", { channel: "launch" }, { person: "emilia" });
+  await has("#left .row", "launch");
+  expect(await moved()).toContain("launch");
+  expect(await moved()).not.toContain("ideas");
+});
+
+test("with less motion a new channel only fades, and with the keys it is there at once", async () => {
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await still();
+  await slowly(0.05);
+  await watch();
+  await guri.call("POST /channels", { channel: "music" }, { person: "emilia" });
+  await has("#left .row", "music");
+  expect(await moved()).toEqual(["music"]);
+  await slowly(1);
+  await cdp("Emulation.setEmulatedMedia", { features: [] });
+  await press("ArrowLeft");
+  await watch();
+  await guri.call("POST /channels", { channel: "news" }, { person: "emilia" });
+  await has("#left .row", "news");
+  expect(await moved()).toEqual([]);
+});
+
 test("nothing failed in the page", () => expect(errors).toEqual([]));

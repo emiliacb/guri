@@ -49,6 +49,7 @@ pub fn enter(node: &Value, made: El, by_keys: bool, less: bool) -> El {
         "" => return made.transition(Transition::none()), // or Rune would fade it in
         "menu" => (grows(if over("align") == "end" { 1.0 } else { 0.0 }, if over("side") == "top" { 1.0 } else { 0.0 }), out(0.15), out(0.1)),
         "dialog" => (grows(0.5, 0.5), out(0.2), out(0.125)),
+        "line" => (falls(-6.0), out(0.15), Curve::Instant),
         "notice" => (falls(-12.0), out(0.2), out(0.125)),
         "question" => (falls(6.0), out(0.2), Curve::Instant),
         "side" | "dim" if less => (Transition::opacity(), fades, fades),
@@ -66,10 +67,13 @@ pub fn enter(node: &Value, made: El, by_keys: bool, less: bool) -> El {
     if by_keys && name != "notice" { made.transition_motion(Anim::INSTANT, Anim::INSTANT) } else { made.transition_motion(enter.preserve_reduced_easing(), exit) }
 }
 
-/// What changes while it is there: how much it is turned or moved to the right, and whether it is seen, which can be while a field has the keys.
+/// What changes while it is there: where a line of a list is, how much something is turned or moved to the right, and whether it is seen, which can be while a field has the keys.
 pub fn change(node: &Value, mut made: El, ui: &Ui, less: bool) -> El {
     let curve = |to: Anim| if ui.by_keys { Anim::INSTANT } else { to };
     let slow = Curve::tween(0.15, Easing::EASE).preserve_reduced_easing();
+    if string(node, "enter") == "line" {
+        made = made.frame_motion(curve(out(0.15).into()));
+    }
     if let Some(turn) = number(node.get("turn")) {
         made = made.animated_changes().rotate(turn.to_radians()).rotate_motion(curve(out(0.15).into())); // also in a list that is there at once
     }

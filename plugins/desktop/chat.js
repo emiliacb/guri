@@ -20,6 +20,7 @@ import { createSettings } from "./settings.js";
 import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
 
 const SLIDES_MS = 200; // what motion.rs says that a sidebar takes
+const MOVES_MS = 200; // and the slowest line of a list
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
@@ -70,6 +71,9 @@ export function createChat({ app, window, image, address }) {
   let only = "all"; // the agent whose work is seen
   let attaching = Promise.resolve();
   let slides = 0; // until when a sidebar comes or goes because the person asked for it. Two drawings can be one for the program, so the next ones say it too
+  let list = ""; // which list the left sidebar has
+  let lines = ""; // what is in it, in its order
+  let changed = 0; // when that changed in the same list. Only then its lines go to their place, and not because the window or a text is different
   let over = false; // whether the right sidebar is over the conversation, when it does not fit beside it
 
   state.hidden ??= {}; // the sidebars that are not seen
@@ -115,6 +119,8 @@ export function createChat({ app, window, image, address }) {
   /** The one that has the keys is always seen. */
   const isSeen = (where) => (where === "left" || hasRight()) && (navigation.sidebar(where).focused || (where === "right" && isNarrow() ? over : !state.hidden[where]));
 
+  const moves = () => performance.now() < changed + MOVES_MS;
+
   function draw() {
     const shownView = center.now();
     app.look(focused && !settings.isOpen() && !center.isAlone());
@@ -144,11 +150,15 @@ export function createChat({ app, window, image, address }) {
     const drawer = navigation.drawer();
     const sidebar = navigation.sidebar("left", seen);
     images.want(shown.flatMap(({ content }) => Object.keys(content.images ?? {})));
+    const lists = JSON.stringify([channel, sidebar.rows.length > 0]);
+    const order = JSON.stringify(sidebar.rows.map(({ id, naming }) => naming ? "" : id));
+    if (order !== lines) [lines, changed] = [order, lists === list ? performance.now() : 0];
+    list = lists;
     drawClocks();
     const room = window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0);
     const goal = !center.isAlone() && goalTree(app);
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
-      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
+      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, moves()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
         goal,
         shownView ? center.tree(shownView, room) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek }),

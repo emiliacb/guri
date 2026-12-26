@@ -39,12 +39,13 @@ const MOVES = {
   "a button comes up": [[section("Profile"), mouse("#page .page button", "Change", "move", "down")], 200, mouse("#page .page button", "Change", "up")],
 };
 
-/** What is there at once: what the keys do. */
+/** What is there at once: what the keys do, and the way to another channel. */
 const AT_ONCE = {
   "all the keys, with the keys": [[go("ideas"), mouse("#where", "", "move"), press("Backspace")], press("?")],
   "no keys any more, with the keys": [[go("ideas"), mouse("#where", "", "move"), press("Backspace"), press("?")], press("Escape")],
   "no menu any more, with the keys": [[go("ideas"), options], press("Escape")],
   "the sidebar beside the conversation, with the keys": [[go("ideas"), sidebar], sidebar],
+  "another channel": [[go("ideas")], click(LEFT, "terminal")],
 };
 
 /** Where the right sidebar goes over the conversation. */

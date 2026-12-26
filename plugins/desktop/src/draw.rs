@@ -381,6 +381,12 @@ impl Drawing<'_> {
         if node.get("cuts").and_then(Value::as_bool).is_some_and(|cuts| cuts || self.ui.by_keys) {
             made = made.child_exit(Transition::none()).child_exit_motion(Anim::INSTANT);
         }
+        if let Some(moves) = node.get("moves").and_then(Value::as_bool) {
+            made = made.mount_whole();
+            if !moves {
+                made = made.instant_changes();
+            }
+        }
         if is(node, "together") {
             made = made.selection_group(true);
         }

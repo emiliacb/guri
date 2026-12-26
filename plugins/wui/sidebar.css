@@ -69,7 +69,10 @@ nav:not(.drawer > nav) .hide { display: none; }
 .rows > .status:first-child { margin-top: 0; }
 .status .open { gap: 4px; height: 28px; }
 .status .total { padding-left: 4px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.status .icon { transition: transform 150ms var(--ease-out); }
 .folded .open .icon { transform: rotate(-90deg); }
+[data-by="keys"] .status .icon { transition: none; }
+@media (prefers-reduced-motion: reduce) { .status .icon { transition: none; } }
 
 .naming { padding: 0 2px; }
 

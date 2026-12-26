@@ -26,6 +26,29 @@ function move(node, from, to, { duration = 150, easing = style.getPropertyValue(
   };
 }
 
+/**
+ * Takes where some nodes are seen before something is drawn, and says how to send them from there to where they are after it. A new one comes from a bit higher.
+ * @param {Map<any, any>} known the nodes by their key
+ * @returns {(now: Map<any, any>) => void}
+ */
+export function glide(known) {
+  if (document.documentElement.dataset.by === "keys") return (now) => now.forEach(rest);
+  const seen = new Map([...known].map(([key, node]) => [key, { ...place(node), opacity: node.moving ? getComputedStyle(node).opacity : 1 }]));
+  return (now) => {
+    now.forEach(rest);
+    const all = [...now].map(([key, node]) => ({ node, was: seen.get(key), is: place(node) })); // all of them before the first one moves
+    for (const { node, was, is } of all) {
+      const [x, y] = was ? [was.x - is.x, was.y - is.y] : [0, -6];
+      const from = { opacity: was?.opacity ?? 0, ...(!calm.matches && { transform: `translate(${x}px, ${y}px)` }) };
+      if (from.opacity < 1 || (!calm.matches && (x || y))) move(node, from, {});
+    }
+  };
+}
+const place = (node) => {
+  const { x, y } = node.getBoundingClientRect();
+  return { x, y };
+};
+
 /** A sidebar comes from its edge or goes back to it. With less motion it fades. */
 export function slide(node, side, comes, done) {
   const [away, how] = calm.matches ? [{ opacity: 0 }, { easing: "linear" }] : [{ transform: `translateX(${side === "left" ? "-100%" : "100%"})` }, { duration: 200 }];
