@@ -28,11 +28,11 @@ afterAll(close);
 
 test("a page is written in its place, and is read with its links", async () => {
   await click(".view-link", "Wiki");
-  await has(".wiki .quiet", "Nothing here yet. Write the page");
+  await has(".wiki .quiet", "Nothing here yet.");
   expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
   await type("lost"); // there is nowhere to write
   expect(await value('document.querySelector("footer textarea").value')).toBe("");
-  await has(".part-edit", "Write the page");
+  await has(".part-edit", "Edit");
   await adds("We go to [[Lisbon trip]] in `[[code]]`");
   await has(".part", "We go to Lisbon trip in [[code]]");
   await gone(".wiki .quiet", "Nothing here yet");
