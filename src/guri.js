@@ -277,6 +277,8 @@ export class Guri extends Db {
   opened;
   /** @type {Map<string, { key: Buffer, accounts: Record<string, string> }>} the people who logged in, with the accounts they connected, by model */
   unlocked = new Map();
+  /** @type {import("./rows.js").Machine[]} what agent/machines said last */
+  machines = [];
   stopped = false;
   stopping = Promise.withResolvers();
   /** the API keys, by the name that the path that needs each one gives it */
@@ -320,8 +322,9 @@ export class Guri extends Db {
   readPaths() {
     const paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
 
+    const config = this.opened ?? this.config;
     for (const { path, plugin, function: name, when, ...facts } of this.plugins.paths()) {
-      if (isOff(plugin, this.opened ?? this.config) || (when && !(this.opened ?? this.config)[when])) continue;
+      if (isOff(plugin, config) || (when && !config[when])) continue;
       const before = paths.get(path);
       if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
       const { key, view, by } = { ...before, ...facts };
@@ -419,17 +422,19 @@ export class Guri extends Db {
     if (!account) throw new Fatal(`${model} does not use the account of anybody`);
     if (secret !== null && !this.unlocked.has(person)) throw new Fatal("log in again to connect an account", 401);
     const whole = secret === null ? null : await this.call(account.path, { text: String(secret) }, { person });
-    const { [model]: _, ...others } = this.agent(person).subscriptions; // after the wait: another one can be saved in the middle
-    const { key, accounts = {} } = this.unlocked.get(person) ?? {};
+    this.keepAccount(person, model, whole);
+    this.onSettings();
+  }
 
-    if (secret === null) delete accounts[model];
-    else {
-      accounts[model] = whole;
-      others[model] = seal(key, `${person}/${model}`, whole);
-    }
+  /** @param {string | null} secret what is saved, sealed with the key of the person, or empty if they still have to write it, or null to forget it */
+  keepAccount(person, name, secret) {
+    const { [name]: _, ...others } = this.agent(person).subscriptions;
+    const { key, accounts = {} } = this.unlocked.get(person) ?? {};
+    if (secret) accounts[name] = secret;
+    else delete accounts[name];
+    if (secret !== null) others[name] = secret === "" ? "" : seal(key, `${person}/${name}`, secret);
     this.sql("UPDATE agents SET subscriptions = ? WHERE name = ?", JSON.stringify(others), person);
     this.onChange();
-    this.onSettings();
   }
 
   /** The accounts that the bots use, and whether a person has connected each one. */
@@ -449,10 +454,11 @@ export class Guri extends Db {
 
   /** The account of a person for a model. When the gateway has just opened it waits for them to be connected again. */
   async accountOf(person, model, bot) {
-    for (const end = Date.now() + UNLOCK_MS; this.agent(person).subscriptions[model] && !this.unlocked.has(person) && Date.now() < end; await Bun.sleep(100)) {
+    const isLocked = () => this.agent(person).subscriptions[model] && !this.unlocked.has(person);
+    for (const end = Date.now() + UNLOCK_MS; isLocked() && Date.now() < end; await Bun.sleep(100)) {
       if (this.stopped) throw new Error("the gateway is closing");
     }
-    if (this.agent(person).subscriptions[model] && !this.unlocked.has(person)) throw new Fatal(`the gateway opened again, and it can only use the account of ${person} after they log in with their password. ${person}, log in on a screen of guri and write this again`);
+    if (isLocked()) throw new Fatal(`the gateway opened again, and it can only use the account of ${person} after they log in with their password. ${person}, log in on a screen of guri and write this again`);
     const account = this.unlocked.get(person)?.accounts[model];
     if (!account) throw new Fatal(`${person}, write to @${bot} again to connect your account`);
     return account;

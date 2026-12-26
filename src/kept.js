@@ -6,7 +6,6 @@
  * person writes it in the settings, in an option that the plugin adds, and never in a channel.
  */
 import { Fatal } from "./db.js";
-import { seal } from "./vault.js";
 
 const NAME = /^[a-z0-9_-]+\/[a-z0-9_-]+$/;
 const titleOf = (name) => name.replace("/", "-");
@@ -18,15 +17,8 @@ export const isKept = (guri, person, name) => NAME.test(name) && name in guri.ag
 export function save(guri, person, name, secret) {
   if (!NAME.test(name)) throw new Fatal("the name of a secret is like <plugin>/<what>");
   if (!person || guri.agent(person)?.model !== null) throw new Fatal("only a person has secrets", 403);
-  const { [name]: _, ...others } = guri.agent(person).subscriptions;
-  const unlocked = guri.unlocked.get(person);
-  if (secret && !unlocked) throw new Fatal(`${person} has to log in again with their password to save a secret`, 401);
-
-  if (secret) unlocked.accounts[name] = secret;
-  else delete unlocked?.accounts[name];
-  if (secret !== null) others[name] = secret && seal(unlocked.key, `${person}/${name}`, secret);
-  guri.sql("UPDATE agents SET subscriptions = ? WHERE name = ?", JSON.stringify(others), person);
-  guri.onChange();
+  if (secret && !guri.unlocked.has(person)) throw new Fatal(`${person} has to log in again with their password to save a secret`, 401);
+  guri.keepAccount(person, name, secret);
 }
 
 /** @returns {Promise<string | undefined>} nothing if there is none. It waits for the person to log in when the gateway has just opened, and throws if they do not */

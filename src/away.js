@@ -28,7 +28,6 @@ export function createAway(guri) {
   let opened; // when the gateway did. Before that nothing is sent, so checking new code with a copy of the data tells nobody
   let timer;
 
-  const rowOf = (person) => guri.sql("SELECT w.bridge, w.message, w.times FROM away w JOIN agents a ON a.id = w.agent WHERE a.name = ?", person)[0];
   const ofPerson = "WHERE agent = (SELECT id FROM agents WHERE name = ?)";
   /** It never goes back: the person can turn it off and on while one is being sent. */
   const pass = (person, message) => guri.sql(`UPDATE away SET message = max(message, ?) ${ofPerson}`, message, person);
@@ -109,7 +108,7 @@ export function createAway(guri) {
       soon();
     },
     /** The bridge that tells a person, if they turned it on. */
-    of: (person) => rowOf(person)?.bridge || undefined,
+    of: (person) => guri.sql(`SELECT bridge FROM away ${ofPerson}`, person)[0]?.bridge || undefined,
     /** @param {string} [bridge] one where the person has linked their account, or nothing to turn it off. It starts from now */
     set(person, bridge = "") {
       const names = guri.bridges.waysOf(person).map((one) => one.bridge);

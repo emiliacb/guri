@@ -26,13 +26,10 @@ function shownOf(guri, content) {
   return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(Object.keys(images).length && { images }) };
 }
 
-/** @type {WeakMap<object, Machine[]>} what agent/machines said last in each guri */
-const machines = new WeakMap();
-
-/** Asks the plugin that has the machines of the bots what each one does now. */
+/** Asks the plugin that has the machines of the bots what each one does now, and keeps what it says in `guri.machines`. */
 export async function readMachines(guri) {
   try {
-    machines.set(guri, await guri.call("agent/machines"));
+    guri.machines = await guri.call("agent/machines");
     guri.onChange();
   } catch (error) { if (!guri.stopped) console.error(`agent/machines: ${error.message}`); }
 }
@@ -40,7 +37,7 @@ export async function readMachines(guri) {
 /** The machines that the bots of a channel have there for that person. Nobody gets the ones of another person. */
 function machinesOf(guri, person, { id, path }) {
   const bots = guri.botsIn(path);
-  const mine = (machines.get(guri) ?? []).filter((one) => one.channel === id && one.person === person && bots.includes(one.bot));
+  const mine = guri.machines.filter((one) => one.channel === id && one.person === person && bots.includes(one.bot));
   return mine.length ? { machines: mine.map(({ bot, state, at, text, again }) => ({ bot, state, at, text, again })) } : {};
 }
 

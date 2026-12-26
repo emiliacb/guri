@@ -34,14 +34,13 @@ export function createAttention(guri) {
     return guri.pair(above) ? levelOf(person, above) : "all";
   }
 
-  /** Who asked for what a bot wrote: a person, also when the bots gave each other parts of it. */
-  function askedBy({ content, read }) {
-    for (let id = content.asked ?? read, i = 0; id && i < MAX_CHAIN; i++) {
-      const [message] = guri.find("m.id = ?", id);
-      if (!message || message.person) return message?.author;
-      id = message.content.asked ?? message.read;
-    }
+  /** The messages that led to one, each one to the one before it in the list, up to the one of a person. */
+  function causesOf({ content, read }) {
+    const [message] = guri.find("m.id = ?", content.asked ?? read);
+    return message ? [message, ...(message.person ? [] : causesOf(message))] : [];
   }
+  /** Who asked for what a bot wrote: a person, also when the bots gave each other parts of it. */
+  const askedBy = (message) => causesOf(message).slice(0, MAX_CHAIN).find(({ person }) => person)?.author;
   /** Whether a bot wrote it for another one, or for itself in another channel. */
   const isTask = (message) => !message.person && !message.content.system && guri.botsIn(message.path).some((bot) => (bot !== message.author || message.content.sent) && guri.asks(bot, message));
 
@@ -68,6 +67,7 @@ export function createAttention(guri) {
     /** Whether a screen of a person has a channel in front of them. */
     isLooking: (person, channel) => guri.screens(person).some(({ looking }) => looking === channel),
     reasonFor,
+    causesOf,
     /** The person who asked for the first of the things that led to a message. */
     starterOf: (message) => message.person ? message.author : askedBy(message),
     /** Why the screens of a person have to tell them of a message, if they do: not of what they have seen or are looking at. */
