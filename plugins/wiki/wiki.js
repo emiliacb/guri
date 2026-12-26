@@ -9,7 +9,10 @@ const ROOT = "wiki";
 const AROUND = 60; // characters at each side of what a search found
 const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
 const titleOf = (path) => path === ROOT ? "Wiki" : nameOf(path)[0].toUpperCase() + nameOf(path).slice(1);
-const oneLine = (text) => text.replace(/\s+/g, " ").trim();
+/** The text as it is read, in one line and without marks. */
+const oneLine = (text) => plainText(text).replace(/\[\[|\]\]/g, "");
+/** So that case and accents of Latin letters do not matter in a search. It has as many characters as the text. */
+const bare = (text) => text.replace(/[À-ɏ]/g, (letter) => letter.normalize("NFD")[0]).toLowerCase();
 /** The person who asks, or the one behind the work of a bot. */
 const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
 
@@ -67,8 +70,23 @@ function linksTo(guri, pages, { id, link }) {
   const isTo = (text) => linksIn(text).some((name) => name.toLowerCase() === link);
   return pages.filter((page) => page.id !== id && linked.has(page.id)).flatMap((page) => {
     const { text } = bodyOf(guri, page);
-    return isTo(text) ? [{ title: page.title, text: plainText(text.replace(/^ *```[\s\S]*?^ *```/gm, "").split("\n").find(isTo) ?? "").replace(/\[\[|\]\]/g, ""), link: page.link }] : [];
+    return isTo(text) ? [{ title: page.title, text: oneLine(text.replace(/^ *```[\s\S]*?^ *```/gm, "").split("\n").find(isTo) ?? ""), link: page.link }] : [];
   });
+}
+
+/** The pages that have all those words, first the ones that have them in their name. */
+export function search({ q }, who) {
+  const words = bare(String(q)).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const isNamed = ({ title }) => words.every((word) => bare(title).includes(word));
+  return pagesFor(who).flatMap((page) => {
+    const text = oneLine(bodyOf(who.guri, page).text);
+    const has = bare(text);
+    if (!words.every((word) => has.includes(word) || bare(page.title).includes(word))) return [];
+    const at = Math.max(0, has.indexOf(words.join(" ")), has.indexOf(words.find((word) => has.includes(word))));
+    const from = Math.max(0, at - AROUND);
+    return [{ title: page.title, path: page.path, link: page.link, text: from ? `…${text.slice(from, at + AROUND * 2).replace(/^\S*\s/, "")}` : text.slice(0, at + AROUND * 2) }];
+  }).sort((a, b) => isNamed(b) - isNamed(a));
 }
 
 export async function read({ channel }, { call, ...who }) {
@@ -97,13 +115,7 @@ export function look({ channel, q }, who) {
     const { text, from } = bodyOf(guri, pageFor(channel, who));
     return `from: ${from}\n\n${text}`;
   }
-  const found = pagesFor(who).flatMap((page) => {
-    if (!q) return [page.path];
-    const text = oneLine(bodyOf(guri, page).text);
-    const at = text.toLowerCase().indexOf(q.toLowerCase());
-    if (at < 0 && !page.title.toLowerCase().includes(q.toLowerCase())) return [];
-    return [`${page.path}: ${text.slice(Math.max(0, at - AROUND), Math.max(0, at) + q.length + AROUND)}`];
-  });
+  const found = q ? search({ q }, who).map(({ path, text }) => `${path}: ${text}`) : pagesFor(who).map(({ path }) => path);
   return found.join("\n") || "There is no page with that.";
 }
 

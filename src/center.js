@@ -16,6 +16,7 @@ const EMPTY = {
 };
 const TABS = "tabs"; // the stop over the columns of a board
 const TEXT = "text"; // the stop of what a page says
+const SEARCH = "search"; // the stop that finds words in the pages
 const LINK = /\[\[([^[\]\n]+)\]\]/g;
 const CODE = /(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g;
 
@@ -110,6 +111,22 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
     create(name);
   }
 
+  /** Finds the pages that have some words, while they are written. */
+  function search() {
+    const path = `${shown().path}/search`;
+    let asked = "";
+    let found; // nothing until the first answer
+    pickFrom((text) => {
+      const q = text.trim();
+      if (q !== asked) {
+        asked = q;
+        app.call(path, { q }).then((pages) => { if (q === asked) found = pages; }, ({ message }) => { if (q === asked) state.notice = message; }).finally(redraw);
+      }
+      if (q && found && !found.length) return [{ title: "No page has that", help: "", header: true }];
+      return (found ?? []).map(({ title, text: help, link }) => ({ id: link, title, help, run: () => follow(link) }));
+    }, { heading: "Search the pages", hint: "words in the pages" });
+  }
+
   /** Opens the field for the name of a new page, which can be `inside` another one, or for another name of the one that it `renames`. */
   function ask(options) { naming = { start: "", hint: "name of the page", ...options }; }
 
@@ -136,6 +153,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
     if (kind === "board") return [{ id: TABS, does: [] }, ...columns.flatMap(({ cards }, column) => cards.filter(({ actions }) => actions.length).map(({ id, actions }) => ({ id, column, does: doing(actions) })))];
     if (!kind) return state.channel === null ? [] : threadOf(app.messages(state.channel), false).flatMap(({ message }) => message?.content.text && !message.content.child ? [stopOf(message)] : []);
     return [
+      { id: SEARCH, does: [{ title: "searches the pages", run: search }] },
       ...pages.map(({ channel, link }) => ({ id: `page ${channel}`, channel, does: [{ title: "opens it", run: () => follow(link) }] })),
       { id: "new", does: [{ title: "makes a new page", run: () => ask() }] },
       ...(page?.outline ?? []).map((_, i) => ({ id: `heading ${i}`, does: [{ title: "goes to it", run: () => { at = `heading ${i}`; } }] })),
@@ -237,6 +255,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
         at = (to ?? from)?.id;
       } else if (from && (key === "enter" || from.does.some((one) => one.key === key))) run(from.id, key === "enter" ? undefined : key);
       else if (!hasInput() && (key === "#" || key === "@")) seek(key);
+      else if (key === "/" && stops()[0]?.id === SEARCH) run(SEARCH);
       else if (hasInput() && key.length === 1 && key >= " ") {
         rest();
         return false;

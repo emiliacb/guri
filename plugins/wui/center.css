@@ -64,8 +64,11 @@
 /* ─── A page of the wiki ─── */
 
 .of-pages { padding: 28px max(20px, (100% - 900px) / 2) 40px; }
-.wiki { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 44px; align-items: start; }
-.pages { position: sticky; top: 0; height: auto; background: none; }
+.wiki { display: grid; grid-template: "find text" auto "pages text" 1fr / 190px minmax(0, 1fr); gap: 10px 44px; align-items: start; }
+.wiki > article { grid-area: text; }
+.wiki > .find { position: sticky; top: 0; margin: 0; font-size: 13.5px; text-align: left; }
+.wiki > .find kbd { color: var(--faint); font: inherit; }
+.pages { grid-area: pages; position: sticky; top: 42px; height: auto; background: none; }
 .pages .plain { margin-top: 0; }
 .pages .nested .open { padding-left: 8px; }
 .wiki h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
@@ -100,8 +103,9 @@ article .outline { display: none; }
 .wiki article > .quiet { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 @media (max-width: 759.98px) {
   .of-pages { padding: 20px 14px; }
-  .wiki { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  .wiki article { order: -1; }
+  .wiki { grid-template: "find" "text" "pages" / minmax(0, 1fr); gap: 24px; }
+  .wiki > .find { position: static; }
+  .wiki > .find kbd { display: none; }
   .pages .outline { display: none; }
   article .outline:not([hidden]) { display: block; }
   .outline summary { padding: 10px 0; color: var(--quiet); }

@@ -75,8 +75,9 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
       const chosen = center.stops().find(({ id }) => id === center.chosen());
       const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x"].map((key) => [key, ["press", key]]));
       const more = chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : center.covers() ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) ?? [];
-      if (chosen) return { ...pressed, enter: ["center", "enter"], ...Object.fromEntries(more) };
-      return center.covers() ? pressed : {};
+      const found = center.shown()?.kind === "pages" && { "/": ["press", "/"] };
+      if (chosen) return { ...pressed, ...found, enter: ["center", "enter"], ...Object.fromEntries(more) };
+      return center.covers() ? pressed : { ...found };
     },
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),

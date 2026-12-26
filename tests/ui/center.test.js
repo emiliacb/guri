@@ -224,6 +224,21 @@ test("the headings of a page go to their place, and below it is who links to it"
   await sees("museums 0.");
 });
 
+test("the pages are found by what they say", async () => {
+  await press("/");
+  await sees("words in the pages");
+  await press("near the museums");
+  await sees("│ Lisbon trip  …");
+  await press("\r");
+  await sees("On this page");
+  await click("Search the pages");
+  await press("nowhere at all");
+  await sees("No page has that");
+  await press(ESCAPE);
+  await press("#wiki/museums\r");
+  await sees("museums 0.");
+});
+
 test("in a narrow terminal the pages go over the text, and the columns one below the other", async () => {
   terminal.rows.clear();
   terminal.screen.terminal.resize(80, 24);

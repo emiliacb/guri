@@ -154,6 +154,22 @@ test("the headings of a page go to their place, and below it is who links to it"
   await title("Where to eat");
 });
 
+test("the pages are found by what they say", async () => {
+  await press("/");
+  await has(".dialog ui-dialog-title", "Search the pages");
+  await type("for the lisbon");
+  await has(".option", "Prices");
+  await press("Enter");
+  await title("Prices");
+  await click(".wiki > .find");
+  await until(() => value('document.activeElement.ariaLabel === "Search the pages"'), "it has the keys");
+  await type("nowhere at all");
+  await until(() => value('document.body.innerText.includes("No page has that")'), "it says that there is none");
+  await press("Escape");
+  await click(".pages .row", "Where to eat");
+  await title("Where to eat");
+});
+
 test("a task that was asked for in a page is at its end until it is done", async () => {
   const task = { agent: "guri", state: "working", step: "", result: "", since: Date.now() };
   addTasks(guri, { "guri/emilia/hours": task });

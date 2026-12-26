@@ -69,6 +69,7 @@ const outlineLines = ({ page }, width, { chosen, run }) => page?.outline.length 
 function treeLines({ pages, page }, width, { chosen, run, naming, small }) {
   const fieldAt = (depth) => ({ index: "field", rows: [` ${"  ".repeat(depth)}${lineRow(small, width - 3 - 2 * depth, naming.hint)}`] });
   return [
+    { index: "search", rows: [rowOf({ text: paint(chosen === "search" ? 7 : 90, `${fit(" Search the pages…", width - 4)}/ `), run: () => run("search") }), ""] },
     { index: "new", rows: [rowOf(paint(90, fit(" Pages", width - 13)), { text: paint(chosen === "new" ? 7 : 90, " + New page "), run: () => run("new") })] },
     ...pages.flatMap(({ title, channel, depth }) => {
       if (naming?.renames === channel) return [fieldAt(depth)];

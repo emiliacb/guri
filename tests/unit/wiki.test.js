@@ -74,6 +74,18 @@ test("a page says its headings, and who links to it of the pages that the person
   expect((await ana.ask(`GET /wiki?channel=${page}`)).page).toMatchObject({ body: { text: "One\n\n# Alone, [[cities]]" }, lists: [] });
 });
 
+test("words are found in the pages that the person sees, whatever their accents are", async () => {
+  await save(await create("breakfast"), `${"Far away. ".repeat(20)}The **Café** is [[near]] the river`);
+  await save(await create("river cafe"), "Closed");
+  const find = async (q, who = emilia) => who.ask(`GET /wiki/search?q=${encodeURIComponent(q)}`);
+  expect(await find("cafe river")).toMatchObject([{ title: "River cafe", text: "Closed" }, { title: "Breakfast", link: "breakfast", text: expect.stringMatching(/^….*The Café is near the river$/) }]);
+  expect(await find("CAFÉ IS")).toHaveLength(1);
+  expect([await find(" "), await find("nowhere at all")]).toEqual([[], []]);
+  expect(await find("river", await client(guri).login("ana"))).toEqual([]);
+  await save(await create("school"), "학교");
+  expect([await find("학교"), await find("한")]).toMatchObject([[{ title: "School" }], []]);
+});
+
 test("what was written in the channel is below the page, until who saw it saves the page", async () => {
   const page = await create("wines");
   await write(page, "Water");

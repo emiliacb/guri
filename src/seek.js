@@ -77,7 +77,8 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
       if (header) return;
       if (run) {
         seeking = undefined;
-        return run();
+        run();
+        return redraw();
       }
       if (mine.sent || (id === undefined && !place)) return;
       state.notice = "";

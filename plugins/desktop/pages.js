@@ -1,6 +1,6 @@
 /** Pages that people and agents write together: the names at the left, and the one that is open. */
 import { when } from "guri/ui";
-import { act, around, button, col, dot, iconButton, quietLink, row, text } from "./elements.js";
+import { LOW, act, around, button, col, dot, icon, iconButton, quietLink, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { smallField } from "./naming.js";
 import { linesOf } from "./tasks.js";
@@ -49,6 +49,8 @@ export function pagesTree(app, { pages, page, ...view }, { edits, naming, chosen
   const tasks = page?.tasks ?? [];
   return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 12 }, row({ middle: false, grow: 1, maxw: 916, pl: 8, tall: true, gap: 36 },
     col({ w: 190, tall: true, scroll: "y", key: "page names", pt: 28, role: "navigation", label: "Pages" },
+      row({ pb: 10, wide: true }, row({ key: "find", h: 32, pl: 10, pr: 9, gap: 8, radius: 8, wide: true, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Search the pages…", do: ["center", "follow", "search"], ...ring("search") },
+        icon("search", { size: 15 }), text("Search the pages…", { size: 13.5, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }), text("/", { size: 13.5, color: "faint" }))),
       row({ h: 28, pl: 8, pr: 4, wide: true, between: true }, small("Pages"), iconButton("plus", "New page", ["center", "follow", "new"], { key: "new page", size: 15, ...ring("new") })), pages.map((one) => [line(one), naming?.inside === one.channel && field(one.depth + 1)]), naming && !naming.renames && !naming.inside && field(0),
       page?.outline.length > 0 && col({ pt: 20 }, row({ h: 30, pl: 8 }, small("On this page"))), page?.outline.map(heading)),
     col({ key: `page of ${here?.channel}`, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: 28, pb: 40 }, here && col({ wide: true, together: true },
