@@ -6,10 +6,19 @@ import { Guri } from "../src/guri.js";
 import { SOCKET, serve } from "../src/server.js";
 
 export const ROOT = join(import.meta.dir, "..");
-const PORT = 20_000 + (process.pid % 20_000); // so two runs do not get in the way
-let ports = 0;
-/** A port that nothing else in this run uses. */
-export const newPort = () => PORT + ports++;
+const PORTS = 50; // that a process takes at once
+let port = 0;
+/** A port that nothing else uses, not even another run: who listens in the first one of some has all of them. */
+export function newPort() {
+  for (let i = process.pid; port % PORTS === 0; i++) {
+    const first = 20_000 + (i % 500) * PORTS;
+    try {
+      Bun.listen({ hostname: "127.0.0.1", port: first, socket: { data() {} } }).unref();
+      port = first + 1;
+    } catch {} // somebody has them
+  }
+  return port++;
+}
 export const PASSWORD = "secret";
 
 /** What the bots were asked, and what they answer next: a text, or calls like [["bash", { command: "ls" }]]. The ones in `at` are of a channel, by its path. Without more answers they say "ok". */
@@ -197,7 +206,8 @@ export const lastRead = () => JSON.stringify(provider.requests.at(-1).messages);
 
 /** @returns {Promise<any>} what check returns, when it is not false anymore */
 export async function until(check, what = String(check), ms = 3_000) {
-  for (const end = performance.now() + ms; performance.now() < end; await Bun.sleep(20)) {
+  let wait = 1;
+  for (const end = performance.now() + ms; performance.now() < end; await Bun.sleep(wait = Math.min(2 * wait, 20))) {
     const found = await check();
     if (found) return found;
   }
