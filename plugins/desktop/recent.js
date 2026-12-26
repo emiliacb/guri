@@ -10,7 +10,7 @@ const talkNode = (app, { id, name, text: words, when }, isPicked) => row({ key: 
     col({ h: 20, wide: true }, text(words, { ...LINE, cut: true, wide: true }))));
 
 /** How far the field is from the top, the same with much and with little below it. */
-export const underTop = (above, ...below) => [col({ grow: 1, basis: 0, maxh: 170, minh: 0, wide: true, middle: true, px: 20 }, above), col({ grow: 4, basis: 0, minh: 0, wide: true }, below)];
+export const underTop = (...below) => [col({ grow: 1, basis: 0, maxh: 170, minh: 0 }), col({ grow: 4, basis: 0, minh: 0, wide: true }, below)];
 
 /** @param {any} app @param {any[]} groups what recent() of the navigation gives @param {number} [picked] the one that the arrows chose*/
 export const recentTree = (app, groups, picked) => col({ key: "recent", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 4, pb: 18 },

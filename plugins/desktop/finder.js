@@ -1,7 +1,6 @@
 /** The fields over everything that say what fits below: the one that goes to a place or creates it, and the one that finds a key. */
 import { FLOATING, away, choiceNode, col, dialog, icon, row, text } from "./elements.js";
 import { signs } from "./keys.js";
-import { HOME, underTop } from "./recent.js";
 
 const findField = ({ start }, hint, props) => ({ t: "field", key: "find", value: start, picked: !/[@#/]$/.test(start), color: "text", line: 17, pt: 1, grow: 1, basis: 0, hint, label: hint, submit: ["found"], keys: { up: ["step", -1], down: ["step", 1], tab: ["step", 1], escape: ["leave"] }, ...props });
 const seekRow = (seeking, hint) => row({ h: 43, px: 14, pb: 1, gap: 9, wide: true, sides: [0, 0, 1, 0] }, icon("search", { size: 15 }), findField(seeking, hint));
@@ -12,23 +11,22 @@ const BOX = { pad: 1, radius: 12, fill: "raised", border: "line", shadow: FLOATI
 /**
  * @param {any} app
  * @param {{ items: any[], chosen: number }} drawer
- * @param {{ start: string, stays?: boolean, missing?: boolean, heading?: string, hint: string }} seeking
+ * @param {{ start: string, stays?: boolean, missing?: boolean, heading?: string }} seeking
  * @param {string} from the key of what it opens next to
  * @param {string} [notice] what went wrong
- * @param {number[]} [sides] how wide the sidebars at the left and at the right are
  */
-export function finderTree(app, { items, chosen }, seeking, from, notice, [left, right] = [0, 0]) {
-  const { stays, missing } = seeking;
-  const problem = notice && text(notice, { color: "bad", size: 13, px: 14, pt: 8, pb: missing ? 8 : 0, wrap: true, role: "status" });
+export function finderTree(app, { items, chosen }, seeking, from, notice) {
+  const { stays, missing, heading } = seeking;
+  const hint = "A channel, a person or an agent";
+  const problem = notice && text(notice, { color: "bad", size: 13, px: 14, pt: 8, pb: stays ? 8 : 0, wrap: true, role: "status" });
   const list = col({ key: "found", scroll: "y", maxh: 320, shrink: true, pad: 5, wide: true, role: "list" }, items.length ? items.map((item, i) => ({ ...choiceNode(app, item, i, i === chosen), hover: undefined, near: ["near", i] })) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 }));
-  const how = { key: "finder", w: 400, shrink: true, enter: "menu", role: "dialog", label: "Go to or create" };
-  const finder = (props) => col({ ...how, ...BOX, ...props }, seekRow(seeking, "A channel, a person or an agent"), problem, list);
-  if (!stays) return [away(from, ["leave"]), finder({ over: { key: from, side: from === "place" ? "top" : "bottom", align: "start", gap: 4 } })];
-  // Next to the place it would go below where it does not fit, over what is written. Here it only has what there is above.
-  return [col({ pin: [0, 0, 0, 0], rest: ["leave"] }), col({ pin: [0, right, 0, left] }, col({ h: 52 }), underTop(col({ maxw: HOME, wide: true, tall: true }, col({ pin: [-44, null, missing ? -30 : -2, -4], end: true },
-    missing ? col({ ...how, gap: 6 }, col({ ...BOX, wide: true, shrink: true }, list), problem && col({ ...BOX, wide: true }, problem),
-      row({}, col({ radius: 6, glow: "bad/18" }, row({ w: 220, h: 24, px: 6, radius: 6, border: "bad", fill: MISSING }, findField(seeking, seeking.hint, { label: seeking.heading, size: 13, color: "bad" })))))
-      : finder()))))];
+  const finder = (side, gap, props, ...inside) => [away(from, ["leave"]), col({ key: "finder", over: { key: from, side, align: "start", gap }, enter: "menu", role: "dialog", label: "Go to or create", ...props }, inside)];
+  if (!stays) return finder(from === "place" && app.state.channel !== null ? "top" : "bottom", 4, { w: 400, ...BOX }, seekRow(seeking, hint), problem, list);
+  const tone = missing ? "bad" : "accent";
+  return finder("bottom", -24, { w: 230, gap: 6 }, // its field is where the place was
+    row({}, col({ radius: 6, glow: `${tone}/18` }, row({ w: 150, h: 24, px: 6, gap: 4, radius: 6, border: tone, fill: missing ? MISSING : "raised" },
+      findField(seeking, "#", { label: missing ? heading : hint, size: 13, ...(missing && { color: "bad" }) }), icon("chevron-down", { size: 13, ...(missing && { color: "bad" }) })))),
+    problem && col({ ...BOX, wide: true }, problem), col({ ...BOX, wide: true, shrink: true }, list));
 }
 
 /** A list to find something and do it, like all the keys. */
