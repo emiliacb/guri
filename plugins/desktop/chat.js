@@ -71,9 +71,9 @@ export function createChat({ app, window, image, address }) {
   let only = "all"; // the agent whose work is seen
   let attaching = Promise.resolve();
   let slides = 0; // until when a sidebar comes or goes because the person asked for it. Two drawings can be one for the program, so the next ones say it too
-  let list = ""; // which list the left sidebar has
-  let lines = ""; // what is in it, in its order
-  let changed = 0; // when that changed in the same list. Only then its lines go to their place, and not because the window or a text is different
+  let list = ""; // which lists the sidebars have
+  let lines = ""; // what is in them, in its order
+  let changed = 0; // when that changed in the same lists. Only then their lines go to their place, and not because the window or a text is different
   let over = false; // whether the right sidebar is over the conversation, when it does not fit beside it
 
   state.hidden ??= {}; // the sidebars that are not seen
@@ -150,8 +150,9 @@ export function createChat({ app, window, image, address }) {
     const drawer = navigation.drawer();
     const sidebar = navigation.sidebar("left", seen);
     images.want(shown.flatMap(({ content }) => Object.keys(content.images ?? {})));
-    const lists = JSON.stringify([channel, sidebar.rows.length > 0]);
-    const order = JSON.stringify(sidebar.rows.map(({ id, naming }) => naming ? "" : id));
+    const tasks = navigation.sidebar("right");
+    const lists = JSON.stringify([channel, sidebar.rows.length > 0, tasks.tabs.find(({ current }) => current)?.path]);
+    const order = JSON.stringify([sidebar.rows.map(({ id, naming }) => naming ? "" : id), tasks.rows.map(({ id, part }) => [id, part])]);
     if (order !== lines) [lines, changed] = [order, lists === list ? performance.now() : 0];
     list = lists;
     drawClocks();
@@ -191,7 +192,7 @@ export function createChat({ app, window, image, address }) {
   function drawClocks() {
     window.show("work", workTree(app.work(channel), work.lasts(channel)));
     window.show("machines", machinesTree(app));
-    window.show("right", rightTree(app, navigation.sidebar("right"), isNarrow()));
+    window.show("right", rightTree(app, navigation.sidebar("right"), isNarrow(), moves()));
   }
 
   function redraw() {

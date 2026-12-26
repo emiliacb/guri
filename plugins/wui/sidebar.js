@@ -211,8 +211,13 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
         else updateChannel(node, row, app);
       },
     };
-    keep(rows, itemsOf(shown), { ...how, moves: moves && !agents });
-    if (agents) keep(archive, shown.rows.filter(({ part }) => part === "done"), how);
+    keep(rows, itemsOf(shown), { ...how, moves });
+    if (agents) {
+      const done = shown.rows.filter(({ part }) => part === "done");
+      const go = isNew(archive, "rows", done.map(keyOf)) && moves ? glide(new Map([[archive, archive]])) : undefined;
+      keep(archive, done, how);
+      go?.(new Map([[archive, archive]]));
+    }
 
     const field = rows.querySelector(".small");
     if (field && field !== attended) attend(field);
