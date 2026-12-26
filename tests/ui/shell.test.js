@@ -51,7 +51,8 @@ test("everything can be done with only the mouse", async () => {
   await until(async () => await value('document.querySelector("#header .last").textContent') === "terminal", "it goes up");
 
   provider.answers = ["hello, person"];
-  await click('#tools [aria-label="Name somebody"]');
+  await click("#field");
+  await type("@");
   await click(".option", "guri");
   await type("hi");
   await click("#tools .send");
