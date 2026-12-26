@@ -42,7 +42,7 @@ export function createPlaces({ app, navigation, anchor, close }) {
 
       if (now && now !== asked) {
         const place = from?.offsetWidth && !from.closest(".drawer") ? from : anchor(); // a drawer leaves, and it would close with it
-        content.setAttribute("side", place.classList.contains("place") ? "top" : "bottom");
+        content.setAttribute("side", place.matches(".place, .find") ? "top" : "bottom");
         asked = now;
         popover.api.open({ anchor: place });
       } else if (!now && asked) {

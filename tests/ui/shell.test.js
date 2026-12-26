@@ -38,8 +38,10 @@ afterAll(close);
 test("everything can be done with only the mouse", async () => {
   await click(".find");
   await has(".places .small");
+  await still();
+  expect(await value('document.querySelector(".places").getBoundingClientRect().bottom <= document.querySelector("#left .find").getBoundingClientRect().top')).toBe(true);
   await type("new place");
-  await click(".places .option", "Create #new place");
+  await clickOn(".places .option", "Create #new place");
   await opens("#new place");
   await click("#left .channel .open", "terminal");
   await opens("#terminal");

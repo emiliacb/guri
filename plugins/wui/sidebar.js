@@ -97,7 +97,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   const links = element("div", "links");
   const archive = element("div", "archive");
   const agents = where === "right" ? createAgents(app, (agent) => { on.taken(); navigation.choose(where, agent); on.redraw(); }) : undefined;
-  const foot = agents ? undefined : createFoot({ nav: list.parentNode, tabs, go: openView });
+  const foot = agents ? undefined : createFoot({ nav: list.parentNode, go: openView });
   let shown; // what navigation.sidebar() said last
   const adding = createNaming(on.redraw); // a channel `inside` another one
   let attended; // the field that already has the keys

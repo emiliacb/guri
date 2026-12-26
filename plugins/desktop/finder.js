@@ -8,7 +8,7 @@ const seekRow = ({ start }, hint) => row({ h: 43, px: 14, pb: 1, gap: 9, wide: t
 /** @param {any} app @param {{ items: any[], chosen: number }} drawer @param {{ start: string }} seeking @param {string} from the key of what it opens next to @param {string} [notice] what went wrong */
 export function finderTree(app, { items, chosen }, seeking, from, notice) {
   return [away(from, ["leave"]),
-    col({ key: "finder", w: 400, pad: 1, radius: 12, fill: "raised", border: "line", shadow: FLOATING, over: { key: from, side: from === "place" ? "top" : "bottom", align: "start", gap: 4 }, enter: "menu", role: "dialog", label: "Go to or create" },
+    col({ key: "finder", w: 400, pad: 1, radius: 12, fill: "raised", border: "line", shadow: FLOATING, over: { key: from, side: ["place", "search"].includes(from) ? "top" : "bottom", align: "start", gap: 4 }, enter: "menu", role: "dialog", label: "Go to or create" },
       seekRow(seeking, "A channel, a person or an agent"),
       notice && text(notice, { color: "bad", size: 13, px: 14, pt: 8, wrap: true, role: "status" }),
       col({ key: "found", scroll: "y", maxh: 320, pad: 5, wide: true, role: "list" }, items.length ? items.map((item, i) => ({ ...choiceNode(app, item, i, i === chosen), hover: undefined, near: ["near", i] })) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 })))];

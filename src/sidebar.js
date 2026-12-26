@@ -76,7 +76,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   /** The rows of a side with what goes over and below them, which is chosen as they are. */
   function around(rows) {
     const links = app.views().filter(isCenter).map(({ path, title, icon }) => ({ id: `link ${path}`, apart: "link", name: "", title: line(title), icon, link: path, news: isNewIn(path) }));
-    return [...links, { id: "search", apart: "search", name: "", title: "Go to or create…" }, ...rows, { id: "me", apart: "me", name: "", title: state.person }];
+    return [...links, ...rows, { id: "search", apart: "search", name: "", title: "Go to or create…" }, { id: "me", apart: "me", name: "", title: state.person }];
   }
 
   /** The view that a side shows, or nothing for its channels. */
@@ -338,7 +338,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
   /** Where an arrow goes from where the keys are, in the order in which it is seen: the tabs are over the list. */
   function nextStop({ tabs, rows }, step) {
     const stops = rows.map(({ id }) => id);
-    if (tabs.length) stops.splice(rows.findLastIndex(({ apart }) => apart && apart !== "me") + 1, 0, BAR);
+    if (tabs.length) stops.splice(rows.findLastIndex(({ link }) => link) + 1, 0, BAR);
     return stops[(stops.indexOf(side.id) + step + stops.length) % stops.length];
   }
 

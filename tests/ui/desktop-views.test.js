@@ -31,7 +31,7 @@ beforeAll(async () => {
 });
 afterAll(() => desktop.stop());
 
-test("the links over the search open a view, and Escape goes back", async () => {
+test("the links over the channels open a view, and Escape goes back", async () => {
   await press("Routines");
   await sees("@guri check the mail");
   expect(shown()).not.toContain("No channel is open");

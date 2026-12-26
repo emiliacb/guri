@@ -280,8 +280,7 @@ function openChat(app) {
       ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
       [{ title: "Log out", image: "log-out", run: app.quit }],
     ], me, { side: "top", from: me, look: "mine", close: focusField }));
-    nodes.left.querySelector(".tabs").before(find);
-    nodes.left.append(me);
+    nodes.left.append(find, me);
   }
 
   const clearRead = showNotifications(app, (channel) => {
