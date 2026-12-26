@@ -10,11 +10,12 @@ import { PASSWORD, ROOT, addPlugin, close, createGuri, newPort, openGuri, until 
 const SLOW = `import { appendFileSync } from "node:fs";
 import { Fatal } from "guri";
 export async function answer(input, { signal, ...who }) {
-  const [, word, ms] = JSON.stringify(input.messages.at(-1)).match(/(wait|break|say) (\\w+)/);
+  const [, word, ms] = JSON.stringify(input.messages.at(-1)).match(/(wait|break|hang) (\\w+)/);
   const write = (what) => appendFileSync(who.dir + "/log", JSON.stringify({ what, ms, pid: process.pid, input, who, env: process.env.OTHER_KEY }) + "\\n");
   write("asked");
   signal.addEventListener("abort", () => write("stopped"));
   if (word === "break") throw new Fatal("it is broken");
+  while (word === "hang");
   if (word === "wait") await Bun.sleep(Number(ms));
   return { content: [{ type: "text", text: "answer " + ms }], stop: "end_turn" };
 }`;
@@ -115,7 +116,9 @@ test("when the gateway dies in the middle its programs end, and the next one ask
   await until(async () => (await texts()).length > 1, "the answer", 10_000);
   expect(await texts()).toEqual(["wait 1500", "answer 1500"]);
   expect(logOf(dir, "asked")).toHaveLength(2);
+  await screen.call("POST /messages", { channel: "guri/emilia", text: "hang it" });
+  const stuck = await until(() => logOf(dir, "asked")[2]);
   second.kill();
   await second.exited;
-  await until(() => !isAlive(logOf(dir, "asked")[1].pid));
+  await until(() => !isAlive(stuck.pid));
 }, 30_000);

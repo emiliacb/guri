@@ -22,15 +22,18 @@ export function createPrograms(guri) {
     const { promise, resolve, reject } = Promise.withResolvers();
     const secrets = guri.secrets(({ plugin }) => plugin && programOf(plugin) !== name);
     // The name of the plugin is not in the one of the file, because the path of a socket fits in 104 characters.
-    Bun.spawn([process.execPath, ...(guri.plugins.packed ? [] : [join(import.meta.dir, "main.js")]), "run-plugins", `plugins-${started++}.sock`, "--dir", guri.dir], {
+    const program = Bun.spawn([process.execPath, ...(guri.plugins.packed ? [] : [join(import.meta.dir, "main.js")]), "run-plugins", `plugins-${started++}.sock`, "--dir", guri.dir], {
       stdio: ["ignore", "inherit", "inherit"],
       env: Object.fromEntries(Object.entries(process.env).filter(([variable]) => !secrets.includes(variable))),
       ipc: resolve,
       onExit() {
+        process.off("exit", kill);
         programs.delete(name);
         reject(new Error("the program of the plugins could not open"));
       },
     });
+    const kill = () => program.kill("SIGKILL"); // one that never stops working does not know that the gateway ended
+    process.once("exit", kill);
     programs.set(name, promise);
     return promise;
   }
