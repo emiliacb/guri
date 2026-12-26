@@ -20,8 +20,8 @@ export const sitesOf = (origins = [], settings = {}) => [...new Set([...origins,
  * The one for a login. It is only one of the addresses in config.json, and what a request says chooses among them: a page is where it is, and a
  * terminal can use any that its browser reaches.
  */
-export function siteFor({ at, port }, { guri, settings, address }) {
-  const sites = sitesOf(guri.origins, settings);
+export function siteFor({ at, port }, { origins, settings, address }) {
+  const sites = sitesOf(origins, settings);
   const far = sites.findLast((site) => site.startsWith("https:"));
   const isNear = ["this computer", "127.0.0.1", "::1"].includes(address);
   const site = port === undefined ? sites.find((one) => one === at) : far ?? (isNear ? sites[0] : undefined);
