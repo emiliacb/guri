@@ -8,7 +8,7 @@
 import { randomBytes } from "node:crypto";
 import { Fatal } from "guri";
 import { fetchFor } from "./remote.js";
-import { saveSecret, waiting } from "./secret.js";
+import { waiting } from "./secret.js";
 
 const LOGIN_MS = 10 * 60_000;
 const QUIET = { debug() {}, info() {}, warn() {}, error() {}, log() {} }; // it would print what the server answers
@@ -47,7 +47,7 @@ const once = (fetch) => async (address, init) => {
 /**
  * What the SDK needs to log in to a server and to stay in.
  * @param {Account} account it changes with what the SDK gets
- * @param {(secret: string) => void} onSecret what is kept is another one, because the server gave other tokens
+ * @param {(secret: string) => Promise<any>} onSecret keeps another one, because the server gave other tokens
  */
 export function optionsOf(who, server, account, onSecret) {
   const { url } = who;
@@ -65,9 +65,7 @@ export function optionsOf(who, server, account, onSecret) {
     tokens: () => account.tokens,
     async saveTokens(tokens) {
       account.tokens = tokens;
-      const secret = JSON.stringify({ oauth: account });
-      onSecret(secret);
-      await saveSecret(who, server, secret);
+      await onSecret(JSON.stringify({ oauth: account }));
     },
     invalidateCredentials(what) {
       if (what === "all" || what === "client") delete account.client;

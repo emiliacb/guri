@@ -55,7 +55,7 @@ test("the prompt of the bots has little of it, and the SDK is not loaded without
   const lines = [...guri.paths.values()].filter(({ plugin, by }) => plugin === "mcp" && by.includes("bot")).map(({ path, call }) => `"${path}" ${call}`).join(" ");
   expect(lines.length).toBeLessThan(700);
   const other = createGuri();
-  const script = `import { Guri } from "${ROOT}/src/guri.js"; const guri = new Guri("${createData()}"); await guri.call("GET /mcp/servers", {}, { person: "emilia" }); console.log(Object.keys(require.cache).filter((path) => path.includes("plugins/mcp/")).map((path) => path.split("/").at(-1)).sort().join());`;
+  const script = `import { Guri } from "${ROOT}/src/guri.js"; const guri = new Guri("${createData()}"); await (await guri.plugins.functionOf("mcp", "list"))({}, { person: "emilia", dir: guri.dir }); console.log(Object.keys(require.cache).filter((path) => path.includes("plugins/mcp/")).map((path) => path.split("/").at(-1)).sort().join());`;
   expect(Bun.spawnSync([process.execPath, "-e", script]).stdout.toString().trim()).not.toContain("sdk.js");
   expect(existsSync(join(other.dir, "mcp.json"))).toBe(false);
   close(other);
