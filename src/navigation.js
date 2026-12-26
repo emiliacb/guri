@@ -60,7 +60,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   }
 
   async function tellAgent(name, text) {
-    await app.visit(`@${name}`).then(() => field.set(text), warn);
+    await app.visit(`@${name}`).then(() => field.set(text + field.text()), warn);
     redraw();
   }
 

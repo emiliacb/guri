@@ -85,10 +85,10 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
   }
 
   /** The text of a page, as a message that anybody can change: what saves it is another path, and there is something to change before it is written. */
-  function textOf(path, { channel, title, body: { id, text, images, from }, changed }) {
+  function textOf(path, { channel, title, body: { text, images, from }, changed }) {
     const input = { channel: channel ?? undefined };
     return {
-      id: id ?? `page ${channel}`, channel, title, author: changed?.by ?? state.person, content: { text, images, quiet: true }, edited: { versions: from, author: changed?.by },
+      id: `page ${channel}`, channel, title, author: changed?.by ?? state.person, content: { text, images, quiet: true }, edited: { versions: from, author: changed?.by },
       save: (now, over) => app.call(`${path.replace("GET", "PATCH")}/pages`, { ...input, text: now, from: over }),
       last: async () => textOf(path, readView(await app.call(path, input)).page),
     };
@@ -96,9 +96,9 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
 
   /** The agents are asked in their own conversation, so what they answer is not in the page. */
   function askAgent({ link }) {
-    const bots = app.agents().filter(({ model }) => model).map(({ name }) => name);
+    const bots = shown().page.agents;
     const ask = (name) => tell(name, `In the page [[${link}]] of ${shown().title}, `);
-    if (bots.length < 2) return bots.length ? ask(bots[0]) : undefined;
+    if (bots.length < 2) return ask(bots[0]);
     pickFrom((text) => bots.filter((name) => name.includes(text.trim().replace("@", "").toLowerCase())).map((name) => ({ title: `@${name}`, help: "", run: () => ask(name) })), { heading: "Ask an agent", hint: "which agent" });
   }
 
@@ -141,7 +141,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
       ...(page ? [
         { id: TEXT, message: page.text, does: [
           { title: page.body.text ? "changes the page" : "writes the page", key: "e", run: () => change(page.text) },
-          { title: "asks an agent", key: "a", run: () => askAgent(pages.find(({ channel }) => channel === page.channel)) },
+          ...(page.agents.length ? [{ title: "asks an agent", key: "a", run: () => askAgent(pages.find(({ channel }) => channel === page.channel)) }] : []),
           ...(page.body.text ? [{ title: "copies it", key: "c", run: () => copy(page.body.text) }] : []),
           ...(page.body.edited ? [{ title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: page.body.id }, now: page.body.text, title: `Changes of ${page.title}` }) }] : []),
         ] },

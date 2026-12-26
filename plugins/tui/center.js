@@ -89,12 +89,12 @@ function linkedRows(text, width, { chosen, run }) {
 const chosenLink = (chosen) => String(chosen).startsWith("link ") ? paint(7, String(chosen).slice("link ".length)) : "\0";
 
 function pageLines(view, width, on) {
-  const { title, body, changed, tasks = [] } = view.page ?? {};
+  const { title, body, changed, agents, tasks = [] } = view.page ?? {};
   const isChosen = on.chosen === "text";
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
   const about = changed && { text: paint(90, ` ${body.edited ? "Changed" : "Written"} by ${clean(changed.by)}, ${when(changed.at)}`), ...(body.edited && { run: () => on.run("text", "h") }) };
   return [
-    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 32))), does(body.text ? "Edit" : "Write the page", "e"), "  ", does("Ask an agent", "a")), ...(about ? [rowOf(about)] : []), ""] }] : []),
+    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 32))), does(body.text ? "Edit" : "Write the page", "e"), "  ", agents.length ? does("Ask an agent", "a") : ""), ...(about ? [rowOf(about)] : []), ""] }] : []),
     ...(body?.text ? linkedRows(body.text, width - 2, on).map((row) => ({ index: textOf(row).includes(chosenLink(on.chosen)) ? on.chosen : undefined, rows: [rowOf(" ", row)] })) : []),
     ...(body?.text ? [{ rows: [""] }] : []),
     ...said(view, width),

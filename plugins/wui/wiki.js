@@ -75,7 +75,7 @@ export function createWiki(app, navigation, on) {
     return element("div", "", element("header", "", element("h1"), acts), body);
   }
 
-  function drawPage(node, { text: message, title, body: { edited }, changed }, pages) {
+  function drawPage(node, { text: message, title, body: { edited }, changed, agents }, pages) {
     const [top, body] = node.children;
     const [about, text] = body.children;
     const { content } = message;
@@ -90,7 +90,7 @@ export function createWiki(app, navigation, on) {
     if (changed) about.textContent = `${edited ? "Changed" : "Written"} by ${changed.by}, ${when(changed.at)}`;
     about.disabled = !edited;
     change.textContent = content.text ? "Edit" : "Write the page";
-    ask.hidden = !app.agents().some(({ model }) => model);
+    ask.hidden = !agents.length;
   }
 
   return {

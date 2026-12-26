@@ -148,6 +148,8 @@ test("a task that was asked for in a page is at its end until it is done", async
 
 test("with more than one agent, the one to ask about a page is chosen", async () => {
   guri.saveAgent({ name: "helper", model: guri.agent("guri").model, password: null });
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  guri.refreshViewOf("wiki");
   guri.onChange();
   await until(async () => { await click(".page-acts button", "Ask an agent"); return value('Boolean(document.querySelector(".dialog .option"))'); }, "the agents");
   await has(".dialog ui-dialog-title", "Ask an agent");

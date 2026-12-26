@@ -17,7 +17,7 @@ const call = (path, input, channel = "guri/emilia") => guri.call(path, input, { 
 const write = async (channel, text) => (await emilia.ask("POST /messages", { channel, text })).id;
 
 test("without a wiki there is one empty page, and the first one creates it", async () => {
-  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, tasks: [] } });
+  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, tasks: [], agents: ["guri"] } });
   const trip = await create("Lisbon trip");
   const inside = await create("museums", trip);
   const { pages, page } = await read(inside);
@@ -40,6 +40,16 @@ test("a page is one text, which is saved whole over the version that was read", 
   await expect(save(page, "Eat meat", from)).rejects.toMatchObject({ status: 409 });
   await expect(save(page, " ")).rejects.toMatchObject({ status: 400 });
   expect((await emilia.ask(`GET /messages/${(await bodyOf(page)).id}/log`)).map(({ was }) => was)).toEqual([{ text: "Eat fish" }]);
+});
+
+test("a command is not a part of a page, and only the agents that read it can be asked", async () => {
+  const page = await create("commands");
+  guri.sql("INSERT INTO messages (channel, author, content, at) VALUES (?, (SELECT id FROM agents WHERE name = 'emilia'), jsonb(?), 1)", page, JSON.stringify({ text: "/clear" }));
+  expect((await bodyOf(page)).text).toBe("");
+  await save(page, "Written");
+  expect((await bodyOf(page)).text).toBe("Written");
+  guri.saveAgent({ name: "helper", model: guri.agent("guri").model, password: null });
+  expect((await read(page)).page.agents).toEqual(["guri"]);
 });
 
 test("of two who write an empty page at once, only the first one is saved", async () => {

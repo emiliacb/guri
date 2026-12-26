@@ -6,7 +6,7 @@ const open = (channel) => [{ title: "open", path: "GET /channels/:channel", inpu
 const data = {
   "GET /list": { title: "Notes", rows: [{ id: 1, title: "later", status: "doing", actions: open(1) }, { id: 2, title: "now", actions: [...open(2), { title: "stop", key: "s", path: "x" }] }] },
   "GET /board": { kind: "board", columns: [{ title: "a", cards: [{ id: 1, title: "one", agent: "guri", actions: open(1) }, { id: 2, title: "two", agent: "claude", actions: open(2) }] }, { title: "b" }, { title: "c", cards: [{ id: 3, title: "three", agent: "claude", actions: open(3) }] }] },
-  "GET /wiki": { kind: "pages", pages: [{ name: "Home", title: "Wiki", channel: 5, link: "wiki" }, { name: "Trip", channel: 6 }], page: { channel: 5, title: "Wiki", body: { id: 1, text: "see [[trip]] and [[New one]]", from: "2.1", edited: true }, tasks: [] } },
+  "GET /wiki": { kind: "pages", pages: [{ name: "Home", title: "Wiki", channel: 5, link: "wiki" }, { name: "Trip", channel: 6 }], page: { channel: 5, title: "Wiki", body: { id: 1, text: "see [[trip]] and [[New one]]", from: "2.1", edited: true }, tasks: [], agents: ["guri", "claude"] } },
 };
 let did, app, center;
 beforeEach(() => {

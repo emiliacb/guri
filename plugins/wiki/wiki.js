@@ -34,7 +34,7 @@ const treeOf = (pages, above) => pages.filter(({ path }) => path.startsWith(`${a
 
 /**
  * What a page says: the message that was saved as the page, and below it what was written in the channel later, like the answer of an agent.
- * What somebody asked an agent there is not a part, nor what it said when it only gave the work to others. `from` has how many versions that
+ * A command, or what somebody asked an agent there, is not a part, nor what it said when it only gave the work to others. `from` has how many versions that
  * message had and the last message that is in the text, so who saves it goes over nothing that they did not see.
  */
 function bodyOf(guri, { id: channel, path }) {
@@ -42,7 +42,7 @@ function bodyOf(guri, { id: channel, path }) {
   const page = messages.find(({ content }) => content.upto !== undefined);
   const bots = guri.botsIn(path);
   const isPart = ({ id, person, author, content: { text, system, child, first, ended } }, i) => id > (page?.content.upto ?? 0) && id !== page?.id && text.trim() && !system && !child && !first && !ended
-    && !(person ? mentionsOf(text).some((name) => bots.includes(name)) : messages[i - 1]?.content.child && messages[i - 1].author === author);
+    && !(person ? text.startsWith("/") || mentionsOf(text).some((name) => bots.includes(name)) : messages[i - 1]?.content.child && messages[i - 1].author === author);
   const all = [...(page ? [page] : []), ...messages.filter(isPart)];
   const text = all.map(({ content }) => content.text).join("\n\n");
   const last = all.map(({ author, at, edited }) => ({ author, at, ...edited })).sort((a, b) => b.at - a.at)[0];
@@ -65,7 +65,7 @@ export async function read({ channel }, { call, ...who }) {
     pages: [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, inside: [] }, ...treeOf(pages, ROOT)],
     page: {
       channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
-      body: { id: message?.id ?? null, ...body }, changed,
+      body: { id: message?.id ?? null, ...body }, changed, agents: guri.botsIn(open?.path ?? ROOT).filter((name) => guri.agent(name)),
       tasks: children.length ? (await call("GET /channels")).filter(({ id, task }) => task && children.includes(id)).map(({ id }) => id) : [],
     },
   };

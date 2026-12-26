@@ -37,7 +37,7 @@ export function pagesTree(app, { pages, page, ...view }, { edits, naming, chosen
       row({ h: 28, pl: 8, pr: 4, wide: true, between: true }, text("Pages", { size: 12, weight: 600, color: "quiet" }), iconButton("plus", "New page", ["center", "follow", "new"], { key: "new page", size: 15, ...ring("new") })), pages.map((one) => [line(one), naming?.inside === one.channel && field(one.depth + 1)]), naming && !naming.renames && !naming.inside && field(0)),
     col({ key: `page of ${here?.channel}`, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: 28, pb: 40 }, here && col({ wide: true, together: true },
       row({ gap: 12, wide: true }, text(here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" }), page && !edits.isOn(page.text) && row({ gap: 6 },
-        app.agents().some(({ model }) => model) && button("Ask an agent", ["center", "follow", "text", "a"], "", { small: true }), button(page.body.text ? "Edit" : "Write the page", ["center", "write"], "", { small: true }))),
+        page.agents.length > 0 && button("Ask an agent", ["center", "follow", "text", "a"], "", { small: true }), button(page.body.text ? "Edit" : "Write the page", ["center", "write"], "", { small: true }))),
       page && textNodes({ ...app, chosen, pages }, page, { edits, chosen }),
       tasks.length > 0 && col({ pt: 4, wide: true }, linesOf(app, tasks, tasks.find(({ id }) => `task ${id}` === chosen)?.id)),
       work && row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" })),

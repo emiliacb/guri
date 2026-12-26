@@ -56,7 +56,7 @@ export function readView({ kind = "list", title, rows = [], columns = [], pages 
   const read = {
     list: () => ({ items: rowsOf(rows) }),
     board: () => ({ items: [], columns: columnsOf(columns) }),
-    pages: () => ({ items: [], pages: pagesOf(pages), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, tasks: page.tasks ?? [] } }),
+    pages: () => ({ items: [], pages: pagesOf(pages), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, tasks: page.tasks ?? [], agents: page.agents ?? [] } }),
   };
   if (!Object.hasOwn(read, kind)) throw new Error(`no screen can show a view of the kind ${line(kind)}`);
   return { kind, title: line(title), ...read[kind]() };
