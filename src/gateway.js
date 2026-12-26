@@ -223,17 +223,12 @@ export async function tryOut(dir) {
     delete process.env.GURI_LISTEN;
     const close = serve(guri);
     try {
-      const ask = async (path, options) => {
-        const response = await fetch(`http://guri${path}`, { unix: join(copy, SOCKET), signal: AbortSignal.timeout(CHECK_MS), ...options });
-        if (!response.ok) throw new Error(`${path}: ${(await response.json()).error}`);
-        return response;
-      };
-      const { token } = await (await ask("/sessions", { method: "POST", body: JSON.stringify({ name: person, password: person }) })).json();
-      const headers = { authorization: `Bearer ${token}` };
-      const events = (await ask("/events", { headers })).body.getReader();
-      if (!new TextDecoder().decode((await events.read()).value).startsWith("event: hello")) throw new Error("the screens get nothing");
-      await events.cancel();
-      await ask("/paths", { headers });
+      const gateway = connect({ unix: join(copy, SOCKET) });
+      const late = Bun.sleep(CHECK_MS).then(() => { throw new Error("the screens get nothing"); });
+      await Promise.race([late, gateway.call("POST /sessions", { name: person, password: person })]);
+      await Promise.race([late, new Promise((resolve, reject) => { gateway.listen(resolve).catch(reject); })]);
+      await Promise.race([late, gateway.call("GET /paths")]);
+      gateway.close();
       const { failed, text } = await guri.run("person", "help", [], { rows: [], channel: null }, BOT);
       if (failed) throw new Error(text);
     } finally { close(); }

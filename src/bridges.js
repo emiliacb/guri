@@ -77,6 +77,8 @@ export class Bridges {
   linkOf = (bridge, from) => this.read().links.find((link) => link.bridge === bridge && link.from === from && this.guri.agent(link.person)?.password);
   /** Changes the link of an account. */
   relink = ({ bridge, from }, changes) => this.save({ links: this.read().links.map((one) => one.bridge === bridge && one.from === from ? { ...one, ...changes } : one) });
+  /** Links in the place of the ones that were it. */
+  replaceLinks = (isIt, ...links) => this.save({ links: [...this.read().links.filter((one) => !isIt(one)), ...links] });
   pause = (ms) => Promise.race([Bun.sleep(ms), this.guri.stopping.promise]);
 
   /** Opens them all. Only the gateway does it: two at once would take the messages from each other. */
@@ -185,11 +187,10 @@ export class Bridges {
   /** Ends all that a person has linked in a bridge, or in all of them without one, like who cannot log in anymore. False if there was nothing in that one. */
   forget(person, bridge) {
     const isIt = (one) => one.person === person && (!bridge || one.bridge === bridge);
-    const { links } = this.read();
     const { away } = this.guri.attention;
     this.forgetCodes(isIt);
-    const isLinked = links.some(isIt);
-    if (isLinked) this.save({ links: links.filter((one) => !isIt(one)) });
+    const isLinked = this.read().links.some(isIt);
+    if (isLinked) this.replaceLinks(isIt);
     if ((isLinked || !bridge) && away.of(person) && isIt({ person, bridge: away.of(person) })) away.set(person);
     return isLinked;
   }
@@ -231,7 +232,8 @@ export class Bridges {
     this.codes.delete(code);
     const { person, channel } = found;
     const link = { bridge, from, name, person, channel, to, at: Date.now() };
-    this.save({ links: [...this.read().links.filter((one) => one.bridge !== bridge || one.from !== from), link], sent: this.sentFor(bridge) });
+    this.save({ sent: this.sentFor(bridge) });
+    this.replaceLinks((one) => one.bridge === bridge && one.from === from, link);
     this.guri.onChange();
     this.guri.onNotice(channel, `${name || from} in ${bridge} is ${person} now. If it is not you, end it in the accounts of your settings`);
     return tell(`Here you are ${person} now, and you write in ${this.nameOf(link)}. Send @name or #channel alone to write somewhere else, and /unlink to end this.`);
