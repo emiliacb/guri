@@ -23,7 +23,7 @@ test("without a wiki there is one empty page, and the first one creates it", asy
   const { pages, page } = await read(inside);
   expect(pages).toEqual([
     { name: "Home", title: "Wiki", channel: guri.channelId("wiki"), link: "wiki", inside: [] },
-    { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", also: [], inside: [] }] },
+    { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", also: ["lisbon trip/museums"], inside: [] }] },
   ]);
   expect(page).toMatchObject({ channel: inside, name: "museums", title: "Museums", body: { text: "" } });
   expect(await create("lisbon trip")).toBe(trip);
@@ -62,10 +62,10 @@ test("of two who write an empty page at once, only the first one is saved", asyn
 
 test("a page says its headings, and who links to it of the pages that the person sees", async () => {
   const page = await create("cities");
-  await save(page, "# Lisbon\n\nBy the river\n\n## **Food**\n\n```\n# no\n```\n\n# Porto");
-  expect((await read(page)).page).toMatchObject({ outline: [{ title: "Lisbon", depth: 0 }, { title: "Food", depth: 1 }, { title: "Porto", depth: 0 }], lists: [] });
+  await save(page, "# Lisbon\n\nBy the river\n\n## **Food** in [[trains]]\n\n```\n# no\n```\n\n# Porto");
+  expect((await read(page)).page).toMatchObject({ outline: [{ title: "Lisbon", depth: 0 }, { title: "Food in trains", depth: 1 }, { title: "Porto", depth: 0 }], lists: [] });
   const trains = await create("trains");
-  await save(trains, "Times\n\n- To the [[Cities]], **each** hour\n- Back");
+  await save(trains, "Times\n\n```\n[[cities]]\n```\n\n- To the [[Cities]], **each** hour\n- Back");
   await save(await create("code"), "`[[cities]]`");
   await save(page, "One\n\n# Alone, [[cities]]");
   expect((await read(page)).page).toMatchObject({ outline: [], lists: [{ title: "Links to this page", rows: [{ title: "Trains", text: "To the Cities, each hour", link: "trains" }] }] });
@@ -82,8 +82,13 @@ test("a link still goes to a page that has another name now, or that is not the 
   expect(await backs(page)).toEqual(["Plan"]);
   const other = await create("hotels");
   expect([await backs(page), await backs(other)]).toEqual([[], ["Plan"]]); // the one that has the name now goes first
-  await create("hotels", await create("rome"));
+  const roman = await create("hotels", await create("rome"));
   expect(await backs(other)).toEqual(["Plan"]);
+  await save(await create("tour"), "[[rome/hotels]]");
+  for (const [id, name] of [[other, "inns"], [roman, "rooms"]]) {
+    await emilia.ask(`PATCH /channels/${id}`, { name });
+    expect(await backs(roman)).toContain("Tour");
+  }
 });
 
 test("words are found in the pages that the person sees, whatever their accents are", async () => {
@@ -94,6 +99,8 @@ test("words are found in the pages that the person sees, whatever their accents 
   expect(await find("CAFÉ IS")).toHaveLength(1);
   expect([await find(" "), await find("nowhere at all")]).toEqual([[], []]);
   expect(await find("river", await client(guri).login("ana"))).toEqual([]);
+  await save(await create("school"), "학교");
+  expect([await find("학교"), await find("한")]).toMatchObject([[{ title: "School" }], []]);
 });
 
 test("what was written in the channel is below the page, until who saw it saves the page", async () => {

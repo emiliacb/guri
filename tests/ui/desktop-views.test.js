@@ -130,7 +130,7 @@ test("the headings of a page go to their place, and below it is who links to it"
 });
 
 test("the pages are found by what they say", async () => {
-  await press("Search the pages…");
+  await key("/");
   await write("grilled");
   await sees("Fish Grilled Bread");
   await key("enter");

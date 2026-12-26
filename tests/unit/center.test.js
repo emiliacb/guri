@@ -69,6 +69,20 @@ test("a page has its tasks until they are done", () => {
   data["GET /wiki"].page = page;
 });
 
+test("what a page said before is restored only when it is seen, and not over what somebody else wrote", async () => {
+  const saved = [];
+  data["GET /wiki"].page.changed = { by: "ana", at: 1 };
+  Object.assign(app, { call: async (path, { text }) => { if (path.startsWith("GET")) return data["GET /wiki"]; saved.push(text); throw Object.assign(new Error("no"), { status: 409 }); } });
+  app.state.channel = 5;
+  center = createCenter({ app, changes: { ask: () => {}, of: () => ({ log: [{ id: 1, by: "ana", at: 1, was: { text: "one" } }] }) }, redraw: () => {} });
+  center.run("text", "h");
+  press("down", "r");
+  expect([center.shown().rows[0].restores, saved]).toEqual([false, []]);
+  press("enter", "r");
+  await Bun.sleep(0);
+  expect([saved, center.covers(), app.state.notice]).toEqual([["one"], false, expect.stringContaining("ana changed it before you")]);
+});
+
 test("a link has its name without the spaces around it, and a code has none", () => {
   expect(linksIn("a [[ one ]] [x] [[two\n]] [[]]")).toEqual(["one"]);
   expect(linksIn("`[[a]]` [[b]] ``[[c]] ` [[d]]``\n```\n[[e]]\n```\n[[f]]")).toEqual(["b", "f"]);
