@@ -16,7 +16,7 @@ import { withHint } from "./tooltip.js";
  * @param {HTMLElement} options.goal where the goal and the date of the channel go
  * @param {any} options.app
  * @param {any} options.navigation
- * @param {{ side: (where: string) => void, menu: (id: number, from: Element) => void, only: (agent?: string) => void, redraw: () => void }} options.on
+ * @param {{ side: (where: string) => void, menu: (id: number, from: Element) => void, only: (agent?: string) => void, search: (from: Element) => void, redraw: () => void }} options.on
  */
 export function createHeader({ header, goal, app, navigation, on }) {
   const { state } = app;
@@ -29,10 +29,12 @@ export function createHeader({ header, goal, app, navigation, on }) {
   });
   const more = withHint(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with it", "⌃O");
   more.classList.add("more");
+  const search = button("search", "icon-button look", icon("search", { size: 22 }));
+  const find = withHint(search, "Go to or create…");
   const agents = createAgents(app, on.only);
   const naming = createNaming(on.redraw);
 
-  header.append(sides[0].show, title, about, agents.node, more, sides[1].show);
+  header.append(sides[0].show, title, about, agents.node, element("div", "joined", find, more, sides[1].show));
 
   /** Each part of the name goes to its channel, and the last one is the one on the screen. */
   function names(name) {
@@ -53,6 +55,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
     const pressed = target.closest("button");
     if (pressed?.act === "side") on.side(pressed.where);
     else if (pressed?.act === "up") navigation.open(pressed.channel);
+    else if (pressed?.act === "search") on.search(pressed);
     else if (pressed?.act === "menu") on.menu(state.channel, pressed);
   });
 
@@ -77,6 +80,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
 
       if (naming.small() && naming.small().id !== state.channel) naming.leave();
       const renaming = naming.small();
+      find.hidden = !phone.matches; // a wide page has it in the sidebar
       more.hidden = !channel;
       const news = navigation.news();
       for (const { where, press, show, text, key } of sides) {

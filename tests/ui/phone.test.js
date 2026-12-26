@@ -501,7 +501,7 @@ test("a board has the same row below its header, which goes back to it on a wide
 test("the buttons of the sidebars and the three dots are big on a phone, and do not touch each other", async () => {
   await visit("sales");
   const sizes = (selector) => value(`[...document.querySelectorAll(${JSON.stringify(selector)})].filter((one) => one.checkVisibility()).map((one) => [one.offsetWidth, one.offsetHeight, one.querySelector(".icon").offsetWidth].join())`);
-  expect(await sizes("#header .icon-button")).toEqual(Array(3).fill("44,44,24"));
+  expect(await sizes("#header .icon-button")).toEqual(["44,44,24", "44,44,22", "44,44,24", "44,44,24"]);
   const [more, side] = [await boxOf("#header .more button"), await boxOf('#header [aria-label="Show the right sidebar"]')];
   expect(more.right).toBeLessThanOrEqual(side.left);
   await openSide("left");
