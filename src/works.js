@@ -1,4 +1,5 @@
 /** What a screen knows of the work in every channel, also in the ones that are not on it: since when each one works, and which messages wait. The browser loads this file too. */
+import { lasted } from "./jobs.js";
 import { machineText } from "./machines.js";
 
 const SOON_MS = 2_000; // what an agent needs to read a message when it does nothing else
@@ -6,8 +7,7 @@ const SOON_MS = 2_000; // what an agent needs to read a message when it does not
 /** What an agent does and for how long, apart because only the second one moves. @returns {[string, string]} */
 export function workTexts({ machine, tool, type }, ms) {
   if (machine) return [machineText(machine), ""];
-  const seconds = Math.floor(ms / 1000);
-  return [tool ? `Using ${tool}` : type === "command" ? "Working" : "Thinking", `· ${seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`}`];
+  return [tool ? `Using ${tool}` : type === "command" ? "Working" : "Thinking", `· ${lasted(ms, 1)}`];
 }
 
 /**

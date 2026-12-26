@@ -53,10 +53,10 @@ export function withTasks(items) {
   return joined.map((item) => item.type === "tasks" ? { ...item, text: says(item.tasks) } : item);
 }
 
-/** How long something takes, as the clock of a task that works. */
-export function lasted(ms) {
+/** How long something takes, as the clock of a task that works, with two `digits` so it does not move. */
+export function lasted(ms, digits = 2) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
-  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(digits, "0")}s`;
 }
 
 /**
