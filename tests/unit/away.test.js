@@ -54,7 +54,7 @@ test("it is off until the person turns it on, starts from then, and only says wh
   await later(guri, 3_600);
   expect(texts()).toEqual([]);
   provider.answers = ["the secret is 42"];
-  guri.create("@guri/trip", "emilia");
+  guri.channelId("guri/emilia/trip");
   await say(guri, "hello", "guri/emilia/trip");
   await later(guri, 1);
   expect(pigeon.sent).toEqual([{ to: { box: "7" }, text: "guri answered in @guri/trip", id: `away-emilia-${guri.lastId()}` }]);
@@ -203,7 +203,7 @@ test("it only goes to the account that the person linked, for what they can read
   turnOn(guri);
   turnOn(guri, "ana");
   await later(guri, 60);
-  guri.create("@guri/secret", "emilia");
+  guri.channelId("guri/emilia/secret");
   provider.answers = ["done"];
   await say(guri, "hello", "guri/emilia/secret");
   await later(guri, 1);

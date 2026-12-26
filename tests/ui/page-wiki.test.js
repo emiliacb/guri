@@ -162,7 +162,7 @@ test("the pages are found by what they say", async () => {
 test("a task that was asked for in a page is at its end until it is done", async () => {
   const task = { agent: "guri", state: "working", step: "", result: "", since: Date.now() };
   addTasks(guri, { "guri/emilia/hours": task });
-  const child = guri.create("guri/emilia/hours", "emilia", "guri");
+  const child = guri.channelId("guri/emilia/hours");
   guri.dispatch({ channel: guri.channelId("wiki/lisbon trip/where to eat"), author: "guri", content: { text: "opened a task", child } });
   await has(".wiki .task-line", "Working now");
   task.state = "done";

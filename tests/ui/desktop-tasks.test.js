@@ -19,7 +19,7 @@ const question = (text, more) => ({ text, why: "", many: false, options: [{ titl
 beforeAll(async () => {
   guri.create("sales", "emilia");
   guri.join("@guri", "emilia");
-  for (const name of ["prices", "texts", "photos"]) guri.create(`guri/emilia/${name}`, "emilia");
+  for (const name of ["prices", "texts", "photos"]) guri.channelId(`guri/emilia/${name}`);
   guri.editChannel(guri.channelId("guri/emilia/photos"), { goal: "six photos" }, "emilia");
   await desktop.open();
   await desktop.login();

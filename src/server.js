@@ -175,7 +175,7 @@ export function serve(guri) {
       if (output instanceof Response) return output;
       return output instanceof Blob ? new Response(output) : json(typeof output === "string" ? { text: output } : output ?? {});
     } catch (error) {
-      return json({ error: error.message, account: error.account }, error.status ?? 400);
+      return json({ error: error.message, account: error.account, needs: error.needs }, error.status ?? 400);
     }
   }
 

@@ -167,7 +167,7 @@ test("another main key changes them all", async () => {
 
 test.skipIf(!findProgram())("the right sidebar over the conversation leaves the keys in the field", async () => {
   guri.join("@guri", "emilia");
-  guri.create("guri/emilia/prices", "emilia");
+  guri.channelId("guri/emilia/prices");
   addTasks(guri, { "guri/emilia/prices": { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" } });
   const narrow = createDesktop(guri, undefined, ["1000", "700"]);
   await narrow.open();
@@ -186,7 +186,7 @@ test.skipIf(!findProgram())("the right sidebar over the conversation leaves the 
 
 test.skipIf(!findProgram())("the mouse drags the agents, and only a click chooses one", async () => {
   guri.join("@guri", "emilia");
-  guri.create("guri/emilia/many", "emilia");
+  guri.channelId("guri/emilia/many");
   for (let i = 0; i < 12; i++) guri.saveAgent({ name: `agent-${i}`, model: "sonnet", password: null });
   const wide = createDesktop(guri, undefined, ["1300", "700"]);
   const chosen = () => wide.nodes().find((node) => node.key?.startsWith("agent ") && node.checked).key;
