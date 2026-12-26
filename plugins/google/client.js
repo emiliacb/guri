@@ -2,9 +2,7 @@
  * The client of this guri in Google, which says who asks a person for access. The owner makes it once, by hand, and the settings say how. Its ID is in
  * config.json, and its secret is a key of the gateway that only the path google/client gets.
  */
-import { readFileSync } from "node:fs";
 import { isIP } from "node:net";
-import { join } from "node:path";
 import { Fatal } from "guri";
 import { GIVES } from "./gives.js";
 
@@ -35,10 +33,8 @@ function isTaken(url) {
 export const client = (_, { key }) => ({ secret: key });
 
 /** @returns {Promise<{ id?: string, secret?: string, redirect?: string, missing: string[] }>} with what is still missing, for the owner to read */
-export async function clientOf({ dir, url, call }) {
-  const { google: { client_id: id } = {} } = JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
-  const { paths } = await call("GET /paths", { under: "google/client" }, { tool: true }); // a guest does not see it
-  const { secret } = paths.some(({ path }) => path === "google/client") ? await call("google/client") : {};
+export async function clientOf({ url, settings: { client_id: id } = {}, call }) {
+  const { secret } = await call("google/client").catch(() => ({})); // it is not there yet
   const missing = [
     !url && 'An address for the browser, in "listen" of config.json',
     url && !isTaken(url) && `An address that Google takes, in "url" of config.json: one with https and a name, or this computer. ${url} is not`,
@@ -78,6 +74,6 @@ export async function saveClient({ id = "" }, { call }) {
   const written = String(id).trim();
   if (SECRET.test(written)) throw new Fatal("that is the client secret, and it was not kept. The client ID ends in .apps.googleusercontent.com", 400);
   if (written && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(written)) throw new Fatal("a client ID ends in .apps.googleusercontent.com", 400);
-  await call("config/save", { name: "google", values: { client_id: written } });
+  await call("config/save", { values: { client_id: written } });
   return { text: written ? "Kept. Go on with step 9." : "It was taken away." };
 }

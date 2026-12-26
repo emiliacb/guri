@@ -15,7 +15,7 @@ const LOGIN_MS = 10 * 60_000;
 const PAGE = { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 const newId = () => randomBytes(24).toString("base64url");
 
-/** @typedef {{ id: string, state: string, verifier: string, person: string, dir: string, gives: string[], redirect: string, link: string, until: number, code?: string, sure?: string }} Login */
+/** @typedef {{ id: string, state: string, verifier: string, person: string, dir: string, gives: string[], redirect: string, link: string, until: number, pass?: string, code?: string, sure?: string }} Login */
 /** @type {Set<Login>} the ones that nobody ended yet */
 const logins = new Set();
 
@@ -46,7 +46,8 @@ export async function connect(input, who) {
     code_challenge: new Bun.CryptoHasher("sha256").update(login.verifier).digest("base64url"), code_challenge_method: "S256",
   });
   forgetLogins(who, person);
-  logins.add(Object.assign(login, { link: `${ASK}?${query}` }));
+  const { text: pass } = await who.call("pass/keep"); // whoever comes back from Google is nobody in guri
+  logins.add(Object.assign(login, { pass, link: `${ASK}?${query}` }));
   const link = `${url}/google/login/${login.id}`;
   return { text: `Open this in your browser, in the next ${LOGIN_MS / 60_000} minutes. It is only for you, so do not send it to anybody: ${link}`, copy: link };
 }
@@ -69,19 +70,20 @@ export function login({ id }, { dir }) {
 /** It comes from Google itself and not from the browser, so there is no signature to check. */
 const emailIn = (token) => JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).email;
 
-async function finish({ person, gives: wanted, verifier, code, redirect }, who) {
+async function finish({ person, gives: wanted, verifier, code, redirect, pass }, asker) {
+  const who = { ...asker, call: (path, input) => asker.call(path, input, pass) };
   const { refresh_token: refresh, scope = "", id_token: token } = await askTokens(who, { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirect });
   const given = scope.split(" ");
   const gives = wanted.filter((name) => given.includes(GIVES[name].scope)); // in the page of Google each one can be left out
   try {
     const email = emailIn(token);
-    const before = await read(who, person);
+    const before = await read(who);
     const isSame = before?.email === email;
     if (!refresh || !gives.length) {
-      if (isSame) await save(who, person, { ...before, refresh: undefined }); // what ends now in Google is all of that account
+      if (isSame) await save(who, { ...before, refresh: undefined }); // what ends now in Google is all of that account
       throw new Fatal("nothing was given");
     }
-    await save(who, person, { email, gives, place: isSame ? before.place : "private", refresh });
+    await save(who, { email, gives, place: isSame ? before.place : "private", refresh });
     if (before && !isSame) await revoke(before); // of the same account it would also end the new one
     return page("Done", `The agents that ${Bun.escapeHTML(person)} asks can use ${Bun.escapeHTML(email)} now, to ${gives.map((name) => GIVES[name].can).join(", ")}. Close this page and go back to guri.`);
   } catch (error) {

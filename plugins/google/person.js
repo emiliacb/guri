@@ -12,7 +12,7 @@ const ENDED = "https://myaccount.google.com/connections";
 export async function account(_, who) {
   const { person, owner } = who;
   const { id, missing } = await clientOf(who);
-  const mine = await Promise.race([read(who, person), Bun.sleep(WAIT_MS).then(() => "locked")]).catch(() => "locked");
+  const mine = await Promise.race([read(who), Bun.sleep(WAIT_MS).then(() => "locked")]).catch(() => "locked");
   const about = { name: "account", type: "text", title: "Gmail and Calendar" };
   if (mine === "locked") return { options: [{ ...about, value: "Locked", help: "Log out and log in again with your password to see it" }] };
   if (!mine && !id) return { options: [] };
@@ -36,17 +36,17 @@ export async function account(_, who) {
 /** PATCH /google/account */
 export async function setPlace({ place }, who) {
   if (!Object.hasOwn(PLACES, place)) throw new Fatal(`it can be ${Object.keys(PLACES).join(", ")}`, 400);
-  const mine = await read(who, who.person);
+  const mine = await read(who);
   if (!mine) throw new Fatal("you have no account of Google here", 404);
-  await save(who, who.person, { ...mine, place });
+  await save(who, { ...mine, place });
 }
 
 /** DELETE /google/account */
 export async function disconnect(_, who) {
   const { person } = who;
-  const mine = await read(who, person);
+  const mine = await read(who);
   forgetLogins(who, person);
-  await save(who, person, null);
+  await save(who, null);
   if (!mine) throw new Fatal("you have no account of Google here", 404);
   const isOver = await revoke(mine);
   return isOver ? { text: "Disconnected. guri has no access to your account of Google anymore." } : { text: `guri forgot your account, but Google did not answer. End the access there too, in your browser: ${ENDED}`, copy: ENDED };
@@ -55,6 +55,6 @@ export async function disconnect(_, who) {
 /** google/forget, when the person takes the secret away by another way than here */
 export async function forget(_, who) {
   forgetLogins(who, who.person);
-  const mine = await read(who, who.person);
+  const mine = await read(who);
   if (mine && !await revoke(mine)) throw new Fatal(`guri forgot your account, but Google did not answer. End the access there too: ${ENDED}`);
 }
