@@ -79,7 +79,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `task`: comes with the `text` that opens a task: what its agent has to do, `from` which channel, and the tasks that it `waits` for.
  *   - `archived`: comes with a `task`. A person ended it when `id` was the last message.
  *   - `end`: comes with the last `text` of a turn in a task. How it ended, or what it asks the person.
- *   - `ended`: comes with a `text`. The id of the channel of a task, for who opened it. Only who can see that channel gets it.
+ *   - `from`: comes with a `sent` text between a task and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
@@ -110,7 +110,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {{ from: number, waits: number[] }} [task]
  * @property {{ id: number, at: number }} [archived]
  * @property {import("./tasks.js").End} [end]
- * @property {number} [ended]
+ * @property {number} [from]
  */
 
 /** @typedef {{ start?: string, join?: number, quit?: boolean, end?: import("./tasks.js").End }} After */
@@ -244,7 +244,7 @@ const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("
 /** The names written with an @. */
 export const mentionsOf = (text) => [...text.toLowerCase().matchAll(/(?<![\w.@/-])@([a-z0-9_-]+)/g)].map((match) => match[1]);
 /** A message as a bot reads it. With `named` it also says its id, to change it. */
-export const label = ({ id, author, path, at, content, edited }, named = false) => `[${[`${content.system ? "system" : author} in ${path}`, new Date(at).toLocaleString("sv"), edited && edited.author !== author && `changed by ${edited.author}`, named && `message ${id}`, named && edited && `version ${edited.versions}`].filter(Boolean).join(", ")}] ${content.text}`;
+export const label = ({ id, author, path, at, content, edited }, named = false) => `[${[`${content.system ? "system" : author} in ${path}`, content.from && `sent from the channel ${content.from}`, new Date(at).toLocaleString("sv"), edited && edited.author !== author && `changed by ${edited.author}`, named && `message ${id}`, named && edited && `version ${edited.versions}`].filter(Boolean).join(", ")}] ${content.text}`;
 
 /** Of what a bot has in a channel. */
 export const stateKey = (bot, channel) => `${bot} ${channel}`;
@@ -555,7 +555,9 @@ export class Guri extends Db {
     const fields = Object.fromEntries(FIELDS.filter((field) => row[field]).map((field) => [field, row[field]]));
     const others = [person, ...this.botsIn(row.path)].filter((name) => name !== bot);
     const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
-    const parts = { "What this channel has": fields, "Who is here": profiles };
+    const { author: by, content } = this.tasks.openingOf(channel) ?? {};
+    const asked = this.agent(by)?.model ? `${by} asked for this task in ${this.channelPath(content.task.from)}. Finish here, and with POST /messages in call send to the channel ${content.task.from} only what ${by} needs: nothing else that you say gets there.` : "";
+    const parts = { "What this channel has": fields, "Who is here": profiles, "Who asked": asked };
     return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${JSON.stringify(part)}`).join("\n");
   }
 
@@ -702,7 +704,7 @@ export class Guri extends Db {
     const names = mentionsOf(said);
 
     if (content.task) return bots.includes(bot);
-    if (content.ended) return bot === this.tasks.openerOf(content.ended);
+    if (content.from) return said.trim() !== ACK && bot === this.tasks.heardBy(message);
     if (content.system || content.child || content.first || content.quiet || (!person && said.trim() === ACK) || !bots.includes(bot) || (!person && !this.canTalk(author, bot))) return false;
     if (isCommand(message)) return bot === (names.find((name) => bots.includes(name)) ?? bots[0]);
     return Boolean(this.pair(path) || names.includes(bot)) && !this.tooManyReplies(message);
@@ -727,7 +729,7 @@ export class Guri extends Db {
   lastId = () => this.sql("SELECT coalesce(max(id), 0) AS id FROM messages")[0].id;
 
   /** The last messages of a channel before one, as a bot reads them. */
-  recent = (channel, before) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> '' AND m.content ->> '$.ended' IS NULL", channel, before)
+  recent = (channel, before) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before)
     .slice(-RECENT_MESSAGES).map((row) => cut(label(row, true), 2_000)).join("\n");
 
   /** Something changed in a channel, that a view can be showing. */
@@ -747,7 +749,7 @@ export class Guri extends Db {
     if (content.text !== undefined) this.refreshViewOf(path);
     this.tasks.changed(message);
     for (const bot of this.bots) this.show(bot, message);
-    if (!person && content.text && !content.system && !content.task && !content.ended) {
+    if (!person && content.text && !content.system && !content.task && !content.from) {
       const others = this.botsIn(path).filter((bot) => bot !== author && mentionsOf(content.text).includes(bot) && this.canTalk(author, bot));
       if (others.length && this.tooManyReplies(message)) this.attention.fail(`the bots stopped after ${MAX_BOT_REPLIES} messages in a row`, { channel, author, asked: message.id });
       else if (others.length) this.pump();
@@ -782,8 +784,8 @@ export class Guri extends Db {
    * @returns {Message}
    */
   edit(message, { text, from, by }) {
-    const { id, content: { system, child, first, ended }, edited: { versions } = { versions: 1 } } = message;
-    if (system || child || first || ended || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
+    const { id, content: { system, child, first }, edited: { versions } = { versions: 1 } } = message;
+    if (system || child || first || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
     if (!text.trim()) throw new Fatal("text is missing", 400);
     if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
     if (!this.amend(message, by, { text })) return message;

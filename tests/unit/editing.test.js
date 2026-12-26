@@ -82,7 +82,7 @@ test("a message can be changed if the gateway takes it", () => {
   const all = [
     ["emilia", { text: "hello" }, true], ["guri", { text: "hello" }, true], ["emilia", { text: "/clear" }, false], ["guri", { text: "/clear is a command" }, true],
     ["emilia", { text: " /clear" }, true], ["emilia", { text: " " }, true], ["guri", { text: "a notice", system: true }, false], ["emilia", { text: "opened a subchannel", child: channel }, false],
-    ["guri", { text: "check the mail", first: "2099-01-01T10:00" }, false], ["guri", { text: "it is done", ended: channel }, false],
+    ["guri", { text: "check the mail", first: "2099-01-01T10:00" }, false], ["guri", { text: "it is done", sent: true, from: channel }, true],
   ];
   const rowOf = (id) => seenBy(guri, "emilia").messages("m.id = ?", id)[0];
   const change = ({ id, edited }, text) => guri.call("PATCH /messages/:id", { id, text, from: edited?.versions }, { person: "emilia" });
