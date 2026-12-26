@@ -3,7 +3,7 @@
  * nothing else to keep: who reads it and who changed it are the ones of the channels.
  */
 import { Fatal, mentionsOf, sizesIn } from "guri";
-import { linksIn, parseMarkdown, plainText } from "guri/ui";
+import { linksIn, pageOf, parseMarkdown, plainText } from "guri/ui";
 
 const ROOT = "wiki";
 const AROUND = 60; // characters at each side of what a search found
@@ -16,25 +16,32 @@ const bare = (text) => text.replace(/[^\x00-\x7f]/g, (letter) => letter.normaliz
 /** The person who asks, or the one behind the work of a bot. */
 const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
 
-/** The pages that somebody can read: a bot, only what everybody who reads its answer could read too. Two with the same name are told apart by where they are. */
+/**
+ * The pages that somebody can read: a bot, only what everybody who reads its answer could read too. Two with the same name are told apart by where
+ * they are. `also` has the other names that go to a page, so no link is lost: the ones that it had, and its own if it was the first one with it.
+ */
 function pagesFor({ guri, tool, bot, channel, ...who }) {
   const seen = tool ? guri.visible(bot, guri.channelPath(channel)) : guri.channels();
   const paths = seen.filter((path) => `${path}/`.startsWith(`${ROOT}/`) && guri.isIn(personOf({ tool, ...who }), path)).sort();
-  return paths.map((path) => {
-    const isOnly = paths.filter((one) => nameOf(one) === nameOf(path)).length === 1;
-    return { id: guri.channelId(path), path, title: titleOf(path), link: path === ROOT || isOnly ? nameOf(path) : path.slice(ROOT.length + 1) };
+  const pages = paths.map((path) => ({ id: guri.channelId(path), path, title: titleOf(path) }));
+  const named = Object.groupBy(pages.toSorted((a, b) => a.id - b.id), ({ path }) => nameOf(path));
+  return pages.map((page) => {
+    const { id, path } = page;
+    const [first, second] = named[nameOf(path)];
+    return { ...page, link: path === ROOT || !second ? nameOf(path) : path.slice(ROOT.length + 1), also: [...(second && first === page ? [nameOf(path)] : []), ...guri.logOf("channels", id).flatMap(({ was }) => was.name ?? [])] };
   });
 }
 
 /** One that they can read, by its id or its path. */
 function pageFor(channel, who) {
-  const page = pagesFor(who).find(({ id, path, link }) => id === Number(channel) || path === channel || link === String(channel).toLowerCase());
+  const pages = pagesFor(who);
+  const page = pages.find(({ id, path }) => id === Number(channel) || path === channel) ?? pageOf(pages, String(channel));
   if (!page) throw new Fatal("there is no page like that", 404);
   return page;
 }
 
 const treeOf = (pages, above) => pages.filter(({ path }) => path.startsWith(`${above}/`) && !path.slice(above.length + 1).includes("/"))
-  .map(({ id, path, title, link }) => ({ name: nameOf(path), title, channel: id, link, inside: treeOf(pages, path) }));
+  .map(({ id, path, title, link, also }) => ({ name: nameOf(path), title, channel: id, link, also, inside: treeOf(pages, path) }));
 
 /**
  * What a page says: the message that was saved as the page, and below it what was written in the channel later, like the answer of an agent.
@@ -65,9 +72,9 @@ function outlineOf(text) {
 }
 
 /** The other pages that name this one, each with the line that does it. */
-function linksTo(guri, pages, { id, link }) {
+function linksTo(guri, pages, { id }) {
   const linked = new Set(guri.find(`(c.path = '${ROOT}' OR c.path LIKE '${ROOT}/%') AND m.content ->> '$.text' LIKE '%[[%'`).map(({ channel }) => channel));
-  const isTo = (text) => linksIn(text).some((name) => name.toLowerCase() === link);
+  const isTo = (text) => linksIn(text).some((name) => pageOf(pages, name)?.id === id);
   return pages.filter((page) => page.id !== id && linked.has(page.id)).flatMap((page) => {
     const { text } = bodyOf(guri, page);
     return isTo(text) ? [{ title: page.title, text: oneLine(text.split("\n").find(isTo) ?? ""), link: page.link }] : [];
