@@ -32,7 +32,7 @@ beforeAll(async () => {
   addViews(guri);
   addPlugin(guri.dir, "more", "export const read = () => ({ title: \"More notes\", rows: [] });", { "GET /more": { function: "read", by: "person", help: "for the tests", view: "More notes" } });
   addTasks(guri, { "guri/emilia/header": { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" } });
-  guri.create("guri/emilia/header", "emilia", "guri");
+  guri.channelId("guri/emilia/header");
   await open();
   await login();
 }, 30_000);

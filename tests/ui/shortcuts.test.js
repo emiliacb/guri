@@ -53,7 +53,7 @@ test("Alt with an arrow goes to the conversation above or below with what is bei
   await hold(ALT, "ArrowUp");
   await opens("#terminal");
   tasks["guri/emilia/prices"] = { by: "guri", agent: "guri", from: guri.channelId("sales"), state: "needs", step: "", since: Date.now(), waits: [], result: "" };
-  guri.create("guri/emilia/prices", "emilia", "guri");
+  guri.channelId("guri/emilia/prices");
   guri.onChange();
   await has("#right .job", "prices");
   await hold(ALT | SHIFT, "ArrowDown");

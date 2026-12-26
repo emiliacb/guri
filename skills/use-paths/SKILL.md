@@ -77,7 +77,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | POST /channels/:channel/archive | person | Ends a task and stops it. Writing in it opens it again |
 | GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. For a bot, with the statuses |
 | GET /channels/:channel | person | Returns its id in `join` |
-| POST /channels | person, bot | channel. A bot creates it in its own name, and the screen goes there only with move |
+| POST /channels | person, bot | channel, and goal for one inside a private conversation with an agent, like @guri/trip, which is a task: without it, it is a 400. A bot opens those with POST /tasks. A bot creates it in its own name, and the screen goes there only with move |
 | PUT /channels/:channel/members/:name | person, bot | Only themselves |
 | PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before |
 | GET /channels/:channel/log | person, bot | As the one of a message |

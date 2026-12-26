@@ -35,7 +35,7 @@ test("the start of a place is known also in the middle of a quote", () => {
 test("a channel can have single spaces inside its name, and an agent cannot", () => {
   const guri = createGuri();
   const id = guri.create("terminal/new trip", "emilia");
-  expect(guri.channelPath(guri.create("@guri/my trip", "emilia"))).toBe("guri/emilia/my trip");
+  expect(guri.channelPath(guri.channelId("guri/emilia/my trip"))).toBe("guri/emilia/my trip");
   expect(guri.enter("#terminal/new trip", "emilia")).toBe(id);
   for (const name of [" a", "a ", "a  b", "a\tb", "a\nb", "'a b'", 'a"b', "A b"]) {
     expect(() => guri.create(`terminal/${name}`, "emilia"), name).toThrow("is not a valid channel. A name can only have lowercase");

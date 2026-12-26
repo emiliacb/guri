@@ -3,11 +3,12 @@ import { close, createGuri, lastRead, provider, say } from "../setup.js";
 
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
 
-test("a bot creates subchannels as itself and gives itself a task in each", async () => {
+test("a bot opens subchannels as itself, each one with a goal and what to do", async () => {
   const guri = createGuri();
   provider.at = { "guri/emilia/one": ["a tree"] };
-  provider.answers.push([call("POST /channels", { channel: "@guri/one" })], [call("POST /messages", { channel: "@guri/one", text: "draw it" })], "done");
+  provider.answers.push([call("POST /channels", { channel: "@guri/one" }), call("POST /tasks", { name: "one", goal: "it is drawn", text: "draw it" })], "done");
   expect(await say(guri, "do it", "@guri")).toBe("done");
+  expect(JSON.stringify(provider.requests.map(({ messages }) => messages))).toContain("open it with POST /tasks");
   const inside = guri.find("c.path = ?", "guri/emilia/one").filter((row) => row.content.text);
   expect(inside.map((row) => [row.author, row.content.text])).toEqual([["guri", "draw it"], ["guri", "a tree"]]);
   expect(guri.find("m.content ->> '$.child' IS NOT NULL")[0].author).toBe("guri");
@@ -50,7 +51,7 @@ test("a bot reaches only the channels that everybody there can read, and moves t
 
 test("a task that a bot gave itself cannot send another one", async () => {
   const guri = createGuri();
-  guri.create("@guri/one", "emilia");
+  guri.channelId("guri/emilia/one");
   provider.at = { "guri/emilia/one": [[call("POST /messages", { channel: "guri/emilia", text: "again" })], "end"] };
   provider.answers.push([call("POST /messages", { channel: "@guri/one", text: "go" })], "sent");
   await say(guri, "do it", "@guri");
@@ -60,7 +61,8 @@ test("a task that a bot gave itself cannot send another one", async () => {
 
 test("a bot does not read a private channel inside the one where it answers", async () => {
   const guri = createGuri();
-  for (const path of ["terminal/secret", "terminal/open", "@guri/one"]) guri.create(path, "emilia");
+  for (const path of ["terminal/secret", "terminal/open"]) guri.create(path, "emilia");
+  guri.channelId("guri/emilia/one");
   guri.config.channels["terminal/secret"] = { private: true };
   guri.saveConfig(guri.config);
   await say(guri, "HIDDEN", "terminal/secret");
