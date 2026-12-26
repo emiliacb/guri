@@ -482,8 +482,7 @@ export function createPaths(guri) {
       run(program, who) {
         // Everything here can be read by any program, so two people never share it.
         if ((who.starter ?? who.person) !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here. For more people, turn on a plugin that gives each one another machine`);
-        const secrets = [...guri.paths.values()].flatMap(({ secrets: own = [], key }) => [...own, key?.env ?? ""]);
-        return runProgram(program, { signal: who.signal, folder: workspace, secrets });
+        return runProgram(program, { signal: who.signal, folder: workspace, secrets: guri.secrets() });
       },
     },
     /** Nothing waits for it. */

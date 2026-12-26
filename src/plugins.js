@@ -45,13 +45,14 @@ export class Plugins {
     }
   }
 
+  isOwn = (name) => existsSync(join(this.own, name, `${name}.js`));
   /** Not what is in the folder `included`: another binary may have left more. */
   isIncluded = (name) => PACKED ? Object.hasOwn(PACKED, `plugins/${name}/${name}.js`) : existsSync(join(this.included, name, `${name}.js`));
 
   /** @returns {string | undefined} nothing if there is no plugin with that name. None of them has to be */
   folderOf(name) {
     if (!/^[a-z0-9_-]+$/.test(name)) return undefined;
-    if (existsSync(join(this.own, name, `${name}.js`))) return realpathSync(join(this.own, name));
+    if (this.isOwn(name)) return realpathSync(join(this.own, name));
     return this.isIncluded(name) ? realpathSync(join(this.included, name)) : undefined;
   }
 
@@ -66,6 +67,13 @@ export class Plugins {
   async load(name) {
     if (!this.has(name)) throw new guri.Fatal(`there is no plugin called "${name}"`);
     return import(join(this.folderOf(name), `${name}.js`));
+  }
+
+  /** @returns {Promise<Function>} */
+  async functionOf(plugin, name) {
+    const { [name]: run } = await this.load(plugin);
+    if (typeof run !== "function") throw new guri.Fatal(`the plugin ${plugin} does not export ${name}`);
+    return run;
   }
 
   /** So the next load() reads the files again, and the ones that the screens share too. */

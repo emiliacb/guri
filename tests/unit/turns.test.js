@@ -23,7 +23,7 @@ test("stopping a bot that thinks ends its turn, and what waited goes next, all t
   write(guri, "two");
   const { signal } = provider;
   stop(guri);
-  expect(signal.aborted).toBe(true); // or the request goes on, and is paid
+  await until(() => signal.aborted); // or the request goes on, and is paid
   await settle(guri);
   expect(texts(guri)).toEqual(["long", "one", "two", "emilia stopped guri.", "done"]);
   expect(provider.requests).toHaveLength(2);

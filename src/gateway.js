@@ -216,7 +216,8 @@ export async function tryOut(dir) {
     const guri = new Guri(copy);
     const person = `check-${Date.now()}`;
     for (const { plugin, function: run } of new Set(guri.models.map(({ path }) => guri.paths.get(path)))) {
-      if (typeof (await guri.plugins.load(plugin))[run] !== "function") throw new Error(`the plugin ${plugin} does not export ${run}`);
+      await guri.plugins.functionOf(plugin, run);
+      await guri.programs.open(plugin);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
     guri.config = { ...guri.config, web: false, listen: undefined }; // only its file: the port is of the gateway that is running
@@ -333,8 +334,7 @@ export async function openUi(name, dir, url) {
     const page = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`);
     if (!page) throw new Error(`there is no UI called ${name}: no plugin does ${name}/ui/open`);
     if (isOff(page.plugin, config)) throw new Error(`${page.plugin} is off. Turn it on in the settings of another screen, or take it out of "off" in config.json`);
-    const { [page.function]: open } = await plugins.load(page.plugin);
-    if (typeof open !== "function") throw new Error(`${name}/ui/open needs ${page.function}, and the plugin ${page.plugin} does not export it`);
+    const open = await plugins.functionOf(page.plugin, page.function);
     return () => open({ ...host, page });
   }
 

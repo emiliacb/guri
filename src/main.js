@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
- * The command `guri`. When it runs from the source, `guri gateway` is two processes: this one watches the code, and the other one
- * has all of guri. When the code changes this one checks the new version apart, and if it works it closes the other and opens it again
+ * The command `guri`. When it runs from the source, `guri gateway` is two processes, besides the ones of the plugins that programs.js
+ * opens: this one watches the code, and the other one has all of guri. When the code changes this one checks the new version apart, and if it works it closes the other and opens it again
  * with it. So this file imports nothing of guri up here: it would stay with the version that was there when it opened.
  *
  * Nothing is lost in between: the gateway finishes the step it is on, everything else is in the database, and the screens connect again.
@@ -29,7 +29,7 @@ const CHANGED = 75; // how the gateway ends when it has to open again
 const RELOAD_MS = 300; // without more changes in the code
 const STEADY_MS = 10_000; // one that ends before was broken from the start, and opening it again would be useless
 
-const { values: { dir: folder, key, help, url }, positionals: [command] } = parseArgs({
+const { values: { dir: folder, key, help, url }, positionals: [command, file] } = parseArgs({
   allowPositionals: true,
   options: { help: { type: "boolean" }, key: { type: "boolean" }, url: { type: "string" }, dir: { type: "string", default: join(homedir(), ".guri") } },
 });
@@ -47,6 +47,13 @@ async function runGateway() {
     await guri.stop();
     process.exit(CHANGED);
   });
+}
+
+/** The plugins, in a program that the gateway opens, as programs.js says. */
+async function runPlugins() {
+  process.on("disconnect", () => process.exit(0)); // the gateway is not there anymore
+  const [{ Plugins }, { servePlugins }] = await Promise.all([import("./plugins.js"), import("./programs.js")]);
+  process.send(servePlugins(new Plugins(dir), join(dir, file)));
 }
 
 /** Opens the gateway in another process, and again each time that the code changes. */
@@ -112,6 +119,7 @@ async function main() {
 
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(0)); // so what a bot was running ends too
   if (command === "gateway" || command === "run-gateway") return runGateway();
+  if (command === "run-plugins") return runPlugins();
   const { openUi, tryOut } = await import("./gateway.js");
   if (command !== "check") return openUi(command, dir, url);
   await tryOut(dir);
