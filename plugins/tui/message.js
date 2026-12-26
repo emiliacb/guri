@@ -1,9 +1,9 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
-import { activityOf, editedBy, lineOf, loadingText, writtenBy } from "guri/ui";
+import { activityOf, editedBy, lineOf, loadingText, quotedText, writtenBy } from "guri/ui";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 import { face } from "./sidebar.js";
-import { clean, fit, tint } from "./text.js";
+import { clean, fit, short, tint } from "./text.js";
 
 const PINNED_ROWS = 3; // of the message that stays at the top
 const PLACE = "TEXT"; // where the text goes in a prompt
@@ -28,7 +28,10 @@ function cardText({ name, ...child }, picked) {
   return `opened a subchannel\n${paint(90, "╭")} ${title}\n${paint(90, `╰ ${activityOf(child)}`)}`;
 }
 
-/** The rows of a message, with one more if nobody wrote it at that moment, and a last one if it was edited. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
+/** What a message quotes, in one row. */
+export const quoteRow = (quote, width) => paint(90, short(`▏ ${quote.author ? `@${quote.author} ` : ""}${clean(quotedText(quote))}`, width));
+
+/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, and a last one if it was edited. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
 export function messageRows({ person, author, content, waiting, color, edited }, width, again = false, picked = false) {
   const called = picked && !content.child ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
   const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(picked ? 7 : content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
@@ -39,6 +42,7 @@ export function messageRows({ person, author, content, waiting, color, edited },
   const room = above ? width : width - indent;
   const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting);
   const says = writtenBy({ person, content });
+  if (content.quote) rows.unshift(quoteRow(content.quote, room));
   if (says) rows.push(paint(90, says));
   if (edited) rows.push(paint(90, clean(editedBy(edited))));
 
