@@ -95,7 +95,7 @@ article .outline { display: none; }
 .wiki .text .stop { scroll-margin-top: 16px; }
 [data-by="keys"] .text .stop.chosen:not(.page-link) { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 2px; }
 .lists h2 { margin-top: 32px; padding: 14px 0 6px; border-top: 1px solid var(--line); color: var(--quiet); font-size: 12px; font-weight: 600; }
-.linked { display: flex; gap: 10px; width: 100%; padding: 5px 0; border-radius: 4px; text-align: left; }
+.linked { display: flex; gap: 10px; width: 100%; padding: 3px 0; border-radius: 4px; font-size: 13px; text-align: left; }
 .linked b { flex: none; max-width: 50%; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .linked span { overflow: hidden; color: var(--quiet); text-overflow: ellipsis; white-space: nowrap; }
 [data-by="keys"] .linked.chosen { outline: 2px solid var(--accent); outline-offset: 2px; }

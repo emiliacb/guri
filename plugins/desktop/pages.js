@@ -43,8 +43,8 @@ export function pagesTree(app, { pages, page, ...view }, { edits, naming, chosen
   };
   const small = (title) => text(title, { size: 12, weight: 600, color: "quiet" });
   const heading = ({ title, depth }, i) => row({ pl: depth * 14, wide: true }, row({ key: `to heading ${i}`, h: 28, px: 8, radius: 8, wide: true, group: true, hover: "hover", role: "button", label: title, ...ring(`heading ${i}`), do: ["center", "follow", `heading ${i}`] }, text(title, { size: 13.5, cut: true, grow: 1, basis: 0, shrink: true, color: "quiet", lit: "text" })));
-  const linked = (list) => ({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 5, radius: 4, wide: true, group: true, role: "button", label: title, ...ring(`row ${list} ${i}`), do: ["center", "follow", `row ${list} ${i}`] },
-    text(title, { weight: 500 }), about && text(about, { color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
+  const linked = (list) => ({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: 4, wide: true, group: true, role: "button", label: title, ...ring(`row ${list} ${i}`), do: ["center", "follow", `row ${list} ${i}`] },
+    text(title, { size: 13, weight: 500 }), about && text(about, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
   const work = app.work(state.channel);
   const tasks = page?.tasks ?? [];
   return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 12 }, row({ middle: false, grow: 1, maxw: 916, pl: 8, tall: true, gap: 36 },

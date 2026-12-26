@@ -2,11 +2,14 @@
  * The wiki: a page is the channel wiki, or one inside it, and its text is one of its messages, with every version that it had. So there is
  * nothing else to keep: who reads it and who changed it are the ones of the channels.
  */
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { Fatal, mentionsOf, sizesIn } from "guri";
 import { linksIn, pageOf, parseMarkdown, plainText } from "guri/ui";
 
 const ROOT = "wiki";
 const LATEST = 5;
+const KEPT = 20; // some of them can be gone, or not be for that person any more
 const AROUND = 60; // characters at each side of what a search found
 const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
 const titleOf = (path) => path === ROOT ? "Wiki" : nameOf(path)[0].toUpperCase() + nameOf(path).slice(1);
@@ -101,14 +104,22 @@ export function search({ q }, who) {
   }).sort((a, b) => isNamed(b) - isNamed(a));
 }
 
-/** What is new in the pages, and the names that link to none yet. */
-function news(read, pages, home) {
-  const latest = read.filter(({ page, changed }) => changed && page !== home).sort((a, b) => b.changed.at - a.changed.at).slice(0, LATEST);
-  const wanted = Object.create(null); // a page can be called constructor
-  for (const { page, text } of read) for (const name of new Set(linksIn(text).map((one) => one.toLowerCase()))) if (!pageOf(pages, name)) (wanted[name] ??= []).push(page.title);
+/** The pages that each person opened, the last one first: {"emilia": [51, 40]}. */
+function openedBy(dir, person, id) {
+  const path = join(dir, "wiki.json");
+  const all = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  const mine = all[person] ?? [];
+  if (id && mine[0] !== id) writeFileSync(path, JSON.stringify({ ...all, [person]: [id, ...mine.filter((one) => one !== id)].slice(0, KEPT) }));
+  return mine;
+}
+
+/** What goes below the first page: the last pages that the person opened, and the last ones that anybody changed. */
+function lately(who, pages) {
+  const opened = openedBy(who.dir, who.person).flatMap((id) => pages.find((page) => page.id === id) ?? []);
+  const changed = pages.map((page) => ({ page, ...bodyOf(who.guri, page) })).filter((one) => one.changed).sort((a, b) => b.changed.at - a.changed.at);
   return [
-    { title: "Changed lately", rows: latest.map(({ page, changed }) => ({ title: page.title, text: `by ${changed.by}`, at: changed.at, link: page.link })) },
-    { title: "Not written yet", rows: Object.entries(wanted).map(([name, by]) => ({ title: titleOf(name), text: `in ${by.join(", ")}`, link: name })) },
+    { title: "Opened lately", rows: opened.slice(0, LATEST).map(({ title, link }) => ({ title, link })) },
+    { title: "Edited lately", rows: changed.slice(0, LATEST).map(({ page: { title, link }, changed: { by, at } }) => ({ title, text: `by ${by}`, at, link })) },
   ];
 }
 
@@ -118,8 +129,9 @@ export async function read({ channel }, { call, ...who }) {
   const home = pages.find(({ path }) => path === ROOT);
   const open = pages.find(({ id }) => id === Number(channel)) ?? home;
   const { message, parts, changed, ...body } = open ? bodyOf(guri, open) : { text: "", images: {}, from: "0.0", edited: false };
-  const others = (open === home ? pages : linking(guri, pages)).map((page) => ({ page, ...bodyOf(guri, page) }));
-  const lists = open ? [{ title: "Links to this page", rows: linksTo(others, pages, open) }, ...(open === home ? news(others, pages, home) : [])] : [];
+  const isHome = open === home;
+  if (!isHome) openedBy(who.dir, who.person, open.id);
+  const lists = isHome ? lately(who, pages.filter((page) => page !== home)) : [{ title: "Links to this page", rows: linksTo(linking(guri, pages).map((page) => ({ page, ...bodyOf(guri, page) })), pages, open) }];
   const children = open ? guri.find("c.id = ? AND m.content ->> '$.child' IS NOT NULL", open.id).map(({ content }) => content.child) : [];
   return {
     kind: "pages", title: "Wiki",
