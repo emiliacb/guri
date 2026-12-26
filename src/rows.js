@@ -5,6 +5,7 @@
 import { keysOf } from "./config.js";
 import { WORKING } from "./db.js";
 import { sizesIn } from "./gateway.js";
+import { titleOf } from "./view.js";
 
 /**
  * What a machine of a bot does: `starting` is a new one, and `waking` one that starts again with its files. `at` is since when, `text` why it
@@ -18,6 +19,9 @@ export function placeName(guri, path, person) {
   const other = second && guri.agentIn(`${first}/${second}`, person);
   return other ? `@${[other.name, ...inside].join("/")}` : `#${path}`;
 }
+
+/** The same outside of guri, where nobody knows that a page is a channel. */
+export const placeTitle = (guri, path, person) => titleOf(guri.views(), placeName(guri, path, person));
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
 const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "open", "task", "archived", "end"];

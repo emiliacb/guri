@@ -17,7 +17,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { isPath, readPlace } from "./places.js";
-import { placeName } from "./rows.js";
+import { placeTitle } from "./rows.js";
 
 const CODE_MS = 10 * 60_000;
 const CODE_TRIES = 5; // wrong ones, from anybody
@@ -209,7 +209,7 @@ export class Bridges {
       .map(({ bridge, to, at }) => ({ bridge, to, until: at + (this.guri.paths.get(`bridge/${bridge}/send`).hours ?? Infinity) * 3_600_000 }));
   }
 
-  nameOf = ({ channel, person }) => placeName(this.guri, this.guri.channelPath(channel), person);
+  nameOf = ({ channel, person }) => placeTitle(this.guri, this.guri.channelPath(channel), person);
 
   forgetCodes(which) {
     for (const [code, one] of this.codes) if (which(one)) this.codes.delete(code);
