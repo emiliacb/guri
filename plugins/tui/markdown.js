@@ -105,6 +105,16 @@ const DRAW = {
 /** @returns {Row[]} */
 const rowsOf = (blocks, width, gray) => blocks.flatMap((block) => [...gap(block), ...DRAW[block.type](block, width, gray)]);
 
+/** In which of the rows of a text each heading starts. */
+export function headingsAt(text, width) {
+  let end = 0;
+  return parseMarkdown(text).flatMap((block) => {
+    const at = end + gap(block).length;
+    end = at + DRAW[block.type](block, width).length;
+    return block.type === "heading" ? [at] : [];
+  });
+}
+
 /**
  * @param {string} text without control characters
  * @param {number} width
