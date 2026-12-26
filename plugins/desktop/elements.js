@@ -86,9 +86,9 @@ export const longField = (key, { problem, ...what }, save, cancel) => col({ key:
   problemNode(problem),
   row({ gap: 8, wide: true, end: true }, fitNodes(key, what), space(), saveButtons(save, cancel)));
 
-/** The same for a page, which is only its text and scrolls with it. What comes while it is written has its room below, and is next to that in lateNode(). */
-export const pageField = (key, { problem, ...what }, save, cancel) => col({ key: `writing ${key}`, wide: true, gap: 8 }, { ...longText(key, what, save, cancel), maxw: 600, minh: 3 * what.line, hint: "Write…" }, col({ key: `room of ${key}`, h: 26, wide: true }));
-export const lateNode = (key, { problem, ...what }) => (problem || what.fits.length > 0) && col({ key: `late ${key}`, gap: 8, maxw: 654, fill: "back", over: { key: `room of ${key}`, side: "bottom", align: "start", gap: -26 } }, problemNode(problem), row({ gap: 8 }, fitNodes(key, what)));
+/** The same for a page, which is only its text. What comes late, in lateNode(), has its room below from the start. */
+export const pageField = (key, { problem, ...what }, save, cancel) => ({ ...longText(key, what, save, cancel), maxw: 600, minh: 3 * what.line, hint: "Write…" });
+export const lateNode = (key, { problem, ...what }) => col({ key: `late ${key}`, wide: true, gap: 8, minh: 26 }, problemNode(problem), what.fits.length > 0 && row({ gap: 8 }, fitNodes(key, what)));
 
 const letters = new Intl.Segmenter();
 

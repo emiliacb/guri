@@ -50,17 +50,22 @@ export function pagesTree(app, { pages, page, ...view }, { edits, naming, chosen
   const tasks = page?.tasks ?? [];
   const form = page && edits.isOn(page.text) ? edits.pageForm() : undefined;
   const top = here && row({ gap: 12, wide: true }, text(here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" }), page && row({ minw: 122, end: true }, form?.buttons ?? button("Edit", ["center", "write"], "", { small: true }))); // as wide as Cancel and Save, so the title keeps its lines
+  const words = page && textNodes({ ...app, chosen, pages }, page, { form, chosen });
+  const below = [
+    page?.lists.map(({ title, rows }, list) => col({ wide: true, pt: 32 }, col({ h: 1, wide: true, fill: "line" }), col({ pt: 14, pb: 6 }, small(title)), rows.map(linked(list)))),
+    tasks.length > 0 && col({ pt: 4, wide: true }, linesOf(app, tasks, tasks.find(({ id }) => `task ${id}` === chosen)?.id)),
+    work && row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" })),
+    (!form || view.failed) && said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11 }),
+  ];
+  const key = `page of ${here?.channel}`;
+  // While it is written only the text scrolls, so its title and what comes late are always seen. What is below has the room that is left.
+  const center = form ? col({ grow: 1, basis: 0, tall: true, pt: 28, pb: 8 }, row({ px: 8, wide: true }, top), col({ key, scroll: "y", shrink: true, wide: true, px: 8, pb: 8 }, words), col({ px: 8, wide: true }, form.late), col({ key: "below the text", scroll: "y", grow: 1, basis: 0, wide: true, px: 8 }, below))
+    : col({ key, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: 28, pb: 40 }, here && col({ wide: true, together: true }, top, words, below));
   return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 12 }, row({ middle: false, grow: 1, maxw: 916, pl: 8, tall: true, gap: 36 },
     col({ w: 190, tall: true, scroll: "y", key: "page names", pt: 28, role: "navigation", label: "Pages" },
       row({ pb: 10, wide: true }, row({ key: "find", h: 32, pl: 10, pr: 9, gap: 8, radius: 8, wide: true, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Search the pages…", do: ["center", "follow", "search"], ...ring("search") },
         icon("search", { size: 15 }), text("Search the pages…", { size: 13.5, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }), text("/", { size: 13.5, color: "faint" }))),
       row({ h: 28, pl: 8, pr: 4, wide: true, between: true }, small("Pages"), iconButton("plus", "New page", ["center", "follow", "new"], { key: "new page", size: 15, ...ring("new") })), pages.map((one) => [line(one), naming?.inside === one.channel && field(one.depth + 1)]), naming && !naming.renames && !naming.inside && field(0),
       page?.outline.length > 0 && col({ pt: 20 }, row({ h: 30, pl: 8 }, small("On this page"))), page?.outline.map(heading)),
-    col({ grow: 1, basis: 0, tall: true, pb: form ? 26 : 0 }, form && row({ px: 8, pt: 28, wide: true }, top), col({ key: `page of ${here?.channel}`, scroll: "y", grow: 1, basis: 0, wide: true, px: 8, pt: form ? 0 : 28, pb: form ? 14 : 40 }, here && col({ wide: true, together: true },
-      !form && top,
-      page && textNodes({ ...app, chosen, pages }, page, { form, chosen }),
-      page?.lists.map(({ title, rows }, list) => col({ wide: true, pt: 32 }, col({ h: 1, wide: true, fill: "line" }), col({ pt: 14, pb: 6 }, small(title)), rows.map(linked(list)))),
-      tasks.length > 0 && col({ pt: 4, wide: true }, linesOf(app, tasks, tasks.find(({ id }) => `task ${id}` === chosen)?.id)),
-      work && row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" })),
-      (!form || view.failed) && said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11 }))), form?.late)));
+    center));
 }
