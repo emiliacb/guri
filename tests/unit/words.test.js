@@ -6,3 +6,8 @@ test("the name of a page is completed where the cursor is, but not inside a link
   const fits = (text) => linksFor(pages, text.replace("|", ""), text.indexOf("|")).items.map(({ word }) => word);
   expect([fits("go [[LIS|"), fits("[[hot| and more"), fits("[[|"), fits("[[lisbon|]] x"), fits("[[none|"), fits("lis|")]).toEqual([["[[Lisbon trip]]"], ["[[rome/hotels]]"], ["[[Lisbon trip]]", "[[rome/hotels]]"], [], [], []]);
 });
+
+test("two pages with the same last name are offered with the name that tells them apart", () => {
+  const pages = [{ title: "Hotels", link: "hotels" }, { title: "Hotels", link: "rome/hotels" }];
+  expect(linksFor(pages, "[[hot", 5).items.map(({ title, word }) => [title, word])).toEqual([["Hotels", "[[Hotels]]"], ["rome/hotels", "[[rome/hotels]]"]]);
+});
