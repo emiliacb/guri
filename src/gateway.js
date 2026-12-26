@@ -198,7 +198,7 @@ export async function openGateway(guri, changeKey) {
   if (!guri.owner()) {
     guri.sql("DELETE FROM invites"); // only the last one that was printed is good
     const { code } = guri.sessions.invite();
-    console.log(`There is no owner yet: it is the first person who comes in with this, which works once and for a day. Opening the gateway again gives another. ${guri.url ? `${guri.url}/#invite=${code}` : `the code ${code}, in guri tui with no password`}`);
+    console.log(`There is no owner yet: it is who opens this first, and chooses any username and a password. It works once and for a day. Opening the gateway again gives another. ${guri.url ? `${guri.url}/#invite=${code}` : `the code ${code}, in guri tui with no password`}`);
   }
   console.log(`The gateway is running. Leave it open, and in another terminal: guri tui${guri.url ? `. Or open ${guri.url}` : ""}`);
   return guri;
