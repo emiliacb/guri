@@ -166,9 +166,9 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
           ...(page.body.edited ? [{ title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: page.body.id }, now: page.body.text, title: `Changes of ${page.title}`, restore: (text) => restore(page.text, text) }) }] : []),
         ] },
         ...[...new Set(linksIn(page.body.text))].map((name) => ({ id: `link ${name}`, does: [{ title: `goes to ${name}`, run: () => follow(name) }] })),
+        ...page.tasks.map(({ id }) => ({ id: `task ${id}`, does: [{ title: "opens it", run: () => go(id) }] })),
         ...page.lists.flatMap(({ rows: links }, list) => links.map(({ title, link }, i) => ({ id: `row ${list} ${i}`, does: [{ title: `goes to ${title}`, run: () => follow(link) }] }))),
       ] : []),
-      ...(page?.tasks ?? []).map(({ id }) => ({ id: `task ${id}`, does: [{ title: "opens it", run: () => go(id) }] })),
     ];
   }
 

@@ -106,6 +106,7 @@ const STATES = {
   "a card of the board that the keys chose": [view("Board"), down(1)],
   "the text of a page that the keys chose": [view("Wiki"), above],
   "a page that is written": [view("Wiki"), click(".part-edit")],
+  "the first page, with what was opened and edited below": [view("Wiki"), click(".pages .open", "Museums"), click(".pages .open", "Home")],
   "a page without anything": [view("Wiki"), click(".pages .open", "Lisbon")],
   "a page with headings": [view("Wiki"), click(".pages .open", "Museums")],
   "the last heading of a page": [view("Wiki"), click(".pages .open", "Museums"), click(".pages .outline .open", "Money")],
