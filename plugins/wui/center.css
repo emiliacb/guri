@@ -30,6 +30,7 @@
 .task-card b { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .task-card :is(.goal, .says) { overflow-wrap: anywhere; text-wrap: pretty; }
 .task-card .goal { color: var(--quiet); }
+.task-card .says { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .board section:last-child .avatar { opacity: 0.55; }
 .board section:last-child b { color: var(--quiet); }
 .since { flex: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }

@@ -37,7 +37,7 @@ test("a task is a private channel of the agent that does it, and its result wake
   expect(given).toContain("page is there");
   expect(given).not.toContain("do it"); // it knows nothing of the conversation
   expect(rowOf(guri, "helper/emilia/page")).toMatchObject({ goal: "page is there", name: "@helper/page" });
-  expect(taskOf(guri, "helper/emilia/page")).toEqual({ agent: "helper", by: "guri", from: idOf(guri, "terminal"), state: "working", step: "Thinking", since: expect.any(Number), waits: [], result: "" });
+  expect(taskOf(guri, "helper/emilia/page")).toEqual({ agent: "helper", by: "guri", from: idOf(guri, "terminal"), state: "working", column: "in progress", step: "Thinking", since: expect.any(Number), waits: [], result: "" });
 
   wait.resolve([call("task/done", { result: "it is in page.html" })]);
   await settle(guri);

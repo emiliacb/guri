@@ -11,13 +11,15 @@ import { askedIn, decide } from "./turns.js";
 const MAX_CHAIN = 20; // tasks that led one to another, without a person in between
 const AGAIN = "Try again";
 const SKIP = "Skip it";
+const COLUMN = { needs: "blocked", working: "in progress", waiting: "blocked", done: "done" };
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
 /** @typedef {{ done: string } | { failed: string } | { questions: Question[] }} End how an agent said that its task ended */
 /** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Task `rows` are its messages with a text */
 /**
  * What a screen shows of a task. `step` is a line of what happens with it, `since` when that state started, and `waits` the tasks that it waits for.
- * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done", step: string, since: number, waits: number[], result: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
+ * `column` is the one of a board: to do until its agent has worked, and blocked while it waits for the person or for another task.
+ * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done", column: "to do" | "in progress" | "blocked" | "done", step: string, since: number, waits: number[], result: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
  */
 
 /** @param {import("./guri.js").Guri} guri */
@@ -70,7 +72,7 @@ export function createTasks(guri) {
     if (!task) return undefined;
     const { agent, opening } = task;
     const { task: { from }, archived } = opening.content;
-    const row = (state, step, since, more) => ({ agent, by: opening.author, from, state, step, since, waits: [], result: "", ...more });
+    const row = (state, step, since, more) => ({ agent, by: opening.author, from, state, column: COLUMN[state], step, since, waits: [], result: "", ...more });
     if (isArchived(task)) return row("done", "", archived.at);
 
     const state = guri.stateOf(agent, channel);
@@ -81,11 +83,11 @@ export function createTasks(guri) {
     if (held.length) return after(held, opening.at);
 
     const word = lastWord(task);
-    if (!word) return row("waiting", "Not started", opening.at);
+    if (!word) return row("waiting", "Not started", opening.at, { column: "to do" });
     const { text, failed, by, end } = word.content;
     if (end?.done !== undefined) return row("done", "", word.at, { result: end.done });
-    if (failed && by) return row("waiting", "Stopped", word.at);
-    const opened = [...known.values()].filter((one) => one.opening.content.task.from === channel && !isDone(one.channel)).map((one) => one.channel);
+    if (failed && by) return row("waiting", "Stopped", word.at, { column: "in progress" });
+    const opened = [...known.values()].filter((one) => one.opening.content.task.from === channel && one.opening.author === agent && !isDone(one.channel)).map((one) => one.channel);
     if (!failed && !end && opened.length) return after(opened, word.at);
 
     const why = end?.failed ?? (failed ? text : undefined);

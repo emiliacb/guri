@@ -30,7 +30,7 @@ function cardNode(app, { id, title, text: about, note, agent, mark, since, live,
   return col({ key: `card ${id}`, wide: true, px: 13, pt: 11, pb: 12, gap: 6, radius: 12, fill: "raised", border: "line", edge: "strong", ring: isChosen, shadow: LOW, role: "button", label: title, ...(actions.length && { do: ["center", "run", id, 0] }) },
     row({ gap: 8, wide: true }, agent && avatar(app, agent, 20, isDone && { opacity: 0.55 }), text(title, { line: 19.6, weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(isDone && { color: "quiet" }) }), live && since ? text(lasted(Date.now() - since), { size: 12, line: 16.8, tabular: true, color: "quiet" }) : mark && dot("accent", { label: "It needs you", role: "status" })),
     about && text(about, { size: 13, line: 18.2, color: "quiet", wrap: true, pretty: true }),
-    note && text(plainText(note), { size: 13, line: 18.2, wrap: true, pretty: true }));
+    note && text(plainText(note), { size: 13, line: 18.2, wrap: true, pretty: true, lines: 2 }));
 }
 
 /** @param {number} room how wide the place where it goes is */

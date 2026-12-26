@@ -29,7 +29,7 @@ test("a task asks, is answered here, and ends", async () => {
   await key("enter");
   await sees("Which price?");
   await press("Board");
-  await until(() => inColumn("Needs attention").includes("people can buy"));
+  await until(() => inColumn("Blocked").includes("people can buy"));
 
   await press("page");
   await sees("It goes first.");
@@ -37,11 +37,11 @@ test("a task asks, is answered here, and ends", async () => {
   await until(() => !shown().includes("It goes first."));
   await sees("Year"); // the options are gone, so it is the answer
   await press("Board");
-  await until(() => inColumn("Working now").includes("people can buy"));
+  await until(() => inColumn("In progress").includes("people can buy"));
 
   wait.resolve([call("task/done", { result: "in page.html" })]);
-  await until(() => inColumn("Archived").includes("in page.html"));
-  expect(inColumn("Working now")).not.toContain("people can buy");
+  await until(() => inColumn("Done").includes("in page.html"));
+  expect(inColumn("In progress")).not.toContain("people can buy");
 
   await key("ctrl+x");
   for (let i = 0; i < 3; i++) await key("up");
@@ -55,11 +55,11 @@ test("one that failed says what went wrong, and is skipped", async () => {
   await write("@guri publish it");
   await key("enter");
   await press("Board");
-  await until(() => inColumn("Needs attention").includes("there is no server"));
+  await until(() => inColumn("Blocked").includes("there is no server"));
   await press("publish");
   await sees("Try again");
   await sees("What waits for it goes on without it");
   await key("2");
   await press("Board");
-  await until(() => inColumn("Archived").includes("publish"));
+  await until(() => inColumn("Done").includes("publish"));
 });
