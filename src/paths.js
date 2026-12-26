@@ -315,10 +315,10 @@ export function createPaths(guri) {
     "secret/save": { by: "plugin", params: ["name", "secret?", "owner?"], help: "keep a secret for the person who asks, or for the owner", run: ({ secret = "", ...input }, who) => save(guri, keeperOf(input, who), input.name, secret) },
     "bridge/receive": {
       by: "plugin", params: ["bridge", "from", "id?", "name?", "text?", "images?", "to?", "refuse?"], help: "give what arrived in a bridge of the plugin. When it answers, it is saved",
-      async run({ bridge, images = [], ...message }, { plugin }) {
+      async run({ bridge, ...message }, { plugin }) {
         const open = guri.paths.get(`bridge/${bridge}/open`);
         if (!open || open.plugin !== plugin || open.replaces) throw new Fatal(`the plugin ${plugin} does not open the bridge ${bridge}`, 403);
-        await guri.bridges.receive(bridge, { ...message, images: images.map((id) => () => guri.call(`bridge/${bridge}/image`, { id })) });
+        await guri.bridges.receive(bridge, message);
         return {};
       },
     },

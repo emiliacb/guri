@@ -28,13 +28,13 @@ const STEADY_MS = 60_000; // one that lasted this long was working
 
 /** @typedef {{ bridge: string, from: string, name: string, person: string, channel: number, to?: any, at?: number }} Link `from` is the id of the person in the service, `channel` where what they write goes, and `to` and `at` where the last thing that they wrote there can be answered and when it came */
 /**
- * What a plugin gives to `receive`. It has to be sure of `from`: that id is the only thing that says who writes.
+ * What a plugin gives to bridge/receive. It has to be sure of `from`: that id is the only thing that says who writes.
  * @typedef {object} Received
  * @property {string} from the id of who wrote it in the service, which nobody else can have or fake
  * @property {string} [id] the one of the message. If it arrives again it is ignored
  * @property {string} [name] of who wrote it, only to show it
  * @property {string} [text] only what they wrote: not what they quote or forward, because others can have written that
- * @property {(() => Promise<string>)[]} [images] each one returns it in base64. They only run for somebody who is linked
+ * @property {string[]} [images] the id of each one, that its path bridge/<name>/image turns into base64. It is only asked for somebody who is linked
  * @property {any} [to] where the answer goes, as `send` takes it, if it is not `from`. Only that person can be there
  * @property {string} [refuse] instead of the rest, why it cannot be read. Only somebody who is linked is told
  */
@@ -96,7 +96,7 @@ export class Bridges {
   async listen(name) {
     for (let tries = 0; !this.signal.aborted;) {
       const began = Date.now();
-      const error = await this.guri.call(`bridge/${name}/open`, {}, { signal: this.signal, receive: (message) => this.receive(name, message) }).then(() => new Error("it ended"), (error) => error);
+      const error = await this.guri.call(`bridge/${name}/open`, {}, { signal: this.signal }).then(() => new Error("it ended"), (error) => error);
       if (this.signal.aborted) return;
       if (Date.now() - began > STEADY_MS) tries = 0;
       const wait = waitOf(tries++, error);
@@ -134,7 +134,7 @@ export class Bridges {
     const marks = [];
     for (const image of images) {
       try {
-        marks.push(await guri.call("POST /images", { data: await image() }, { person: link.person }));
+        marks.push(await guri.call("POST /images", { data: await guri.call(`bridge/${bridge}/image`, { id: image }) }, { person: link.person }));
       } catch (error) {
         if (error.stopped) throw error; // the next program gets the message again, with the image
         if (!said) return tell(`I could not read the image, so nobody got this message: ${error.message}`);
