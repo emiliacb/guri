@@ -29,7 +29,7 @@ export function createGrants(guri) {
     /** What a plugin has now. */
     of(plugin) {
       me.clean();
-      return isOff(plugin, guri.config) ? [] : bridges.read().links.filter(({ bridge }) => bridge === bridgeOf(plugin)).map(({ person, channel }) => ({ person, channel }));
+      return !me.takers().includes(plugin) ? [] : bridges.read().links.filter(({ bridge }) => bridge === bridgeOf(plugin)).map(({ person, channel }) => ({ person, channel }));
     },
     /** Throws if that person does not give it one. */
     need(plugin, person) {

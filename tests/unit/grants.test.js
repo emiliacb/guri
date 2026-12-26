@@ -1,5 +1,5 @@
 /** A plugin writes in the channel that a person gave it, when nobody asks it for anything. */
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect, setSystemTime, test } from "bun:test";
 import { readFileSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
@@ -71,6 +71,22 @@ test("nobody else writes with what a person gave, or gives it for them", async (
   expect(() => guri.saveAgent({ name: "far (plugin)", model: null, password: null })).toThrow("can only have");
 });
 
+test("a plugin that says that it is a bridge does not write as the people of another link", async () => {
+  const { guri, dir, emilia, give, news } = await start();
+  await give(emilia, "news");
+  guri.bridges.replaceLinks(() => false, ...["login/door", "pigeon"].map((bridge) => ({ bridge, from: "7", name: "", person: "emilia", channel: news })));
+  const { links } = guri.bridges.read();
+  const facts = (more) => ({ function: "ask", help: "is for the tests", ...more });
+  addPlugin(dir, "door", "export const ask = () => {};", { "bridge/pigeon/open": facts({ when: "pigeon" }), "POST /logins/door": facts({ by: "guest", login: "Door", when: "door" }) }); // it is off
+  addPlugin(dir, "far", "export const ask = ({ path, input }, { call }) => call(path, input);", {
+    about: { uses: ["bridge/receive", "login/open", "plugin/write"] }, ...Object.fromEntries(["far/ask", "bridge/plugin/far/open", "bridge/login/door/open", "bridge/pigeon/open"].map((path) => [path, facts()])), "POST /logins/door": facts({ by: "guest", login: "Door" }),
+  });
+  guri.readPaths();
+  for (const [bridge, from] of [["plugin/far", "emilia"], ["login/door", "7"], ["pigeon", "7"]]) for (const text of ["@guri hello", "#terminal"]) await expect(alone(guri, "far", "bridge/receive", { bridge, from, text })).rejects.toMatchObject({ status: 403, message: `the plugin far does not open the bridge ${bridge}` });
+  await expect(alone(guri, "far", "login/open", { way: "door", account: "7" })).rejects.toMatchObject(denied);
+  expect([guri.find("m.author = 'emilia' AND m.content ->> '$.child' IS NULL"), guri.bridges.read().links]).toEqual([[], links]);
+});
+
 test("it reads the secrets that the person of that channel keeps for it, and no other", async () => {
   const { guri, emilia, ana, give } = await start();
   for (const [who, name] of [[emilia, "far"], [emilia, "near"], [ana, "far"]]) await who.ask(`POST /${name}`, { path: "secret/save", input: { name: `${name}/key`, secret: `${who === ana ? "ana" : "emilia"} ${name} SECRET` } });
@@ -94,6 +110,7 @@ test("it goes on after the gateway opens again, and ends for good without the pe
   await give(emilia, "news");
   await emilia.ask("DELETE /agents/ana/password");
   await expect(say("ana")).rejects.toMatchObject(denied);
+  await emilia.ask("POST /far", { path: "secret/save", input: { name: "far/key", secret: "SECRET" } });
   close(guri);
 
   const again = open(dir);
@@ -106,6 +123,11 @@ test("it goes on after the gateway opens again, and ends for good without the pe
   await expect(write()).rejects.toMatchObject(denied);
 
   again.grants.give("far", "emilia", news);
+  const reading = alone(again, "far", "secret/read", { name: "far/key", person: "emilia" });
+  await Bun.sleep(50);
+  setSystemTime(Date.now() + 60_000);
+  await expect(reading).rejects.toMatchObject({ status: 423 }); // nobody has logged in since it opened
+  setSystemTime();
   again.saveConfig({ ...again.config, off: ["far"] });
   again.readConfig();
   await expect(write()).rejects.toMatchObject(denied);

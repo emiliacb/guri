@@ -9,7 +9,7 @@ const facts = (name, more) => ({ function: name, help: "is for the tests", ...mo
 addPlugin(dir, "pigeon", `
   export const open = (_, who) => { globalThis.pigeonForSettings = who; return new Promise((done) => who.signal.addEventListener("abort", done)); };
   export const send = () => {};`, {
-  about: { title: "Pigeon", help: "Letters", needs: ["loft"] },
+  about: { title: "Pigeon", help: "Letters", needs: ["loft"], uses: ["bridge/receive"] },
   "bridge/pigeon/open": facts("open", { when: "pigeon", key: { name: "pigeon-key", title: "Pigeon key", url: "https://example.com" } }),
   "bridge/pigeon/send": facts("send", { when: "pigeon" }),
 });
@@ -199,7 +199,7 @@ test("when it cannot be written, config.json is the one of before", async () => 
 
 test("a plugin waits for the gateway to open again, and until then nothing says that it changed", async () => {
   const pigeon = () => option(emilia, "plugin.pigeon");
-  expect(await pigeon()).toMatchObject({ title: "Pigeon", help: "Letters", value: false, note: 'It needs loft in "pigeon" of config.json first' });
+  expect(await pigeon()).toMatchObject({ title: "Pigeon", help: "Letters. It uses of guri: giving guri what people write from another service", value: false, note: 'It needs loft in "pigeon" of config.json first' });
   await expect(emilia.ask("PUT /plugins/pigeon", { on: true })).rejects.toMatchObject({ status: 409 });
   writeFileSync(path, JSON.stringify({ ...config(), off: ["pigeon"], pigeon: { loft: "roof" } }));
   expect((await change(emilia, await pigeon(), true)).text).toContain("still off");
@@ -252,7 +252,7 @@ test("a plugin adds options to each agent, only for who can use them", async () 
 test("the link with another service, and who loses their access loses it too", async () => {
   guri.bridges.open();
   await until(() => globalThis.pigeonForSettings);
-  const { receive } = globalThis.pigeonForSettings;
+  const receive = (message) => globalThis.pigeonForSettings.call("bridge/receive", { bridge: "pigeon", ...message });
   const start = await option(ana, "link.pigeon.start");
   expect(start.fields[0].choices.find(({ value }) => value === start.fields[0].value).title).toBe("@guri");
   const sales = guri.create("sales", "emilia");

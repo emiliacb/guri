@@ -208,12 +208,16 @@ test("a bridge gives each message once, whenever its program dies, and only for 
   addPlugin(dir, "pigeon", `import { existsSync, writeFileSync } from "node:fs";
     const dieOnce = (where) => { if (existsSync(where)) return; writeFileSync(where, ""); process.kill(process.pid, "SIGKILL"); };
     export async function open(_, { signal, dir, call }) {
-      await call("bridge/receive", { bridge: "pigeon", id: "a", from: "7", text: "one", images: ["x"] });
+      await call("bridge/receive", { bridge: "pigeon", id: "a", from: "7", text: "one", images: ["x", "y"].map((name) => process.pid + name) });
       dieOnce(dir + "/saved");
       await call("bridge/receive", { bridge: "pigeon", id: "b", from: "7", text: "two" });
       await new Promise((done) => signal.addEventListener("abort", done));
     }
-    export const image = (_, { dir }) => { dieOnce(dir + "/asked"); return "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="; };
+    export const image = ({ id }, { dir }) => {
+      if (!id.startsWith(process.pid)) throw new Error("that image was of the program that died");
+      if (existsSync(dir + "/asked")) setTimeout(dieOnce, 5, dir + "/between");
+      else dieOnce(dir + "/asked");
+      return "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="; };
     export const send = () => {};`, {
     about: { uses: ["bridge/receive"] }, ...Object.fromEntries(["open", "image", "send"].map((name) => [`bridge/pigeon/${name}`, { function: name, help: "is for the tests" }])),
   });
@@ -226,11 +230,11 @@ test("a bridge gives each message once, whenever its program dies, and only for 
   await expect(guri.call("peek/try")).rejects.toMatchObject({ status: 403, message: "the plugin peek does not open the bridge pigeon" });
   guri.bridges.open();
   const texts = () => guri.find("m.author = 'emilia'").map(({ content }) => content.text);
-  await until(() => texts().includes("two"), "the second one", 10_000);
+  await until(() => texts().includes("two"), "the second one", 20_000);
   expect(texts()).toEqual([expect.stringMatching(/^one\n!?\[/), "two"]);
   expect(texts()[0]).not.toContain("could not read");
   guri.stopping.resolve();
-}, 15_000);
+}, 25_000);
 
 test("what a plugin does on its own runs again when its program dies, and not when it fails", async () => {
   const dir = createData();

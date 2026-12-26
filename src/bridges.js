@@ -24,7 +24,7 @@ const CODE_TRIES = 5; // wrong ones, from anybody
 const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others
 const CODE = /^guri-[0-9a-z]{5}-[0-9a-z]{5}\b/i;
 const MAX_WAIT_MS = 300_000;
-const STEADY_MS = 60_000; // one that lasted this long was working
+export const STEADY_MS = 60_000; // one that lasted this long was working
 
 /** @typedef {{ bridge: string, from: string, name: string, person: string, channel: number, to?: any, at?: number }} Link `from` is the id of the person in the service, `channel` where what they write goes, and `to` and `at` where the last thing that they wrote there can be answered and when it came */
 /**
@@ -111,9 +111,10 @@ export class Bridges {
   /**
    * @param {string} bridge
    * @param {Received} message
+   * @param {AbortSignal} [signal] of who gives it
    * @returns {Promise<void>} once it is saved, so the service can forget it. It throws if it has to be sent again
    */
-  async receive(bridge, { id, from: sender, name = "", text = "", images = [], to = sender, refuse }) {
+  async receive(bridge, { id, from: sender, name = "", text = "", images = [], to = sender, refuse }, signal) {
     const { guri } = this;
     const from = String(sender);
     const said = text.trim();
@@ -136,11 +137,12 @@ export class Bridges {
       try {
         marks.push(await guri.call("POST /images", { data: await guri.call(`bridge/${bridge}/image`, { id: image }) }, { person: link.person }));
       } catch (error) {
-        if (error.stopped) throw error; // the next program gets the message again, with the image
+        if (error.stopped) throw error;
         if (!said) return tell(`I could not read the image, so nobody got this message: ${error.message}`);
         marks.push("[it came with an image that guri could not read]");
       }
     }
+    signal?.throwIfAborted(); // the program that gave it is over, and the next one gives it again, with all its images
     const whole = [said, ...marks].filter(Boolean).join("\n");
     const { person, channel } = this.linkOf(bridge, from) ?? {}; // again, because it may have changed while the images arrived
     if (!whole || !person || this.isSaved(bridge, id)) return;

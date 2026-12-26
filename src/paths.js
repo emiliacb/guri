@@ -314,16 +314,15 @@ export function createPaths(guri) {
     },
     "secret/save": { by: "plugin", params: ["name", "secret?", "owner?"], help: "keep a secret for the person who asks, or for the owner", run: ({ secret = "", ...input }, who) => save(guri, keeperOf(input, who), input.name, secret) },
     "bridge/receive": {
-      by: "plugin", params: ["bridge", "from", "id?", "name?", "text?", "images?", "to?", "refuse?"], help: "give what arrived in a bridge of the plugin. When it answers, it is saved",
-      async run({ bridge, ...message }, { plugin }) {
-        const open = guri.paths.get(`bridge/${bridge}/open`);
-        if (!open || open.plugin !== plugin || open.replaces) throw new Fatal(`the plugin ${plugin} does not open the bridge ${bridge}`, 403);
-        await guri.bridges.receive(bridge, message);
+      by: "plugin", params: ["bridge", "from", "id?", "name?", "text?", "images?", "to?", "refuse?"], help: "giving guri what people write from another service",
+      async run({ bridge, ...message }, { plugin, signal }) {
+        if (!guri.bridges.names().includes(bridge) || guri.plugins.ownerOf(`bridge/${bridge}/open`) !== plugin) throw new Fatal(`the plugin ${plugin} does not open the bridge ${bridge}`, 403);
+        await guri.bridges.receive(bridge, message, signal);
         return {};
       },
     },
-    "plugin/channels": { by: "plugin", help: "the channels where it can write now, and the person who gave it each one", run: (_, { plugin }) => guri.grants.of(plugin) },
-    "plugin/write": { by: "plugin", params: ["person", "text"], help: "write in the channel that a person gives it, signed as the plugin. It wakes no agent", run: ({ person, text }, { plugin }) => ({ id: guri.grants.write(plugin, person, String(text)) }) },
+    "plugin/channels": { by: "plugin", help: "the channels that people gave it", run: (_, { plugin }) => guri.grants.of(plugin) },
+    "plugin/write": { by: "plugin", params: ["person", "text"], help: "writing in the channel that a person gave it, signed as the plugin", run: ({ person, text }, { plugin }) => ({ id: guri.grants.write(plugin, person, String(text)) }) },
     "PUT /plugins/:name/channel": {
       by: "person", params: ["name", "channel"], help: "let a plugin write in a channel, signed as itself, until you end it. It also reads the secrets that you gave it",
       run({ name, channel }, { person }) {

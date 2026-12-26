@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
+import { STEADY_MS, waitOf } from "./bridges.js";
 import { connect } from "./client.js";
 import { isOff } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
@@ -20,7 +21,6 @@ import { serveWeb } from "./web.js";
 
 const RELOAD_MS = 300; // without more changes in the code of the screens
 const CHECK_MS = 5_000;
-const SERVICE_MS = 1_000; // before one whose program died runs again
 const MAX_IMAGE = 4 * 1024 * 1024; // bytes of one that is already reduced
 const IMAGE_MARK = /\[image ([0-9a-f]{16}\.jpg)\]/g; // how the text of a message names an image of the images folder
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
@@ -177,12 +177,14 @@ export async function findKey({ name, title, url, env = "" }, ask, change) {
 /** Runs what the plugins do on their own, without waiting for it. One whose program died runs again. */
 export function openServices(guri) {
   const run = async (path) => {
-    try { await guri.call(path); } catch ({ message, stopped }) {
-      if (guri.stopped) return;
-      console.error(`${path}: ${message}`);
-      if (!stopped) return;
-      await guri.bridges.pause(SERVICE_MS);
-      if (!guri.stopped) run(path);
+    for (let tries = 0; !guri.stopped;) {
+      const began = Date.now();
+      try { return await guri.call(path); } catch (error) {
+        if (!guri.stopped) console.error(`${path}: ${error.message}`);
+        if (!error.stopped) return;
+        if (Date.now() - began > STEADY_MS) tries = 0;
+        await guri.bridges.pause(waitOf(tries++, error));
+      }
     }
   };
   for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) run(path);
