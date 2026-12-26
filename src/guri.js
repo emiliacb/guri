@@ -65,7 +65,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
 
 // ─── Types ───────────────────────────────────────────────────────────────────────────────────────
 
-/** @typedef {{ name: string, model: string | null, password: string | null, channels?: string[], profile?: string | null, color?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot, and the paths of the channels it joined */
+/** @typedef {{ name: string, model: string | null, password: string | null, profile?: string | null, color?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot */
 
 /**
  * What a message holds. A field that is not here is of a plugin, and the screens get it as it is. Without its text when the person took it back before any bot read it:
@@ -585,7 +585,7 @@ export class Guri extends Db {
   isIn(name, path) {
     const pair = this.pair(path);
     if (pair) return pair.some((agent) => agent.name === name);
-    if (this.agent(name)?.channels.includes(path)) return true;
+    if (this.sql("SELECT 1 FROM seen JOIN channels c ON c.id = channel WHERE agent = ? AND joined AND c.path = ?", name, path).length) return true;
     return path.includes("/") && !this.config.channels[path]?.private && this.isIn(name, parentOf(path));
   }
 

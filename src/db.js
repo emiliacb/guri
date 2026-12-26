@@ -42,12 +42,9 @@ export class Db {
   }
 
   sql = (query, ...values) => this.db.query(query).all(...values);
-  /** @returns {Member[]} in their order, with the paths of their channels */
-  agents = () => this.sql(`
-    SELECT name, model, password, profile, color, salt, subscriptions, status,
-      (SELECT json_group_array(c.path) FROM seen s JOIN channels c ON c.id = s.channel WHERE s.agent = a.name AND s.joined) AS channels
-    FROM agents a ORDER BY position IS NULL, position, id`)
-    .map((row) => ({ ...row, status: row.status ?? undefined, channels: JSON.parse(row.channels), subscriptions: JSON.parse(row.subscriptions) }));
+  /** @returns {Member[]} in their order */
+  agents = () => this.sql("SELECT name, model, password, profile, color, salt, subscriptions, status FROM agents ORDER BY position IS NULL, position, id")
+    .map((row) => ({ ...row, status: row.status ?? undefined, subscriptions: JSON.parse(row.subscriptions) }));
   /** @returns {Member | undefined} */
   agent = (name) => this.agents().find((agent) => agent.name === name);
   /** Whoever created this guri. */
@@ -62,11 +59,11 @@ export class Db {
     const rows = this.sql(`
       SELECT m.id, c.id AS channel, c.path, m.author, a.model IS NULL AS person, json(m.content) AS content, json(m.log) AS log, m.read, m.at
       FROM messages m JOIN channels c ON c.id = m.channel JOIN agents a ON a.name = m.author WHERE ${where} ORDER BY m.id`, ...values);
-    return rows.map(({ log, ...row }) => {
-      const content = JSON.parse(row.content);
-      const texts = (log ? JSON.parse(log) : []).filter(({ was }) => "text" in was);
-      const { by: author, at } = texts.at(-1) ?? {};
-      return { ...row, person: Boolean(row.person), content, ...(author && { edited: { author, at, versions: texts.length + 1 }, said: texts[0].was.text }) };
+    return rows.map(({ id, channel, path, author, person, content, log, read, at }) => {
+      const message = { id, channel, path, author, person: Boolean(person), content: JSON.parse(content), read, at };
+      const texts = log ? JSON.parse(log).filter(({ was }) => "text" in was) : [];
+      const last = texts.at(-1);
+      return last ? { ...message, edited: { author: last.by, at: last.at, versions: texts.length + 1 }, said: texts[0].was.text } : message;
     });
   }
 
