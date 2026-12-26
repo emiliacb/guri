@@ -57,6 +57,7 @@ test("the keys do the same, and a Backspace takes the quote away", async () => {
 });
 
 test("the quote is there after another channel and after the page is loaded again", async () => {
+  await click(".message.chosen .text", "the plan is ready");
   await click(".message:hover .quote");
   await type("half");
   await click("#left .channel", "terminal");
@@ -119,8 +120,9 @@ test("a thread is opened with its first answer, and then from the message", asyn
   await opens("go on");
   await has(".message .quoted", "ana from a phone");
   expect(quoteOf("go on")).toBe(id);
-  await write("#sales");
+  await click(".message .quoted", "ana from a phone");
   await opens("#sales");
+  await has(".message.chosen", "from a phone");
   await click(".message .answers", "1 answer");
   await opens("go on");
   expect(errors).toEqual([]);

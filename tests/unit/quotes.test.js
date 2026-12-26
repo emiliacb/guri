@@ -98,6 +98,7 @@ test("a thread in the conversation with an agent is a task, whose goal is the an
   };
   const { join } = await answer("Make it shorter, please, for all of us");
   expect(guri.channelPath(join)).toBe("guri/emilia/make it shorter please for");
+  expect(last(guri, `c.id = ${plan.channel} AND m.author = 'guri'`).id).toBe(plan.id); // it answers only in the thread
   expect(guri.tasks.rowOf(join)).toMatchObject({ agent: "guri", by: "emilia", from: plan.channel });
   expect(guri.channelRows().find(({ id }) => id === join).goal).toBe("Make it shorter, please, for all of us");
   expect(lastRead()).toContain("Make it shorter, please, for all of us\\n[It answers this message of guri in guri/emilia");

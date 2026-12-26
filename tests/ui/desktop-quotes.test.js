@@ -66,7 +66,8 @@ test("a thread is opened with its first answer, and then from the message", asyn
   await until(() => quoteOf("go on") === id);
   const there = () => until(() => said("title")?.includes("go on"), () => `the thread, and not ${said("title")}`);
   await there();
-  await press("#sales");
+  await press(`quoted ${guri.find("m.content ->> '$.text' = 'go on'")[0].id}`);
+  await until(() => said("center") === `around message ${id}`);
   await sees("1 answer");
   await press(`answers ${id}`);
   await there();

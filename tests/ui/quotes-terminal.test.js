@@ -65,7 +65,7 @@ test("a thread is opened with its first answer, and then from the message", asyn
   await sees("◧ #sales/tomorrow");
   await sees("▏ @emilia when?");
   expect(quoteOf("tomorrow")).toBe(guri.find("m.content ->> '$.text' = 'when?'")[0].id);
-  await press("#sales\r");
+  await click("▏ @emilia when?");
   await sees("↳ 1 answer");
   await click("↳ 1 answer");
   await sees("◧ #sales/tomorrow");
