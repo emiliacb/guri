@@ -14,7 +14,7 @@ const NOTE_ROWS = 2; // of what a card says
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: import("./hits.js").Row[], naming: any }} Ways `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: import("./hits.js").Row[], naming: any, dragged?: any }} Ways `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -40,15 +40,15 @@ function changeLines({ id, title, open, versions, restores }, width, { chosen, r
   return { index: id, rows: [rowOf(name), ...had] };
 }
 
-function cardLines({ id, title, text, note, agent, mark, since, live }, width, { chosen, run, colorOf }) {
-  const clock = live && since ? ` ${lasted(Date.now() - since)}` : "";
+function cardLines({ id, title, text, note, agent, mark, since, live, held }, width, { chosen, run, colorOf, dragged }, drag) {
+  const clock = held || (dragged && dragged.id === id) ? " ↔" : live && since ? ` ${lasted(Date.now() - since)}` : "";
   const name = fit(` ${clean(title)}`, Math.max(1, width - 5 - clock.length - (mark ? 2 : 0)));
   const says = wrap(clean(note || text), width - 2);
   const rows = [
     `${agent ? face(agent, colorOf(agent)) : "   "}${paint(id === chosen ? 7 : 1, name)}${mark ? " ●" : ""}${paint(33, clock)}`,
     ...says.slice(0, NOTE_ROWS).map((row, i) => paint(note ? 39 : 90, i === NOTE_ROWS - 1 && says.length > NOTE_ROWS ? fit(`${row}…`, width - 2) : row)),
   ];
-  return { index: id, rows: [...rows.map((row) => rowOf({ text: row, run: () => run(id) })), ""] };
+  return { index: id, rows: [...rows.map((row) => rowOf({ text: row, run: () => run(id), ...(drag && { drag: { ...drag, id } }) })), ""] };
 }
 
 /** Some lists next to each other, or one below the other if they would be narrower than `least`. `draw` gives the lines of one, as wide as it can be. */
@@ -62,8 +62,14 @@ function beside(all, width, least, chosen, draw) {
   return Array.from({ length: height }, (_, i) => ({ rows: [rowOf(...rows.map((list) => filled(list[i]?.row ?? "", size)))], index: rows.map((list) => list[i]?.index).find((id) => id !== undefined && id === chosen) }));
 }
 
-const boardLines = (columns, width, on) => beside(columns, width, COLUMN, on.chosen, ({ title, cards }, size) =>
-  [{ rows: [paint(1, fit(clean(title), size - 1)), ""] }, ...(cards.length ? cards.map((card) => cardLines(card, size, on)) : [{ rows: [paint(90, "Nothing"), ""] }])]);
+const boardLines = (columns, width, on) => beside(columns, width, COLUMN, on.chosen, ({ title, cards, drop }, size, index) =>
+  [{ rows: [rowOf({ text: paint(on.dragged?.over === index ? 7 : 1, fit(clean(title), size - 1)), ...(drop && { drag: { where: "center", index } }) }), ""] }, ...(cards.length ? cards.map((card) => cardLines(card, size, on, drop && { where: "center", index })) : [{ rows: [paint(90, "Nothing"), ""] }])]);
+
+/** Where a card can be left while the columns are next to each other: from a column to the one after the last. */
+export const columnsAt = ({ columns = [] }, width) => width < columns.length * COLUMN ? [] : columns.map((_, index) => {
+  const size = Math.floor(width / columns.length);
+  return { from: index * size, to: (index + 1) * size, drag: { where: "center", index } };
+});
 
 /** The pages that a list has, each one in a row. */
 const listLines = (lists, width, on) => beside(lists, width, LIST, on.chosen, ({ title, rows }, size, list) => [{ rows: [paint(90, ` ${clean(title)}`)] }, ...rows.map(({ title: name, text }, i) => {

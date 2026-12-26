@@ -215,8 +215,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 
 /**
  * What a path with `view` returns: a list, a board with columns or a tree of pages with the one that is open, that any UI can show, as it
- * wants. `title` goes over the one of the path. It is plain data, and its texts are only text, except the one of a page.
- * @typedef {{ kind?: "list", title?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[] }[] } | { kind: "pages", title?: string, pages: PageRow[], page: Page }} View
+ * wants. A card can be moved to a column with `drop`: it runs that path, with the id of the card in the field `as`. `title` goes over the one of the path. It is plain data, and its texts are only text, except the one of a page.
+ * @typedef {{ kind?: "list", title?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[], drop?: { path: string, input?: Record<string, any>, as: string } }[] } | { kind: "pages", title?: string, pages: PageRow[], page: Page }} View
  */
 /**
  * `note` is a line of what happens with it now, `agent` who has it, `mark` that there is something for the person, and `live` that it is
@@ -486,6 +486,7 @@ export class Guri extends Db {
     const clean = Object.fromEntries(FIELDS.filter((field) => given[field] !== undefined).map((field) => [field, String(given[field] ?? "").trim()]));
     const { deadline, goal } = clean;
     if (goal === "" && this.tasks.has(id)) throw new Fatal("a task needs a goal", 400);
+    if (this.tasks.has(id) && this.tasks.isColumn(clean.status)) this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
     this.editRow("channels", id, { ...clean, ...(!other && { before }) }, by);
     if (other) this.editRow("agents", other.name, { status, before: before && this.agentIn(this.channelPath(before), person)?.name }, by);

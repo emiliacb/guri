@@ -12,13 +12,15 @@ const MAX_CHAIN = 20; // tasks that led one to another, without a person in betw
 const AGAIN = "Try again";
 const SKIP = "Skip it";
 const COLUMN = { needs: "blocked", working: "in progress", waiting: "blocked", done: "done" };
+const COLUMNS = ["to do", "in progress", "blocked", "done"];
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
 /** @typedef {{ done: string } | { failed: string } | { questions: Question[] }} End how an agent said that its task ended */
 /** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Task `rows` are its messages with a text */
 /**
  * What a screen shows of a task. `step` is a line of what happens with it, `since` when that state started, and `waits` the tasks that it waits for.
- * `column` is the one of a board: to do until its agent has worked, and blocked while it waits for the person or for another task.
+ * `column` is the one of a board: to do until its agent has worked, and blocked while it waits for the person or for another task. A status with the
+ * name of one puts it there until something new happens. That starts nothing, stops nothing and tells nobody, as archiving would.
  * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done", column: "to do" | "in progress" | "blocked" | "done", step: string, since: number, waits: number[], result: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
  */
 
@@ -66,10 +68,9 @@ export function createTasks(guri) {
   /** When a turn could start: one that waited for other tasks, when the last of them ended. */
   const startOf = ({ at, content: { task } }) => Math.max(at, ...(task?.waits ?? []).map((one) => known.get(one).opening.content.archived?.at ?? lastWord(known.get(one))?.at ?? 0));
 
-  /** @returns {TaskRow | undefined} nothing if the channel is not one */
-  function rowOf(channel) {
-    const task = known.get(channel);
-    if (!task) return undefined;
+  /** What happens in a task, without where somebody put it. */
+  function stateOf(task) {
+    const { channel } = task;
     const { agent, opening } = task;
     const { task: { from }, archived } = opening.content;
     const row = (state, step, since, more) => ({ agent, by: opening.author, from, state, column: COLUMN[state], step, since, waits: [], result: "", ...more });
@@ -94,6 +95,23 @@ export function createTasks(guri) {
     const questions = end?.questions ?? [{ text: why ?? (text || "It ended without saying anything"), options: why === undefined ? [] : [{ title: AGAIN }, { title: SKIP, note: "What waits for it goes on without it" }] }];
     return row("needs", "", word.at, { needs: { id: word.id, failed: why !== undefined, text: questions[0].text, questions } });
   }
+
+  /** @returns {TaskRow | undefined} nothing if the channel is not one */
+  function rowOf(channel) {
+    const task = known.get(channel);
+    if (!task) return undefined;
+    const row = stateOf(task);
+    const [{ status }] = guri.sql("SELECT status FROM channels WHERE id = ?", channel);
+    if (!COLUMNS.includes(status)) return row;
+    if (row.state === "working" || (row.state === "done") === (status === "done")) return { ...row, column: status };
+    return { ...row, state: status === "done" ? "done" : "waiting", column: status, step: status === "done" ? "" : "Open again", result: "", needs: undefined };
+  }
+
+  /** What was put in a column goes where what happens says. */
+  const release = (channel) => guri.sql(`UPDATE channels SET status = NULL WHERE id = ? AND status IN (${COLUMNS.map(() => "?")})`, channel, ...COLUMNS);
+
+  /** Whether the agent of a task put it in its column since then. What it says next, to end that turn, does not take it out. */
+  const movedBy = ({ agent, channel }, since) => guri.logOf("channels", channel).some(({ at, by, was }) => "status" in was && by === agent && at >= since);
 
   /** Where what is said in a channel can end: there, and where each task that led to it was asked. */
   function placesOf(channel) {
@@ -142,7 +160,8 @@ export function createTasks(guri) {
   }
 
   function archive(channel, person) {
-    if (isDone(channel)) return;
+    release(channel);
+    if (isDone(channel)) return guri.onChange();
     const { opening } = known.get(channel);
     guri.change("channels", channel, person, { archived: false }, { archived: true }, () => guri.sql("UPDATE messages SET content = jsonb_set(content, '$.archived', jsonb(?)) WHERE id = ?", JSON.stringify({ id: guri.lastId(), at: Date.now() }), opening.id));
     read(channel);
@@ -158,7 +177,15 @@ export function createTasks(guri) {
     /** Who has to know how a task ended. */
     openerOf: (channel) => known.get(channel)?.opening.author,
     /** A message was saved or changed. */
-    changed({ channel, content }) { if (content.task || (known.has(channel) && content.text !== undefined)) read(channel); },
+    changed({ id, author, channel, content }) {
+      if (!content.task && (!known.has(channel) || content.text === undefined)) return;
+      read(channel);
+      const task = known.get(channel);
+      const ask = lastAsk(task);
+      const endsTurn = author === task.agent && !content.child && !content.ended && (!content.system || content.failed);
+      if (id === ask.id || (endsTurn && !movedBy(task, ask.at))) release(channel);
+    },
+    isColumn: (status) => COLUMNS.includes(status),
     /** The agent of a task said how it ended. It is told once, and not again because the result of another task came later. */
     ended({ channel, rows }, { done }) {
       const isLate = askedIn(rows).content.ended && guri.find("m.content ->> '$.ended' = ? AND m.id > ?", channel, lastAsk(known.get(channel)).id).length;

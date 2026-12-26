@@ -10,5 +10,5 @@ function cardOf({ id, path, goal, task: { agent, state, column, step, since, nee
 
 export async function board(_, { call }) {
   const tasks = (await call("GET /channels")).filter(({ task }) => task).sort((a, b) => b.task.since - a.task.since || b.id - a.id);
-  return { kind: "board", title: "Board", columns: Object.entries(COLUMNS).map(([column, title]) => ({ title, cards: tasks.filter(({ task }) => task.column === column).map(cardOf) })) };
+  return { kind: "board", title: "Board", columns: Object.entries(COLUMNS).map(([column, title]) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: column }, as: "channel" }, cards: tasks.filter(({ task }) => task.column === column).map(cardOf) })) };
 }

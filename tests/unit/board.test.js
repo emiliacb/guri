@@ -11,7 +11,7 @@ afterAll(() => {
 const call = (path, input) => [["call", { path, input: JSON.stringify(input) }]];
 
 test("the tasks of a person are cards, in the column of what happens with them, and nobody else has them", async () => {
-  const empty = { kind: "board", title: "Board", columns: ["To do", "In progress", "Blocked", "Done"].map((title) => ({ title, cards: [] })) };
+  const empty = { kind: "board", title: "Board", columns: ["To do", "In progress", "Blocked", "Done"].map((title) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: title.toLowerCase() }, as: "channel" }, cards: [] })) };
   expect(await emilia.ask("GET /board")).toEqual(empty);
   const task = (name, more) => call("POST /tasks", { goal: `${name} is right`, text: "do it", name, ...more })[0];
   provider.at = {
@@ -45,6 +45,9 @@ test("the tasks of a person are cards, in the column of what happens with them, 
   await emilia.ask(`PATCH /channels/${idOf("check")}`, { name: "colors" });
   await has([[], ["slow"], ["after", "colors", "trip"], ["page", "trip/hotel"]]);
   expect((await emilia.ask("GET /board")).columns[1].cards[0].note).toBe("Stopped");
+
+  await emilia.ask(`PATCH /channels/${idOf("colors")}`, (await emilia.ask("GET /board")).columns[0].drop.input);
+  await has([["colors"], ["slow"], ["after", "trip"], ["page", "trip/hotel"]]);
   await settle(guri);
 });
 
