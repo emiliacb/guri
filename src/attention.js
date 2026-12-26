@@ -11,6 +11,7 @@ const MAX_CHAIN = 50; // messages between what a person asked for and its answer
 
 /** @param {import("./guri.js").Guri} guri */
 export function createAttention(guri) {
+  let counted = 0; // the last message that is in the table said
   const lastSeen = (person, channel) => guri.sql("SELECT s.message FROM seen s JOIN agents a ON a.id = s.agent WHERE a.name = ? AND s.channel IN (?, 0) ORDER BY s.channel DESC LIMIT 1", person, channel)[0]?.message ?? 0;
 
   /**
@@ -18,10 +19,15 @@ export function createAttention(guri) {
    * many of those say that something failed. Not seen is not said of a text for later or of a subchannel, which nobody has to read. They
    * have every channel: who shows it leaves out the ones where the person is not.
    */
-  const countsOf = (person) => guri.sql(`
+  function countsOf(person) {
+    const last = guri.lastId();
+    guri.sql("INSERT OR REPLACE INTO said SELECT * FROM saying WHERE id > ?", counted);
+    counted = last;
+    return guri.sql(`
     WITH mine AS MATERIALIZED (SELECT c.id AS channel, a.id AS me, a.name, (SELECT message FROM seen WHERE agent = a.id AND channel IN (c.id, 0) ORDER BY channel DESC LIMIT 1) AS last FROM channels c JOIN agents a ON a.name = $person)
     SELECT channel AS id, count(*) AS count, max(at) AS last, sum(NOT quiet AND author <> me AND id > mine.last) AS unseen, sum(NOT quiet AND author <> me AND id > mine.last AND failed AND stopped IS NOT name) AS failed
     FROM said JOIN mine USING (channel) GROUP BY channel`, { person });
+  }
 
   const mark = (person, channel, message) => guri.sql("INSERT INTO seen (agent, channel, message) SELECT id, ?, ? FROM agents WHERE name = ? ON CONFLICT (agent, channel) DO UPDATE SET message = max(message, excluded.message)", channel, message, person);
 

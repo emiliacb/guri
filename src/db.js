@@ -18,17 +18,15 @@ const PRAGMAS = "PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA s
 
 /**
  * What is said in each channel, in memory: the messages with a text, without the result of a task, which only some people see. Nobody keeps
- * a count: it is asked here each time. In `messages` that would read the steps of the bots too, 40 ms with 50000. The triggers have it up to
- * date with what this process writes.
+ * a count: it is asked here each time. In `messages` that would read the steps of the bots too, 40 ms with 50000. countsOf() in
+ * attention.js adds the new ones first, also the ones that another process wrote, and the trigger has the ones that change here.
  */
 const SAID = `
   PRAGMA temp_store = MEMORY;
   CREATE TEMP TABLE said (channel, id, author, at, quiet, failed, stopped, PRIMARY KEY (channel, id)) WITHOUT ROWID;
   CREATE TEMP VIEW saying AS SELECT channel, id, author, at, coalesce(content ->> '$.child', content ->> '$.first') IS NOT NULL, content ->> '$.failed' IS NOT NULL, content ->> '$.by'
     FROM messages WHERE content ->> '$.text' <> '' AND content ->> '$.ended' IS NULL;
-  CREATE TEMP TRIGGER saved AFTER INSERT ON main.messages BEGIN INSERT INTO said SELECT * FROM saying WHERE id = NEW.id; END;
-  CREATE TEMP TRIGGER changed AFTER UPDATE ON main.messages BEGIN DELETE FROM said WHERE channel = NEW.channel AND id = NEW.id; INSERT INTO said SELECT * FROM saying WHERE id = NEW.id; END;
-  INSERT INTO said SELECT * FROM saying;`;
+  CREATE TEMP TRIGGER changed AFTER UPDATE ON main.messages BEGIN DELETE FROM said WHERE channel = NEW.channel AND id = NEW.id; INSERT INTO said SELECT * FROM saying WHERE id = NEW.id; END;`;
 
 /** An error that retrying will not fix. With a `status`, it is the one of the answer to the request that got it. */
 export class Fatal extends Error {
