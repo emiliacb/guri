@@ -49,7 +49,7 @@ test("stopping a command kills it with its children, and the ones after it do no
 
 test("stopping an agent that is a program kills it", async () => {
   const dir = createData();
-  addPlugin(dir, "runner", "export const ask = (_, { call }) => call('program/run', { command: ['sleep', '79.7'], seconds: 9, home: ['HOME'] });", { "agent/runner/ask": { function: "ask", help: "runs" } });
+  addPlugin(dir, "runner", "export const ask = (_, { call }) => call('program/run', { command: ['sleep', '79.7'], seconds: 9, home: ['HOME'] });", { about: { uses: ["program/run"] }, "agent/runner/ask": { function: "ask", help: "runs" } });
   const guri = createGuri(dir);
   const running = () => Bun.spawnSync(["pgrep", "-f", "sleep 79.7"]).stdout.toString();
   write(guri, "hello", "runner/emilia");

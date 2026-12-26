@@ -1,21 +1,22 @@
 /** The programs of the plugins as they are, each in its own process. The provider is a plugin that does what the last message says. */
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { connect } from "../../src/client.js";
 import { Fatal, Guri } from "../../src/guri.js";
-import { PASSWORD, ROOT, addPlugin, close, createGuri, newPort, openGuri, until } from "../setup.js";
+import { PASSWORD, ROOT, addPlugin, client, close, createData, createGateway, createGuri, newPort, openGuri, until } from "../setup.js";
 
 const SLOW = `import { appendFileSync } from "node:fs";
 import { Fatal } from "guri";
-export async function answer(input, { signal, ...who }) {
-  const [, word, ms] = JSON.stringify(input.messages.at(-1)).match(/(wait|break|hang) (\\w+)/);
+export async function answer(input, { signal, call, ...who }) {
+  const [, word, ms] = JSON.stringify(input.messages.at(-1)).match(/(wait|break|hang|run) (\\w+)/);
   const write = (what) => appendFileSync(who.dir + "/log", JSON.stringify({ what, ms, pid: process.pid, input, who, env: process.env.OTHER_KEY }) + "\\n");
   write("asked");
   signal.addEventListener("abort", () => write("stopped"));
   if (word === "break") throw new Fatal("it is broken");
   while (word === "hang");
+  if (word === "run") await call("program/run", { command: ["sleep", ms], seconds: 60 });
   if (word === "wait") await Bun.sleep(Number(ms));
   return { content: [{ type: "text", text: "answer " + ms }], stop: "end_turn" };
 }`;
@@ -24,7 +25,7 @@ afterAll(() => guris.forEach(close));
 
 function createSlow() {
   const dir = newFolder();
-  addPlugin(dir, "claude", SLOW, { "provider/slow/ask": { function: "answer", help: "answers", models: ["slow"] } });
+  addPlugin(dir, "claude", SLOW, { about: { uses: ["program/run"] }, "provider/slow/ask": { function: "answer", help: "answers", models: ["slow"] } });
   addPlugin(dir, "other", "", { "provider/other/ask": { function: "answer", help: "answers", models: ["other"], secrets: ["OTHER_KEY"] } });
   close(createGuri(dir));
   return dir;
@@ -47,7 +48,7 @@ test("a provider gets what fits in JSON and the keys of nobody else, and an erro
   delete process.env.OTHER_KEY;
   expect(answers(guri)).toEqual(["guri could not finish: it is broken"]);
   const [{ who, env, pid, input }, ...more] = logOf(guri.dir, "asked");
-  expect(who).toEqual({ person: "emilia", bot: "guri", channel: guri.channelId("guri/emilia"), dir: guri.dir, owner: "emilia" });
+  expect(who).toEqual({ person: "emilia", starter: "emilia", bot: "guri", channel: guri.channelId("guri/emilia"), dir: guri.dir, owner: "emilia" });
   expect([more, env, input.model, pid === process.pid]).toEqual([[], undefined, "slow", false]);
 });
 
@@ -91,6 +92,50 @@ test("a stop reaches the provider, and when its program dies in the middle the b
   expect(notices).toEqual(["guri failed in guri/emilia, retrying: the program of the plugin claude stopped before it answered"]);
   expect(logOf(guri.dir, "asked").map((one) => one.pid === pid)).toEqual([true, true, false]);
 }, 15_000);
+
+test("what a program asked guri for ends with it, and with a stop", async () => {
+  const guri = openSlow();
+  const isRunning = () => Bun.spawnSync(["pgrep", "-f", "sleep 7123"]).stdout.length > 0;
+  write(guri, "run 7123");
+  await until(isRunning);
+  process.kill(logOf(guri.dir, "asked")[0].pid, "SIGKILL");
+  await until(() => !isRunning());
+  await until(isRunning, "the bot asks again", 10_000);
+  guri.call("DELETE /channels/:channel/turn", { channel: "guri/emilia" }, { person: "emilia" });
+  await until(() => !isRunning());
+}, 20_000);
+
+test("a plugin asks guri only for what it says, for who asked it, and while it does it", async () => {
+  const dir = createData();
+  addPlugin(dir, "peek", "export const peek = ({ path, input }, { call }) => { globalThis.callOfPeek = call; return call(path, input); }; export const own = (_, who) => who;", {
+    about: { title: "Peek", help: "Looks", uses: ["GET /channels", "GET /messages", "GET /paths", "POST /invites", "model/ask"] },
+    "POST /peek": { function: "peek", help: "asks", by: "person", params: ["path", "input?"] },
+    "peek/own": { function: "own", help: "says who asked" },
+    "GET /health": "peek",
+  });
+  const guri = createGateway(dir);
+  guris.push(guri);
+  const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).login("ana")];
+  await emilia.ask("POST /messages", { channel: "guri/emilia", text: "PRIVATE" });
+  const peek = (who, path, input) => who.ask("POST /peek", { path, input });
+
+  expect(await peek(ana, "GET /channels")).toEqual(await ana.ask("GET /channels"));
+  expect(JSON.stringify(await peek(emilia, "GET /messages", { channel: "guri/emilia" }))).toContain("PRIVATE");
+  await expect(peek(ana, "GET /messages", { channel: "guri/emilia" })).rejects.toMatchObject({ status: 403, message: "#guri/emilia is private" });
+  for (const path of ["GET /agents", "secret/read", "program/run", "model/ask", "POST /invites"]) await expect(peek(emilia, path, { name: "x" })).rejects.toMatchObject({ status: 403, message: `the plugin peek cannot ask for ${path}` });
+  const { signal, ...who } = await peek(ana, "peek/own");
+  expect(who).toEqual({ person: "ana", dir, owner: "emilia", url: guri.url });
+  expect(await emilia.ask("GET /health?path=GET%20%2Fhealth")).toEqual({ ok: true }); // the one that it replaced
+  await expect(globalThis.callOfPeek("GET /channels")).rejects.toMatchObject({ status: 403 });
+
+  const unix = join(dir, readdirSync(dir).find((name) => name.startsWith("plugins-")));
+  for (const token of [emilia.token, "x"]) {
+    const response = await fetch("http://guri/program/run", { unix, method: "POST", headers: { authorization: `Bearer ${token}` }, body: JSON.stringify({ command: ["true"], seconds: 1 }) });
+    expect([response.status, (await response.json()).error]).toEqual([403, "only a plugin can ask here, while it does something"]);
+  }
+  const { sections } = await emilia.ask("GET /settings?section=plugins");
+  expect(sections[0].groups[0].options.find(({ name }) => name === "plugin.peek").help).toStartWith("Looks. It uses of guri: the channels that you are in");
+});
 
 test("an answer that takes longer than Bun waits arrives", async () => {
   const guri = openSlow();

@@ -42,7 +42,7 @@ test("each path of the core says who can reach it", () => {
   expect(core).toEqual([
     "GET /paths | guest person bot /help help", "GET /health | guest", "POST /sessions | guest", "GET /sessions | person", "DELETE /sessions/:id | person",
     "PUT /sessions/current/password | person", "DELETE /logins/:way | person", "login/check | code", "login/link | code", "login/open | code",
-    "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "PUT /screens/:screen | person", "view/refresh | code",
+    "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "PUT /screens/:screen | person", "view/refresh | plugin",
     "path/call | bot call", "GET /messages | person", "POST /messages | person bot", "PATCH /messages/:id | person bot", "GET /messages/:id/log | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person", "POST /images | person", "GET /images/:name | person",
     "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "GET /agents/:name/log | person bot", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | code", "secret/save | code", "PUT /agents/:name/away | person bot",
     "agent/forget | person bot /clear clear", "agent/compact | person bot /compact compact", "agent/model | bot model", "agent/color | bot color", "GET /config | person bot config",
@@ -51,7 +51,7 @@ test("each path of the core says who can reach it", () => {
     "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot", "GET /channels/:channel/log | person bot", "PUT /channels/:channel/alerts | person bot",
     "GET /statuses | person", "PUT /statuses/:name | person bot", "DELETE /statuses/:name | person",
     "session/quit | person bot /quit quit",
-    "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "program/run | code", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | code", "agent/place | code", "model/ask | code",
+    "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "program/run | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/place | code", "model/ask | code",
   ]);
 });
 

@@ -199,7 +199,8 @@ function people(guri) {
 
 function plugins(guri) {
   return [{ options: pluginsOf(guri).map((plugin) => {
-    const { name, title, help, on, running, missing, whens, loses } = plugin;
+    const { name, title, on, running, missing, whens, loses, uses } = plugin;
+    const help = uses.length ? `${plugin.help}. It uses of guri: ${uses.join("; ")}` : plugin.help;
     const needs = !on && missing.length ? `It needs ${missing.join(", ")} in "${whens[0]}" of config.json first` : undefined;
     const now = running === on ? undefined : running;
     return option("switch")(`plugin.${name}`, title, help, { value: on, now, note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });

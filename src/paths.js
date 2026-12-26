@@ -193,7 +193,7 @@ export function createPaths(guri) {
       run: ({ screen, channel, message }, { person }) => guri.look(person, Number(screen), channel ? guri.enter(channel, person) : undefined, message),
     },
 
-    "view/refresh": { params: ["path"], help: "say that what a view returns changed, so the screens that show it ask for it again", run: ({ path }) => guri.onRefresh(path) },
+    "view/refresh": { by: "plugin", params: ["path"], help: "tell the screens that what a view shows changed", run: ({ path }) => guri.onRefresh(path) },
     "path/call": {
       by: "bot", as: "call", params: ["path", "input?"], help: "use any path that a bot can reach, with its input as JSON",
       tool: { get help() { return `Uses the app by its paths, with input as JSON. It is you who acts, not the person. ${reached().filter(({ path }) => !guri.usable("bot").some((tool) => tool.path === path)).map(({ path, call, help = "", params = [] }) => `"${path}" ${call ?? `{${params.join(", ")}}: ${help}.`}`).join(" ")}`; } },
@@ -477,7 +477,7 @@ export function createPaths(guri) {
     /** A plugin that replaces it adds its own to what `before` gives. The other programs of a bot, which can have the account of a person, do not get it. */
     "bash/env": { help: "what the commands of a bot get in their environment, in env, and in secrets which of its values must not be in what they print", run: () => ({ env: {}, secrets: [] }) },
     "program/run": {
-      params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot: its commands, and an agent that is a program",
+      by: "plugin", params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot: its commands, and an agent that is a program",
       /** `Program` in gateway.js says what it takes. */
       run(program, who) {
         // Everything here can be read by any program, so two people never share it.
@@ -488,7 +488,7 @@ export function createPaths(guri) {
     /** Nothing waits for it. */
     "agent/wake": { help: "a bot starts a turn, so a plugin can get ready the place where it runs", run() {} },
     "agent/machines": { help: "what the machine of each bot does, in each channel and for each person. Machine in rows.js says what each one has", run: () => [] },
-    "agent/machines/refresh": { help: "say that what agent/machines returns changed, so the screens get it", run: () => readMachines(guri) },
+    "agent/machines/refresh": { by: "plugin", help: "tell the screens that the machine of a bot changed", run: () => readMachines(guri) },
     "agent/place": {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",
       /** It must not change during a turn. */

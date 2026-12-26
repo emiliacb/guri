@@ -18,7 +18,7 @@
  * Everything that guri does is a path, and `Path` says what one is. The key of one that can be asked for from outside is its route,
  * like "PATCH /channels/:channel", and one that only the code runs has a name, like provider/<name>/ask. The ones of the core are
  * in paths.js, and a plugin adds or replaces any number of them in its plugin.json, which plugins.js reads. No plugin is needed.
- * programs.js runs the ones of a provider in another process.
+ * programs.js runs a plugin in another process.
  *
  * This file is the bots, and it treats them all the same. What answers for each one is the path of a provider, which offers models,
  * or the path of an agent that a plugin brings: `Ask` says what it gets and returns. server.js lets the screens reach the paths, sessions.js
@@ -61,7 +61,6 @@ const MAX_BOT_REPLIES = 10; // in a row without using tools, so 5 round trips
 const LAST = 1_000; // the views that do not say their order
 export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
-const BY_HTTP = /^provider\//; // the paths that a plugin does in its own program. The others are still imported here
 
 /** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. The first of the `bots` attends the commands that name nobody. In one that is `private` nobody else can join, and whoever is in the channel above is not in it either. */
 const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.entries(DEFAULTS).map(([name, { first }]) => [name, first])) };
@@ -189,12 +188,12 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 
 /**
- * Something that guri does. The function of a provider gets in `who` only `person`, `bot`, `channel`, `signal`, `dir`, `owner`, `url`, `key` and `settings`. The one of another path also gets a `call(path, input)` that runs another path for the same one
+ * Something that guri does. The function of a provider, or of a plugin with `uses`, runs in another process, as programs.js says. The one of another path gets in `who` a `call(path, input)` that runs another path for the same one
  * who asks, `guri`, the program itself, for what no path does, `before(input)`, the path that it replaced, `dir`, the folder of the data, `owner`, the name of the first person, `url`, the address of
  * the gateway for a browser if it has one, `key`, the API key that the path says it needs, and
  * `settings`, what config.json says of the name in `when`.
  * @typedef {object} Path
- * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, and a "bot" uses it as a tool, or with `call`. Without it, only the code of guri and of the plugins
+ * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, a "bot" uses it as a tool, or with `call`, and a "plugin" while it does something. Without it, only the code of guri and of the plugins
  * @property {string} [direct] for a route: what a person writes in a screen to ask for it, like "roll sides?". It is not a command, because the answer of one stays in the channel
  * @property {string} [slash] its name as a /command, which a person writes. People ask a bot for the rest, so it is for what a bot cannot do or what is faster to write
  * @property {string} [as] its name as a tool of a bot
@@ -336,12 +335,12 @@ export class Guri extends Db {
       if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
       const run = async (input, who = {}) => {
         const given = { key: key && this.keys[key.name], settings: this.config[when] ?? this.opened?.[when], dir: this.dir, owner: this.owner(), url: this.url };
-        const { person, bot, channel, signal } = who;
-        if (BY_HTTP.test(path)) return this.programs.ask(plugin, name, { input, who: { person, bot, channel, ...given } }, signal);
+        if (facts.uses || path.startsWith("provider/")) return this.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, given); // the others are still imported here
         const run = await this.plugins.functionOf(plugin, name);
         return run(input, { ...who, ...given, guri: this, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
       };
-      paths.set(path, { ...before, ...facts, path, plugin, function: name, run });
+      if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
+      paths.set(path, { ...before, ...facts, path, plugin, function: name, run: name ? run : before.run });
     }
     /** @type {Map<string, Path & { path: string, plugin?: string, function?: string, [fact: string]: any }>} */
     this.paths = paths;

@@ -57,10 +57,9 @@ test("the core does not need any plugin, and a plugin only imports guri", () => 
 });
 
 test("the plugins that still run in the gateway are these, and no other one can be", () => {
-  const manifests = files.filter(({ path }) => /^plugins\/[^/]+\/plugin\.json$/.test(path)).map(({ path, code }) => [path.split("/")[1], Object.keys(JSON.parse(code))]);
-  const inGateway = manifests.filter(([, paths]) => paths.some((path) => path !== "about" && !/^provider\/|\/ui\/open$/.test(path)));
-  // claude is here for the agent, which needs program/run
-  expect(inGateway.map(([name]) => name)).toEqual(["board", "boat", "claude", "email", "github", "google", "mcp", "oauth-google", "routines", "telegram", "whatsapp", "wiki"]);
+  const manifests = files.filter(({ path }) => /^plugins\/[^/]+\/plugin\.json$/.test(path)).map(({ path, code }) => [path.split("/")[1], JSON.parse(code)]);
+  const inGateway = manifests.filter(([, { about, ...paths }]) => !about.uses && Object.keys(paths).some((path) => !/^provider\/|\/ui\/open$/.test(path)));
+  expect(inGateway.map(([name]) => name)).toEqual(["board", "boat", "email", "github", "google", "mcp", "oauth-google", "routines", "telegram", "whatsapp", "wiki"]);
 });
 
 test("the core does not know any provider, or its models", () => {
