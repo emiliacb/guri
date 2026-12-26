@@ -99,8 +99,8 @@ export function createWiki(app, navigation, on) {
     }
     short.hidden = !outline.length;
     if (isNew(short, "rows", outline)) short.replaceChildren(short.firstChild, ...outlineNodes(outline));
-    about.hidden = !changed;
-    if (changed) about.textContent = `${edited ? "Changed" : "Written"} by ${changed.by}, ${when(changed.at)}`;
+    about.inert = !changed; // its room is there, or the first text would go down when it is saved
+    about.textContent = changed ? `${edited ? "Changed" : "Written"} by ${changed.by}, ${when(changed.at)}` : "\xa0";
     about.disabled = !edited;
   }
 
