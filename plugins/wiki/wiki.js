@@ -25,12 +25,16 @@ function pagesFor({ guri, tool, bot, channel, ...who }) {
   const paths = seen.filter((path) => `${path}/`.startsWith(`${ROOT}/`) && guri.isIn(personOf({ tool, ...who }), path)).sort();
   const pages = paths.map((path) => ({ id: guri.channelId(path), path, title: titleOf(path) }));
   const named = Object.groupBy(pages.toSorted((a, b) => a.id - b.id), ({ path }) => nameOf(path));
+  const names = new Map([[ROOT, [""]]]); // of each page, with all the ones that what is above it had
   return pages.map((page) => {
     const { id, path } = page;
     const [first, second] = named[nameOf(path)];
     const was = guri.logOf("channels", id).flatMap((one) => one.was.name ?? []);
-    const above = path.slice(ROOT.length + 1, path.lastIndexOf("/") + 1);
-    return { ...page, link: path === ROOT || !second ? nameOf(path) : above + nameOf(path), also: [...(second && first === page ? [nameOf(path)] : []), ...was, ...(above ? [nameOf(path), ...was].map((name) => above + name) : [])] };
+    const parent = path.slice(0, path.lastIndexOf("/"));
+    const above = parent.slice(ROOT.length + 1);
+    const mine = (names.get(parent) ?? [above]).flatMap((one) => [nameOf(path), ...was].map((name) => one ? `${one}/${name}` : name));
+    if (path !== ROOT) names.set(path, mine);
+    return { ...page, link: path === ROOT || !second ? nameOf(path) : [above, nameOf(path)].filter(Boolean).join("/"), also: [...(second && first === page ? [nameOf(path)] : []), ...was, ...(above ? mine : [])] };
   });
 }
 
