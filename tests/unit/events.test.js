@@ -101,7 +101,7 @@ test("a message that was taken back goes away from the screens, also from the on
     expect(JSON.stringify(back.events)).not.toContain("WRONG");
   }
   const inside = await listen("ana", id);
-  guri.sql("UPDATE agents SET channels = '[]' WHERE name = 'ana'");
+  guri.sql("UPDATE seen SET joined = 0 WHERE agent = 'ana'");
   expect(textsOf(await listen("ana", id))).toEqual([]);
   expect(textsOf(inside)).toEqual(["gone", "done"]);
 });
@@ -154,7 +154,7 @@ test("a notice is for who can read its channel, and the stream goes on when the 
 
 test("a screen that missed too much to be told starts from now, and knows it", async () => {
   const before = guri.lastId();
-  const [{ id: author }] = guri.sql("SELECT id FROM agents WHERE name = 'emilia'");
+  const [{ id: author }] = guri.sql("SELECT name AS id FROM agents WHERE name = 'emilia'");
   guri.sql("WITH RECURSIVE one(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM one WHERE i < 1001) INSERT INTO messages (at, channel, author, content) SELECT 0, ?, ?, '{\"text\":\"old\"}' FROM one", terminal, author);
   const [far, near] = [await listen("emilia", before), await listen("emilia", before + 1)];
   expect([far.of("hello")[0].last, textsOf(far)]).toEqual([guri.lastId(), []]);

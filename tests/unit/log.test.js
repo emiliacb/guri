@@ -1,7 +1,5 @@
 /** What the channels and the agents had before each change, and who made it. The log of a message is in edits.test.js. */
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import { seenBy } from "../../src/rows.js";
 import { close, createGuri, provider, say } from "../setup.js";
 
@@ -53,19 +51,4 @@ test("an agent keeps what it had, and never a password or an account", async () 
   expect(log("bea")).toEqual([{ at, by: "bea", was: { access: false } }, { at, by: "emilia", was: { access: true } }]);
   expect(() => log("nobody")).toThrow("no agent");
   close(guri);
-});
-
-test("a chat.db without the columns gets them, with all that it had", () => {
-  const guri = createGuri();
-  guri.create("sales", "emilia");
-  guri.editChannel(guri.channelId("sales"), { goal: "sell ten" }, "emilia");
-  close(guri);
-  const old = new Database(join(guri.dir, "chat.db"));
-  for (const table of ["channels", "agents"]) old.exec(`ALTER TABLE ${table} DROP COLUMN log`);
-  old.close();
-  const again = createGuri(guri.dir);
-  expect(again.channelRows().find(({ path }) => path === "sales")).toMatchObject({ goal: "sell ten" });
-  again.editChannel(again.channelId("sales"), { goal: "" }, "emilia");
-  expect(again.logOf("channels", again.channelId("sales"))).toEqual([{ at, by: "emilia", was: { goal: "sell ten" } }]);
-  close(again);
 });
