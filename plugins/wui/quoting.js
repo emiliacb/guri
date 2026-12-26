@@ -1,0 +1,37 @@
+/** The message that is answered: over the field until what quotes it is sent, and then over its text. */
+import { quotedText } from "/ui.js";
+import { button, element } from "./element.js";
+import { icon } from "./icon.js";
+import { isNew } from "./keep.js";
+
+/** What a message quotes, or nothing. A click goes to it, if it is there. */
+export function drawQuoted(node, quote) {
+  node.hidden = !quote;
+  if (!quote || !isNew(node, "quote", quote)) return;
+  node.disabled = !quote.channel;
+  node.replaceChildren(...(quote.author ? [element("b", "", quote.author), " "] : []), quotedText(quote));
+}
+
+/**
+ * @param {HTMLElement} node
+ * @param {any} navigation
+ * @param {() => void} redraw
+ */
+export function createQuotingBar(node, navigation, redraw) {
+  const close = button("close", "icon-button", icon("x", { size: 14 }));
+  const quoted = element("span", "quoted");
+
+  close.ariaLabel = "Do not quote it";
+  close.addEventListener("click", () => {
+    navigation.quoting.leave();
+    redraw();
+  });
+  node.append(quoted, close);
+  return {
+    update() {
+      const quote = navigation.editing.now() ? undefined : navigation.quoting.now();
+      node.hidden = !quote;
+      if (quote) drawQuoted(quoted, quote);
+    },
+  };
+}

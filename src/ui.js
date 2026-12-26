@@ -3,7 +3,7 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
@@ -18,6 +18,7 @@ export { machineLines, machineText } from "./machines.js";
 export { KEYS } from "./keys.js";
 export { parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
+export { quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { createPeeks } from "./peeks.js";
@@ -89,6 +90,19 @@ export function createApp(where, { state, quit }) {
       state.channel = null;
       tell(message);
     }).then(changed);
+  }
+
+  /** Asks for the messages before the ones that are here until one of them is. @returns {Promise<boolean>} whether it is there */
+  async function reach(channel, id) {
+    await load(channel);
+    const { messages } = threads.get(channel) ?? {};
+    while (messages && !messages.has(id)) {
+      const found = await gateway.call("GET /messages", { channel, before: Math.min(...messages.keys()) });
+      if (!found.length || found.at(-1).id < id) break;
+      for (const message of found) messages.set(message.id, message);
+      changed();
+    }
+    return Boolean(messages?.has(id));
   }
 
   function messagesOf(channel) {
@@ -210,12 +224,12 @@ export function createApp(where, { state, quit }) {
     move(join);
   }
 
-  async function submit(text, channel, before) {
+  async function submit(text, channel, before, quoted) {
     try {
       const place = readPlace(text);
-      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: moves === before ? channel : state.channel, text }))); // what was typed after "@guri" is for guri
+      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: quoted || moves === before ? channel : state.channel, text, quote: quoted?.id }))); // what was typed after "@guri" is for guri
     } catch (error) {
-      if (error.account && app.onAccount) app.onAccount(error.account, text, channel);
+      if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
       else tell(error.message);
     }
   }
@@ -237,7 +251,7 @@ export function createApp(where, { state, quit }) {
     ways: [], // the other ways to log in, as waysOf() gives them
     /** @type {(path: string, input: object, on?: { show: (where: { url: string, give: (address: string) => void }) => void, signal: AbortSignal }) => Promise<any>} takes the person to the browser for one of those ways, and gives what it answered when they come back. A UI says how */
     goOut: undefined,
-    onAccount: undefined, // gets the account that a message needs, and the message, which was not sent
+    onAccount: undefined, // gets the account that a message needs, and the message, which was not sent, with its channel and what it quotes
     /** Another createApp takes its place, with the same session and the same state. */
     async replace(createOther) {
       const other = createOther(where, { state, quit });
@@ -250,6 +264,7 @@ export function createApp(where, { state, quit }) {
     /** Goes to a place, and creates it if there is none. It throws what the gateway says. */
     visit: async (place) => follow(await visit(place)),
     messages: messagesOf,
+    reach,
     /** What a bot is doing in a channel: who, the `type` of step, the `tool` that it uses, and its `machine` while it starts. */
     work(channel) {
       const work = rows.work.get(channel);
@@ -281,9 +296,9 @@ export function createApp(where, { state, quit }) {
     master: () => hello.master,
     isOwner: () => Boolean(hello.owner),
     /** @returns {Promise<void>} when it was attended */
-    send: (text, channel) => {
+    send: (text, channel, quoted) => {
       const before = moves;
-      return turn = turn.then(() => submit(text, channel, before));
+      return turn = turn.then(() => submit(text, channel, before, quoted));
     },
   };
   return app;

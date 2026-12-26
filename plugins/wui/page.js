@@ -18,6 +18,7 @@ import { askToNotify, notifyState, showNotifications } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
 import { createQuestionCard } from "./question.js";
+import { createQuotingBar } from "./quoting.js";
 import { createSettings } from "./settings.js";
 import { createSidebar } from "./sidebar.js";
 import { MAIN, followShortcuts } from "./shortcuts.js";
@@ -30,7 +31,7 @@ import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 
-const KEPT = ["channel", "scroll", "draft", "history", "half", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "scroll", "draft", "quoting", "history", "half", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, field] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
@@ -210,8 +211,9 @@ function openChat(app) {
 
   /** Takes back a message that nobody read, to write it again or to forget it. */
   async function takeBack(id, edits) {
-    const taken = await navigation.edit("DELETE /messages/:id", { id });
-    if (taken && edits) editor.open([taken.text, field.value].filter(Boolean).join("\n"));
+    const text = await navigation.takeBack(id);
+    if (!edits) navigation.quoting.leave();
+    else if (text) editor.open([text, field.value].filter(Boolean).join("\n"));
   }
 
   /** Copies a text, or says why it could not. */
@@ -228,6 +230,7 @@ function openChat(app) {
   const work = followWork(app, redraw);
   const waiting = createWaiting(document.getElementById("waiting"), app, work, takeBack);
   const question = createQuestionCard({ node: document.getElementById("question"), app, navigation, redraw });
+  const quoting = createQuotingBar(document.getElementById("quoting"), navigation, redraw);
   const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });
   const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
     where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
@@ -247,7 +250,7 @@ function openChat(app) {
       redraw,
     },
   });
-  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: createPeeks(app, redraw), on: { stop, say: navigation.submit, find: (from) => goTo(from, ""), mention, redraw, close: focusField } });
+  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: createPeeks(app, redraw), on: { stop, say: navigation.submit, find: (from) => goTo(from, ""), mention, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const composer = createComposer({
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
     on: { place: (from) => goTo(from), attach: editor.attach, mention, send: editor.submit, stop },
@@ -321,6 +324,7 @@ function openChat(app) {
     top.update(sides.update({ left, right }, isDouble), covers ? view : undefined);
     waiting.update();
     question.update();
+    quoting.update();
     composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways());
     if (!selecting && !full && !view) conversation.update(); // after what is below it has its height
     words.update();

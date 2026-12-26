@@ -5,6 +5,7 @@ import { createEditing } from "./editing.js";
 import { ACROSS, STEP, createShortcuts, hints, moves } from "./keys.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
+import { createQuoting } from "./quoting.js";
 import { createSecrets } from "./secrets.js";
 import { createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
@@ -51,7 +52,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     app, go, edit, redraw, whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, pickFrom: (...what) => seeker.openList(...what), copy: (text) => copy(text, copier), redraw });
+  const quoting = createQuoting({ app });
+  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, pickFrom: (...what) => seeker.openList(...what), copy: (text) => copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => copy(text, copier) });
@@ -61,6 +63,13 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (editing.now() && channel !== state.channel) editing.leave(); // it is of the conversation that is left
     if (typeof channel === "string") return void app.visit(channel).catch(warn).finally(redraw);
     Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined });
+  }
+
+  /** To the message that another one quotes, also if it is older than the ones that are here. */
+  async function find({ id, channel }) {
+    if (channel !== state.channel) go(channel);
+    if (await app.reach(channel, id).catch(warn) && channel === state.channel) center.find(`message ${id}`);
+    redraw();
   }
 
   function warn({ message }) {
@@ -145,14 +154,26 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     return takes;
   }
 
-  /** Two Backspaces with nothing written leave the channel. Holding it down to erase a text does not. */
+  /** A Backspace with nothing written takes the quote away, and two leave the channel. Holding it down to erase a text does not. */
   function erase() {
     const held = Date.now() - erased.at < HELD_MS;
     erased.at = Date.now();
+    if (!field.text() && quoting.now()) {
+      if (!held) quoting.leave();
+      return true;
+    }
     erased.times = held || field.text() ? 0 : erased.times + 1;
     if (erased.times < 2 || state.channel === null) return false;
     go(null);
     return true;
+  }
+
+  /** Takes back a message that nobody read, and what it quoted is quoted again. @returns {Promise<string | undefined>} what it said */
+  async function takeBack(id) {
+    const { quote } = byId(app.messages(state.channel), id)?.content ?? {};
+    const taken = await edit("DELETE /messages/:id", { id });
+    if (taken && quote?.channel === state.channel) quoting.start(quote);
+    return taken?.text;
   }
 
   /** The last message of the person that still waits goes back to where it was written. False if there is none, or something is written. */
@@ -161,8 +182,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     const last = !field.text() && app.messages(state.channel).findLast(({ waiting, author }) => waiting && author === state.person);
     if (!last) return false;
     taking = true;
-    app.call("DELETE /messages/:id", { id: last.id })
-      .then(({ text }) => field.set([text, field.text()].filter(Boolean).join("\n")), warn) // something can have been typed meanwhile
+    takeBack(last.id)
+      .then((text) => text && field.set([text, field.text()].filter(Boolean).join("\n"))) // something can have been typed meanwhile
       .finally(() => { taking = false; redraw(); });
     return true;
   }
@@ -215,11 +236,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     else if (next !== "text") sides.enter(next);
   }
 
-  /** Escape goes back from where the keys are to the text, and there it stops the work. */
+  /** Escape goes back from where the keys are to the text, and there it takes the quote away or stops the work. */
   function escape() {
     const inText = !sides.isOpen() && !words().items.length;
     if (inText && center.leave()) return true;
-    if (inText && picked === undefined && app.work(state.channel)) edit("DELETE /channels/:channel/turn", { channel: state.channel });
+    if (inText && picked === undefined && quoting.now()) quoting.leave();
+    else if (inText && picked === undefined && app.work(state.channel)) edit("DELETE /channels/:channel/turn", { channel: state.channel });
     release();
     drawer.hidden = true;
     return true;
@@ -295,9 +317,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
     try {
       const place = readPlace(text);
-      if (text && !place && !text.startsWith("/") && question.submit(text)) return redraw();
+      const quoted = text && !place && !text.startsWith("/") ? quoting.take() : undefined;
+      if (text && !place && !text.startsWith("/") && !quoted && question.submit(text)) return redraw();
       if (state.channel === null && text && !place) throw new Error("go to a channel first, with # or @");
-      if (text) app.send(text, state.channel);
+      if (text) app.send(text, state.channel, quoted);
     } catch (error) {
       field.set(text);
       warn(error);
@@ -365,6 +388,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     options: sides.options,
     center,
     question,
+    quoting,
+    /** A click on what a message quotes. */
+    find,
+    takeBack,
     editing,
     changes,
     shortcuts,

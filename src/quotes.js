@@ -23,7 +23,7 @@ export function createQuotes(guri) {
     /** What a person sees of it, if they can read the channels that `reads` says. Without it nobody knows whether it is gone or not theirs. */
     shown(id, reads) {
       const message = find(id);
-      return message && reads(message.channel) ? { id, author: message.author, text: message.content.text.slice(0, SHOWN) } : { id };
+      return message && reads(message.channel) ? { id, channel: message.channel, author: message.author, text: message.content.text.slice(0, SHOWN) } : { id };
     },
     /** The messages that quote any of those. */
     of: (messages) => messages.length ? guri.sql("SELECT id, channel FROM messages WHERE content ->> '$.quote' IN (SELECT value FROM json_each(?))", JSON.stringify(messages.map(({ id }) => id))) : [],
