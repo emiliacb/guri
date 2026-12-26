@@ -134,6 +134,18 @@ check("a text that the mouse selects arrives with the texts that it has", async 
   expect(said).toContainEqual({ act: ["selected"], text: "one two", texts: [{ path: expect.stringContaining("texts/"), text: "one two", whole: true }] });
 });
 
+check("a word that is longer than its line goes on in the next one, but not in a table", async () => {
+  const word = "electro".repeat(30);
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  const heights = async (...nodes) => {
+    window.show("root", col({ w: 300 }, nodes));
+    return all((await act({ tree: true })).at(-1).tree).filter(({ name, children = [] }) => name === word && !children.length).map(({ bounds }) => bounds[3]);
+  };
+  const [paragraph, quote, item, notice] = await heights(markdownNodes({}, { text: `${word}\n\n> ${word}\n\n- ${word}` }, "one"), text(word, { wrap: true }));
+  for (const height of [paragraph, quote, item, notice]) expect(height).toBeGreaterThan(80);
+  expect((await heights(markdownNodes({}, { text: `| ${word} |\n|---|\n| x |` }, "two")))[0]).toBeLessThan(30);
+});
+
 check("an image has its place before it arrives, is never wider than the text, and is its name if it cannot be read", async () => {
   const names = ["1", "2", "3"].map((one) => `${one.repeat(16)}.jpg`);
   const text = names.map((name) => `[image ${name}]`).join(" and ");

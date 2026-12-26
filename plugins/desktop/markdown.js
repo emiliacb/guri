@@ -22,7 +22,7 @@ const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, c
 
 const lineOf = (app) => isPage(app) ? 24 : 22.5;
 
-const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), size: SIZE, line: lineOf(app), color: "text", wrap: true, pretty: true, select: true, wide: true, ...props });
+const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), size: SIZE, line: lineOf(app), color: "text", wrap: true, anywhere: true, pretty: true, select: true, wide: true, ...props });
 
 const MAX_COLUMNS = 50; // each row has a cell in every column, so without it a short message with one very wide row takes all the memory
 
