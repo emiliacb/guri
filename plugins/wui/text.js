@@ -10,7 +10,7 @@ import { element } from "./element.js";
  * @param {string} options.label
  * @param {(text: string) => Promise<string | undefined>} options.save returns what is wrong
  * @param {() => void} options.close
- * @param {(before: string) => { items: { word: string, title: string }[], typed?: string }} [options.fits] what completes the text before the cursor
+ * @param {(text: string, at: number) => { items: { word: string, title: string }[], typed?: string }} [options.fits] what completes the text where the cursor is
  * @returns {HTMLFormElement & { start: () => void }}
  */
 export function textForm({ text, written = text, label, write, save, close, fits = () => ({ items: [] }) }) {
@@ -24,9 +24,10 @@ export function textForm({ text, written = text, label, write, save, close, fits
   const sending = wrapped("ui-button", send);
   const form = element("form", "writes", area, problem, element("div", "buttons", list, cancel, sending));
 
-  const found = () => fits(area.value.slice(0, area.selectionStart));
+  const found = () => fits(area.value, area.selectionStart);
 
   function showFits({ items } = found()) {
+    if (chosen >= items.length) chosen = 0;
     list.replaceChildren(...items.map(({ title }, i) => Object.assign(plain("button small-button", title), { role: "option", ariaSelected: String(i === chosen), onclick: () => complete(i) })));
     list.children[chosen]?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
@@ -66,7 +67,7 @@ export function textForm({ text, written = text, label, write, save, close, fits
     chosen = 0;
     showFits();
   });
-  area.addEventListener("click", () => showFits());
+  area.addEventListener("selectionchange", () => showFits());
   area.addEventListener("keydown", (event) => {
     const { key, metaKey, ctrlKey, shiftKey, isComposing } = event;
     const isFit = !isComposing && !metaKey && !ctrlKey && !shiftKey && choose(key);

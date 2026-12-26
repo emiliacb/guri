@@ -26,7 +26,7 @@ export function createEdits({ app, navigation, redraw, close }) {
     const half = halfOf(app, message);
     let { from } = half;
     const write = (written) => keepHalf(app, id, written === content.text ? undefined : { from, written });
-    const fits = (before) => linksFor(navigation.center.shown()?.pages ?? [], before);
+    const fits = (now, at) => linksFor(navigation.center.shown()?.pages ?? [], now, at);
     const form = textForm({ fits, text: content.text, written: half.written, label: message.title ?? `What ${author} wrote`, write, close() {
       keepHalf(app, id);
       form.remove();

@@ -35,6 +35,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   const { state } = app;
   let chosen = 0; // in the drawer
   let hidden = false; // the drawer, until something is typed
+  let passed; // the text of a page whose links were not completed
   let picked; // the id of the message of a subchannel, selected with the arrows
   let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
@@ -65,8 +66,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   }
 
   function matches() {
-    if (hidden || !(editing.now() || center.hasInput())) return { items: [], choosing: false };
-    return editing.now() ? linksFor(center.shown()?.pages ?? [], field.before()) : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
+    if (editing.now() ? passed === field.text() : hidden || !center.hasInput()) return { items: [], choosing: false };
+    return editing.now() ? linksFor(center.shown()?.pages ?? [], field.text(), field.before().length) : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
   }
 
   /** Asks the gateway for a change, and says what went wrong. */
@@ -194,9 +195,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     }
     if (editing.now() && !sides.isOpen() && !center.covers()) {
       const found = matches();
-      hidden = found.choosing && key === "escape";
-      if (key === "escape" && !hidden) editing.cancel();
-      return key === "escape" || (found.choosing && drawerKey(key, found));
+      if (key === "escape") {
+        if (found.choosing) passed = field.text();
+        else editing.cancel();
+        return true;
+      }
+      return found.choosing && drawerKey(key, found);
     }
     if (keys === "terminal" && isShortcut && (key === "tab" || key === "shift+tab") && !sides.question() && !api.small() && (!field.text() || sides.isOpen() || center.hasKeys())) {
       turn(key === "tab" ? 1 : -1);

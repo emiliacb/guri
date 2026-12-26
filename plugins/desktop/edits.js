@@ -19,7 +19,7 @@ export function createEdits({ app, window, redraw, focus, center }) {
 
   function fits() {
     const { text: written, before } = window.field(FIELD);
-    return hidden ? { items: [] } : linksFor(center.shown()?.pages ?? [], written.slice(0, before));
+    return hidden ? { items: [] } : linksFor(center.shown()?.pages ?? [], written, before);
   }
 
   function close() {

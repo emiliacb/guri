@@ -184,10 +184,10 @@ test("a task that was asked for in a page is at its end until it is done", async
 
 test("with more than one agent, the one to ask about a page is chosen", async () => {
   guri.saveAgent({ name: "helper", model: guri.agent("guri").model, password: null });
+  await value("window.isOld = true");
   guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
-  guri.refreshViewOf("wiki");
-  guri.onChange();
-  await until(async () => { await click(".page-acts button", "Ask an agent"); return value('Boolean(document.querySelector(".dialog .option"))'); }, "the agents");
+  await until(() => value("!window.isOld"), "the page loads again, because the gateway does");
+  await click(".page-acts button", "Ask an agent");
   await has(".dialog ui-dialog-title", "Ask an agent");
   await click(".option", "@helper");
   await opens("@helper");
@@ -230,6 +230,10 @@ test("[[ completes the name of a page, with the keys and with the mouse", async 
   await press("Escape");
   await gone(".fits button");
   await type("pri");
+  await has(".fits button", "Prices");
+  for (const _ of "[[pri") await press("ArrowLeft");
+  await gone(".fits button");
+  for (const _ of "[[pri") await press("ArrowRight");
   await click(".fits button", "Prices");
   expect(await value('document.querySelector(".part textarea").value')).toContain("See [[Where to eat]] and [[Prices]]");
   await click(".part button", "Save");

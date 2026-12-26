@@ -11,7 +11,7 @@ function updateChange(node, { title, versions, open, restores }) {
   if (isNew(node, "line", [title, versions.length > 0])) line.replaceChildren(versions.length ? icon("chevron-right", { size: 14 }) : "", element("span", "", title));
   line.disabled = !versions.length;
   line.ariaExpanded = versions.length ? String(open) : null;
-  if (isNew(node, "versions", open && versions)) list.replaceChildren(...(open ? versions : []).map((one) => element("div", "version", element("small", "", one.title), element("div", "text", ...markdownNodes(one.text)))), ...(open && restores ? [Object.assign(button("run", "button small-button", "Restore what it said before"), { key: "r" })] : []));
+  if (isNew(node, "versions", open && versions)) list.replaceChildren(...(open ? versions : []).map((one) => element("div", "version", element("small", "", one.title), element("div", "text", ...markdownNodes(one.text)))), ...(restores ? [Object.assign(button("run", "button small-button", "Restore what it said before"), { key: "r" })] : []));
 }
 
 /** @param {any} view what createCenter() has in shown() */
