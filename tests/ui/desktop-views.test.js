@@ -101,6 +101,23 @@ test("Ctrl+X gives the arrows what is on the page", async () => {
   await sees("We go in ");
 });
 
+test("the headings of a page go to their place, and below it is who links to it", async () => {
+  const channel = guri.channelId("wiki/food");
+  await guri.call("PATCH /wiki/pages", { channel, text: "# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
+  await desktop.hear({ act: ["center", "follow", `page ${channel}`] });
+  await sees("On this page");
+  const bread = desktop.nodes().find(({ key: name }) => name === "to heading 1");
+  for (const _ of [1, 2]) {
+    desktop.sent.length = 0;
+    await desktop.hear({ act: bread.do });
+    await until(() => desktop.said("top") === "heading 1");
+  }
+  await press("lisbon trip");
+  await sees("Links to this page");
+  await desktop.hear({ act: desktop.nodes().find(({ key: name }) => name === "row 0 0").do });
+  await sees("Grilled");
+});
+
 test("a page gets another name, and one inside it, from its options", async () => {
   const more = async (name, option) => {
     await desktop.hear({ act: ["center", "inside", guri.channelId(name)] });

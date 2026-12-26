@@ -43,6 +43,13 @@ export function createCenterPage({ node, app, navigation, on }) {
   let shown; // what is there
   let below; // what `body` has
 
+  /** Shows a thing that was chosen. A heading of a page goes to the top, with what is below it. */
+  function reveal(id) {
+    const isHeading = String(id).startsWith("heading ");
+    const chosen = [...node.querySelectorAll(isHeading ? ".text .stop" : ".stop")].find(({ stop }) => stop === id);
+    chosen?.scrollIntoView({ block: isHeading ? "start" : "nearest", inline: "nearest" });
+  }
+
   node.append(log, body, note);
   node.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
@@ -54,6 +61,7 @@ export function createCenterPage({ node, app, navigation, on }) {
     if (!pressed || (shown.kind === "pages" && wiki.click(pressed)) || pressed.act !== "run") return;
     const { stop } = pressed.closest(".stop");
     center.run(stop, pressed.key);
+    reveal(stop);
     on.redraw();
   });
 
@@ -80,7 +88,7 @@ export function createCenterPage({ node, app, navigation, on }) {
       note.classList.toggle("problem", view.failed);
       const chosen = center.chosen();
       for (const one of node.querySelectorAll(".stop")) one.classList.toggle("chosen", one.stop === chosen);
-      if (isNew(node, "chosen", chosen)) node.querySelector(".chosen")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (isNew(node, "chosen", chosen)) reveal(chosen);
     },
   };
 }

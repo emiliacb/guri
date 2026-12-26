@@ -60,6 +60,12 @@ function boardLines(columns, width, on) {
   return Array.from({ length: height }, (_, i) => ({ rows: [rowOf(...rows.map((list) => filled(list[i]?.row ?? "", size)))], index: rows.map((list) => list[i]?.index).find((id) => id !== undefined && id === on.chosen) }));
 }
 
+/** The headings of the page that is open. */
+const outlineLines = ({ page }, width, { chosen, run }) => page?.outline.length ? [{ rows: ["", paint(90, " On this page")] }, ...page.outline.map(({ title, depth }, i) => {
+  const id = `heading ${i}`;
+  return { index: id, rows: [rowOf({ text: paint(id === chosen ? 7 : 90, fit(` ${"  ".repeat(depth)}${clean(title)}`, width - 1)), run: () => run(id) })] };
+})] : [];
+
 function treeLines({ pages, page }, width, { chosen, run, naming, small }) {
   const fieldAt = (depth) => ({ index: "field", rows: [` ${"  ".repeat(depth)}${lineRow(small, width - 3 - 2 * depth, naming.hint)}`] });
   return [
@@ -88,16 +94,28 @@ function linkedRows(text, width, { chosen, run }) {
 /** How the link that the keys chose is painted, to find its row. */
 const chosenLink = (chosen) => String(chosen).startsWith("link ") ? paint(7, String(chosen).slice("link ".length)) : "\0";
 
+/** The text of a page. When a heading is chosen, all that is below it goes with it, so as much as there is room for is seen. */
+function bodyLines({ body, outline }, width, on) {
+  let next = 0;
+  return linkedRows(body.text, width, on).map((row) => {
+    const said = textOf(row).replace(/\x1b\[[\d;]*m/g, "").replaceAll(SPACE, " ").trim();
+    if (said && clean(outline[next]?.title ?? "").replace(/\[\[|\]\]/g, "").startsWith(said)) next++;
+    const isChosen = `heading ${next - 1}` === on.chosen || textOf(row).includes(chosenLink(on.chosen));
+    return { index: isChosen ? on.chosen : undefined, rows: [rowOf(" ", row)] };
+  });
+}
+
 function pageLines(view, width, on) {
-  const { title, body, changed, agents, tasks = [] } = view.page ?? {};
+  const { title, body, changed, agents, tasks = [], lists = [] } = view.page ?? {};
   const isChosen = on.chosen === "text";
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
   const about = changed && { text: paint(90, ` ${body.edited ? "Changed" : "Written"} by ${clean(changed.by)}, ${when(changed.at)}`), ...(body.edited && { run: () => on.run("text", "h") }) };
   return [
     ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 32))), does(body.text ? "Edit" : "Write the page", "e"), "  ", agents.length ? does("Ask an agent", "a") : ""), ...(about ? [rowOf(about)] : []), ""] }] : []),
-    ...(body?.text ? linkedRows(body.text, width - 2, on).map((row) => ({ index: textOf(row).includes(chosenLink(on.chosen)) ? on.chosen : undefined, rows: [rowOf(" ", row)] })) : []),
+    ...(body?.text ? bodyLines(view.page, width - 2, on) : []),
     ...(body?.text ? [{ rows: [""] }] : []),
     ...said(view, width),
+    ...lists.flatMap(({ title: name, rows }, list) => [{ rows: [paint(90, ` ${clean(name)}`)] }, ...rows.map((row, i) => ({ index: `row ${list} ${i}`, rows: [rowOf(" ", { text: paint(`row ${list} ${i}` === on.chosen ? 7 : "4;36", clean(row.title)), run: () => on.run(`row ${list} ${i}`) }, paint(90, `  ${short(clean(row.text ?? ""), Math.max(1, width - 4 - Bun.stringWidth(row.title)))}`))] })), { rows: [""] }]),
     ...tasks.map(({ id, name, task }) => ({ index: `task ${id}`, rows: [rowOf({ text: ` ${face(task.agent, on.colorOf(task.agent))}${paint(`task ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`task ${id}`) })] })),
     { rows: on.extra },
   ];
@@ -125,6 +143,6 @@ export function centerRows(view, width, height, on) {
   const all = [...rows, ...Array(Math.max(0, height - rows.length)).fill("")];
   if (!isWide) return all;
   on.place.tree ??= {};
-  const tree = scrolled(treeLines(view, TREE, on), height, followed, on.place.tree);
+  const tree = scrolled([...treeLines(view, TREE, on), ...outlineLines(view, TREE, on)], height, followed, on.place.tree);
   return all.map((row, i) => rowOf(filled(tree[i] ?? "", TREE - 1), paint(90, "│"), row));
 }

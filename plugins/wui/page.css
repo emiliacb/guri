@@ -88,7 +88,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 
 .link { flex: none; min-height: 26px; padding: 0 8px; border-radius: 6px; color: var(--quiet); }
 @media (hover: hover) and (pointer: fine) { .link:hover { background: var(--hover); color: var(--text); } }
-.unseen-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.unseen-text { position: absolute; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .pulse { display: block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--good); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }

@@ -135,6 +135,25 @@ test("an agent is asked in its own conversation, and what it says there is not i
   expect(await value('document.querySelector(".part .text").innerText')).not.toContain("It opens at ten");
 });
 
+test("the headings of a page go to their place, and below it is who links to it", async () => {
+  const save = async (name, text) => {
+    const channel = guri.channelId(name);
+    const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
+    await guri.call("PATCH /wiki/pages", { channel, text, from: page.body.from }, { person: "emilia" });
+  };
+  const lines = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n\n");
+  await save("wiki/prices", `# Flights\n\n${lines}\n\n## Hotel\n\nFor the [[Lisbon trip]]\n\n${lines}`);
+  await click(".pages .row", "Prices");
+  await click(".pages .outline .open", "Hotel");
+  const top = 'Math.round(document.querySelector(".wiki .text h2").getBoundingClientRect().top - document.querySelector(".wiki").closest(".page").getBoundingClientRect().top)';
+  await until(async () => { const at = await value(top); return at >= 0 && at < 60; }, "the heading is at the top");
+  await click(".pages .row", "Lisbon trip");
+  await click(".linked", "For the Lisbon trip");
+  await title("Prices");
+  await click(".pages .row", "Where to eat");
+  await title("Where to eat");
+});
+
 test("a task that was asked for in a page is at its end until it is done", async () => {
   const task = { agent: "guri", state: "working", step: "", result: "", since: Date.now() };
   addTasks(guri, { "guri/emilia/hours": task });

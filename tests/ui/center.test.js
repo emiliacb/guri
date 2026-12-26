@@ -209,6 +209,21 @@ test("a page opens at its start, wherever the other one was left", async () => {
   await sees("museums 0.");
 });
 
+test("the headings of a page go to their place, and below it is who links to it", async () => {
+  const lines = (name) => Array.from({ length: 40 }, (_, i) => `${name} ${i}.`).join("\n\n");
+  const channel = guri.channelId("wiki/lisbon trip");
+  const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: `# Flights\n\n${lines("flight")}\n\n# Hotel\n\nIt is near the [[museums]]\n\n${lines("hotel")}`, from: page.body.from }, { person: "emilia" });
+  await until(async () => { await press("\x1b[6~"); return seen().includes("Links to this page"); });
+  await click("Lisbon trip  It is near the museums");
+  await sees("On this page");
+  await click("Hotel");
+  await sees("hotel 3.");
+  expect(seen()).not.toContain("flight 39.");
+  await press("#wiki/museums\r");
+  await sees("museums 0.");
+});
+
 test("in a narrow terminal the pages go over the text, and the columns one below the other", async () => {
   terminal.rows.clear();
   terminal.screen.terminal.resize(80, 24);

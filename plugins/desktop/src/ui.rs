@@ -188,6 +188,7 @@ impl Ui {
                 "end" => tx.scroll_to_bottom_instant(value.as_str().unwrap_or("")),
                 "page" => tx.scroll_to_y(value.as_str().unwrap_or(""), self.seen[0] + number(message.get("by")).unwrap_or(1.0) * self.seen[1] / 2.0),
                 "reveal" => tx.scroll_into_view(value.as_str().unwrap_or("")),
+                "top" => tx.scroll_key_to(value.as_str().unwrap_or(""), 12.0),
                 "center" => tx.scroll_center_in_instant("under", value.as_str().unwrap_or("")),
                 "copy" => tx.copy(value.as_str().unwrap_or("")),
                 "open" => { let _ = tx.open_url(value.as_str().unwrap_or("")); }
