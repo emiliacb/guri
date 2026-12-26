@@ -297,8 +297,9 @@ export function createChat({ app, window, image, address }) {
       field.replace("", /\S$/.test(field.before()) ? " @" : "@");
       window.send({ focus: "draft" });
     },
-    quote(id) {
-      navigation.center.run(`message ${id}`, "q");
+    /** Quotes a message, or answers it in a thread. */
+    answer(id, key) {
+      navigation.center.run(`message ${id}`, key);
       focus = "draft";
     },
     unquote: () => navigation.quoting.leave(),

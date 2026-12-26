@@ -56,3 +56,18 @@ test("one that was taken back says so, and there is nowhere to go", async () => 
   await sees("This message is not available");
   expect(nodes().some(({ key: name }) => /^quoted /.test(name ?? ""))).toBe(false);
 });
+
+test("a thread is opened with its first answer, and then from the message", async () => {
+  const { id } = guri.find("m.content ->> '$.text' = 'line 199'")[0];
+  await press(`thread ${id}`);
+  await sees("Thread · ana ");
+  await write("go on");
+  await key("enter");
+  await until(() => quoteOf("go on") === id);
+  const there = () => until(() => said("title")?.includes("go on"), () => `the thread, and not ${said("title")}`);
+  await there();
+  await press("#sales");
+  await sees("1 answer");
+  await press(`answers ${id}`);
+  await there();
+});

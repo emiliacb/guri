@@ -24,6 +24,7 @@ const BODIES = {
   more: '<g stroke-width="2.5"><path d="M5 12h.01"/><path d="M12 12h.01"/><path d="M19 12h.01"/></g>',
   "panel-left": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
   "panel-right": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>',
+  message: '<path d="M4 5h16v11H9l-5 4z"/>',
   plug: '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
   reply: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/>',
