@@ -143,7 +143,7 @@ test("a session without the password only opens the accounts with it, once, and 
   const before = second.sql("SELECT salt, subscriptions FROM agents WHERE name = 'emilia'");
   const again = client(second, token);
   const locked = async (...request) => (await again.raw(...request)).json();
-  const wanted = { error: "write your password to open the accounts that you connected", account: { bot: "helper", title: "Mine", locked: true } };
+  const wanted = { error: "write your password to open the accounts that you connected", account: { bot: "helper", title: "Mine", locked: true }, fatal: true };
   expect(await locked("POST /messages", { channel: "@helper", text: "hello" })).toEqual(wanted);
   expect(await locked(`GET /channels/${encodeURIComponent("@helper")}`)).toEqual(wanted);
   expect(await locked("PUT /agents/emilia/accounts/mine", { secret: "token-other" })).toEqual({ error: wanted.error, account: { locked: true } });

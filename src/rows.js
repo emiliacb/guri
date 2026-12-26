@@ -35,7 +35,7 @@ export async function readMachines(guri) {
     guri.onChange();
     clearTimeout(guri.sleeping);
     const next = Math.min(...guri.machines.map(({ until }) => until).filter(Boolean)) - Date.now();
-    if (next < Infinity) guri.sleeping = setTimeout(() => readMachines(guri), Math.max(1_000, Math.min(next, LONGEST_MS))).unref();
+    if (next < Infinity) guri.sleeping = setTimeout(() => readMachines(guri), Math.max(100, Math.min(next, LONGEST_MS))).unref();
   } catch (error) { if (!guri.stopped) console.error(`agent/machines: ${error.message}`); }
 }
 
