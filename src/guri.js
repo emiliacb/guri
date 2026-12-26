@@ -36,7 +36,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createAttention } from "./attention.js";
+import { MAX_CHAIN, createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
 import { DEFAULTS, isOff, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING } from "./db.js";
@@ -55,7 +55,6 @@ export const BOT = "guri";
 
 const RECENT_MESSAGES = 30; // how many a bot gets when it reads a channel
 const UNLOCK_MS = 15_000; // for the screens to connect again after the gateway opens
-const MAX_BOT_REPLIES = 10; // in a row without using tools, so 5 round trips
 const LAST = 1_000; // the views that do not say their order
 export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
@@ -707,7 +706,7 @@ export class Guri extends Db {
     if (content.from) return said.trim() !== ACK && bot === this.tasks.heardBy(message);
     if (content.system || content.child || content.first || content.quiet || (!person && said.trim() === ACK) || !bots.includes(bot) || (!person && !this.canTalk(author, bot))) return false;
     if (isCommand(message)) return bot === (names.find((name) => bots.includes(name)) ?? bots[0]);
-    return Boolean(this.pair(path) || names.includes(bot)) && !this.tooManyReplies(message);
+    return Boolean(this.pair(path) || names.includes(bot)) && (person || !this.attention.isTooLong(message));
   }
 
   /** The bots that a person makes answer with a text. A command is not one of them. */
@@ -715,15 +714,6 @@ export class Guri extends Db {
 
   /** Between bots. One that spends the account of a person cannot be made to work by a bot, and cannot make others work either. */
   canTalk = (from, to) => ![from, to].some((name) => this.modelOf(name)?.account);
-
-  /** Whether bots have written too many in a row without using tools, up to this message. */
-  tooManyReplies({ id, channel, person }) {
-    if (person) return false;
-    const recent = this.find("m.id IN (SELECT id FROM messages WHERE channel = c.id AND id <= ? AND content ->> '$.text' <> '' ORDER BY id DESC LIMIT ?) AND c.id = ?", id, MAX_BOT_REPLIES + 1, channel);
-    if (recent.length <= MAX_BOT_REPLIES || recent.some((row) => row.person)) return false;
-    const works = ({ type, name, input }) => type === "tool_use" && !(name === "call" && input.path === "POST /messages");
-    return !this.find("c.id = ? AND m.id > ? AND m.id < ? AND m.content ->> '$.blocks' IS NOT NULL", channel, recent[0].id, id).some((row) => row.content.blocks.some(works));
-  }
 
   /** The id of the newest message of all. */
   lastId = () => this.sql("SELECT coalesce(max(id), 0) AS id FROM messages")[0].id;
@@ -751,7 +741,7 @@ export class Guri extends Db {
     for (const bot of this.bots) this.show(bot, message);
     if (!person && content.text && !content.system && !content.task && !content.from) {
       const others = this.botsIn(path).filter((bot) => bot !== author && mentionsOf(content.text).includes(bot) && this.canTalk(author, bot));
-      if (others.length && this.tooManyReplies(message)) this.attention.fail(`the bots stopped after ${MAX_BOT_REPLIES} messages in a row`, { channel, author, asked: message.id });
+      if (others.length && this.attention.isTooLong(message)) this.attention.fail(`${MAX_CHAIN} turns of agents led to this one. Write to them if they have to go on`, { channel, author, asked: message.id });
       else if (others.length) this.pump();
     }
     if (!person && content.text !== undefined) this.bridges.answered(message);

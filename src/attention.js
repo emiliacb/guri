@@ -7,7 +7,7 @@ import { createAway } from "./away.js";
 import { Fatal } from "./db.js";
 import { ACK, mentionsOf } from "./guri.js";
 
-const MAX_CHAIN = 50; // messages between what a person asked for and its answer
+export const MAX_CHAIN = 20; // times that agents wake each other, by a task, a message or an @, before they ask the person
 
 /** @param {import("./guri.js").Guri} guri */
 export function createAttention(guri) {
@@ -58,7 +58,7 @@ export function createAttention(guri) {
     return message ? [message, ...(message.person ? [] : causesOf(message))] : [];
   }
   /** Who asked for what a bot wrote: a person, also when the bots gave each other parts of it. */
-  const askedBy = (message) => causesOf(message).slice(0, MAX_CHAIN).find(({ person }) => person)?.author;
+  const askedBy = (message) => causesOf(message).find(({ person }) => person)?.author;
   /** Whether a bot wrote it for another one, or for itself in another channel. */
   const isTask = (message) => !message.person && !message.content.system && guri.botsIn(message.path).some((bot) => (bot !== message.author || message.content.sent) && guri.asks(bot, message));
 
@@ -85,7 +85,8 @@ export function createAttention(guri) {
     /** Whether a screen of a person has a channel in front of them. */
     isLooking: (person, channel) => guri.screens(person).some(({ looking }) => looking === channel),
     reasonFor,
-    causesOf,
+    /** Whether agents led to a message so many times, without a person in between, that it wakes nobody. */
+    isTooLong: (message) => causesOf(message).filter(({ person }) => !person).length >= MAX_CHAIN,
     /** The person who asked for the first of the things that led to a message. */
     starterOf: (message) => message.person ? message.author : askedBy(message),
     /** Why the screens of a person have to tell them of a message, if they do: not of what they have seen or are looking at. */

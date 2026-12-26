@@ -318,7 +318,7 @@ test("agents that send messages to each other, or open tasks, without end stop, 
       write(guri, "@guri go on", channel);
       await settle(guri);
       expect(count() - before).toBe(20);
-      expect(lastRead()).toContain("20 tasks and messages led to this one. Ask the person");
+      expect(lastRead()).toContain("20 turns of agents led to this one. Ask the person");
     }
   }
   const five = [1, 2, 3, 4, 5].map((i) => `bot${i}`);

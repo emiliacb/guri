@@ -6,10 +6,10 @@
  * There is nothing to keep of a task but its messages. The first one, with `task`, is what it was asked, and what each state is comes
  * from there and from the last thing that its agent said: with `end` it said how it ended.
  */
+import { MAX_CHAIN } from "./attention.js";
 import { Fatal } from "./db.js";
 import { askedIn, decide } from "./turns.js";
 
-const MAX_CHAIN = 20; // tasks and messages to other channels that led one to another, without a person in between
 const AGAIN = "Try again";
 const SKIP = "Skip it";
 
@@ -109,7 +109,7 @@ export function createTasks(guri) {
   }
 
   function checkChain(asked) {
-    if (guri.attention.causesOf({ content: { asked } }).filter(({ content }) => content.sent).length >= MAX_CHAIN) throw new Fatal(`${MAX_CHAIN} tasks and messages led to this one. Ask the person before you go on`);
+    if (guri.attention.isTooLong({ content: { asked } })) throw new Fatal(`${MAX_CHAIN} turns of agents led to this one. Ask the person before you go on`);
   }
 
   function open({ agent, goal, text, name, waits = [] }, { bot, starter, channel: from, work }) {
