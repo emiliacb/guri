@@ -3,6 +3,8 @@
  * any screen draws it. The browser loads this file too.
  */
 
+import { when } from "./thread.js";
+
 /** The texts go in one line. */
 export const line = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
@@ -62,7 +64,7 @@ export function readView({ kind = "list", title, rows = [], columns = [], pages 
   const read = {
     list: () => ({ items: rowsOf(rows) }),
     board: () => ({ items: [], columns: columnsOf(columns) }),
-    pages: () => ({ items: [], pages: pagesOf(pages), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, tasks: page.tasks ?? [], agents: page.agents ?? [], outline: page.outline ?? [], lists: page.lists ?? [] } }),
+    pages: () => ({ items: [], pages: pagesOf(pages), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, tasks: page.tasks ?? [], agents: page.agents ?? [], outline: page.outline ?? [], lists: (page.lists ?? []).map(({ rows: links, ...list }) => ({ ...list, rows: links.map(({ text, at, ...link }) => ({ ...link, text: [text, at && when(at)].filter(Boolean).join(", ") })) })) } }),
   };
   if (!Object.hasOwn(read, kind)) throw new Error(`no screen can show a view of the kind ${line(kind)}`);
   return { kind, title: line(title), ...read[kind]() };
