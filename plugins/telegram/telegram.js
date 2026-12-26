@@ -56,8 +56,8 @@ async function ask(who, method, input, { ms = REQUEST_MS, signals } = {}) {
   }
 }
 
-/** @returns {Promise<string>} in base64 */
-async function download(who, id) {
+/** bridge/telegram/image, in base64 */
+export async function image({ id }, who) {
   const { file_path: path } = await ask(who, "getFile", { file_id: id });
   const { status, body } = await reach(who, `${urlOf(who)}/file/bot${who.key}/${path}`, {}, REQUEST_MS);
   if (status !== 200) throw new Error(`Telegram did not give the photo (${status})`);
@@ -67,7 +67,7 @@ async function download(who, id) {
 // ─── What arrives ────────────────────────────────────────────────────────────────────────────────
 
 /** @returns {import("../../src/bridges.js").Received | undefined} nothing for what is not from one person alone with the bot: others would read the answers */
-function read(update, message, who) {
+function read(update, message) {
   const { chat, from, text, caption = "", photo } = message;
   if (chat.type !== "private" || !from || from.is_bot || from.id !== chat.id) return undefined;
   const received = { id: `${update}/${message.message_id}`, from: String(from.id), name: [from.first_name, from.last_name].filter(Boolean).join(" ") };
@@ -75,20 +75,20 @@ function read(update, message, who) {
   if (FOREIGN.some((field) => message[field])) return { ...received, refuse: NOT_YOURS };
   if (text !== undefined) return { ...received, text: text.replace(/^\/start\b/, "") }; // what the button to begin writes
   const best = photo?.filter(({ file_size: size = 0 }) => size <= MAX_FILE).sort((a, b) => b.width * b.height - a.width * a.height)[0];
-  return best ? { ...received, text: caption, images: [() => download(who, best.file_id)] } : { ...received, refuse: NOT_TEXT };
+  return best ? { ...received, text: caption, images: [best.file_id] } : { ...received, refuse: NOT_TEXT };
 }
 
 /** bridge/telegram/open */
 export async function open(_, who) {
-  const { signal, receive } = who;
+  const { signal, call } = who;
   let offset; // Telegram forgets what comes before it
 
   while (!signal.aborted) {
     const updates = await ask(who, "getUpdates", { offset, timeout: POLL_SECONDS, allowed_updates: ["message"] }, { ms: POLL_SECONDS * 1_000 + REQUEST_MS, signals: [signal] })
       .catch((error) => { throw error.badToken ? new Fatal(error.message) : error; });
     for (const { update_id: update, message } of updates) {
-      const received = message && read(update, message, who); // an edited one is not a message: the bot has already read it as it was
-      if (received) await receive(received);
+      const received = message && read(update, message); // an edited one is not a message: the bot has already read it as it was
+      if (received) await call("bridge/receive", { bridge: "telegram", ...received });
       if (signal.aborted) return;
       offset = update + 1;
     }

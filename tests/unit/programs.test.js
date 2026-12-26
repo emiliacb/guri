@@ -202,6 +202,35 @@ test("a plugin never gets the key or the way to log in of another one, also if i
   }
 });
 
+test("a bridge gives each message once, whenever its program dies, and only for itself", async () => {
+  const dir = createData();
+  addPlugin(dir, "pigeon", `import { existsSync, writeFileSync } from "node:fs";
+    const dieOnce = (where) => { if (existsSync(where)) return; writeFileSync(where, ""); process.kill(process.pid, "SIGKILL"); };
+    export async function open(_, { signal, dir, call }) {
+      await call("bridge/receive", { bridge: "pigeon", id: "a", from: "7", text: "one", images: ["x"] });
+      dieOnce(dir + "/saved");
+      await call("bridge/receive", { bridge: "pigeon", id: "b", from: "7", text: "two" });
+      await new Promise((done) => signal.addEventListener("abort", done));
+    }
+    export const image = (_, { dir }) => { dieOnce(dir + "/asked"); return "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="; };
+    export const send = () => {};`, {
+    about: { uses: ["bridge/receive"] }, ...Object.fromEntries(["open", "image", "send"].map((name) => [`bridge/pigeon/${name}`, { function: name, help: "is for the tests" }])),
+  });
+  addPlugin(dir, "peek", "export const peek = (_, { call }) => call('bridge/receive', { bridge: 'pigeon', from: '7', text: 'as emilia' });", { about: { uses: ["bridge/receive"] }, "peek/try": { function: "peek", help: "tries" } });
+  close(createGuri(dir));
+  const guri = new Guri(dir);
+  guris.push(guri);
+  guri.onNotice = () => {};
+  guri.bridges.replaceLinks(() => false, { bridge: "pigeon", from: "7", name: "", person: "emilia", channel: guri.channelId("terminal") });
+  await expect(guri.call("peek/try")).rejects.toMatchObject({ status: 403, message: "the plugin peek does not open the bridge pigeon" });
+  guri.bridges.open();
+  const texts = () => guri.find("m.author = 'emilia'").map(({ content }) => content.text);
+  await until(() => texts().includes("two"), "the second one", 10_000);
+  expect(texts()).toEqual([expect.stringMatching(/^one\n!?\[/), "two"]);
+  expect(texts()[0]).not.toContain("could not read");
+  guri.stopping.resolve();
+}, 15_000);
+
 test("an answer that takes longer than Bun waits arrives", async () => {
   const guri = openSlow();
   write(guri, "wait 13000");

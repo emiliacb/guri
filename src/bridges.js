@@ -136,6 +136,7 @@ export class Bridges {
       try {
         marks.push(await guri.call("POST /images", { data: await image() }, { person: link.person }));
       } catch (error) {
+        if (error.stopped) throw error; // the next program gets the message again, with the image
         if (!said) return tell(`I could not read the image, so nobody got this message: ${error.message}`);
         marks.push("[it came with an image that guri could not read]");
       }

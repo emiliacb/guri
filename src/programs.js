@@ -100,18 +100,19 @@ export function createPrograms(guri) {
       const signal = AbortSignal.any([ended.signal, more.signal].filter(Boolean));
       const who = { person, starter, bot, tool, channel, address, screen: screen && { id: screen.id } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, signal } });
+      const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
       try {
         const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
           unix, signal, method: "POST", headers: { authorization: `Bearer ${token}` },
           body: JSON.stringify({ input, who: { ...who, ...facts }, gateway: { unix: gateway ??= open(), token: pass } }),
           redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
-        }).catch(() => { throw new Error(`the program of the plugin ${one.plugin} stopped in the middle`); });
+        }).catch(stopped);
         if (response.headers.has(PAGE)) {
           response.headers.delete(PAGE);
           return new Response(await response.arrayBuffer(), response);
         }
-        const output = await response.json();
+        const output = await response.json().catch(stopped);
         if (response.ok) return output;
         throw Object.assign(new (output.fatal ? Fatal : Error)(output.error), { badAccount: output.badAccount, status: response.status });
       } finally {
