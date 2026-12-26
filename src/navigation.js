@@ -144,7 +144,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   function turn(step) {
     const { kind } = center.shown() ?? {};
     const now = sides.where() ?? (center.hasKeys() ? "center" : "text");
-    const has = { text: !center.covers(), left: true, center: center.covers() || kind === "pages", right: kind !== "board" && !sides.isEmpty("right") };
+    const has = { text: !center.covers(), left: true, center: center.covers() || kind === "pages", right: kind !== "board" };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
     const next = parts[(parts.indexOf(now) + step + parts.length) % parts.length];
     release();
@@ -293,7 +293,6 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     sidebar: sides.sidebar,
     /** What is there instead of a conversation, as createCenter() says. */
     center,
-    isEmpty: sides.isEmpty,
     news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
     options: sides.options,

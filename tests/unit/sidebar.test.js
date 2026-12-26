@@ -40,9 +40,11 @@ test("what is new in the channels that a view shows is a mark in its link", () =
 });
 
 test("the tasks are at the right by their part, and not with the conversations", () => {
-  expect(sides.isEmpty("right")).toBe(true);
   sides.enter("right");
-  expect(sides.isOpen()).toBe(false);
+  expect(sides.sidebar("right")).toMatchObject({ rows: [], onBar: true });
+  for (const key of ["down", "up", "right", "left"]) sides.press(key);
+  expect(sides.where()).toBe("right");
+  sides.close();
   app.known.push({ id: 7, name: "@guri/publish it", usual: "all", task: task("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", task: task("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", task: task("guri", "done", { result: "ready" }) });
   expect(titles()).toEqual(["Board", "Wiki", "Go to or create…", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
   expect(titles("right")).toEqual(["prices", "publish it", "Archived"]);

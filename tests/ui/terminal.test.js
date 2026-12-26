@@ -41,7 +41,7 @@ test("the left arrow opens the channels and the conversations, and Escape goes b
   await press(LEFT);
   await chooses("#terminal");
   await press(ESCAPE, RIGHT);
-  await until(() => !chosen()); // there is no work of an agent to show at the right
+  await chooses("All"); // the agents at the right
   await press("text");
   await sees("text");
   await press("\x15");
@@ -223,7 +223,7 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
 });
 
 test("the views of the plugins are tabs of the left sidebar, which are only asked for when they are seen", async () => {
-  terminal.screen.terminal.resize(130, 24);
+  terminal.screen.terminal.resize(160, 24);
   await press("#terminal\r");
   await sees("Channels            +");
   addViews(guri);
@@ -348,7 +348,7 @@ test("a whole message is copied as it was written, and a part of one as it is se
 test("who was invited chooses their password", async () => {
   const { link } = await guri.call("POST /invites", { name: "bea" }, { person: "emilia" });
   let said = "";
-  const other = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 130, rows: 24, data: (_, data) => { said += plain(new TextDecoder().decode(data)); } }, env: { ...process.env, TERM: "xterm-256color" } });
+  const other = Bun.spawn([process.execPath, join(code, "src", "main.js"), "tui", "--dir", guri.dir], { terminal: { cols: 160, rows: 24, data: (_, data) => { said += plain(new TextDecoder().decode(data)); } }, env: { ...process.env, TERM: "xterm-256color" } });
   for (const [label, line] of [["Username", "bea"], ["Password", ""], ["Invitation", link.split("=")[1]], ["New password", "the password of bea"], ["Again", "the password of bea"]]) {
     await until(() => said.includes(label), label);
     other.terminal.write(`${line}\r`);

@@ -62,14 +62,15 @@ test("the arrows open what a row has inside, and close it", async () => {
   await press("ArrowRight");
   await press("Escape");
   await press("ArrowRight");
-  await cdp("Input.insertText", { text: "x" }); // there is nothing at the right to go to
-  expect(await value('[document.activeElement.id, document.activeElement.value, document.querySelector("#right").checkVisibility()].join()')).toBe("field,x,false");
+  await until(() => value('document.querySelector("#right .agent.chosen")?.innerText === "All"'), "the agents at the right");
+  await press("Escape");
+  await cdp("Input.insertText", { text: "x" });
+  expect(await value('[document.activeElement.id, document.activeElement.value].join()')).toBe("field,x");
   await press("Backspace");
 });
 
 test("the private conversations are under the channels, and Space opens one and stays, without the arrows opening others", async () => {
   await press("ArrowLeft");
-  await press("Tab");
   await press("ArrowDown");
   await press("ArrowDown");
   await shows("direct", ">ana,guri,helper");
@@ -328,7 +329,7 @@ test("the list of the names closes while a view covers the text", async () => {
 
 test("a narrow page hides the sidebars", async () => {
   const widths = () => value('["left", "right"].map((id) => document.getElementById(id).offsetWidth > 0).join()');
-  expect(await widths()).toBe("true,false"); // the right one has nothing to show
+  expect(await widths()).toBe("true,true");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 700, height: 600, deviceScaleFactor: 1, mobile: false });
   await until(async () => await widths() === "false,false", "no sidebars");
   await press("ArrowLeft");

@@ -155,7 +155,7 @@ test("people go before the agents, in a circle, also the ones with nothing writt
 });
 
 test("a hidden sidebar is still hidden after the page is loaded again", async () => {
-  const side = () => value('[...document.querySelectorAll("#header .side")].filter((one) => one.checkVisibility()).map((one) => [one.ariaLabel, one.querySelector(".news").checkVisibility()].join()).join(" · ")'); // the right one has nothing to show
+  const side = () => value('((one) => [one.ariaLabel, one.querySelector(".news").checkVisibility()].join())(document.querySelector("#header .side"))');
   await write("#sales");
   await opens("#sales");
   expect(await side()).toBe("Hide the left sidebar,false"); // what is new is next to its name
@@ -188,6 +188,7 @@ test("on a phone everything to press is big enough, and nothing is out of the pa
   expect(await value("document.documentElement.scrollWidth")).toBe(390);
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
   await cdp("Emulation.clearDeviceMetricsOverride");
+  await has("#right", "Nothing needs you.");
 });
 
 test("the person leaves from their menu", async () => {

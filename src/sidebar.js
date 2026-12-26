@@ -84,7 +84,6 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
     const all = tabsAt(where);
     return (all.find(({ path }) => path === state.tabs[where]) ?? all[0])?.path;
   }
-  const isEmpty = (where) => whole && where === "right" ? !app.places().some(hasTask) : !tabsAt(where).length;
   /** Whether what a row has inside is seen. The way to the conversation on the screen is open, unless it was closed since it is there. */
   function isUnfolded(item, isOpen) {
     const { open, channel } = state.unfolded[item.id] ?? {};
@@ -211,7 +210,7 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
 
   /** Gives the keys to a sidebar, on a row. Without one, on the one that is open. */
   function enter(where, id) {
-    if (!isEmpty(where)) side = { where, id };
+    side = { where, id };
   }
 
   /** Shows another tab, which takes the keys. */
@@ -443,7 +442,6 @@ export function createSidebars({ app, go, edit, tell = () => {}, seek = () => {}
       side = choosing && { where, id, clicked: true, choosing };
     },
     act,
-    isEmpty,
     enter,
     /** Shows what a row has inside, or not. */
     unfold(where, id) {

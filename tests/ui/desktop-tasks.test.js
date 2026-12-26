@@ -27,9 +27,8 @@ beforeAll(async () => {
 });
 afterAll(() => desktop.stop());
 
-test("there is nothing at the right until there is a task", () => {
-  expect(shown()).not.toContain("Nothing needs you.");
-  expect(desktop.nodes().some(({ label }) => label?.endsWith("the right sidebar"))).toBe(false);
+test("the right says that nothing needs the person until there is a task", () => {
+  expect(shown()).toContain("Nothing needs you.");
 });
 
 test("each task is in its part, and not at the left", async () => {

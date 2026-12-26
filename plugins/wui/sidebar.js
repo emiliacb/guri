@@ -313,7 +313,6 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     chosen: () => list.parentNode.querySelector(".chosen:not(.tab)"),
     row: () => shown?.rows[shown.chosen],
     focused: () => Boolean(shown?.focused),
-    isEmpty: () => navigation.isEmpty(where),
     /** Opens the field for a channel inside this row. */
     addInside(row) {
       if (row.more && !row.unfolded) navigation.unfold(where, row.id);

@@ -36,9 +36,9 @@ function work(all) {
   guri.onChange();
 }
 
-test("the right sidebar is there while there is work, with each task in its part", async () => {
+test("the right sidebar says that nothing needs the person, and then has each task in its part", async () => {
   await press("#sales\r");
-  expect(seen()).not.toContain("Needs attention");
+  await sees("Nothing needs you.");
   work({
     prices: { agent: "helper", state: "needs", needs: prices },
     header: { agent: "guri", state: "working", step: "Using bash", since: at - 65_000 },
