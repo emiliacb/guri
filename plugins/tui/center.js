@@ -7,13 +7,14 @@ import { face, scrolled } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
 
 const COLUMN = 22; // the narrowest column of a board, and with less they go one below the other
+const LIST = 30; // the same for the lists below a page
 const TREE = 24; // columns of the pages, next to the one that is open
 const BESIDE = 80; // columns from which they are next to it
 const NOTE_ROWS = 2; // of what a card says
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: import("./hits.js").Row[], naming: any }} Ways `extra` is what goes at the end, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: import("./hits.js").Row[], naming: any }} Ways `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -50,16 +51,26 @@ function cardLines({ id, title, text, note, agent, mark, since, live }, width, {
   return { index: id, rows: [...rows.map((row) => rowOf({ text: row, run: () => run(id) })), ""] };
 }
 
-/** The columns next to each other, or one below the other. */
-function boardLines(columns, width, on) {
-  const isWide = width >= columns.length * COLUMN;
-  const size = isWide ? Math.floor(width / columns.length) : width;
-  const lists = columns.map(({ title, cards }) => [{ rows: [paint(1, fit(clean(title), size - 1)), ""] }, ...(cards.length ? cards.map((card) => cardLines(card, size, on)) : [{ rows: [paint(90, "Nothing"), ""] }])]);
+/** Some lists next to each other, or one below the other if they would be narrower than `least`. `draw` gives the lines of one, as wide as it can be. */
+function beside(all, width, least, chosen, draw) {
+  const isWide = width >= all.length * least;
+  const size = isWide ? Math.floor(width / all.length) : width;
+  const lists = all.map((one, i) => draw(one, size, i));
   if (!isWide) return lists.flat();
   const rows = lists.map((lines) => lines.flatMap((line) => line.rows.map((row) => ({ row, index: line.index }))));
   const height = Math.max(...rows.map((list) => list.length));
-  return Array.from({ length: height }, (_, i) => ({ rows: [rowOf(...rows.map((list) => filled(list[i]?.row ?? "", size)))], index: rows.map((list) => list[i]?.index).find((id) => id !== undefined && id === on.chosen) }));
+  return Array.from({ length: height }, (_, i) => ({ rows: [rowOf(...rows.map((list) => filled(list[i]?.row ?? "", size)))], index: rows.map((list) => list[i]?.index).find((id) => id !== undefined && id === chosen) }));
 }
+
+const boardLines = (columns, width, on) => beside(columns, width, COLUMN, on.chosen, ({ title, cards }, size) =>
+  [{ rows: [paint(1, fit(clean(title), size - 1)), ""] }, ...(cards.length ? cards.map((card) => cardLines(card, size, on)) : [{ rows: [paint(90, "Nothing"), ""] }])]);
+
+/** The pages that a list has, each one in a row. */
+const listLines = (lists, width, on) => beside(lists, width, LIST, on.chosen, ({ title, rows }, size, list) => [{ rows: [paint(90, ` ${clean(title)}`)] }, ...rows.map(({ title: name, text }, i) => {
+  const id = `row ${list} ${i}`;
+  const link = short(clean(name), text ? Math.floor(size / 2) : size - 3);
+  return { index: id, rows: [rowOf(" ", { text: paint(id === on.chosen ? 7 : "4;36", link), run: () => on.run(id) }, paint(90, `  ${short(clean(text), Math.max(1, size - 4 - Bun.stringWidth(link)))}`))] };
+}), { rows: [""] }]);
 
 /** The headings of the page that is open. */
 const outlineLines = ({ page }, width, { chosen, run }) => page?.outline.length ? [{ rows: ["", paint(90, " On this page")] }, ...page.outline.map(({ title, depth }, i) => {
@@ -119,9 +130,10 @@ function pageLines(view, width, on) {
     ...(body?.text ? bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
     ...(body?.text ? [{ rows: [""] }] : []),
     ...said(view, width),
-    ...lists.flatMap(({ title: name, rows }, list) => [{ rows: [paint(90, ` ${clean(name)}`)] }, ...rows.map((row, i) => ({ index: `row ${list} ${i}`, rows: [rowOf(" ", { text: paint(`row ${list} ${i}` === on.chosen ? 7 : "4;36", clean(row.title)), run: () => on.run(`row ${list} ${i}`) }, paint(90, `  ${short(clean(row.text ?? ""), Math.max(1, width - 4 - Bun.stringWidth(row.title)))}`))] })), { rows: [""] }]),
     ...tasks.map(({ id, name, task }) => ({ index: `task ${id}`, rows: [rowOf({ text: ` ${face(task.agent, on.colorOf(task.agent))}${paint(`task ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`task ${id}`) })] })),
-    { rows: on.extra },
+    ...(tasks.length ? [{ rows: [""] }] : []),
+    ...(on.extra.length ? [{ rows: [...on.extra, ""] }] : []),
+    ...listLines(lists, width, on),
   ];
 }
 
