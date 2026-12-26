@@ -334,8 +334,8 @@ export class Guri extends Db {
       const { key, view, by } = { ...before, ...facts };
       if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
       const run = async (input, who = {}) => {
-        const given = { key: key && this.keys[key.name], settings: this.config[when] ?? this.opened?.[when], dir: this.dir, owner: this.owner(), url: this.url };
-        if (facts.uses || path.startsWith("provider/")) return this.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, given); // the others are still imported here
+        const given = { key: key && this.keys[key.name], settings: when ? this.config[when] ?? this.opened?.[when] : this.config[plugin], dir: this.dir, owner: this.owner(), url: this.url };
+        if (facts.uses || path.startsWith("provider/")) return this.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { ...given, origins: this.origins, ...this.askedBy(who) }); // the others are still imported here
         const run = await this.plugins.functionOf(plugin, name);
         return run(input, { ...who, ...given, guri: this, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
       };
@@ -352,6 +352,16 @@ export class Guri extends Db {
       const agent = kind === "agent" ? name : undefined;
       return (kind ? models ?? [agent].filter(Boolean) : []).map((model) => ({ name: model, path, agent, account: paths.get(path.replace(/ask$/, "account")) }));
     });
+  }
+
+  /** What a plugin has to know of the turn of a bot: whether it was a person who `asked`, or a plugin in their name, and whether who began it is `alone`, so nobody else reads the answer. */
+  askedBy({ tool, work, channel, starter }) {
+    if (!tool) return {};
+    const row = work.rows.find(({ asks }) => asks);
+    return {
+      asked: row?.person ? row.content.asked ? "plugin" : "person" : undefined,
+      alone: this.tasks.placesOf(channel).every((path) => this.pair(path) && path.split("/").slice(0, 2).includes(starter)),
+    };
   }
 
   /** Runs a path for the code of guri or of a plugin, which can run them all. `who` is in whose name. */

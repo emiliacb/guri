@@ -117,6 +117,12 @@ export function createPaths(guri) {
     } finally { save(guri, person, name, secret); }
   }
 
+  /** Whose secret a plugin asks for: of who began the turn, also when another bot gave the task, or of the owner. Never the one of another plugin. */
+  function keeperOf({ name, owner }, { plugin, bot, starter, person }) {
+    if (plugin && !name.startsWith(`${plugin}/`)) throw new Fatal(`the secrets of the plugin ${plugin} start with ${plugin}/`, 403);
+    return owner ? guri.owner() : bot ? starter ?? person : person;
+  }
+
   const workspace = join(guri.dir, "workspace");
 
   return {
@@ -193,6 +199,7 @@ export function createPaths(guri) {
       run: ({ screen, channel, message }, { person }) => guri.look(person, Number(screen), channel ? guri.enter(channel, person) : undefined, message),
     },
 
+    "pass/keep": { by: "plugin", help: "go on for some minutes after it answers, for the same person", run: (_, { pass }) => guri.programs.keep(pass) },
     "view/refresh": { by: "plugin", params: ["path"], help: "tell the screens that what a view shows changed", run: ({ path }) => guri.onRefresh(path) },
     "path/call": {
       by: "bot", as: "call", params: ["path", "input?"], help: "use any path that a bot can reach, with its input as JSON",
@@ -301,8 +308,8 @@ export function createPaths(guri) {
       },
     },
     "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, "") : guri.connect(name, model, null) },
-    "secret/read": { params: ["name"], help: "a secret that a plugin keeps for the person who asks, by its name, like <plugin>/<what>, or nothing if there is none", run: ({ name }, { person }) => read(guri, person, name) },
-    "secret/save": { params: ["name", "secret?"], help: "keep a secret for the person who asks. Without it, they can write it with PUT /agents/:name/accounts/:model, and with null it is forgotten", run: ({ name, secret = "" }, { person }) => save(guri, person, name, secret) },
+    "secret/read": { by: "plugin", params: ["name", "owner?"], help: "read a secret that it keeps for the person who asks, or for the owner", run: (input, who) => read(guri, keeperOf(input, who), input.name) },
+    "secret/save": { by: "plugin", params: ["name", "secret?", "owner?"], help: "keep a secret for the person who asks, or for the owner", run: ({ secret = "", ...input }, who) => save(guri, keeperOf(input, who), input.name, secret) },
     "PUT /agents/:name/away": {
       by: "person bot", params: ["name?", "bridge?"], help: "choose where you are told of what no screen of yours has seen: the name of a service that you linked in the settings, or empty for nowhere. It only says who wrote and where",
       call: '{bridge}: chooses where the person who asks is told of what no screen of theirs has seen: the name of a service that they linked, or "" for nowhere. It only says who wrote and where, and you cannot write in it.',

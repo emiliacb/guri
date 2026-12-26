@@ -127,7 +127,7 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
   await expect(peek(ana, "GET /messages", { channel: "guri/emilia" })).rejects.toMatchObject({ status: 403, message: "#guri/emilia is private" });
   for (const path of ["GET /agents", "secret/read", "program/run", "model/ask", "POST /invites"]) await expect(peek(emilia, path, { name: "x" })).rejects.toMatchObject({ status: 403, message: `the plugin peek cannot ask for ${path}` });
   const { signal, ...who } = await peek(ana, "peek/own");
-  expect(who).toEqual({ person: "ana", dir, owner: "emilia", url: guri.url });
+  expect(who).toEqual({ person: "ana", dir, owner: "emilia", url: guri.url, origins: guri.origins, address: "this computer", screen: { id: expect.any(Number) } });
   expect(await emilia.ask("GET /health?path=GET%20%2Fhealth")).toEqual({ ok: true }); // the one that it replaced
   // Replacing a path does not give what it did to who could not have it.
   const denied = { status: 403 };
@@ -144,6 +144,37 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
   }
   const { sections } = await emilia.ask("GET /settings?section=plugins");
   expect(sections[0].groups[0].options.find(({ name }) => name === "plugin.peek").help).toStartWith("Looks. It uses of guri: the channels that you are in");
+});
+
+test("a plugin has only its own secrets, settings and login, and a pass that lasts is of the same person", async () => {
+  const dir = createData();
+  const code = "export const peek = async ({ path, input, last }, { call }) => { const { text } = last ? await call('pass/keep') : {}; globalThis.keptOfPeek = (...what) => call(...what, text); return call(path, input, text); }; export const page = () => new Response('<p>hi', { status: 418, headers: { 'content-type': 'text/html', 'x-more': 'yes' } });";
+  const uses = ["GET /messages", "secret/read", "secret/save", "config/save", "login/open", "login/link", "pass/keep"];
+  for (const name of ["peek", "other"]) addPlugin(dir, name, code.replaceAll("peek =", `${name} =`), {
+    about: { uses }, [`POST /${name}`]: { function: name, help: "asks", by: "person", params: ["path", "input?", "last?"] }, [`GET /${name}/page`]: { function: "page", help: "a page", by: "guest" },
+    [`POST /logins/${name}`]: { function: name, help: "logs in", by: "guest", login: name },
+  });
+  const guri = createGateway(dir);
+  guris.push(guri);
+  const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).login("ana")];
+  await emilia.ask("POST /messages", { channel: "guri/emilia", text: "PRIVATE" });
+  const save = { path: "secret/save", input: { name: "other/key", secret: "SECRET" } };
+  const read = { path: "secret/read", input: { name: "other/key" } };
+  await emilia.ask("POST /other", save);
+  expect(await emilia.ask("POST /other", read)).toEqual({ text: "SECRET" });
+  expect(await ana.ask("POST /other", read)).toEqual({});
+  for (const one of [read, save]) await expect(emilia.ask("POST /peek", one)).rejects.toMatchObject({ status: 403, message: "the secrets of the plugin peek start with peek/" });
+  for (const path of ["login/open", "login/link"]) await expect(emilia.ask("POST /peek", { path, input: { way: "other", account: "7" } })).rejects.toMatchObject({ status: 403, message: "the plugin peek does not log in with other" });
+  await emilia.ask("POST /peek", { path: "config/save", input: { name: "other", values: { a: "1" } } });
+  expect([guri.config.peek, guri.config.other]).toEqual([{ a: "1" }, undefined]);
+
+  await ana.ask("POST /other", { ...read, last: true });
+  expect(await globalThis.keptOfPeek("secret/read", { name: "other/key" })).toEqual({});
+  await expect(globalThis.keptOfPeek("GET /messages", { channel: "guri/emilia" })).rejects.toMatchObject({ status: 403 });
+  await expect(globalThis.keptOfPeek("pass/keep")).rejects.toMatchObject({ status: 403 });
+
+  const page = await fetch(`${guri.url}/peek/page`);
+  expect([page.status, await page.text(), page.headers.get("x-more"), page.headers.get("guri-page")]).toEqual([418, "<p>hi", "yes", null]);
 });
 
 test("an answer that takes longer than Bun waits arrives", async () => {

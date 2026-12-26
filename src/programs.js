@@ -9,7 +9,8 @@
  *
  * In `gateway` there is where the plugin can ask for other paths while it does that one, and a pass: a token that says for whom, so the plugin
  * never does. With it the plugin reaches its own paths, the ones that its "uses" names if that person or bot can, and the one that it is
- * doing, which is then the one that it replaced. The pass ends with the request, and so does all that was asked with it.
+ * doing, which is then the one that it replaced. The pass ends with the request, and so does all that was asked with it. For what comes after,
+ * like a browser that comes back from a login, pass/keep gives another one of the same person, which ends on its own.
  */
 import { rmSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +20,8 @@ import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
 const NEVER = /password|\/(invites|sessions)/; // what no plugin can ask for, whatever its "uses" says
+const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
+const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
 let sockets = 0;
 /** The name of the plugin is not in it, because the path of a socket fits in 104 characters. */
 const newSocket = () => `plugins-${sockets++}.sock`;
@@ -34,7 +37,8 @@ export function createPrograms(guri) {
   function enter(token, found) {
     const pass = passes.get(token);
     if (!pass) throw new Fatal("only a plugin can ask here, while it does something", 403);
-    const { who, one } = pass;
+    const { one } = pass;
+    const who = { ...pass.who, plugin: one.plugin, pass: token };
     const { path, plugin, replaces } = found;
     const before = path === one.path ? one.before : undefined;
     const { by = "", run } = before ?? found;
@@ -66,8 +70,8 @@ export function createPrograms(guri) {
         reject(new Error("the program of the plugins could not open"));
       },
     });
-    // Its input closes however the gateway ends, and a program that never stops working would not know it.
-    const guard = Bun.spawn(["sh", "-c", `read _; kill -9 ${program.pid}`], { stdin: "pipe", stdout: "ignore", detached: true });
+    // Its input closes however the gateway ends, and a program that never stops working would not know it. The others have a second to end what they opened.
+    const guard = Bun.spawn(["sh", "-c", `read _; sleep 1; kill -9 ${program.pid}`], { stdin: "pipe", stdout: "ignore", stderr: "ignore", detached: true });
     programs.set(name, promise);
     return promise;
   }
@@ -75,24 +79,38 @@ export function createPrograms(guri) {
   const me = {
     /** @returns {Promise<{ unix: string, token: string }>} where the program of a plugin answers */
     open: async (plugin) => programs.get(programOf(plugin)) ?? start(programOf(plugin)),
+    /** Another pass for who has this one, that does not end with the request. */
+    keep(token) {
+      const { one, who: { signal, work, ...who }, kept } = passes.get(token);
+      if (kept) throw new Fatal("that pass is already one that lasts", 403);
+      const pass = crypto.randomUUID();
+      passes.set(pass, { one, who, kept: true });
+      setTimeout(() => passes.delete(pass), KEEP_MS).unref();
+      return pass;
+    },
     /**
      * Runs the function that does a path, with what fits in JSON.
      * @param {{ path: string, plugin: string, function: string, uses?: string[], before?: import("./guri.js").Path }} one
      * @param {object} facts what the plugin knows besides who asks
      */
-    async ask(one, input, { person, starter, bot, tool, channel, ...more }, facts) {
+    async ask(one, input, { person, starter, bot, tool, channel, address, screen, ...more }, facts) {
       const { unix, token } = await me.open(one.plugin);
       const pass = crypto.randomUUID();
       const ended = new AbortController();
       const signal = AbortSignal.any([ended.signal, more.signal].filter(Boolean));
-      const who = { person, starter, bot, tool, channel };
+      const who = { person, starter, bot, tool, channel, address, screen: screen && { id: screen.id } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, signal } });
       try {
         const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
           unix, signal, method: "POST", headers: { authorization: `Bearer ${token}` },
           body: JSON.stringify({ input, who: { ...who, ...facts }, gateway: { unix: gateway ??= open(), token: pass } }),
+          redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
         }).catch(() => { throw new Error(`the program of the plugin ${one.plugin} stopped in the middle`); });
+        if (response.headers.has(PAGE)) {
+          response.headers.delete(PAGE);
+          return new Response(await response.arrayBuffer(), response);
+        }
         const output = await response.json();
         if (response.ok) return output;
         throw Object.assign(new (output.fatal ? Fatal : Error)(output.error), { badAccount: output.badAccount, status: response.status });
@@ -123,8 +141,11 @@ export function servePlugins(plugins, unix) {
         const [, plugin, name] = new URL(request.url).pathname.split("/");
         const run = await plugins.functionOf(plugin, name);
         const { input, who, gateway } = await request.json();
-        const { call } = Object.assign(connect(gateway), { token: gateway.token });
-        return Response.json(await run(input, { ...who, signal: request.signal, call: (path, more) => call(path.includes(" ") ? path : `POST /${path}`, more) }) ?? null);
+        const call = (path, more, token = gateway.token) => Object.assign(connect(gateway), { token }).call(path.includes(" ") ? path : `POST /${path}`, more);
+        const output = await run(input, { ...who, signal: request.signal, call });
+        if (!(output instanceof Response)) return Response.json(output ?? null);
+        output.headers.set(PAGE, "1");
+        return output;
       } catch (error) {
         return Response.json({ error: error.message, fatal: error instanceof Fatal || error.fatal, badAccount: error.badAccount }, { status: error.status ?? 400 });
       }
