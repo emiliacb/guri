@@ -3,19 +3,19 @@
  */
 
 /** The same that edit() of guri.js lets: it looks at what a message said first, and a command that a person wrote was never changed. */
-export const canEdit = ({ person, edited, content: { text, system, child, first, ended } }) => Boolean(text) && !system && !child && !first && !ended && !(person && !edited && text.startsWith("/"));
+export const canEdit = ({ person, edited, content: { text, system, child, first, ended, quiet } }) => Boolean(text) && !system && !child && !first && !ended && !quiet && !(person && !edited && text.startsWith("/"));
 
 const CHANGED = 409; // what the gateway answers to who did not have the last version
 
 /**
- * Saves a message over the version that it had.
+ * Saves a message over the version that it had, or a page, which has its own way in `save`.
  * @returns {Promise<any>} the message as somebody else left it before, if this one is not saved because of that
  */
-export async function saveText(app, { id, channel }, text, from) {
+export async function saveText(app, { id, channel, save, last: lastOf = () => app.messages(channel).find((one) => one.id === id) }, text, from) {
   try {
-    await app.call("PATCH /messages/:id", { id, text, from });
+    await (save ? save(text, from) : app.call("PATCH /messages/:id", { id, text, from }));
   } catch (error) {
-    const last = app.messages(channel).find((one) => one.id === id);
+    const last = await lastOf();
     if (error.status !== CHANGED || !last?.edited) throw error;
     return last;
   }
@@ -53,14 +53,14 @@ export function createEditing({ app, field, redraw }) {
   }
 
   return {
-    /** The message that is being changed: its `author`, and what was `draft` in the input. */
+    /** The message that is being changed: its `author`, or its `title` if it is a page, and what was `draft` in the input. */
     now: () => state.editing,
     start(message) {
-      const { id, author, content: { text } } = message;
+      const { id, author, title, save, last, content: { text } } = message;
       if (state.editing?.id === id) return;
       keep();
       const { from, written } = halfOf(app, message);
-      state.editing = { id, author, channel: state.channel, versions: from, text, draft: state.editing?.draft ?? field.text() };
+      state.editing = { id, author, title, save, last, channel: state.channel, versions: from, text, draft: state.editing?.draft ?? field.text() };
       state.notice = "";
       field.set(written);
     },

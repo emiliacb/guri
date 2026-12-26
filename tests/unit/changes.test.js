@@ -25,6 +25,13 @@ test("an open one says what there was before, and for a text what it said after"
   ]);
 });
 
+test("of a long text only what changed is shown, and all what it said is there to restore", () => {
+  const [{ versions, before }] = changesOf([{ at, by: "emilia", was: { text: "# Food\n\nFish\n\nBread\n\nThe end" } }], "# Food\n\nFish and rice\n\nThe end");
+  expect(versions.map(({ text }) => text)).toEqual(["…\n\nFish\n\nBread\n\n…", "…\n\nFish and rice\n\n…"]);
+  expect(before).toBe("# Food\n\nFish\n\nBread\n\nThe end");
+  expect(changesOf([{ at, by: "emilia", was: { text: "a\nb" } }], "a\nb\nc")[0].versions.map(({ text }) => text)).toEqual(["Nothing", "…\n\nc"]);
+});
+
 test("the log of a private conversation is the one of its agent, and a row has changes once its log came", async () => {
   const asked = [];
   let drawn;

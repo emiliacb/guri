@@ -5,7 +5,7 @@ import { createCenter } from "./center.js";
 import { composerTree } from "./composer.js";
 import { createEdits } from "./edits.js";
 import { FLOATING, act, col, icon, part, row, text } from "./elements.js";
-import { finderTree, keysTree } from "./finder.js";
+import { finderTree, listTree } from "./finder.js";
 import { createForm } from "./form.js";
 import { goalTree, headerTree } from "./header.js";
 import { createImages } from "./images.js";
@@ -46,7 +46,7 @@ export function createChat({ app, window, image, address }) {
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
-  const edits = createEdits({ app, window, redraw, focus(key) { focus = key; } });
+  const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   const center = createCenter({ app, navigation, menu, form, edits, redraw });
   const peek = createPeeks(app, redraw);
@@ -104,7 +104,7 @@ export function createChat({ app, window, image, address }) {
 
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
-    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? keysTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (center.isAlone() ? "header" : "place"), state.notice) : undefined;
+    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (center.isAlone() ? "header" : "place"), state.notice) : undefined;
     window.show("over", col({ pin: [0, 0, 0, 0] }, over, menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
   }
 
@@ -150,7 +150,7 @@ export function createChat({ app, window, image, address }) {
         headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
         goal,
         shownView ? center.tree(shownView, room) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek }),
-        !center.isAlone() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused })),
+        navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused })),
       right && part("right"),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
@@ -169,7 +169,7 @@ export function createChat({ app, window, image, address }) {
     const asked = navigation.question.shown();
     const answer = asked?.choices[asked.chosen]?.number;
     const next = at >= 0 ? `word ${at}` : String(navigation.center.chosen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
-    if (next !== reached && next) window.send({ reveal: next });
+    if (next !== reached && next) window.send({ [next.startsWith("heading ") ? "top" : "reveal"]: next });
     reached = next;
     const agent = navigation.sidebar("right").tabs.find(({ current }) => current)?.path ?? "all";
     if (agent !== only) window.send({ reveal: `agent ${only = agent}` });
@@ -264,7 +264,7 @@ export function createChat({ app, window, image, address }) {
     edit(what, id) {
       if (what === "start" && (center.isAlone() || settings.isOpen() || form.isOpen() || menu.isOpen())) return; // the message is not on the screen
       const message = what !== "start" ? id : app.messages(channel).findLast((one) => (id === undefined ? one.author === state.person && !one.waiting : one.id === id) && canEdit(one));
-      if (message || what === "cancel" || what === "save") edits.act(what, message);
+      if (message || what !== "start") edits.act(what, message);
     },
     me: () => menu.open(state.person, () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     enter: (where) => navigation.enter(where),
@@ -275,7 +275,10 @@ export function createChat({ app, window, image, address }) {
     halt: (id) => navigation.edit("DELETE /channels/:channel/turn", { channel: id }),
     fold(key) { if (!unfolded.delete(key)) unfolded.add(key); },
     ask: (i) => navigation.question.pick(i),
-    center: (...what) => center.act(...what),
+    center: (...what) => {
+      reached = undefined; // so a heading that was already chosen is gone to again
+      center.act(...what);
+    },
     side(where) {
       const was = isSeen(where);
       if (where === "right" && isNarrow()) over = !was;
@@ -349,6 +352,7 @@ export function createChat({ app, window, image, address }) {
   function hear(said, isFocused) {
     focused = isFocused !== false;
     if (said.typed === "find") navigation.type(said.text);
+    if (said.typed === "edit") edits.wrote();
     if (said.typed === "draft") {
       keys.wrote();
       navigation.center.rest();

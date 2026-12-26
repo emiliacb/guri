@@ -67,15 +67,18 @@ test("a page is created, written and changed where it is read", async () => {
   await press("New page");
   await write("Lisbon trip");
   await key("enter");
-  await sees("What you write below is the first part of the page.");
-  await until(() => focus() === "draft");
+  await sees("Nothing here yet.");
+  expect(desktop.nodes().some(({ key: name }) => name === "draft")).toBe(false);
+  await press("Edit");
+  await until(() => focus() === "edit");
   await write("We go in **May**, see [[food]]");
-  await key("enter");
+  await key("cmd+enter");
   await sees("We go in ");
+  await sees("Written by emilia, ");
   await press("Edit");
   await write(" and [[museums]]");
   await key("cmd+enter");
-  await sees("edited by emilia, ");
+  await sees("Changed by emilia, ");
 });
 
 test("a link goes to its page, and creates it if there is none", async () => {
@@ -91,10 +94,47 @@ test("a link goes to its page, and creates it if there is none", async () => {
 });
 
 test("Ctrl+X gives the arrows what is on the page", async () => {
-  await key("up"); // to a card, if there is one
-  await key("ctrl+x");
-  await key("enter");
+  await key("down");
+  await key("enter"); // the first link
   await sees("Nothing here yet.");
+  await press("lisbon trip");
+  await sees("We go in ");
+});
+
+test("a page goes back to what it said before", async () => {
+  await press("page changes");
+  await sees("Changes of Lisbon trip");
+  await key("enter");
+  await sees("Restore what it said before");
+  await key("r");
+  await until(() => !shown().includes("Changes of"));
+  await sees("We go in ");
+  expect(shown()).not.toContain("museums");
+});
+
+test("the headings of a page go to their place, and below it is who links to it", async () => {
+  const channel = guri.channelId("wiki/food");
+  await guri.call("PATCH /wiki/pages", { channel, text: "# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
+  await desktop.hear({ act: ["center", "follow", `page ${channel}`] });
+  await sees("On this page");
+  const bread = desktop.nodes().find(({ key: name }) => name === "to heading 1");
+  for (const _ of [1, 2]) {
+    desktop.sent.length = 0;
+    await desktop.hear({ act: bread.do });
+    await until(() => desktop.said("top") === "heading 1");
+  }
+  await press("lisbon trip");
+  await sees("Links to this page");
+  await desktop.hear({ act: desktop.nodes().find(({ key: name }) => name === "row 0 0").do });
+  await sees("Grilled");
+});
+
+test("the pages are found by what they say", async () => {
+  await key("/");
+  await write("grilled");
+  await sees("Fish Grilled Bread");
+  await key("enter");
+  await sees("On this page");
   await press("lisbon trip");
   await sees("We go in ");
 });
@@ -124,12 +164,29 @@ test("a page gets another name, and one inside it, from its options", async () =
 
 test("Ctrl+O has the options of the page that the arrows chose", async () => {
   await press("Wiki");
-  await key("ctrl+x");
-  await key("down");
-  const chosen = desktop.nodes().find(({ key: name, ring }) => ring && /^page \d/.test(name)).label;
+  await key("up");
+  await key("up"); // over the one that makes a page
+  const chosen = desktop.nodes().find(({ key: name, ring }) => ring && /^page \d/.test(name)).key;
   await key("ctrl+o");
   await press("New page inside…");
   await write("notes");
   await key("enter");
-  await until(() => guri.exists(`wiki/${chosen}/notes`));
+  await until(() => guri.exists(`${guri.channelPath(Number(chosen.slice("page ".length)))}/notes`));
+});
+
+test("[[ completes the name of a page, with the keys and with the mouse", async () => {
+  await press("Wiki");
+  await press("Lisbon trip");
+  await press("Edit");
+  await until(() => focus() === "edit");
+  await write(" [[lisb");
+  await until(() => desktop.nodes().some(({ key: name }) => name === "fits 0"), "the page that fits");
+  await key("enter");
+  await write(" and [[lisb");
+  await until(() => desktop.nodes().some(({ key: name }) => name === "fits 0"), "the page that fits again");
+  await press("fits 0");
+  await until(() => !desktop.nodes().some(({ key: name }) => name === "fits 0"), "nothing else to choose");
+  await key("cmd+enter");
+  await until(() => !desktop.nodes().some(({ key: name }) => name === "writing edit"), "the page saved");
+  expect(guri.find("m.content ->> '$.text' LIKE '%[[Lisbon trip]] and [[Lisbon trip]]'")).toHaveLength(1);
 });

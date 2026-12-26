@@ -10,7 +10,7 @@ import { createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
 import { channelText } from "./thread.js";
 import { byId } from "./view.js";
-import { wordsFor } from "./words.js";
+import { linksFor, wordsFor } from "./words.js";
 
 const HELD_MS = 110; // two Backspaces closer than this are one that is held down
 
@@ -33,6 +33,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
 export function createNavigation({ app, field, cards, copier, redraw, whole, keys, main, hide, menu, openSettings }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
+  let passed; // the text of a page whose links were not completed
   let picked; // the id of the message of a subchannel, selected with the arrows
   let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
@@ -50,7 +51,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     app, go, edit, redraw, whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, copy: (text) => copy(text, copier), redraw });
+  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, pickFrom: (...what) => seeker.openList(...what), copy: (text) => copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => copy(text, copier) });
@@ -100,7 +101,11 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     seeker.leave();
   }
 
-  const words = () => drawer.hidden || editing.now() || center.covers() ? { items: [], choosing: false } : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
+  /** What completes the word that is being typed: a name of a page while one is changed, or a command or a name. */
+  function words() {
+    if (editing.now() ? passed === field.text() : drawer.hidden || !center.hasInput()) return { items: [], choosing: false };
+    return editing.now() ? linksFor(center.shown()?.pages ?? [], field.text(), field.before().length) : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
+  }
   function complete({ word, space }) {
     drawer.chosen = 0;
     field.replace(words().typed, word + (space ? " " : ""));
@@ -136,6 +141,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     const word = items[drawer.chosen] ?? items[0];
     const takes = key === "tab" || (key === "enter" && whole !== word.word); // Enter only runs a name that is complete
     if (takes) complete(word);
+    else drawer.chosen = 0;
     return takes;
   }
 
@@ -188,7 +194,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     ...(keys && { "?"() {
       leave();
       release();
-      seeker.openList((text) => shortcuts.listOf(text, { master: app.master(), press: api.press }), "a key, or what it does");
+      seeker.openList((text) => shortcuts.listOf(text, { master: app.master(), press: api.press }), { heading: "Keys", hint: "a key, or what it does", isKeys: true });
     } }),
     "alt+up": jump(-1), "alt+down": jump(1), "ctrl+p": jump(-1), "ctrl+n": jump(1), "alt+shift+up": jump(-1, true), "alt+shift+down": jump(1, true),
     ...(openSettings && { "ctrl+t"() { release(); openSettings(); } }),
@@ -201,7 +207,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   function turn(step) {
     const { kind } = center.shown() ?? {};
     const now = sides.where() ?? (center.hasKeys() ? "center" : "text");
-    const has = { text: !center.covers(), left: true, center: center.covers() || kind === "pages", right: kind !== "board" };
+    const has = { text: center.hasInput(), left: true, center: !center.hasInput() || kind === "pages", right: kind !== "board" };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
     const next = parts.at((parts.indexOf(now) + step) % parts.length);
     release();
@@ -229,8 +235,11 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     }
     const covers = center.covers();
     if (editing.now() && !sides.isOpen() && !covers) {
-      if (key === "escape") editing.cancel();
-      return key === "escape";
+      const { choosing } = words();
+      if (key !== "escape") return choosing && pressWord(key);
+      if (choosing) passed = field.text();
+      else editing.cancel();
+      return true;
     }
     if (!sides.question()) {
       const step = { tab: 1, "shift+tab": -1 }[key];
@@ -244,7 +253,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     const attended = center.press(key);
     if (attended !== undefined) return attended;
     if (ACROSS[key]) {
-      if (field.text() && !covers) return false;
+      if (field.text() && center.hasInput()) return false;
       release();
       sides.enter(key);
       state.notice = "";
@@ -259,7 +268,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** The `part` where the keys are, what there is to know there, and some of its keys. */
   function whereabouts() {
     if (secrets.asking()) return { part: "Account", ways: hints({ enter: "saves", escape: "cancels" }) };
-    if (seeker.asked()) return { part: seeker.asked().list ? "Keys" : "Search", ways: hints({ enter: "goes", "up down": "choose", escape: "cancels" }) };
+    if (seeker.asked()) return { part: seeker.asked().heading ?? "Search", ways: hints({ enter: "goes", "up down": "choose", escape: "cancels" }) };
     if (sides.isOpen()) return sides.hints();
     if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: hints({ enter: center.naming().renames ? "renames it" : "creates it", escape: "cancels" }) };
     const [first, ...others] = ways() ?? [];
@@ -273,8 +282,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** What can be done now with a message or in the center, each one with what a click does, or the `key` that it is. */
   function ways() {
     if (seeker.asked() || sides.isOpen()) return;
-    const { author } = editing.now() ?? {};
-    return author && !center.covers() ? [{ text: `Changing what ${author === state.person ? "you" : author} wrote` }, ...hints({ enter: "saves", escape: "leaves it as it was" })] : center.ways();
+    const { author, title } = editing.now() ?? {};
+    return author && !center.covers() ? [{ text: title ? `Writing ${title}` : `Changing what ${author === state.person ? "you" : author} wrote` }, ...hints({ enter: "saves", escape: "leaves it as it was" })] : center.ways();
   }
 
   /** What was written goes to who has asked for it, or to the conversation. */
@@ -365,7 +374,6 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     placeholder() {
       if (editing.now()) return "";
       const { state: is } = byId(app.places(), state.channel)?.task ?? {};
-      if (center.shown()?.kind === "pages") return "Add to this page, or ask @an agent to do it";
       return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again" }[is] ?? "";
     },
     /** The line below: what whereabouts() says, and the key that shows `all` of them, while it would not be written. */

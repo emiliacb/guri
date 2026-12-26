@@ -41,9 +41,11 @@ async function createDemo() {
   await until(() => guri.find("c.id = ?", guri.channelId("website")).some(({ content }) => content.text === "The texts are ready, in four lines."), "the tasks are shared out");
   await guri.call("POST /messages", { channel: guri.channelId("helper/emilia/test on phones"), text: "and on a tablet too, please" }, { person: "emilia" });
   await guri.call("POST /wiki/pages", { name: "lisbon trip" }, { person: "emilia" });
-  const part = put("wiki", "emilia", "What we know, and where it is.\n\n- [[Lisbon trip]]: the flights\n- [[Food]]");
   guri.join("wiki", "ana");
-  await guri.call("PATCH /messages/:id", { id: part.id, text: "What we know, and **where** it is.\n\n- [[Lisbon trip]]: the flights\n- [[Food]]", from: 1 }, { person: "ana" });
+  for (const [person, where] of [["emilia", "where"], ["ana", "**where**"]]) {
+    const { page } = await guri.call("GET /wiki", {}, { person });
+    await guri.call("PATCH /wiki/pages", { text: `What we know, and ${where} it is.\n\n- [[Lisbon trip]]: the flights\n- [[Food]]`, from: page.body.from }, { person });
+  }
   put("ideas", "emilia", "a newsletter?");
   await guri.call("PATCH /messages/:id", { id: guri.find("c.id = ?", guri.channelId("ideas"))[0].id, text: "a newsletter, maybe?", from: 1 }, { person: "emilia" });
   put("ideas", "ana", "The first plan was to send it each Monday, but nobody reads anything on a Monday, so it is better to send it when there is something to tell, and to make it short enough to be read while the coffee is made.");

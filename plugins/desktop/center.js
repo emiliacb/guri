@@ -48,8 +48,9 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
       else if (edits.startOn(id)) center.rest();
       else does.follow(id);
     },
-    /** To a page, a link of a page or a task. */
-    follow: (id) => center.run(id),
+    /** To a page, a link of a page or a task, or another thing that can be done with it, by its key. */
+    follow: (id, key) => center.run(id, key),
+    write: () => { edits.startOn("text"); },
     inside(channel) {
       const { title } = center.shown().pages.find((one) => one.channel === channel);
       navigation.changes.ask(navigation.changes.placeOf({ id: channel, name: app.placeName(channel) }));
@@ -73,9 +74,10 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());
       const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x"].map((key) => [key, ["press", key]]));
-      const more = chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : center.covers() ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) ?? [];
-      if (chosen) return { ...pressed, enter: ["center", "enter"], ...Object.fromEntries(more) };
-      return center.covers() ? pressed : {};
+      const more = chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) ?? [];
+      const found = center.shown()?.kind === "pages" && { "/": ["press", "/"] };
+      if (chosen) return { ...pressed, ...found, enter: ["center", "enter"], ...Object.fromEntries(more) };
+      return center.covers() ? pressed : { ...found };
     },
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),

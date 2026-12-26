@@ -1,19 +1,20 @@
 /** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
-import { editedBy, lasted, linksIn, when } from "guri/ui";
-import { rowOf } from "./hits.js";
+import { lasted, linksIn, pageOf, when } from "guri/ui";
+import { rowOf, textOf } from "./hits.js";
 import { lineRow } from "./line.js";
-import { markdownRows, paint, wrap } from "./markdown.js";
+import { headingsAt, markdownRows, paint, wrap } from "./markdown.js";
 import { face, scrolled } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
 
 const COLUMN = 22; // the narrowest column of a board, and with less they go one below the other
+const LIST = 30; // the same for the lists below a page
 const TREE = 24; // columns of the pages, next to the one that is open
 const BESIDE = 80; // columns from which they are next to it
 const NOTE_ROWS = 2; // of what a card says
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: import("./hits.js").Row[], naming: any }} Ways `extra` is what goes at the end, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: import("./hits.js").Row[], naming: any }} Ways `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -32,9 +33,10 @@ function itemLines({ id, title, text, actions, header, news }, width, { chosen, 
 }
 
 /** A change, with what there was before it below when it is open. */
-function changeLines({ id, title, open, versions }, width, { chosen, run }) {
+function changeLines({ id, title, open, versions, restores }, width, { chosen, run }) {
   const name = { text: paint(id === chosen ? 7 : 1, fit(` ${versions.length ? open ? "▾" : "▸" : " "} ${clean(title)}`, width - 1)), ...(versions.length && { run: () => run(id) }) };
   const had = open ? versions.flatMap((one) => [paint(90, `   ${clean(one.title)}`), ...wrap(clean(one.text), width - 4).map((row) => `   ${row}`), ""]) : [];
+  if (restores) had.push(rowOf("  ", { text: paint(7, " Restore what it said before "), run: () => run(id, "r") }), "");
   return { index: id, rows: [rowOf(name), ...had] };
 }
 
@@ -49,20 +51,37 @@ function cardLines({ id, title, text, note, agent, mark, since, live }, width, {
   return { index: id, rows: [...rows.map((row) => rowOf({ text: row, run: () => run(id) })), ""] };
 }
 
-/** The columns next to each other, or one below the other. */
-function boardLines(columns, width, on) {
-  const isWide = width >= columns.length * COLUMN;
-  const size = isWide ? Math.floor(width / columns.length) : width;
-  const lists = columns.map(({ title, cards }) => [{ rows: [paint(1, fit(clean(title), size - 1)), ""] }, ...(cards.length ? cards.map((card) => cardLines(card, size, on)) : [{ rows: [paint(90, "Nothing"), ""] }])]);
+/** Some lists next to each other, or one below the other if they would be narrower than `least`. `draw` gives the lines of one, as wide as it can be. */
+function beside(all, width, least, chosen, draw) {
+  const isWide = width >= all.length * least;
+  const size = isWide ? Math.floor(width / all.length) : width;
+  const lists = all.map((one, i) => draw(one, size, i));
   if (!isWide) return lists.flat();
   const rows = lists.map((lines) => lines.flatMap((line) => line.rows.map((row) => ({ row, index: line.index }))));
   const height = Math.max(...rows.map((list) => list.length));
-  return Array.from({ length: height }, (_, i) => ({ rows: [rowOf(...rows.map((list) => filled(list[i]?.row ?? "", size)))], index: rows.map((list) => list[i]?.index).find((id) => id !== undefined && id === on.chosen) }));
+  return Array.from({ length: height }, (_, i) => ({ rows: [rowOf(...rows.map((list) => filled(list[i]?.row ?? "", size)))], index: rows.map((list) => list[i]?.index).find((id) => id !== undefined && id === chosen) }));
 }
+
+const boardLines = (columns, width, on) => beside(columns, width, COLUMN, on.chosen, ({ title, cards }, size) =>
+  [{ rows: [paint(1, fit(clean(title), size - 1)), ""] }, ...(cards.length ? cards.map((card) => cardLines(card, size, on)) : [{ rows: [paint(90, "Nothing"), ""] }])]);
+
+/** The pages that a list has, each one in a row. */
+const listLines = (lists, width, on) => beside(lists, width, LIST, on.chosen, ({ title, rows }, size, list) => [{ rows: [paint(90, ` ${clean(title)}`)] }, ...rows.map(({ title: name, text }, i) => {
+  const id = `row ${list} ${i}`;
+  const link = short(clean(name), text ? Math.floor(size / 2) : size - 3);
+  return { index: id, rows: [rowOf(" ", { text: paint(id === on.chosen ? 7 : "4;36", link), run: () => on.run(id) }, paint(90, `  ${short(clean(text), Math.max(1, size - 4 - Bun.stringWidth(link)))}`))] };
+}), { rows: [""] }]);
+
+/** The headings of the page that is open. */
+const outlineLines = ({ page }, width, { chosen, run }) => page?.outline.length ? [{ rows: ["", paint(90, " On this page")] }, ...page.outline.map(({ title, depth }, i) => {
+  const id = `heading ${i}`;
+  return { index: id, rows: [rowOf({ text: paint(id === chosen ? 7 : 90, fit(` ${"  ".repeat(depth)}${clean(title)}`, width - 1)), run: () => run(id) })] };
+})] : [];
 
 function treeLines({ pages, page }, width, { chosen, run, naming, small }) {
   const fieldAt = (depth) => ({ index: "field", rows: [` ${"  ".repeat(depth)}${lineRow(small, width - 3 - 2 * depth, naming.hint)}`] });
   return [
+    { index: "search", rows: [rowOf({ text: paint(chosen === "search" ? 7 : 90, `${fit(" Search the pages…", width - 4)}/ `), run: () => run("search") }), ""] },
     { index: "new", rows: [rowOf(paint(90, fit(" Pages", width - 13)), { text: paint(chosen === "new" ? 7 : 90, " + New page "), run: () => run("new") })] },
     ...pages.flatMap(({ title, channel, depth }) => {
       if (naming?.renames === channel) return [fieldAt(depth)];
@@ -75,32 +94,46 @@ function treeLines({ pages, page }, width, { chosen, run, naming, small }) {
   ];
 }
 
-/** The rows of a text where each [[name]] can be pressed. */
-function linkedRows(text, width, { chosen, run }) {
+/** The words of a link stay in one row. */
+const marked = (text) => clean(text).replace(/\[\[[^[\]\n]+\]\]/g, (link) => link.replaceAll(" ", SPACE));
+
+/** The rows of a text where each [[name]] can be pressed. The one of a page that is not there is gray. */
+function linkedRows(text, width, { chosen, run, pages }) {
   const names = linksIn(text);
-  const marked = clean(text).replace(/\[\[[^[\]\n]+\]\]/g, (link) => link.replaceAll(" ", SPACE));
-  return markdownRows(marked, width).map((row) => rowOf(...row.split(/(\[\[[^[\]]+\]\])/).filter(Boolean).map((part) => {
+  return markdownRows(marked(text), width).map((row) => rowOf(...row.split(/(\[\[[^[\]]+\]\])/).filter(Boolean).map((part) => {
     const name = part.match(/^\[\[(.+)\]\]$/)?.[1].replaceAll(SPACE, " ").trim();
-    return names.includes(name) ? { text: paint(`link ${name}` === chosen ? 7 : "4;36", name), run: () => run(`link ${name}`) } : part;
+    return names.includes(name) ? { text: paint(`link ${name}` === chosen ? 7 : pageOf(pages, name) ? "4;36" : "4;90", name), run: () => run(`link ${name}`) } : part;
   })));
 }
 
-const linkIn = (text, chosen) => String(chosen).startsWith("link ") && text.includes(`[[${String(chosen).slice("link ".length)}]]`) ? chosen : undefined;
+/** How the link that the keys chose is painted, to find its row. */
+const chosenLink = (chosen) => String(chosen).startsWith("link ") ? paint(7, String(chosen).slice("link ".length)) : "\0";
+
+/** The text of a page. When a heading is chosen, all that is below it goes with it, so as much as there is room for is seen. */
+function bodyLines({ body }, width, on) {
+  const starts = headingsAt(marked(body.text), width);
+  let next = 0;
+  return linkedRows(body.text, width, on).map((row, i) => {
+    if (starts.includes(i)) next++;
+    const isChosen = `heading ${next - 1}` === on.chosen || textOf(row).includes(chosenLink(on.chosen));
+    return { index: isChosen ? on.chosen : undefined, rows: [rowOf(" ", row)] };
+  });
+}
 
 function pageLines(view, width, on) {
-  const { title, parts = [], tasks = [] } = view.page ?? {};
+  const { title, body, changed, tasks = [], lists = [] } = view.page ?? {};
+  const isChosen = on.chosen === "text";
+  const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
+  const about = changed && { text: paint(90, ` ${body.edited ? "Changed" : "Written"} by ${clean(changed.by)}, ${when(changed.at)}`), ...(body.edited && { run: () => on.run("text", "h") }) };
   return [
-    ...(title ? [{ rows: [paint(1, fit(` ${clean(title)}`, width)), ""] }] : []),
-    ...parts.map((part) => {
-      const { author, at, content, edited } = part;
-      const id = `message ${part.id}`;
-      const does = (key, text) => ["  ", { text: paint("4;90", text), run: () => on.run(id, key) }];
-      const below = rowOf(" ", paint(id === on.chosen ? 7 : 90, `${clean(author)}, ${when(at)}`), ...(edited ? ["  ", { text: paint("4;90", `${clean(editedBy(edited))}, ${edited.versions} versions`), run: () => on.run(id, "h") }] : []), ...(content.system ? [] : does("e", "Edit")));
-      return { index: id === on.chosen ? id : linkIn(content.text, on.chosen), rows: [...linkedRows(content.text, width - 2, on).map((row) => rowOf(" ", row)), below, ""] };
-    }),
+    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 8))), does("Edit", "e")), ...(about ? [rowOf(about)] : []), ""] }] : []),
+    ...(body?.text ? bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
+    ...(body?.text ? [{ rows: [""] }] : []),
     ...said(view, width),
     ...tasks.map(({ id, name, task }) => ({ index: `task ${id}`, rows: [rowOf({ text: ` ${face(task.agent, on.colorOf(task.agent))}${paint(`task ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`task ${id}`) })] })),
-    { rows: on.extra },
+    ...(tasks.length ? [{ rows: [""] }] : []),
+    ...(on.extra.length ? [{ rows: [...on.extra, ""] }] : []),
+    ...listLines(lists, width, on),
   ];
 }
 
@@ -126,6 +159,6 @@ export function centerRows(view, width, height, on) {
   const all = [...rows, ...Array(Math.max(0, height - rows.length)).fill("")];
   if (!isWide) return all;
   on.place.tree ??= {};
-  const tree = scrolled(treeLines(view, TREE, on), height, followed, on.place.tree);
+  const tree = scrolled([...treeLines(view, TREE, on), ...outlineLines(view, TREE, on)], height, followed, on.place.tree);
   return all.map((row, i) => rowOf(filled(tree[i] ?? "", TREE - 1), paint(90, "│"), row));
 }

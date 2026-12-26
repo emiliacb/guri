@@ -40,7 +40,7 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
         command.query = now.start;
         input.focus({ preventScroll: true });
         input.setSelectionRange(/[@#/]$/.test(now.start) ? now.start.length : 0, now.start.length);
-      } else if (typed === now.text) return;
+      } else if (typed === now.text && list.querySelector("[aria-selected=true]")) return; // what a search found comes later
       [asked, typed] = [now, now.text];
       command.value = items[chosen] ? keyOf(items[chosen]) : null;
     },

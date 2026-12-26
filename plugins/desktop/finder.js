@@ -14,13 +14,15 @@ export function finderTree(app, { items, chosen }, seeking, from, notice) {
       col({ key: "found", scroll: "y", maxh: 320, pad: 5, wide: true, role: "list" }, items.length ? items.map((item, i) => ({ ...choiceNode(app, item, i, i === chosen), hover: undefined, near: ["near", i] })) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 })))];
 }
 
-/** All the keys, to find one and to do what it does. */
-export function keysTree({ items, chosen }, seeking) {
-  return dialog({ key: "finder", w: 420, pad: 1, pt: 17, label: "Keys" }, ["leave"],
-    text("Keys", { size: 16, weight: 600, track: -0.01, px: 14, pb: 4, role: "heading" }),
+/** A list to find something and do it, like all the keys. */
+export function listTree({ items, chosen }, seeking) {
+  const { heading, isKeys } = seeking;
+  const what = ({ title, help }) => isKeys ? [text(help[0].toUpperCase() + help.slice(1), { cut: true, grow: 1, basis: 0, shrink: true }), text(signs(title), { size: 11.5, color: "quiet" })]
+    : col({ py: 7, gap: 1, wide: true }, text(title), help && text(help, { size: 12.5, color: "quiet", cut: true, wide: true }));
+  return dialog({ key: "finder", w: 420, pad: 1, pt: 17, label: heading }, ["leave"],
+    text(heading, { size: 16, weight: 600, track: -0.01, px: 14, pb: 4, role: "heading" }),
     seekRow(seeking, seeking.hint),
-    col({ key: "found", scroll: "y", maxh: 420, pad: 5, wide: true, role: "list" }, items.map(({ title, help, header }, i) => header
-      ? text(title, { size: 12.5, weight: 600, color: "quiet", px: 9, pt: 10, pb: 4, role: "heading" })
-      : row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: 7, wide: true, role: "option", label: help, checked: i === chosen, near: ["near", i], ...(i === chosen && { fill: "hover" }), do: ["word", i] },
-        text(help[0].toUpperCase() + help.slice(1), { cut: true, grow: 1, basis: 0, shrink: true }), text(signs(title), { size: 11.5, color: "quiet" })))));
+    col({ key: "found", scroll: "y", maxh: 420, pad: 5, wide: true, role: "list" }, items.map((item, i) => item.header
+      ? text(item.title, { size: 12.5, weight: 600, color: "quiet", px: 9, pt: 10, pb: 4, role: "heading" })
+      : row({ key: `word ${i}`, ...(isKeys && { h: 32 }), px: 9, gap: 10, radius: 7, wide: true, role: "option", label: isKeys ? item.help : item.title, checked: i === chosen, near: ["near", i], ...(i === chosen && { fill: "hover" }), do: ["word", i] }, what(item)))));
 }

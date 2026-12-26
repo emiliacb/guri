@@ -2,6 +2,8 @@
 import { PARTS } from "./jobs.js";
 import { titleOf, viewOf } from "./view.js";
 
+const firstOf = (items) => Math.max(0, items.findIndex(({ header }) => !header));
+
 /** What was written, without quotes: here a name has its spaces as they are. */
 const nameOf = (text) => text.replace(/['"]/g, "").trim();
 
@@ -50,8 +52,8 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
 
   return {
     asked: () => seeking,
-    /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. */
-    openList: (list, hint) => start({ start: "", text: "", hint, chosen: 1, list }),
+    /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. `isKeys` says that the title of each one is a key. */
+    openList: (list, { hint, heading, isKeys = false }) => start({ start: "", text: "", hint, chosen: firstOf(list("")), list, heading, isKeys }),
     /** @param {string} [text] what is already written, like #trips/. A page writes nothing, because it is read by its title */
     open(text = app.titleOf(state.channel) === app.placeName(state.channel) ? app.placeName(state.channel) : "") {
       const here = known().findIndex(({ id }) => id === state.channel);
@@ -61,9 +63,9 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
     /** What is written now, and a `step` up or down in what fits. */
     type(text, step) {
       if (!seeking) return;
-      if (text !== seeking.text) Object.assign(seeking, { text, chosen: seeking.list ? 1 : nameOf(text) ? 0 : -1 });
+      if (text !== seeking.text) Object.assign(seeking, { text, chosen: seeking.list ? firstOf(seeking.list(text)) : nameOf(text) ? 0 : -1 });
       const all = step ? items() : [];
-      if (all.length) do seeking.chosen = (Math.max(seeking.chosen, step > 0 ? -1 : 0) + step + all.length) % all.length; while (all[seeking.chosen].header);
+      if (!all.every(({ header }) => header)) do seeking.chosen = (Math.max(seeking.chosen, step > 0 ? -1 : 0) + step + all.length) % all.length; while (all[seeking.chosen].header);
     },
     near(index) { if (seeking) seeking.chosen = index; },
     drawer: () => seeking && { items: items(), chosen: seeking.chosen },
@@ -74,7 +76,8 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
       if (header || mine?.sent || (id === undefined && !place)) return;
       if (run) {
         seeking = undefined;
-        return run();
+        run();
+        return redraw();
       }
       state.notice = "";
       try {

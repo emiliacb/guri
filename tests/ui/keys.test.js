@@ -125,12 +125,15 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await press("\x05\x15");
   await click("Wiki");
   await goes("Wiki");
-  await press(TAB, TAB);
-  await sees("Enter opens it"); // the pages
+  await sees("Enter writes the page"); // it has no text to go back to
   await press(TAB);
   await chooses("prices");
-  await press(TAB, "\t", "\t", ESCAPE, "it is mine");
-  await goes("Wiki", "it is mine");
+  await press(TAB);
+  await sees("Enter opens it");
+  await press(TAB);
+  await sees("Enter writes the page");
+  await press("#sales\r", "it is mine");
+  await goes("#sales", "it is mine");
   await click("Board");
   await press(BACK);
   await chooses("Board");
@@ -138,11 +141,13 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await chooses("prices"); // the board has no text, and has the place of the other sidebar
   await press("\x0f", LEFT, ESCAPE);
   await press(ESCAPE);
-  await goes("Wiki", "it is mine");
+  await goes("#sales", "it is mine");
   await press("\x05\x15");
 });
 
 test("Escape goes back to the text from any part, and what was written stays", async () => {
+  guri.dispatch({ channel: guri.channelId("sales"), author: "ana", content: { text: "to choose" } });
+  await sees("to choose");
   await press("mine");
   for (const open of [() => press("\x0b"), () => press("\x0b", "sales"), () => press("\x0f"), () => press("\x18"), () => press("\x14"), () => click("Board"), () => click("Routines"), () => click("+")]) {
     await open();
