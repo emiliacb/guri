@@ -21,6 +21,7 @@ import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
 
 const SLIDES_MS = 200; // what motion.rs says that a sidebar takes
 const MOVES_MS = 200; // and the slowest line of a list
+const ASKED_MS = 1000; // a board that opens shows what it had, until it has what it asked for
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
@@ -71,9 +72,11 @@ export function createChat({ app, window, image, address }) {
   let only = "all"; // the agent whose work is seen
   let attaching = Promise.resolve();
   let slides = 0; // until when a sidebar comes or goes because the person asked for it. Two drawings can be one for the program, so the next ones say it too
-  let list = ""; // which lists the sidebars have
+  let list = ""; // which lists the sidebars and the board have
   let lines = ""; // what is in them, in its order
   let changed = 0; // when that changed in the same lists. Only then their lines go to their place, and not because the window or a text is different
+  let board; // the view in the center
+  let opened = 0; // since when
   let over = false; // whether the right sidebar is over the conversation, when it does not fit beside it
 
   state.hidden ??= {}; // the sidebars that are not seen
@@ -151,9 +154,10 @@ export function createChat({ app, window, image, address }) {
     const sidebar = navigation.sidebar("left", seen);
     images.want(shown.flatMap(({ content }) => Object.keys(content.images ?? {})));
     const tasks = navigation.sidebar("right");
-    const lists = JSON.stringify([channel, sidebar.rows.length > 0, tasks.tabs.find(({ current }) => current)?.path]);
-    const order = JSON.stringify([sidebar.rows.map(({ id, naming }) => naming ? "" : id), tasks.rows.map(({ id, part }) => [id, part])]);
-    if (order !== lines) [lines, changed] = [order, lists === list ? performance.now() : 0];
+    const lists = JSON.stringify([channel, shownView?.path, sidebar.rows.length > 0, tasks.tabs.find(({ current }) => current)?.path]);
+    const order = JSON.stringify([sidebar.rows.map(({ id, naming }) => naming ? "" : id), tasks.rows.map(({ id, part }) => [id, part]), shownView?.view.columns?.map(({ cards }) => cards.map(({ id }) => id))]);
+    if (shownView?.path !== board) [board, opened] = [shownView?.path, performance.now()];
+    if (order !== lines) [lines, changed] = [order, lists === list && (!board || performance.now() > opened + ASKED_MS) ? performance.now() : 0];
     list = lists;
     drawClocks();
     const room = window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0);
@@ -162,7 +166,7 @@ export function createChat({ app, window, image, address }) {
       row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, moves()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
         goal,
-        shownView ? center.tree(shownView, room) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek }),
+        shownView ? center.tree(shownView, room, moves()) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek }),
         navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused })),
       right && col({ key: "right", w: RIGHT, tall: true, enter: "right", there }, part("right"))),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
