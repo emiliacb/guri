@@ -81,7 +81,7 @@ async function tell(who, machine, state, more) {
   const now = { state, at: machine.now?.state === state ? machine.now.at : Date.now(), ...more };
   if (JSON.stringify(now) === JSON.stringify(machine.now)) return;
   machine.now = now;
-  await who.call("agent/machines/refresh").catch(() => {}); // a start goes on after a stop, when guri does not answer anymore
+  await who.call("agent/machines/refresh", {}, who.pass);
 }
 
 // ─── The API ─────────────────────────────────────────────────────────────────────────────────────
@@ -241,7 +241,9 @@ async function start(who, machine, ttlSeconds) {
  * @param {number} seconds that it has to be there at least
  * @param {boolean} again look at it even if it should be there
  */
-function up(who, seconds, again) {
+async function up(asker, seconds, again) {
+  const { text: pass } = await asker.call("pass/keep");
+  const who = { ...asker, pass, signal: undefined }; // a start goes on after a stop, for the next command
   const machine = machineOf(who);
   const { idle_seconds: idle } = settingsOf(who);
   const next = async () => {
