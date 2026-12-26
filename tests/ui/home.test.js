@@ -61,7 +61,8 @@ test("in the page a message without a place is kept, the place says that it is m
   await has(".missing .option", "sales");
   const input = () => value('(({ ariaInvalid, ariaLabel, value }) => [ariaInvalid, ariaLabel, value])(document.activeElement)');
   expect(await input()).toEqual(["true", "A channel is missing", ""]);
-  expect(await value('document.querySelector(".missing").getBoundingClientRect().bottom <= document.querySelector("#box").getBoundingClientRect().top')).toBe(true);
+  const { list, seek, at } = await value('(([list, seek, at]) => ({ list, seek, at }))([".missing .options", ".missing .seek", ".place"].map((one) => (({ top, bottom, left, width }) => ({ top, bottom, left, width }))(document.querySelector(one).getBoundingClientRect())))');
+  expect([seek.top, seek.left, list.top > seek.bottom, list.width]).toEqual([at.top, at.left, true, 230]);
   await press("Escape");
   await gone(".missing");
   expect([await value("document.activeElement.id"), await field(), await place()]).toEqual(["field", "from the page", "#"]);
@@ -83,6 +84,9 @@ test("in the page the place can be a new channel, the search still opens what it
   expect(await place()).toBe("#");
   await click(".place");
   await has(".places:not(.missing) .option", "sales");
+  await Bun.sleep(700); // longer than the hint waits
+  expect(await value('document.querySelector(".tooltip")?.checkVisibility() ?? false')).toBe(false);
+  expect(await value('document.querySelector(".places .options").getBoundingClientRect().top > document.querySelector(".place").getBoundingClientRect().bottom')).toBe(true);
   expect(await value("document.activeElement.ariaInvalid")).toBe(null);
   await type("made here");
   await has(".option", "Create #made here");
@@ -114,7 +118,7 @@ test("on a phone the groups are one over the other, and big enough for a finger"
   await has(".missing .option", "sales");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 400, deviceScaleFactor: 2, mobile: true });
   const boxOf = (selector) => value(`(({ top, bottom }) => ({ top, bottom }))(document.querySelector("${selector}").getBoundingClientRect())`);
-  await until(async () => (await boxOf(".missing")).top >= 0 && (await boxOf(".missing")).bottom <= (await boxOf("#box")).top, "with the keyboard the list is still over what is written");
+  await until(async () => (await boxOf(".missing")).top >= 0 && (await boxOf(".missing")).bottom <= 400, "with the keyboard the list still fits");
   await press("Escape");
   await gone(".missing");
   await value('document.querySelector("#field").select()');

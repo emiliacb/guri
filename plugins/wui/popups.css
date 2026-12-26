@@ -59,23 +59,27 @@
 .seek { display: flex; align-items: center; gap: 9px; padding: 0 14px; border-bottom: 1px solid var(--line); color: var(--quiet); }
 .seek .small { height: 42px; padding: 0; border: 0; border-radius: 0; background: none; }
 .places .problem { padding: 8px 14px 0; }
-/* A message was sent without a place: its field is where the place was, with the list over it. */
-.missing { border: 0; border-radius: 0; background: none; box-shadow: none; }
-.missing ui-command { display: flex; flex-direction: column-reverse; align-items: start; gap: 6px; }
-.missing .seek { width: 220px; height: 24px; padding: 0 5px; border: 1px solid var(--bad); border-radius: 6px; background: color-mix(in srgb, var(--bad) 10%, var(--back)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); }
-.missing .seek .icon { display: none; }
-.missing .seek .small { height: 100%; color: var(--bad); font-size: 13px; caret-color: var(--bad); }
+.seek .icon:last-child { display: none; }
+/* While no conversation is open its field is where the place was, and red if a message was sent without one. */
+.stays { --tone: var(--accent); width: 230px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.missing { --tone: var(--bad); }
+.stays ui-command { display: grid; gap: 6px; }
+.stays .seek { gap: 4px; width: 150px; height: 24px; padding: 0 5px; border: 1px solid var(--tone); border-radius: 6px; background: var(--raised); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 18%, transparent); }
+.missing .seek { background: color-mix(in srgb, var(--bad) 10%, var(--back)); color: var(--bad); }
+.stays .seek .icon:first-child { display: none; }
+.stays .seek .icon:last-child { display: block; }
+.stays .seek ui-command-input { flex: 1; min-width: 0; }
+.stays .seek .small { width: 100%; height: 100%; font-size: 13px; }
+.missing .small { color: var(--bad); caret-color: var(--bad); }
 .missing .small::placeholder { color: var(--bad); }
-.missing .options { max-height: min(320px, var(--space) - 30px); mask: none; }
-.missing:has(.problem:not([hidden])) .options { max-height: min(320px, var(--space) - 74px); }
-.missing :is(.options, .problem) { width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--floating); }
-.missing .problem { padding: 8px 14px; }
+.stays .options { mask: none; } /* it would hide its border and its shadow */
+.stays :is(.options, .problem) { border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--floating); }
+.stays .problem { padding: 8px 14px; }
 @media (max-width: 759.98px), (pointer: coarse) {
-  .missing .seek { height: 40px; }
-  .missing .options { max-height: min(320px, var(--space) - 46px); }
-  .missing:has(.problem:not([hidden])) .options { max-height: min(320px, var(--space) - 90px); }
-  .missing .seek .small { font-size: 16px; }
+  .stays .seek { height: 40px; }
+  .stays .seek .small { font-size: 16px; }
 }
+:root:has(.places[data-open]) .tooltip { display: none; }
 @media (hover: hover) and (pointer: fine) { .words .option:hover { background: var(--hover); } }
 
 /* ─── Dialogs ─── */
