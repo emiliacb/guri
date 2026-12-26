@@ -167,10 +167,10 @@ test("a task that was asked for in a page is at its end until it is done", async
 
 test("with more than one agent, the one to ask about a page is chosen", async () => {
   guri.saveAgent({ name: "helper", model: guri.agent("guri").model, password: null });
+  await value("window.isOld = true");
   guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
-  guri.refreshViewOf("wiki");
-  guri.onChange();
-  await until(async () => { await click(".page-acts button", "Ask an agent"); return value('Boolean(document.querySelector(".dialog .option"))'); }, "the agents");
+  await until(() => value("!window.isOld"), "the page loads again, because the gateway does");
+  await click(".page-acts button", "Ask an agent");
   await has(".dialog ui-dialog-title", "Ask an agent");
   await click(".option", "@helper");
   await opens("@helper");
@@ -179,8 +179,6 @@ test("with more than one agent, the one to ask about a page is chosen", async ()
 
 test("the keys are in the page", async () => {
   const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
-  await press("ArrowDown");
-  await has(".pages .row.chosen");
   await until(async () => { await press("ArrowDown"); return value('document.querySelector(".pages .chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await control("o", 79);
   await until(() => value('Boolean(document.querySelector(".menu")?.innerText.startsWith("Lisbon trip"))'), "the options of the chosen one");

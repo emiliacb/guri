@@ -62,10 +62,10 @@ test("of two who write an empty page at once, only the first one is saved", asyn
 
 test("a page says its headings, and who links to it of the pages that the person sees", async () => {
   const page = await create("cities");
-  await save(page, "# Lisbon\n\nBy the river\n\n## **Food**\n\n```\n# no\n```\n\n# Porto");
-  expect((await read(page)).page).toMatchObject({ outline: [{ title: "Lisbon", depth: 0 }, { title: "Food", depth: 1 }, { title: "Porto", depth: 0 }], lists: [] });
+  await save(page, "# Lisbon\n\nBy the river\n\n## **Food** in [[trains]]\n\n```\n# no\n```\n\n# Porto");
+  expect((await read(page)).page).toMatchObject({ outline: [{ title: "Lisbon", depth: 0 }, { title: "Food in trains", depth: 1 }, { title: "Porto", depth: 0 }], lists: [] });
   const trains = await create("trains");
-  await save(trains, "Times\n\n- To the [[Cities]], **each** hour\n- Back");
+  await save(trains, "Times\n\n```\n[[cities]]\n```\n\n- To the [[Cities]], **each** hour\n- Back");
   await save(await create("code"), "`[[cities]]`");
   await save(page, "One\n\n# Alone, [[cities]]");
   expect((await read(page)).page).toMatchObject({ outline: [], lists: [{ title: "Links to this page", rows: [{ title: "Trains", text: "To the Cities, each hour", link: "trains" }] }] });

@@ -58,7 +58,7 @@ function bodyOf(guri, { id: channel, path }) {
 function outlineOf(text) {
   const headings = parseMarkdown(text).filter(({ type }) => type === "heading");
   const top = Math.min(...headings.map(({ level }) => level));
-  return headings.length < 2 ? [] : headings.map(({ level, spans }) => ({ title: spans.map((span) => span.text).join(""), depth: level - top }));
+  return headings.length < 2 ? [] : headings.map(({ level, spans }) => ({ title: spans.map((span) => span.text).join("").replace(/\[\[|\]\]/g, ""), depth: level - top }));
 }
 
 /** The other pages that name this one, each with the line that does it. */
@@ -67,7 +67,7 @@ function linksTo(guri, pages, { id, link }) {
   const isTo = (text) => linksIn(text).some((name) => name.toLowerCase() === link);
   return pages.filter((page) => page.id !== id && linked.has(page.id)).flatMap((page) => {
     const { text } = bodyOf(guri, page);
-    return isTo(text) ? [{ title: page.title, text: plainText(text.split("\n").find(isTo) ?? "").replace(/\[\[|\]\]/g, ""), link: page.link }] : [];
+    return isTo(text) ? [{ title: page.title, text: plainText(text.replace(/^ *```[\s\S]*?^ *```/gm, "").split("\n").find(isTo) ?? "").replace(/\[\[|\]\]/g, ""), link: page.link }] : [];
   });
 }
 
