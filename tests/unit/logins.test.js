@@ -146,7 +146,7 @@ test("a session without the password only opens the accounts with it, once, and 
   const wanted = { error: "write your password to open the accounts that you connected", account: { bot: "helper", title: "Mine", locked: true }, fatal: true };
   expect(await locked("POST /messages", { channel: "@helper", text: "hello" })).toEqual(wanted);
   expect(await locked(`GET /channels/${encodeURIComponent("@helper")}`)).toEqual(wanted);
-  expect(await locked("PUT /agents/emilia/accounts/mine", { secret: "token-other" })).toEqual({ error: wanted.error, account: { locked: true } });
+  expect(await locked("PUT /agents/emilia/accounts/mine", { secret: "token-other" })).toEqual({ error: wanted.error, account: { locked: true }, fatal: true });
   expect(await again.status("POST /messages", { channel: "terminal", text: "@guri hello" })).toBe(200);
   await expect(again.ask("PUT /sessions/current/password", { password: "no" })).rejects.toMatchObject({ status: 401 });
   second.sessions.waits.clear();
