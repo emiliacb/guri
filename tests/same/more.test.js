@@ -42,7 +42,7 @@ function fill(guri) {
   for (const [name, task] of Object.entries(tasks)) {
     const path = `${task.agent}/emilia/${name}`;
     all[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: Date.now(), waits: [], result: "", ...task };
-    const child = guri.create(path, "emilia", task.agent);
+    const child = guri.channelId(path);
     guri.editChannel(child, { goal: `${name} is ready` });
     put("sales", "guri", "opened a task", { child });
   }

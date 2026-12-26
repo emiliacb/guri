@@ -253,8 +253,16 @@ test("what one changes, the others see", async () => {
   expect((await ana.ask("GET /statuses")).map(({ name }) => name)).toEqual(["working"]);
 });
 
+test("a channel inside the conversation with an agent is refused without a goal", async () => {
+  await enter("emilia");
+  await expect(emilia.ask("POST /channels", { channel: "@guri/trip" })).rejects.toThrow("needs a goal");
+  await expect(emilia.ask(`PUT /channels/${encodeURIComponent("@guri/trip")}/members/emilia`)).rejects.toThrow("there is no channel");
+  expect(guri.exists("guri/emilia/trip")).toBe(false);
+});
+
 test("a channel that changes its name does not leave anybody out", async () => {
-  const id = guri.create("@guri/hello", "emilia");
+  const id = guri.create("@guri/hello", "emilia", "emilia", "say hello");
+  await settle(guri);
   const screen = await enter("emilia");
   await emilia.ask(`PATCH /channels/${id}`, { name: "testing" });
   await until(() => screen.of("channel").at(-1).name === "@guri/testing");

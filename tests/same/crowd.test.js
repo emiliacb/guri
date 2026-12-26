@@ -37,7 +37,7 @@ async function fill({ guri, page }) {
   guri.send(`the broken one ${broken}`, { channel: guri.channelId("images"), author: "ana" });
   const tasks = {};
   for (let i = 0; i < 24; i++) {
-    guri.create(`guri/emilia/job-${i}`, "emilia", "guri");
+    guri.channelId(`guri/emilia/job-${i}`);
     tasks[`guri/emilia/job-${i}`] = { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" };
   }
   addTasks(guri, tasks);

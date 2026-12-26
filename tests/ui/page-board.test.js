@@ -15,7 +15,7 @@ beforeAll(async () => {
     { title: "Working now", cards: [{ id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, ${opens("terminal")} }] },
     { title: "Waiting" }, { title: "Archived" }] });`, { "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
   addTasks(guri, { "guri/emilia/header": { agent: "guri", by: "emilia", from: null, state: "working", step: "Thinking", since: Date.now(), waits: [], result: "" } });
-  guri.create("guri/emilia/header", "emilia", "guri");
+  guri.channelId("guri/emilia/header");
   await open();
   await login();
   await write("#sales");
