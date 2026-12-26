@@ -73,6 +73,9 @@ export class Sessions {
     for (const key of keys) this.waits.delete(key);
   }
 
+  /** The key of the accounts of a person, which has to be open, as their session keeps it. */
+  sealFor = (token, name) => seal(wrapOf(token), name, this.guri.unlocked.get(name).key.toString("base64"));
+
   /**
    * Logs a person in.
    * @param {{ name: string, password: string, device?: string }} attempt
@@ -81,16 +84,16 @@ export class Sessions {
    */
   async open({ name, password, device }, address) {
     await this.verify(String(name), password, address);
-    return this.begin(name, device, this.guri.unlocked.get(name).key);
+    return this.begin(name, device, true);
   }
 
   /**
    * Opens a session, of somebody who has already said who they are.
-   * @param {Buffer} [accounts] the key of their accounts, only when they gave their password
+   * @param {boolean} [isOpen] whether it opens their accounts, only when they gave their password
    */
-  begin(name, device = "", accounts) {
+  begin(name, device = "", isOpen = false) {
     const token = newSecret();
-    const key = accounts ? seal(wrapOf(token), name, accounts.toString("base64")) : "";
+    const key = isOpen ? this.sealFor(token, name) : "";
     this.guri.sql("INSERT INTO sessions (agent, token, key, device, created, used) SELECT id, $token, $key, $device, $now, $now FROM agents WHERE name = $name", { token: hashOf(token), key, device: String(device).slice(0, 80), now: Date.now(), name });
     this.guri.onSettings();
     return { token, person: name };
@@ -125,7 +128,7 @@ export class Sessions {
   /** Opens what a person connected, in a session that began without the password. From then on that session opens it, like any other one. */
   async openAccounts(password, { person, screen, address }) {
     await this.verify(person, password, address);
-    this.guri.sql("UPDATE sessions SET key = ? WHERE id = ?", seal(wrapOf(screen.token), person, this.guri.unlocked.get(person).key.toString("base64")), screen.id);
+    this.guri.sql("UPDATE sessions SET key = ? WHERE id = ?", this.sealFor(screen.token, person), screen.id);
   }
 
   /** @returns {{ id: number, device: string, created: number, used: number }[]} the sessions of a person */
@@ -186,7 +189,7 @@ export class Sessions {
     const mine = who.person === name ? who.screen : undefined;
     guri.logins.forget(name); // with the sessions, after the waits: one of them could link an account meanwhile
     this.close(name, { keep: mine?.id });
-    if (mine) guri.sql("UPDATE sessions SET key = ? WHERE id = ?", seal(wrapOf(mine.token), name, guri.unlocked.get(name).key.toString("base64")), mine.id);
+    if (mine) guri.sql("UPDATE sessions SET key = ? WHERE id = ?", this.sealFor(mine.token, name), mine.id);
   }
 
   /** Takes away the access of a person. What they wrote and the channels they are in stay. */

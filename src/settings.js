@@ -64,71 +64,77 @@ const COLORS = { Teal: "#0b7285", Green: "#2b7a3d", Violet: "#6a3fd8", Orange: "
 /** The choices, with the one that it has now even if nobody offers it. */
 const withNow = (choices, value, title = value) => value == null || choices.some((one) => one.value === value) ? choices : [...choices, { value, title }];
 
+const option = (type) => (name, title, help, facts) => ({ name, type, title, help, ...facts });
+const [text, write, choice, secret, action] = ["text", "write", "choice", "secret", "action"].map(option);
+const list = (name, title, items) => option("list")(name, title, undefined, { items: items.map((item) => ({ ...item, options: item.options.filter(Boolean) })) });
+const change = (path, input, field) => ({ path, input, field });
+/** An action that takes something away, so it asks before. */
+const ending = (name, title, help, label, confirm, does) => action(name, title, help, { label, confirm, danger: true, change: does });
+
 function profile(guri, { person, screen }) {
   const { color, profile: about } = guri.agent(person);
-  const agent = (field) => ({ path: "PATCH /agents/:name", input: { name: person }, field });
-  const sessions = guri.sessions.list(person).toSorted((a, b) => (b.id === screen?.id) - (a.id === screen?.id) || b.used - a.used);
-  const others = sessions.filter(({ id }) => id !== screen?.id).length;
-  const closing = (id) => ({ path: "DELETE /sessions/:id", input: { id: String(id) } });
+  const mine = (field) => change("PATCH /agents/:name", { name: person }, field);
+  const isHere = ({ id }) => id === screen?.id;
+  const sessions = guri.sessions.list(person).toSorted((a, b) => isHere(b) - isHere(a) || b.used - a.used);
+  const others = sessions.filter((one) => !isHere(one)).length;
+  const closing = (id) => change("DELETE /sessions/:id", { id: String(id) });
   const colors = withNow(Object.entries(COLORS).map(([title, value]) => ({ value, title })), color).map((one) => ({ ...one, color: one.value }));
   return [
     { options: [
-      { name: "profile.name", type: "text", title: "Name", help: "It cannot be changed yet", value: `@${person}` },
-      { name: "profile.color", type: "choice", title: "Color", help: "Of your name", value: color, choices: colors, other: "a color in English, or like #ff8800", change: agent("color") },
-      { name: "profile.about", type: "write", kind: "long", title: "About you", help: "The agents read it to know who they talk to", value: about ?? "", change: agent("profile") },
+      text("profile.name", "Name", "It cannot be changed yet", { value: `@${person}` }),
+      choice("profile.color", "Color", "Of your name", { value: color, choices: colors, other: "a color in English, or like #ff8800", change: mine("color") }),
+      write("profile.about", "About you", "The agents read it to know who they talk to", { kind: "long", value: about ?? "", change: mine("profile") }),
     ] },
     { title: "Security", options: [
-      {
-        name: "security.password", type: "secret", title: "Password", help: "To log in. A new one closes your other sessions, and takes away the accounts of other services that you log in with: link them again after", value: true, change: { path: "PUT /agents/:name/password", input: { name: person } },
+      secret("security.password", "Password", "To log in. A new one closes your other sessions, and takes away the accounts of other services that you log in with: link them again after", {
+        value: true, change: change("PUT /agents/:name/password", { name: person }),
         fields: [{ name: "old", title: "The password that you have", type: "secret" }, { name: "password", title: "The new password", help: `${MIN_PASSWORD} characters or more`, type: "secret", again: true }],
-      },
-      {
-        name: "security.sessions", type: "list", title: "Where you are logged in", items: sessions.map(({ id, device, used }) => ({
-          name: String(id), title: device || "a script", help: id === screen?.id ? "this one" : "", at: used,
-          options: [{ name: `session.${id}.close`, type: "action", title: "Log out there", help: "It has to log in again to go on", label: "Log out", danger: true, confirm: `${id === screen?.id ? "This screen closes. " : ""}Log out ${device || "that session"}?`, change: closing(id) }],
-        })),
-      },
-      ...(others ? [{ name: "security.others", type: "action", title: "Log out everywhere else", help: others === 1 ? "1 other session is open" : `${others} other sessions are open`, label: "Log out", danger: true, confirm: "Close all your other sessions?", change: closing("others") }] : []),
-      ...(screen ? [{ name: "security.logout", type: "action", title: "Log out", help: "This screen closes", label: "Log out", danger: true, confirm: "Log out here?", change: closing("current") }] : []),
+      }),
+      list("security.sessions", "Where you are logged in", sessions.map((one) => ({
+        name: String(one.id), title: one.device || "a script", help: isHere(one) ? "this one" : "", at: one.used,
+        options: [ending(`session.${one.id}.close`, "Log out there", "It has to log in again to go on", "Log out", `${isHere(one) ? "This screen closes. " : ""}Log out ${one.device || "that session"}?`, closing(one.id))],
+      }))),
+      others && ending("security.others", "Log out everywhere else", others === 1 ? "1 other session is open" : `${others} other sessions are open`, "Log out", "Close all your other sessions?", closing("others")),
+      screen && ending("security.logout", "Log out", "This screen closes", "Log out", "Log out here?", closing("current")),
     ] },
   ];
 }
 
 function accounts(guri, { person }) {
-  const mine = guri.accountsFor(person);
-  const models = [...new Set(mine.map(({ model }) => model))].map((model) => ({ ...mine.find((one) => one.model === model), bots: mine.filter((one) => one.model === model).map(({ bot }) => `@${bot}`) }));
+  const mine = Object.entries(Object.groupBy(guri.accountsFor(person), ({ model }) => model));
   const { channel } = seenBy(guri, person).rows;
   const first = channel.find(({ name }) => name === `@${guri.setting("bots", "/").find((bot) => guri.agent(bot))}`) ?? channel[0];
   const links = guri.bridges.read().links.filter((link) => link.person === person);
   return [
-    { title: models.length ? "Of the agents" : undefined, options: models.map(({ model, title, command, connected, bots }) => ({
-      name: `account.${model}`, type: "secret", title, value: connected, command, change: { path: "PUT /agents/:name/accounts/:model", input: { name: person, model } },
-      help: `${bots.join(" and ")} ${bots.length > 1 ? "answer" : "answers"} you with your own account. It is saved encrypted, and only used for you`,
-      fields: [{ name: "secret", title: "The token", help: "What the command gives you", type: "secret" }],
-      remove: connected ? { label: "Disconnect", confirm: `${bots.join(" and ")} will not answer you until you connect it again`, change: { path: "DELETE /agents/:name/accounts/:model", input: { name: person, model } } } : undefined,
-    })) },
+    { title: mine.length ? "Of the agents" : undefined, options: mine.map(([model, all]) => {
+      const [{ title, command, connected }] = all;
+      const bots = all.map(({ bot }) => `@${bot}`).join(" and ");
+      return secret(`account.${model}`, title, `${bots} ${all.length > 1 ? "answer" : "answers"} you with your own account. It is saved encrypted, and only used for you`, {
+        value: connected, command, change: change("PUT /agents/:name/accounts/:model", { name: person, model }),
+        fields: [{ name: "secret", title: "The token", help: "What the command gives you", type: "secret" }],
+        remove: connected ? { label: "Disconnect", confirm: `${bots} will not answer you until you connect it again`, change: change("DELETE /agents/:name/accounts/:model", { name: person, model }) } : undefined,
+      });
+    }) },
     ...guri.logins.ways().map(({ name, title }) => {
       const mine = guri.logins.of(person, name);
       return { title, options: [
-        ...(mine ? [{ name: `login.${name}.who`, type: "text", title: "Linked", help: "Whoever has that account can log in as you", value: mine.name }] : []),
-        {
-          name: `login.${name}.link`, type: "action", title: mine ? "Link another one" : `Log in with ${title}`, help: `Write your password, and then choose your account of ${title} in the browser. From then on you can log in with it, and your password works as always${mine ? ". The one before cannot anymore, and your other sessions are closed" : ""}`, label: "Link",
-          fields: [{ name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" }], change: { path: `POST /logins/${name}` },
-        },
-        ...(mine ? [{ name: `login.${name}.end`, type: "action", title: `Stop logging in with ${title}`, help: "Your password works as always", label: "Unlink", danger: true, confirm: "That account cannot log in as you anymore, and your other sessions are closed", change: { path: "DELETE /logins/:way", input: { way: name } } }] : []),
+        mine && text(`login.${name}.who`, "Linked", "Whoever has that account can log in as you", { value: mine.name }),
+        action(`login.${name}.link`, mine ? "Link another one" : `Log in with ${title}`, `Write your password, and then choose your account of ${title} in the browser. From then on you can log in with it, and your password works as always${mine ? ". The one before cannot anymore, and your other sessions are closed" : ""}`, {
+          label: "Link", fields: [{ name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" }], change: change(`POST /logins/${name}`),
+        }),
+        mine && ending(`login.${name}.end`, `Stop logging in with ${title}`, "Your password works as always", "Unlink", "That account cannot log in as you anymore, and your other sessions are closed", change("DELETE /logins/:way", { way: name })),
       ] };
     }),
     ...guri.bridges.names().map((bridge) => {
       const { title } = guri.plugins.about(guri.paths.get(`bridge/${bridge}/open`).plugin);
       const linked = links.filter((link) => link.bridge === bridge);
       return { title, options: [
-        ...(linked.length ? [{ name: `link.${bridge}.who`, type: "text", title: "Linked", help: "What arrives from there is written as you", value: linked.map((link) => `${link.name || link.from} writes in ${guri.bridges.nameOf(link)}`).join(", ") }] : []),
-        {
-          name: `link.${bridge}.start`, type: "action", title: linked.length ? "Link another one" : `Write from ${title}`, help: "You get a code to send from there, only once. Whoever sends it writes as you", label: "Get a code",
+        linked.length && text(`link.${bridge}.who`, "Linked", "What arrives from there is written as you", { value: linked.map((link) => `${link.name || link.from} writes in ${guri.bridges.nameOf(link)}`).join(", ") }),
+        action(`link.${bridge}.start`, linked.length ? "Link another one" : `Write from ${title}`, "You get a code to send from there, only once. Whoever sends it writes as you", {
+          label: "Get a code", change: change("POST /links", { bridge }),
           fields: [{ name: "channel", title: "Where what you write there goes", type: "choice", value: first?.id, choices: channel.map(({ id, name }) => ({ value: id, title: name })) }],
-          change: { path: "POST /links", input: { bridge } },
-        },
-        ...(linked.length ? [{ name: `link.${bridge}.end`, type: "action", title: `End the link with ${title}`, help: "What arrives from there is ignored", label: "Unlink", danger: true, confirm: `Nothing that you write from ${title} will arrive anymore`, change: { path: "DELETE /links/:bridge", input: { bridge } } }] : []),
+        }),
+        linked.length && ending(`link.${bridge}.end`, `End the link with ${title}`, "What arrives from there is ignored", "Unlink", `Nothing that you write from ${title} will arrive anymore`, change("DELETE /links/:bridge", { bridge })),
       ] };
     }),
   ];
@@ -137,63 +143,66 @@ function accounts(guri, { person }) {
 function notifications(guri, { person }) {
   const away = guri.attention.away.of(person) ?? "";
   const ways = guri.bridges.waysOf(person).map(({ bridge }) => bridge);
-  const about = { name: "notifications.away", title: "If I do not see it, tell me" };
-  if (!ways.length && !away) return [{ options: [{ ...about, type: "text", help: "To choose a service, link it in Accounts and write something from there", value: "Nowhere" }] }];
+  const [name, title] = ["notifications.away", "If I do not see it, tell me"];
+  if (!ways.length && !away) return [{ options: [text(name, title, "To choose a service, link it in Accounts and write something from there", { value: "Nowhere" })] }];
   const choices = ["", ...ways].map((bridge) => ({ value: bridge, title: bridge ? `In ${guri.plugins.about(guri.paths.get(`bridge/${bridge}/send`).plugin).title}` : "Nowhere" }));
-  return [{ options: [{
-    ...about, type: "choice", help: "At once if no screen of yours is open, and after a minute if one is. It only says who wrote and where", value: away,
-    choices: withNow(choices, away, `In ${away}, which is not there now`), change: { path: "PUT /agents/:name/away", input: { name: person }, field: "bridge" },
-  }] }];
+  return [{ options: [choice(name, title, "At once if no screen of yours is open, and after a minute if one is. It only says who wrote and where", {
+    value: away, choices: withNow(choices, away, `In ${away}, which is not there now`), change: change("PUT /agents/:name/away", { name: person }, "bridge"),
+  })] }];
 }
 
 function shortcuts(guri, { person }) {
   const mine = keysOf(guri.config, person);
-  const change = (name) => ({ path: "PUT /keys", input: { name }, field: "keys" });
+  const to = (name) => change("PUT /keys", { name }, "keys");
   const mains = { "": "The usual one", ctrl: "Ctrl", cmd: "Cmd", option: "Option, or Alt" };
   return [
-    { options: [{ name: "keys.main", type: "choice", title: "Main key", help: "The one that goes with a letter in most shortcuts. The usual one is Cmd on a Mac and Ctrl in the rest. Cmd does not arrive to a terminal, so there it is Ctrl. With Option, many terminals of a Mac write a symbol until Option is set as Meta", value: mine.main ?? "", choices: Object.entries(mains).map(([value, title]) => ({ value, title })), change: change("main") }] },
-    ...Object.entries(KEYS).map(([title, all]) => ({ title, options: all.filter(({ name }) => name).map(({ name, does, keys, terminal, fixed }) => ({ name: `keys.${name}`, type: "keys", title: does[0].toUpperCase() + does.slice(1), help: fixed ? `In the browser it is always ${textOf(keys.replace("main", "ctrl"))}` : terminal ? "Only in the terminal" : undefined, value: terminal && mine.main !== "option" ? (mine[name] ?? keys).replace("main", "ctrl") : mine[name] ?? keys, change: change(name) })) })),
-    { options: Object.keys(mine).length ? [{ name: "keys.usual", type: "action", title: "Go back to the usual ones", label: "Go back", danger: true, confirm: "All your shortcuts are the usual ones again", change: { path: "PUT /keys" } }] : [] },
+    { options: [choice("keys.main", "Main key", "The one that goes with a letter in most shortcuts. The usual one is Cmd on a Mac and Ctrl in the rest. Cmd does not arrive to a terminal, so there it is Ctrl. With Option, many terminals of a Mac write a symbol until Option is set as Meta", { value: mine.main ?? "", choices: Object.entries(mains).map(([value, title]) => ({ value, title })), change: to("main") })] },
+    ...Object.entries(KEYS).map(([title, all]) => ({ title, options: all.filter(({ name }) => name).map(({ name, does, keys, terminal, fixed }) => {
+      const help = fixed ? `In the browser it is always ${textOf(keys.replace("main", "ctrl"))}` : terminal ? "Only in the terminal" : undefined;
+      const value = mine[name] ?? keys;
+      return option("keys")(`keys.${name}`, does[0].toUpperCase() + does.slice(1), help, { value: terminal && mine.main !== "option" ? value.replace("main", "ctrl") : value, change: to(name) });
+    }) })),
+    { options: [Object.keys(mine).length && ending("keys.usual", "Go back to the usual ones", undefined, "Go back", "All your shortcuts are the usual ones again", change("PUT /keys"))] },
   ];
 }
 
 async function agents(guri, who) {
   const models = guri.models.map(({ name }) => ({ value: name, title: name }));
-  return [{ options: [{
-    name: "agents", type: "list", title: "Agents", items: await Promise.all(guri.agents().filter(({ model }) => model).map(async ({ name, model, color, profile: about }) => {
-      const change = (field) => ({ path: "PATCH /agents/:name", input: { name }, field });
-      return { name, title: `@${name}`, help: model, color: color ?? undefined, options: [
-        { name: `agent.${name}.model`, type: "choice", title: "Model", help: "The one that answers, for everybody", value: model, choices: withNow(models, model, `${model}, which is not there now`), change: change("model") },
-        { name: `agent.${name}.color`, type: "text", title: "Color", help: "Each agent chooses its own: ask it for another one", value: color ?? "the usual one" },
-        { name: `agent.${name}.profile`, type: "write", kind: "long", title: "Profile", help: "Its personality, what it is for and how it works", value: about ?? "", change: change("profile") },
-        ...(await added(guri, who, "agent", name)).flatMap(({ options }) => options),
-      ] };
-    })),
-  }] }];
+  const bots = guri.agents().filter(({ model }) => model);
+  return [{ options: [list("agents", "Agents", await Promise.all(bots.map(async ({ name, model, color, profile: about }) => {
+    const to = (field) => change("PATCH /agents/:name", { name }, field);
+    return { name, title: `@${name}`, help: model, color: color ?? undefined, options: [
+      choice(`agent.${name}.model`, "Model", "The one that answers, for everybody", { value: model, choices: withNow(models, model, `${model}, which is not there now`), change: to("model") }),
+      text(`agent.${name}.color`, "Color", "Each agent chooses its own: ask it for another one", { value: color ?? "the usual one" }),
+      write(`agent.${name}.profile`, "Profile", "Its personality, what it is for and how it works", { kind: "long", value: about ?? "", change: to("profile") }),
+      ...(await added(guri, who, "agent", name)).flatMap(({ options }) => options),
+    ] };
+  })))] }];
 }
 
 function people(guri) {
   const owner = guri.owner();
-  const risk = "Whoever can write to an agent can make it run commands on the computer of the gateway as you. Invite only who could use it";
-  const inviting = { path: "POST /invites" };
+  const confirm = "Whoever can write to an agent can make it run commands on the computer of the gateway as you. Invite only who could use it";
+  const inviting = (input) => change("POST /invites", input);
   return [
-    { options: [{ name: "people.invite", type: "action", title: "Invite somebody", help: "A link that works once, for a day. Who opens it chooses their password", label: "Invite", confirm: risk, fields: [{ name: "name", title: "Their name", help: "Without one, they choose it", type: "write", optional: true }], change: inviting }] },
-    { options: [{
-      name: "people", type: "list", title: "People", items: guri.agents().filter(({ model }) => !model).map(({ name, password, color }) => ({
-        name, title: `@${name}`, help: name === owner ? "the owner" : password ? "can log in" : "cannot log in", color: color ?? undefined, options: name === owner ? [{ name: `person.${name}`, type: "text", title: "Owner", help: "Who opened this guri for the first time. They cannot lose their access", value: `@${name}` }] : [
-          { name: `person.${name}.invite`, type: "action", title: password ? "Give a new password" : "Invite again", help: password ? "For who lost theirs. With it they lose the accounts that they connected" : "What they wrote is still there", label: "Get a link", confirm: risk, change: { ...inviting, input: { name } } },
-          ...(password ? [{ name: `person.${name}.remove`, type: "action", title: "Remove", help: "They cannot log in anymore. What they wrote stays", label: "Remove", danger: true, confirm: `@${name} loses their access now: their screens close, and what they write from other services does not arrive. Only another invitation gives it back`, change: { path: "DELETE /agents/:name/password", input: { name } } }] : []),
-        ],
-      })),
-    }] },
+    { options: [action("people.invite", "Invite somebody", "A link that works once, for a day. Who opens it chooses their password", { label: "Invite", confirm, fields: [{ name: "name", title: "Their name", help: "Without one, they choose it", type: "write", optional: true }], change: inviting() })] },
+    { options: [list("people", "People", guri.agents().filter(({ model }) => !model).map(({ name, password, color }) => ({
+      name, title: `@${name}`, help: name === owner ? "the owner" : password ? "can log in" : "cannot log in", color: color ?? undefined, options: name === owner ? [
+        text(`person.${name}`, "Owner", "Who opened this guri for the first time. They cannot lose their access", { value: `@${name}` }),
+      ] : [
+        action(`person.${name}.invite`, password ? "Give a new password" : "Invite again", password ? "For who lost theirs. With it they lose the accounts that they connected" : "What they wrote is still there", { label: "Get a link", confirm, change: inviting({ name }) }),
+        password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore. What they wrote stays", "Remove", `@${name} loses their access now: their screens close, and what they write from other services does not arrive. Only another invitation gives it back`, change("DELETE /agents/:name/password", { name })),
+      ],
+    })))] },
   ];
 }
 
 function plugins(guri) {
   return [{ options: pluginsOf(guri).map((plugin) => {
-    const { name, title, help, on, missing, whens, loses } = plugin;
+    const { name, title, help, on, running, missing, whens, loses } = plugin;
     const needs = !on && missing.length ? `It needs ${missing.join(", ")} in "${whens[0]}" of config.json first` : undefined;
-    return { name: `plugin.${name}`, type: "switch", title, help, value: on, now: plugin.running === on ? undefined : plugin.running, note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: { path: "PUT /plugins/:name", input: { name }, field: "on" } };
+    const now = running === on ? undefined : running;
+    return option("switch")(`plugin.${name}`, title, help, { value: on, now, note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
   }) }];
 }
 
@@ -202,8 +211,8 @@ function advanced(guri) {
   return [{ options: Object.entries(DEFAULTS).map(([name, { title, help, choices, min, max }]) => {
     const count = own(name);
     const value = guri.setting(name, "/");
-    const facts = choices ? { type: "choice", choices: withNow(choices.map((one) => ({ value: one, title: one })), value) } : { type: "write", kind: "number", min, max };
-    return { name: `default.${name}`, title, help, value, note: count ? `${count === 1 ? "1 channel has its own" : `${count} channels have their own`} in config.json, which stays` : undefined, ...facts, change: { path: "PATCH /config", field: name } };
+    const facts = choices ? { choices: withNow(choices.map((one) => ({ value: one, title: one })), value) } : { kind: "number", min, max };
+    return (choices ? choice : write)(`default.${name}`, title, help, { ...facts, value, change: change("PATCH /config", undefined, name), note: count ? `${count === 1 ? "1 channel has its own" : `${count} channels have their own`} in config.json, which stays` : undefined });
   }) }];
 }
 
@@ -255,7 +264,7 @@ async function settingsFor(guri, who, wanted) {
   const mine = SECTIONS.filter(({ name, owner }) => (isOwner || !owner) && (!wanted || name === wanted));
   const sections = await Promise.all(mine.map(async ({ owner: _, ...section }) => {
     const groups = [...await section.groups(guri, who), ...await added(guri, who, section.name)];
-    return { ...section, groups: groups.filter(({ options }) => options.length) };
+    return { ...section, groups: groups.map(({ title, options }) => ({ title, options: options.filter(Boolean) })).filter(({ options }) => options.length) };
   }));
   return { sections: sections.filter(({ groups }) => groups.length) };
 }

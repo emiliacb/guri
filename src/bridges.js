@@ -44,6 +44,9 @@ const ASKED = "SELECT q.id FROM messages q JOIN agents p ON p.id = q.author WHER
 
 export const waitOf = (tries) => Math.min(1_000 * 2 ** tries, MAX_WAIT_MS);
 
+/** What went wrong, for who has no screen of guri there. */
+const withoutScreen = ({ message, account }) => account ? `${message}. Do it on a screen of guri, never here` : message;
+
 export class Bridges {
   /** @type {Map<string, { bridge: string, person: string, channel: number, until: number, tries: number }>} the ones that nobody has used yet */
   codes = new Map();
@@ -142,7 +145,7 @@ export class Bridges {
       this.showTyping(guri.send(whole, { channel, author: person, via: { bridge, from, to, id: id && String(id) } }));
     } catch (error) {
       if (!(error instanceof Fatal)) throw error;
-      return tell(`${error.message}${error.account ? ". Do it on a screen of guri, never here" : ""}`);
+      return tell(withoutScreen(error));
     }
   }
 
@@ -154,7 +157,7 @@ export class Bridges {
       const { join: channel } = await this.guri.call("GET /channels/:channel", { channel: target }, { person: link.person });
       this.relink(link, { channel });
       return tell(`You write in ${target} now.`);
-    } catch (error) { return tell(`${error.message}${error.account ? ". Do it on a screen of guri, never here" : ""}`); }
+    } catch (error) { return tell(withoutScreen(error)); }
   }
 
   /** For as long as a bot has to answer that message. */
@@ -178,22 +181,20 @@ export class Bridges {
     return { code, text: `${code} is your code for ${bridge}. Whoever sends it there writes as you: send it yourself, in ${CODE_MS / 60_000} minutes` };
   }
 
-  /** Ends all that a person has linked, who cannot log in anymore. */
-  forget(person) {
-    this.forgetCodes((one) => one.person === person);
+  /** Ends all that a person has linked in a bridge, or in all of them without one, like who cannot log in anymore. False if there was nothing in that one. */
+  forget(person, bridge) {
+    const isIt = (one) => one.person === person && (!bridge || one.bridge === bridge);
     const { links } = this.read();
-    if (links.some((link) => link.person === person)) this.save({ links: links.filter((link) => link.person !== person) });
-    if (this.guri.attention.away.of(person)) this.guri.attention.away.set(person);
+    const { away } = this.guri.attention;
+    this.forgetCodes(isIt);
+    const isLinked = links.some(isIt);
+    if (isLinked) this.save({ links: links.filter((one) => !isIt(one)) });
+    if ((isLinked || !bridge) && away.of(person) && isIt({ person, bridge: away.of(person) })) away.set(person);
+    return isLinked;
   }
 
-  /** Ends all that a person has linked in a bridge. */
   unlink(bridge, { person }) {
-    const { links } = this.read();
-    const others = links.filter((link) => link.bridge !== bridge || link.person !== person);
-    this.forgetCodes((one) => one.bridge === bridge && one.person === person);
-    if (others.length === links.length) return `You have nothing linked in ${bridge}.`;
-    this.save({ links: others });
-    if (this.guri.attention.away.of(person) === bridge) this.guri.attention.away.set(person);
+    if (!this.forget(person, bridge)) return `You have nothing linked in ${bridge}.`;
     this.guri.onChange();
     return `Done. What arrives from your ${bridge} is ignored now.`;
   }
@@ -220,9 +221,10 @@ export class Bridges {
     const found = this.codes.get(code);
     if (found?.bridge !== bridge) {
       if (this.linkOf(bridge, from)) return;
-      for (const one of this.codes.values()) if (one.bridge === bridge) one.tries++;
       const spent = ({ tries }) => tries >= CODE_TRIES;
-      if ([...this.codes.values()].some(spent)) this.guri.onNotice(undefined, `${bridge}: somebody sent too many wrong codes, so the last one is not valid anymore`);
+      const codes = [...this.codes.values()];
+      for (const one of codes) if (one.bridge === bridge) one.tries++;
+      if (codes.some(spent)) this.guri.onNotice(undefined, `${bridge}: somebody sent too many wrong codes, so the last one is not valid anymore`);
       return this.forgetCodes(spent);
     }
     this.codes.delete(code);

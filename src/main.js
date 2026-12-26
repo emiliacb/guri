@@ -72,18 +72,13 @@ function watchGateway() {
   }
 
   async function check() {
-    if (checking) {
-      again = true;
-      return;
-    }
+    again = checking;
+    if (checking) return;
     checking = true;
     const { exited, stderr } = Bun.spawn([process.execPath, import.meta.path, "check", "--dir", dir], { stdin: "ignore", stdout: "ignore", stderr: "pipe" });
     const [code, error] = await Promise.all([exited, new Response(stderr).text()]);
     checking = false;
-    if (again) {
-      again = false;
-      return check();
-    }
+    if (again) return check();
     changes++;
     if (code) console.error(error.trim());
     if (gateway) gateway.send(code ? { failed: error.trim().split("\n").at(-1) } : {});

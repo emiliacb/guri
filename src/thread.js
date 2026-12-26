@@ -77,9 +77,7 @@ export function dayName(at) {
   const day = new Date(at);
   const today = new Date();
   const days = Math.round((today.setHours(0, 0, 0, 0) - new Date(day).setHours(0, 0, 0, 0)) / 86_400_000);
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", ...(day.getFullYear() !== today.getFullYear() && { year: "numeric" }) });
+  return ["Today", "Yesterday"][days] ?? day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", ...(day.getFullYear() !== today.getFullYear() && { year: "numeric" }) });
 }
 
 /**
@@ -91,13 +89,9 @@ export function blocksOf(items, busy) {
   const blocks = [];
   let previous;
   for (const { type, message, tasks, text } of items) {
-    if (type === "reply") {
-      if (busy) blocks.push({ key: "reply", type });
-      if (busy) previous = undefined;
-      continue;
-    }
-    if (type === "cleared") {
-      blocks.push({ key: "cleared", type });
+    if (type === "reply" && !busy) continue;
+    if (!message) {
+      blocks.push({ key: type, type });
       previous = undefined;
       continue;
     }
