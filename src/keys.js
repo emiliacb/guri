@@ -61,6 +61,20 @@ export const textOf = (keys) => keys.split(" ").map((one) => one.length === 1 ? 
 /** A key for the line below. A click on it presses it, if it is only one. */
 export const hint = (keys, does) => ({ text: `${textOf(keys)} ${does}`, ...(!keys.includes(" ") && { key: keys === "space" ? " " : keys }) });
 
+/** The hints for some actions: Enter does the first one, and each one of the others has its key. */
+export const hintsOfActions = (actions) => actions.map(({ title, key }, i) => i ? { text: `${key} ${title}`, key } : hint("enter", title));
+
+/** How far the arrows go, in a list and to its sides. */
+export const STEP = { up: -1, down: 1 };
+export const ACROSS = { left: -1, right: 1 };
+
+/** Up and Down choose another one of a list with `count` of them, from one end to the other. False for any other key. */
+export function moves(list, key, count) {
+  const step = STEP[key];
+  if (step) list.chosen = (list.chosen + step + count) % count;
+  return Boolean(step);
+}
+
 // ─── What a person changed ───────────────────────────────────────────────────────────────────────
 
 /**

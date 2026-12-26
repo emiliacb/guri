@@ -2,7 +2,7 @@
 import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
-import { createShortcuts, hint } from "./keys.js";
+import { ACROSS, STEP, createShortcuts, hint, moves } from "./keys.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
 import { createSecrets } from "./secrets.js";
@@ -33,8 +33,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  */
 export function createNavigation({ app, field, cards, copier, redraw, whole, keys, main, hide, menu, openSettings }) {
   const { state } = app;
-  let chosen = 0; // in the drawer
-  let hidden = false; // the drawer, until something is typed
+  const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let picked; // the id of the message of a subchannel, selected with the arrows
   let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
@@ -42,32 +41,35 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main });
   const changes = createChanges({ app, redraw });
+  const editing = createEditing({ app, field, redraw });
+  const seek = (start) => {
+    release();
+    seeker.open(start);
+    redraw();
+  };
   const sides = createSidebars({
-    app, go, edit, tell, redraw, whole, shortcuts, seek: (start) => api.seek(start), ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
+    app, go, edit, redraw, whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
-  const editing = createEditing({ app, field, redraw });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek: (start) => api.seek(start), change: editing.start, copy: (text) => api.copy(text, copier), redraw });
+  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, copy: (text) => copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
-  const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => api.copy(text, copier) });
+  const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => copy(text, copier) });
 
   /** To a channel, or to the conversation with a person that is not there yet. */
   function go(channel) {
     if (editing.now() && channel !== state.channel) editing.leave(); // it is of the conversation that is left
-    if (typeof channel === "string") return void app.visit(channel).catch((error) => { state.notice = error.message; }).finally(redraw);
+    if (typeof channel === "string") return void app.visit(channel).catch(warn).finally(redraw);
     Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined });
   }
 
-  const matches = () => hidden || editing.now() || center.covers() ? { items: [], choosing: false } : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
+  function warn({ message }) {
+    state.notice = message;
+    redraw();
+  }
 
   /** Asks the gateway for a change, and says what went wrong. */
-  function edit(path, input) {
-    return app.call(path, input).catch((error) => {
-      state.notice = error.message;
-      redraw();
-    });
-  }
+  function edit(path, input) { return app.call(path, input).catch(warn); }
 
   function tell(text, ms = 5_000) {
     clearTimeout(done?.timer);
@@ -75,39 +77,67 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   }
 
-  /** What a key does with the subchannels on the screen. Up selects one when nothing is typed. False if it is for the text. */
-  function cardKey(key) {
-    const shown = cards();
-    const at = shown.findIndex(({ id }) => id === picked);
-    if (at < 0 && (key !== "up" || field.text() || !shown.length)) return false;
-
-    picked = undefined;
-    if (key === "up") picked = shown[at < 0 ? shown.length - 1 : Math.max(0, at - 1)].id;
-    else if (key === "down") picked = shown[at + 1]?.id;
-    else if (key === "enter") go(shown[at].channel);
-    return ["up", "down", "enter"].includes(key);
-  }
-
-  /** What a key does in the drawer. False if it is for the text. */
-  function drawerKey(key, { items, typed, whole }) {
-    if (key === "up" || key === "down") chosen = (chosen + (key === "up" ? items.length - 1 : 1)) % items.length;
-    else if (key === "tab" || key === "enter") {
-      const { word, space } = items[chosen] ?? items[0];
-      if (key === "enter" && whole === word) return false; // Enter only runs a name that is complete
-      chosen = 0;
-      field.replace(typed, word + (space ? " " : ""));
-    } else {
-      chosen = 0;
-      return false;
-    }
-    return true;
+  /** Copies with the function of the plugin, if there is one, and says so for a moment. */
+  async function copy(text, run) {
+    if (!text.trim() || !run) return;
+    try {
+      await run(text);
+      tell("copied", 2_000);
+    } catch ({ message }) { warn({ message: `could not copy: ${message}` }); }
   }
 
   /** Leaves the keys for the text. */
   function release() {
     sides.close();
     center.rest();
-    [picked, chosen] = [undefined, 0];
+    picked = undefined;
+    drawer.chosen = 0;
+  }
+
+  /** Closes the small field that is open, and the sidebars. */
+  function leave() {
+    sides.leaveName();
+    center.leaveName();
+    seeker.leave();
+  }
+
+  const words = () => drawer.hidden || editing.now() || center.covers() ? { items: [], choosing: false } : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
+  function complete({ word, space }) {
+    drawer.chosen = 0;
+    field.replace(words().typed, word + (space ? " " : ""));
+  }
+
+  /** The lists that go in the drawer. The first one that is open is there, and the words are when the others are not. */
+  const lists = [
+    { shown: sides.question, pick: sides.pick },
+    { shown: seeker.drawer, pick: seeker.finish },
+    { shown() { const { items, choosing } = words(); return { items, chosen: choosing ? drawer.chosen : -1 }; }, pick(index) { const word = words().items[index]; if (word) complete(word); } },
+  ];
+  const openList = () => lists.find(({ shown }) => shown());
+
+  /** The small field that is open, apart from the one of the messages: the `start` of its text, a `hint`, and whether it is for the `place`. It is the same object until it is closed. */
+  const small = () => sides.naming() ?? center.naming() ?? seeker.asked();
+
+  // ─── What the keys do with the text ────────────────────────────────────────────────────────────
+
+  /** What a key does with the subchannels on the screen. Up selects one when nothing is typed. False if it is for the text. */
+  function pressCard(key) {
+    const shown = cards();
+    const at = shown.findIndex(({ id }) => id === picked);
+    if (at < 0 && (key !== "up" || field.text() || !shown.length)) return false;
+    picked = { up: shown.at(at < 0 ? -1 : Math.max(0, at - 1)), down: shown[at + 1] }[key]?.id;
+    if (key === "enter") go(shown[at].channel);
+    return ["up", "down", "enter"].includes(key);
+  }
+
+  /** What a key does in the words that fit. False if it is for the text. */
+  function pressWord(key) {
+    const { items, whole } = words();
+    if (moves(drawer, key, items.length)) return true;
+    const word = items[drawer.chosen] ?? items[0];
+    const takes = key === "tab" || (key === "enter" && whole !== word.word); // Enter only runs a name that is complete
+    if (takes) complete(word);
+    return takes;
   }
 
   /** Two Backspaces with nothing written leave the channel. Holding it down to erase a text does not. */
@@ -118,11 +148,6 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (erased.times < 2 || state.channel === null) return false;
     go(null);
     return true;
-  }
-
-  function warn({ message }) {
-    state.notice = message;
-    redraw();
   }
 
   /** The last message of the person that still waits goes back to where it was written. False if there is none, or something is written. */
@@ -137,6 +162,38 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     return true;
   }
 
+  /** What a key does while the text has the keys. False if it is only typed. */
+  function pressText(key) {
+    if (key === "backspace" && erase()) return true;
+    const { choosing } = words();
+    if (choosing ? pressWord(key) : (!field.text() && question.press(key)) || (key === "up" && picked === undefined && takeLast()) || pressCard(key)) return true;
+    drawer.hidden = !choosing && Boolean(STEP[key]); // a command from the history must not catch the next arrow
+    drawer.chosen = 0;
+    return false;
+  }
+
+  // ─── What they do from anywhere ────────────────────────────────────────────────────────────────
+
+  function jump(step, waits) {
+    const next = sides.near(step, waits);
+    leave();
+    release();
+    if (next) go(next);
+    else tell(waits ? "nothing else waits for you" : "there is no other conversation");
+  }
+
+  const anywhere = new Map(Object.entries({
+    "ctrl+k": () => { leave(); seek(""); },
+    ...(hide && { "ctrl+b": hide }),
+    ...(keys && { "?"() {
+      leave();
+      release();
+      seeker.openList((text) => shortcuts.listOf(text, { master: app.master(), press: api.press }), "a key, or what it does");
+    } }),
+    ...Object.fromEntries(Object.entries(JUMPS).map(([key, how]) => [key, () => jump(...how)])),
+    ...(openSettings && { "ctrl+t"() { release(); openSettings(); } }),
+  }));
+
   /**
    * Gives the keys to the next part, or to the one before: the text, the left sidebar, the center if there is something to choose in it, and the right
    * sidebar. What covers the conversation covers the text too, and a board has the place of the right sidebar.
@@ -146,84 +203,57 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     const now = sides.where() ?? (center.hasKeys() ? "center" : "text");
     const has = { text: !center.covers(), left: true, center: center.covers() || kind === "pages", right: kind !== "board" };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
-    const next = parts[(parts.indexOf(now) + step + parts.length) % parts.length];
+    const next = parts.at((parts.indexOf(now) + step) % parts.length);
     release();
     if (next === "center") center.pick();
     else if (next !== "text") sides.enter(next);
+  }
+
+  /** Escape goes back from where the keys are to the text, and there it stops the work. */
+  function escape() {
+    const inText = !sides.isOpen() && !words().items.length;
+    if (inText && center.leave()) return true;
+    if (inText && picked === undefined && app.work(state.channel)) edit("DELETE /channels/:channel/turn", { channel: state.channel });
+    release();
+    drawer.hidden = true;
+    return true;
   }
 
   /** What a key does. `isShortcut` is false for a Tab or a ? that are only typed, because the person has others for what they did. */
   function attend(key, isShortcut) {
     if (key !== "backspace") erased.times = 0;
     if (secrets.asking()) return secrets.press(key);
-    if (key === "ctrl+k") {
-      api.leave();
-      api.seek("");
+    if (anywhere.has(key) && (isShortcut || key !== "?")) {
+      anywhere.get(key)();
       return true;
     }
-    if (key === "ctrl+b" && hide) {
-      hide();
-      return true;
-    }
-    if (key === "?" && keys && isShortcut) {
-      api.leave();
-      release();
-      seeker.openList((text) => shortcuts.listOf(text, { master: app.master(), press: api.press }), "a key, or what it does");
-      return true;
-    }
-    if (JUMPS[key]) {
-      const next = sides.near(...JUMPS[key]);
-      api.leave();
-      release();
-      if (next) go(next);
-      else tell(JUMPS[key][1] ? "nothing else waits for you" : "there is no other conversation");
-      return true;
-    }
-    if (key === "ctrl+t" && openSettings) {
-      release();
-      openSettings();
-      return true;
-    }
-    if (editing.now() && !sides.isOpen() && !center.covers()) {
+    const covers = center.covers();
+    if (editing.now() && !sides.isOpen() && !covers) {
       if (key === "escape") editing.cancel();
       return key === "escape";
     }
-    if (keys === "terminal" && isShortcut && (key === "tab" || key === "shift+tab") && !sides.question() && !api.small() && (!field.text() || sides.isOpen() || center.hasKeys())) {
-      turn(key === "tab" ? 1 : -1);
-      return true;
-    }
-    if (key === "escape" && !sides.isOpen() && !matches().items.length && center.leave()) return true;
-    if (key === "escape" && !sides.question()) {
-      if (!sides.isOpen() && picked === undefined && !matches().items.length && app.work(state.channel)) app.call("DELETE /channels/:channel/turn", { channel: state.channel }).catch(warn);
-      release();
-      hidden = true;
-      return true;
+    if (!sides.question()) {
+      const step = { tab: 1, "shift+tab": -1 }[key];
+      if (step && keys === "terminal" && isShortcut && !small() && (!field.text() || sides.isOpen() || center.hasKeys())) {
+        turn(step);
+        return true;
+      }
+      if (key === "escape") return escape();
     }
     if (sides.isOpen()) return sides.press(key);
     const attended = center.press(key);
     if (attended !== undefined) return attended;
-    if (key === "ctrl+x" || (key === "ctrl+o" && !center.covers())) {
-      if (key === "ctrl+x") center.pick();
-      else if (menu) menu();
-      else sides.menu(undefined, center.page() ?? state.channel);
-      return true;
-    }
-    if (key === "backspace" && erase()) return true;
-    if (key === "left" || key === "right") {
-      if (field.text() && !center.covers()) return false;
+    if (ACROSS[key]) {
+      if (field.text() && !covers) return false;
       release();
       sides.enter(key);
       state.notice = "";
-      return true;
-    }
-    const found = matches();
-    if (found.choosing) return drawerKey(key, found);
-    if (!field.text() && question.press(key)) return true;
-    if (key === "up" && picked === undefined && takeLast()) return true;
-    if (cardKey(key)) return true;
-    hidden = key === "up" || key === "down"; // a command from the history must not catch the next arrow
-    chosen = 0;
-    return false;
+    } else if (key === "ctrl+x") center.pick();
+    else if (key === "ctrl+o" && !covers) {
+      if (menu) menu();
+      else sides.menu(undefined, center.page() ?? state.channel);
+    } else return pressText(key);
+    return true;
   }
 
   /** The `part` where the keys are, what there is to know there, and some of its keys. */
@@ -232,7 +262,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (seeker.asked()) return { part: seeker.asked().list ? "Keys" : "Search", ways: [hint("enter", "goes"), hint("up down", "choose"), hint("escape", "cancels")] };
     if (sides.isOpen()) return sides.hints();
     if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: [hint("enter", center.naming().renames ? "renames it" : "creates it"), hint("escape", "cancels")] };
-    const [first, ...others] = api.ways() ?? [];
+    const [first, ...others] = ways() ?? [];
     if (editing.now() && first) return { part: first.text, ways: others };
     if (first) return { part: center.shown()?.title || "Messages", ways: [first, ...others] };
     if (question.shown()) return { part: "Question", ways: [hint("up down", "choose"), hint("enter", "answers"), { text: "or write yours" }] };
@@ -240,7 +270,64 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     return { part: "Text", info: channelText(open), ways: shortcuts.hintsOf("Text", "enter", field.text() ? "shift+enter" : "next-part", "search", "options") };
   }
 
+  /** What can be done now with a message or in the center, each one with what a click does, or the `key` that it is. */
+  function ways() {
+    if (seeker.asked() || sides.isOpen()) return;
+    const { author } = editing.now() ?? {};
+    return author && !center.covers() ? [{ text: `Changing what ${author === state.person ? "you" : author} wrote` }, hint("enter", "saves"), hint("escape", "leaves it as it was")] : center.ways();
+  }
+
+  /** What was written goes to who has asked for it, or to the conversation. */
+  function submit(text) {
+    if (!secrets.asking()) Object.assign(state, { notice: "", scroll: 0 });
+    if (secrets.submit(text)) return;
+    if (editing.now()) return void editing.save(text);
+    if (text === "/quit") return app.quit();
+    if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
+    try {
+      const place = readPlace(text);
+      if (text && !place && !text.startsWith("/") && question.submit(text)) return redraw();
+      if (state.channel === null && text && !place) throw new Error("go to a channel first, with # or @");
+      if (text) app.send(text, state.channel);
+    } catch (error) {
+      field.set(text);
+      warn(error);
+    }
+    redraw();
+  }
+
+  /** Enter in the small field. Without a name nothing happens, and it stays open if something is wrong. */
+  async function finish(text) {
+    const asked = small();
+    if (asked === seeker.asked()) return seeker.finish();
+    const name = text.trim();
+    if (!name || asked.sent) return;
+    asked.sent = true;
+    const saved = await asked.save(name);
+    asked.sent = false;
+    if (saved && asked === sides.naming()) sides.leaveName();
+    if (saved && asked === center.naming()) center.leaveName();
+    redraw();
+  }
+
+  /** What the mouse and the small fields do, and then everything is drawn again. */
+  const drawn = Object.fromEntries(Object.entries({
+    click: sides.click, enter: sides.enter, unfold: sides.unfold, choose: sides.choose, menu: sides.menu, askName: sides.askName, finish, leave,
+    /** A click on a subchannel. */
+    open(channel) {
+      release();
+      go(channel);
+    },
+    /** A click on one of the things in the drawer: an option of a row, a place, or a word to complete. */
+    pick(index) { if (index >= 0) openList().pick(index); },
+    /** What is written in the small field now, or a step up or down in what fits. */
+    type: seeker.type,
+    /** The mouse is over one of what fits. */
+    near: seeker.near,
+  }).map(([name, run]) => [name, (...what) => { run(...what); redraw(); }]));
+
   const api = {
+    ...drawn,
     /**
      * @param {string} pressed up, down, left, right, enter, tab, escape, a combination like ctrl+k, or anything else for what is typed
      * @returns {boolean} false if it is for the text
@@ -251,113 +338,30 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       redraw();
       return taken;
     },
-    /** What was written, on Enter. */
-    submit(text) {
-      if (!secrets.asking()) Object.assign(state, { notice: "", scroll: 0 });
-      if (secrets.submit(text)) return;
-      if (editing.now()) return void editing.save(text);
-      if (text === "/quit") return app.quit();
-      if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
-      try {
-        const place = readPlace(text);
-        if (text && !place && !text.startsWith("/") && question.submit(text)) return redraw();
-        if (state.channel === null && text && !place) throw new Error("go to a channel first, with # or @");
-        if (text) app.send(text, state.channel);
-      } catch (error) {
-        state.notice = error.message;
-        field.set(text);
-      }
-      redraw();
-    },
-    /** Copies with the function of the plugin, if there is one, and says so for a moment. */
-    async copy(text, run) {
-      if (!text.trim() || !run) return;
-      try {
-        await run(text);
-        tell("copied", 2_000);
-      } catch (error) { state.notice = `could not copy: ${error.message}`; }
-      redraw();
-    },
+    submit,
+    copy,
+    seek,
+    edit,
+    small,
+    ways,
     asking: secrets.asking,
     connect: secrets.connect,
     cancel: secrets.cancel,
     done: () => done?.text,
     picked: () => picked,
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
-    drawer() {
-      if (sides.question()) return sides.question();
-      if (seeker.asked()) return seeker.drawer();
-      const { items, choosing } = matches();
-      return { items, chosen: choosing ? chosen : -1 };
-    },
+    drawer: () => openList().shown(),
     sidebar: sides.sidebar,
-    /** What is there instead of a conversation, as createCenter() says. */
-    center,
     news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
     options: sides.options,
-    /** With the mouse, as createSidebars() says. */
-    click(...what) {
-      sides.click(...what);
-      redraw();
-    },
-    ...Object.fromEntries(["enter", "unfold", "choose", "menu"].map((name) => [name, (...what) => { sides[name](...what); redraw(); }])),
-    /** A click on a subchannel. */
-    open(channel) {
-      release();
-      go(channel);
-      redraw();
-    },
-    /** A click on one of the things in the drawer: the answer to a question, an option of a row, a place, or a word to complete. */
-    pick(index) {
-      if (index < 0) return;
-      if (!sides.question() && seeker.asked()) return void seeker.finish(index);
-      const { items, typed } = matches();
-      chosen = 0;
-      if (sides.question()) sides.pick(index);
-      else if (items[index]) field.replace(typed, items[index].word + (items[index].space ? " " : ""));
-      redraw();
-    },
-    edit,
-    /** The small field that is open, apart from the one of the messages: the `start` of its text, a `hint`, and whether it is for the `place`. It is the same object until it is closed. */
-    small: () => sides.naming() ?? center.naming() ?? seeker.asked(),
-    /** What is written in it now, or a step up or down in what fits. */
-    type(text, step = 0) {
-      if (!seeker.asked()) return;
-      seeker.type(text);
-      if (step) seeker.move(step);
-      redraw();
-    },
-    /** The mouse is over one of what fits. */
-    near(index) {
-      if (!seeker.asked()) return;
-      seeker.near(index);
-      redraw();
-    },
-    /** Enter in it. It stays open if something is wrong. */
-    finish(text) {
-      if (seeker.asked()) seeker.finish();
-      else (center.naming() ? center : sides).giveName(text).then(redraw);
-      redraw();
-    },
-    leave() {
-      sides.leaveName();
-      center.leaveName();
-      seeker.leave();
-      redraw();
-    },
-    seek(start) {
-      release();
-      seeker.open(start);
-      redraw();
-    },
-    askName(...what) {
-      sides.askName(...what);
-      redraw();
-    },
+    center,
     question,
     editing,
     changes,
+    shortcuts,
+    /** Something was pasted. */
+    close: release,
     /** What to say in the input while nothing is written. */
     placeholder() {
       if (editing.now()) return "";
@@ -365,21 +369,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       if (center.shown()?.kind === "pages") return "Add to this page, or ask @an agent to do it";
       return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again" }[is] ?? "";
     },
-    /** What can be done now with a message or in the center, each one with what a click does, or the `key` that it is. */
-    ways() {
-      if (seeker.asked() || sides.isOpen()) return;
-      const { author } = editing.now() ?? {};
-      return author && !center.covers() ? [{ text: `Changing what ${author === state.person ? "you" : author} wrote` }, hint("enter", "saves"), hint("escape", "leaves it as it was")] : center.ways();
-    },
     /** The line below: what whereabouts() says, and the key that shows `all` of them, while it would not be written. */
     hints() {
       const [all] = shortcuts.hintsOf("Anywhere", "keys");
-      const writes = all.key.length === 1 && (field.text() || api.small());
+      const writes = all.key.length === 1 && (field.text() || small());
       return { ...whereabouts(), all: writes || secrets.asking() ? undefined : all };
     },
-    shortcuts,
-    /** Something was pasted. */
-    close: release,
   };
   return api;
 }

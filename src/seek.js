@@ -43,57 +43,48 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
     return [...found.map(itemOf), ...(isNew ? [{ place: full, title: `Create ${full}`, help: "" }] : [])];
   }
 
-  const api = {
+  const start = (opened) => {
+    seeking = { place: true, ...opened };
+    state.notice = "";
+  };
+
+  return {
     asked: () => seeking,
     /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. */
-    openList(list, hint) {
-      seeking = { place: true, start: "", text: "", hint, chosen: 1, list };
-      state.notice = "";
-    },
-    /** @param {string} [start] what is already written, like #trips/. A page writes nothing, because it is read by its title */
-    open(start = app.titleOf(state.channel) === app.placeName(state.channel) ? app.placeName(state.channel) : "") {
-      const chosen = known().findIndex(({ id }) => id === state.channel);
-      seeking = { place: true, start, text: start, hint: "channel or @agent", chosen: !start || /[@#/]$/.test(start) ? 0 : chosen };
-      state.notice = "";
+    openList: (list, hint) => start({ start: "", text: "", hint, chosen: 1, list }),
+    /** @param {string} [text] what is already written, like #trips/. A page writes nothing, because it is read by its title */
+    open(text = app.titleOf(state.channel) === app.placeName(state.channel) ? app.placeName(state.channel) : "") {
+      const here = known().findIndex(({ id }) => id === state.channel);
+      start({ start: text, text, hint: "channel or @agent", chosen: !text || /[@#/]$/.test(text) ? 0 : here });
     },
     leave() { seeking = undefined; },
-    type(text) {
+    /** What is written now, and a `step` up or down in what fits. */
+    type(text, step) {
+      if (!seeking) return;
       if (text !== seeking.text) Object.assign(seeking, { text, chosen: seeking.list ? 1 : nameOf(text) ? 0 : -1 });
+      const all = step ? items() : [];
+      if (all.length) do seeking.chosen = (Math.max(seeking.chosen, step > 0 ? -1 : 0) + step + all.length) % all.length; while (all[seeking.chosen].header);
     },
-    move(step) {
-      const all = items();
-      if (!all.length) return;
-      seeking.chosen = seeking.chosen < 0 ? (step > 0 ? 0 : all.length - 1) : (seeking.chosen + step + all.length) % all.length;
-      if (all[seeking.chosen].header) api.move(step);
-    },
-    near: (index) => { seeking.chosen = index; },
-    drawer: () => ({ items: items(), chosen: seeking.chosen }),
+    near(index) { if (seeking) seeking.chosen = index; },
+    drawer: () => seeking && { items: items(), chosen: seeking.chosen },
     /** Goes to the one that is chosen. With an error the field stays as it is. */
-    async finish(index = seeking.chosen) {
+    async finish(index = seeking?.chosen) {
       const mine = seeking;
-      const { id, place, run, header } = items()[index] ?? {};
-      if (header) return;
+      const { id, place, run, header } = (mine && items()[index]) ?? {};
+      if (header || mine?.sent || (id === undefined && !place)) return;
       if (run) {
         seeking = undefined;
         return run();
       }
-      if (mine.sent || (id === undefined && !place)) return;
       state.notice = "";
-      if (place) {
+      try {
         mine.sent = true;
-        try {
-          await app.visit(place);
-        } catch (error) {
-          state.notice = error.message;
-          return;
-        } finally {
-          mine.sent = false;
-          redraw();
-        }
-      } else go(id);
-      if (seeking === mine) seeking = undefined;
+        if (place) await app.visit(place);
+        else go(id);
+        if (seeking === mine) seeking = undefined;
+      } catch ({ message }) { state.notice = message; }
+      mine.sent = false;
       redraw();
     },
   };
-  return api;
 }
