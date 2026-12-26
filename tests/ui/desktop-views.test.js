@@ -67,9 +67,9 @@ test("a page is created, written and changed where it is read", async () => {
   await press("New page");
   await write("Lisbon trip");
   await key("enter");
-  await sees("Nothing here yet. Write the page, or ask an agent to do it.");
+  await sees("Nothing here yet.");
   expect(desktop.nodes().some(({ key: name }) => name === "draft")).toBe(false);
-  await press("Write the page");
+  await press("Edit");
   await until(() => focus() === "edit");
   await write("We go in **May**, see [[food]]");
   await key("cmd+enter");
