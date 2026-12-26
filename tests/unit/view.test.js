@@ -29,7 +29,7 @@ test("a page is read by its title, and any other channel by its name", () => {
 test("the tree of the pages is one list with the depth of each one, next to the page that is open", () => {
   const { pages, page } = readView({ kind: "pages", pages: [{ name: "Home", title: "Wiki", channel: 50, link: "wiki" }, { name: "trip", channel: 51, inside: [{ name: "Museums", channel: 52 }] }], page: { channel: 51, title: "Trip", body: { id: 1, text: "a" } } });
   expect(pages.map(({ name, title, link, depth }) => [name, title, link, depth])).toEqual([["Home", "Wiki", "wiki", 0], ["trip", "trip", "trip", 0], ["Museums", "Museums", "museums", 1]]);
-  expect(page).toEqual({ channel: 51, title: "Trip", body: { id: 1, text: "a" }, tasks: [], agents: [], outline: [], lists: [] });
+  expect(page).toEqual({ channel: 51, title: "Trip", body: { id: 1, text: "a" }, tasks: [], outline: [], lists: [] });
   expect(readView({ kind: "pages" })).toMatchObject({ pages: [], page: undefined });
   expect(() => readView({ kind: "map" })).toThrow("no screen can show a view of the kind map");
 });

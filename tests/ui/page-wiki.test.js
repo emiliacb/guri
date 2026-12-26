@@ -1,7 +1,7 @@
 /** The wiki in the browser, with the mouse and with the keyboard. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addTasks, createGateway, provider, until } from "../setup.js";
+import { addTasks, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
@@ -122,20 +122,6 @@ test("who saves over a page that somebody else changed is told, and nothing is l
   await press("Escape");
 });
 
-test("an agent is asked in its own conversation, and what it says there is not in the page", async () => {
-  await click(".page-acts button", "Ask an agent");
-  await opens("@guri");
-  expect(await value("document.activeElement.value")).toBe("In the page [[where to eat]] of Wiki, ");
-  provider.answers.push("It opens at ten");
-  await type("write the hours");
-  await press("Enter");
-  await has(".message .text", "It opens at ten");
-  await click(".view-link", "Wiki");
-  await click(".pages .row", "Where to eat");
-  await title("Where to eat");
-  expect(await value('document.querySelector(".part .text").innerText')).not.toContain("It opens at ten");
-});
-
 test("the headings of a page go to their place, and below it is who links to it", async () => {
   const save = async (name, text) => {
     const channel = guri.channelId(name);
@@ -180,18 +166,6 @@ test("a task that was asked for in a page is at its end until it is done", async
   task.state = "done";
   guri.onChange();
   await gone(".wiki .task-line");
-});
-
-test("with more than one agent, the one to ask about a page is chosen", async () => {
-  guri.saveAgent({ name: "helper", model: guri.agent("guri").model, password: null });
-  await value("window.isOld = true");
-  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
-  await until(() => value("!window.isOld"), "the page loads again, because the gateway does");
-  await click(".page-acts button", "Ask an agent");
-  await has(".dialog ui-dialog-title", "Ask an agent");
-  await click(".option", "@helper");
-  await opens("@helper");
-  await click(".view-link", "Wiki");
 });
 
 test("the keys are in the page", async () => {

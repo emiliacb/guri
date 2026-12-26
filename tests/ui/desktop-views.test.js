@@ -174,29 +174,6 @@ test("Ctrl+O has the options of the page that the arrows chose", async () => {
   await until(() => guri.exists(`${guri.channelPath(Number(chosen.slice("page ".length)))}/notes`));
 });
 
-test("what was written in the input is still there after an agent is asked about a page", async () => {
-  await press("guri");
-  await write("and be quick");
-  await press("Wiki");
-  await press("Ask an agent");
-  await until(() => /^In the page \[\[.+, and be quick$/.test(desktop.text("draft")), "both texts");
-  desktop.hear({ typed: "draft", text: "", before: 0, n: 99 });
-});
-
-test("with more than one agent, the one to ask about a page is chosen", async () => {
-  guri.saveAgent({ name: "helper", model: guri.agent("guri").model, password: null });
-  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
-  guri.refreshViewOf("wiki");
-  guri.onChange();
-  await press("Wiki");
-  await press("Ask an agent");
-  await sees("@helper");
-  await write("help");
-  await key("enter");
-  await until(() => desktop.text("draft").startsWith("In the page [["), "the text for the agent");
-});
-
-
 test("[[ completes the name of a page, with the keys and with the mouse", async () => {
   await press("Wiki");
   await press("Lisbon trip");

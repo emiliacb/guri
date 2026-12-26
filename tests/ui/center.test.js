@@ -117,15 +117,6 @@ test("a new page gets its name in the list of the pages", async () => {
   await sees("the tile one");
 });
 
-test("an agent is asked in its own conversation", async () => {
-  await click("Ask an agent");
-  await goes("In the page [[museums]] of Wiki,");
-  await press("\x15");
-  await opens("Wiki");
-  await click("Museums");
-  await reads("Museums");
-});
-
 test("Ctrl+O shows the options of the page that is open", async () => {
   await press("\x0f");
   await sees("New page inside…");
