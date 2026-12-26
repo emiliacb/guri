@@ -120,7 +120,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
       const q = text.trim();
       if (q !== asked) {
         asked = q;
-        app.call(path, { q }).then((pages) => { if (q === asked) found = pages; }, () => {}).finally(redraw);
+        app.call(path, { q }).then((pages) => { if (q === asked) found = pages; }, ({ message }) => { if (q === asked) state.notice = message; }).finally(redraw);
       }
       if (q && found && !found.length) return [{ title: "No page has that", help: "", header: true }];
       return (found ?? []).map(({ title, text: help, link }) => ({ id: link, title, help, run: () => follow(link) }));

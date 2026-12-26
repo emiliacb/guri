@@ -2,7 +2,7 @@
 import { lasted, linksIn, when } from "guri/ui";
 import { rowOf, textOf } from "./hits.js";
 import { lineRow } from "./line.js";
-import { markdownRows, paint, wrap } from "./markdown.js";
+import { headingsAt, markdownRows, paint, wrap } from "./markdown.js";
 import { face, scrolled } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
 
@@ -82,11 +82,13 @@ function treeLines({ pages, page }, width, { chosen, run, naming, small }) {
   ];
 }
 
+/** The words of a link stay in one row. */
+const marked = (text) => clean(text).replace(/\[\[[^[\]\n]+\]\]/g, (link) => link.replaceAll(" ", SPACE));
+
 /** The rows of a text where each [[name]] can be pressed. */
 function linkedRows(text, width, { chosen, run }) {
   const names = linksIn(text);
-  const marked = clean(text).replace(/\[\[[^[\]\n]+\]\]/g, (link) => link.replaceAll(" ", SPACE));
-  return markdownRows(marked, width).map((row) => rowOf(...row.split(/(\[\[[^[\]]+\]\])/).filter(Boolean).map((part) => {
+  return markdownRows(marked(text), width).map((row) => rowOf(...row.split(/(\[\[[^[\]]+\]\])/).filter(Boolean).map((part) => {
     const name = part.match(/^\[\[(.+)\]\]$/)?.[1].replaceAll(SPACE, " ").trim();
     return names.includes(name) ? { text: paint(`link ${name}` === chosen ? 7 : "4;36", name), run: () => run(`link ${name}`) } : part;
   })));
@@ -96,11 +98,11 @@ function linkedRows(text, width, { chosen, run }) {
 const chosenLink = (chosen) => String(chosen).startsWith("link ") ? paint(7, String(chosen).slice("link ".length)) : "\0";
 
 /** The text of a page. When a heading is chosen, all that is below it goes with it, so as much as there is room for is seen. */
-function bodyLines({ body, outline }, width, on) {
+function bodyLines({ body }, width, on) {
+  const starts = headingsAt(marked(body.text), width);
   let next = 0;
-  return linkedRows(body.text, width, on).map((row) => {
-    const said = textOf(row).replace(/\x1b\[[\d;]*m/g, "").replaceAll(SPACE, " ").trim();
-    if (said && clean(outline[next]?.title ?? "").replace(/\[\[|\]\]/g, "").startsWith(said)) next++;
+  return linkedRows(body.text, width, on).map((row, i) => {
+    if (starts.includes(i)) next++;
     const isChosen = `heading ${next - 1}` === on.chosen || textOf(row).includes(chosenLink(on.chosen));
     return { index: isChosen ? on.chosen : undefined, rows: [rowOf(" ", row)] };
   });

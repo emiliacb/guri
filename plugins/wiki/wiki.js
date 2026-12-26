@@ -11,8 +11,8 @@ const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
 const titleOf = (path) => path === ROOT ? "Wiki" : nameOf(path)[0].toUpperCase() + nameOf(path).slice(1);
 /** The text as it is read, in one line and without marks. */
 const oneLine = (text) => plainText(text).replace(/\[\[|\]\]/g, "");
-/** So that case and accents do not matter in a search. It has as many characters as the text. */
-const bare = (text) => text.replace(/[^\x00-\x7f]/g, (letter) => letter.normalize("NFD")[0]).toLowerCase();
+/** So that case and accents of Latin letters do not matter in a search. It has as many characters as the text. */
+const bare = (text) => text.replace(/[À-ɏ]/g, (letter) => letter.normalize("NFD")[0]).toLowerCase();
 /** The person who asks, or the one behind the work of a bot. */
 const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
 
@@ -61,7 +61,7 @@ function bodyOf(guri, { id: channel, path }) {
 function outlineOf(text) {
   const headings = parseMarkdown(text).filter(({ type }) => type === "heading");
   const top = Math.min(...headings.map(({ level }) => level));
-  return headings.length < 2 ? [] : headings.map(({ level, spans }) => ({ title: spans.map((span) => span.text).join(""), depth: level - top }));
+  return headings.length < 2 ? [] : headings.map(({ level, spans }) => ({ title: spans.map((span) => span.text).join("").replace(/\[\[|\]\]/g, ""), depth: level - top }));
 }
 
 /** The other pages that name this one, each with the line that does it. */
@@ -70,7 +70,7 @@ function linksTo(guri, pages, { id, link }) {
   const isTo = (text) => linksIn(text).some((name) => name.toLowerCase() === link);
   return pages.filter((page) => page.id !== id && linked.has(page.id)).flatMap((page) => {
     const { text } = bodyOf(guri, page);
-    return isTo(text) ? [{ title: page.title, text: oneLine(text.split("\n").find(isTo) ?? ""), link: page.link }] : [];
+    return isTo(text) ? [{ title: page.title, text: oneLine(text.replace(/^ *```[\s\S]*?^ *```/gm, "").split("\n").find(isTo) ?? ""), link: page.link }] : [];
   });
 }
 
