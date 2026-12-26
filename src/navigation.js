@@ -305,8 +305,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     asked.sent = true;
     const saved = await asked.save(name);
     asked.sent = false;
-    if (saved && asked === sides.naming()) sides.leaveName();
-    if (saved && asked === center.naming()) center.leaveName();
+    for (const part of [sides, center]) if (saved && asked === part.naming()) part.leaveName();
     redraw();
   }
 
