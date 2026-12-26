@@ -800,6 +800,7 @@ export class Guri extends Db {
     const bots = [...this.states].filter(([, { bot, channel }]) => message?.author === person && message.channel === channel && message.content.text && this.asks(bot, message));
     if (!bots.length || !bots.every(([key, { waiting }]) => id > (this.reading.get(key) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
     this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text', '$.log') WHERE id = ?", id);
+    this.attention.forget();
     for (const [key, state] of bots) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
     this.refreshViewOf(message.path);
     this.tasks.changed(message);

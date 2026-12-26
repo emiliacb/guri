@@ -16,18 +16,6 @@ const KEYS = { messages: "id", channels: "id", agents: "name", statuses: "name" 
 
 const PRAGMAS = "PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;";
 
-/**
- * What is said in each channel, in memory: the messages with a text, without the result of a task, which only some people see. Nobody keeps
- * a count: it is asked here each time. In `messages` that would read the steps of the bots too, 40 ms with 50000. countsOf() in
- * attention.js adds the new ones first, also the ones that another process wrote, and the trigger has the ones that change here.
- */
-const SAID = `
-  PRAGMA temp_store = MEMORY;
-  CREATE TEMP TABLE said (channel, id, author, at, quiet, failed, stopped, PRIMARY KEY (channel, id)) WITHOUT ROWID;
-  CREATE TEMP VIEW saying AS SELECT channel, id, author, at, coalesce(content ->> '$.child', content ->> '$.first') IS NOT NULL, content ->> '$.failed' IS NOT NULL, content ->> '$.by'
-    FROM messages WHERE content ->> '$.text' <> '' AND content ->> '$.ended' IS NULL;
-  CREATE TEMP TRIGGER changed AFTER UPDATE ON main.messages BEGIN DELETE FROM said WHERE channel = NEW.channel AND id = NEW.id; INSERT INTO said SELECT * FROM saying WHERE id = NEW.id; END;`;
-
 /** An error that retrying will not fix. With a `status`, it is the one of the answer to the request that got it. */
 export class Fatal extends Error {
   constructor(message, status) {
@@ -52,7 +40,6 @@ export class Db {
     this.db.exec(PRAGMAS);
     this.db.exec(SCHEMA);
     for (const table of ["channels", "agents"]) if (!this.sql("SELECT 1 FROM pragma_table_info(?) WHERE name = 'log'", table).length) this.db.exec(`ALTER TABLE ${table} ADD COLUMN log BLOB`);
-    this.db.exec(SAID);
   }
 
   sql = (query, ...values) => this.db.query(query).all(...values);

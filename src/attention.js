@@ -11,25 +11,38 @@ const MAX_CHAIN = 50; // messages between what a person asked for and its answer
 
 /** @param {import("./guri.js").Guri} guri */
 export function createAttention(guri) {
-  let counted = 0; // the last message that is in the table said
+  /** @type {Map<string, { last: number, by: Map<number, { count: number, last: number, unseen: number, failed: number }> }>} by person, what countsOf() found up to `last` */
+  const counted = new Map();
   const lastSeen = (person, channel) => guri.sql("SELECT s.message FROM seen s JOIN agents a ON a.id = s.agent WHERE a.name = ? AND s.channel IN (?, 0) ORDER BY s.channel DESC LIMIT 1", person, channel)[0]?.message ?? 0;
 
   /**
-   * What is said in each channel, for one person: how many messages, when the last one was, how many of others they have not seen, and how
-   * many of those say that something failed. Not seen is not said of a text for later or of a subchannel, which nobody has to read. They
-   * have every channel: who shows it leaves out the ones where the person is not.
+   * What is said after a message in each channel, or in one, without the result of a task, which would tell it to who cannot see it. Of a text
+   * for later and of a subchannel nobody has to read anything, so they are not new.
    */
+  const count = (person, after, channel = null) => guri.sql(`
+    WITH said AS (SELECT m.channel, m.at, m.content ->> '$.failed' IS NOT NULL AND m.content ->> '$.by' IS NOT a.name AS failed,
+        m.author <> a.id AND m.content ->> '$.child' IS NULL AND m.content ->> '$.first' IS NULL AND m.id > (SELECT s.message FROM seen s WHERE s.agent = a.id AND s.channel IN (m.channel, 0) ORDER BY s.channel DESC LIMIT 1) AS new
+      FROM messages m JOIN agents a ON a.name = $person WHERE m.id > $after AND ($channel IS NULL OR m.channel = $channel) AND m.content ->> '$.text' <> '' AND m.content ->> '$.ended' IS NULL)
+    SELECT channel, count(*) AS count, max(at) AS last, count(*) FILTER (WHERE new) AS unseen, count(*) FILTER (WHERE new AND failed) AS failed FROM said GROUP BY channel`, { person, after, channel });
+
+  /** How many messages each channel has, when the last one was, how many of others a person has not seen, and how many of those are failures. Only the new ones are counted each time. They have every channel: who shows it leaves out the ones where they are not. */
   function countsOf(person) {
-    const last = guri.lastId();
-    guri.sql("INSERT OR REPLACE INTO said SELECT * FROM saying WHERE id > ?", counted);
-    counted = last;
-    return guri.sql(`
-    WITH mine AS MATERIALIZED (SELECT c.id AS channel, a.id AS me, a.name, (SELECT message FROM seen WHERE agent = a.id AND channel IN (c.id, 0) ORDER BY channel DESC LIMIT 1) AS last FROM channels c JOIN agents a ON a.name = $person)
-    SELECT channel AS id, count(*) AS count, max(at) AS last, sum(NOT quiet AND author <> me AND id > mine.last) AS unseen, sum(NOT quiet AND author <> me AND id > mine.last AND failed AND stopped IS NOT name) AS failed
-    FROM said JOIN mine USING (channel) GROUP BY channel`, { person });
+    const { last: after, by } = counted.get(person) ?? { last: 0, by: new Map() };
+    for (const { channel, last, ...more } of count(person, after)) {
+      const had = by.get(channel) ?? { count: 0, unseen: 0, failed: 0 };
+      by.set(channel, { last, count: had.count + more.count, unseen: had.unseen + more.unseen, failed: had.failed + more.failed });
+    }
+    counted.set(person, { last: guri.lastId(), by });
+    return by;
   }
 
-  const mark = (person, channel, message) => guri.sql("INSERT INTO seen (agent, channel, message) SELECT id, ?, ? FROM agents WHERE name = ? ON CONFLICT (agent, channel) DO UPDATE SET message = max(message, excluded.message)", channel, message, person);
+  /** They have seen a channel up to a message, so only what comes after it is new. */
+  function mark(person, channel, message) {
+    const known = countsOf(person).get(channel);
+    guri.sql("INSERT INTO seen (agent, channel, message) SELECT id, ?, ? FROM agents WHERE name = ? ON CONFLICT (agent, channel) DO UPDATE SET message = max(message, excluded.message)", channel, message, person);
+    const [{ unseen, failed } = { unseen: 0, failed: 0 }] = count(person, message, channel);
+    if (known) Object.assign(known, { unseen, failed });
+  }
 
   const ownLevel = (person, path) => guri.sql("SELECT l.level FROM alerts l JOIN agents a ON a.id = l.agent JOIN channels c ON c.id = l.channel WHERE a.name = ? AND c.path = ?", person, path)[0]?.level;
   const levelOf = (person, path) => ownLevel(person, path) ?? usualOf(person, path);
@@ -105,7 +118,9 @@ export function createAttention(guri) {
 
     lastSeen,
     countsOf,
-    unseen: (person) => new Map(countsOf(person).map(({ id, unseen }) => [id, unseen])),
+    unseen: (person) => new Map([...countsOf(person)].map(([channel, { unseen }]) => [channel, unseen])),
+    /** One was taken back, so all of them are counted again. */
+    forget: () => counted.clear(),
 
     /** A person has a channel in front of them, up to a message. */
     see(person, channel, message) {
