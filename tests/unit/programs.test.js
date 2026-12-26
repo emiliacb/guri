@@ -89,7 +89,7 @@ test("a stop reaches the provider, and when its program dies in the middle the b
   process.kill(pid, "SIGKILL");
   await until(() => answers(guri).includes("answer 1000"), "the answer", 10_000);
   expect(answers(guri)).toEqual(["emilia stopped guri.", "answer 1000"]);
-  expect(notices).toEqual(["guri failed in guri/emilia, retrying: the program of the plugin claude stopped before it answered"]);
+  expect(notices).toEqual(["guri failed in guri/emilia, retrying: the program of the plugin claude stopped in the middle"]);
   expect(logOf(guri.dir, "asked").map((one) => one.pid === pid)).toEqual([true, true, false]);
 }, 15_000);
 
