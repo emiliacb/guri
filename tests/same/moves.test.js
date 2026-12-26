@@ -34,7 +34,6 @@ const MOVES = {
   "an agent asks": [[go("ideas")], 200, click("#right .job", "prices page")],
   "a button goes down": [[section("Profile")], 160, mouse("#page .page button", "Change", "move", "down")],
   "a button comes up": [[section("Profile"), mouse("#page .page button", "Change", "move", "down")], 200, mouse("#page .page button", "Change", "up")],
-  "what is below a part is seen": [[click("#left .view-link", "Wiki")], 120, mouse(".part", "", "move")],
 };
 
 /** What is there at once: what the keys do, and the sidebar that goes beside the conversation. */

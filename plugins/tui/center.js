@@ -1,6 +1,6 @@
 /** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
-import { editedBy, lasted, linksIn, when } from "guri/ui";
-import { rowOf } from "./hits.js";
+import { lasted, linksIn, when } from "guri/ui";
+import { rowOf, textOf } from "./hits.js";
 import { lineRow } from "./line.js";
 import { markdownRows, paint, wrap } from "./markdown.js";
 import { face, scrolled } from "./sidebar.js";
@@ -85,19 +85,18 @@ function linkedRows(text, width, { chosen, run }) {
   })));
 }
 
-const linkIn = (text, chosen) => String(chosen).startsWith("link ") && text.includes(`[[${String(chosen).slice("link ".length)}]]`) ? chosen : undefined;
+/** How the link that the keys chose is painted, to find its row. */
+const chosenLink = (chosen) => String(chosen).startsWith("link ") ? paint(7, String(chosen).slice("link ".length)) : "\0";
 
 function pageLines(view, width, on) {
-  const { title, parts = [], tasks = [] } = view.page ?? {};
+  const { title, body, changed, agents, tasks = [] } = view.page ?? {};
+  const isChosen = on.chosen === "text";
+  const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
+  const about = changed && { text: paint(90, ` ${body.edited ? "Changed" : "Written"} by ${clean(changed.by)}, ${when(changed.at)}`), ...(body.edited && { run: () => on.run("text", "h") }) };
   return [
-    ...(title ? [{ rows: [paint(1, fit(` ${clean(title)}`, width)), ""] }] : []),
-    ...parts.map((part) => {
-      const { author, at, content, edited } = part;
-      const id = `message ${part.id}`;
-      const does = (key, text) => ["  ", { text: paint("4;90", text), run: () => on.run(id, key) }];
-      const below = rowOf(" ", paint(id === on.chosen ? 7 : 90, `${clean(author)}, ${when(at)}`), ...(edited ? ["  ", { text: paint("4;90", `${clean(editedBy(edited))}, ${edited.versions} versions`), run: () => on.run(id, "h") }] : []), ...(content.system ? [] : does("e", "Edit")));
-      return { index: id === on.chosen ? id : linkIn(content.text, on.chosen), rows: [...linkedRows(content.text, width - 2, on).map((row) => rowOf(" ", row)), below, ""] };
-    }),
+    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 32))), does(body.text ? "Edit" : "Write the page", "e"), "  ", agents.length ? does("Ask an agent", "a") : ""), ...(about ? [rowOf(about)] : []), ""] }] : []),
+    ...(body?.text ? linkedRows(body.text, width - 2, on).map((row) => ({ index: textOf(row).includes(chosenLink(on.chosen)) ? on.chosen : undefined, rows: [rowOf(" ", row)] })) : []),
+    ...(body?.text ? [{ rows: [""] }] : []),
     ...said(view, width),
     ...tasks.map(({ id, name, task }) => ({ index: `task ${id}`, rows: [rowOf({ text: ` ${face(task.agent, on.colorOf(task.agent))}${paint(`task ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`task ${id}`) })] })),
     { rows: on.extra },

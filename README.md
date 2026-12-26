@@ -75,7 +75,7 @@ The left sidebar has the search, the channels and the direct messages, and what 
 - Alt+↑ and Alt+↓ go to the conversation above or below, and with Shift only to the ones that wait for you. What you were writing stays.
 - Tab goes from one part to the next: the text, the left sidebar, the center and the right sidebar. ← and → go to the sidebars too. In each one the arrows choose and Enter opens.
 - Escape goes one step back, until the text, and never loses what you wrote.
-- Ctrl+B shows or hides the sidebar, Ctrl+O the options of a row or of the channel, and Ctrl+X takes the keys to the messages, or to the parts of a page.
+- Ctrl+B shows or hides the sidebar, Ctrl+O the options of a row or of the channel, and Ctrl+X takes the keys to the messages, or to the text and the links of a page.
 
 The settings have your shortcuts: press another combination for any of them, or change the main key, which is Cmd on a Mac and Ctrl in the rest. In the terminal it is always Ctrl or Option, because Cmd does not arrive there. They are the same in all your screens, and only yours.
 

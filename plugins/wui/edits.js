@@ -5,7 +5,7 @@ import { icon } from "./icon.js";
 import { textForm } from "./text.js";
 
 /** What goes below a text: who changed it, which opens its changes, and the button to change it. */
-export const editsNode = (change = button("edit", "icon-button edit", icon("edit", { size: 14 }))) => element("div", "edits", button("changes", "changed"), change);
+export const editsNode = () => element("div", "edits", button("changes", "changed"), button("edit", "icon-button edit", icon("edit", { size: 14 })));
 
 export function updateEdits(node, message) {
   const { author, edited } = message;
@@ -26,7 +26,7 @@ export function createEdits({ app, navigation, redraw, close }) {
     const half = halfOf(app, message);
     let { from } = half;
     const write = (written) => keepHalf(app, id, written === content.text ? undefined : { from, written });
-    const form = textForm({ text: content.text, written: half.written, label: `What ${author} wrote`, write, close() {
+    const form = textForm({ text: content.text, written: half.written, label: message.title ?? `What ${author} wrote`, write, close() {
       keepHalf(app, id);
       form.remove();
       body.classList.remove("writing");
@@ -37,7 +37,7 @@ export function createEdits({ app, navigation, redraw, close }) {
         const theirs = await saveText(app, message, text, from);
         if (!theirs) return;
         from = theirs.edited.versions;
-        problem = `${theirs.edited.author} changed it while you were writing, and now it says: “${theirs.content.text}”. Save again to leave yours. The other one stays in its changes.`;
+        problem = `${theirs.edited.author} changed it while you were writing${theirs.title ? "" : `, and now it says: “${theirs.content.text}”`}. Save again to leave yours. The other one stays in its changes.`;
       } catch (error) { problem = error.message; }
       write(text);
       if (!form.isConnected) tellUnsaved(app, channel, problem);

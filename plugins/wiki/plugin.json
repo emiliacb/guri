@@ -1,11 +1,25 @@
 {
   "about": { "title": "Wiki", "help": "Pages that people and agents write together" },
   "GET /wiki": { "function": "read", "by": "person", "params": ["channel?"], "help": "the pages of the wiki, and the one of a channel, or the first one", "view": "Wiki", "kind": "pages", "icon": "book", "place": "center", "order": 1, "channel": "wiki" },
+  "wiki/read": {
+    "function": "look",
+    "by": "bot",
+    "params": ["channel?", "q?"],
+    "help": "read a page of the wiki, or find the ones that have some words",
+    "call": "{q}: the pages of the wiki that have those words, with what is around them. {channel}: the text of a page, by its path, like wiki/lisbon trip, with the from to save it. {}: all the pages."
+  },
   "POST /wiki/pages": {
     "function": "create",
     "by": "person bot",
-    "params": ["name", "inside?"],
-    "help": "create a page of the wiki, or one inside the page with that id. If it is there already, only its id comes back",
-    "call": "{name, inside?}: creates a page of the wiki, which is a channel inside wiki, or inside the page whose path you give. Each message there is a part of the page, in Markdown: write only its text, and change a part with PATCH /messages/:id. [[name]] is a link to another page."
+    "params": ["name", "inside?", "text?"],
+    "help": "create a page of the wiki, or one inside the page with that id, with its text. If it is there already, only its id comes back",
+    "call": "{name, inside?, text?}: makes a page of the wiki with a text in Markdown, or one inside the page whose path you give. Do not write its title again in the text. [[name]] is a link to another page."
+  },
+  "PATCH /wiki/pages": {
+    "function": "save",
+    "by": "person bot",
+    "params": ["channel?", "text", "from?"],
+    "help": "save the whole text of a page of the wiki. from is the one that it had when you read it: if somebody changed it since, yours is not saved",
+    "call": "{channel, text, from}: saves the whole text of a page, in Markdown, over the one that you read with wiki/read. Then only say in a few words what you changed."
   }
 }

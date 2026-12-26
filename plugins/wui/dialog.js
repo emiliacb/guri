@@ -91,13 +91,13 @@ export function accountDialog({ heading, about, label, send: goes, problem: wron
   return dialog;
 }
 
-/** All the keys, to find one and to do what it does. */
-function keysDialog(navigation) {
-  const command = createCommand(navigation, {
-    placeholder: navigation.small().hint, label: "Find a key",
-    make: ({ title, help, header }) => header ? element("h2", "", title) : element("ui-command-item", "option", element("span", "", capital(help)), element("kbd", "", signs(title))),
-  });
-  const { dialog } = openDialog("keys", "Keys", navigation.leave, command.node);
+/** A list to find something and do it, like all the keys. */
+function listDialog(navigation) {
+  const { heading, hint, isKeys } = navigation.small();
+  const itemNode = ({ title, help }) => isKeys ? element("ui-command-item", "option", element("span", "", capital(help)), element("kbd", "", signs(title)))
+    : element("ui-command-item", "option two", element("span", "", title), ...(help ? [element("small", "", help)] : []));
+  const command = createCommand(navigation, { placeholder: hint, label: heading, make: (item) => item.header ? element("h2", "", item.title) : itemNode(item) });
+  const { dialog } = openDialog("keys", heading, navigation.leave, command.node);
   dialog.setAttribute("close-on-outside-press", String(matchMedia("(pointer: coarse)").matches)); // a phone has no Escape
   dialog.api.open();
   return Object.assign(dialog, { update: () => command.update(navigation.small()) });
@@ -116,11 +116,11 @@ export function createDialogs(navigation, on) {
       const asking = navigation.asking();
       const { items } = navigation.drawer();
       const question = !asking && !navigation.small()?.place && items.length > 0 && !items[0].word;
-      const wanted = asking ? asking.heading ?? "account" : navigation.small()?.list ? "keys" : question ? "question" : undefined;
+      const wanted = asking ? asking.heading ?? "account" : navigation.small()?.list ? "list" : question ? "question" : undefined;
       if (wanted === open?.what) return open?.dialog.update?.();
       open?.dialog.api.close();
       if (open && !wanted && !navigation.small()) on.close();
-      open = wanted && { what: wanted, dialog: wanted === "keys" ? keysDialog(navigation) : asking ? accountDialog(asking, { connect: navigation.connect, cancel: navigation.cancel, copy: on.copy }) : questionDialog(items, navigation.pick) };
+      open = wanted && { what: wanted, dialog: wanted === "list" ? listDialog(navigation) : asking ? accountDialog(asking, { connect: navigation.connect, cancel: navigation.cancel, copy: on.copy }) : questionDialog(items, navigation.pick) };
       open?.dialog.update?.();
     },
   };

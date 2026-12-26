@@ -1,20 +1,21 @@
 /**
  * What is in the center instead of a conversation: a view of a plugin that is a list or a board, or the page that a channel is. A list and a board
- * cover the conversation, and the input too. A page is written in its input. The browser loads this file too.
+ * cover the conversation, and the input too. A page does the same until somebody writes it. The browser loads this file too.
  */
 import { changesOf } from "./changes.js";
 import { canEdit } from "./editing.js";
 import { workOf } from "./jobs.js";
 import { hint } from "./keys.js";
 import { threadOf } from "./thread.js";
-import { channelIn, viewOf } from "./view.js";
+import { channelIn, readView, viewOf } from "./view.js";
 
 const EMPTY = {
   list: "Nothing here yet. Ask an agent for it in any conversation.",
   board: "No agent has work yet. Ask one for something in any conversation, and here you see how it goes.",
-  pages: "Nothing here yet. What you write below is the first part of the page.",
+  pages: "Nothing here yet. Write the page, or ask an agent to do it.",
 };
 const TABS = "tabs"; // the stop over the columns of a board
+const TEXT = "text"; // the stop of what a page says
 const LINK = /\[\[([^[\]\n]+)\]\]/g;
 const CODE = /(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g;
 
@@ -22,19 +23,21 @@ const CODE = /(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g;
 export const linksIn = (text) => [...text.replace(CODE, " ").matchAll(LINK)].map(([, name]) => name.trim());
 
 /**
- * @typedef {{ id: string | number, column?: number, does: { title: string, name?: string, key?: string, run: () => void }[] }} Stop something to choose. Enter or a click does the first thing. `name` is what the mouse presses
+ * @typedef {{ id: string | number, column?: number, message?: any, does: { title: string, name?: string, key?: string, run: () => void }[] }} Stop something to choose. Enter or a click does the first thing. `name` is what the mouse presses
  * @param {object} options
  * @param {any} options.app
  * @param {(path: string, action: any, stays: boolean) => void} options.act does an action of a view
  * @param {(path: string, input: object) => Promise<any>} options.edit
  * @param {(channel: number | string) => void} options.go
  * @param {(start: string) => void} options.seek
- * @param {(message: any) => void} options.change writes a message again
+ * @param {(message: any) => void} options.change writes a message or a page again
+ * @param {(agent: string, text: string) => void} options.tell opens the conversation with an agent, with a text to go on with
+ * @param {(list: (text: string) => any[], how: { heading: string, hint: string }) => void} options.pickFrom
  * @param {(text: string) => void} options.copy
  * @param {any} options.changes what createChanges() has
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, edit, go, seek, change, copy, redraw }) {
+export function createCenter({ app, changes, act, edit, go, seek, change, tell, pickFrom, copy, redraw }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let picking = false; // whether the keys are in the page or in the messages, and not in the input
@@ -43,12 +46,14 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
   const unfolded = new Set(); // the changes that say what there was before
 
   const covers = () => Boolean(state.center);
+  /** Whether what is written goes somewhere: to the conversation, or to the page that is being changed. */
+  const hasInput = () => !covers() && (!keeper() || Boolean(state.editing));
   const keeper = () => viewOf(app.views().filter(({ kind }) => kind === "pages"), app.placeName(state.channel));
 
   /** The changes of something, of kind `log`. */
   function logShown(place) {
     const { log, error } = changes.of(place) ?? {};
-    const now = app.messages(state.channel).find(({ id }) => id === place.message)?.content.text;
+    const now = place.now ?? app.messages(state.channel).find(({ id }) => id === place.message)?.content.text;
     const rows = changesOf(log ?? [], now).map((one) => ({ ...one, open: unfolded.has(one.id) }));
     return { kind: "log", title: place.title, rows, note: error || (!log ? "…" : rows.length ? "" : "Nothing was changed yet."), failed: Boolean(error) };
   }
@@ -73,14 +78,33 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     const what = {
       list: () => ({ rows: [undefined, ...new Set(items.map(({ status }) => status).filter(Boolean))].flatMap((status) => [...(status ? [{ header: status }] : []), ...items.filter((one) => one.status === status).map((one) => ({ ...one, news: app.unseen(channelIn(one)) > 0 }))]) }),
       board: () => ({ tabs, columns: columns.map((column) => ({ ...column, cards: column.cards.filter(({ agent }) => !only || agent === only) })) }),
-      pages: () => ({ pages, page: isHere ? { ...page, tasks: page.tasks.map((id) => app.places().find((one) => one.id === id)).filter((one) => one && one.task.state !== "done") } : undefined }),
+      pages: () => ({ pages, page: isHere ? { ...page, text: textOf(path, page), tasks: page.tasks.map((id) => app.places().find((one) => one.id === id)).filter((one) => one && one.task.state !== "done") } : undefined }),
     }[kind]();
-    const isEmpty = { list: () => !items.length, board: () => what.columns.every(({ cards }) => !cards.length), pages: () => !what.page?.parts.length }[kind]();
+    const isEmpty = { list: () => !items.length, board: () => what.columns.every(({ cards }) => !cards.length), pages: () => !what.page?.body.text }[kind]();
     return { path, kind, title: title || row?.title || "", ...what, note: error || (loaded && isHere ? isEmpty ? EMPTY[kind] : "" : "…"), failed: Boolean(error) };
+  }
+
+  /** The text of a page, as a message that anybody can change: what saves it is another path, and there is something to change before it is written. */
+  function textOf(path, { channel, title, body: { text, images, from }, changed }) {
+    const input = { channel: channel ?? undefined };
+    return {
+      id: `page ${channel}`, channel, title, author: changed?.by ?? state.person, content: { text, images, quiet: true }, edited: { versions: from, author: changed?.by },
+      save: (now, over) => app.call(`${path.replace("GET", "PATCH")}/pages`, { ...input, text: now, from: over }),
+      last: async () => textOf(path, readView(await app.call(path, input)).page),
+    };
+  }
+
+  /** The agents are asked in their own conversation, so what they answer is not in the page. */
+  function askAgent({ link }) {
+    const bots = shown().page.agents;
+    const ask = (name) => tell(name, `In the page [[${link}]] of ${shown().title}, `);
+    if (bots.length < 2) return ask(bots[0]);
+    pickFrom((text) => bots.filter((name) => name.includes(text.trim().replace("@", "").toLowerCase())).map((name) => ({ title: `@${name}`, help: "", run: () => ask(name) })), { heading: "Ask an agent", hint: "which agent" });
   }
 
   /** A page that is not there is created. */
   function follow(name) {
+    at = undefined;
     const page = shown().pages.find(({ link }) => link === name.toLowerCase());
     if (page) return go(page.channel ?? `#${keeper().channel}`);
     create(name);
@@ -97,7 +121,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
   }
 
   /** @returns {Stop} */
-  const stopOf = (message) => ({ id: `message ${message.id}`, does: [
+  const stopOf = (message) => ({ id: `message ${message.id}`, message, does: [
     ...(canEdit(message) ? [{ title: "changes it", name: "Edit", key: "e", run: () => change(message) }] : []),
     { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
     ...(message.edited ? [{ title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) }] : []),
@@ -114,21 +138,25 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     return [
       ...pages.map(({ channel, link }) => ({ id: `page ${channel}`, channel, does: [{ title: "opens it", run: () => follow(link) }] })),
       { id: "new", does: [{ title: "makes a new page", run: () => ask() }] },
-      ...(page?.parts ?? []).flatMap((part, i, parts) => [
-        ...linksIn(part.content.text).filter((name, at, all) => all.indexOf(name) === at && !parts.slice(0, i).some(({ content }) => linksIn(content.text).includes(name)))
-          .map((name) => ({ id: `link ${name}`, does: [{ title: `goes to ${name}`, run: () => follow(name) }] })),
-        stopOf(part),
-      ]),
+      ...(page ? [
+        { id: TEXT, message: page.text, does: [
+          { title: page.body.text ? "changes the page" : "writes the page", key: "e", run: () => change(page.text) },
+          ...(page.agents.length ? [{ title: "asks an agent", key: "a", run: () => askAgent(pages.find(({ channel }) => channel === page.channel)) }] : []),
+          ...(page.body.text ? [{ title: "copies it", key: "c", run: () => copy(page.body.text) }] : []),
+          ...(page.body.edited ? [{ title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: page.body.id }, now: page.body.text, title: `Changes of ${page.title}` }) }] : []),
+        ] },
+        ...[...new Set(linksIn(page.body.text))].map((name) => ({ id: `link ${name}`, does: [{ title: `goes to ${name}`, run: () => follow(name) }] })),
+      ] : []),
       ...(page?.tasks ?? []).map(({ id }) => ({ id: `task ${id}`, does: [{ title: "opens it", run: () => go(id) }] })),
     ];
   }
 
-  const hasKeys = () => covers() || picking;
-  /** Without one chosen, a conversation starts at its last message. */
+  const hasKeys = () => !hasInput() || picking;
+  /** Without one chosen, a conversation starts at its last message, and a page at its text. */
   function chosen() {
     if (!hasKeys() && !clicked) return;
     const all = stops();
-    return all.find(({ id }) => id === at) ?? (shown() ? all.find(({ id }) => id !== TABS) ?? all[0] : all.at(-1));
+    return all.find(({ id }) => id === at) ?? (shown() ? all.find(({ id }) => id === TEXT) ?? all.find(({ id }) => id !== TABS) ?? all[0] : all.at(-1));
   }
 
   /** The one that an arrow goes to, or nothing out of the columns, which only a board has. On its tabs it goes to the board of another agent. */
@@ -163,6 +191,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
   return {
     shown,
     covers,
+    hasInput,
     /** Whether the keys choose there, and are not for the input. */
     hasKeys,
     stops,
@@ -179,7 +208,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     /** Gives the keys to what is on the page, or to the messages. */
     pick() {
       at = undefined;
-      picking = !covers() && stops().length > 0;
+      picking = hasInput() && stops().length > 0;
     },
     /** A click on a message, to see what can be done with it. */
     choose(id) {
@@ -191,7 +220,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
     leave() {
       const had = hasKeys() || clicked;
       rest();
-      state.center = undefined;
+      at = state.center = undefined;
       return had;
     },
     run,
@@ -202,11 +231,11 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
       const isArrow = ["up", "down", "left", "right"].includes(key);
       if (isArrow) {
         const to = from && next(stops(), from, key);
-        if (!to && covers() && (key === "left" || key === "right")) return; // for the sidebars
+        if (!to && !hasInput() && (key === "left" || key === "right")) return; // for the sidebars
         at = (to ?? from)?.id;
       } else if (from && (key === "enter" || from.does.some((one) => one.key === key))) run(from.id, key === "enter" ? undefined : key);
-      else if (covers() && (key === "#" || key === "@")) seek(key);
-      else if (!covers() && key.length === 1 && key >= " ") {
+      else if (!hasInput() && (key === "#" || key === "@")) seek(key);
+      else if (hasInput() && key.length === 1 && key >= " ") {
         rest();
         return false;
       } else if (key.startsWith("ctrl+") || key < " ") return;
@@ -217,7 +246,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, copy, 
       const { id, does = [] } = chosen() ?? {};
       if (clicked) return does.map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
       const goes = id === TABS ? [hint("left right", "change the agent"), hint("down", "goes in")] : [];
-      return hasKeys() ? [...goes, ...does.map(({ key, title }, i) => i ? { text: `${key} ${title}`, key } : hint("enter", title)), hint("escape", "goes back")] : undefined;
+      return hasKeys() ? [...goes, ...does.map(({ key, title }, i) => i ? { text: `${key} ${title}`, key } : hint("enter", title)), ...(hasInput() || covers() || at !== undefined ? [hint("escape", "goes back")] : [])] : undefined;
     },
     ask,
     naming: () => naming,

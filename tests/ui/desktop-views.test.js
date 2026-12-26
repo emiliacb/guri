@@ -67,15 +67,18 @@ test("a page is created, written and changed where it is read", async () => {
   await press("New page");
   await write("Lisbon trip");
   await key("enter");
-  await sees("What you write below is the first part of the page.");
-  await until(() => focus() === "draft");
+  await sees("Nothing here yet. Write the page, or ask an agent to do it.");
+  expect(desktop.nodes().some(({ key: name }) => name === "draft")).toBe(false);
+  await press("Write the page");
+  await until(() => focus() === "edit");
   await write("We go in **May**, see [[food]]");
-  await key("enter");
+  await key("cmd+enter");
   await sees("We go in ");
+  await sees("Written by emilia, ");
   await press("Edit");
   await write(" and [[museums]]");
   await key("cmd+enter");
-  await sees("edited by emilia, ");
+  await sees("Changed by emilia, ");
 });
 
 test("a link goes to its page, and creates it if there is none", async () => {
@@ -91,9 +94,8 @@ test("a link goes to its page, and creates it if there is none", async () => {
 });
 
 test("Ctrl+X gives the arrows what is on the page", async () => {
-  await key("up"); // to a card, if there is one
-  await key("ctrl+x");
-  await key("enter");
+  await key("down");
+  await key("enter"); // the first link
   await sees("Nothing here yet.");
   await press("lisbon trip");
   await sees("We go in ");
@@ -124,12 +126,34 @@ test("a page gets another name, and one inside it, from its options", async () =
 
 test("Ctrl+O has the options of the page that the arrows chose", async () => {
   await press("Wiki");
-  await key("ctrl+x");
-  await key("down");
-  const chosen = desktop.nodes().find(({ key: name, ring }) => ring && /^page \d/.test(name)).label;
+  await key("up");
+  await key("up"); // over the one that makes a page
+  const chosen = desktop.nodes().find(({ key: name, ring }) => ring && /^page \d/.test(name)).key;
   await key("ctrl+o");
   await press("New page inside…");
   await write("notes");
   await key("enter");
-  await until(() => guri.exists(`wiki/${chosen}/notes`));
+  await until(() => guri.exists(`${guri.channelPath(Number(chosen.slice("page ".length)))}/notes`));
+});
+
+test("what was written in the input is still there after an agent is asked about a page", async () => {
+  await press("guri");
+  await write("and be quick");
+  await press("Wiki");
+  await press("Ask an agent");
+  await until(() => /^In the page \[\[.+, and be quick$/.test(desktop.text("draft")), "both texts");
+  desktop.hear({ typed: "draft", text: "", before: 0, n: 99 });
+});
+
+test("with more than one agent, the one to ask about a page is chosen", async () => {
+  guri.saveAgent({ name: "helper", model: guri.agent("guri").model, password: null });
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  guri.refreshViewOf("wiki");
+  guri.onChange();
+  await press("Wiki");
+  await press("Ask an agent");
+  await sees("@helper");
+  await write("help");
+  await key("enter");
+  await until(() => desktop.text("draft").startsWith("In the page [["), "the text for the agent");
 });

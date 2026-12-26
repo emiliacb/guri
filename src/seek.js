@@ -2,6 +2,8 @@
 import { PARTS } from "./jobs.js";
 import { titleOf, viewOf } from "./view.js";
 
+const firstOf = (items) => Math.max(0, items.findIndex(({ header }) => !header));
+
 /** What was written, without quotes: here a name has its spaces as they are. */
 const nameOf = (text) => text.replace(/['"]/g, "").trim();
 
@@ -45,9 +47,9 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
 
   const api = {
     asked: () => seeking,
-    /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. */
-    openList(list, hint) {
-      seeking = { place: true, start: "", text: "", hint, chosen: 1, list };
+    /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. `isKeys` says that the title of each one is a key. */
+    openList(list, { hint, heading, isKeys = false }) {
+      seeking = { place: true, start: "", text: "", hint, chosen: firstOf(list("")), list, heading, isKeys };
       state.notice = "";
     },
     /** @param {string} [start] what is already written, like #trips/. A page writes nothing, because it is read by its title */
@@ -58,11 +60,11 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
     },
     leave() { seeking = undefined; },
     type(text) {
-      if (text !== seeking.text) Object.assign(seeking, { text, chosen: seeking.list ? 1 : nameOf(text) ? 0 : -1 });
+      if (text !== seeking.text) Object.assign(seeking, { text, chosen: seeking.list ? firstOf(seeking.list(text)) : nameOf(text) ? 0 : -1 });
     },
     move(step) {
       const all = items();
-      if (!all.length) return;
+      if (all.every(({ header }) => header)) return;
       seeking.chosen = seeking.chosen < 0 ? (step > 0 ? 0 : all.length - 1) : (seeking.chosen + step + all.length) % all.length;
       if (all[seeking.chosen].header) api.move(step);
     },

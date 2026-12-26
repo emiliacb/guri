@@ -1,7 +1,6 @@
 /** What opens in the center of the terminal, with the keys and with the mouse. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { Fatal } from "../../src/guri.js";
-import { addPlugin, createGateway, provider, routinesOf, say, until } from "../setup.js";
+import { addPlugin, createGateway, routinesOf, say, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -9,6 +8,9 @@ const terminal = createTerminal(guri);
 const { chooses, click, listed, press, seen, sees } = terminal;
 const place = () => seen().split("\n").at(-1);
 const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
+
+/** A page has its title over it, with what can be done. */
+const reads = (title) => until(() => new RegExp(`│ ${title} +(Edit|Write the page)`).test(seen()), () => `the page ${title}:\n${seen()}`);
 
 /** To a row of the left sidebar, with the keys. */
 async function opens(link) {
@@ -73,37 +75,45 @@ test("a board has its columns, a tab for each agent, and the arrows go from one 
   await goes("#terminal");
 });
 
-test("a page is written in the input, and its links go to other pages, or make them", async () => {
+test("a page is written in the input, which is only there meanwhile, and its links go to other pages, or make them", async () => {
   await opens("Wiki");
-  await sees("What you write below is the first part");
-  await goes("Wiki");
+  await sees("Nothing here yet. Write the page");
+  await reads("Wiki");
+  await press("xyz"); // there is nowhere to write
+  expect(seen()).not.toContain("xyz");
+  await click("Write the page");
+  await sees("Writing Wiki · Enter saves");
   await press("the plan is in [[Lisbon trip]]\r");
   await sees("the plan is in Lisbon trip");
-  await press("\x18");
+  await sees("Written by emilia, ");
+  await until(() => !seen().includes("Writing Wiki"));
   await until(async () => { await press(DOWN); return seen().includes("Enter goes to Lisbon trip"); });
   await press("\r");
-  await goes("Lisbon trip");
+  await reads("Lisbon trip");
   await click("Wiki", { after: "+ New page" });
   await sees("the plan is in Lisbon trip");
   await click("Lisbon trip", { after: "the plan is in" });
-  await goes("Lisbon trip");
+  await reads("Lisbon trip");
   expect(listed()).not.toContain("#wiki");
 });
 
 test("a new page gets its name in the list of the pages", async () => {
   await click("+ New page");
   await press("museums\r");
-  await goes("Museums");
+  await reads("Museums");
+  await click("Write the page");
   await press("the tile one\r");
+  await reads("Museums");
   await sees("the tile one");
-  provider.answers.push(new Promise(() => {}));
-  await press("@guri write it again\r");
-  await click("Esc stops it");
-  await until(() => !seen().includes("Esc stops it"));
-  provider.answers.push(new Fatal("busy"));
-  await press("@guri write about the others\r");
-  await sees("could not finish: busy");
-  expect(seen().match(/Edit/g)).toHaveLength(1); // nobody changes what guri says
+});
+
+test("an agent is asked in its own conversation", async () => {
+  await click("Ask an agent");
+  await goes("In the page [[museums]] of Wiki,");
+  await press("\x15");
+  await opens("Wiki");
+  await click("Museums");
+  await reads("Museums");
 });
 
 test("Ctrl+O shows the options of the page that is open", async () => {
@@ -113,7 +123,6 @@ test("Ctrl+O shows the options of the page that is open", async () => {
 });
 
 test("Ctrl+O shows the options of the page that the keys chose in the list", async () => {
-  await press("\x18");
   await until(async () => { await press(UP); return terminal.chosen().includes("Lisbon trip"); });
   await press("\x0f");
   await click("Rename…");
@@ -133,7 +142,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await click("Rename…");
   await sees("Enter renames it");
   await press("Tiles\r");
-  await goes("Tiles");
+  await reads("Tiles");
   await until(() => !seen().includes("Museums"));
   await press("\x0f", DOWN, DOWN);
   await chooses("New page inside…");
@@ -142,19 +151,19 @@ test("a page gets another name, and one inside it, from its options", async () =
   await press("blue\r");
   await until(() => seen().includes("Wiki/Tiles/Blue"));
   await click("Tiles", { after: "+ New page" });
-  await goes("Tiles");
+  await reads("Tiles");
   await press("\x0f", DOWN, DOWN, DOWN);
   await chooses("Rename…");
   await press("\r", "museums\r");
-  await goes("Museums");
+  await reads("Museums");
   await click("Wiki", { after: "+ New page" });
-  await goes("Wiki");
+  await reads("Wiki");
   await press("\x0f");
   await sees("New page inside…");
   expect(seen()).not.toContain("Rename…"); // the plugin needs the name of the first one
   await press(ESCAPE);
   await click("Museums", { after: "+ New page" });
-  await goes("Museums");
+  await reads("Museums");
 });
 
 test("a page is found by its title, and nothing says that it is a channel", async () => {
@@ -166,7 +175,7 @@ test("a page is found by its title, and nothing says that it is a channel", asyn
   expect(seen()).toMatch(/Museums +Wiki/);
   expect(seen()).not.toContain("#wiki");
   await press("\r");
-  await goes("Museums");
+  await until(() => !seen().includes("Enter chooses") && !/Museums +Wiki/.test(seen()));
 });
 
 test("a notification says the title of a page", async () => {

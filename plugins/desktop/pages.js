@@ -1,18 +1,17 @@
-/** Pages that people and agents write together: the names at the left, and the one that is open, by its parts. */
-import { canEdit, when } from "guri/ui";
-import { act, around, avatar, col, dot, iconButton, quietLink, row, text } from "./elements.js";
+/** Pages that people and agents write together: the names at the left, and the one that is open. */
+import { when } from "guri/ui";
+import { act, around, button, col, dot, iconButton, quietLink, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { smallField } from "./naming.js";
 import { linesOf } from "./tasks.js";
 import { said } from "./views.js";
 
-function partNode(app, message, edits) {
-  const { id, author, at, content } = message;
-  return col({ key: `part ${id}`, wide: true, group: true, chosen: app.chosen === `message ${id}` }, edits.formOf(message) ?? [
-    app.chosen === `message ${id}` && around(8, 16),
-    col({ wide: true, gap: 8 }, markdownNodes(app, content, `part ${id}`)),
-    row({ gap: 8, h: 30, hovered: true, fades: 120 }, avatar(app, author, 16), text(`${author}, ${when(at)}`, { size: 12.5, color: "quiet" }), edits.linkOf(message, 12.5),
-      canEdit(message) && quietLink("Edit", ["edit", "start", id], 12.5, { key: `Edit ${id}` }))]);
+/** What the page says, or the field where it is written again in its place. */
+function textNodes(app, { text: message, body, changed }, { edits, chosen }) {
+  const about = changed && `${body.edited ? "Changed" : "Written"} by ${changed.by}, ${when(changed.at)}`;
+  return col({ key: "part text", wide: true, chosen: chosen === "text" }, chosen === "text" && around(4, 8),
+    about && row({ pt: 1.5, pb: 16 }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", help: "What it said before" }) : text(about, { size: 12.5, color: "quiet" })),
+    edits.formOf(message, { least: 12, most: 24 }) ?? (body.text && col({ wide: true, gap: 8 }, markdownNodes(app, message.content, `part ${message.id}`))));
 }
 
 /**
@@ -33,13 +32,14 @@ export function pagesTree(app, { pages, page, ...view }, { edits, naming, chosen
   };
   const work = app.work(state.channel);
   const tasks = page?.tasks ?? [];
-  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 20 }, row({ middle: false, grow: 1, maxw: 900, tall: true, gap: 44 },
+  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 12 }, row({ middle: false, grow: 1, maxw: 916, pl: 8, tall: true, gap: 36 },
     col({ w: 190, tall: true, scroll: "y", key: "page names", pt: 28, role: "navigation", label: "Pages" },
-      row({ h: 28, pl: 8, pr: 4, wide: true, between: true }, row({ gap: 8 }, text("Pages", { size: 12, weight: 600, color: "quiet" }), text("⌃X", { size: 11.5, color: "quiet", keyed: true })), iconButton("plus", "New page", ["center", "follow", "new"], { key: "new page", size: 15, ...ring("new") })), pages.map((one) => [line(one), naming?.inside === one.channel && field(one.depth + 1)]), naming && !naming.renames && !naming.inside && field(0)),
-    col({ key: `page of ${here?.channel}`, scroll: "y", grow: 1, basis: 0, tall: true, pt: 28, pb: 40 }, here && col({ wide: true, together: true },
-      text(here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, pb: 14, role: "heading" }),
-      col({ gap: 6, wide: true }, page?.parts.map((part) => partNode({ ...app, chosen, pages }, part, edits))),
+      row({ h: 28, pl: 8, pr: 4, wide: true, between: true }, text("Pages", { size: 12, weight: 600, color: "quiet" }), iconButton("plus", "New page", ["center", "follow", "new"], { key: "new page", size: 15, ...ring("new") })), pages.map((one) => [line(one), naming?.inside === one.channel && field(one.depth + 1)]), naming && !naming.renames && !naming.inside && field(0)),
+    col({ key: `page of ${here?.channel}`, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: 28, pb: 40 }, here && col({ wide: true, together: true },
+      row({ gap: 12, wide: true }, text(here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" }), page && !edits.isOn(page.text) && row({ gap: 6 },
+        page.agents.length > 0 && button("Ask an agent", ["center", "follow", "text", "a"], "", { small: true }), button(page.body.text ? "Edit" : "Write the page", ["center", "write"], "", { small: true }))),
+      page && textNodes({ ...app, chosen, pages }, page, { edits, chosen }),
       tasks.length > 0 && col({ pt: 4, wide: true }, linesOf(app, tasks, tasks.find(({ id }) => `task ${id}` === chosen)?.id)),
       work && row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" })),
-      said(view)))));
+      said(view, { pt: 11 })))));
 }
