@@ -289,12 +289,6 @@ export function createChat({ app, window, image, address }) {
     stop: () => app.work(channel) && navigation.edit("DELETE /channels/:channel/turn", { channel }),
     before: () => { size += PAGE; },
     say: (words) => navigation.submit(words),
-    mention() {
-      navigation.close();
-      navigation.press("@"); // so a list that Escape closed can open again
-      field.replace("", /\S$/.test(field.before()) ? " @" : "@");
-      window.send({ focus: "draft" });
-    },
     async take(id, edits) {
       const back = await navigation.edit("DELETE /messages/:id", { id });
       if (back && edits) field.set([back.text, field.text()].filter(Boolean).join("\n"));

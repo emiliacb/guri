@@ -248,22 +248,16 @@ function openChat(app) {
       redraw,
     },
   });
-  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: navigation.peek, on: { stop, say: navigation.submit, mention, redraw, close: focusField } });
+  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: navigation.peek, on: { stop, say: navigation.submit, redraw, close: focusField } });
   const recent = createRecent(document.getElementById("recent"), app, navigation);
   const composer = createComposer({
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
-    on: { place: (from) => goTo(from), attach: editor.attach, mention, send: editor.submit, stop },
+    on: { place: (from) => goTo(from), attach: editor.attach, send: editor.submit, stop },
   });
   const places = createPlaces({ app, navigation, anchor: () => composer.place.offsetWidth ? composer.place : header, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
   const toasts = createToasts(state, navigation);
-
-  function mention() {
-    release();
-    navigation.press("@"); // so a list that Escape closed can open again
-    editor.mention();
-  }
 
   function fillSidebars() {
     const find = button("find", "find", icon("search", { size: 15 }), element("span", "", "Go to or create…"));

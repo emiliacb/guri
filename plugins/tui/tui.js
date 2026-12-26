@@ -5,7 +5,7 @@ import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { createApp, createNavigation, machineLines, threadOf, withTasks, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
-import { centerRows } from "./center.js";
+import { centerRows, roomOf } from "./center.js";
 import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
 import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
@@ -200,7 +200,8 @@ function openScreen(app, attach) {
     else if (chosen >= 0) navigation.press(step < 0 ? "up" : "down");
   }
 
-  const { center } = navigation;
+  const { center, editing } = navigation;
+  const writesPage = () => center.shown()?.kind === "pages" && !center.covers() && Boolean(editing.now());
   const hasInput = () => center.hasInput() || Boolean(navigation.asking());
   const fits = (where) => (stdout.columns || 80) >= WIDE[where] && !(where === "right" && center.shown()?.kind === "board"); // a board has all of it
   /** Whether a side is always there, next to the conversation. */
@@ -240,8 +241,9 @@ function openScreen(app, attach) {
 
   /** An arrow while a message is written again goes to another of its rows, and not to what was sent before. */
   function type(key, part) {
-    if (!navigation.editing.now() || (key !== "up" && key !== "down")) return keys.write(part);
-    editor.cursor = moveIn({ text: editor.line.replaceAll(NEWLINE, "\n"), at: editor.cursor }, key === "up" ? -1 : 1, (stdout.columns || 80) - (isBeside("left") ? SIDEBAR.left : 0) - (isBeside("right") ? SIDEBAR.right : 0) - Bun.stringWidth(labelOf(app.placeName(state.channel)))).at;
+    if (!editing.now() || (key !== "up" && key !== "down")) return keys.write(part);
+    const width = (stdout.columns || 80) - (isBeside("left") ? SIDEBAR.left : 0) - (isBeside("right") ? SIDEBAR.right : 0);
+    editor.cursor = moveIn({ text: editor.line.replaceAll(NEWLINE, "\n"), at: editor.cursor }, key === "up" ? -1 : 1, writesPage() ? roomOf(width) : width - Bun.stringWidth(labelOf(app.placeName(state.channel)))).at;
     redraw();
   }
 
@@ -268,7 +270,8 @@ function openScreen(app, attach) {
     const label = field ? `${small.missing ? paint("4;31", field) : field}  ` : labelOf(asking ? "token" : app.titleOf(state.channel ?? state.to));
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
-    const box = !hasInput() && !small?.place ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width);
+    const writing = !asking && writesPage() && { text: written, at: editor.cursor, save: () => editing.save(editor.line.replaceAll(NEWLINE, "\n").trim()), cancel: () => editing.cancel() };
+    const box = (!hasInput() || writing) && !small?.place ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width);
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
@@ -328,7 +331,7 @@ function openScreen(app, attach) {
     });
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const visible = view ? centerRows(view, width, room, {
-      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, naming: center.naming(),
+      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, naming: center.naming(), writing,
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(SIDEBAR[where], columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.some(({ list }) => list.focused);
@@ -367,7 +370,7 @@ function openScreen(app, attach) {
       return { column, width: breadth, rows: side.map(textOf) };
     });
     if (view) hits.unshift({ top: 1, bottom: 1 + room, from: left, to: left + width, wheel: (step) => { places.center.top += step * WHEEL_ROWS; } });
-    const cursor = focused || small || (center.hasKeys() && !navigation.asking()) ? "" : `\x1b[${room + options.length + 3 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
+    const cursor = focused || small || writing || (center.hasKeys() && !navigation.asking()) ? "" : `\x1b[${room + options.length + 3 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
     shown = { rows, hits, messages, sides, left, cursor };
     show();
   }

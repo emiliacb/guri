@@ -57,7 +57,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
  * @param {any} options.navigation
  * @param {any} options.work what followWork() gives
  * @param {(child: any) => any} options.peek what createPeeks() gives
- * @param {{ stop: () => void, say: (text: string) => void, mention: () => void, redraw: () => void, close: () => void }} options.on `close` gives the keys back to the field
+ * @param {{ stop: () => void, say: (text: string) => void, redraw: () => void, close: () => void }} options.on `close` gives the keys back to the field
  */
 export function createThread({ scroll, thread, pinned, latest, app, navigation, work, peek, on }) {
   const { state } = app;
@@ -87,11 +87,10 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
       avatar(app, name, "big"),
       element("h2", "", name.slice(1)),
       element("p", "", answers ? "This conversation is private. Write below and it answers here." : "Only the two of you read this conversation."),
-      element("div", "choices", ...(answers ? ["What can you do?", "What did you do today?"] : []).map((text) => button("say", "button", text))),
+      ...(answers ? [element("div", "choices", ...["What can you do?", "What did you do today?"].map((text) => button("say", "button", text)))] : []),
     ] : [
       element("h2", "", `This is the start of ${name}`),
       element("p", "", "Everybody in the channel reads what is written here. Name an agent and it answers."),
-      element("div", "choices", button("mention", "button", icon("at-sign", { size: 15 }), "Name an agent")),
     ]));
   }
 
@@ -193,8 +192,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
       const { id } = pressed.closest(".message").message;
       if (!unfolded.delete(id)) unfolded.add(id);
       on.redraw();
-    } else if (pressed.act === "mention") on.mention();
-    else if (pressed.act === "say") on.say(pressed.textContent);
+    } else if (pressed.act === "say") on.say(pressed.textContent);
   });
   setInterval(tick, 250);
 
