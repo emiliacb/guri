@@ -60,7 +60,7 @@ const LAST = 1_000; // the views that do not say their order
 export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
 
-/** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. The first of the `bots` attends the commands that name nobody. */
+/** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. The first of the `bots` attends the commands that name nobody. In one that is `private` nobody else can join, and whoever is in the channel above is not in it either. */
 const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.entries(DEFAULTS).map(([name, { first }]) => [name, first])) };
 
 // ─── Types ───────────────────────────────────────────────────────────────────────────────────────
