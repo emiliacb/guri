@@ -125,13 +125,13 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await press("\x05\x15");
   await click("Wiki");
   await goes("Wiki");
-  await sees("Enter writes the page"); // it has no text to go back to
+  await sees("Enter edits"); // it has no text to go back to
   await press(TAB);
   await chooses("prices");
   await press(TAB);
   await sees("Enter opens it");
   await press(TAB);
-  await sees("Enter writes the page");
+  await sees("Enter edits");
   await press("#sales\r", "it is mine");
   await goes("#sales", "it is mine");
   await click("Board");
