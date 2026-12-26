@@ -83,7 +83,7 @@ test("a link still goes to a page that has another name now, or that is not the 
   const roman = await create("hotels", await create("rome"));
   expect(await backs(other)).toEqual(["Plan"]);
   await save(await create("tour"), "[[rome/hotels]]");
-  for (const [id, name] of [[other, "inns"], [roman, "rooms"]]) {
+  for (const [id, name] of [[other, "inns"], [guri.channelId("wiki/rome"), "roma"], [roman, "rooms"]]) {
     await emilia.ask(`PATCH /channels/${id}`, { name });
     expect(await backs(roman)).toContain("Tour");
   }
