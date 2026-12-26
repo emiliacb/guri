@@ -264,7 +264,7 @@ export function createChat({ app, window, image, address }) {
     edit(what, id) {
       if (what === "start" && (center.isAlone() || settings.isOpen() || form.isOpen() || menu.isOpen())) return; // the message is not on the screen
       const message = what !== "start" ? id : app.messages(channel).findLast((one) => (id === undefined ? one.author === state.person && !one.waiting : one.id === id) && canEdit(one));
-      if (message || what === "cancel" || what === "save") edits.act(what, message);
+      if (message || what !== "start") edits.act(what, message);
     },
     me: () => menu.open(state.person, () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     enter: (where) => navigation.enter(where),
@@ -352,6 +352,7 @@ export function createChat({ app, window, image, address }) {
   function hear(said, isFocused) {
     focused = isFocused !== false;
     if (said.typed === "find") navigation.type(said.text);
+    if (said.typed === "edit") edits.wrote();
     if (said.typed === "draft") {
       keys.wrote();
       navigation.center.rest();

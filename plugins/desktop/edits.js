@@ -1,5 +1,5 @@
 /** A message that is changed in its place, in a conversation and in a page. */
-import { canEdit, editedBy, halfOf, keepHalf, saveText, tellUnsaved } from "guri/ui";
+import { canEdit, editedBy, halfOf, keepHalf, linksFor, saveText, tellUnsaved } from "guri/ui";
 import { col, longField, quietLink, text } from "./elements.js";
 
 const FIELD = "edit";
@@ -8,11 +8,18 @@ const FIELD = "edit";
  * @param {{ app: any, window: any, redraw: () => void, focus: (key: string) => void, center: any }} options `center` is the one of the navigation
  */
 export function createEdits({ app, window, redraw, focus, center }) {
+  let chosen = 0; // of the pages that fit
+  let hidden = false; // them, until something is typed
   let now; // the message that is being changed, with how many versions it had, in `from`
 
   function keep() {
     const { text: written } = window.field(FIELD);
     if (now) keepHalf(app, now.id, written === now.text ? undefined : { from: now.from, written });
+  }
+
+  function fits() {
+    const { text: written, before } = window.field(FIELD);
+    return hidden ? { items: [] } : linksFor(center.shown()?.pages ?? [], written.slice(0, before));
   }
 
   function close() {
@@ -22,6 +29,18 @@ export function createEdits({ app, window, redraw, focus, center }) {
   }
 
   const does = {
+    link(i) {
+      const { text: written, before } = window.field(FIELD);
+      const { items, typed } = fits();
+      const start = written.slice(0, before - typed.length) + items[i].word;
+      window.write(FIELD, start + written.slice(before), start.length);
+      focus(FIELD);
+    },
+    move(step) {
+      const { length } = fits().items;
+      chosen = (chosen + step + length) % length;
+    },
+    hide() { hidden = true; },
     start(message) {
       const { id, author, title, save, last, content } = message;
       if (now?.id === id) return focus(FIELD);
@@ -75,10 +94,11 @@ export function createEdits({ app, window, redraw, focus, center }) {
       if (now) close();
     },
     act: (what, ...given) => does[what]?.(...given),
+    wrote() { [chosen, hidden] = [0, false]; },
     /** The field in the place of the message, or nothing if it is not being changed. `room` is for a longer one, as longField() says. */
     formOf({ id }, room) {
       if (now?.id !== id) return undefined;
-      return col({ wide: true, pt: 4 }, longField(FIELD, { label: now.title ?? `What ${now.author} wrote`, value: now.text, size: 15, line: 22.5, problem: now.problem, ...room }, ["edit", "save"], ["edit", "cancel"]));
+      return col({ wide: true, pt: 4 }, longField(FIELD, { label: now.title ?? `What ${now.author} wrote`, value: now.text, size: 15, line: 22.5, problem: now.problem, fits: fits().items, chosen, ...room }, ["edit", "save"], ["edit", "cancel"]));
     },
     /** Who changed it, which opens what it said before. */
     linkOf({ id, edited }, size = 12) {

@@ -13,6 +13,7 @@ import { readView, titleOf } from "./view.js";
 export { pageOf } from "./view.js";
 
 export { linksIn } from "./center.js";
+export { linksFor } from "./words.js";
 export { machineLines, machineText } from "./machines.js";
 export { KEYS } from "./keys.js";
 export { parseMarkdown, plainText } from "./markdown.js";

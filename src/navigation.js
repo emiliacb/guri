@@ -9,7 +9,7 @@ import { createSecrets } from "./secrets.js";
 import { createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
 import { channelText } from "./thread.js";
-import { wordsFor } from "./words.js";
+import { linksFor, wordsFor } from "./words.js";
 
 /** What goes to another conversation without leaving what is being written: how many steps, and whether only to what waits for the person. */
 const JUMPS = { "alt+up": [-1], "alt+down": [1], "ctrl+p": [-1], "ctrl+n": [1], "alt+shift+up": [-1, true], "alt+shift+down": [1, true] };
@@ -64,7 +64,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   }
 
-  const matches = () => hidden || editing.now() || !center.hasInput() ? { items: [], choosing: false } : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
+  function matches() {
+    if (hidden || !(editing.now() || center.hasInput())) return { items: [], choosing: false };
+    return editing.now() ? linksFor(center.shown()?.pages ?? [], field.before()) : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
+  }
 
   /** Asks the gateway for a change, and says what went wrong. */
   function edit(path, input) {
@@ -190,8 +193,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       return true;
     }
     if (editing.now() && !sides.isOpen() && !center.covers()) {
-      if (key === "escape") editing.cancel();
-      return key === "escape";
+      const found = matches();
+      hidden = found.choosing && key === "escape";
+      if (key === "escape" && !hidden) editing.cancel();
+      return key === "escape" || (found.choosing && drawerKey(key, found));
     }
     if (keys === "terminal" && isShortcut && (key === "tab" || key === "shift+tab") && !sides.question() && !api.small() && (!field.text() || sides.isOpen() || center.hasKeys())) {
       turn(key === "tab" ? 1 : -1);

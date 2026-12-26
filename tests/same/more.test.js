@@ -35,6 +35,8 @@ function fill(guri) {
   put("ideas/trip", "ana", "we **leave** at nine");
   put("@claude", "emilia", "hello");
   put("@claude", "claude", "hello to you");
+  const filler = "The first night is near the river, and the rest in the same hotel. ".repeat(12);
+  guri.call("POST /wiki/pages", { name: "museums", text: `Before [[Lisbon trip]].\n\n## Flights\n\n${filler}\n\n## Hotel\n\n${filler}\n\n### Rooms\n\n${filler}\n\n## Money\n\n${filler}` }, { person: "emilia" });
   const all = {};
   addTasks(guri, all);
   for (const [name, task] of Object.entries(tasks)) {
@@ -105,6 +107,11 @@ const STATES = {
   "the text of a page that the keys chose": [view("Wiki"), above],
   "a page that is written": [view("Wiki"), click(".part-edit")],
   "a page without anything": [view("Wiki"), click(".pages .open", "Lisbon")],
+  "a page with headings": [view("Wiki"), click(".pages .open", "Museums")],
+  "the last heading of a page": [view("Wiki"), click(".pages .open", "Museums"), click(".pages .outline .open", "Money")],
+  "the pages that are found": [view("Wiki"), click(".wiki > .find"), write("river")],
+  "the names of pages that fit": [view("Wiki"), click(".pages .open", "Lisbon"), click(".part-edit"), write("See [[mus")],
+  "what changed in a page": [view("Wiki"), click(".pages .open", "Home"), click(".part .changed"), click(".change .open")],
   "a switch that is not on yet": [() => {
     const { run } = both.guri.paths.get("GET /settings");
     both.guri.paths.get("GET /settings").run = async (...given) => {

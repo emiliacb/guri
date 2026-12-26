@@ -28,3 +28,13 @@ export function wordsFor(app, field, { hides = [] } = {}) {
     .map((name) => ({ word: writePlace(name), title: name, help: "", space: !place }));
   return { items, typed, whole: place && !place.open ? writePlace(place.name) : typed, choosing: items.length > 0 };
 }
+
+const FITS = 5; // the names of pages that are shown at once
+
+/** The [[name]] of a page that is being typed. What it returns is like that of wordsFor(). */
+export function linksFor(pages, before) {
+  const [typed, name] = before.match(/\[\[([^[\]\n]*)$/) ?? [];
+  const items = typed === undefined ? [] : pages.filter(({ title, link }) => [title.toLowerCase(), link].some((one) => one.includes(name.toLowerCase())))
+    .slice(0, FITS).map(({ title, link }) => ({ word: `[[${title.toLowerCase() === link ? title : link}]]`, title, help: "", space: false }));
+  return { items, typed, choosing: items.length > 0 };
+}
