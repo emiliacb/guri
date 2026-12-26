@@ -31,7 +31,7 @@ export function textForm({ text, written = text, label, hint = "", write, save, 
   function showFits({ items } = found()) {
     if (chosen >= items.length) chosen = 0;
     list.replaceChildren(...items.map(({ title }, i) => Object.assign(plain("button small-button", title), { role: "option", ariaSelected: String(i === chosen), onclick: () => complete(i) })));
-    list.children[chosen]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (items.length) list.scrollLeft = list.children[chosen].offsetLeft - list.offsetLeft; // scrollIntoView() would move the page too
   }
 
   function complete(i) {

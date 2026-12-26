@@ -250,3 +250,23 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   await has(".part .text", "More.");
   expect(await seen()).toEqual(read);
 });
+
+test("the names that fit do not move a long page", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  await guri.call("POST /wiki/pages", { name: "many lines", text: "a line\n".repeat(200) }, { person: "emilia" });
+  await has(".pages .row", "Many lines");
+  await until(async () => { await press("ArrowDown"); return value(`document.querySelector(".pages .chosen")?.textContent.startsWith("Many")`); }, "the page is chosen");
+  await press("Enter");
+  await title("Many lines");
+  await press("e");
+  await has(".part textarea");
+  await value(`document.querySelector(".part textarea").setSelectionRange(350, 350)`);
+  await type("[");
+  const top = () => value(`document.querySelector(".part textarea").getBoundingClientRect().top`);
+  const before = await top();
+  await type("[");
+  await has(".fits button");
+  expect(await top()).toBe(before);
+  await press("Escape");
+  await press("Escape");
+});
