@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { connect } from "../../src/client.js";
-import { Guri } from "../../src/guri.js";
-import { PASSWORD, ROOT, addPlugin, close, createGuri, newPort, until } from "../setup.js";
+import { Fatal, Guri } from "../../src/guri.js";
+import { PASSWORD, ROOT, addPlugin, close, createGuri, newPort, openGuri, until } from "../setup.js";
 
 const SLOW = `import { appendFileSync } from "node:fs";
 import { Fatal } from "guri";
@@ -48,6 +48,29 @@ test("a provider gets what fits in JSON and the keys of nobody else, and an erro
   const [{ who, env, pid, input }, ...more] = logOf(guri.dir, "asked");
   expect(who).toEqual({ person: "emilia", bot: "guri", channel: guri.channelId("guri/emilia"), dir: guri.dir, owner: "emilia" });
   expect([more, env, input.model, pid === process.pid]).toEqual([[], undefined, "slow", false]);
+});
+
+test("the included provider answers with the key of its path, and says when it is useless to try again", async () => {
+  const { fetch } = globalThis;
+  const guri = openGuri(newFolder());
+  guris.push(guri);
+  guri.keys["anthropic-api-key"] = "KEY";
+  let status = 200;
+  let sent;
+  globalThis.fetch = async (url, options) => {
+    if (options.unix) return fetch(url, options);
+    sent = options.headers["x-api-key"];
+    return Response.json({ content: [{ type: "text", text: "hi" }], stop_reason: "end_turn" }, { status });
+  };
+  const ask = () => guri.call("model/ask", { model: "sonnet", system: "", messages: [], tools: [], effort: "low", maxTokens: 10, seconds: 5 }, { person: "emilia" });
+  try {
+    expect(await ask()).toEqual({ content: [{ type: "text", text: "hi" }], stop: "end_turn" });
+    expect(sent).toBe("KEY");
+    status = 401;
+    expect(await ask().catch((error) => error)).toBeInstanceOf(Fatal);
+    status = 500;
+    expect(await ask().catch((error) => error)).not.toBeInstanceOf(Fatal);
+  } finally { globalThis.fetch = fetch; }
 });
 
 test("a stop reaches the provider, and when its program dies in the middle the bot asks again and answers once", async () => {

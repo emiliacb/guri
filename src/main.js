@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 /**
- * The command `guri`. When it runs from the source, `guri gateway` is two processes, besides the ones of the plugins that programs.js
- * opens: this one watches the code, and the other one has all of guri. When the code changes this one checks the new version apart, and if it works it closes the other and opens it again
- * with it. So this file imports nothing of guri up here: it would stay with the version that was there when it opened.
+ * The command `guri`. When it runs from the source, `guri gateway` is two processes: this one watches the code, and the other one
+ * has all of guri, and opens the ones of the plugins that programs.js says. When the code changes this one checks the new version
+ * apart, and if it works it closes the other and opens it again with it. So this file imports nothing of guri up here: it would stay
+ * with the version that was there when it opened.
  *
  * Nothing is lost in between: the gateway finishes the step it is on, everything else is in the database, and the screens connect again.
  */

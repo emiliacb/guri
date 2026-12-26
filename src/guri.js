@@ -335,11 +335,11 @@ export class Guri extends Db {
       const { key, view, by } = { ...before, ...facts };
       if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
       const run = async (input, who = {}) => {
-        const facts = { key: key && this.keys[key.name], settings: this.config[when] ?? this.opened?.[when], dir: this.dir, owner: this.owner(), url: this.url };
+        const given = { key: key && this.keys[key.name], settings: this.config[when] ?? this.opened?.[when], dir: this.dir, owner: this.owner(), url: this.url };
         const { person, bot, channel, signal } = who;
-        if (BY_HTTP.test(path)) return this.programs.ask(plugin, name, { input, who: { person, bot, channel, ...facts } }, signal);
+        if (BY_HTTP.test(path)) return this.programs.ask(plugin, name, { input, who: { person, bot, channel, ...given } }, signal);
         const run = await this.plugins.functionOf(plugin, name);
-        return run(input, { ...who, ...facts, guri: this, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
+        return run(input, { ...who, ...given, guri: this, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
       };
       paths.set(path, { ...before, ...facts, path, plugin, function: name, run });
     }

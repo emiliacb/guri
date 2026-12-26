@@ -14,28 +14,30 @@ const MAX_BODY = 2 ** 30; // a step has all the images of its conversation
 
 /** @param {import("./guri.js").Guri} guri */
 export function createPrograms(guri) {
-  const programs = new Map(); // by the name of its file, where each one answers, or will
-  const fileFor = (plugin) => guri.plugins.isOwn(plugin) ? `plugin-${plugin}.sock` : "plugins.sock";
+  const programs = new Map(); // where each one answers, or will
+  const programOf = (plugin) => guri.plugins.isOwn(plugin) ? plugin : "";
+  let started = 0;
 
-  function start(file) {
+  function start(name) {
     const { promise, resolve, reject } = Promise.withResolvers();
-    const secrets = guri.secrets(({ plugin }) => plugin && fileFor(plugin) !== file);
-    Bun.spawn([process.execPath, ...(guri.plugins.packed ? [] : [join(import.meta.dir, "main.js")]), "run-plugins", file, "--dir", guri.dir], {
+    const secrets = guri.secrets(({ plugin }) => plugin && programOf(plugin) !== name);
+    // The name of the plugin is not in the one of the file, because the path of a socket fits in 104 characters.
+    Bun.spawn([process.execPath, ...(guri.plugins.packed ? [] : [join(import.meta.dir, "main.js")]), "run-plugins", `plugins-${started++}.sock`, "--dir", guri.dir], {
       stdio: ["ignore", "inherit", "inherit"],
-      env: Object.fromEntries(Object.entries(process.env).filter(([name]) => !secrets.includes(name))),
+      env: Object.fromEntries(Object.entries(process.env).filter(([variable]) => !secrets.includes(variable))),
       ipc: resolve,
       onExit() {
-        programs.delete(file);
+        programs.delete(name);
         reject(new Error("the program of the plugins could not open"));
       },
     });
-    programs.set(file, promise);
+    programs.set(name, promise);
     return promise;
   }
 
   const me = {
     /** @returns {Promise<{ unix: string, token: string }>} where the program of a plugin answers */
-    open: async (plugin) => programs.get(fileFor(plugin)) ?? start(fileFor(plugin)),
+    open: async (plugin) => programs.get(programOf(plugin)) ?? start(programOf(plugin)),
     /** Runs a function of a plugin, with what fits in JSON. */
     async ask(plugin, name, given, signal) {
       const { unix, token } = await me.open(plugin);
