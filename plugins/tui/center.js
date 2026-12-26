@@ -1,7 +1,7 @@
 /** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
 import { lasted, linksIn, pageOf, when } from "guri/ui";
 import { rowOf, textOf } from "./hits.js";
-import { lineRow } from "./line.js";
+import { areaRows, lineRow } from "./line.js";
 import { headingsAt, markdownRows, paint, wrap } from "./markdown.js";
 import { face, scrolled } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
@@ -10,10 +10,11 @@ const COLUMN = 22; // the narrowest column of a board, and with less they go one
 const TREE = 24; // columns of the pages, next to the one that is open
 const BESIDE = 80; // columns from which they are next to it
 const NOTE_ROWS = 2; // of what a card says
+const LEAST = 3; // rows of a page that is written
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: import("./hits.js").Row[], naming: any }} Ways `extra` is what goes at the end, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: import("./hits.js").Row[], naming: any, writing?: { text: string, at: number, save: () => void, cancel: () => void } }} Ways `writing` is the page while it is written, with where the cursor is, `extra` is what goes at the end, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -95,6 +96,16 @@ function linkedRows(text, width, { chosen, run, pages }) {
   })));
 }
 
+/** How wide the text of a page is. */
+export const roomOf = (width) => (width < BESIDE ? width : width - TREE) - 2;
+
+/** The text of a page while it is written, in the place where it is read. */
+function writtenLines(writing, width) {
+  const rows = writing.text ? areaRows(writing, width + 1, Infinity) : [lineRow(writing, width, "Write…")];
+  while (rows.length < LEAST) rows.push("");
+  return rows.map((row) => ({ index: row.includes("\x1b[7m") ? "cursor" : undefined, rows: [` ${row}`] }));
+}
+
 /** How the link that the keys chose is painted, to find its row. */
 const chosenLink = (chosen) => String(chosen).startsWith("link ") ? paint(7, String(chosen).slice("link ".length)) : "\0";
 
@@ -111,14 +122,16 @@ function bodyLines({ body }, width, on) {
 
 function pageLines(view, width, on) {
   const { title, body, changed, tasks = [], lists = [] } = view.page ?? {};
-  const isChosen = on.chosen === "text";
+  const { writing } = on;
+  const isChosen = on.chosen === "text" && !writing;
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
   const about = changed && { text: paint(90, ` ${body.edited ? "Changed" : "Written"} by ${clean(changed.by)}, ${when(changed.at)}`), ...(body.edited && { run: () => on.run("text", "h") }) };
+  const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Save"), run: writing.save }] : ["        ", does("Edit", "e")]; // in the same columns
   return [
-    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 18))), does(body.text ? "Edit" : "Write the page", "e")), ...(about ? [rowOf(about)] : []), ""] }] : []),
-    ...(body?.text ? bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
-    ...(body?.text ? [{ rows: [""] }] : []),
-    ...said(view, width),
+    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 16))), "  ", ...acts), rowOf(...(about ? [about] : [])), ""] }] : []),
+    ...(writing ? writtenLines(writing, width - 2) : body?.text ? bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
+    ...(writing || body?.text ? [{ rows: [""] }] : []),
+    ...(writing && !view.failed ? [] : said(view, width)),
     ...lists.flatMap(({ title: name, rows }, list) => [{ rows: [paint(90, ` ${clean(name)}`)] }, ...rows.map((row, i) => ({ index: `row ${list} ${i}`, rows: [rowOf(" ", { text: paint(`row ${list} ${i}` === on.chosen ? 7 : "4;36", clean(row.title)), run: () => on.run(`row ${list} ${i}`) }, paint(90, `  ${short(clean(row.text ?? ""), Math.max(1, width - 4 - Bun.stringWidth(row.title)))}`))] })), { rows: [""] }]),
     ...tasks.map(({ id, name, task }) => ({ index: `task ${id}`, rows: [rowOf({ text: ` ${face(task.agent, on.colorOf(task.agent))}${paint(`task ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`task ${id}`) })] })),
     { rows: on.extra },
@@ -135,8 +148,8 @@ function pageLines(view, width, on) {
  */
 export function centerRows(view, width, height, on) {
   const isWide = view.kind === "pages" && width >= BESIDE;
-  const at = on.naming ? "field" : on.chosen;
-  const followed = { index: at, id: at };
+  const at = on.naming ? "field" : on.writing ? "cursor" : on.chosen;
+  const followed = { index: at, id: on.writing ? `cursor ${on.writing.at}` : at };
   const lines = {
     list: () => [...said(view, width), ...view.rows.map((row) => itemLines(row, width, on))],
     log: () => [...said(view, width), ...view.rows.map((row) => changeLines(row, width, on))],
