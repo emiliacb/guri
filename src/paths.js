@@ -17,7 +17,7 @@ import { keep, runProgram } from "./gateway.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { isKept, read, save } from "./kept.js";
 import { loginPaths } from "./logins.js";
-import { readMachines, seenBy } from "./rows.js";
+import { placeName, readMachines, seenBy } from "./rows.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
 import { tasksPaths } from "./tasks.js";
@@ -308,8 +308,22 @@ export function createPaths(guri) {
       },
     },
     "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, "") : guri.connect(name, model, null) },
-    "secret/read": { by: "plugin", params: ["name", "owner?"], help: "read a secret that it keeps for the person who asks, or for the owner", run: (input, who) => read(guri, keeperOf(input, who), input.name) },
+    "secret/read": {
+      by: "plugin", params: ["name", "owner?", "person?"], help: "read a secret that it keeps for the person who asks, for the owner, or for a person who gave it a channel",
+      run: ({ name, owner, person }, who) => read(guri, person ? keeperOf({ name }, { ...who, bot: undefined, ...guri.grants.need(who.plugin, person) }) : keeperOf({ name, owner }, who), name),
+    },
     "secret/save": { by: "plugin", params: ["name", "secret?", "owner?"], help: "keep a secret for the person who asks, or for the owner", run: ({ secret = "", ...input }, who) => save(guri, keeperOf(input, who), input.name, secret) },
+    "plugin/channels": { by: "plugin", help: "the channels where it can write now, and the person who gave it each one", run: (_, { plugin }) => guri.grants.of(plugin) },
+    "plugin/write": { by: "plugin", params: ["person", "text"], help: "write in the channel that a person gives it, signed as the plugin. It wakes no agent", run: ({ person, text }, { plugin }) => ({ id: guri.grants.write(plugin, person, String(text)) }) },
+    "PUT /plugins/:name/channel": {
+      by: "person", params: ["name", "channel"], help: "let a plugin write in a channel, signed as itself, until you end it. It also reads the secrets that you gave it",
+      run({ name, channel }, { person }) {
+        const id = guri.enter(channel, person);
+        guri.grants.give(name, person, id);
+        return { text: `${name} writes in ${placeName(guri, guri.channelPath(id), person)} now.` };
+      },
+    },
+    "DELETE /plugins/:name/channel": { by: "person", params: ["name"], help: "end what you let a plugin write", run: ({ name }, { person }) => ({ text: guri.grants.end(name, person) }) },
     "PUT /agents/:name/away": {
       by: "person bot", params: ["name?", "bridge?"], help: "choose where you are told of what no screen of yours has seen: the name of a service that you linked in the settings, or empty for nowhere. It only says who wrote and where",
       call: '{bridge}: chooses where the person who asks is told of what no screen of theirs has seen: the name of a service that they linked, or "" for nowhere. It only says who wrote and where, and you cannot write in it.',

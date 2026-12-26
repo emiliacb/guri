@@ -48,6 +48,7 @@ import { createPrograms } from "./programs.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath } from "./places.js";
+import { createGrants } from "./grants.js";
 import { createTasks } from "./tasks.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
@@ -83,7 +84,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `end`: comes with the last `text` of a turn in a task. How it ended, or what it asks the person.
  *   - `ended`: comes with a `text`. The id of the channel of a task, for who opened it. Only who can see that channel gets it.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
- *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
+ *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page, or what it writes in a channel that a person gave it.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
@@ -302,6 +303,7 @@ export class Guri extends Db {
     this.attention = createAttention(this);
     this.tasks = createTasks(this);
     this.bridges = new Bridges(this);
+    this.grants = createGrants(this);
     Object.assign(this, createWork(this));
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ channels: { "/": SETTINGS } });
     this.readConfig();
@@ -482,7 +484,7 @@ export class Guri extends Db {
     for (const end = Date.now() + UNLOCK_MS; isLocked() && Date.now() < end; await Bun.sleep(100)) {
       if (this.stopped) throw new Error("the gateway is closing");
     }
-    if (isLocked()) throw new Fatal(`the gateway opened again, and it can only use the account of ${person} after they log in with their password. ${person}, log in on a screen of guri and write this again`);
+    if (isLocked()) throw new Fatal(`the gateway opened again, and it can only use the account of ${person} after they log in with their password. ${person}, log in on a screen of guri and write this again`, 423);
     const account = this.unlocked.get(person)?.accounts[model];
     if (!account) throw new Fatal(`${person}, write to @${bot} again to connect your account`);
     return account;
@@ -740,7 +742,7 @@ export class Guri extends Db {
   /** Whether bots have written too many in a row without using tools, up to this message. */
   tooManyReplies({ id, channel, person }) {
     if (person) return false;
-    const recent = this.find("m.id IN (SELECT id FROM messages WHERE channel = c.id AND id <= ? AND content ->> '$.text' <> '' ORDER BY id DESC LIMIT ?) AND c.id = ?", id, MAX_BOT_REPLIES + 1, channel);
+    const recent = this.find("m.id IN (SELECT id FROM messages WHERE channel = c.id AND id <= ? AND content ->> '$.text' <> '' AND content ->> '$.quiet' IS NULL ORDER BY id DESC LIMIT ?) AND c.id = ?", id, MAX_BOT_REPLIES + 1, channel);
     if (recent.length <= MAX_BOT_REPLIES || recent.some((row) => row.person)) return false;
     const works = ({ type, name, input }) => type === "tool_use" && !(name === "call" && input.path === "POST /messages");
     return !this.find("c.id = ? AND m.id > ? AND m.id < ? AND m.content ->> '$.blocks' IS NOT NULL", channel, recent[0].id, id).some((row) => row.content.blocks.some(works));
@@ -770,7 +772,7 @@ export class Guri extends Db {
     if (content.text !== undefined) this.refreshViewOf(path);
     this.tasks.changed(message);
     for (const bot of this.bots) this.show(bot, message);
-    if (!person && content.text && !content.system && !content.task && !content.ended) {
+    if (!person && content.text && !content.system && !content.task && !content.ended && !content.quiet) {
       const others = this.botsIn(path).filter((bot) => bot !== author && mentionsOf(content.text).includes(bot) && this.canTalk(author, bot));
       if (others.length && this.tooManyReplies(message)) this.attention.fail(`the bots stopped after ${MAX_BOT_REPLIES} messages in a row`, { channel, author, asked: message.id });
       else if (others.length) this.pump();

@@ -42,8 +42,8 @@ export class Db {
   }
 
   sql = (query, ...values) => this.db.query(query).all(...values);
-  /** @returns {Member[]} in their order */
-  agents = () => this.sql("SELECT name, model, password, profile, color, salt, subscriptions, status FROM agents ORDER BY position IS NULL, position, id")
+  /** @returns {Member[]} in their order, without the plugins that write */
+  agents = () => this.sql("SELECT name, model, password, profile, color, salt, subscriptions, status FROM agents WHERE model IS NOT '' ORDER BY position IS NULL, position, id")
     .map((row) => ({ ...row, status: row.status ?? undefined, subscriptions: JSON.parse(row.subscriptions) }));
   /** @returns {Member | undefined} */
   agent = (name) => this.agents().find((agent) => agent.name === name);

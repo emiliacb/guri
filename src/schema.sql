@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS agents (
   -- Only for a bot: the model it has, by its name. It is one of the `models` that a provider offers in its path
   -- provider/<name>/ask, or the one of an agent that a plugin brings with agent/<name>/ask. Those paths are in the plugin.json
   -- of the plugins, so there is no table of models. NULL for a person, and that is what tells them apart.
+  -- Empty for a plugin that wrote in a channel that a person gave it, as grants.js says, like "sentry (plugin)". It is only who signs.
   model TEXT,
   -- Only for a person: the hash that Bun.password makes. NULL if they cannot log in, like a bot, or like a person who was invited
   -- and has not chosen it yet, or whose access the owner took away.

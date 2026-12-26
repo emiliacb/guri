@@ -19,7 +19,7 @@ import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-const NEVER = /password|\/(invites|sessions)/; // what no plugin can ask for, whatever its "uses" says
+const NEVER = /password|\/(invites|sessions|links|plugins)/; // what no plugin can ask for, whatever its "uses" says
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
 const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
 let sockets = 0;
