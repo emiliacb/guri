@@ -21,15 +21,15 @@ const KNOWN = 1_000; // texts that are not parsed again
 
 // ─── Inside a line ───────────────────────────────────────────────────────────────────────────────
 
-const MARK = /(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)|\\[*_`~[\]#]|`+|!?\[|\]|[*_~]+|(?<![\p{L}\p{N}])(?:https?:\/\/|mailto:)[^\s<>"`]+/gisu; // a code goes to the first ` that are as many
-const BRACKET = /(?<!`)(`+)(?!`).*?[^`]\1(?!`)|\\[*_`~[\]#]|[[\]]/gs; // the same codes and escapes as MARK, or a link could begin and never end
+const MARK = /(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)|(?<!\\)(?:\\\\)+(?=\])|\\[*_`~[\]#]|`+|!?\[|\]|[*_~]+|(?<![\p{L}\p{N}])(?:https?:\/\/|mailto:)[^\s<>"`]+/gisu; // a code goes to the first ` that are as many, and a ] after a \\ is not escaped
+const BRACKET = /(?<!`)(`+)(?!`).*?[^`]\1(?!`)|(?<!\\)(?:\\\\)+(?=\])|\\[*_`~[\]#]|[[\]]/gs; // the same codes and escapes as MARK, or a link could begin and never end
 const ADDRESS = /^(?:https?:\/\/|mailto:)[^\s/]/i;
 const TARGET = /\((?:<([^<>\s]+)>|((?:[^\s()<>]|\([^\s()<>]*\))+))\)/y;
 // Letters of the languages that put spaces between words: in the others a mark can go right next to one.
 const GLUED = /[\p{Lu}\p{Ll}\p{Lt}\p{N}/\\.@#$=&%+^]/u; // before a mark that would open
 const GOES_ON = /^(?:[\p{Lu}\p{Ll}\p{Lt}\p{N}/\\]|\.[\p{L}\p{N}])/u; // after one that would close
 
-/** The links, by where their [ is. */
+/** The links, by where their [ is. `inside` is the text up to their ], so nothing in one goes past it. */
 function linksOf(text) {
   const links = new Map();
   const open = [];
@@ -40,7 +40,7 @@ function linksOf(text) {
       TARGET.lastIndex = index + 1;
       const [whole = "", inside, bare] = TARGET.exec(text) ?? [];
       const href = inside ?? bare ?? "";
-      if (ADDRESS.test(href)) links.set(start, { href, close: index, end: index + 1 + whole.length });
+      if (ADDRESS.test(href)) links.set(start, { href, close: index, end: index + 1 + whole.length, inside: text.slice(0, index + 1) });
     }
   }
   return links;
@@ -99,7 +99,7 @@ function spansOf(text) {
 
   for (;;) {
     MARK.lastIndex = at;
-    const { 0: mark, 2: code, index } = MARK.exec(text) ?? { 0: "", index: text.length };
+    const { 0: mark, 2: code, index } = MARK.exec(link?.inside ?? text) ?? { 0: "", index: text.length };
     if (index > at) add({ text: text.slice(at, index) });
     if (!mark) break;
     at = index + mark.length;
@@ -111,10 +111,10 @@ function spansOf(text) {
       link = undefined;
     } else if (/^[*_~]/.test(mark)) addMarks(mark, index);
     else if (/^[hm]/i.test(mark)) {
-      const address = trimAddress(link ? mark.slice(0, link.close - index) : mark);
+      const address = trimAddress(mark);
       add({ text: address, ...(!link && ADDRESS.test(address) && { href: address }) });
       at = index + address.length;
-    } else add({ text: mark[0] === "\\" ? mark[1] : mark });
+    } else add({ text: mark[0] === "\\" ? mark.slice(1) : mark });
   }
 
   const styles = { bold: 0, italic: 0, strike: 0 };

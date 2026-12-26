@@ -200,6 +200,7 @@ function openScreen(app, attach) {
   }
 
   const { center } = navigation;
+  const hasInput = () => center.hasInput() || Boolean(navigation.asking());
   const fits = (where) => (stdout.columns || 80) >= WIDE[where] && !(where === "right" && center.shown()?.kind === "board"); // a board has all of it
   /** Whether a side is always there, next to the conversation. */
   const isBeside = (where) => fits(where) && !state.hidden[where];
@@ -265,7 +266,7 @@ function openScreen(app, attach) {
     const label = small?.place ? `${lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint)}  ` : labelOf(asking ? "token" : app.titleOf(state.channel));
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
-    const box = center.covers() && !small?.place ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width);
+    const box = !hasInput() && !small?.place ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width);
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
@@ -365,7 +366,7 @@ function openScreen(app, attach) {
       return { column, width: breadth, rows: side.map(textOf) };
     });
     if (view) hits.unshift({ top: 1, bottom: 1 + room, from: left, to: left + width, wheel: (step) => { places.center.top += step * WHEEL_ROWS; } });
-    const cursor = focused || small || center.hasKeys() ? "" : `\x1b[${room + options.length + 3 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
+    const cursor = focused || small || (center.hasKeys() && !navigation.asking()) ? "" : `\x1b[${room + options.length + 3 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
     shown = { rows, hits, messages, sides, left, cursor };
     show();
   }
@@ -396,6 +397,7 @@ function openScreen(app, attach) {
     navigation.close();
     state.notice = "";
     const asking = navigation.asking();
+    if (!hasInput()) return;
     if (asking) return keys.write(asking.heading ? text : withoutSpaces(text));
     busy++;
     attaching = attaching.then(() => attachImages(text, attach)).catch((error) => {
@@ -449,8 +451,12 @@ function openScreen(app, attach) {
       else if (part && small && part !== "\x03") typeSmall(part);
       else if (part === " " && navigation.asking() && !navigation.asking().heading) continue;
       else if (part) {
-        const key = nameOf(part);
-        if (!navigation.press(key)) type(key, part);
+        for (const one of hasInput() || part < " " ? [part] : part) { // the first letter can open a field for the others
+          followSmall();
+          const key = nameOf(one);
+          if (small) typeSmall(one);
+          else if (!navigation.press(key)) type(key, one);
+        }
       }
     }
   }

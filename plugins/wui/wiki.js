@@ -1,7 +1,6 @@
-/** A page of the wiki: the pages at its side, and its parts, which are messages that anybody can change. What a click does is in createCenter(). */
-import { linksIn, when } from "/ui.js";
-import { avatar } from "./avatar.js";
-import { createEdits, editsNode, updateEdits } from "./edits.js";
+/** A page of the wiki: the pages at its side, and its text, which anybody can change in its place. What a click does is in createCenter(). */
+import { linksIn, pageOf, when } from "/ui.js";
+import { createEdits } from "./edits.js";
 import { button, element } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
@@ -18,7 +17,7 @@ function linkPages(node, pages) {
   for (const text of texts) text.replaceWith(...text.data.split(/(\[\[[^[\]\n]+\]\])/).map((part) => {
     const [name] = linksIn(part);
     if (!name) return part;
-    const isThere = pages.some(({ link }) => link === name.toLowerCase());
+    const isThere = pageOf(pages, name);
     return Object.assign(button("run", `stop page-link ${isThere ? "" : "missing"}`, isThere ? name : element("span", "", name)), { stop: `link ${name}`, title: isThere ? "" : "There is no page with this name. A click makes it" });
   }));
 }
@@ -69,51 +68,76 @@ export function createWiki(app, navigation, on) {
     attended = input;
   }
 
-  function partNode() {
-    const change = button("edit", "part-edit", "Edit");
-    return element("section", "stop part body", element("div", "text"), element("div", "below", element("span", "face"), element("span", "quiet"), editsNode(change)));
+  /** The headings of the page. They are at its side, and a phone has them over the text, because there the pages go below it. */
+  const outlineNodes = (outline) => outline.map(({ title, depth }, i) => {
+    const node = Object.assign(element("div", "row channel stop", button("run", "open", element("span", "name", title))), { stop: `heading ${i}` });
+    node.classList.toggle("nested", depth > 0);
+    node.style.setProperty("--depth", depth);
+    return node;
+  });
+
+  const listNode = ({ title, rows }, list) => element("section", "", element("h2", "", title), ...rows.map((row, i) =>
+    Object.assign(button("run", "stop linked", element("b", "", row.title), row.text ? element("span", "", row.text) : ""), { stop: `row ${list} ${i}`, title: row.title })));
+
+  function pageNode() {
+    const acts = element("div", "page-acts stop", button("edit", "button small-button part-edit", "Edit"));
+    const body = element("section", "stop part body", Object.assign(button("run", "changed"), { key: "h", title: "What it said before" }), element("div", "text"));
+    acts.stop = body.stop = "text";
+    return element("div", "", element("header", "", element("h1"), acts), element("details", "outline", element("summary", "", "On this page")), body);
   }
 
-  function updatePart(node, message, pages) {
-    const { author, at } = message;
-    const [text, below] = node.children;
-    Object.assign(node, { message, stop: `message ${message.id}` });
-    if (isNew(node, "text", [message.content.text, message.content.images, pages.map(({ link }) => link)])) {
-      text.replaceChildren(...messageNodes(app, message.content));
+  function drawPage(node, { text: message, title, body: { edited }, changed, outline }, pages) {
+    const [top, short, body] = node.children;
+    const [about, text] = body.children;
+    const { content } = message;
+    top.firstChild.textContent = title;
+    body.message = message;
+    if (isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link)])) {
+      text.replaceChildren(...messageNodes(app, content));
       linkPages(text, pages);
+      [...text.children].filter(({ tagName }) => /^H\d$/.test(tagName)).forEach((heading, i) => { Object.assign(heading, { stop: `heading ${i}` }).classList.add("stop"); });
     }
-    if (isNew(node, "who", [author, app.colorOf(author)])) below.children[0].replaceChildren(avatar(app, author));
-    below.children[1].textContent = `${author}, ${when(at)}`;
-    updateEdits(below.querySelector(".edits"), message);
+    short.hidden = !outline.length;
+    if (isNew(short, "rows", outline)) short.replaceChildren(short.firstChild, ...outlineNodes(outline));
+    about.hidden = !changed;
+    if (changed) about.textContent = `${edited ? "Changed" : "Written"} by ${changed.by}, ${when(changed.at)}`;
+    about.disabled = !edited;
   }
 
   return {
-    /** @param {any} view what createCenter() has in shown(). The `note` goes after the parts */
+    /** @param {any} view what createCenter() has in shown(). The `note` goes after the text */
     draw(node, view, note) {
       if (!node.wiki) {
         const add = Object.assign(button("run", "icon-button stop", icon("plus", { size: 15 })), { stop: "new" });
-        const tree = element("nav", "pages", element("div", "row plain", element("h2", "", "Pages", element("kbd", "", "⌃X")), withHint(add, "New page")), element("div", "page-rows"));
+        const tree = element("nav", "pages", element("div", "row plain", element("h2", "", "Pages"), withHint(add, "New page")), element("div", "page-rows"), element("div", "outline"));
         tree.ariaLabel = "Pages";
-        node.wiki = element("div", "wiki", tree, element("article", "", element("h1"), element("div", "parts"), element("div", "task-lines"), element("p", "quiet")));
+        const find = Object.assign(button("run", "find stop", icon("search", { size: 15 }), element("span", "", "Search the pages…"), element("kbd", "", "/")), { stop: "search" });
+        node.wiki = element("div", "wiki", find, tree, element("article", "", element("div"), element("div", "task-lines"), element("p", "quiet"), element("div", "lists")));
         node.replaceChildren(node.wiki);
       }
-      const [tree, article] = node.wiki.children;
-      const [title, parts, tasks, doing] = article.children;
-      if (note.parentNode !== article) article.append(note);
+      const [, tree, article] = node.wiki.children;
+      if (note.parentNode !== article) article.firstChild.after(note);
+      const [open, , tasks, doing, lists] = article.children;
       const { page, pages } = view;
       const work = app.work(app.state.channel);
-      drawTree(tree.lastChild, view);
-      title.textContent = page?.title ?? "";
-      keep(parts, page?.parts ?? [], { key: ({ id }) => id, make: partNode, update: (one, message) => updatePart(one, message, pages) });
+      const [, rows, outline] = tree.children;
+      const headings = page?.outline ?? [];
+      drawTree(rows, view);
+      outline.hidden = !headings.length;
+      if (isNew(outline, "rows", headings)) outline.replaceChildren(element("h2", "", "On this page"), ...outlineNodes(headings));
+      if (isNew(lists, "rows", page?.lists)) lists.replaceChildren(...(page?.lists ?? []).map(listNode));
+      keep(open, page ? [page] : [], { key: ({ channel }) => channel, make: pageNode, update: (one) => drawPage(one, page, pages) });
       drawTasks(tasks, page?.tasks ?? [], app);
       doing.hidden = !work;
       if (work && isNew(doing, "work", work.bot)) doing.replaceChildren(element("span", "pulse"), `${work.bot} is working on this page`);
     },
-    /** @returns {boolean} whether the button was of a page or of a part */
+    /** @returns {boolean} whether the button was of a page */
     click(pressed) {
-      const { message } = pressed.closest(".part") ?? {};
       const { page } = pressed.closest(".row") ?? {};
-      if (message) return clickEdits(pressed, message);
+      if (pressed.act === "edit") {
+        const body = pressed.closest("header").parentNode.lastChild;
+        return clickEdits({ act: "edit", closest: () => body }, body.message);
+      }
       if (pressed.act !== "options") return false;
       on.menu(page, pressed, {
         create: () => naming.ask({ inside: page.channel, start: "", hint: "name of the page", save: (name) => on.add(name, { name: app.placeName(page.channel) }) }),

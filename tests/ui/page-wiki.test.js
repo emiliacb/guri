@@ -1,8 +1,7 @@
 /** The wiki in the browser, with the mouse and with the keyboard. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { Fatal } from "../../src/guri.js";
 import { createBrowser } from "../browser.js";
-import { addTasks, createGateway, provider, until } from "../setup.js";
+import { addTasks, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
@@ -12,6 +11,13 @@ const names = async (text) => {
   await value('document.activeElement.select?.()');
   await write(text);
 };
+/** Writes the page that is open, after what it says. */
+const adds = async (text) => {
+  await click(".part-edit");
+  await type(text);
+  await click(".part button", "Save");
+  await gone(".part textarea");
+};
 const title = (text) => has(".wiki h1", text);
 
 beforeAll(async () => {
@@ -20,16 +26,21 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(close);
 
-test("a page is written in the field of the messages, and is read with its links", async () => {
+test("a page is written in its place, and is read with its links", async () => {
   await click(".view-link", "Wiki");
-  await has(".wiki .quiet", "What you write below is the first part of the page");
-  await opens("Wiki");
-  await write("We go to [[Lisbon trip]] in `[[code]]`");
+  await has(".wiki .quiet", "Nothing here yet.");
+  expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
+  await type("lost"); // there is nowhere to write
+  expect(await value('document.querySelector("footer textarea").value')).toBe("");
+  await has(".part-edit", "Edit");
+  await adds("We go to [[Lisbon trip]] in `[[code]]`");
   await has(".part", "We go to Lisbon trip in [[code]]");
   await gone(".wiki .quiet", "Nothing here yet");
   await click(".page-link.missing", "Lisbon trip");
   await title("Lisbon trip");
   await opens("Lisbon trip");
+  await has(".lists", "Links to this page");
+  expect(await value('document.querySelector(".wiki article").innerText')).toMatch(/Nothing here yet[^]*Links to this page/);
   await click(".pages .row", "Home");
   await has(".page-link:not(.missing)", "Lisbon trip");
 });
@@ -56,7 +67,7 @@ test("a page is made from the list, alone or inside another one, and gets anothe
 test("a page is read by its title everywhere, and is never called a channel", async () => {
   expect(await value('document.querySelector("#chat").innerText.toLowerCase().includes("wiki/lisbon")')).toBe(false);
   expect(await value('document.querySelector("#header h1").textContent + "|" + document.title')).toBe("Wiki/Lisbon trip/Where to eat|Where to eat · guri");
-  await click("#where .place", "Where to eat");
+  await click("#left button", "Go to or create");
   await type("where to");
   await has(".option", "Where to eat");
   expect(await value('[...document.querySelectorAll(".option")].some((one) => one.textContent.includes("#wiki"))')).toBe(false);
@@ -70,44 +81,82 @@ test("a page is read by its title everywhere, and is never called a channel", as
   await gone(".menu");
 });
 
-test("a part is changed where it is, with its changes", async () => {
-  await write("Two places near the river");
-  await click(".part .text", "Two places");
-  await click(".part-edit");
+test("a page is changed where it is, with its changes", async () => {
+  await adds("Two places near the river");
+  await has(".part .changed", "Written by emilia, ");
+  await click(".part-edit", "Edit");
   await type(", open on Mondays");
   await press("Enter"); // a line more
   await click(".part button", "Save");
   await has(".part .text", "Two places near the river, open on Mondays");
-  await click(".part .changed", "edited by emilia");
+  await click(".part .changed", "Changed by emilia");
   await click(".change .open", "emilia changed the text");
   await has(".change .version", "Two places near the river");
+  await click(".change .button", "Restore what it said before");
+  await until(async () => { const text = await value('document.querySelector(".part .text")?.innerText'); return text === "Two places near the river"; }, "the page as it was");
+});
+
+test("what is half written in a page waits there while another one is open", async () => {
+  await click(".part-edit");
+  await type("Closed in autumn");
+  await click(".pages .row", "Lisbon trip");
+  await title("Lisbon trip");
+  await gone("textarea.part, .part textarea");
+  await click(".pages .row", "Where to eat");
+  await title("Where to eat");
+  await click(".part-edit");
+  await click(".part button", "Save");
+  await has(".part .text", "Closed in autumn");
+});
+
+test("who saves over a page that somebody else changed is told, and nothing is lost", async () => {
+  const channel = guri.channelId("wiki/lisbon trip/where to eat");
+  await click(".part-edit");
+  await type(" and in winter");
+  const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: "By ana", from: page.body.from }, { person: "emilia" });
+  await click(".part button", "Save");
+  await has(".part .problem", "changed it while you were writing");
+  await click(".part button", "Save");
+  await has(".part .text", "and in winter");
+  await click(".part .changed", "Changed by emilia");
+  await until(() => value('document.querySelectorAll(".change .open").length === 5'), "all the changes");
   await press("Escape");
 });
 
-test("what is half written in a part is still there after the changes of another one", async () => {
-  await write("Closed in winter");
-  await click(".part .text", "Closed in winter");
-  await click(".part:last-child .part-edit");
-  await type(" and in autumn");
-  await click(".part .changed", "edited by emilia");
-  await has(".change");
-  await click(".of-log .button", "Back");
-  await click(".part button", "Save");
-  await has(".part .text", "Closed in winter and in autumn");
+test("the headings of a page go to their place, and below it is who links to it", async () => {
+  const save = async (name, text) => {
+    const channel = guri.channelId(name);
+    const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
+    await guri.call("PATCH /wiki/pages", { channel, text, from: page.body.from }, { person: "emilia" });
+  };
+  const lines = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n\n");
+  await save("wiki/prices", `# Flights\n\n${lines}\n\n## Hotel\n\nFor the [[Lisbon trip]]\n\n${lines}`);
+  await click(".pages .row", "Prices");
+  await click(".pages .outline .open", "Hotel");
+  const top = 'Math.round(document.querySelector(".wiki .text h2").getBoundingClientRect().top - document.querySelector(".wiki").closest(".page").getBoundingClientRect().top)';
+  await until(async () => { const at = await value(top); return at >= 0 && at < 60; }, "the heading is at the top");
+  await click(".pages .row", "Lisbon trip");
+  await click(".linked", "For the Lisbon trip");
+  await title("Prices");
+  await click(".pages .row", "Where to eat");
+  await title("Where to eat");
 });
 
-test("what guri says when an agent could not finish is not for changing", async () => {
-  provider.answers.push(new Fatal("no credits are left"));
-  await write("@guri write the prices");
-  await has(".part .text", "could not finish");
-  expect(await value('[...document.querySelectorAll(".part")].at(-1).querySelector(".part-edit").checkVisibility()')).toBe(false);
-});
-
-test("what an agent did in a page is said with its title", async () => {
-  const region = () => value('document.querySelector(".unseen-text").textContent');
-  provider.answers.push(Bun.sleep(300).then(() => "from ten to six")); // the page has to see that it works
-  await write("@guri write the hours");
-  await until(async () => /^guri (answered|finished) in Where to eat$/.test(await region()), region);
+test("the pages are found by what they say", async () => {
+  await press("/");
+  await has(".dialog ui-dialog-title", "Search the pages");
+  await type("for the lisbon");
+  await has(".option", "Prices");
+  await press("Enter");
+  await title("Prices");
+  await click(".wiki > .find");
+  await until(() => value('document.activeElement.ariaLabel === "Search the pages"'), "it has the keys");
+  await type("nowhere at all");
+  await until(() => value('document.body.innerText.includes("No page has that")'), "it says that there is none");
+  await press("Escape");
+  await click(".pages .row", "Where to eat");
+  await title("Where to eat");
 });
 
 test("a task that was asked for in a page is at its end until it is done", async () => {
@@ -121,11 +170,8 @@ test("a task that was asked for in a page is at its end until it is done", async
   await gone(".wiki .task-line");
 });
 
-test("Ctrl+X gives the keys to the page, and Escape gives them back", async () => {
+test("the keys are in the page", async () => {
   const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
-  const pick = () => control("x", 88);
-  await pick();
-  await has(".pages .row.chosen");
   await until(async () => { await press("ArrowDown"); return value('document.querySelector(".pages .chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await control("o", 79);
   await until(() => value('Boolean(document.querySelector(".menu")?.innerText.startsWith("Lisbon trip"))'), "the options of the chosen one");
@@ -133,14 +179,39 @@ test("Ctrl+X gives the keys to the page, and Escape gives them back", async () =
   await until(() => value('document.querySelector(".pages .small")?.value === "lisbon trip"'), "its name");
   await press("Escape");
   await gone(".pages .small");
-  await pick();
   await until(async () => { await press("ArrowDown"); return value('document.querySelector(".pages .chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await press("Enter");
   await title("Lisbon trip");
-  await pick();
-  await press("Escape");
-  await gone(".pages .row.chosen");
+  await has(".part.chosen");
+  await press("e");
+  await has(".part textarea");
   await type("to write");
   expect(await value("document.activeElement.value")).toBe("to write");
+  await press("Escape");
+  await gone(".part textarea");
   expect(errors).toEqual([]);
+});
+
+
+test("[[ completes the name of a page, with the keys and with the mouse", async () => {
+  await click(".pages .row", "Lisbon trip");
+  await title("Lisbon trip");
+  await click(".part-edit");
+  await type("See [[wher");
+  await has(".fits [aria-selected=true]", "Where to eat");
+  await press("Enter");
+  await gone(".fits button");
+  await type(" and [[");
+  await has(".fits button", "Prices");
+  await press("Escape");
+  await gone(".fits button");
+  await type("pri");
+  await has(".fits button", "Prices");
+  for (const _ of "[[pri") await press("ArrowLeft");
+  await gone(".fits button");
+  for (const _ of "[[pri") await press("ArrowRight");
+  await click(".fits button", "Prices");
+  expect(await value('document.querySelector(".part textarea").value')).toContain("See [[Where to eat]] and [[Prices]]");
+  await click(".part button", "Save");
+  await has(".part .page-link:not(.missing)", "Prices");
 });

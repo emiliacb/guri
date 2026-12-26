@@ -6,7 +6,7 @@ const open = (channel) => [{ title: "open", path: "GET /channels/:channel", inpu
 const data = {
   "GET /list": { title: "Notes", rows: [{ id: 1, title: "later", status: "doing", actions: open(1) }, { id: 2, title: "now", actions: [...open(2), { title: "stop", key: "s", path: "x" }] }] },
   "GET /board": { kind: "board", columns: [{ title: "a", cards: [{ id: 1, title: "one", agent: "guri", actions: open(1) }, { id: 2, title: "two", agent: "claude", actions: open(2) }] }, { title: "b" }, { title: "c", cards: [{ id: 3, title: "three", agent: "claude", actions: open(3) }] }] },
-  "GET /wiki": { kind: "pages", pages: [{ name: "Home", title: "Wiki", channel: 5, link: "wiki" }, { name: "Trip", channel: 6 }], page: { channel: 5, title: "Wiki", parts: [{ id: 1, content: { text: "see [[trip]] and [[New one]]" } }], tasks: [] } },
+  "GET /wiki": { kind: "pages", pages: [{ name: "Home", title: "Wiki", channel: 5, link: "wiki" }, { name: "Trip", channel: 6 }], page: { channel: 5, title: "Wiki", body: { id: 1, text: "see [[trip]] and [[New one]]", from: "2.1", edited: true }, tasks: [] } },
 };
 let did, app, center;
 beforeEach(() => {
@@ -14,7 +14,7 @@ beforeEach(() => {
   const views = [{ path: "GET /list", title: "Notes" }, { path: "GET /board", title: "Board", kind: "board" }, { path: "GET /wiki", title: "Wiki", kind: "pages", channel: "wiki" }];
   const names = { 4: "#sales", 5: "#wiki", 6: "#wiki/trip" };
   app = { state: { channel: 4 }, views: () => views, view: (path) => ({ loaded: true, ...readView(data[path]) }), unseen: (id) => id === 1 ? 2 : 0, places: () => [], agents: () => [{ name: "guri", model: "one" }, { name: "claude", model: "two" }], placeName: (id) => names[id] ?? "" };
-  center = createCenter({ app, act: (path, action, stays) => did.push(`${action.title} ${stays}`), edit: async (path, input) => { did.push(`${path} ${JSON.stringify(input)}`); return { join: 9 }; }, go: (channel) => did.push(`go ${channel}`), seek: (start) => did.push(`seek ${start}`), redraw() {} });
+  center = createCenter({ app, act: (path, action, stays) => did.push(`${action.title} ${stays}`), edit: async (path, input) => { did.push(`${path} ${JSON.stringify(input)}`); return { join: 9 }; }, go: (channel) => did.push(`go ${channel}`), seek: (start) => did.push(`seek ${start}`), change: ({ content }) => did.push(`change ${content.text}`), pickFrom: () => {}, redraw() {} });
 });
 const press = (...keys) => keys.map((key) => center.press(key)).at(-1);
 
@@ -44,12 +44,17 @@ test("a channel that a view of pages keeps is a page", () => {
   center.open("GET /wiki");
   expect(did).toEqual(["go #wiki"]);
   app.state.channel = 5;
-  expect([center.covers(), center.chosen(), press("down")]).toEqual([false, undefined, undefined]);
-  center.pick();
-  press("down", "enter");
+  expect([center.covers(), center.hasInput(), center.chosen()]).toEqual([false, false, "text"]);
+  press("up", "up", "enter");
   center.run("link New one");
   center.run("link trip");
   expect(did.slice(1)).toEqual(["go 6", 'POST /wiki/pages {"name":"New one"}', "go 6"]);
+  press("x");
+  expect(did.slice(4)).toEqual([]); // there is nowhere to write
+  center.run("text", "e");
+  expect(did.slice(4)).toEqual(["change see [[trip]] and [[New one]]"]);
+  app.state.editing = {};
+  expect(center.hasInput()).toBe(true);
   app.state.channel = 6;
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
 });
@@ -61,6 +66,20 @@ test("a page has its tasks until they are done", () => {
   app.state.channel = 5;
   expect(center.shown().page.tasks.map(({ id }) => id)).toEqual([7]);
   data["GET /wiki"].page = page;
+});
+
+test("what a page said before is restored only when it is seen, and not over what somebody else wrote", async () => {
+  const saved = [];
+  data["GET /wiki"].page.changed = { by: "ana", at: 1 };
+  Object.assign(app, { call: async (path, { text }) => { if (path.startsWith("GET")) return data["GET /wiki"]; saved.push(text); throw Object.assign(new Error("no"), { status: 409 }); } });
+  app.state.channel = 5;
+  center = createCenter({ app, changes: { ask: () => {}, of: () => ({ log: [{ id: 1, by: "ana", at: 1, was: { text: "one" } }] }) }, redraw: () => {} });
+  center.run("text", "h");
+  press("down", "r");
+  expect([center.shown().rows[0].restores, saved]).toEqual([false, []]);
+  press("enter", "r");
+  await Bun.sleep(0);
+  expect([saved, center.covers(), app.state.notice]).toEqual([["one"], false, expect.stringContaining("ana changed it before you")]);
 });
 
 test("a link has its name without the spaces around it, and a code has none", () => {
