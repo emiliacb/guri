@@ -35,6 +35,7 @@ const FITS = 5; // the names of pages that are shown at once
 export function linksFor(pages, text, at) {
   const [typed, name] = /^[^[\]\n]*\]\]/.test(text.slice(at)) ? [] : text.slice(0, at).match(/\[\[([^[\]\n]*)$/) ?? [];
   const items = typed === undefined ? [] : pages.filter(({ title, link }) => [title.toLowerCase(), link].some((one) => one.includes(name.toLowerCase())))
-    .slice(0, FITS).map(({ title, link }) => ({ word: `[[${title.toLowerCase() === link ? title : link}]]`, title, help: "", space: false }));
+    .slice(0, FITS).map(({ title, link }) => title.toLowerCase() === link ? title : link)
+    .map((title) => ({ word: `[[${title}]]`, title, help: "", space: false }));
   return { items, typed, choosing: items.length > 0 };
 }
