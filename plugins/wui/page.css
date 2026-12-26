@@ -178,7 +178,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
   :root:not([data-bigger]) :is(#conversation, #scroll, .page:not(.of-board)) { touch-action: pan-y pinch-zoom; } /* or the browser would take the swipe that sides.js attends. A bigger page has to move to the sides */
   button, .item, .option { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  :is(.open, .item, .option, .task-card, .card, .task-line, .me, .find, .here, .place, .tab, .agent, .up, .act, #pinned, button.setting):active { background-image: linear-gradient(var(--hover), var(--hover)); }
+  :is(.open, .item, .option, .task-card, .card, .task-line, .linked, .me, .find, .here, .place, .tab, .agent, .up, .act, #pinned, button.setting):active { background-image: linear-gradient(var(--hover), var(--hover)); }
 }
 
 /* ─── A page in the place of the conversation ─── */

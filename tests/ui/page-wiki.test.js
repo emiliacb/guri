@@ -39,6 +39,8 @@ test("a page is written in its place, and is read with its links", async () => {
   await click(".page-link.missing", "Lisbon trip");
   await title("Lisbon trip");
   await opens("Lisbon trip");
+  await has(".lists", "Links to this page");
+  expect(await value('document.querySelector(".wiki article").innerText')).toMatch(/Nothing here yet[^]*Links to this page/);
   await click(".pages .row", "Home");
   await has(".page-link:not(.missing)", "Lisbon trip");
 });

@@ -45,17 +45,17 @@ export function pagesTree(app, { pages, page, ...view }, { edits, naming, chosen
   const small = (title) => text(title, { size: 12, weight: 600, color: "quiet" });
   const heading = ({ title, depth }, i) => row({ pl: depth * 14, wide: true }, row({ key: `to heading ${i}`, h: 28, px: 8, radius: 8, wide: true, group: true, hover: "hover", role: "button", label: title, ...ring(`heading ${i}`), do: ["center", "follow", `heading ${i}`] }, text(title, { size: 13.5, cut: true, grow: 1, basis: 0, shrink: true, color: "quiet", lit: "text" })));
   const linked = (list) => ({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: 4, wide: true, group: true, role: "button", label: title, ...ring(`row ${list} ${i}`), do: ["center", "follow", `row ${list} ${i}`] },
-    text(title, { size: 13, weight: 500 }), about && text(about, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
+    text(title, { size: 13, cut: true, shrink: true, ...(about && { maxw: 150 }) }), about && text(about, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
   const work = app.work(state.channel);
   const tasks = page?.tasks ?? [];
   const form = page && edits.isOn(page.text) ? edits.pageForm() : undefined;
   const top = here && row({ gap: 12, wide: true }, text(here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" }), page && row({ minw: 122, end: true }, form?.buttons ?? button("Edit", ["center", "write"], "", { small: true }))); // as wide as Cancel and Save, so the title keeps its lines
   const words = page && textNodes({ ...app, chosen, pages }, page, { form, chosen });
   const below = [
-    page?.lists.map(({ title, rows }, list) => col({ wide: true, pt: 32 }, col({ h: 1, wide: true, fill: "line" }), col({ pt: 14, pb: 6 }, small(title)), rows.map(linked(list)))),
+    (!form || view.failed) && said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11.5 }),
     tasks.length > 0 && col({ pt: 4, wide: true }, linesOf(app, tasks, tasks.find(({ id }) => `task ${id}` === chosen)?.id)),
     work && row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" })),
-    (!form || view.failed) && said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11 }),
+    page?.lists.length > 0 && col({ pt: 32, wide: true }, col({ h: 1, wide: true, fill: "line" }), row({ middle: false, flow: true, gap: 24, pt: 14, wide: true }, page.lists.map(({ title, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, small(title)), rows.map(linked(list)))))),
   ];
   const key = `page of ${here?.channel}`;
   // While it is written only the text scrolls, so its title and what comes late are always seen. What is below has the room that is left.
