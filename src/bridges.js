@@ -40,7 +40,7 @@ const STEADY_MS = 60_000; // one that lasted this long was working
  */
 
 /** What a person had last written in the channel of a message, when the bot that wrote it read there. Not what they took back. */
-const ASKED = "SELECT q.id FROM messages q JOIN agents p ON p.id = q.author WHERE q.channel = m.channel AND q.id <= m.read AND p.model IS NULL AND q.content ->> '$.text' <> '' ORDER BY q.id DESC LIMIT 1";
+const ASKED = "SELECT q.id FROM messages q JOIN agents p ON p.name = q.author WHERE q.channel = m.channel AND q.id <= m.read AND p.model IS NULL AND q.content ->> '$.text' <> '' ORDER BY q.id DESC LIMIT 1";
 
 /** How long to wait before trying again, or nothing if it is useless. */
 export const waitOf = (tries, error) => error instanceof Fatal ? undefined : Math.min(1_000 * 2 ** tries, MAX_WAIT_MS);

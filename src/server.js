@@ -77,8 +77,8 @@ export function createScreens(guri) {
     const back = guri.lastId() - Number(after) <= MISSED; // the ids only grow
     const stream = { id: ++opened, person, session: screen.id, sent: {}, last: back ? Number(after) : guri.lastId() };
     const missed = back ? guri.sql(`
-      SELECT * FROM (SELECT id, channel FROM messages WHERE content -> '$.log' IS NOT NULL AND id <= $last ORDER BY id DESC LIMIT $most) UNION ALL
-      SELECT * FROM (SELECT id, channel FROM messages WHERE content ->> '$.text' IS NULL AND author IN (SELECT id FROM agents WHERE model IS NULL) AND id <= $last ORDER BY id DESC LIMIT $most)`, { last: stream.last, most: TAKEN }) : [];
+      SELECT * FROM (SELECT id, channel FROM messages WHERE log IS NOT NULL AND id <= $last ORDER BY id DESC LIMIT $most) UNION ALL
+      SELECT * FROM (SELECT id, channel FROM messages WHERE content ->> '$.text' IS NULL AND author IN (SELECT name FROM agents WHERE model IS NULL) AND id <= $last ORDER BY id DESC LIMIT $most)`, { last: stream.last, most: TAKEN }) : [];
     const body = new ReadableStream({
       start(controller) {
         stream.controller = controller;

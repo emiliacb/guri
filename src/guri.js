@@ -75,7 +75,6 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  *   - `by`: comes with a `failed` text. The person who stopped the bot.
  *   - `asked`: the id of the message that made a bot write this one, which can be in another channel. In one of a person, they did not write it now: a plugin did, in their name.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
- *   - `log`: what it had before each change, as change() in db.js writes it. Nobody gets it with the message: logOf() reads it.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
  *   - `task`: comes with the `text` that opens a task: what its agent has to do, `from` which channel, and the tasks that it `waits` for.
  *   - `archived`: comes with a `task`. A person ended it when `id` was the last message.
@@ -634,7 +633,7 @@ export class Guri extends Db {
 
   addMember(path, name) {
     this.attention.join(name, path);
-    this.sql("UPDATE agents SET channels = json_insert(channels, '$[#]', ?) WHERE name = ?", this.channelId(path), name);
+    this.sql("INSERT INTO seen (agent, channel, joined) VALUES (?, ?, 1) ON CONFLICT (agent, channel) DO UPDATE SET joined = 1", name, this.channelId(path));
     this.onChange();
   }
 
@@ -799,7 +798,7 @@ export class Guri extends Db {
     const [message] = this.find("m.id = ?", id);
     const bots = [...this.states].filter(([, { bot, channel }]) => message?.author === person && message.channel === channel && message.content.text && this.asks(bot, message));
     if (!bots.length || !bots.every(([key, { waiting }]) => id > (this.reading.get(key) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
-    this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text', '$.log') WHERE id = ?", id);
+    this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text'), log = NULL WHERE id = ?", id);
     this.attention.forget();
     for (const [key, state] of bots) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
     this.refreshViewOf(message.path);
