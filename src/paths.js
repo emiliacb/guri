@@ -214,12 +214,12 @@ export function createPaths(guri) {
       },
     },
     "POST /messages": {
-      by: "person bot", params: ["channel", "text"], help: "write in a channel. From a person, what starts with / is a command",
+      by: "person bot", params: ["channel", "text", "quote?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers",
       call: "{channel, text}: writes in another channel. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
-      run({ channel, text }, who) {
+      run({ channel, text, quote }, who) {
         if (!who.tool) {
-          guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person));
-          return { id: guri.send(String(text), { channel, author: who.person }).id };
+          guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person, quote));
+          return { id: guri.send(String(text), { channel, author: who.person, quote }).id };
         }
         const id = channelOf(channel, who);
         const { author, person } = askedIn(who.work.rows);
@@ -449,7 +449,7 @@ export function createPaths(guri) {
           .filter((row) => visible.includes(row.path))
           .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
 
-        return found.slice(-20).map((row) => cut(label(row, true), 500)).join("\n") || "Nothing.";
+        return found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.";
       },
     },
     "message/read": {
