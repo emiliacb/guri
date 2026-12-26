@@ -93,7 +93,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     drawer.chosen = 0;
   }
 
-  /** Closes the small field that is open, and the sidebars. */
+  /** Closes the small field that is open. A sidebar goes back to the row that was getting a name, and without one it gives up the keys. */
   function leave() {
     sides.leaveName();
     center.leaveName();
@@ -298,10 +298,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   /** Enter in the small field. Without a name nothing happens, and it stays open if something is wrong. */
   async function finish(text) {
-    const asked = small();
-    if (asked === seeker.asked()) return seeker.finish();
+    if (seeker.asked()) return seeker.finish();
+    const asked = center.naming() ?? sides.naming();
     const name = text.trim();
-    if (!name || asked.sent) return;
+    if (!name || !asked || asked.sent) return;
     asked.sent = true;
     const saved = await asked.save(name);
     asked.sent = false;
