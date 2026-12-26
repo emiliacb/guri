@@ -91,14 +91,18 @@ test("a link still goes to a page that has another name now, or that is not the 
   }
 });
 
-test("the first page says what changed lately, and which pages are linked and not written", async () => {
-  await save(await create("ideas"), "A [[boat trip]], [[Boat trip]], [[constructor]] and [[plan]]");
-  const { page } = await read(guri.channelId("wiki"));
-  const [latest, wanted] = ["Changed lately", "Not written yet"].map((title) => page.lists.find((one) => one.title === title).rows);
-  expect(latest[0]).toEqual({ title: "Ideas", text: "by emilia", at: expect.any(Number), link: "ideas" });
-  expect(latest).toHaveLength(5);
-  expect(wanted).toContainEqual({ title: "Boat trip", text: "in Ideas", link: "boat trip" });
-  expect(wanted.map(({ link }) => link)).not.toContain("plan");
+test("below the first page are the last pages that the person opened, and the last ones that anybody edited", async () => {
+  const [ideas, plan] = [await create("ideas"), await create("plan")];
+  await save(ideas, "A [[boat trip]]");
+  for (const page of [plan, ideas, ideas]) await read(page);
+  const lists = async (who) => (await who.ask(`GET /wiki?channel=${guri.channelId("wiki")}`)).page.lists;
+  const [opened, edited] = await lists(emilia);
+  expect([opened.title, edited.title]).toEqual(["Opened lately", "Edited lately"]);
+  expect(opened.rows.slice(0, 2)).toEqual([{ title: "Ideas", link: "ideas" }, { title: "Plan", link: "plan" }]);
+  expect(edited.rows).toHaveLength(5);
+  expect(edited.rows[0]).toEqual({ title: "Ideas", text: "by emilia", at: expect.any(Number), link: "ideas" });
+  const ana = await client(guri).login("ana");
+  expect((await lists(ana)).flatMap(({ title, rows }) => title === "Opened lately" ? rows.map((row) => row.title) : [])).not.toContain("Plan");
 });
 
 test("words are found in the pages that the person sees, whatever their accents are", async () => {
