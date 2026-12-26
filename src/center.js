@@ -3,7 +3,7 @@
  * cover the conversation, and the input too. A page does the same until somebody writes it. The browser loads this file too.
  */
 import { changesOf } from "./changes.js";
-import { canEdit } from "./editing.js";
+import { canEdit, saveText } from "./editing.js";
 import { workOf } from "./jobs.js";
 import { hint } from "./keys.js";
 import { threadOf } from "./thread.js";
@@ -55,7 +55,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
   function logShown(place) {
     const { log, error } = changes.of(place) ?? {};
     const now = place.now ?? app.messages(state.channel).find(({ id }) => id === place.message)?.content.text;
-    const rows = changesOf(log ?? [], now).map((one) => ({ ...one, open: unfolded.has(one.id), restores: Boolean(place.restore && one.before) }));
+    const rows = changesOf(log ?? [], now).map((one) => ({ ...one, open: unfolded.has(one.id), restores: Boolean(unfolded.has(one.id) && place.restore && one.before) }));
     return { kind: "log", title: place.title, rows, note: error || (!log ? "…" : rows.length ? "" : "Nothing was changed yet."), failed: Boolean(error) };
   }
 
@@ -120,7 +120,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
       const q = text.trim();
       if (q !== asked) {
         asked = q;
-        app.call(path, { q }).then((pages) => { if (q === asked) found = pages; }, () => {}).finally(redraw);
+        app.call(path, { q }).then((pages) => { if (q === asked) found = pages; }, ({ message }) => { if (q === asked) state.notice = message; }).finally(redraw);
       }
       if (q && found && !found.length) return [{ title: "No page has that", help: "", header: true }];
       return (found ?? []).map(({ title, text: help, link }) => ({ id: link, title, help, run: () => follow(link) }));
@@ -128,7 +128,10 @@ export function createCenter({ app, changes, act, edit, go, seek, change, tell, 
   }
 
   /** What a page said before is its text again, as one more change of it. */
-  const restore = (page, text) => page.save(text, page.edited.versions).then(() => { state.center = undefined; }, ({ message }) => { state.notice = message; }).finally(redraw);
+  const restore = (page, text) => saveText(app, page, text, page.edited.versions).then((theirs) => {
+    if (theirs) state.notice = `${theirs.edited.author} changed it before you. Look at the page, and open its changes again`;
+    state.center = undefined;
+  }, ({ message }) => { state.notice = message; }).finally(redraw);
 
   /** Opens the field for the name of a new page, which can be `inside` another one, or for another name of the one that it `renames`. */
   function ask(options) { naming = { start: "", hint: "name of the page", ...options }; }
