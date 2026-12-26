@@ -75,9 +75,9 @@ const problemNode = (problem) => problem && text(problem, { size: 13, color: "ba
 const fitNodes = (key, { fits = [], chosen }) => fits.map(({ title }, i) => button(title, [key, "link", i], "", { small: true, key: `fits ${i}`, ...(i === chosen && { border: "accent" }) }));
 
 /** What a long text is written in, without a box. `line` is how tall each line is. */
-const longText = (key, { label, value, size = 14, line, fits = [], chosen, ...props }, save, cancel) => {
+const longText = (key, { label, value, size = 14, line, fits = [], chosen }, save, cancel) => {
   const choosing = fits.length > 0 && { up: [key, "move", -1], down: [key, "move", 1], enter: [key, "link", chosen], tab: [key, "link", chosen], escape: [key, "hide"] };
-  return { t: "field", key, label, value, size, line, color: "text", wide: true, long: true, keys: { escape: cancel, "cmd+enter": save, ...choosing }, ...props };
+  return { t: "field", key, label, value, size, line, color: "text", wide: true, long: true, keys: { escape: cancel, "cmd+enter": save, ...choosing } };
 };
 
 /** Where a long text is written again, in the place where it is read. */

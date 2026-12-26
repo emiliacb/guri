@@ -248,6 +248,9 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   await click(".page-acts button", "Save");
   await has(".part .problem", "changed it while you were writing");
   expect(await seen()).toEqual(read);
+  await type(" [[");
+  await has(".fits button");
+  expect(await value(`document.querySelector(".part .problem").textContent`)).toBe("");
   await click(".page-acts button", "Save");
   await has(".part .text", "More.");
   expect(await seen()).toEqual(read);

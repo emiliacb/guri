@@ -62,15 +62,17 @@ export function textForm({ text, written = text, label, hint = "", write, save, 
     sending.setAttribute("disabled", "");
     problem.textContent = area.value === text ? "" : await save(area.value) ?? "";
     sending.removeAttribute("disabled");
-    if (problem.textContent) area.focus({ preventScroll: true });
-    else close();
+    if (!problem.textContent) return close();
+    showFits({ items: [] }); // they and the problem have the same place
+    area.focus({ preventScroll: true });
   };
   area.addEventListener("input", () => {
     write?.(area.value);
     chosen = 0;
     showFits();
+    if (list.firstChild) problem.textContent = "";
   });
-  area.addEventListener("selectionchange", () => showFits());
+  area.addEventListener("selectionchange", () => problem.textContent || showFits());
   area.addEventListener("keydown", (event) => {
     const { key, metaKey, ctrlKey, shiftKey, isComposing } = event;
     const isFit = !isComposing && !metaKey && !ctrlKey && !shiftKey && choose(key);
