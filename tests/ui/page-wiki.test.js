@@ -64,7 +64,7 @@ test("a page is written in its place, and is read with its links", async () => {
 });
 
 test("a page is made from the list, alone or inside another one, and gets another name", async () => {
-  await click("#left .links ui-tooltip-trigger button");
+  await click("#left .links .act");
   await names("prices");
   await title("Prices");
   await click("#left .links .row .open", "Lisbon trip");
@@ -402,7 +402,7 @@ test("a narrow window shows the drawer while a new page gets its name in it", as
   await click('#header [aria-label="Show the left sidebar"]');
   await until(() => value('Math.round(document.querySelector("#left").getBoundingClientRect().left) === 0'), "the drawer is in its place");
   await Bun.sleep(300); // the drawer takes no click while it comes
-  await click("#left .links ui-tooltip-trigger button");
+  await click("#left .links .act");
   await has("#left .links .small");
   await names("in a drawer");
   await title("In a drawer");

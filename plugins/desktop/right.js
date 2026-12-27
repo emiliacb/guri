@@ -7,7 +7,7 @@ const DRAWER = 300;
 /** All the agents, or one. */
 function agentTabs(app, tabs, isChosen) {
   return row({ key: "agents", scroll: "x", drags: true, shrink: true, gap: 7, role: "navigation", label: "Agents" }, tabs.map(({ title, path, current, news }) => row({
-    key: `agent ${path ?? "all"}`, h: 37, minw: 37, radius: 9, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: `The work of ${path ?? "all the agents"}`, checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ring: isChosen }),
+    key: `agent ${path ?? "all"}`, h: 37, minw: 37, radius: 9, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: path ?? "All agents", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ring: isChosen }),
   }, path ? avatar(app, path, 31) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(5, 5, { key: `needs ${path}`, label: `${path} needs you`, role: "status" }))));
 }
 
@@ -25,7 +25,7 @@ function jobRow(app, { id, title, text: said, part, news, agent, progress }, isC
       about && text(about, { size: 12.5, line: 17, color: "quiet", ...(news ? { wrap: true, lines: 2 } : { cut: true }) })),
     live && col({ tall: true, pt: 1, unhovered: true }, text(lasted(Date.now() - progress.since), { size: 12, tabular: true, color: "quiet" })),
     news && row({ unhovered: true }, dot("accent", { key: `yours ${id}` })),
-    row({ pin: [0, 4, 0, null], hovered: true }, live && act("stop", `Stop ${agent}`, ["halt", id], { size: 14, help: "Stop it", key: `stop ${id}` }), act("more", "What to do with it", ["options", id, `more ${id}`, "right"], { key: `more ${id}`, helpkeys: ["⌃O"] })));
+    row({ pin: [0, 4, 0, null], hovered: true }, live && act("stop", `Stop ${agent}`, ["halt", id], { size: 14, key: `stop ${id}` }), act("more", "What to do with it", ["options", id, `more ${id}`, "right"], { key: `more ${id}` })));
 }
 
 /** @param {any} app @param {any} list what navigation.sidebar() says @param {number} width @param {boolean} [over] whether it is over the conversation, with a way to close it @param {boolean} [moves] whether it is the same list as before */

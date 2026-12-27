@@ -192,8 +192,8 @@ export function createChat({ app, window, image, address, saved, save }) {
     const isHome = !shownView && channel === null;
     const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused, ...(isHome && { wide: HOME }) });
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
-      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves(), keysOf("home"), shift.now()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
-        headerTree(app, { left: seen, right, news: navigation.news(), center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), keys: keysOf("sidebar"), search: keysOf("search"), room }),
+      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves(), shift.now()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
+        headerTree(app, { left: seen, right, news: navigation.news(), center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: keysOf("search"), room }),
         goal,
         isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree(inMessages(), messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer]),
       right && col({ key: "right", w: edges.width("right"), tall: true, enter: "right", there }, part("right"), edge("right"))),
@@ -371,6 +371,10 @@ export function createChat({ app, window, image, address, saved, save }) {
     },
     send,
     stickers: (...what) => stickers.act(...what),
+    add: () => menu.open("", () => [[
+      { title: "Images", image: "image", key: "⇧⌘A", run: () => actions.images() },
+      { title: "Stickers", image: "sticker", run: () => stickers.act("toggle") },
+    ]], { key: "add", side: "top" }),
     images: () => window.send({ pick: { title: "Attach images", do: ["attach"] } }),
     "center message": (id) => window.send({ center: `around message ${id}` }),
     end: () => window.send({ end: `thread ${channel}` }),

@@ -24,11 +24,12 @@ export const KEYS = {
     { name: "options", keys: "main+o", does: "shows the options", short: "options", terminal: true, fixed: true },
     { name: "settings", keys: "main+t", does: "opens the settings", terminal: true },
     { name: "keys", keys: "?", does: "shows all the keys, with nothing written", short: "all the keys" },
-    { keys: "escape", does: "goes back" },
+    { keys: "escape", does: "goes back, or stops the agent" },
   ],
   Text: [
     { keys: "enter", does: "sends" },
     { keys: "shift+enter", does: "starts a new line" },
+    { keys: "cmd+enter", does: "saves a change in the page and the window, and Ctrl+Enter too in the page" },
     { keys: "up down", does: "bring back what you wrote" },
     { keys: "left right", does: "go to the sidebars, with nothing written" },
     { name: "messages", keys: "main+x", does: "chooses a message, to change it or to copy it", terminal: true, fixed: true },

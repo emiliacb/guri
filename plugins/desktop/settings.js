@@ -231,7 +231,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
       shown = [];
       return row({ key: "settings", wide: true, tall: true, middle: false },
         col({ w: 248, pr: 1, tall: true, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Settings" },
-          row({ h: 52, pl: LIGHTS, pr: 10, gap: 6, wide: true, drag: true }, iconButton("chevron-left", "Back to the conversation", ["set", "leave"], { size: 17, helpkeys: ["Esc"] }), text("Settings", { size: 15, weight: 650, track: -0.01 })),
+          row({ h: 52, pl: LIGHTS, pr: 10, gap: 6, wide: true, drag: true }, iconButton("chevron-left", "Back to the conversation", ["set", "leave"], { size: 17 }), text("Settings", { size: 15, weight: 650, track: -0.01 })),
           col({ px: 10, wide: true }, sections().map(({ name, title, part }, i, all) => [
             part !== all[i - 1]?.part && col({ h: 42, pt: 13.5, px: 8 }, text(part, { weight: 600, color: "quiet" })),
             row({ key: `section ${name}`, h: 32, px: 8, gap: 8, radius: 8, wide: true, group: true, hover: name === section?.name ? "selected" : "hover", role: "button", label: title, do: ["set", "section", name], ...(name === section?.name && { fill: "selected" }) }, row({ w: 20, center: true }, icon(ICONS[name] ?? "sliders", { size: 15, color: "faint" })), text(title, { weight: name === section?.name ? 500 : 400, color: name === section?.name ? "text" : "quiet", lit: "text" })),
