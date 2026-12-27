@@ -4,10 +4,10 @@
  *
  * When the connection is cut the jobs go on, and what they said is sent again until the gateway has it.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
-import { Fatal } from "guri";
+import { Fatal, readJson, writeWhole } from "guri";
 import { list, run, turn } from "./containers.js";
 
 const BEAT_MS = 15_000;
@@ -43,11 +43,10 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
     terminal.close();
     const { token } = await (await ask("/computers", { code, name: hostname().replace(/\.local$/, "") })).json();
     mkdirSync(dir, { recursive: true });
-    writeFileSync(`${saved}.new`, JSON.stringify({ token }), { mode: 0o600 });
-    renameSync(`${saved}.new`, saved);
+    writeWhole(saved, JSON.stringify({ token }), 0o600);
     return token;
   }
-  const token = existsSync(saved) ? JSON.parse(readFileSync(saved, "utf8")).token : await enter();
+  const token = readJson(saved).token ?? await enter();
 
   const whoOf = ({ bot, channel, person } = {}, signal) => ({ dir, settings, bot, channel, person, signal, call: async () => void send() });
   const machines = () => list(undefined, whoOf());

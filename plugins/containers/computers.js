@@ -6,9 +6,8 @@
  * A computer does only the work of who added it, and it is not a session: with its token nobody can ask for anything else.
  * computers.json, in the folder of the data, has them with the hash of their token, and in which one the files of each agent are.
  */
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal } from "guri";
+import { Fatal, readJson, writeWhole } from "guri";
 import { describe } from "./containers.js";
 
 const CODE_MS = 10 * 60_000;
@@ -31,16 +30,8 @@ const hashOf = (token) => new Bun.CryptoHasher("sha256").update(String(token)).d
 const keyOf = ({ bot, channel, starter, person }) => `${bot}/${channel}/${starter ?? person}`;
 
 /** @returns {{ computers: Computer[], places: Record<string, string> }} */
-function memoryOf(dir) {
-  const path = join(dir, "computers.json");
-  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : { computers: [], places: {} };
-}
-
-function save(dir, changes) {
-  const path = join(dir, "computers.json");
-  writeFileSync(`${path}.new`, JSON.stringify({ ...memoryOf(dir), ...changes }), { mode: 0o600 });
-  renameSync(`${path}.new`, path);
-}
+const memoryOf = (dir) => readJson(join(dir, "computers.json"), { computers: [], places: {} });
+const save = (dir, changes) => writeWhole(join(dir, "computers.json"), JSON.stringify({ ...memoryOf(dir), ...changes }), 0o600);
 
 function linkOf(id) {
   if (!links.has(id)) links.set(id, { jobs: new Map(), stops: new Set(), arrived: Promise.withResolvers() });
