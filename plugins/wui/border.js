@@ -22,13 +22,21 @@ export function createBorders({ stage, parts, draw }) {
   }
 
   stage.before.push(() => {
-    const { part, had, from, y } = stage.pull ?? {};
+    const { part, had, from, y, isHeld } = stage.pull ?? {};
     if (!part) return;
+    if (!isHeld()) return cancel(); // another screen took the part away or moved it, and then its border hears nothing more
     const wants = had + y - from;
     const least = Math.min(part.full, LEAST_ROWS * (stage.row + GAP) - GAP);
     part.live = wants < least ? least + rubber(wants - least, BEYOND) : wants > part.full ? part.full + rubber(wants - part.full, BEYOND) : wants;
     stage.place({ after: part });
   });
+
+  function cancel() {
+    stage.pull.part.live = undefined;
+    stage.pull = undefined;
+    for (const one of document.querySelectorAll(".lined")) one.classList.remove("lined");
+    draw({});
+  }
 
   function letGo() {
     const { part, past } = stage.pull;
@@ -56,7 +64,7 @@ export function createBorders({ stage, parts, draw }) {
       const mine = stage.inSide(part.side);
       const below = mine[mine.indexOf(part) + 1];
       const end = below ? below.y.x - below.air : stage.sides[part.side].endY.x; // where it is now, also in the middle of its way
-      stage.pull = { part, had: Math.max(0, end - part.y.x - stage.row - GAP), from: y, y, past: [{ x: 0, y, at: performance.now() }] };
+      stage.pull = { part, had: Math.max(0, end - part.y.x - stage.row - GAP), from: y, y, past: [{ x: 0, y, at: performance.now() }], isHeld: () => node.hasPointerCapture(pointerId) };
       stage.wake();
     });
     node.addEventListener("pointermove", ({ clientY: y }) => {
@@ -64,6 +72,7 @@ export function createBorders({ stage, parts, draw }) {
       stage.pull.y = y;
       stage.pull.past.push({ x: 0, y, at: performance.now() });
     });
+    node.addEventListener("pointercancel", () => { if (stage.pull) cancel(); });
     node.addEventListener("lostpointercapture", () => {
       if (!stage.pull) return;
       line(false);

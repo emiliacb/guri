@@ -59,8 +59,8 @@ const SIDE = 200; // milliseconds
 
 /** A sidebar comes from its edge or goes back to it. */
 export function slide(node, side, comes, done) {
-  const away = { transform: `translateX(${side === "left" ? "-100%" : "100%"})` };
-  move(node, comes ? away : {}, comes ? {} : away, { duration: SIDE, done });
+  const [away, how] = calm.matches ? [{ opacity: 0 }, { easing: "linear" }] : [{ transform: `translateX(${side === "left" ? "-100%" : "100%"})` }, { duration: SIDE }];
+  move(node, comes ? away : {}, comes ? {} : away, { ...how, done });
 }
 
 /**
