@@ -350,9 +350,10 @@ export function createPaths(guri) {
         const here = who.channel ?? (named && guri.enter(named, personOf(who)));
         const path = here && guri.channelPath(here);
         const visible = path ? guri.visible(who.bot ?? guri.botsIn(path)[0], path) : [];
-        const channels = Object.entries(guri.config.channels).filter(([one]) => one === "/" || visible.includes(one));
+        const channels = Object.entries(guri.config.channels).filter(([one]) => visible.includes(one));
+        const config = { ...guri.config, channels: Object.fromEntries(channels) };
         return [
-          JSON.stringify({ ...guri.config, channels: Object.fromEntries(channels) }, null, 2),
+          JSON.stringify(config, null, 2),
           `channels: ${visible.join(", ")}`,
           `agents: ${guri.agents().map(({ name, model }) => `${name} (${model ?? "person"})`).join(", ")}`,
           `code: ${guri.plugins.packed ? process.execPath : import.meta.dir}, data: ${guri.dir}, plugins: ${guri.plugins.names().map(guri.plugins.folderOf, guri.plugins).join(", ")}`,

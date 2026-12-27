@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { changed, warningOf } from "./keys.js";
 
-/** What the channels have in "/" and can be changed from the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
+/** What the channels have in `defaults` and can be changed from the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
   effort: { first: "medium", title: "Effort", help: "How much the agents think before they answer", choices: ["low", "medium", "high", "xhigh", "max"] },
   max_steps: { first: 25, title: "Steps", help: "The most that an agent can do for one answer", min: 1, max: 1_000 },
@@ -32,6 +32,9 @@ export function writeWhole(path, text) {
   }
 }
 
+/** Writes config.json with the indentation that its text of `before` has. */
+export const writeConfig = (path, config, before) => writeWhole(path, `${JSON.stringify(config, null, before.match(/^([ \t]+)"/m)?.[1] ?? 2)}\n`);
+
 /**
  * @param {import("./guri.js").Guri} guri
  * @param {(config: Record<string, any>) => void} change gets what the file says, without what guri adds to it, and changes it
@@ -42,7 +45,8 @@ function changeConfig(guri, change) {
   let config;
   try { config = JSON.parse(text); } catch (error) { throw new Fatal(`config.json cannot be read, so nothing changed: ${error.message}`, 409); }
   change(config);
-  writeWhole(path, `${JSON.stringify(config, null, text.match(/^([ \t]+)"/m)?.[1] ?? 2)}\n`);
+  for (const name of ["plugins", "shortcuts"]) if (!Object.keys(config[name] ?? {}).length) delete config[name];
+  writeConfig(path, config, text);
   guri.readConfig();
   guri.onSettings();
 }
@@ -61,28 +65,31 @@ function checked(name, value) {
 export function setDefaults(guri, values) {
   const given = Object.entries(values).filter(([, value]) => value !== undefined).map(([name, value]) => [name, checked(name, value)]);
   if (!given.length) throw new Fatal("say what to change", 400);
-  changeConfig(guri, (config) => Object.assign((config.channels ??= {})["/"] ??= {}, Object.fromEntries(given)));
+  changeConfig(guri, (config) => Object.assign(config.defaults ??= {}, Object.fromEntries(given)));
   return given.map(([name, value]) => `${name}: ${value}`).join("\n");
 }
 
-/** Changes what a plugin has under a name of its own. An empty value goes away, and so does the name with its last one, because having it is what turns on a path with `when`. */
+/** Changes what a plugin has under a name of its own, but not whether it is on. An empty value goes away, and so does the name with its last one, because having it is what turns on a path with `when`. */
 export const setOwn = (guri, name, values) => changeConfig(guri, (config) => {
-  const given = Object.entries({ ...config[name], ...values }).filter(([, value]) => value !== "");
-  if (given.length) config[name] = Object.fromEntries(given);
-  else delete config[name];
+  const before = ownOf(name, config);
+  const given = Object.entries({ ...before, ...values, enabled: before?.enabled }).filter(([, value]) => value !== undefined && value !== "");
+  config.plugins ??= {};
+  if (given.length) config.plugins[name] = Object.fromEntries(given);
+  else delete config.plugins[name];
 });
 
 /** The shortcuts that a person changed. Somebody can have written anything else in there by hand. */
-export const keysOf = ({ keys }, person) => Object.fromEntries(Object.entries(keys?.[person] ?? {}).filter(([, value]) => typeof value === "string"));
+export const keysOf = ({ shortcuts }, person) => Object.fromEntries(Object.entries(shortcuts?.people?.[person] ?? {}).filter(([, value]) => typeof value === "string"));
 
 /** Changes a shortcut of a person, as changed() says, and what to know of it. */
 export function setKeys(guri, person, name, keys) {
   let mine;
   changeConfig(guri, (config) => {
     try { mine = changed(keysOf(config, person), name, keys); } catch (error) { throw new Fatal(error.message, 400); }
-    config.keys = { ...config.keys, [person]: mine };
-    if (!Object.keys(mine).length) delete config.keys[person];
-    if (!Object.keys(config.keys).length) delete config.keys;
+    const { people, ...rest } = config.shortcuts ?? {};
+    const all = { ...people, [person]: mine };
+    if (!Object.keys(mine).length) delete all[person];
+    config.shortcuts = Object.keys(all).length ? { ...rest, people: all } : rest;
   });
   guri.onChange();
   return warningOf(mine, name);
@@ -90,8 +97,11 @@ export function setKeys(guri, person, name, keys) {
 
 // ─── The plugins ─────────────────────────────────────────────────────────────────────────────────
 
-/** Whether config.json turns a plugin off, without a word of what it has in there. */
-export const isOff = (plugin, config) => [config.off ?? []].flat().includes(plugin);
+/** What config.json has for a plugin. */
+export const ownOf = (name, config) => config.plugins?.[name];
+
+/** Whether config.json turns a plugin off, whatever else it has for it. */
+export const isOff = (plugin, config) => ownOf(plugin, config)?.enabled === false;
 
 /**
  * Every plugin, and what turning it on or off means.
@@ -107,7 +117,7 @@ export function pluginsOf(guri) {
     const mine = paths.filter(({ plugin }) => plugin === name);
     const { title, help, needs, loses } = plugins.about(name);
     const whens = mine.every(({ when }) => when) ? [...new Set(mine.map(({ when }) => when))] : [];
-    const isOn = (from) => !isOff(name, from) && (!whens.length || whens.some((when) => from[when]));
+    const isOn = (from) => !isOff(name, from) && (!whens.length || whens.some((when) => ownOf(when, from)));
     const screens = mine.filter(({ path }) => path.endsWith("/ui/open"));
     const models = mine.flatMap(({ path, models = [path.match(/^agent\/([^/]+)\/ask$/)?.[1]] }) => /^(provider|agent)\/[^/]+\/ask$/.test(path) ? models : []);
     const bots = guri.agents().filter(({ model }) => model && models.includes(model)).map((agent) => `@${agent.name}`);
@@ -116,10 +126,10 @@ export function pluginsOf(guri) {
       name, title, help, whens, on: isOn(config),
       // The gateway has nothing of a screen that is only a program of its own.
       running: isOn(mine.length === screens.length && !screens.some(({ browser }) => browser) ? config : guri.opened ?? config),
-      missing: needs.filter((field) => !whens.some((when) => [config[when]?.[field] ?? []].flat().join(""))),
+      missing: needs.filter((field) => !whens.some((when) => [ownOf(when, config)?.[field] ?? []].flat().join(""))),
       keys: [...new Set(mine.flatMap(({ key }) => key && !guri.keys[key.name] ? key.title : []))],
       loses: [
-        ...screens.map(({ path, browser }) => `${browser ? "The page in the browser and guri" : "guri"} ${path.split("/")[0]} will not open anymore, so turn it on again from another screen, or take "${name}" out of "off" in config.json.`),
+        ...screens.map(({ path, browser }) => `${browser ? "The page in the browser and guri" : "guri"} ${path.split("/")[0]} will not open anymore, so turn it on again from another screen, or take "enabled": false out of "plugins.${name}" in config.json.`),
         ...(bots.length ? [`${bots.join(", ")} will not answer.`] : []),
         ...(mine.some(({ path }) => /^bridge\/[^/]+\/open$/.test(path)) ? ["What people write from there will not arrive."] : []),
         ...(loses ? [loses] : replaced.length ? [`Without it guri does ${replaced.join(", ")} its own way, on the computer of the gateway.`] : []),
@@ -140,12 +150,14 @@ export function setPlugin(guri, name, on) {
   const plugin = pluginsOf(guri).find((one) => one.name === name);
   if (!plugin) throw new Fatal(`there is no plugin called ${name}`, 404);
   if (typeof on !== "boolean") throw new Fatal("on is true or false", 400);
-  if (on && plugin.missing.length) throw new Fatal(`${name} needs ${plugin.missing.join(", ")} in "${plugin.whens[0]}" of config.json first. Its README says what to write`, 409);
+  if (on && plugin.missing.length) throw new Fatal(`${name} needs ${plugin.missing.join(", ")} in "plugins.${plugin.whens[0]}" of config.json first. Its README says what to write`, 409);
   changeConfig(guri, (config) => {
-    const others = [config.off ?? []].flat().filter((one) => one !== name);
-    config.off = on ? others : [...others, name];
-    if (!config.off.length) delete config.off;
-    if (on) for (const when of plugin.whens) config[when] ||= {};
+    const { enabled, ...own } = ownOf(name, config) ?? {};
+    const plugins = config.plugins ??= {};
+    if (!on) plugins[name] = { ...own, enabled: false };
+    else if (enabled !== undefined) plugins[name] = own;
+    if (!Object.keys(plugins[name] ?? {}).length) delete plugins[name]; // an empty one would turn on what has it in `when`
+    if (on) for (const when of plugin.whens) plugins[when] ||= {};
   });
   const now = pluginsOf(guri).find((one) => one.name === name);
   return waitingOf(now) ?? `${name} is ${on ? "on" : "off"}.`;

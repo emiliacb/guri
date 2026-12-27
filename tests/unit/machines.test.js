@@ -34,7 +34,7 @@ test("without a plugin of machines nothing is said of them", async () => {
 });
 
 test("each person gets what their machines do, in the row of the channel, and never the ones of another person", async () => {
-  guri.saveConfig(guri.config = { ...guri.config, machines: {} });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { machines: {} } });
   guri.readPaths();
   const [emilia, ana] = [await listen("emilia"), await listen("ana")];
   const one = { bot: "guri", channel: terminal, person: "emilia", state: "starting", at: 5 };

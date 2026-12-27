@@ -88,7 +88,7 @@ test("a message from before a bot was in the channel, and the ones that guri sav
   write(guri, "@helper are you there?", "terminal"); // it is not
   const { id } = guri.dispatch({ channel: guri.channelId("helper/emilia"), author: "emilia", content: { text: "hello" } });
   guri.save({ channel: guri.channelId("helper/emilia"), author: "helper", content: { text: "hi" }, read: id });
-  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, bots: ["guri", "helper"] } });
   const again = crash(guri);
   again.pump();
   await settle(again);
@@ -135,7 +135,7 @@ test("the paths that a plugin replaces to run the bots somewhere else know the c
 test("what a bot gives another for two people are two turns", async () => {
   const guri = createGuri();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, bots: ["guri", "helper"] } });
   const channel = guri.channelId("terminal");
   const asked = ["emilia", "ana"].map((author) => guri.dispatch({ channel, author, content: { text: "hello" } }).id);
   for (const id of asked) guri.dispatch({ channel, author: "guri", content: { text: "@helper do it", sent: true, asked: id } });

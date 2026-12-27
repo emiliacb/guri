@@ -22,7 +22,7 @@ function openOn(key = telegram.token) {
   guri = createGuri(createData());
   guri.notices = [];
   guri.onNotice = (_, text) => guri.notices.push(text);
-  guri.saveConfig(guri.config = { ...guri.config, telegram: { url: telegram.url } });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { telegram: { url: telegram.url } } });
   guri.keys["telegram-bot-token"] = key;
   guri.readPaths();
   guri.bridges.open();

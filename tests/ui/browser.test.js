@@ -9,7 +9,7 @@ const { boxOf, cdp, click, clickOn, close, errors, has, login, mouse, open, open
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   await open();
 }, 30_000);

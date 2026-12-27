@@ -15,8 +15,8 @@ afterEach(() => boat.close());
 function createOn(options = {}, dir = createData()) {
   const guri = createGuri(dir);
   if (!guri.agent("helper")) guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  Object.assign(guri.config, { boat: { url: boat.url, ...options } });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.plugins = { boat: { url: boat.url, ...options } };
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   guri.keys["boat-api-key"] = "boat_test";
   guri.readPaths();
@@ -191,7 +191,7 @@ async function bash(guri, commands, bot = "guri") {
 test("the commands of a bot run in its machine, with the same limits and texts", async () => {
   boat = openBoat();
   const guri = createOn();
-  Object.assign(guri.config.channels["/"], { bash_seconds: 2, bash_chars: 3_000 });
+  Object.assign(guri.config.defaults, { bash_seconds: 2, bash_chars: 3_000 });
   guri.saveConfig(guri.config);
   const results = await bash(guri, ["echo \"it's\" 'mine' > note; pwd; exit 3", "cat note", "true", "echo out; echo err >&2", "echo begins; sleep 77.7 & sleep 77.8", "head -c 200000 /dev/zero | tr '\\0' x; echo; echo END", "sleep 78.1 >/dev/null 2>&1 & echo left"]);
   expect(results[0]).toMatch(/guri\/workspace\n\[ended with code 3\]$/);

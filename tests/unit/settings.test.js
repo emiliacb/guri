@@ -82,13 +82,15 @@ test("each person changes their own shortcuts, and config.json only has what is 
   expect(await set("search", "main+w")).toEqual({ text: expect.stringContaining("browser") });
   await set("main", "option");
   await expect(set("options", "main+b")).rejects.toThrow("of the one that shows or hides the left sidebar");
-  expect([config().keys, await mine(ana), await mine(emilia)]).toEqual([{ ana: { main: "option", search: "main+w" } }, { main: "option", search: "main+w" }, {}]);
+  expect([config().shortcuts.people, await mine(ana), await mine(emilia)]).toEqual([{ ana: { main: "option", search: "main+w" } }, { main: "option", search: "main+w" }, {}]);
   expect(await set()).toEqual({});
-  expect(config().keys).toBe(undefined);
+  expect(config().shortcuts).toBe(undefined);
   const before = readFileSync(path, "utf8");
-  writeFileSync(path, JSON.stringify({ ...config(), keys: { ana: { search: 5, sidebar: "main+g", options: null } } }));
+  writeFileSync(path, JSON.stringify({ ...config(), shortcuts: { move_key: "g", people: { ana: { search: 5, sidebar: "main+g", options: null } } } }));
   guri.readConfig();
   expect(await mine(ana)).toEqual({ sidebar: "main+g" }); // what is written by hand can be anything
+  await set();
+  expect([config().shortcuts, guri.master()]).toEqual([{ move_key: "g" }, "g"]);
   writeFileSync(path, before);
   guri.readConfig();
 });
@@ -104,7 +106,7 @@ test("the shortcuts are options, with one that goes back to the usual ones once 
   await change(ana, await option(ana, "keys.main"), "cmd");
   expect([(await option(ana, "keys.search")).value, (await option(ana, "keys.main")).value]).toEqual(["main+g", "cmd"]);
   await change(ana, await option(ana, "keys.usual"));
-  expect(config().keys).toBe(undefined);
+  expect(config().shortcuts).toBe(undefined);
 });
 
 test("no key, token or password is given back, only whether it is there", async () => {
@@ -154,7 +156,7 @@ test("a bot reaches none of it, also with call", async () => {
 });
 
 test("a value of config.json is checked, and what was written by hand stays", async () => {
-  writeFileSync(path, `{\n    "note": "by hand",\n    "channels": { "sales": { "effort": "low", "mine": 1 }, "/": { "bots": ["guri"], "max_steps": 7 } },\n    "zoo": { "a": [1, 2] }\n}\n`, { mode: 0o640 });
+  writeFileSync(path, `{\n    "note": "by hand",\n    "defaults": { "bots": ["guri"], "max_steps": 7 },\n    "channels": { "sales": { "effort": "low", "mine": 1 } },\n    "zoo": { "a": [1, 2] }\n}\n`, { mode: 0o640 });
   chmodSync(path, 0o640);
   guri.readConfig();
   const before = readFileSync(path, "utf8");
@@ -167,8 +169,8 @@ test("a value of config.json is checked, and what was written by hand stays", as
   const effort = await option(emilia, "default.effort");
   expect(effort).toMatchObject({ value: "medium", note: expect.stringContaining("1 channel has its own") });
   await change(emilia, effort, "high");
-  expect(config()).toEqual({ note: "by hand", channels: { sales: { effort: "low", mine: 1 }, "/": { bots: ["guri"], max_steps: 30, effort: "high" } }, zoo: { a: [1, 2] } });
-  expect(Object.keys(config())).toEqual(["note", "channels", "zoo"]);
+  expect(config()).toEqual({ note: "by hand", defaults: { bots: ["guri"], max_steps: 30, effort: "high" }, channels: { sales: { effort: "low", mine: 1 } }, zoo: { a: [1, 2] } });
+  expect(Object.keys(config())).toEqual(["note", "defaults", "channels", "zoo"]);
   expect(readFileSync(path, "utf8")).toStartWith('{\n    "note"');
   expect(statSync(path).mode & 0o777).toBe(0o640);
   expect(guri.setting("effort", "/")).toBe("high");
@@ -178,8 +180,8 @@ test("a plugin keeps a value of its own, and without any it has no name in confi
   const before = config();
   await guri.call("config/save", { name: "zebra", values: { id: "7", more: "x" } });
   await guri.call("config/save", { name: "zebra", values: { more: "" } });
-  expect(config()).toEqual({ ...before, zebra: { id: "7" } });
-  await guri.call("config/save", { name: "zebra", values: { id: "" } });
+  expect(config()).toEqual({ ...before, plugins: { zebra: { id: "7" } } });
+  await guri.call("config/save", { name: "zebra", values: { id: "", enabled: false } });
   expect(config()).toEqual(before);
 });
 
@@ -199,9 +201,9 @@ test("when it cannot be written, config.json is the one of before", async () => 
 
 test("a plugin waits for the gateway to open again, and until then nothing says that it changed", async () => {
   const pigeon = () => option(emilia, "plugin.pigeon");
-  expect(await pigeon()).toMatchObject({ title: "Pigeon", help: "Letters", value: false, note: 'It needs loft in "pigeon" of config.json first' });
+  expect(await pigeon()).toMatchObject({ title: "Pigeon", help: "Letters", value: false, note: 'It needs loft in "plugins.pigeon" of config.json first' });
   await expect(emilia.ask("PUT /plugins/pigeon", { on: true })).rejects.toMatchObject({ status: 409 });
-  writeFileSync(path, JSON.stringify({ ...config(), off: ["pigeon"], pigeon: { loft: "roof" } }));
+  writeFileSync(path, JSON.stringify({ ...config(), plugins: { pigeon: { enabled: false, loft: "roof" } } }));
   expect((await change(emilia, await pigeon(), true)).text).toContain("still off");
   expect(await pigeon()).toMatchObject({ value: true, note: "It is still off. It is on when the gateway opens again, and it asks there, in its terminal, for the Pigeon key if it does not have it" });
   await emilia.ask("GET /paths");
@@ -214,16 +216,24 @@ test("a plugin waits for the gateway to open again, and until then nothing says 
   expect((await change(emilia, await pigeon(), false)).text).toContain("still on");
   await emilia.ask("GET /paths");
   expect(guri.bridges.names()).toEqual(["pigeon"]);
-  expect(config()).toMatchObject({ off: ["pigeon"], pigeon: { loft: "roof" } });
+  expect(config()).toMatchObject({ plugins: { pigeon: { enabled: false, loft: "roof" } } });
   await change(emilia, await pigeon(), true);
-  expect(config()).not.toHaveProperty("off");
+  expect(config().plugins).toEqual({ pigeon: { loft: "roof" } });
   expect((await pigeon()).note).toBeUndefined();
 
   for (const [name, on, status] of [["nothing", true, 404], ["dice", "no", 400], ["dice", undefined, 400]]) await expect(emilia.ask(`PUT /plugins/${name}`, { on })).rejects.toMatchObject({ status });
 });
 
+test("a plugin that has something without its settings goes back to having none", async () => {
+  const before = config();
+  await emilia.ask("PUT /plugins/google", { on: false });
+  expect(config().plugins.google).toEqual({ enabled: false });
+  await emilia.ask("PUT /plugins/google", { on: true });
+  expect(config()).toEqual(before); // an empty one would ask for the client secret
+});
+
 test("turning off what somebody needs says before what happens", async () => {
-  expect((await option(emilia, "plugin.lamp")).confirm).toBe('guri lamp will not open anymore, so turn it on again from another screen, or take "lamp" out of "off" in config.json.');
+  expect((await option(emilia, "plugin.lamp")).confirm).toBe('guri lamp will not open anymore, so turn it on again from another screen, or take "enabled": false out of "plugins.lamp" in config.json.');
   expect((await option(emilia, "plugin.dice")).confirm).toContain("Without it guri does agent/wake its own way");
   expect((await option(emilia, "plugin.cloud")).confirm).toBe("The agents work here again.");
   expect((await option(emilia, "plugin.claude")).confirm).toContain("@guri, @helper will not answer.");

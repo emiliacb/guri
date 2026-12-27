@@ -54,7 +54,7 @@ test("a routine that fails says it once for each time, and does not end what a b
 test("the bots that write too much to each other say that they stopped", async () => {
   const guri = createGuri();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   provider.answers = Array.from({ length: 14 }, (_, i) => i % 2 ? "@guri yes" : "@helper no");
   await say(guri, "@guri talk to helper");

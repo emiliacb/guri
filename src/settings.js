@@ -200,14 +200,14 @@ function people(guri) {
 function plugins(guri) {
   return [{ options: pluginsOf(guri).map((plugin) => {
     const { name, title, help, on, running, missing, whens, loses } = plugin;
-    const needs = !on && missing.length ? `It needs ${missing.join(", ")} in "${whens[0]}" of config.json first` : undefined;
+    const needs = !on && missing.length ? `It needs ${missing.join(", ")} in "plugins.${whens[0]}" of config.json first` : undefined;
     const now = running === on ? undefined : running;
     return option("switch")(`plugin.${name}`, title, help, { value: on, now, note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
   }) }];
 }
 
 function advanced(guri) {
-  const own = (name) => Object.entries(guri.config.channels).filter(([path, settings]) => path !== "/" && settings?.[name] !== undefined).length;
+  const own = (name) => Object.entries(guri.config.channels).filter(([, settings]) => settings?.[name] !== undefined).length;
   return [{ options: Object.entries(DEFAULTS).map(([name, { title, help, choices, min, max }]) => {
     const count = own(name);
     const value = guri.setting(name, "/");
@@ -284,7 +284,7 @@ export const settingsPaths = (guri) => ({
     by: "person", params: ["name?", "keys?"], help: "change a shortcut of yours by its name, or the main key with main, which is ctrl, cmd or option. keys is like main+k or alt+up, and without it that one is the usual one again. Without a name all of them are",
     run: ({ name, keys }, { person }) => setKeys(guri, person, name, keys === undefined ? keys : String(keys)),
   },
-  "config/save": { params: ["name", "values"], help: "change what config.json has for a plugin under that name, for a path of the plugin that already knows who asks. An empty value is taken away", run: ({ name, values }) => setOwn(guri, name, values) },
+  "config/save": { params: ["name", "values"], help: "change what config.json has for a plugin under that name, in `plugins`, for a path of the plugin that already knows who asks. An empty value is taken away", run: ({ name, values }) => setOwn(guri, name, values) },
   "PUT /plugins/:name": {
     by: "owner", params: ["name", "on"], help: "turn a plugin on or off. What config.json has for it stays, and most of them change when the gateway opens again",
     run: ({ name, on }) => setPlugin(guri, name, on),

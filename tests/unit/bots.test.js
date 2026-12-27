@@ -110,7 +110,7 @@ test("bash does not get the variables that a plugin keeps secret", async () => {
 
 test("bash runs in the workspace, and what takes too long is cut", async () => {
   const guri = createGuri();
-  guri.config.channels["/"].bash_seconds = 1;
+  guri.config.defaults.bash_seconds = 1;
   guri.saveConfig(guri.config);
   provider.answers = [[["bash", { command: "echo HELLO; pwd; exit 3" }], ["bash", { command: "sleep 77.5 & sleep 77.6" }]], "done"];
   await say(guri, "@guri run it");

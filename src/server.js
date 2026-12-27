@@ -181,15 +181,15 @@ export function serve(guri) {
   rmSync(socket, { force: true });
   const mask = process.umask(0o177); // the file is created already closed to everybody else
   const file = listen({ unix: socket }, answer);
-  const proxies = () => guri.config.proxies ?? [];
+  const proxies = () => guri.config.server?.proxies ?? [];
   process.umask(mask);
   const stops = [() => clearInterval(beat), () => file.stop(true)];
 
-  const page = guri.config.web === false ? undefined : [...guri.paths.values()].find(({ browser }) => browser);
-  const address = process.env.GURI_LISTEN ?? guri.config.listen ?? (page && `127.0.0.1:${PORT}`);
+  const page = guri.config.server?.web === false ? undefined : [...guri.paths.values()].find(({ browser }) => browser);
+  const address = process.env.GURI_LISTEN ?? guri.config.server?.listen ?? (page && `127.0.0.1:${PORT}`);
   try {
     if (address) {
-      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.url, plugins: guri.plugins, page, api: answer, proxies });
+      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: answer, proxies });
       Object.assign(guri, { url: web.url, origins: web.origins });
       stops.push(web.stop);
     }

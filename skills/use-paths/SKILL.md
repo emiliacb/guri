@@ -66,7 +66,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PATCH /config | owner | Any of effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
 | PUT /keys | person | name, keys. Changes a shortcut of theirs, or the main key with `main`, which is ctrl, cmd or option. keys is like main+k or alt+up. Without it that one is the usual one again, and without a name all of them are. The ones that they changed are the `keys` of their own row in GET /agents |
 | PUT /plugins/:name | owner | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
-| config/save | code | name, values. What config.json has for a plugin under that name, for its own settings. An empty value is taken away |
+| config/save | code | name, values. What `plugins` of config.json has under that name, for the settings of a plugin. An empty value is taken away |
 | POST /links | person | bridge, channel. Returns the `code` to send from that service, which is not said again |
 | DELETE /links/:bridge | person | Ends their link with it |
 | POST /tasks | bot | goal, text, and maybe agent, itself without one, name, and in waits the ids of the tasks that have to end before. A channel of its own for the person who asks, and its result comes back once to who opened it |

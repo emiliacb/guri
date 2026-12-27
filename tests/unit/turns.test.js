@@ -63,7 +63,7 @@ test("stopping an agent that is a program kills it", async () => {
 test("each person stops the bot that they asked, when there are two in the channel", async () => {
   const guri = createGuri();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   provider.answers = [never(), never()];
   write(guri, "@guri hello", "terminal");

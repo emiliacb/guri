@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { connect } from "./client.js";
-import { isOff } from "./config.js";
+import { isOff, ownOf } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { goOut } from "./out.js";
 import { Plugins, SHARED } from "./plugins.js";
@@ -223,7 +223,7 @@ export async function tryOut(dir) {
       if (typeof (await guri.plugins.load(plugin))[run] !== "function") throw new Error(`the plugin ${plugin} does not export ${run}`);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
-    guri.config = { ...guri.config, web: false, listen: undefined }; // only its file: the port is of the gateway that is running
+    guri.config = { ...guri.config, server: { ...guri.config.server, web: false, listen: undefined } }; // only its file: the port is of the gateway that is running
     delete process.env.GURI_LISTEN;
     const close = serve(guri);
     try {
@@ -330,13 +330,13 @@ export async function openUi(name, dir, url) {
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
   const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
   // `state` is what the plugin keeps when it is loaded again.
-  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: config[name] ?? {}, image, goOut, serveWeb, openTerminal, state: {} };
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, goOut, serveWeb, openTerminal, state: {} };
   let timer;
 
   async function prepare() {
     const page = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`);
     if (!page) throw new Error(`there is no UI called ${name}: no plugin does ${name}/ui/open`);
-    if (isOff(page.plugin, config)) throw new Error(`${page.plugin} is off. Turn it on in the settings of another screen, or take it out of "off" in config.json`);
+    if (isOff(page.plugin, config)) throw new Error(`${page.plugin} is off. Turn it on in the settings of another screen, or take "enabled": false out of "plugins.${page.plugin}" in config.json`);
     const { [page.function]: open } = await plugins.load(page.plugin);
     if (typeof open !== "function") throw new Error(`${name}/ui/open needs ${page.function}, and the plugin ${page.plugin} does not export it`);
     return () => open({ ...host, page });

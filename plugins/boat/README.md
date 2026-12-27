@@ -18,12 +18,12 @@ The plugin knows when boat stops each machine, and saves it, so it asks boat not
 Add this to `config.json`, and open the gateway again:
 
 ```json
-"boat": { "type": "small", "idle_seconds": 1800 }
+"plugins": { "boat": { "type": "small", "idle_seconds": 1800 } }
 ```
 
-Both are optional, so `"boat": {}` is enough. `type` is the size of the new machines. The gateway asks for the API key, or reads it from `BOAT_API_KEY`, which is the way on a server without a keychain. The key only has to be able to create, start, change and run commands in its own sandboxes.
+Both are optional, so `"plugins": { "boat": {} }` is enough. `type` is the size of the new machines. The gateway asks for the API key, or reads it from `BOAT_API_KEY`, which is the way on a server without a keychain. The key only has to be able to create, start, change and run commands in its own sandboxes.
 
-Without `"boat"` in `config.json` the plugin does nothing and asks for nothing.
+Without `boat` in the `plugins` of `config.json` the plugin does nothing and asks for nothing.
 
 ## Where the gateway runs
 
