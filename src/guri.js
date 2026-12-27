@@ -38,7 +38,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
-import { DEFAULTS, isOff, ownOf, setTalks, talksOf, writeWhole } from "./config.js";
+import { DEFAULTS, isOff, ownOf, readJson, setTalks, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { createHosts } from "./hosts.js";
@@ -929,4 +929,4 @@ export class Guri extends Db {
 
 export { sizesIn } from "./gateway.js";
 export { excerptOf, hasAll, wordsIn } from "./search.js";
-export { Fatal };
+export { Fatal, readJson, writeWhole };
