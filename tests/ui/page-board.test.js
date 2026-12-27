@@ -44,14 +44,16 @@ test("the right sidebar that the person hid stays hidden in the board", async ()
   await click(".view-link", "Board");
   await has(".board section", "Which one do people see first?");
   await gone("#right");
+  await has("#header .agent", "All");
   await click("#header [aria-label='Show the right sidebar']");
   await has("#right", "header");
 });
 
-test("the tabs of the header leave the work of one agent", async () => {
-  await click("#header .agent[title='The work of guri']");
+test("the agents at the right leave the work of one, and are over the board only without that sidebar", async () => {
+  await gone("#header .agent", "All");
+  await click("#right .agent[title='The work of guri']");
   await gone(".task-card", "prices");
-  await click("#header .agent", "All");
+  await click("#right .agent", "All");
   await has(".task-card", "prices");
 });
 
@@ -164,7 +166,7 @@ test("the arrows go from one card to another and Enter opens it, and so does a c
   await press("ArrowLeft");
   await has(".task-card.chosen", "prices");
   await press("ArrowUp");
-  await has("#header .agent.chosen", "All");
+  await has("#right .agent.chosen", "All");
   await press("ArrowDown");
   await has(".task-card.chosen", "prices");
   await press("ArrowRight");

@@ -211,17 +211,24 @@ export function createApp(where, { state, quit }) {
     if (typeof state.channel !== "number") state.channel = null;
   }
 
+  /** To subscribe to the channel where the person is not, or what went wrong. */
+  function offer(error) {
+    if (!error.join || !app.onJoin) throw error;
+    app.onJoin(error.join);
+    return {};
+  }
+
   /** Goes to a place, which it creates if it is not there. An @name alone is an agent, and nobody is created by writing it. Without the `goal` that a new one needs, it is asked for, and nothing is created yet. */
   async function visit(place, goal, stays) {
     try {
       return await gateway.call("GET /channels/:channel", { channel: place });
     } catch (error) {
-      if (error.status !== 404 || /^@[^/]*$/.test(place)) throw error;
+      if (error.status !== 404 || /^@[^/]*$/.test(place)) return offer(error);
     }
     try {
       return await gateway.call("POST /channels", { channel: place, goal, host: app.host(state.channel ?? state.to)?.name });
     } catch (error) {
-      if (error.needs !== "goal" || !app.onGoal) throw error;
+      if (error.needs !== "goal" || !app.onGoal) return offer(error);
       app.onGoal(place, stays);
       return {};
     }

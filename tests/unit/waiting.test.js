@@ -51,7 +51,7 @@ test("a task that waits for a time needs nobody, and goes on then in the same pl
   for (const [end, state] of [[call("task/done", { result: "R" }), "done"], [call("task/failed", { why: "no" }), "needs"]]) {
     const guri = await waiting([[call("POST /messages", { channel: "sales", text: "news" }), end], "ok"]);
     guri.create("sales", "emilia");
-    expect(taskOf(guri, page)).toMatchObject({ state: "waiting", column: "blocked", step: "Waits until", until: Date.parse("2030-01-01T09:00Z"), waits: [] });
+    expect(taskOf(guri, page)).toMatchObject({ state: "waiting", column: "blocked", step: "Waiting until", until: Date.parse("2030-01-01T09:00Z"), waits: [] });
     const before = provider.requests.length;
     await at(guri, "2030-01-01T08:59Z");
     expect(provider.requests).toHaveLength(before);

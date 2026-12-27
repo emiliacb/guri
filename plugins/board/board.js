@@ -7,7 +7,7 @@ const COLUMNS = { "to do": "To do", "in progress": "In progress", blocked: "Bloc
 
 function cardOf({ id, path, goal, task: { agent, state, column, step, since, until, needs, result, host } }, { note, ...shown }) {
   return {
-    id, agent, since, title: path.split("/").slice(2).join("/"), text: goal, note: note ?? needs?.text ?? (column === "to do" ? "" : [step, step && host].filter(Boolean).join(" · ") || result), at: column === "to do" ? undefined : until, live: state === "working", ...shown,
+    id, agent, since, title: path.split("/").slice(2).join("/"), text: goal, note: note ?? needs?.text ?? ([step, step && host].filter(Boolean).join(" · ") || result), at: until, live: state === "working", ...shown,
     actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: id } }],
   };
 }
