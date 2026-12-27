@@ -40,9 +40,9 @@ const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text
 
 const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [], drop }) => ({
   title: line(title), drop,
-  cards: listed(cards, "cards").map(({ id, title: name, text, note, at, agent, mark, since, live, image, link, actions }) => {
+  cards: listed(cards, "cards").map(({ id, title: name, text, note, at, agent, mark, since, live, last, needs, image, link, actions }) => {
     if (id === undefined || !line(name)) throw new Error("each card needs an id and a title");
-    return { id, title: line(name), text: line(text), note: line(at ? `${note} ${when(at)}` : note), agent, mark: Boolean(mark), since, live: Boolean(live), image, link: line(link), actions: actionsOf(actions) };
+    return { id, title: line(name), text: line(text), note: line(at ? `${note} ${when(at)}` : note), agent, mark: Boolean(mark), since, live: Boolean(live), last, needs: Boolean(needs), image, link: line(link), actions: actionsOf(actions) };
   }),
 }));
 
@@ -61,12 +61,12 @@ export function pageOf(pages, name) {
 /**
  * It throws if something is wrong.
  * @param {any} [data] without a `kind` it is a list
- * @returns {{ kind: string, title: string, items: any[], columns?: any[], pages?: any[], page?: any }} only a list has `items`
+ * @returns {{ kind: string, title: string, items: any[], columns?: any[], filters?: any, pages?: any[], page?: any }} only a list has `items`
  */
-export function readView({ kind = "list", title, rows = [], columns = [], pages = [], page } = {}) {
+export function readView({ kind = "list", title, rows = [], columns = [], filters, pages = [], page } = {}) {
   const read = {
     list: () => ({ items: rowsOf(rows) }),
-    board: () => ({ items: [], columns: columnsOf(columns) }),
+    board: () => ({ items: [], columns: columnsOf(columns), filters }),
     pages: () => ({ items: [], pages: pagesOf(pages), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, chats: page.chats ?? [], outline: page.outline ?? [], lists: (page.lists ?? []).map(({ rows: links, ...list }) => ({ ...list, rows: links.map(({ text, at, ...link }) => ({ ...link, text: [text, at && when(at)].filter(Boolean).join(", ") })) })) } }),
   };
   if (!Object.hasOwn(read, kind)) throw new Error(`no screen can show a view of the kind ${line(kind)}`);
