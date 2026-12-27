@@ -77,7 +77,7 @@ export function createScreens(guri) {
 
   /** The stream of GET /events. */
   function events({ person, screen }, { after }) {
-    const back = guri.lastId() - Number(after) <= MISSED; // the ids only grow
+    const back = Number(after) <= guri.lastId() && guri.lastId() - Number(after) <= MISSED; // the ids only grow, but in a database that was restored or is another one
     const stream = { id: ++opened, person, session: screen.id, sent: {}, last: back ? Number(after) : guri.lastId() };
     const missed = back ? guri.sql(`
       SELECT * FROM (SELECT id, channel FROM messages WHERE log IS NOT NULL AND id <= $last ORDER BY id DESC LIMIT $most) UNION ALL

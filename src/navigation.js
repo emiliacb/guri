@@ -13,6 +13,7 @@ import { createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
 import { channelText } from "./thread.js";
 import { byId } from "./view.js";
+import { createLinkWords } from "./links.js";
 import { linksFor, wordsFor } from "./words.js";
 
 const TYPED = new Set(["?", "alt+shift+left", "alt+shift+right"]); // for the text when they are not a shortcut
@@ -50,6 +51,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main, inSidebar: () => sides.isOpen() });
   const changes = createChanges({ app, redraw });
   const editing = createEditing({ app, field, redraw });
+  const optionsFor = createLinkWords(app, redraw);
   /** Without a `start` it is the place over the field. While no conversation is open that one only says who the next message goes to, and it can be `missing`. */
   const seek = (start, missing) => {
     release();
@@ -58,7 +60,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, adds, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming(), run: (id) => center.run(id) } }),
+    app, go, edit, redraw, adds, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() } }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   /** What copies the page of a channel, while it is the one that is open. */
@@ -140,7 +142,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** What completes the word that is being typed: a name of a page while one is changed, or a command or a name. */
   function words() {
     if (editing.now() ? passed === field.text() : drawer.hidden || !center.hasInput()) return { items: [], choosing: false };
-    return editing.now() ? linksFor(center.shown()?.pages ?? [], field.text(), field.before().length) : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
+    const links = field.completes?.() ? { items: [], choosing: false } : linksFor(optionsFor, field.text(), field.before().length);
+    return editing.now() || links.choosing ? links : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
   }
   function complete({ word, space }) {
     drawer.chosen = 0;

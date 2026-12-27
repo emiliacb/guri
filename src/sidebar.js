@@ -164,9 +164,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   function linkRows({ path, title, icon, kind }) {
     const link = { id: `link ${path}`, apart: "link", name: "", title: line(title), icon, link: path, news: isNewIn(path), says: "opens it", does: () => view(path) };
     if (kind !== "pages" || centerOpen() !== path || !pages) return [link];
-    const { pages: all = [], page } = app.view(path, true);
-    const outline = page?.channel === state.channel && !state.center?.log ? page.outline : [];
-    return [{ ...link, adds: pages.add }, ...pageRows(app, { top: link.id, pages: all, outline, naming: pages.naming(), run: pages.run })];
+    const { pages: all = [] } = app.view(path, true);
+    return [{ ...link, adds: pages.add }, ...pageRows(app, { top: link.id, pages: all, naming: pages.naming() })];
   }
 
   /** The rows of a side with what goes over and below them, which is chosen as they are: each one with what it `does`, and how the line below says it. */
