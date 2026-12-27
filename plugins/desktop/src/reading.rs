@@ -25,10 +25,11 @@ impl Ui {
         let is_over = |[_, y, ..]: [f32; 4]| y <= top + 48.0;
         // The note draws only the lines that are seen, so its headings are told apart by the last line that is over.
         let lines = &self.note.note.lines;
-        let over = shown().filter(|one| is_over(one.rect) && one.path.contains("/note/")).filter_map(|one| {
+        let lowest = shown().filter(|one| is_over(one.rect) && one.path.contains("/note/")).filter_map(|one| {
             let id = one.key.as_deref().filter(|key| one.path.ends_with(&format!("/lines/{key}")))?;
-            lines.iter().position(|line| line.id.to_string() == id)
-        }).max();
+            Some((one.rect[1], id))
+        }).max_by(|one, other| one.0.total_cmp(&other.0));
+        let over = lowest.and_then(|(_, id)| lines.iter().position(|line| line.id.to_string() == id));
         let passed = match over {
             Some(over) => self.headings().take_while(|line| *line <= over).count().saturating_sub(1),
             None => (0..count).filter(|at| rect(&format!("heading {at}")).is_some_and(is_over)).last().unwrap_or(0),

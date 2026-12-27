@@ -92,6 +92,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   let reached; // what the arrows chose the last time
   let found = navigation.center.found();
   let only = "all"; // the agent whose work is seen
+  const rows = []; // the ones of a long menu and of the titles of a page that were asked to be seen
   let attaching = Promise.resolve();
   let slides = 0; // until when a sidebar comes or goes because the person asked for it. Two drawings can be one for the program, so the next ones say it too
   let list = ""; // which lists the sidebars and the board have
@@ -221,6 +222,10 @@ export function createChat({ app, window, image, address, saved, save }) {
     [reached, found] = [next, navigation.center.found()];
     const agent = navigation.sidebar("right").tabs.find(({ current }) => current)?.path ?? "all";
     if (agent !== only) window.send({ reveal: `agent ${only = agent}` });
+    for (const [i, row] of [menu.seen(), center.titleRow()].entries()) {
+      if (row && row !== rows[i]) window.send({ reveal: row });
+      rows[i] = row;
+    }
   }
 
   /** What changes each second, apart from the rest. */

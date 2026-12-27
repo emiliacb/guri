@@ -4,12 +4,15 @@ import { allPressed, pressedFor } from "./keys.js";
 
 const BOX = { minw: 200, maxw: 300, pad: 6, radius: 12, fill: "raised", border: "line", shadow: FLOATING, enter: "menu", role: "menu" };
 const isAt = (one, other) => one.join() === other.join();
+/** A menu that can be longer than the window goes through its rows. */
+const listed = (long, rows) => long ? col({ key: "menu list", scroll: "y", maxh: 420, shrink: true, wide: true }, rows) : rows;
 
 /**
  * One at a time. The arrows go through it, and what an option has inside is in another one at its side.
  * @param {{ redraw: () => void, focus: (key: string) => void }} on
  */
 export function createMenu({ redraw, focus }) {
+  let shown; // the row of a long menu that has to be seen
   let menu;
 
   const all = () => menu.groups().flat();
@@ -41,6 +44,7 @@ export function createMenu({ redraw, focus }) {
       const at = menu.chosen.length ? menu.chosen : [by < 0 ? 0 : -1];
       const { length } = around(at);
       menu.chosen = [...at.slice(0, -1), (at.at(-1) + by + length) % length];
+      shown = `menu ${menu.chosen.join(" ")}`;
     },
     enter: () => does.inside() || (menu.chosen.length && does.pick(...menu.chosen)),
     /** Into what the option has inside, to the one that it has now. */
@@ -56,6 +60,7 @@ export function createMenu({ redraw, focus }) {
     isOpen: () => Boolean(menu),
     /** Whether the one of that key is open. */
     isAt: (key) => menu?.place.key === key,
+    seen: () => menu?.place.long ? shown : undefined,
     keys: { up: ["menu", "step", -1], down: ["menu", "step", 1], right: ["menu", "inside"], left: ["menu", "back"], enter: ["menu", "enter"], space: ["menu", "enter"], escape: ["menu", "close"], tab: ["menu", "close"] },
     /**
      * @param {string} title the name of what it is for
@@ -64,17 +69,18 @@ export function createMenu({ redraw, focus }) {
      */
     open(title, groups, place) {
       menu = { title, groups, place, chosen: [] };
+      shown = `menu ${all().findIndex(({ checked }) => checked)}`;
       focus("");
       redraw();
     },
     act: (what, ...given) => menu && does[what](...given),
     tree() {
-      const { title, groups, place: { key = "menu place", side = "bottom", align = "start", x, y }, chosen } = menu;
+      const { title, groups, place: { key = "menu place", side = "bottom", align = "start", x, y, long }, chosen } = menu;
       const inside = all()[chosen[0]]?.inside;
       let count = 0;
       return [x !== undefined && col({ key, pin: [y, null, null, x], w: 1, h: 0 }), away(key, ["menu", "close"]),
         col({ key: "menu", ...BOX, over: { key, side, align, gap: 4 }, label: title || "Choices" }, title && text(title, { size: 12.5, color: "quiet", px: 9, pt: 4, pb: 5, wrap: true }),
-          groups().map((group, i) => [i > 0 && col({ h: 11, px: 4, py: 5, wide: true }, col({ h: 1, fill: "line", wide: true })), group.map((option) => lineNode(option, [count++]))])),
+          listed(long, groups().map((group, i) => [i > 0 && col({ h: 11, px: 4, py: 5, wide: true }, col({ h: 1, fill: "line", wide: true })), group.map((option) => lineNode(option, [count++]))]))),
         inside && col({ key: "menu inside", ...BOX, over: { key: `beside ${chosen[0]}`, side: "right", align: "start", gap: 0 } }, inside.map((option, i) => lineNode(option, [chosen[0], i])))];
     },
   };

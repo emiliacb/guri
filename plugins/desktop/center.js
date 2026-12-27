@@ -56,7 +56,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     read(...was) { titles.was = was; },
     titles() {
       const indent = String.fromCharCode(8195); // a space that a menu does not take away
-      menu.open("On this page", () => [center.shown().page.outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", side: "top", align: "end" });
+      menu.open("On this page", () => [center.shown().page.outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", side: "top", align: "end", long: true });
     },
     leave: () => center.leave(),
     profile: (name) => center.openProfile(name),
@@ -147,12 +147,17 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
         const count = view.page?.outline.length ?? 0;
         if (titles.channel !== channel) titles = { channel, was: [0, false, false] };
         titles.count = count;
-        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide: room >= BESIDE, read: count ? marked() : 0, was: titles.was });
+        const isWide = room >= BESIDE;
+        const at = count ? marked() : 0;
+        titles.row = isWide && count ? `outline ${at}` : undefined;
+        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, read: at, was: titles.was });
       }
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);
       return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
     },
+    /** The row of the titles that has to be seen in their list. */
+    titleRow: () => titles.row,
     /** What goes over it, in the header. */
     bar: (view, room) => view?.filters && filterBar(view.filters, center.chosen(), room < 640),
   };
