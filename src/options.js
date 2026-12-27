@@ -1,7 +1,7 @@
 /** What can be done with a row of a sidebar, which createSidebars() makes. Each screen shows the same options its own way. The browser loads this file too. */
 import { viewOf } from "./view.js";
 
-/** A private conversation has the name of its agent, what a view shows is not a channel, and the name is written in its row, which a task in its part has no room for. */
+/** A private conversation has the name of its agent, what a view shows is not a channel, and the name is written in its row, which a chat in its part has no room for. */
 export const canRename = ({ view, header, part, name, listed = true }) => !view && !header && !part && listed && (name.startsWith("#") || name.includes("/"));
 
 /** How long a row is held over the title of the private conversations to pin it. */
@@ -19,7 +19,7 @@ export const canPin = ({ view, header, part, empty, name }) => !view && !header 
 export const inGroups = (groups) => groups.map((group) => group.filter(Boolean)).filter((group) => group.length);
 
 /**
- * The ones of the channel on the screen. A page and a task get another name only there. A channel that a view keeps never does, because the view needs its name.
+ * The ones of the channel on the screen. A page and a chat get another name only there. A channel that a view keeps never does, because the view needs its name.
  * @param {Option[][]} groups all the ones that it has
  * @param {{ name: string, views: any[], rename: () => void, create?: boolean }} on `rename` opens the field of its name, and with `create` a page can get one inside
  * @returns {Option[][]}

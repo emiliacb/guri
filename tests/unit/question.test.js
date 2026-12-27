@@ -3,11 +3,11 @@ import { createQuestion } from "../../src/question.js";
 
 const price = { text: "Which price?", why: "It changes the page", options: [{ title: "Month", note: "What most do" }, { title: "Year" }] };
 const plans = { text: "Which plans?", many: true, options: [{ title: "Free" }, { title: "Team" }, { title: "Large" }] };
-let sent, works, task, app, question, written;
+let sent, works, chat, app, question, written;
 beforeEach(() => {
   [sent, works, written] = [[], true, ""];
-  task = { state: "needs", needs: { id: 77, failed: false, text: "Which price?", questions: [price, plans, { text: "And the name?" }] } };
-  app = { state: { channel: 31, hosts: {} }, places: () => [{ id: 31, task }, { id: 1 }] };
+  chat = { state: "needs", needs: { id: 77, failed: false, text: "Which price?", questions: [price, plans, { text: "And the name?" }] } };
+  app = { state: { channel: 31, hosts: {} }, places: () => [{ id: 31, progress: chat }, { id: 1 }] };
   question = createQuestion({ app, field: { text: () => written, set: (text) => { written = text; } }, edit: async (path, { answers }) => { sent.push([...answers]); return works ? {} : undefined; } });
 });
 const press = (...keys) => keys.map((key) => question.press(key)).at(-1);
@@ -50,21 +50,21 @@ test("when the gateway does not take the answers they stay, and other questions 
   await Bun.sleep(1);
   expect(written).toBe("");
   app.state.channel = 31;
-  task = { state: "needs", needs: { id: 78, failed: true, questions: [{ text: "It failed", options: [{ title: "Try again" }, { title: "Archive and skip it" }] }] } };
+  chat = { state: "needs", needs: { id: 78, failed: true, questions: [{ text: "It failed", options: [{ title: "Try again" }, { title: "Archive and skip it" }] }] } };
   expect([question.shown().step, titles()]).toEqual(["", "Try again,Archive and skip it"]);
 });
 
-test("the answers of a task stay while another one is answered", () => {
+test("the answers of a chat stay while another one is answered", () => {
   press("2");
-  const first = task;
-  task = { state: "needs", needs: { id: 78, questions: [price, plans] } };
+  const first = chat;
+  chat = { state: "needs", needs: { id: 78, questions: [price, plans] } };
   press("1");
-  task = first;
+  chat = first;
   expect(question.shown().step).toBe("2 of 3");
 });
 
-test("nothing is asked if the agent only said something, or in a channel without a task", () => {
-  task = { state: "needs", needs: { id: 79, questions: [{ text: "I am lost", options: [] }] } };
+test("nothing is asked if the agent only said something, or in a channel without a chat", () => {
+  chat = { state: "needs", needs: { id: 79, questions: [{ text: "I am lost", options: [] }] } };
   expect([question.shown(), question.submit("go on"), press("1")]).toEqual([undefined, false, false]);
   app.state.channel = 1;
   expect(question.shown()).toBe(undefined);

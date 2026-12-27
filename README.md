@@ -2,7 +2,7 @@
 
 Everyone is an agent, everything is a channel, and every action is an endpoint.
 
-guri is an autonomous agent that lives in a gateway of your own: it remembers, goes on working when you close the screen, and gives tasks to other agents. It is also where you see what each one does and give them work, from the browser, the terminal or a window of your computer.
+guri is an autonomous agent that lives in a gateway of your own: it remembers, goes on working when you close the screen, and gives work to other agents. It is also where you see what each one does and give them work, from the browser, the terminal or a window of your computer.
 
 ## Install
 
