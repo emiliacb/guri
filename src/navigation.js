@@ -198,8 +198,16 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** Moves the edge of the sidebar that has the keys. */
   const pull = (to) => () => widen(sides.where(), to === sides.where() ? -1 : 1);
 
+  /** To the screen where no conversation is open. */
+  function home() {
+    leave();
+    release();
+    go(null);
+  }
+
   const anywhere = new Map(Object.entries({
     "ctrl+k": () => { leave(); seek(""); },
+    "ctrl+g": home,
     ...(hide && { "ctrl+b": hide }),
     ...(keys && { "?"() {
       leave();
@@ -364,7 +372,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   /** What the mouse and the small fields do, and then everything is drawn again. */
   const drawn = Object.fromEntries(Object.entries({
-    click: sides.click, enter: sides.enter, unfold: sides.unfold, choose: sides.choose, menu: sides.menu, askName: sides.askName, finish, leave,
+    click: sides.click, enter: sides.enter, unfold: sides.unfold, choose: sides.choose, menu: sides.menu, askName: sides.askName, finish, leave, home,
     /** A click on a subchannel. */
     open(channel) {
       release();

@@ -171,3 +171,54 @@ test("in the terminal too", async () => {
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(browser.errors).toEqual([]));
+
+test("in the page each conversation has its address, which opens it again, and without one it is the start screen", async () => {
+  const at = () => value("location.hash");
+  const goes = async (to) => { await value("window.old = true"); await value(`${to}; location.reload()`); await until(() => value('!window.old && document.readyState === "complete" && !document.querySelector("#door") && !document.querySelector("#chat").hidden'), "the page again"); };
+  for (const name of ["#sales", "#terminal"]) {
+    await click("#left .channel .open", name.slice(1));
+    await opens(name);
+  }
+  expect(await at()).toBe("#/channels/terminal");
+  await value("history.back()");
+  await opens("#sales");
+  await value("history.forward()");
+  await opens("#terminal");
+  await goes("0");
+  await opens("#terminal");
+  await goes('history.replaceState(null, "", location.pathname)');
+  await until(isHome, "the start screen");
+  guri.create("hers", "ana");
+  for (const address of ["nothing", "hers"]) {
+    await goes(`location.hash = "/channels/${address}"`);
+    await has(".toasts", "There is nothing at that address");
+    expect([await isHome(), await at()]).toEqual([true, ""]);
+  }
+  await value('location.hash = "/@ana"');
+  await opens("@ana");
+  await click("#left .start");
+  await until(isHome, "the start screen");
+  await value("history.back()");
+  await opens("@ana");
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "g", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: 4 });
+  await until(isHome, "the start screen");
+  expect(browser.errors).toEqual([]);
+});
+
+test("the window and the terminal go to the start screen with the name of guri and with the keys", async () => {
+  const row = guri.channelId("sales");
+  for (const goHome of [() => desktop.press("home"), () => desktop.key("cmd+g")]) {
+    await desktop.press(`row ${row}`);
+    await until(() => desktop.said("title") === "#sales");
+    await goHome();
+    await until(() => desktop.said("title") === "guri");
+    await desktop.isHome();
+  }
+  const isOpen = () => terminal.seen().split("\n").at(-1).includes("#sales");
+  for (const goHome of [() => terminal.click("guri"), () => terminal.press("\x07")]) {
+    await terminal.press("#sales\r");
+    await until(isOpen);
+    await goHome();
+    await until(() => !isOpen());
+  }
+});

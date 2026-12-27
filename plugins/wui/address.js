@@ -1,4 +1,10 @@
-/** What has an address of its own, after the #: a page, like `#/settings`, or a view, like `#/board`. The conversation has none. */
+/** What has an address of its own, after the #: a page, like `#/settings`, a view, like `#/board`, or a conversation, like `#/@guri/trip` or `#/channels/trips`. The start screen has none. */
+
+/** @param {string} name of a channel, as the person sees it. Without one it is the start screen */
+export const addressOf = (name) => {
+  const path = name.slice(1).split("/").map(encodeURIComponent).join("/");
+  return name && (name[0] === "@" ? `@${path}` : `channels/${path}`);
+};
 
 /** @param {() => void} changed */
 export function createAddress(changed) {
@@ -9,14 +15,10 @@ export function createAddress(changed) {
       const [, name, of] = location.hash.match(/^#\/([a-z]+)(?:\/([^/]+))?$/) ?? [];
       return { name, of: of && decodeURIComponent(of) };
     },
-    /** The path of a view, without its method, which is all the address. */
-    view: () => location.hash.match(/^#\/(.+)$/)?.[1],
+    /** All of it. */
+    here: () => location.hash.match(/^#\/(.+)$/)?.[1] ?? "",
     go(name, of) { location.hash = of === undefined ? `/${name}` : `/${name}/${encodeURIComponent(of)}`; },
-    /** Goes back to the conversation. */
-    leave() {
-      if (!location.hash.startsWith("#/")) return;
-      history.pushState(null, "", location.pathname);
-      changed();
-    },
+    /** Says what is on the screen. If it `replaces` the one that was there, going back does not find that one. */
+    show(address, replaces) { history[replaces ? "replaceState" : "pushState"](null, "", location.pathname + (address && `#/${address}`)); },
   };
 }

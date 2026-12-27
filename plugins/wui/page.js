@@ -1,6 +1,6 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
 import { createApp, createNavigation, optionsHere } from "/ui.js";
-import { createAddress } from "./address.js";
+import { addressOf, createAddress } from "./address.js";
 import { avatar } from "./avatar.js";
 import { createCenterPage } from "./center.js";
 import { createComposer } from "./composer.js";
@@ -22,7 +22,7 @@ import { createRecent } from "./recent.js";
 import { createSettings } from "./settings.js";
 import { createSidebar } from "./sidebar.js";
 import { createStickers } from "./stickers.js";
-import { MAIN, followShortcuts } from "./shortcuts.js";
+import { MAIN, followShortcuts, signs } from "./shortcuts.js";
 import { createSides } from "./sides.js";
 import { createThread } from "./thread.js";
 import { createToasts } from "./toasts.js";
@@ -32,7 +32,7 @@ import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 
-const KEPT = ["channel", "to", "scroll", "draft", "history", "half", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
+const KEPT = ["to", "scroll", "draft", "history", "half", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, field] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
@@ -47,6 +47,7 @@ let leaving = false;
 function quit() {
   leaving = true; // what it kept is not saved again
   sessionStorage.clear();
+  history.replaceState(null, "", location.pathname); // who logs in next can be another person
   location.reload();
 }
 
@@ -84,7 +85,7 @@ function openChat(app) {
   let queued = false;
   let taken = false; // the mouse gave the keys to a sidebar, which the person does not see
   let channel; // the one on the screen
-  let center; // the view whose address is there
+  let shown; // the address of what is on the screen, and its `channel` and `center`
 
   const editor = createEditor(field, state, {
     press(key) {
@@ -138,8 +139,8 @@ function openChat(app) {
   followShortcuts(field, navigation.shortcuts, (combination, shortcut) => {
     if (shortcut === "?" && phone.matches) return;
     if (taken) release();
-    if (shortcut === "ctrl+k" && !page.hidden) address.leave(); // it opens over the chat
     navigation.press(combination);
+    if (["ctrl+k", "ctrl+g"].includes(shortcut) && !page.hidden) leave(); // they are of the chat
   });
 
   /** Writes the chosen message again in its place. False if it cannot be changed, or if none is chosen. */
@@ -201,13 +202,42 @@ function openChat(app) {
     return true;
   }
 
-  /** The view in the center and the address say the same: the one that changed since the last time changes the other. */
+  /** Of the view in the center, or else of the conversation. */
+  const wanted = () => state.center?.path ? state.center.path.replace("GET /", "") : addressOf(app.placeName(state.channel));
+
+  /** Goes back to the conversation from a page or a view. */
+  function leave() {
+    if (page.hidden && !state.center?.path) return;
+    if (state.center?.path) state.center = undefined;
+    if (address.here() !== wanted()) address.show(wanted());
+    redraw();
+  }
+
+  /** To the start screen, also from a page. */
+  function goHome() {
+    navigation.home();
+    sides.close();
+    leave();
+  }
+
+  /** What is on the screen and the address say the same: the one that changed since the last time changes the other. */
   function followAddress() {
-    const here = app.views().find(({ path, kind }) => kind !== "pages" && path === `GET /${address.view()}`)?.path;
-    if (here !== center) state.center = here && { path: here };
-    else if (state.center?.path) address.go(state.center.path.replace("GET /", ""));
-    else if (center) address.leave();
-    center = state.center?.path;
+    const here = address.here();
+    const viewAt = (path) => app.views().find((one) => one.kind !== "pages" && one.path === path)?.path;
+    let lost = false;
+    if (here !== shown?.address) {
+      const path = viewAt(`GET /${here}`);
+      const id = app.places().find(({ name }) => addressOf(name) === here)?.id ?? null;
+      lost = Boolean(here) && !path && id === null;
+      if (path) state.center = { path };
+      else if (!shown) state.channel = id; // the page was loaded again, and goes on where it was
+      else if (id !== state.channel || state.center) navigation.open(id);
+      if (lost) state.notice = "There is nothing at that address, or you cannot read it";
+    } else if (state.center?.path && !viewAt(state.center.path)) state.center = undefined;
+    const now = { address: wanted(), channel: state.channel, center: state.center?.path };
+    const renamed = shown && now.channel === shown.channel && now.center === shown.center;
+    if (now.address !== here) address.show(now.address, lost || renamed);
+    shown = now;
   }
 
   /** Takes back a message that nobody read, to write it again or to forget it. */
@@ -226,7 +256,7 @@ function openChat(app) {
   const address = createAddress(redraw);
   const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { add, redraw, close: focusField, menu: (one, from, own) => showMenu(one.title, one.channel, from, from, own) } });
   /** The pages that take all the place of the chat, by the name in their address. */
-  const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave: address.leave, copy: copied } }) };
+  const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave, copy: copied } }) };
   const work = followWork(app, redraw);
   const waiting = createWaiting(document.getElementById("waiting"), app, work, takeBack);
   const question = createQuestionCard({ node: document.getElementById("question"), app, navigation, redraw });
@@ -263,6 +293,9 @@ function openChat(app) {
   const toasts = createToasts(state, navigation);
 
   function fillSidebars() {
+    const home = button("start", "start", element("b", "", "guri"));
+    home.addEventListener("click", goHome);
+    nodes.left.querySelector(".top").append(withHint(home, "Go to the start screen", signs(navigation.shortcuts.hintsOf("Anywhere", "home")[0].text.split(" ")[0])));
     const find = button("find", "find", icon("search", { size: 15 }), element("span", "", "Go to or create…"));
     find.ariaLabel = "Go to or create…"; // a phone only shows the icons
     const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), icon("chevrons-up-down", { size: 15 }));
@@ -283,8 +316,8 @@ function openChat(app) {
   }
 
   const clearRead = showNotifications(app, (channel) => {
-    address.leave();
     navigation.open(channel);
+    leave();
   });
 
   function save() {
@@ -296,14 +329,13 @@ function openChat(app) {
   function draw() {
     const { name, of } = address.at();
     const full = pages[name];
+    if (!full) followAddress();
     const changes = page.hidden === Boolean(full);
     app.look(!full && !state.center && !document.hidden && document.hasFocus());
     const hadKeys = document.activeElement !== document.body;
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
-    if (!full && channel !== undefined && channel !== state.channel) address.leave();
     channel = state.channel;
-    if (!full) followAddress();
     const view = full ? undefined : navigation.center.shown();
     const covers = navigation.center.covers();
     [page.hidden, chat.hidden] = [!full, Boolean(full)];
@@ -370,10 +402,10 @@ function openChat(app) {
     if (key !== "Escape") return;
     if (chat.contains(target) && !target.matches("input, textarea")) focusField();
     else if (target !== document.body && !page.contains(target)) return;
-    else if (page.hidden) address.leave();
+    else if (page.hidden) leave();
     else pages[address.at().name].escape();
   });
-  field.addEventListener("input", address.leave); // who writes wants to see it
+  field.addEventListener("input", leave); // who writes wants to see it
   addEventListener("pagehide", save);
   app.onReconnect = () => location.reload(); // the code of the page may be another one
   app.onChange = () => {
