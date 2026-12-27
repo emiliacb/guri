@@ -84,3 +84,34 @@ test("a new channel can be chosen without leaving the screen, and nothing is cho
   await until(() => app.placeName(state.channel) === "#two");
   expect(state.to).toBeUndefined();
 });
+
+test("a question that was not seen is not answered with what was written before opening its channel", async () => {
+  const id = guri.channelId("three");
+  const { places } = app;
+  app.places = () => places().map((one) => one.id === id ? { ...one, task: { state: "needs", needs: { id: 77, questions: [{ text: "Which price?", options: [{ title: "Month" }] }] } } } : one);
+  const answers = [];
+  const { call } = app;
+  app.call = async (path, input) => path === "POST /channels/:channel/answers" ? void answers.push(input.answers) : call(path, input);
+  navigation.open(null);
+  state.to = id;
+  submit("hello");
+  expect([state.channel, field.value, navigation.question.shown().text, answers]).toEqual([id, "hello", "Which price?", []]);
+  submit("hello");
+  await until(() => answers.length);
+  expect(answers).toEqual([["hello"]]);
+  Object.assign(app, { places, call });
+  navigation.open(null);
+});
+
+test("the full name of a page does not offer to create a channel with it", async () => {
+  guri.create("wiki", "emilia");
+  guri.create("wiki/trip", "emilia");
+  await until(() => app.places().some(({ name }) => name === "#wiki/trip"));
+  const { views } = app;
+  app.views = () => [{ channel: "wiki", kind: "pages" }];
+  navigation.seek();
+  navigation.type("wiki/trip");
+  expect(navigation.drawer().items).toEqual([]);
+  navigation.leave();
+  app.views = views;
+});

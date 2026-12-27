@@ -279,6 +279,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
             return api.seek(undefined, true);
           }
           go(state.to);
+          if (question.shown()) return void (field.set(text), redraw()); // nobody answers what they have not seen
         }
         if (text && !place && !text.startsWith("/") && question.submit(text)) return redraw();
         if (text) app.send(text, state.channel);

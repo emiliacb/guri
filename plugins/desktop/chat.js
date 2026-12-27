@@ -186,7 +186,8 @@ export function createChat({ app, window, image, address }) {
     const { chosen: at } = navigation.drawer();
     const asked = navigation.question.shown();
     const answer = asked?.choices[asked.chosen]?.number;
-    const next = at >= 0 ? `word ${at}` : String(navigation.center.chosen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
+    const picked = state.channel === null && navigation.picked();
+    const next = at >= 0 ? `word ${at}` : picked ? `talk ${picked}` : String(navigation.center.chosen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
     if (next !== reached && next) window.send({ [next.startsWith("heading ") ? "top" : "reveal"]: next });
     reached = next;
     const agent = navigation.sidebar("right").tabs.find(({ current }) => current)?.path ?? "all";

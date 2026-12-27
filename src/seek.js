@@ -44,7 +44,7 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
     const full = /^[@#]/.test(name) ? name : `#${name}`;
     const rank = (title) => title === full || title === `@${name}` ? 0 : title.startsWith(word) || title.slice(1).startsWith(word) ? 1 : 2;
     const found = places.filter((one) => one.name.includes(word)).sort((a, b) => rank(a.name) - rank(b.name));
-    const isNew = !found.some((one) => !rank(one.name)) && !/^(#|@[^/]*|.*\/)$/.test(full); // nobody is created by writing @name
+    const isNew = !known().some((one) => !rank(one.name)) && !/^(#|@[^/]*|.*\/)$/.test(full); // nobody is created by writing @name
     return [...found.map(itemOf), ...(isNew ? [{ place: full, title: `Create ${full}`, help: "" }] : [])];
   }
 

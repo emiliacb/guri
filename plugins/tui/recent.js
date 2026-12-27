@@ -17,7 +17,7 @@ function talkRows({ id, name, text, when }, width, isPicked, color, open) {
 }
 
 /**
- * From the top, so nothing moves when the lists over the text need room.
+ * From the top, so nothing moves when the lists over the text need room, unless the picked one would not be seen.
  * @param {any[]} groups what recent() of the navigation gives
  * @param {number} width
  * @param {number} height
@@ -33,7 +33,11 @@ export function recentRows(groups, width, height, { picked, colorOf, open }) {
   const gap = " ".repeat(GAP);
   const lines = !isWide ? [...first, ...(first.length && second.length ? [""] : []), ...second]
     : Array.from({ length: Math.max(first.length, second.length) }, (_, i) => rowOf(first[i] ?? " ".repeat(size), gap, second[i] ?? ""));
+  const ends = groups.map(({ rows }, i) => {
+    const at = rows.findIndex(({ id }) => id === picked);
+    return at < 0 ? 0 : (isWide || !i ? 0 : lines.length - second.length) + at * 2 + 3;
+  });
   const start = " ".repeat(Math.floor((width - whole) / 2));
   const above = Math.max(0, Math.min(Math.floor(height / 5), height - lines.length));
-  return [...Array(above).fill(""), ...lines.map((line) => rowOf(start, line)), ...Array(height).fill("")].slice(0, height);
+  return [...Array(above).fill(""), ...lines.slice(Math.max(0, ...ends.map((end) => end - height))).map((line) => rowOf(start, line)), ...Array(height).fill("")].slice(0, height);
 }
