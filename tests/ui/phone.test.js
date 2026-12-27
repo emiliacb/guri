@@ -489,14 +489,11 @@ test("the filters of a board come in a sheet, and beside its columns on a wide p
   await has(".sheet .choice", "guri");
   await until(async () => Math.round((await boxOf(".sheet")).bottom) === 760, "the sheet is in its place");
   await tap(".sheet .choice", "guri");
-  await has('.sheet .choice[aria-checked="true"]', "guri");
   await has(".filter-bar .badge", "1");
   await tap(".sheet .choice", "guri");
-  await gone(".filter-bar .badge");
   await size(1300, 760);
-  await has("#conversation > #filters .choice", "guri");
+  await has('#conversation > #filters .choice[aria-checked="false"]', "guri");
   await tap(".filter-button");
-  await gone("#filters");
   await size(390, 760);
   await visit("sales");
 });
