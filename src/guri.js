@@ -87,7 +87,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
  *   - `task`: comes with the `text` that opens a chat, and only opens() of db.js reads it: what its agent has to do, `from` which channel, and the chats that it `waits` for. A person started it `anyway` then, without them. Between people, `to` is who has to do it, and `offered` the bot that proposed it.
  *   - `archived`: comes with a `task`. It was put away when `id` was the last message, `by` a person or the agent that opened it, `as` done, or as skipped, so what waits for it goes on, or as neither.
- *   - `end`: comes with the last `text` of a turn in a chat. How it ended, what it asks the person, or until when it waits. With a `system` text, somebody moved the chat to Done.
+ *   - `end`: comes with the last `text` of a turn in a chat. How it ended, what it asks the person, or until when it waits. With a `system` text, somebody moved the chat to Done. A person ends no turn, so theirs counts at once, and only it changes a chat between people.
  *   - `from`: comes with a `sent` text between a chat and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @. The same channel when the time that a chat waited for came.
  *   - `quote`: comes with a `text` of a person. The id of the message that it answers.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
@@ -767,7 +767,7 @@ export class Guri extends Db {
   }
 
   /**
-   * One inside a private conversation needs a goal. An agent there starts with it.
+   * One inside a private conversation needs a goal, and is a chat: who is in charge of it is the other one there. An agent starts with it.
    * @returns {number} the id of a new channel
    */
   create(target, author, by = author, goal = "", host = undefined) {
@@ -780,9 +780,7 @@ export class Guri extends Db {
     const pair = this.pair(path);
     if (pair) this.needAccounts(author, this.botsIn(path));
     if (pair && !goal.trim()) throw Object.assign(new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it", 400), { needs: "goal" });
-    if (pair?.some(({ model }) => model)) {
-      return this.chats.start(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host: this.hosts.choose(host, author, { path }) }); // it is not a command
-    }
+    if (pair) return this.chats.ask(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host, place: { path } }); // it is not a command
     this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
     if (goal.trim()) this.startGoal(id, goal.trim());

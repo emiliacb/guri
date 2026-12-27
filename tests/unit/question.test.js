@@ -7,7 +7,7 @@ let sent, works, chat, app, question, written;
 beforeEach(() => {
   [sent, works, written] = [[], true, ""];
   chat = { state: "needs", needs: { id: 77, failed: false, text: "Which price?", questions: [price, plans, { text: "And the name?" }] } };
-  app = { state: { channel: 31, hosts: {} }, places: () => [{ id: 31, progress: chat }, { id: 1 }] };
+  app = { me: () => ({ name: "emilia" }), state: { channel: 31, hosts: {} }, places: () => [{ id: 31, progress: chat }, { id: 1 }] };
   question = createQuestion({ app, field: { text: () => written, set: (text) => { written = text; } }, edit: async (path, { answers }) => { sent.push([...answers]); return works ? {} : undefined; } });
 });
 const press = (...keys) => keys.map((key) => question.press(key)).at(-1);
@@ -68,4 +68,11 @@ test("nothing is asked if the agent only said something, or in a channel without
   expect([question.shown(), question.submit("go on"), press("1")]).toEqual([undefined, false, false]);
   app.state.channel = 1;
   expect(question.shown()).toBe(undefined);
+});
+
+test("who asks it does not answer it", () => {
+  Object.assign(chat, { agent: "emilia", on: "ana" });
+  expect(question.shown()).toBeUndefined();
+  Object.assign(chat, { agent: "ana", on: "emilia" });
+  expect(question.shown().text).toBe("Which price?");
 });

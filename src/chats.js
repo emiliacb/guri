@@ -11,7 +11,7 @@
 import { MAX_CHAIN } from "./attention.js";
 import { Fatal, SAVED, opens } from "./db.js";
 import { stateKey } from "./guri.js";
-import { isPutAway, lastMove, peoplesState } from "./people-chats.js";
+import { AWAY, isPutAway, lastMove, moveOf, peoplesState } from "./people-chats.js";
 import { askedIn, decide, isCommand } from "./turns.js";
 
 const CHECK_MS = 60_000; // the longest timer: one does not count while the computer sleeps
@@ -22,7 +22,7 @@ const COLUMN = { needs: "blocked", working: "in progress", todo: "to do", waitin
 const COLUMNS = ["to do", "in progress", "blocked", "done"];
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
-/** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number } | { started: true }} End how who is in charge said that a chat ended, or the time that it waits for. Only a person says that they `started` */
+/** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number } | { started: true } | { answered: true }} End how who is in charge said that a chat ended, or the time that it waits for. Only people say that they `started`, or that a question of theirs was `answered` */
 /** @typedef {{ channel: number, agent: string, asker?: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Chat `agent` is who is in charge, an agent or a person, `rows` are its messages with a text, and `asker` is the other one between two people */
 /**
  * What a screen shows of a chat. `step` is a line of what happens with it, `host` where it runs if there is more than one place, `since` when that state started, `waits` the chats that it waits for, `until` the time, and `queued` why it did not start yet if nothing else holds it.
@@ -206,10 +206,17 @@ export function createChats(guri) {
   /** The same between people. Only who is in charge starts by moving it: for the other one it is only where they want to see it. */
   function putPeoples(chat, column, by) {
     const { state } = stateOf(chat);
-    const say = (does, end) => guri.dispatch({ channel: chat.channel, author: by, content: { text: `${by} ${does}.`, system: true, end } });
-    if (column === "done") return state === "done" ? undefined : say("moved it to Done", { done: "" });
-    if (["done", "archived"].includes(state)) say("opened it again", { reopened: true });
-    if (column === "in progress" && by === chat.agent && state !== "working") say("started", { started: true });
+    if (column === "done" && state === "done") return;
+    if (["done", "archived"].includes(state)) move(chat.channel, by, { is: "reopened" });
+    if (column === "done") move(chat.channel, by, { is: "done" });
+    else if (column === "in progress" && by === chat.agent && state !== "working") move(chat.channel, by, { is: "started" });
+  }
+
+  /** One of two people says how their chat is. */
+  function move(channel, person, how) {
+    const chat = known.get(channel);
+    if (!chat.asker) throw new Fatal(`${chat.agent} says how this chat is. Write to it`, 400);
+    return guri.dispatch({ channel, author: person, content: moveOf(chat, person, how) }).id;
   }
 
   /** What was put in a column goes where what happens says. */
@@ -251,6 +258,12 @@ export function createChats(guri) {
     return channel;
   }
 
+  /** A person asks the other one of a private conversation, an agent or a person, for something. `place` is where they asked it, which says the host. */
+  function ask(path, author, goal, { host, place, ...sent }) {
+    const { name, model } = guri.pair(path).find((one) => one.name !== author);
+    return start(path, author, goal, { ...sent, ...(model ? { host: guri.hosts.choose(host, author, place) } : { to: name }) });
+  }
+
   /** Where a channel that a bot wants goes, and its name. A conversation alone, like @helper, has none: it is made of the goal. */
   function placeIn(wanted, person) {
     const names = String(wanted).split("/");
@@ -283,6 +296,7 @@ export function createChats(guri) {
     const person = who.starter ?? who.person;
     const path = guri.pathOf(channel, person);
     if (path.includes("/") && !String(goal ?? "").trim()) throw new Fatal(`${path} is inside another channel, so it needs a goal: send in goal, in one sentence, what has to be true to end it. If there is nothing to end, write in the channel above`, 400);
+    if (isPeoples(path)) throw new Fatal("only a person asks something of another one. Say to the person what they could ask", 403);
     return isInside(channel, person) ? open(input, who) : guri.create(channel, person, who.bot, String(goal ?? ""));
   }
 
@@ -382,7 +396,7 @@ export function createChats(guri) {
   }
 
   return {
-    next, startOf, rowOf, put, start, make, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake, load,
+    next, startOf, rowOf, put, move, start, ask, make, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake, load,
     has: (channel) => known.has(channel),
     isByBot: (channel) => byBots.has(channel),
     /** Where it runs now. Nothing if the channel is not a chat with an agent. */
@@ -426,6 +440,11 @@ function timeOf(text) {
   return at;
 }
 
+/** The same, from a person. */
+function whenOf(text) {
+  try { return timeOf(text); } catch ({ message }) { throw new Fatal(message, 400); }
+}
+
 /** What a person answered, as they would write it. Only one that they write in the field can be a command. */
 function answerOf(questions, answers) {
   const given = questions.map(({ text }, i) => ({ text, answer: [answers?.[i] ?? []].flat().join(", ").trim() })).filter(({ answer }) => answer);
@@ -444,7 +463,7 @@ export function chatsPaths(guri) {
   };
   const chatOf = (named, person) => {
     const channel = guri.enter(named, person);
-    if (!guri.chats.has(channel)) throw new Fatal("that channel is not a chat with an agent", 400);
+    if (!guri.chats.has(channel)) throw new Fatal("that channel is not a chat", 400);
     return channel;
   };
 
@@ -470,19 +489,28 @@ export function chatsPaths(guri) {
       }),
     },
     "POST /channels/:channel/answers": {
-      by: "person", params: ["channel", "id", "answers", "host?"], help: "answer what the agent of a chat asks. id is the one in needs, and answers has one for each question, in order: a text, a list of them, or null to skip it",
+      by: "person", params: ["channel", "id", "answers", "host?"], help: "answer what the agent or the person in charge of a chat asks. id is the one in needs, and answers has one for each question, in order: a text, a list of them, or null to skip it",
       run({ channel: named, id, answers, host }, { person }) {
         const channel = chatOf(named, person);
-        const { needs } = guri.chats.rowOf(channel);
+        const { needs, on, agent } = guri.chats.rowOf(channel);
         if (needs?.id !== Number(id)) throw new Fatal("it does not ask that anymore", 409);
         const text = answerOf(needs.questions, [answers].flat());
+        if (!guri.agent(agent).model) {
+          if (person !== on) throw new Fatal(`only ${on} can answer that`, 403);
+          if (needs.failed && text === AWAY) return guri.chats.archive([channel], person) ?? {};
+          return { id: guri.dispatch({ channel, author: person, content: { text, end: { answered: true } } }).id };
+        }
         if (needs.failed && text === SKIP) return guri.chats.archive([channel], person, { skips: true }) ?? {};
         if (needs.id === guri.chats.openingOf(channel).id && text === ANYWAY) return guri.chats.startAnyway(channel) ?? {};
         return { id: guri.send(text, { channel, author: person, host }).id };
       },
     },
+    "POST /channels/:channel/progress": {
+      by: "person", params: ["channel", "is", "text?", "until?"], help: "say how a chat between two people is. Who is in charge says that they started, failed, with why in text, asks, with the question in text, or waits, with until in UTC, like 2027-01-31T09:00. Any of the two says that it is done, with its result in text if it has one, or that it is reopened",
+      run: ({ channel, is, text, until }, { person }) => ({ id: guri.chats.move(chatOf(channel, person), person, { is, text: String(text ?? ""), until: is === "waits" ? whenOf(until) : undefined }) }),
+    },
     "POST /channels/:channel/archive": {
-      by: "person bot", params: ["channel"], help: "put a chat away, done or not, and stop it if it was working. One that is not done takes the open chats that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again",
+      by: "person bot", params: ["channel"], help: "put a chat away, done or not, and stop it if it was working. One that is not done takes the open chats that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in one with an agent opens it again",
       call: "{channel}: cancels chats that you opened, only when a person asks you to. channel has their ids, like [12, 13], which GET /channels says: to cancel a chain send all of them at once, and none starts. Only the person can open them again.",
       run: ({ channel }, who) => who.tool ? guri.chats.archiveOwn([channel].flat(), who) : guri.chats.archive([chatOf(channel, who.person)], who.person) ?? {},
     },

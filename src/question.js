@@ -22,8 +22,8 @@ export function createQuestion({ app, field, edit }) {
 
   /** @returns {any} what is asked in a channel, if something is and it was not answered. One question without options is only what the agent said */
   function needsOf(channel) {
-    const { needs, state: is } = app.places().find(({ id }) => id === channel)?.progress ?? {};
-    if (is !== "needs" || !needs || progress(needs).sent) return;
+    const { needs, state: is, agent } = app.places().find(({ id }) => id === channel)?.progress ?? {};
+    if (is !== "needs" || !needs || agent === app.me()?.name || progress(needs).sent) return;
     return needs.questions.length > 1 || needs.questions[0]?.options?.length ? needs : undefined;
   }
 

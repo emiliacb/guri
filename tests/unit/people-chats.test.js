@@ -138,3 +138,79 @@ test("what two people say in a chat never goes to a model, not even for a summar
   expect(globalThis.askedForTests.length).toBeGreaterThan(0);
   expect(JSON.stringify(globalThis.askedForTests)).not.toMatch(/SECRET|contract/);
 });
+
+/** With both of them in their screens. */
+async function enter() {
+  guri = createGateway(createData());
+  return { emilia: await client(guri).login("emilia"), ana: await client(guri).login("ana") };
+}
+
+test("asking a person makes a chat of theirs, in their conversation and from a message of it", async () => {
+  const { emilia, ana } = await enter();
+  const { join } = await emilia.ask("POST /channels", { channel: "@ana/contract", goal: "the contract is sent" });
+  expect(progress("ana")).toMatchObject({ agent: "ana", by: "emilia", state: "todo", on: "ana" });
+  expect(guri.attention.reasonFor("ana", guri.chats.openingOf(join))).toBe("new");
+
+  const { id: quote } = await ana.ask("POST /messages", { channel: "@emilia", text: "and the keys?" });
+  const thread = await ana.ask("POST /messages", { channel: "@emilia", text: "bring them", quote, thread: true });
+  expect(guri.chats.rowOf(thread.join)).toMatchObject({ agent: "emilia", by: "ana", state: "todo", on: "emilia" });
+  await settle(guri);
+  expect(provider.requests).toEqual([]);
+});
+
+test("who is in charge starts, asks, cannot and waits, and any of the two ends it", async () => {
+  const { emilia, ana } = await enter();
+  const channel = (await emilia.ask("POST /channels", { channel: "@ana/contract", goal: "the contract is sent" })).join;
+  const says = (who, is, more) => who.ask(`POST /channels/${channel}/progress`, { is, ...more });
+  const answers = (who, answer) => who.ask(`POST /channels/${channel}/answers`, { id: progress().needs?.id ?? 0, answers: [answer] });
+
+  for (const is of ["started", "failed", "asks", "waits"]) await expect(says(emilia, is, { text: "x", until: "2090-01-01T09:00" })).rejects.toMatchObject({ status: 403 });
+  await expect(says(ana, "constructor")).rejects.toMatchObject({ status: 400 });
+  await expect(says(ana, "asks")).rejects.toMatchObject({ status: 400 });
+  await expect(says(ana, "waits", { until: "tomorrow" })).rejects.toMatchObject({ status: 400 });
+  await expect(says(ana, "reopened")).rejects.toMatchObject({ status: 409 });
+  expect(stateNow()).toEqual(["todo", "ana", "to do"]);
+
+  await says(ana, "started");
+  expect(stateNow()).toEqual(["working", undefined, "in progress"]);
+  await says(ana, "asks", { text: "which one?" });
+  expect(progress()).toMatchObject({ state: "needs", on: "emilia", needs: { failed: false, text: "which one?" } });
+  await expect(answers(ana, "the blue one")).rejects.toMatchObject({ status: 403 });
+  await answers(emilia, "the blue one");
+  expect(stateNow()).toEqual(["todo", "ana", "to do"]);
+  await expect(answers(emilia, "again")).rejects.toMatchObject({ status: 409 });
+
+  await says(ana, "failed", { text: "I have no pen" });
+  expect(progress().needs.questions[0].options.map(({ title }) => title)).toEqual(["Ask again", "Archive it"]);
+  await answers(emilia, "Ask again");
+  expect(stateNow()).toEqual(["todo", "ana", "to do"]);
+  await says(ana, "waits", { until: "2090-01-01T09:00" });
+  expect(progress()).toMatchObject({ state: "waiting", until: Date.parse("2090-01-01T09:00Z") });
+
+  await says(emilia, "done", { text: "it arrived" });
+  expect(progress()).toMatchObject({ state: "done", result: "it arrived" });
+  await expect(says(ana, "started")).rejects.toMatchObject({ status: 409 });
+  await says(ana, "reopened");
+  await says(ana, "failed", { text: "I cannot" });
+  await answers(emilia, "Archive it");
+  expect(progress().state).toBe("archived");
+});
+
+test("nobody else sees nor moves it, and the one of an agent is not moved so", async () => {
+  const { emilia, ana } = await enter();
+  const { join } = await emilia.ask("POST /channels", { channel: "@ana/contract", goal: "the contract is sent" });
+  guri.saveAgent({ name: "bea", model: null, password: null });
+  await expect(client(guri).ask(`POST /channels/${join}/progress`, { is: "done" })).rejects.toMatchObject({ status: 401 });
+  expect(() => guri.paths.get("POST /channels/:channel/progress").run({ channel: join, is: "done" }, { person: "bea" })).toThrow("is private");
+  const { join: own } = await ana.ask("POST /channels", { channel: "@guri/trip", goal: "the trip is booked" });
+  await settle(guri);
+  await expect(ana.ask(`POST /channels/${own}/progress`, { is: "done" })).rejects.toMatchObject({ status: 400 });
+  expect(progress().state).toBe("todo");
+});
+
+test("an agent asks nothing of a person by itself", async () => {
+  create();
+  await says("guri", call("POST /channels", { channel: "@ana/contract", goal: "the contract is sent", text: "send it" }));
+  expect(guri.exists(PATH)).toBe(false);
+  expect(JSON.stringify(provider.requests)).toContain("only a person asks something of another one");
+});
