@@ -51,7 +51,7 @@ export function headerTree(app, { left, right, news, center, naming, filters, ke
   const start = isTalk ? Math.max(insetOf(room) - OUT, left ? 0 : LIGHTS) : left ? 12 : LIGHTS;
   const toggle = sideButton("left", left, news.left, keys);
   return row({ key: "header", h: 52, pl: start, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
-    isTalk ? row({ w: WORDS + OUT - 8 }, toggle) : toggle,
+    isTalk ? row({ w: Math.max(28, insetOf(room) + WORDS - 8 - start) }, toggle) : toggle,
     naming ? row({ w: 260 }, naming) : channel && row({ shrink: true }, crumbs(app, channel.name)),
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),

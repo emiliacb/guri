@@ -201,6 +201,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 /* The bar begins where the column does: its first button in the place of the avatars, and the name in the place of the texts. */
 #chat:not(.home, .paged) :is(#header, #goal) { padding-left: calc((100% - var(--column)) / 2); }
 #chat:not(.home, .paged) #header > :first-child > button { margin: 0 calc(var(--words) - var(--icon-button) / 2 - 16.5px) 0 calc((17px - var(--icon-button)) / 2); }
+#chat:not(.home, .paged) #header { gap: 8px; } /* the margin above counts on it, also in a narrow window */
 #goal .up:first-child { margin-left: -4px; }
 [data-phone] #chat:not(.home, .paged) #header { gap: 4px; }
 [data-phone] #chat:not(.home, .paged) #header > :first-child > button { margin: 0 calc(var(--words) - var(--icon-button) - 1px) 0 -3px; } /* its circle is 3 pixels inside */

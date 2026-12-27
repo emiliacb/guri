@@ -188,8 +188,6 @@
 
 #latest { position: absolute; bottom: 10px; left: 50%; border-radius: 16px; translate: -50% 0; }
 
-@media (max-width: 759.98px) {
-}
 @media (max-width: 759.98px), (pointer: coarse) {
   .edit, .message-acts { --icon-button: 40px; top: -12px; }
   .message:not(.again) .message-acts { background: linear-gradient(var(--back) 0 0) no-repeat 0 0 / 100% 32px; } /* the line of the name, and not the text below it */
