@@ -1,9 +1,9 @@
-/** The edge of each sidebar, which the mouse or the arrows move. */
+/** The edge of each sidebar, which the mouse or the keys move. */
 import { PIXELS, widthsOf } from "/ui.js";
 import { element } from "./element.js";
 
 const KEPT = "guri.widths"; // beside the one of the hidden sidebars
-const STEP = 16; // pixels of an arrow
+const STEP = 16; // pixels of a key
 
 /**
  * @param {object} options
@@ -11,7 +11,6 @@ const STEP = 16; // pixels of an arrow
  * @param {{ left: HTMLElement, right: HTMLElement }} options.nodes
  * @param {(where: string) => void} options.take a sidebar that still slides stays where it is
  * @param {() => void} options.redraw
- * @returns {(seen: { left: boolean, right: boolean }) => void} puts the widths for the sidebars that are beside the conversation
  */
 export function createEdges({ chat, nodes, take, redraw }) {
   const asked = JSON.parse(localStorage.getItem(KEPT) ?? "{}");
@@ -20,10 +19,7 @@ export function createEdges({ chat, nodes, take, redraw }) {
 
   function put() {
     widths = widthsOf(PIXELS, asked, innerWidth, seen);
-    for (const [where, { least, now, most }] of Object.entries(widths)) {
-      chat.style.setProperty(`--${where}`, `${now}px`);
-      Object.assign(edges[where], { ariaValueNow: now, ariaValueMin: least, ariaValueMax: most });
-    }
+    for (const [where, { now }] of Object.entries(widths)) chat.style.setProperty(`--${where}`, `${now}px`);
   }
 
   function ask(where, width) {
@@ -34,12 +30,11 @@ export function createEdges({ chat, nodes, take, redraw }) {
   }
   const save = () => localStorage.setItem(KEPT, JSON.stringify(asked));
 
-  const edges = Object.fromEntries(Object.entries(nodes).map(([where, node]) => {
-    const edge = Object.assign(element("div", "edge"), { tabIndex: 0, role: "separator", ariaOrientation: "vertical", ariaLabel: `Width of the ${where} sidebar` });
+  for (const [where, node] of Object.entries(nodes)) {
+    const edge = element("div", "edge");
     const side = where === "left" ? 1 : -1; // to where it grows
     let from; // where the pointer took it, and how wide it was
 
-    edge.setAttribute("aria-controls", node.id);
     edge.addEventListener("pointerdown", ({ clientX: x, pointerId, button, isPrimary }) => {
       if (button || !isPrimary) return;
       take(where);
@@ -55,19 +50,19 @@ export function createEdges({ chat, nodes, take, redraw }) {
       ask(where);
       save();
     });
-    edge.addEventListener("keydown", (event) => {
-      const step = { ArrowLeft: -STEP, ArrowRight: STEP }[event.key];
-      if (!step || event.ctrlKey || event.metaKey || event.altKey) return;
-      event.preventDefault();
-      ask(where, widths[where].now + step * side);
-      save();
-    });
     node.append(edge);
-    return [where, edge];
-  }));
+  }
 
-  return (now) => {
-    seen = now;
-    put();
+  return {
+    /** @param {{ left: boolean, right: boolean }} now the ones beside the conversation */
+    follow(now) {
+      seen = now;
+      put();
+    },
+    widen(where, step) {
+      if (!seen[where]) return;
+      ask(where, widths[where].now + step * STEP);
+      save();
+    },
   };
 }

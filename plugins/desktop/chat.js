@@ -44,7 +44,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     },
   };
   const copier = (words) => window.send({ copy: words });
-  const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, openSettings: (section) => settings.open(section) });
+  const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section) });
   const work = createWork(app, redraw);
   const edges = createEdges({ window, saved, save });
   const images = createImages(app, window, address, image);

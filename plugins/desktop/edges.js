@@ -1,5 +1,7 @@
-/** The edge of each sidebar, which the mouse pulls. */
+/** The edge of each sidebar, which the mouse or the keys move. */
 import { PIXELS, widthsOf } from "guri/ui";
+
+const STEP = 16; // pixels of a key
 
 /**
  * @param {{ window: any, saved: any, save: (changes: any) => void }} options `saved` is what was there the last time that guri was open
@@ -7,19 +9,30 @@ import { PIXELS, widthsOf } from "guri/ui";
 export function createEdges({ window, saved, save }) {
   const asked = { ...saved.widths };
   let widths;
+  let beside;
   let from; // how wide it was when the mouse took it, and what was asked for then
+
+  function ask(where, width) {
+    const { least, most } = widths[where];
+    asked[where] = Math.max(least, Math.min(width, most));
+  }
 
   return {
     /** @param {{ left: boolean, right: boolean }} seen the ones beside the conversation */
-    follow(seen) { widths = widthsOf(PIXELS, asked, window.width, seen); },
+    follow(seen) { [beside, widths] = [seen, widthsOf(PIXELS, asked, window.width, seen)]; },
     width: (where) => widths[where].now,
+    widen(where, step) {
+      if (!beside[where]) return;
+      ask(where, widths[where].now + step * STEP);
+      save({ widths: asked });
+    },
     /** @param {{ step: string, by: number, clicks: number }} how the program says: down, move, up, or back if the system took the mouse away */
     pull(where, { step, by, clicks }) {
-      const { least, now, most } = widths[where];
+      const { now } = widths[where];
       if (step === "down") from = { now, asked: asked[where] };
       if (step === "back") asked[where] = from.asked;
       else if (clicks === 2) asked[where] = undefined;
-      else if (step === "move" && by) asked[where] = Math.max(least, Math.min(from.now + (where === "left" ? by : -by), most));
+      else if (step === "move" && by) ask(where, from.now + (where === "left" ? by : -by));
       if (step === "up") save({ widths: asked });
     },
   };

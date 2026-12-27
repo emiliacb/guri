@@ -51,19 +51,23 @@ test("in the page the edge goes with the mouse until the least and the most, and
   expect(await drag("left", 600)).toBe("420,220");
 });
 
-test("two clicks give back the first width, and the arrows move the edge", async () => {
+test("two clicks give back the first width, and the keys move the edge of the sidebar that has them", async () => {
   const at = await edgeOf("left");
   for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount });
   await are("248,220");
-  await until(async () => {
-    await press("Tab");
-    return value('document.activeElement.matches("#right .edge")');
-  }, "Tab gets to the edge");
-  await press("ArrowLeft");
+  const move = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code, modifiers: 9 }); };
+  await move("ArrowRight", 39); // it is for the text
+  await are("248,220");
+  await press("ArrowRight");
+  await move("ArrowLeft", 37);
   await are("248,236");
-  expect(await value('(({ role, ariaValueNow, ariaValueMin, ariaValueMax }) => [role, ariaValueNow, ariaValueMin, ariaValueMax].join())(document.querySelector("#right .edge"))')).toBe("separator,236,220,480");
-  await press("ArrowRight");
-  await press("ArrowRight");
+  for (const _ of "12") await move("ArrowRight", 39);
+  await are("248,220");
+  await press("Escape");
+  await press("ArrowLeft");
+  await move("ArrowRight", 39);
+  await are("264,220");
+  await move("ArrowLeft", 37);
   await are("248,220");
   await press("Escape");
   expect(await value("document.activeElement.id")).toBe("field");
@@ -108,6 +112,11 @@ test.skipIf(!findProgram())("in the window the edge goes with the mouse, and the
   for (const tox of [200, 201]) await desktop.ask({ do: "drag", x: 200, y: 300, tox, toy: 300 }); // a hand moves a bit in a click
   await desktop.ask({ do: "go on" });
   await until(() => seen() === "248,324", seen);
+  await desktop.state.window.write("draft", "");
+  await desktop.key("alt+shift+right"); // it is for the text
+  await desktop.key("left");
+  await desktop.key("alt+shift+right");
+  await until(() => seen() === "264,324", seen);
   desktop.stop();
   desktop.close();
 });
@@ -132,5 +141,9 @@ test("in the terminal the line goes with the mouse, and the next terminal has th
   await pull(16, 16);
   await pull(16, 16);
   await is(24);
+  await terminal.press("\x1b[D", "\x1b[1;4C");
+  await is(26);
+  await terminal.press("\x1b[1;4D", "\x1b[1;4D");
+  await is(22);
   terminal.screen.kill();
 });

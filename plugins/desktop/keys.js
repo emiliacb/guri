@@ -12,7 +12,7 @@ const SHORTCUTS = Object.values(KEYS).flat().filter(({ name, terminal }) => name
 export const signs = (text) => text.replace(/(Ctrl|Cmd|Alt|Shift)\+/g, (_, key) => SIGNS[key]);
 
 /** What the person presses for a shortcut, by its name in keys.js of the core. */
-export const pressedFor = (shortcuts, name) => shortcuts.hintsOf("Anywhere", name)[0].key;
+export const pressedFor = (shortcuts, name) => shortcuts.hintsOf("Sidebars", name)[0].key;
 export const allPressed = (shortcuts) => SHORTCUTS.map((name) => pressedFor(shortcuts, name));
 
 /** @param {{ app: any, navigation: any, field: any, window: any }} options */
@@ -49,7 +49,7 @@ export function createKeys({ app, navigation, field, window }) {
     update(others, first, isFree) {
       const all = others ?? Object.fromEntries([...wanted(), "pageup", "pagedown"].map((key) => [key, key.startsWith("page") ? ["page", key === "pageup" ? -1 : 1] : ["press", key]]));
       if (!others && !["left", "right"].some((where) => navigation.sidebar(where).focused)) Object.assign(all, first);
-      if (isFree) for (const key of allPressed(navigation.shortcuts)) if (key.length > 1 || others || !field.text()) all[key.length > 1 || !others ? key : `free ${key}`] = ["press", key];
+      if (isFree) for (const key of allPressed(navigation.shortcuts)) if (navigation.shortcuts.read(key) && (key.length > 1 || others || !field.text())) all[key.length > 1 || !others ? key : `free ${key}`] = ["press", key];
       if (JSON.stringify(all) === last) return;
       last = JSON.stringify(all);
       window.send({ keys: all });

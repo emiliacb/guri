@@ -28,6 +28,7 @@ const LEAVE = "\x1b[?1004l\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?7h\x1b[?25h\x1b
 const PASTE = "\uE001"; // where a paste starts and ends in what the editor is about to get
 const PASTED = "\uE002";
 const IDLE_MS = 60_000; // without a key
+const STEP = 2; // columns that a key moves the edge of a sidebar
 const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50 }; // of the sidebars, and what they leave to the conversation
 const DOUBLE_MS = 500; // between two clicks
 const PLACE_FIELD = 36; // columns
@@ -110,6 +111,10 @@ function openScreen(app, attach, { saved, save }) {
     whole: true,
     keys: "terminal",
     hide: () => toggle(focusedSide() ?? "left"),
+    widen(where, step) {
+      widenTo(where, widthOf(where).now + step * STEP);
+      save({ widths: asked });
+    },
     openSettings: (section) => settings.open(section),
   });
   const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
@@ -163,11 +168,18 @@ function openScreen(app, attach, { saved, save }) {
     redraw();
   }
 
+  /** As wide as it is asked for, if it can be. False if it already was. */
+  function widenTo(where, wanted) {
+    const { least, now, most } = widthOf(where);
+    const width = Math.max(least, Math.min(wanted, most));
+    if (width === now) return false;
+    asked[where] = width;
+    return true;
+  }
+
   /** The edge of a sidebar goes with the mouse, and two clicks on it give back the first width. */
   function pull(column, released) {
-    const { least, now, most } = widthOf(edge);
-    const width = Math.max(least, Math.min(edge === "left" ? column + 1 : (stdout.columns || 80) - column, most));
-    if (width !== now) [asked[edge], still] = [width, -Infinity];
+    if (widenTo(edge, edge === "left" ? column + 1 : (stdout.columns || 80) - column)) still = -Infinity;
     if (released) {
       if (Date.now() - still < DOUBLE_MS) asked[edge] = undefined;
       still = still < 0 ? 0 : Date.now();

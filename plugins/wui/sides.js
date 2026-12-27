@@ -73,7 +73,7 @@ export function createSides({ chat, nodes, on }) {
     }
   }
   for (const side of Object.values(sides)) put(side);
-  const widen = createEdges({ chat, nodes, take: (where) => stop(sides[where]), redraw: on.redraw });
+  const edges = createEdges({ chat, nodes, take: (where) => stop(sides[where]), redraw: on.redraw });
 
   const conversation = chat.querySelector("#conversation");
   const goesSideways = (node) => node !== conversation && (node.matches("input, textarea, [data-phone] .agents") || (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) || goesSideways(node.parentElement));
@@ -114,6 +114,7 @@ export function createSides({ chat, nodes, on }) {
       if (!isVisible(side, false)) on.close();
       on.redraw();
     },
+    widen: edges.widen,
     /** Takes away the drawers. @returns {boolean} whether there was one */
     close() {
       const open = Object.values(sides).filter((side) => side.open);
@@ -143,7 +144,7 @@ export function createSides({ chat, nodes, on }) {
         finger = undefined;
       }
       seen = { empty, left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
-      widen(seen);
+      edges.follow(seen);
       if (isNew(chat, "sides", Object.values(sides).map(({ where, narrow }) => [visible[where], narrow.matches]))) on.redraw(); // what they have was drawn before they had this width
       return seen;
     },

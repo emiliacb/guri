@@ -15,6 +15,7 @@ import { linksFor, wordsFor } from "./words.js";
 
 /** What goes to another conversation without leaving what is being written: how many steps, and whether only to what waits for the person. */
 const JUMPS = { "alt+up": [-1], "alt+down": [1], "ctrl+p": [-1], "ctrl+n": [1], "alt+shift+up": [-1, true], "alt+shift+down": [1, true] };
+const EDGES = { "alt+shift+left": "left", "alt+shift+right": "right" }; // to where each one moves the edge of a sidebar
 const HELD_MS = 110; // two Backspaces closer than this are one that is held down
 
 /**
@@ -30,10 +31,11 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
+ * @param {(where: string, step: 1 | -1) => void} options.widen makes a sidebar a step wider or narrower, and keeps it
  * @param {() => void} [options.menu] shows the options of the channel on the screen, in a UI that has menus
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, main, hide, menu, openSettings }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, main, hide, widen, menu, openSettings }) {
   const { state } = app;
   let chosen = 0; // in the drawer
   let hidden = false; // the drawer, until something is typed
@@ -43,7 +45,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   let taking = false; // a message that waited, to edit it
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
-  const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main });
+  const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main, inSidebar: () => sides.isOpen() });
   const changes = createChanges({ app, redraw });
   const sides = createSidebars({
     app, go, edit, tell, redraw, whole, shortcuts, seek: (start) => api.seek(start), ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
@@ -171,6 +173,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     }
     if (key === "ctrl+b" && hide) {
       hide();
+      return true;
+    }
+    if (EDGES[key] && isShortcut) {
+      widen(sides.where(), EDGES[key] === sides.where() ? -1 : 1);
       return true;
     }
     if (key === "?" && keys && isShortcut) {
