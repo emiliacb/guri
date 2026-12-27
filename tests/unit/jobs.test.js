@@ -49,7 +49,7 @@ test("the tasks that one opened in a row are one card, with how many are done", 
 });
 
 test("a clock has seconds, and then minutes", () => {
-  expect([lasted(-5), lasted(59_999), lasted(65_000), lineOf({ state: "working" })]).toEqual(["0s", "59s", "1m 05s", ""]);
+  expect([lasted(-5), lasted(59_999), lasted(65_000), lineOf({ state: "working" }), lineOf({ state: "todo", step: "" })]).toEqual(["0s", "59s", "1m 05s", "", "Not started"]);
 });
 
 test("what waits has the next one to start first, whatever the order of its channels, also with one agent", () => {

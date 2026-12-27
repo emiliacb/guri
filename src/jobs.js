@@ -19,7 +19,7 @@ export const isMet = (task) => isOver(task) && task.result !== undefined;
 const endOf = (task) => task.state === "done" ? "Goal met" : [isMet(task) ? "Goal met, archived" : "Archived", task.step].filter(Boolean).join(" ");
 
 /** The second line of a task: what it asks, what is being done or how it ended. */
-export const lineOf = (task) => (isOver(task) ? endOf(task) : task.state === "needs" ? task.needs?.text : task.until ? `${task.step} ${when(task.until)}` : task.step) ?? "";
+export const lineOf = (task) => (isOver(task) ? endOf(task) : task.state === "needs" ? task.needs?.text : task.until ? `${task.step} ${when(task.until)}` : task.step || (task.state === "todo" ? "Not started" : "")) ?? "";
 
 /**
  * What goes over a conversation: its name in `parts`, each one with the channel that it opens, its `goal`, and where a task was `asked`.
