@@ -19,7 +19,7 @@ import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { laterPaths } from "./later.js";
-import { ownPaths } from "./reading.js";
+import { keyModels, readingPaths } from "./reading.js";
 import { isKept, keptPaths, save } from "./kept.js";
 import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
@@ -331,7 +331,7 @@ export function createPaths(guri) {
     ...keptPaths(guri),
     ...bridgesPaths(guri),
     ...laterPaths(guri),
-    ...ownPaths(guri),
+    ...readingPaths(guri),
     "PUT /agents/:name/away": {
       by: "person bot", params: ["name?", "bridge?"], help: "choose where you are told of what no screen of yours has seen: the name of a service that you linked in the settings, or empty for nowhere. It only says who wrote and where",
       call: '{bridge}: chooses where the person who asks is told of what no screen of theirs has seen: the name of a service that they linked, or "" for nowhere. It only says who wrote and where, and you cannot write in it.',
@@ -536,10 +536,11 @@ export function createPaths(guri) {
     "bash/env": { help: "what the commands of a bot get in their environment, in env, and in secrets which of its values must not be in what they print", run: () => ({ env: {}, secrets: [] }) },
 
     "model/ask": {
-      params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds"], help: "the next step of a bot, from the provider or the agent that has its model",
+      by: "plugin", params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds"], help: "asking a model that spends your key, as often and with whatever it wants",
       /** With the key or the account that its path says it needs. */
       async run({ model, ...request }, who) {
         const payer = who.starter ?? who.person;
+        if (who.plugin && !keyModels(guri).includes(model)) throw new Fatal(`a plugin can only ask the models that spend a key of guri, and not ${model}`, 403);
         const { path, account } = guri.models.find(({ name }) => name === model) ?? {};
         if (!path) throw new Fatal(`no provider offers the model ${model}`);
         const { key } = guri.paths.get(path);

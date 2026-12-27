@@ -125,7 +125,7 @@ test("what a program asked guri for ends with it, and with a stop", async () => 
 test("a plugin asks guri only for what it says, for who asked it, and while it does it", async () => {
   const dir = createData();
   addPlugin(dir, "peek", "export const peek = ({ path, input }, { call }) => { globalThis.callOfPeek = call; return call(path, input); }; export const own = (_, who) => who; export const before = (input, { call }) => call(input.again ?? \"agent/place\", input);", {
-    about: { title: "Peek", help: "Looks", uses: ["GET /channels", "GET /messages", "GET /paths", "POST /invites", "model/ask"] },
+    about: { title: "Peek", help: "Looks", uses: ["GET /channels", "GET /messages", "GET /paths", "POST /invites", "agent/wake"] },
     "POST /peek": { function: "peek", help: "asks", by: "person", params: ["path", "input?"] },
     "peek/own": { function: "own", help: "says who asked" },
     "GET /health": "peek",
@@ -142,7 +142,7 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
   expect(await peek(ana, "GET /channels")).toEqual(await ana.ask("GET /channels"));
   expect(JSON.stringify(await peek(emilia, "GET /messages", { channel: "guri/emilia" }))).toContain("PRIVATE");
   await expect(peek(ana, "GET /messages", { channel: "guri/emilia" })).rejects.toMatchObject({ status: 403, message: "#guri/emilia is private" });
-  for (const path of ["GET /agents", "secret/read", "program/run", "model/ask", "POST /invites"]) await expect(peek(emilia, path, { name: "x" })).rejects.toMatchObject({ status: 403, message: `the plugin peek cannot ask for ${path}` });
+  for (const path of ["GET /agents", "secret/read", "program/run", "agent/wake", "POST /invites"]) await expect(peek(emilia, path, { name: "x" })).rejects.toMatchObject({ status: 403, message: `the plugin peek cannot ask for ${path}` });
   const { signal, ...who } = await peek(ana, "peek/own");
   expect(who).toEqual({ person: "ana", dir, owner: "emilia", url: guri.url, origins: guri.origins, address: "this computer", screen: { id: expect.any(Number) } });
   expect(await emilia.ask("GET /health?path=GET%20%2Fhealth")).toEqual({ ok: true }); // the one that it replaced
