@@ -236,7 +236,7 @@ function people(guri, { person: me }) {
     const inside = role === "guest" ? places.filter(({ path }) => guri.isIn(name, path)) : [];
     const free = role === "guest" ? places.filter((one) => !inside.includes(one)).map(({ id, path }) => ({ value: id, title: `#${path}` })) : [];
     return [
-      choice(`person.${name}.role`, "Role", help, { value: role, choices: roles, change: change("PUT /agents/:name/role", { name }, "role") }),
+      choice(`person.${name}.role`, "Role", ROLE_HELP[role], { value: role, choices: roles, change: change("PUT /agents/:name/role", { name }, "role") }),
       free.length && action(`person.${name}.add`, "Add to a channel", "And to the ones inside it. They read all that was written there", { label: "Add", fields: [{ name: "channel", title: "The channel", type: "choice", value: free[0].value, choices: free }], change: change("PUT /channels/:channel/members/:name", { name }) }),
       ...inside.filter(({ path }) => !inside.some((one) => path.startsWith(`${one.path}/`))).map(({ id, path }) => ending(`person.${name}.out.${id}`, `#${path}`, "They read and write in it", "Take out", `@${name} does not see #${path} anymore`, change("DELETE /channels/:channel/members/:name", { name, channel: id }))),
       (isOwner || (!password && !salt)) && action(`person.${name}.invite`, password ? "Give a new password" : "Invite again", password ? "For who lost theirs. With it they lose the accounts that they connected" : "What they wrote is still there", { label: "Get a link", confirm: role === "guest" ? undefined : confirm, change: inviting({ name }) }),
