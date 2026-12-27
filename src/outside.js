@@ -1,9 +1,9 @@
-/** The side of the gateway of a turn that runs in a machine with inside.js. Its host only has to run a program, with `host/<name>/turn`, and write a file, with `host/<name>/run`. */
+/** The side of the gateway of a turn that runs in a machine with in-machine.js. Its host only has to run a program, with `host/<name>/turn`, and write a file, with `host/<name>/run`. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 
-const FILES = ["follow.js", "inside.js", "loop.js"];
+const FILES = ["follow.js", "in-machine.js", "loop.js"];
 const sh = (script) => ["/bin/sh", "-c", script];
 
 /**
