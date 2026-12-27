@@ -109,7 +109,6 @@ function openScreen(app, attach, { saved, save, image }) {
     showsHalf: false,
     copier: copy,
     redraw: refresh,
-    whole: true,
     keys: "terminal",
     hide: () => toggle(focusedSide() ?? "left"),
     widen(where, step) {

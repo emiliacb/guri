@@ -54,6 +54,7 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
     update(now) {
       const { items, chosen } = navigation.drawer();
       keep(list, items, { key: keyOf, update, make: (item) => Object.assign(make(item), { value: keyOf(item) }) });
+      list.classList.toggle("with-operators", items.some(({ writes }) => writes));
       const isWritten = now !== asked || turned !== now.turn;
       if (isWritten) {
         pieces.replaceChildren(...(now.pieces ?? []).map((piece, at) => Object.assign(button("drop", "piece", element("span", "", operatorText(piece)), icon("x", { size: 12 })), { at, ariaLabel: `Remove ${operatorText(piece)}` })));

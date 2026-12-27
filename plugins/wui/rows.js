@@ -1,7 +1,7 @@
 /** The rows of what a part of the sidebars has inside. What is done with them is in sidebar.js. */
 import { avatar } from "./avatar.js";
 import { createAgents } from "./agents.js";
-import { button, element, named } from "./element.js";
+import { button, element, hide, named, say } from "./element.js";
 import { smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { jobNode, partNode, talkNode, updateJob, updateTalk } from "./jobs.js";
@@ -44,8 +44,8 @@ function headerNode() {
 
 function updateHeader(node, { title, folded, count }) {
   const [open] = node.children;
-  open.querySelector(".name").textContent = title;
-  open.querySelector(".total").textContent = folded ? count : "";
+  say(open.querySelector(".name"), title);
+  say(open.querySelector(".total"), folded ? count : "");
   open.setAttribute("aria-expanded", String(!folded));
   node.classList.toggle("folded", Boolean(folded));
 }
@@ -62,13 +62,13 @@ function updateChannel(node, row, app) {
   const name = view || depth ? title : title.replace(/^[@#]/, ""); // the icon says it
 
   if (isNew(node, "lead", [place, row.private, more, depth, app.colorOf(place?.slice(1))])) open.children[0].replaceChildren(leadOf(row, app));
-  open.children[1].textContent = name;
-  open.children[2].textContent = text;
+  say(open.children[1], name);
+  say(open.children[2], text);
   open.title = [name, text].filter(Boolean).join(" · ");
   node.style.setProperty("--depth", depth);
   node.classList.toggle("nested", depth > 0);
   node.classList.toggle("unseen", hasNews);
-  dot.hidden = !hasNews;
+  hide(dot, !hasNews);
   if (isNew(node, "acts", [actions, view, more, row.empty, phone.matches])) acts.replaceChildren(
     ...(phone.matches ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
     ...(row.empty ? [] : [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")]),
