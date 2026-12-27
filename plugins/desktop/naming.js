@@ -44,7 +44,7 @@ export function createNaming({ window, redraw, focus }) {
       const look = { size: 15, weight: 600 };
       return row({ key: "name box", h: 32, px: 6, minw: 48, radius: 8, fill: "raised", border: "accent" }, col({ shrink: true },
         text(window.field(FIELD).text, { ...look, color: "#00000000", pr: 2 }),
-        col({ pin: [0, 0, 0, 0] }, { t: "field", key: FIELD, value: asked.start, picked: true, label: asked.hint, color: "text", line: 18, ...look, submit: ["naming", "finish"], keys: { escape: ["naming", "leave"] }, wide: true })));
+        col({ pin: [0, 0, 0, 0] }, { t: "field", key: FIELD, value: asked.start, picked: true, label: asked.hint, color: "text", line: 22.5, ...look, submit: ["naming", "finish"], keys: { escape: ["naming", "leave"] }, wide: true })));
     },
   };
   return naming;

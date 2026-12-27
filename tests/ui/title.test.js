@@ -41,10 +41,12 @@ test("in the browser the name is written in its place: Enter and a click outside
   await write("#trips/north");
   await reads("north");
   const left = () => value('Math.round(document.querySelector("#header h1 .last .said, #header h1 .last input").getBoundingClientRect().left)');
-  const before = await left();
+  const wide = () => value('document.querySelector("#header h1 .last").offsetWidth');
+  const [before, width] = [await left(), await wide()];
   await click("#header button.last");
   await has("#header h1 input");
   expect(await left()).toBe(before);
+  expect(Math.abs(await wide() - width)).toBeLessThan(3);
   await browser.cdp("Input.insertText", { text: "never" });
   await press("Escape");
   await gone("#header h1 input");
