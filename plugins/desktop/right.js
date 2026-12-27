@@ -39,7 +39,7 @@ export function rightTree(app, { tabs, rows, current, chosen, onBar }, width, ov
     col({ key: "work list", scroll: "y", grow: 1, basis: 0, px: 10, pt: 8, pb: 10, wide: true },
       head(PARTS.needs), rows.filter((one) => one.part === "needs").map(draw),
       !rows.some((one) => one.part === "needs") && text("Nothing needs you.", { key: "nothing", enter: "line", size: 13, color: "quiet", px: 8, py: 6 }),
-      partOf("working"), partOf("waiting"), partOf("goals"), partOf("done")),
+      partOf("working"), partOf("stopped"), partOf("todo"), partOf("waiting"), partOf("goals"), partOf("done")),
     archived && col({ key: "archived", enter: "line", wide: true, px: 10, pt: 7, pb: 8, maxh: 300, sides: [1, 0, 0, 0] },
       row({ key: "work archived", h: 28, px: 8, gap: 4, radius: 8, wide: true, group: true, role: "button", label: `Archived, ${archived.count}`, expanded: !archived.folded, ...(rows.indexOf(archived) === chosen && { ring: true }), do: ["row", archived.id, "right"] },
         icon("chevron-down", { size: 13, lit: "text", turn: archived.folded ? -90 : 0 }), text(PARTS.archived, { size: 12, weight: 600, color: "quiet", lit: "text" }), archived.folded && text(archived.count, { size: 10, weight: 500, tabular: true, color: "quiet", lit: "text", pl: 4 })),

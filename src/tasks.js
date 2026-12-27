@@ -15,7 +15,7 @@ const CHECK_MS = 60_000; // the longest timer: one does not count while the comp
 const AGAIN = "Try again";
 const SKIP = "Archive and skip it";
 const ANYWAY = "Go on anyway";
-const COLUMN = { needs: "blocked", working: "in progress", waiting: "blocked", done: "done" }; // one that is archived is in none
+const COLUMN = { needs: "blocked", working: "in progress", todo: "to do", waiting: "blocked", stopped: "blocked", done: "done" }; // one that is archived is in none
 const COLUMNS = ["to do", "in progress", "blocked", "done"];
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
@@ -23,10 +23,11 @@ const COLUMNS = ["to do", "in progress", "blocked", "done"];
 /** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Task `rows` are its messages with a text */
 /**
  * What a screen shows of a task. `step` is a line of what happens with it, `since` when that state started, `waits` the tasks that it waits for, and `until` the time.
+ * What is todo or waiting goes on alone: the first has not started, and the other waits for a time or for the tasks that it opened. What was stopped only goes on when somebody writes in it.
  * One is done when its goal was met, and archived when it was put away, met or not, with the agent that did it in `step`: it has a `result`, which can be empty, only if it was met.
- * `column` is the one of a board: to do until its agent has worked, and blocked while it waits for the person, for another task or for a time. A status with the
+ * `column` is the one of a board: to do until its agent has worked, and blocked while it needs the person, waits or was stopped. A status with the
  * name of one puts it there until something new happens. In done, a person says that its goal was met, and taking a done one out opens it again.
- * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, since: number, waits: number[], until?: number, result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
+ * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "todo" | "waiting" | "stopped" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, since: number, waits: number[], until?: number, result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
  */
 
 /** The path of a new channel inside another one, whose name is the first words of a text. */
@@ -107,6 +108,14 @@ export function createTasks(guri) {
   /** The open tasks that the agent of one opened in it. */
   const openedIn = ({ channel, agent }) => [...known.values()].filter((one) => one.opening.content.task.from === channel && one.opening.author === agent && !isDone(one.channel) && !isArchived(one)).map((one) => one.channel);
 
+  /** How many tasks cannot start because one does not go on, also through others. */
+  function behind(channel) {
+    const found = new Set([channel]);
+    for (const one of found) for (const task of known.values()) if (!isArchived(task) && heldBy(task, guri.stateOf(task.agent, task.channel)).includes(one)) found.add(task.channel);
+    const count = found.size - 1;
+    return count ? ` · ${count} ${count === 1 ? "task" : "tasks"} after it` : "";
+  }
+
   /** What happens in a task, without where somebody put it. */
   function stateOf(task) {
     const { channel } = task;
@@ -116,28 +125,27 @@ export function createTasks(guri) {
     if (isArchived(task)) return row("archived", guri.agent(archived.by)?.model ? `by ${archived.by}` : "", archived.at, { result: archived.as === "done" ? lastWord(task)?.content.end?.done ?? "" : undefined });
 
     const stop = stopOf(task);
-    if (stop) return row("waiting", `Stopped by ${stop.content.by}`, stop.at);
+    if (stop) return row("stopped", `Stopped by ${stop.content.by}${behind(channel)}`, stop.at);
     const state = guri.stateOf(agent, channel);
     const work = next(state);
     if (work) return row("working", work.type === "tool" ? `Using ${work.open.call.name}` : "Thinking", startOf(askedIn(work.rows)));
-    const after = (waits, since) => row("waiting", `After ${waits.map(nameOf).join(", ")}`, since, { waits });
     const held = heldBy(task, state);
     const running = held.filter((one) => !isArchived(known.get(one)));
-    if (running.length) return after(running, opening.at);
+    if (running.length) return row("todo", `After ${running.map(nameOf).join(", ")}`, opening.at, { waits: running });
     if (held.length) {
       const question = { text: `Go on without ${held.map(nameOf).join(", ")}?`, why: "It was to be done before this one, and it was archived without being done.", options: [{ title: ANYWAY }] };
       return row("needs", "", Math.max(...held.map((one) => known.get(one).opening.content.archived.at)), { needs: { id: opening.id, failed: false, text: question.text, questions: [question] } });
     }
 
     const word = lastWord(task);
-    if (!word) return row("waiting", "Not started", opening.at, { column: "to do" });
+    if (!word) return row("todo", "", opening.at);
     const { text, failed, end } = word.content;
     if (end?.done !== undefined) return row("done", "", word.at, { result: end.done });
-    if (end?.reopened) return row("waiting", "Open again", word.at, { column: "in progress" });
+    if (end?.reopened) return row("stopped", `Open again${behind(channel)}`, word.at);
     const until = untilOf(task, word);
-    if (until) return row("waiting", "Waits until", word.at, { until });
+    if (until) return row("waiting", "Waiting until", word.at, { until });
     const opened = openedIn(task);
-    if (!failed && !end && opened.length) return after(opened, word.at);
+    if (!failed && !end && opened.length) return row("waiting", `Waiting for ${opened.map(nameOf).join(", ")}`, word.at, { waits: opened });
 
     const why = end?.failed ?? (failed ? text : undefined);
     const questions = end?.questions ?? [{ text: why ?? (text || "It ended without saying anything"), options: why === undefined ? [] : [{ title: AGAIN }, { title: SKIP, note: "What waits for it goes on without it" }] }];

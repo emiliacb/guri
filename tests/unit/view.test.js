@@ -18,7 +18,7 @@ test("a board has its cards in columns, and an empty column stays", () => {
   ] });
   expect([kind, items, columns.map(({ title, cards }) => [title, cards.length])]).toEqual(["board", [], [["Needs attention", 1], ["Waiting", 0]]]);
   expect(columns[0].cards[0]).toMatchObject({ title: "prices", text: "the plans", note: "", agent: "claude", mark: true, live: false, actions: [{ key: "1", input: { channel: 31 } }] });
-  expect(readView({ kind: "board", columns: [{ title: "a", cards: [{ id: 1, title: "b", note: "Waits until", at: new Date(2040, 0, 31, 9, 5).getTime() }] }] }).columns[0].cards[0].note).toMatch(/^Waits until 31 Jan.* 09:05$/);
+  expect(readView({ kind: "board", columns: [{ title: "a", cards: [{ id: 1, title: "b", note: "Waiting until", at: new Date(2040, 0, 31, 9, 5).getTime() }] }] }).columns[0].cards[0].note).toMatch(/^Waiting until 31 Jan.* 09:05$/);
   expect(() => readView({ kind: "board", columns: [{ title: "a", cards: [{ id: 1 }] }] })).toThrow("each card needs an id and a title");
 });
 

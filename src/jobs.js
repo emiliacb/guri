@@ -6,7 +6,7 @@ import { when } from "./thread.js";
 import { byId, line, titleOf } from "./view.js";
 
 /** The parts by the state of what is in them, in their order. */
-export const PARTS = { needs: "Needs attention", working: "Working now", waiting: "Waiting", goals: "Goals", done: "Done", archived: "Archived" };
+export const PARTS = { needs: "Needs attention", working: "Working now", stopped: "Stopped", todo: "To do", waiting: "Waiting", goals: "Goals", done: "Done", archived: "Archived" };
 const ARCHIVED = "/archived"; // the row that folds them
 
 export const hasTask = ({ task }) => Boolean(task);
@@ -83,8 +83,8 @@ export function inTurn(places) {
 const titleIn = ({ name }) => name.split("/").at(-1);
 
 /**
- * The tabs by agent, and the rows of the subchannels with a goal of the one that is chosen, or of all. What needs the person and what works is in the order in
- * which it started, what waits has the next one to start first, and the ones that are over have the last one first. The archived ones are below a row that is folded until it is opened.
+ * The tabs by agent, and the rows of the subchannels with a goal of the one that is chosen, or of all. What needs the person, works or was stopped is in the order in
+ * which it started, what will go on alone has the next one to start first, and the ones that are over have the last one first. The archived ones are below a row that is folded until it is opened.
  * @param {any[]} places what app.places() gives
  * @param {any[]} agents what app.agents() gives
  * @param {{ only?: string, folded?: boolean }} [shown] `only` is the name of an agent
@@ -96,7 +96,7 @@ export function workOf(places, agents, { only, folded = true } = {}) {
   const current = bots.includes(only) ? only : undefined;
   const needy = (name) => all.some(({ task }) => task.agent === name && task.state === "needs");
   const rowsIn = (part) => inTurn(all.filter(({ task }) => task.state === part)
-    .sort((a, b) => part === "waiting" ? (a.task.until ?? 0) - (b.task.until ?? 0) || a.id - b.id : isOver({ state: part }) ? b.task.since - a.task.since : a.task.since - b.task.since))
+    .sort((a, b) => ["todo", "waiting"].includes(part) ? (a.task.until ?? 0) - (b.task.until ?? 0) || a.id - b.id : isOver({ state: part }) ? b.task.since - a.task.since : a.task.since - b.task.since))
     .filter(({ task }) => !current || task.agent === current)
     .map((place) => ({ ...place, agent: place.task.agent, title: titleIn(place), text: lineOf(place.task), part, news: part === "needs" }));
   const others = goals.filter((place) => !hasTask(place))
@@ -106,6 +106,6 @@ export function workOf(places, agents, { only, folded = true } = {}) {
 
   return {
     tabs: [{ title: "All", current: !current }, ...bots.map((name) => ({ title: name, path: name, current: name === current, news: needy(name) }))],
-    rows: [...["needs", "working", "waiting"].flatMap(rowsIn), ...others, ...rowsIn("done"), ...(archived.length ? [{ id: ARCHIVED, title: PARTS.archived, name: "", part: "archived", header: true, folded, count: archived.length }, ...(folded ? [] : archived)] : [])],
+    rows: [...["needs", "working", "stopped", "todo", "waiting"].flatMap(rowsIn), ...others, ...rowsIn("done"), ...(archived.length ? [{ id: ARCHIVED, title: PARTS.archived, name: "", part: "archived", header: true, folded, count: archived.length }, ...(folded ? [] : archived)] : [])],
   };
 }

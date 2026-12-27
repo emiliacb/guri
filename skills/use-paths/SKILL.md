@@ -120,7 +120,7 @@ A channel can be its id, its path, or @name for the private conversation with th
 
 A message whose text changed has in `edited` the `author` and the `at` of the last change, and how many `versions` there are.
 
-A channel that is a task has it in `task`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `waiting` or `done`, the `step` where it is, `since` when, the tasks that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. TaskRow in src/tasks.js says it.
+A channel that is a task has it in `task`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `todo`, `waiting`, `stopped`, `done` or `archived`, the `step` where it is, `since` when, the tasks that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. TaskRow in src/tasks.js says it.
 
 `GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
 
