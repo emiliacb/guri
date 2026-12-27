@@ -1,12 +1,13 @@
 /** The text of a message, as the nodes that draw it. */
 import { pageOf, parseMarkdown } from "guri/ui";
-import { col, row, text } from "./elements.js";
+import { col, row, stickerNode, text } from "./elements.js";
 
 const SIZE = 15;
 const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
 const HEADINGS = [{ size: 19.05, track: -0.01 }, { size: 16.95 }];
 const LINK = /\[\[([^[\]\n]+)\]\]/; // to another page, in one
 const LARGEST = { width: 420, height: 320 }; // of an image
+const STICKER = 160;
 
 const isPage = ({ pages }) => Boolean(pages); // only pages.js gives them
 
@@ -64,11 +65,12 @@ function imageNode(app, name, [width, height], key) {
 
 /**
  * @param {any} app
- * @param {{ text: string, images?: Record<string, [number, number]> }} content of a message, with the images that the gateway says that it has
+ * @param {{ text: string, images?: Record<string, [number, number]>, sticker?: string }} content of a message, with the images that the gateway says that it has, or its sticker
  * @param {string} key of the message, so each code has its own
  * @returns {any[]}
  */
-export function markdownNodes(app, { text: source, images = {} }, key) {
+export function markdownNodes(app, { text: source, images = {}, sticker }, key) {
+  if (sticker) return [stickerNode(source, sticker, STICKER, { key: `${key} sticker` })];
   const names = Object.keys(images);
   return (names.length ? source.split(new RegExp(`\\[image (${names.join("|")})\\]`)) : [source]).flatMap((piece, i) => {
     if (i % 2) return [imageNode(app, piece, images[piece], `${key} image ${i}`)];

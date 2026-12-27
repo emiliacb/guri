@@ -44,6 +44,7 @@ export function composerTree(app, { written, words, waiting, busyWith, far, hint
         col({ wide: true, px: 14, pt: 12, pb: 4 }, { t: "field", key: "draft", away, long: true, wide: true, minh: 23, maxh: 304, size: 15, color: "text", label: "Message", submit: ["send"], hint: hint ?? (name ? `Message ${name}` : "Go to a channel to write in it") }),
         row({ wide: true, gap: 2, px: 8, pt: 4, pb: 8 },
           iconButton("image", "Attach images", ["images"], { help: "Attach images. They can be pasted or dropped too" }),
+          iconButton("sticker", "Stickers", ["stickers", "toggle"], { key: "stickers" }),
           space(),
           waits && text("Waits until the work ends", { size: 12, color: "quiet", pr: 8 }),
           row({ key: "send", w: 32, h: 32, radius: 9, center: true, sinks: !off, role: "button", label, help: label, helpkeys: [stops ? "Esc" : "Enter"], fill: off ? "selected" : stops ? "text" : "accent", off, do: stops ? ["stop"] : ["send"] },

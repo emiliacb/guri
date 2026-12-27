@@ -17,6 +17,7 @@ import { barOf, createMenu } from "./menu.js";
 import { questionKeys, questionTree } from "./questions.js";
 import { RIGHT, rightTree } from "./right.js";
 import { createSettings } from "./settings.js";
+import { createStickers } from "./stickers.js";
 import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
 
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
@@ -46,6 +47,10 @@ export function createChat({ app, window, image, address }) {
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
+  const stickers = createStickers({ app, window, form, send(words) {
+    window.send({ end: `thread ${channel}` });
+    app.send(words, channel);
+  } });
   const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   const center = createCenter({ app, navigation, menu, form, edits, redraw });
@@ -105,7 +110,7 @@ export function createChat({ app, window, image, address }) {
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
     const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (center.isAlone() ? "header" : "place"), state.notice) : undefined;
-    window.show("over", col({ pin: [0, 0, 0, 0] }, over, menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
+    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
   }
 
   /** A board has all that is at the right. */
@@ -126,6 +131,7 @@ export function createChat({ app, window, image, address }) {
       [channel, place, size, far] = [state.channel, shownView?.path, PAGE, false];
       edits.leave();
       naming.leave();
+      stickers.leave();
       over = false;
       focus = "draft";
     }
@@ -140,7 +146,7 @@ export function createChat({ app, window, image, address }) {
     const asked = center.isAlone() ? undefined : navigation.question.shown();
     const drawer = navigation.drawer();
     const sidebar = navigation.sidebar("left", seen);
-    images.want(shown.flatMap(({ content }) => Object.keys(content.images ?? {})));
+    images.want([...shown.flatMap(({ content }) => [...Object.keys(content.images ?? {}), content.sticker]), ...drawer.items.map(({ sticker }) => sticker), ...stickers.files()].filter(Boolean));
     drawClocks();
     const room = window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0);
     const goal = !center.isAlone() && goalTree(app);
@@ -155,7 +161,7 @@ export function createChat({ app, window, image, address }) {
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
     drawOver();
-    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : small || (edits.isOpen() && !isLog) || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() && !navigation.center.hasKeys() ? {} : { ...(asked && questionKeys(asked)), ...((shownView || navigation.center.hasKeys()) && center.keys()), ...(over && isNarrow() && { escape: ["side", "right"] }) }, isFree());
+    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : stickers.isOpen() ? stickers.keys() : small || (edits.isOpen() && !isLog) || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() && !navigation.center.hasKeys() ? {} : { ...(asked && questionKeys(asked)), ...((shownView || navigation.center.hasKeys()) && center.keys()), ...(over && isNarrow() && { escape: ["side", "right"] }) }, isFree());
     const bar = barOf(navigation.shortcuts, settings.isWaiting());
     if (JSON.stringify(bar) !== JSON.stringify(shownBar)) window.send({ menu: shownBar = bar });
     follow();
@@ -293,6 +299,7 @@ export function createChat({ app, window, image, address }) {
       if (back && edits) field.set([back.text, field.text()].filter(Boolean).join("\n"));
     },
     send,
+    stickers: (...what) => stickers.act(...what),
     images: () => window.send({ pick: { title: "Attach images", do: ["attach"] } }),
     "center message": (id) => window.send({ center: `around message ${id}` }),
     end: () => window.send({ end: `thread ${channel}` }),
@@ -333,6 +340,7 @@ export function createChat({ app, window, image, address }) {
   function takeMore({ act: [name, , , where], x, y, files, data, far: isFar, above, ...more }, id) {
     if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
     else if (name === "attach" && files?.length) attach(() => images.attach(files));
+    else if (name === "sticker" && files?.length) stickers.make(files);
     else if (name === "selected") {
       navigation.copy(selectedText(app, more, app.messages(channel)), copier);
       if (!navigation.small()) focus = "draft"; // the text took the keys
