@@ -60,7 +60,7 @@ export function createCenterPage({ node, app, navigation, on }) {
   }
 
   node.append(log, body, note);
-  createCarry(node, center.move);
+  createCarry(node, center);
   node.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     if (!pressed && getSelection().isCollapsed && !target.closest("form, .writer, .late")) on.close();
@@ -95,7 +95,7 @@ export function createCenterPage({ node, app, navigation, on }) {
       else if (view.kind === "profile") drawProfile(log, view, app);
       else draw[view.kind](body, view, view.kind === "pages" ? note : app);
       note.hidden = !view.note;
-      note.textContent = view.note;
+      if (isNew(note, "words", [view.note, view.filters?.on])) note.replaceChildren(view.note, ...(view.note && view.filters?.on ? [Object.assign(button("run", "stop button small-button", "Clear"), { stop: "clear" })] : []));
       note.classList.toggle("problem", view.failed);
       const chosen = center.chosen();
       for (const one of node.querySelectorAll(".stop")) one.classList.toggle("chosen", one.stop === chosen);

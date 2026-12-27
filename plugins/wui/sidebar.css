@@ -104,7 +104,6 @@ nav { --rail: 18px; }
 #right .tabs { flex: none; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 #right:not(.drawer > nav) .top { display: none; }
 #right:not(.drawer > nav) .agent { height: 39px; } /* with the air of .tabs and its line, as tall as the header of the center */
-#right .agents { max-width: none; }
 #right .list { padding-top: 8px; }
 .chat-over:not(:empty) { flex: none; border-bottom: 1px solid var(--line); background: var(--raised); }
 .row.chat-line { height: 40px; border-radius: 0; color: var(--text); }

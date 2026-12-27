@@ -1,4 +1,4 @@
-/** A card of a board goes to another column with the mouse, or with a finger that holds it first. It follows the hand, and goes to its place when it is let go. */
+/** A card of a board goes to another column, or to another place of one, with the mouse, or with a finger that holds it first. It follows the hand, and goes to its place when it is let go. */
 const MOVED = 5; // px that a hand moves in a click
 const HOLD = 300; // ms that a finger stays on a card to take it, because before that it moves the board
 const SLOP = 8; // px that it can move meanwhile
@@ -10,9 +10,9 @@ const frame = () => new Promise(requestAnimationFrame);
 
 /**
  * @param {HTMLElement} board what scrolls
- * @param {(id: any, to: number) => void} move `to` is the number of the column
+ * @param {{ move: (id: any, to: number, at?: number) => void, takesPlace: (id: any, to: number) => boolean }} center `to` is the number of the column, and `at` the place in it if it takes one
  */
-export function createCarry(board, move) {
+export function createCarry(board, { move, takesPlace }) {
   let hand; // where it took a card, and where it is
   let ghost; // the card that follows it, over all of the page
   let landing;
@@ -21,15 +21,42 @@ export function createCarry(board, move) {
 
   const columns = () => [...board.querySelectorAll(".board > section")];
   const under = () => Math.max(0, columns().findLastIndex((one) => one.getBoundingClientRect().left <= hand.x));
-  const isOut = () => hand.y < board.getBoundingClientRect().top;
+  function isOut() {
+    const { left, top } = board.getBoundingClientRect();
+    return hand.y < top || hand.x < left;
+  }
+  const cardsIn = (to) => [...columns()[to].querySelectorAll(".goal-card")].filter((card) => card !== hand.card);
+  /** The place of a column where it would go, by the middle of its cards. */
+  function placeIn(to) {
+    if (!takesPlace(ghost.stop, to)) return;
+    const below = cardsIn(to).findIndex((card) => {
+      const { top, height } = card.getBoundingClientRect();
+      return hand.y < top + height / 2;
+    });
+    return below < 0 ? cardsIn(to).length : below;
+  }
+
+  /** Draws a line where it would go, but not where it already is. */
+  function mark(to, at) {
+    const cards = to === undefined || at === undefined ? [] : cardsIn(to);
+    const { previousElementSibling: above, nextElementSibling: below } = hand?.card ?? {};
+    const [before, after] = [cards[at], cards[at - 1]];
+    const isThere = before ? before === below : !after || after === above;
+    for (const card of board.querySelectorAll(".goal-card")) {
+      card.classList.toggle("line-over", !isThere && card === before);
+      card.classList.toggle("line-under", !isThere && !before && card === after);
+    }
+  }
 
   function follow() {
     if (!ghost) return;
-    const { left, right } = board.getBoundingClientRect();
+    const { left, right, top, bottom } = board.getBoundingClientRect();
     board.scrollLeft += hand.x < left + EDGE ? -STEP : hand.x > right - EDGE ? STEP : 0;
+    board.scrollTop += isOut() ? 0 : hand.y < top + EDGE ? -STEP : hand.y > bottom - EDGE ? STEP : 0;
     ghost.style.transform = `translate(${hand.x - hand.from.x}px, ${hand.y - hand.from.y}px) rotate(1.5deg)`;
     const at = isOut() ? undefined : under();
-    for (const [i, one] of columns().entries()) one.classList.toggle("over", i === at);
+    for (const [i, one] of columns().entries()) one.classList.toggle("aimed", i === at);
+    mark(at, at === undefined ? undefined : placeIn(at));
     requestAnimationFrame(follow);
   }
 
@@ -49,11 +76,12 @@ export function createCarry(board, move) {
   }
 
   async function land(to) {
-    const [{ card: taken }, node] = [hand, ghost];
+    const [{ card: taken }, node, at] = [hand, ghost, to === undefined ? undefined : placeIn(to)];
+    mark();
     ghost = hand = undefined;
     board.classList.remove("carrying");
-    for (const one of columns()) one.classList.remove("over");
-    if (to !== undefined) move(node.stop, to);
+    for (const one of columns()) one.classList.remove("aimed");
+    if (to !== undefined) move(node.stop, to, at);
     await frame(); // it is drawn in its new place
     await frame();
     taken.classList.remove("taken");

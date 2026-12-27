@@ -4,10 +4,10 @@ import { FLOATING, act, avatar, badge, col, dot, icon, iconButton, row, text } f
 
 const DRAWER = 300;
 
-/** All the agents, or one. It is over the chats and over a board. */
-export function agentTabs(app, tabs, isChosen, maxw, h = 46) {
-  return row({ key: "agents", scroll: "x", drags: true, shrink: true, maxw, gap: 2, role: "navigation", label: "Agents" }, tabs.map(({ title, path, current, news }) => row({
-    key: `agent ${path ?? "all"}`, h, minw: 46, radius: 12, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: `The work of ${path ?? "all the agents"}`, checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ring: isChosen }),
+/** All the agents, or one. */
+function agentTabs(app, tabs, isChosen) {
+  return row({ key: "agents", scroll: "x", drags: true, shrink: true, gap: 2, role: "navigation", label: "Agents" }, tabs.map(({ title, path, current, news }) => row({
+    key: `agent ${path ?? "all"}`, h: 39, minw: 46, radius: 12, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: `The work of ${path ?? "all the agents"}`, checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ring: isChosen }),
   }, path ? avatar(app, path, 32) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(5, 5, { key: `needs ${path}`, label: `${path} needs you`, role: "status" }))));
 }
 
@@ -40,7 +40,7 @@ export function rightTree(app, { tabs, rows, note, current, chosen, onBar }, wid
   const folds = rows.filter(({ header }) => header);
   return col({ moves, w: over ? DRAWER : width, tall: true, pl: 1, fill: "side", sides: [0, 0, 0, 1], ...(over && { shadow: FLOATING }), role: "complementary", label: "What the agents do" },
     over && row({ h: 52, pr: 10, wide: true, end: true }, iconButton("panel-right", "Hide the right sidebar", ["side", "right"])),
-    row({ h: 52, py: 6, px: 10, wide: true, drag: true, sides: [0, 0, 1, 0] }, agentTabs(app, tabs, onBar, undefined, 39)),
+    row({ h: 52, py: 6, px: 10, wide: true, drag: true, sides: [0, 0, 1, 0] }, agentTabs(app, tabs, onBar)),
     talk && talkRow(talk, rows.indexOf(talk) === current, rows.indexOf(talk) === chosen),
     col({ key: "work list", scroll: "y", grow: 1, basis: 0, px: 10, pt: 8, pb: 10, wide: true },
       note && text(note, { key: "nothing", enter: "line", size: 13, color: "quiet", px: 8, py: 6 }),
