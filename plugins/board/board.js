@@ -1,6 +1,5 @@
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, readJson } from "guri";
+import { Fatal, readJson, writeWhole } from "guri";
 import { FIRST, checkedOf, inTurn } from "guri/ui";
 import { OFF, chosen, tellAll } from "./summaries.js";
 
@@ -19,7 +18,7 @@ function chosenBy({ dir, person }, change) {
   const path = join(dir, "board.json");
   const all = readJson(path);
   const mine = { ...FIRST, ...all[person], ...change };
-  if (change) writeFileSync(path, JSON.stringify({ ...all, [person]: mine }));
+  if (change) writeWhole(path, JSON.stringify({ ...all, [person]: mine }));
   return mine;
 }
 
