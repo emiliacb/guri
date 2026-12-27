@@ -1,5 +1,9 @@
-/** A picture as the screens get it: made again here and small, so nothing of the file that a site sent goes on. */
+/**
+ * A picture as the screens get it: made again here and small, so nothing of the file that a site sent goes on, but a GIF that moves
+ * and one in SVG.
+ */
 const PIXELS = 40_000_000;
+const MOVING = 4 * 1024 * 1024; // a larger GIF does not move: all of them are kept and sent whole
 const VECTOR = 1024 * 1024;
 
 /** One in SVG stays as it is: a screen only draws it as a picture, where no script runs and nothing else is loaded. */
@@ -12,14 +16,18 @@ function vectorOf(body) {
   return { type: "image/svg+xml", data: body.toString("base64"), ...(width > 0 && height > 0 && { width, height }) };
 }
 
-/** @returns {Promise<{ type: string, data: string, width?: number, height?: number }>} in base64 */
-export async function pictureOf(type, body, largest) {
+/**
+ * @param {boolean} [moves] a GIF goes as it is, with one of its pictures in `still`
+ * @returns {Promise<{ type: string, data: string, still?: string, width?: number, height?: number }>} in base64
+ */
+export async function pictureOf(type, body, largest, moves) {
   if (type.startsWith("image/svg")) return vectorOf(body);
   const image = new Bun.Image(body);
-  const { width, height } = await image.metadata();
+  const { width, height, format } = await image.metadata();
   if (width * height > PIXELS) throw new Error("it is too large");
   const scale = Math.min(1, largest / Math.max(width, height));
   const size = [width, height].map((side) => Math.max(1, Math.round(side * scale)));
-  const data = await image.resize(...size).webp({ quality: 82 }).bytes();
-  return { type: "image/webp", data: Buffer.from(data).toString("base64"), width: size[0], height: size[1] };
+  const still = Buffer.from(await image.resize(...size).webp({ quality: 82 }).bytes()).toString("base64");
+  const sides = { width: size[0], height: size[1] };
+  return moves && format === "gif" && body.length <= MOVING ? { type: "image/gif", data: body.toString("base64"), still, ...sides } : { type: "image/webp", data: still, ...sides };
 }
