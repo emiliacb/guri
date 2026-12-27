@@ -37,6 +37,21 @@ const BODIES = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   users: '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M19 21a7 7 0 0 0-3-6"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  bold: '<path d="M6 4h7a4 4 0 0 1 0 8H6zM6 12h8a4 4 0 0 1 0 8H6z"/>',
+  code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+  divider: '<path d="M3 12h18M7 5h10M7 19h10"/>',
+  fence: '<path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM10 9l-3 3 3 3M14 9l3 3-3 3"/>',
+  italic: '<path d="M19 4h-9M14 20H5M15 4 9 20"/>',
+  list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  numbers: '<path d="M10 6h11M10 12h11M10 18h11M4 4h1v5M4 9h2M6 19H4c0-1.2 2-2 2-3.2S4.6 14.300 4 15"/>',
+  preview: '<path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM14 5v14M7 10h3M7 14h3"/>',
+  quote: '<path d="M17 6H3M21 12H8M21 18H8M3 12v6"/>',
+  strike: '<path d="M16 4H9a3 3 0 0 0-2.83 4M14 12a4 4 0 0 1 0 8H6M4 12h16"/>',
+  subtitle: '<path d="M4 5v14M13 5v14M4 12h9M21 19h-4c0-3.500 4-3.800 4-6.800 0-1.700-2.200-2.700-4-1.200"/>',
+  table: '<path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 9.500h18M3 15h18M12 9.500V20"/>',
+  tasks: '<path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/>',
+  text: '<path d="M5 5h14M12 5v14M9 19h6"/>',
+  title: '<path d="M4 5v14M13 5v14M4 12h9M17.500 12l3-2v9"/>',
 };
 
 export const ICONS = Object.fromEntries(Object.entries(BODIES).map(([name, body]) => [name, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`]));

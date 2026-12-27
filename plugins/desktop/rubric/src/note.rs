@@ -1,4 +1,4 @@
-// Rubric edf5b0702488a2c0418b9774ba568411289911c1, MIT (LICENSE). Made by build.js
+// Rubric 2e368ffcf218096e9fb0dc2dfccfde61a05bdab8, MIT (LICENSE). Made by build.js
 //! A note of the core, and a copy of its text in lines, which is what the window draws. If the core breaks, the note opens again from the copy.
 use std::ops::Range;
 
@@ -19,6 +19,8 @@ unsafe extern "C" {
     fn rubric_link(note: u64, at: u32, out: *mut u32, places: usize) -> u32;
     fn rubric_wait(note: u64) -> u32;
     fn rubric_settle(note: u64, number: u32, text: *const u8, size: usize, out: *mut u32, places: usize) -> u32;
+    fn rubric_format(note: u64, style: *const u8, size: usize, out: *mut u32, places: usize) -> u32;
+    fn rubric_now(note: u64, out: *mut u32, places: usize) -> u32;
     fn rubric_styles(out: *mut u8, room: usize) -> u32;
     fn rubric_check(manifest: *const u8, size: usize, out: *mut u8, room: usize) -> u32;
     fn rubric_question(note: u64, manifest: *const u8, size: usize, out: *mut u8, room: usize) -> u32;
@@ -193,6 +195,18 @@ impl Note {
 
     pub fn insert(&mut self, text: &str) {
         self.act(|core, out| unsafe { rubric_insert(core, text.as_ptr(), text.len(), out, 5) });
+    }
+
+    /// Gives a style to what is selected, or takes it away.
+    pub fn format(&mut self, style: &str) {
+        self.act(|core, out| unsafe { rubric_format(core, style.as_ptr(), style.len(), out, 5) });
+    }
+
+    /// The styles that all that is selected has, with a bit for each of the names of `styles`.
+    pub fn now(&self) -> u32 {
+        let mut out = 0;
+        unsafe { rubric_now(self.core, &mut out, 1) };
+        out
     }
 
     /// Does what the Enter key does.

@@ -82,6 +82,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     state: {},
     saved: {},
     focus: () => focus,
+    window: () => window,
     ask,
     close: () => program?.close(),
     text: (field = focus) => fields[field]?.text ?? "",
