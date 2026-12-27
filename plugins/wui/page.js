@@ -1,5 +1,5 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { createApp, createNavigation, createPeeks, optionsHere } from "/ui.js";
+import { createApp, createNavigation, optionsHere } from "/ui.js";
 import { createAddress } from "./address.js";
 import { avatar } from "./avatar.js";
 import { createCenterPage } from "./center.js";
@@ -18,6 +18,7 @@ import { askToNotify, notifyState, showNotifications } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
 import { createQuestionCard } from "./question.js";
+import { createRecent } from "./recent.js";
 import { createSettings } from "./settings.js";
 import { createSidebar } from "./sidebar.js";
 import { MAIN, followShortcuts } from "./shortcuts.js";
@@ -30,7 +31,7 @@ import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 
-const KEPT = ["channel", "scroll", "draft", "history", "half", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "to", "scroll", "draft", "history", "half", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, field] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
@@ -248,7 +249,8 @@ function openChat(app) {
       redraw,
     },
   });
-  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: createPeeks(app, redraw), on: { stop, say: navigation.submit, find: (from) => goTo(from, ""), redraw, close: focusField } });
+  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: navigation.peek, on: { stop, say: navigation.submit, redraw, close: focusField } });
+  const recent = createRecent(document.getElementById("recent"), app, navigation);
   const composer = createComposer({
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
     on: { place: (from) => goTo(from), attach: editor.attach, send: editor.submit, stop },
@@ -307,6 +309,10 @@ function openChat(app) {
     chat.classList.toggle("silent", !navigation.center.hasInput());
     field.readOnly = !navigation.center.hasInput(); // it still has the keys
     chat.classList.toggle("reading", Boolean(view));
+    const isHome = !full && !view && channel === null;
+    chat.classList.toggle("home", isHome);
+    document.getElementById("recent").hidden = !isHome;
+    if (isHome) recent.update();
     over.update(view);
     work.follow();
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()));
@@ -316,7 +322,7 @@ function openChat(app) {
     waiting.update();
     question.update();
     composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways());
-    if (!selecting && !full && !view) conversation.update(); // after what is below it has its height
+    if (!selecting && !full && !view && !isHome) conversation.update(); // after what is below it has its height
     words.update();
     places.update();
     dialogs.update();

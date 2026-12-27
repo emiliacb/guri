@@ -70,6 +70,8 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
 
   const desktop = {
     parts, sent, secrets, nodes, shown, sees, said, hear,
+    /** Until no conversation is open. */
+    isHome: () => until(() => nodes().some(({ key }) => key === "recent"), () => `no conversation is open in:\n${shown()}`),
     state: {},
     saved: {},
     focus: () => focus,
