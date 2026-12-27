@@ -29,6 +29,8 @@ await call("DELETE /sessions/:id", { id: "current" });
 
 Who asks is who logged in, never something in the input, and each path checks what they can do. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs the paths of its `uses`, as skills/make-plugin says.
 
+In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, with `Authorization: Bearer $GURI_TOKEN`, only until the turn ends. It acts as the bot, for the person of the turn, and reaches what says `bot` here, but for `path/call` and `bash/run`; one without a method is `POST /<its name>`. `GET /events` is not there.
+
 `GET /paths` returns every path that there is now, also the ones of the plugins, with its `path`, `by`, `slash`, `as`, `params`, `help` and `plugin`. A bot gets the same with the tool help, or with `call`. `under` leaves only the ones that have it in their path. These are the ones of the core, with more detail:
 
 | Path | Who | Input, and how else it is reached |
@@ -46,7 +48,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | DELETE /agents/:name/password | owner | That person cannot log in anymore, and what they linked ends |
 | GET /events | person | The stream below |
 | PUT /screens/:screen | person | channel and message: what that screen has in front of them, while it has the focus, up to that message, which is not new anymore on any screen. Without a channel, nothing. The number is in `hello` |
-| GET /messages | person | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first. `images` has the width and the height of the ones that its text names, and `quote` who wrote the message that it answers and the start of what it says now, or only its id if it is not there or you cannot read it |
+| GET /messages | person, bot | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first. `images` has the width and the height of the ones that its text names, and `quote` who wrote the message that it answers and the start of what it says now, or only its id if it is not there or you cannot read it. For a bot: the last ones of a channel, as it reads them, or with q the old ones that have those words |
 | POST /messages | person, bot | channel, text, and from a person maybe host, where what it asks for runs: one of the `hosts` in their row of GET /agents. From a person, a text that starts with / is a command, and quote has the id of the message of that channel that it answers: if a bot wrote it, it answers. With quote and thread true it goes to a channel inside, which has the id of that message in `source` and is made with the first answer. In the conversation with an agent it is a chat whose goal is that answer. From a bot, the bot there does what it says |
 | PATCH /messages/:id | person, bot | text, and in from how many versions it had when they read it, 1 without `edited`. It changes a message of anybody in a channel that they are in. If there are more by now it is a 409 and nothing is saved. It wakes no bot and notifies nobody |
 | GET /messages/:id/log | person, bot | Each change of a message, oldest first: `at`, `by` and in `was` what the fields that changed had before |
@@ -63,7 +65,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PUT /agents/:name/away | person, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
 | GET /config | person, bot | The settings, which names of config.json nobody reads, the channels, the agents and where everything is. The tool config |
 | GET /settings | person | section. /settings on a screen. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
-| PATCH /config | owner | Any of host, effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
+| PATCH /config | owner | Any of host, in_machine, effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
 | PUT /keys | person | name, keys. Changes a shortcut of theirs, or the main key with `main`, which is ctrl, cmd or option. keys is like main+k or alt+up. Without it that one is the usual one again, and without a name all of them are. The ones that they changed are the `keys` of their own row in GET /agents |
 | PUT /plugins/:name | owner | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | config/save | plugin | values. What `plugins` of config.json has under the name of the plugin. An empty value is taken away |
@@ -90,7 +92,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /statuses | person | The ones that a channel or an agent can have |
 | PUT /statuses/:name | person, bot | Any of rename, before |
 | DELETE /statuses/:name | person | |
-| path/call | bot | path, and input as JSON. The tool call: any path that says bot here |
+| path/call | bot | path, and input as JSON. The tool call, of a turn that does not run in a machine: any path that says bot here |
 | GET /routines | person | Their routines, and the channels of their own that some have. Of the plugin routines, like the next two |
 | POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in the conversation where it is asked for, or stop, the number of one. Nothing to see them |
 | DELETE /routines/:id | person | Stops one |
@@ -106,7 +108,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | agent/model | bot | model. Its own. The tool model |
 | agent/color | bot | color, and name for the person who asks. The tool color |
 | session/quit | person, bot | /quit, and the tool quit |
-| message/read, message/recall, bash/run | bot | channel, words, command. The tools read, recall and bash |
+| bash/run | bot | command. The tool bash |
 | pass/keep | plugin | Returns in `text` a pass for the same person that lasts 15 minutes, for what comes after the request |
 | bridge/receive | plugin | bridge, id, from, name, text, images, to, refuse. What arrived in a bridge of the plugin. When it answers, it is saved |
 | later/list, later/save, later/stop, later/again | plugin | text, first, every; id; id, name, since. The texts that people leave for later in the channel of its view, and writing one again when its time comes, in the conversation where it was asked for or in a channel with that name inside it. `done` is false if that was stopped, was done since that time or is still being answered |
@@ -115,18 +117,23 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | plugin | What the plugin of a way to log in uses, only for its own way |
 | program/run | plugin | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses. It runs in the host of its turn |
-| host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/list | code | A place where the bots can run programs: `here` is the computer of the gateway. program/run and the four below use the one of the turn |
+| host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/turn, host/<name>/list | code | A place where the bots can run programs: `here` is the computer of the gateway. program/run and the four below use the one of the turn |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
 | agent/machines | code | What the machine of each bot does |
 | agent/machines/refresh | plugin | That it changed |
+| agent/heard | plugin | listener, line. A line that the program of a turn wrote in its machine, for who runs that turn |
+| program/turn | plugin | command, listener. The program that does a whole turn in the machine of a bot, in the host of its turn. A plugin replaces it to do something around the turn |
 | agent/stops | plugin | seconds, again?, bot?, channel?, person?. The computer of a bot stops in these seconds, or now with 0, after agent/closing. A host says it, and has `host/<name>/stop` and `host/<name>/stay` |
 | agent/closing | plugin | last?. A computer is going to stop. A plugin replaces it to do something first, and answers `done` or `failed` |
+| agent/heard | plugin | listener, line. A line that the program of a turn wrote in its machine, for who runs that turn |
 | agent/working | plugin | The agents that are in a turn, each with its channel |
 | plugin/notice | plugin | text, mine?. Tells the owner of something that they have to know of, or with mine, whoever it works for, in that channel |
-| model/ask | plugin | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model. A plugin can only ask the models that spend a key of guri |
+| model/ask | plugin | model, system, messages, tools, effort, maxTokens, seconds, whole. The next step, from the provider or the agent that has the model. A plugin can only ask the models that spend a key of guri |
 | model/offered | plugin | The models that spend a key of guri, each with whether guri has it |
 | chat/read, chat/summary | plugin | channels; opening, key, text. The last messages of those chats and the one that opened each, of the ones that who asks can read, and keeping there the sentence that says what the chat does |
+| model/read | code | model, line, said. What a line that the program of a whole turn wrote says |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
+| agent/<name>/turn, agent/<name>/read | code | How to run the program of an agent once for a whole turn, in its machine, with tools of its own, and what each line that it writes says. `Whole` in src/guri.js says what they return |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
 | bridge/<name>/open, /send, /typing | code | What connects another service, as skills/make-plugin says |
 | <ui>/ui/open | code | It runs in the screen, not in the gateway |

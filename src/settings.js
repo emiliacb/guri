@@ -16,6 +16,7 @@ import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
+import { resetOption } from "./reset.js";
 import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { seenBy } from "./rows.js";
@@ -250,11 +251,12 @@ function plugins(guri) {
 
 /** What a channel has if it does not say another thing. There is no option to choose where to run with only one place. */
 function defaultOption(guri, name) {
-  const { title, help, choices, min, max } = DEFAULTS[name];
+  const { title, help, choices, titles, when, min, max } = DEFAULTS[name];
+  if (when && !when(guri)) return undefined;
   const count = Object.values(guri.config.channels).filter((settings) => settings?.[name] !== undefined).length;
   const isHost = name === "host";
   const value = isHost ? guri.hosts.usual(guri.owner()) : guri.setting(name, "/");
-  const all = (isHost ? choices(guri) : choices)?.map((one) => ({ value: one, title: isHost ? guri.hosts.titleOf(one) : one }));
+  const all = (isHost ? choices(guri) : choices)?.map((one) => ({ value: one, title: isHost ? guri.hosts.titleOf(one) : titles?.[one] ?? one }));
   const facts = choices ? { choices: withNow(all, value, `${value}${isHost ? ", which is not there now" : ""}`) } : { kind: "number", min, max };
   if (isHost && facts.choices.length < 2) return undefined;
   return (choices ? choice : write)(`default.${name}`, title, help, { ...facts, value, change: change("PATCH /config", undefined, name), note: count ? `${count === 1 ? "1 channel has its own" : `${count} channels have their own`} in config.json, which stays` : undefined });
@@ -262,7 +264,7 @@ function defaultOption(guri, name) {
 
 function advanced(guri) {
   const unknown = unknownIn(guri.config, guri);
-  return [{ options: [unknown.length && text("config.unknown", "Not used in config.json", "Nothing uses these names now. They stay there until you take them out", { value: unknown.join(", ") })] }, { options: Object.keys(DEFAULTS).filter((name) => name !== "host").map((name) => defaultOption(guri, name)) }];
+  return [{ options: [unknown.length && text("config.unknown", "Not used in config.json", "Nothing uses these names now. They stay there until you take them out", { value: unknown.join(", ") })] }, { options: Object.keys(DEFAULTS).filter((name) => name !== "host").map((name) => defaultOption(guri, name)) }, { title: "Danger", options: [resetOption(guri)] }];
 }
 
 /** The owner sees what it protects and what not, gets a code, and writes it again: only then the messages are encrypted. */

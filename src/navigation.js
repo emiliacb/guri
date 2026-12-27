@@ -29,10 +29,13 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => { id: number, channel: number }[]} options.cards the messages that can be seen and opened a subchannel
  * @param {(text: string) => any} options.copier copies a text
  * @param {() => void} options.redraw everything
- * @param {(address: string) => void} [options.opens] opens an address out of guri. A UI without it copies the address
+ * @param {() => (address?: string) => void} [options.opens] starts to open an address out of guri, which it takes then, or nothing if there is none.
+ *   A UI without it copies the address
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
+ * @param {(path: string) => string} [options.readPicture] the image of a file, in base64, for a UI where a file is chosen by its path
  * @param {any[]} [options.modes] for createCenter()
  * @param {boolean} [options.showsHalf] for createCenter()
+ * @param {() => boolean} [options.titles] shows or hides the titles of a page where the keys can, for createCenter() as `listsTitles`
  * @param {() => { title: string, run: () => void }[]} [options.adds] what can be added to the message, for a UI without its own menu for it
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
@@ -42,7 +45,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(part: string, step: 1 | -1) => void} [options.resize] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens }) {
+export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, titles, readPicture }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -65,7 +68,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, adds, told, resize, peek: (channel) => peek(channel), shortcuts, seek, view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() },
+    app, go, edit, redraw, adds, told, resize, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek,view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() },
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -85,7 +88,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     return channel === id && body.text ? () => copy(body.text, copier) : undefined;
   }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), opens: opens ?? ((address) => copy(address, copier)), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: keys === "terminal" });
+  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
@@ -365,7 +368,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     if (titled) return { part: "Another name", ways: hints({ enter: "renames it", escape: "cancels" }) };
     if (seeker.asked()) return { part: seeker.asked().heading ?? "Search", ways: hints({ enter: "goes", "up down": "choose", escape: "cancels" }) };
     if (sides.isOpen()) return sides.hints();
-    if (center.naming()?.fields) return { part: center.naming().hint, ways: hints({ enter: "goes on", escape: "cancels" }) };
+    if (center.naming()?.fields) return { part: center.naming().hint, ways: hints({ ...(center.naming().time && { "up down": "moves the day, or what the cursor is on" }), enter: "goes on", escape: "cancels" }) };
     if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: hints({ enter: center.naming().renames ? "renames it" : "creates it", escape: "cancels" }) };
     const [first, ...others] = ways() ?? [];
     if (editing.now() && first) return { part: first.text, ways: others };
@@ -383,6 +386,12 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     return author && !center.covers() ? [{ text: title ? `Writing ${title}` : `Changing what ${author === state.person ? "you" : author} wrote` }, ...hints({ enter: "saves", escape: "leaves it as it was" })] : center.ways();
   }
 
+  /** What did not reach the gateway goes back to the field. */
+  const send = (text, quoted) => app.send(text, state.channel, quoted).then((sent) => {
+    if (sent === false) field.set([text, field.text()].filter(Boolean).join("\n"));
+    if (sent === false && quoted) state.quoting = quoted;
+  });
+
   /** What was written goes to who has asked for it, or to the conversation. */
   function submit(text) {
     if (!secrets.asking()) Object.assign(state, { notice: "", scroll: 0 });
@@ -390,6 +399,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     if (editing.now()) return void editing.save(text);
     if (text === "/quit") return app.quit();
     if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
+    if (app.link && text) return void (field.set(text), redraw()); // it waits in the field for the gateway
     try {
       const place = readPlace(text);
       const { title, missing } = (state.hosts[state.channel ?? state.to] && app.host(state.channel ?? state.to)) || {};
@@ -404,7 +414,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
         if (question.shown()) return void (field.set(text), redraw()); // nobody answers what they have not seen
       }
       if (text && !place && !text.startsWith("/") && !quoted && question.submit(text)) return redraw();
-      if (text) app.send(text, state.channel, quoted);
+      if (text) send(text, quoted);
     } catch (error) {
       field.set(text);
       warn(error);
@@ -421,7 +431,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       go(state.to);
       if (question.shown()) return redraw();
     }
-    app.send(text, state.channel, field.text() ? undefined : quoting.take());
+    send(text, field.text() ? undefined : quoting.take());
     redraw();
   }
 

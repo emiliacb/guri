@@ -1,5 +1,5 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
-import { placeBefore } from "guri/ui";
+import { addressOf, placeBefore } from "guri/ui";
 import { clearButton, filterBar, isBeside, PANEL, panelTree } from "./filters.js";
 import { ROOM } from "./format.js";
 import { OVER, pageKey, pagesTree } from "./pages.js";
@@ -10,9 +10,9 @@ const SLIDES_MS = 200; // what motion.rs says that the panel of the filters take
 const BESIDE = 880; // the narrowest center with the titles of a page at its side
 
 /**
- * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void }} options `writing` is what createWriting() has
+ * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `writing` is what createWriting() has
  */
-export function createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw }) {
+export function createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw, saved, save }) {
   const { state } = app;
   const { center } = navigation;
   let was; // the board that was drawn and whether its panel was open
@@ -38,9 +38,11 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
   }
 
   async function run(action) {
-    if (action.open) return window.send({ open: action.open });
+    if (typeof action.open === "string") return window.send({ open: action.open });
     const { path } = center.shown();
     const output = await app.call(action.path, action.input);
+    const address = action.open && addressOf(output?.open);
+    if (address) window.send({ open: address });
     if (Number.isInteger(output?.join)) navigation.open(output.join);
     app.refresh(path);
   }
@@ -51,17 +53,24 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
   }
 
   let titles = { was: [0, false, false] }; // what the window said last of the titles of a page, and of which one
+  let isClosed = Boolean(saved.titlesClosed); // the list at the side of a page
   const marked = () => center.reading(titles.was[0], titles.count, titles.was[1], titles.was[2]);
 
   const does = {
     read(...was) { titles.was = was; },
     titles() {
+      if (titles.isWide) {
+        save({ titlesClosed: isClosed = !isClosed });
+        return redraw();
+      }
       const indent = String.fromCharCode(8195); // a space that a menu does not take away
-      menu.open("On this page", () => [center.shown().page.outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", side: "top", align: "end", long: true });
+      menu.open("On this page", () => [center.shown().page.outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", align: "end", long: true });
     },
     leave: () => center.leave(),
     back: () => center.back(),
     profile: (name) => center.openProfile(name),
+    picture: (name) => window.send({ pick: { title: "Change picture", do: ["picture", name] } }),
+    animal: (name) => center.setPicture(name),
     /** What changed in a message. */
     log(id) {
       const { author } = app.messages(state.channel).find((one) => one.id === id);
@@ -155,8 +164,9 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
         titles.count = count;
         const isWide = room >= BESIDE;
         const at = count ? marked() : 0;
-        titles.row = isWide && count ? `outline ${at}` : undefined;
-        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, read: at, was: titles.was });
+        titles.isWide = isWide;
+        titles.row = isWide && !isClosed && count ? `outline ${at}` : undefined;
+        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, isClosed, read: at, was: titles.was });
       }
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);
@@ -167,4 +177,11 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     /** What goes over it, in the header. */
     bar: (view, room) => view?.filters && filterBar(view.filters, center.chosen(), room < 640),
   };
+}
+
+/** The conversation, with the data of the row that is open next to it, or over it where there is no room. */
+export function withAbout(conversation, about, isNarrow) {
+  if (!about) return conversation;
+  if (isNarrow) return [about, ...conversation];
+  return row({ key: "with about", grow: 1, basis: 0, wide: true, middle: false }, about, col({ grow: 1, basis: 0, shrink: true, tall: true }, conversation));
 }

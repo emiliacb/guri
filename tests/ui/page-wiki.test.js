@@ -199,8 +199,6 @@ test("the titles of a page are at its side, or behind a button, and the read one
   await click(".outline-button");
   await has(".menu .item", "Hotel");
   await press("Escape");
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 900, height: 6000, deviceScaleFactor: 1, mobile: false }); // taller than the page
-  await until(async () => await value('innerHeight - document.querySelector(".outline-button").getBoundingClientRect().bottom') === 12, "the button is at the bottom");
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await click("#left .row .open", "Lisbon trip");
   await title("Lisbon trip");

@@ -1,6 +1,6 @@
 /** Pages that people and agents write together: the one that is open. */
 import { embedsOf } from "guri/ui";
-import { around, button, col, dot, icon, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
+import { CORNER, around, button, col, dot, icon, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { linesOf } from "./chats.js";
 import { said } from "./views.js";
@@ -14,6 +14,9 @@ export const pageKey = (channel) => `page of ${channel}`;
 
 /** Edit goes to write, and Done goes back to reading. */
 const modeButton = (mode) => button(mode === "preview" ? "Edit" : "Done", ["center", mode === "preview" ? "write" : "done"], "", { small: true, key: "mode", minw: 64 });
+
+/** `isOpen` says whether the list is at the side, and is nothing where the button opens a menu. */
+const titlesButton = (isOpen) => button("", ["center", "titles"], "", { small: true, icon: "list", key: "on this page", label: "On this page", help: "On this page", gap: 0, px: 8, ...(isOpen === false && { ink: "quiet" }), ...(isOpen !== undefined && { checked: isOpen }), ...(isOpen && { fill: "selected" }) });
 
 /** Says which line of the text each node starts, so ui.rs can find it in the field. */
 function markLines(nodes, text) {
@@ -39,7 +42,7 @@ function bodyNodes(app, { text: message }, text, chosen) {
   return markLines(markdownNodes(app, { ...message.content, text }, `part ${message.id}`), text).map((node, i) => {
     if (node.role !== "heading") return node;
     const key = `heading ${headings++}`;
-    return col({ pt: i && 4, wide: true }, col({ key, wide: true, chosen: key === chosen }, key === chosen && around(4, 8), node));
+    return col({ pt: i && 4, wide: true }, col({ key, wide: true, chosen: key === chosen }, key === chosen && around(4, CORNER.medium), node));
   });
 }
 
@@ -48,7 +51,7 @@ function textNodes(app, page, { written, chosen }) {
   const { body, about } = page;
   const { isOpen, isHalf, canVerify, isPlain, text: words, fits } = written;
   const isChosen = chosen === "text" && !written.hasKeys;
-  return col({ pt: 16, wide: true }, col({ key: "part text", wide: true, chosen: isChosen }, isChosen && around(4, 8),
+  return col({ pt: 16, wide: true }, col({ key: "part text", wide: true, chosen: isChosen }, isChosen && around(4, CORNER.medium),
     isOpen ? noteField(NOTE, { label: page.title, fits, value: isPlain ? words : undefined }) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
     body.text && (isHalf ? col({ h: 26 }) : row({ minh: 26, pt: 7, flow: true, wide: true }, row({ pr: 12, shrink: true }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", shrink: true }) : text(about, { size: 12.5, color: "quiet", wrap: true, shrink: true })), canVerify && quietLink("Verify", ["center", "follow", "text", "v"], 12.5)))));
 }
@@ -56,27 +59,26 @@ function textNodes(app, page, { written, chosen }) {
 /**
  * @param {any} app
  * @param {any} view what is shown() in the center
- * @param {{ written?: any, chosen?: string, previews?: any, bar?: false | (() => any), isWide?: boolean, read?: number, was?: any[] }} how `written` is what update() of createWriting() says of the page, `chosen` what the keys are on, `bar` makes the one of the formats, `isWide` says that the titles go at the side, `read` is the one that is read and `was` what the window said of them
+ * @param {{ written?: any, chosen?: string, previews?: any, bar?: false | (() => any), isWide?: boolean, isClosed?: boolean, read?: number, was?: any[] }} how `written` is what update() of createWriting() says of the page, `chosen` what the keys are on, `bar` makes the one of the formats, `isWide` says that the titles go at the side, `isClosed` that the person closed them there, `read` is the one that is read and `was` what the window said of them
  */
-export function pagesTree(app, { pages, page, ...view }, { written, chosen, previews, bar, isWide, read, was }) {
+export function pagesTree(app, { pages, page, ...view }, { written, chosen, previews, bar, isWide, isClosed, read, was }) {
   const { state } = app;
   const here = pages.find(({ channel }) => channel === state.channel) ?? pages[0];
   const ring = (id) => id === chosen && { ring: true };
   const small = (title) => text(title, { size: 12, weight: 600, color: "quiet" });
-  const linked = (list) => ({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: 4, wide: true, group: true, role: "button", label: title, ...ring(`row ${list} ${i}`), do: ["center", "follow", `row ${list} ${i}`] },
+  const linked = (list) => ({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: CORNER.mark, wide: true, group: true, role: "button", label: title, ...ring(`row ${list} ${i}`), do: ["center", "follow", `row ${list} ${i}`] },
     text(title, { size: 13, cut: true, shrink: true, ...(about && { maxw: 150 }) }), about && text(about, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
   const work = app.work(state.channel);
   const chats = page?.chats ?? [];
   const key = pageKey(here?.channel);
-  const top = here && row({ key: "page title", gap: 12, wide: true }, text(page?.title ?? here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" }), page && row({ gap: 8 }, row({ minw: 122, end: true }, written.isHalf && saveButtons([NOTE, "save"], [NOTE, "cancel"])), !page.archived && modeButton(page.mode))); // Cancel and Save have their room from the start, so the title keeps its lines
+  const top = here && row({ key: "page title", gap: 12, wide: true }, text(page?.title ?? here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" }), page && row({ gap: 8 }, row({ minw: 122, end: true }, written.isHalf && saveButtons([NOTE, "save"], [NOTE, "cancel"])), page.outline.length > 0 && titlesButton(isWide ? !isClosed : undefined), !page.archived && modeButton(page.mode))); // Cancel and Save have their room from the start, so the title keeps its lines
   const restore = page?.archived && row({ gap: 10, pt: 10, wide: true, flow: true }, text("This page is archived.", { color: "quiet" }), button("Bring it back", ["center", "follow", "restore"], "", { small: true, key: "restore", ...ring("restore") }));
   const outline = page?.outline ?? [];
-  const words = page && textNodes({ ...app, chosen, isPage: true, pages: () => pages, previews, embeds: embedsOf(app, { inPage: true }) }, page, { written, chosen: isWide && chosen?.startsWith("heading ") ? undefined : chosen }); // the list has the ring
+  const words = page && textNodes({ ...app, chosen, isPage: true, pages: () => pages, previews, embeds: embedsOf(app, { inPage: true }) }, page, { written, chosen: isWide && !isClosed && chosen?.startsWith("heading ") ? undefined : chosen }); // the list has the ring
   const spy = outline.length > 0 && { page: key, count: outline.length, was };
-  const titleRow = ({ title, depth }, i) => row({ key: `outline ${i}`, gap: 8, radius: 6, wide: true, hover: "glance", role: "link", label: title, ...ring(`heading ${i}`), do: ["center", "follow", `heading ${i}`] },
+  const titleRow = ({ title, depth }, i) => row({ key: `outline ${i}`, gap: 8, radius: CORNER.small, wide: true, hover: "glance", role: "link", label: title, ...ring(`heading ${i}`), do: ["center", "follow", `heading ${i}`] },
     col({ w: 2, tall: true, fill: i === read ? "text" : "line" }), text(title, { size: 13, line: 18, color: i === read ? "text" : "quiet", pl: depth * 12, py: 4, wrap: true, shrink: true, grow: 1, basis: 0 }));
-  const aside = isWide && col({ key: "titles", w: 200, tall: true, pt: OVER, pb: 16, pl: 12 }, outline.length > 0 && [col({ pl: 10, pb: 6 }, small("On this page")), col({ key: "titles list", scroll: "y", grow: 1, basis: 0, wide: true }, outline.map(titleRow))]);
-  const opener = !isWide && outline.length > 0 && row({ key: "on this page", pin: [null, 16, 16, null], w: 36, h: 36, radius: 10, fill: "raised", border: "line", center: true, role: "button", label: "On this page", help: "On this page", do: ["center", "titles"] }, icon("list", { size: 16, color: "quiet" }));
+  const aside = isWide && col({ key: "titles", w: 200, tall: true, pt: OVER, pb: 16, pl: 12 }, outline.length > 0 && !isClosed && [col({ pl: 10, pb: 6 }, small("On this page")), col({ key: "titles list", scroll: "y", grow: 1, basis: 0, wide: true }, outline.map(titleRow))]);
   const below = [
     (!written?.isOpen || view.failed) && said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11.5 }),
     chats.length > 0 && col({ pt: 4, wide: true }, linesOf(app, chats, chats.find(({ id }) => `chat ${id}` === chosen)?.id)),
@@ -86,5 +88,5 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   // Where it can be written its title does not scroll, so Save is always seen.
   const center = written?.isOpen ? col({ grow: 1, basis: 0, tall: true, pt: OVER }, row({ px: 8, wide: true }, top), bar && row({ px: 8, pt: 8, wide: true }, bar()), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: 8, pb: 40 }, restore, words, below), lateNode(NOTE, written))
     : col({ key, spy, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: OVER, pb: 40 }, here && col({ wide: true, together: true }, top, restore, words, below));
-  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 12 }, row({ middle: false, grow: 1, maxw: 776, tall: true }, center), aside, opener);
+  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 12 }, row({ middle: false, grow: 1, maxw: 776, tall: true }, center), aside);
 }

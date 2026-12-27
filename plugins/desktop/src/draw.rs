@@ -115,13 +115,14 @@ impl Drawing<'_> {
         self.ui.parts.get(name).map_or_else(rune::el, |tree| self.node(tree))
     }
 
-    /// What is between the sidebars, which stays as it is while a part of them is in the hand: with a long conversation, building it takes more than a frame.
+    /// What is between the sidebars. With a long conversation building it takes more than a frame, so it stays as it is while a part is carried, or goes to its place. What is written is still seen.
     fn said(&self) -> El {
         let ui = self.ui;
-        if ui.places.hand.is_none() {
+        ui.is_late.set(!ui.places.flies.is_empty());
+        if !ui.is_late.get() {
             ui.builds.set(ui.builds.get() + 1);
         }
-        rune::memo("said", ui.builds.get(), || self.part("said"))
+        rune::memo("said", (ui.builds.get(), ui.typed, ui.edits), || self.part("said"))
     }
 
     fn font(&self, node: &Value) -> TextStyle {
@@ -153,7 +154,7 @@ impl Drawing<'_> {
                 span = span.color(self.color(color));
             }
             if let Some(color) = run.get("fill").and_then(Value::as_str) {
-                boxes.push((from..to, SpanBox::new().bg(self.color(color)).pad(size * CODE_SIDE).vpad(size * 0.087).radius(5.0)));
+                boxes.push((from..to, SpanBox::new().bg(self.color(color)).pad(size * CODE_SIDE).vpad(size * 0.087).radius(4.0)));
             }
             if is(run, "strike") {
                 strikes.push((from, to, None));
@@ -244,7 +245,8 @@ impl Drawing<'_> {
                 None => rune::el().size(size, size),
             },
             "image" => {
-                let image = self.ui.images.get(string(node, "name"));
+                let still = self.held(node).then(|| self.ui.images.get(&format!("still {}", string(node, "name")))).flatten();
+                let image = still.or_else(|| self.ui.images.get(string(node, "name")));
                 if let (Some(_), Some(name)) = (image.and_then(Image::error), node.get("instead")) {
                     return self.node(name);
                 }
@@ -315,6 +317,9 @@ impl Drawing<'_> {
         }
         if let Some(corners) = node.get("radius").and_then(Value::as_array) {
             made = made.corners([0, 1, 2, 3].map(|i| number(corners.get(i)).unwrap_or(0.0)));
+        }
+        if node.get("radius").is_some() && !is(node, "round") {
+            made = made.continuous_corners();
         }
         if let Some(at) = node.get("pin").and_then(Value::as_array) {
             let side = |i: usize| number(at.get(i));
@@ -420,6 +425,12 @@ impl Drawing<'_> {
         if is(node, "drag") { made.window_drag() } else if is(node, "drags") { made.hit() } else { made }
     }
 
+    /// A picture that moves, still until it is pressed for who asked for less motion.
+    fn held(&self, node: &Value) -> bool {
+        let name = string(node, "name");
+        self.less && string(node, "t") == "image" && !self.ui.played.contains(name) && self.ui.images.contains_key(&format!("still {name}"))
+    }
+
     fn press(&self, node: &Value, mut made: El) -> El {
         if let Some(role) = node.get("role").and_then(Value::as_str) {
             // Rune keeps the role for as long as the app runs, and these are all of them.
@@ -441,9 +452,13 @@ impl Drawing<'_> {
             return made.disabled(true);
         }
         if let Some(what) = node.get("do").cloned() {
+            let held = self.held(node).then(|| string(node, "name").to_string()); // the first press plays it
             made = made.on_press(move |ui: &mut Ui| {
                 ui.by_keys = false;
-                act(&what);
+                match &held {
+                    Some(name) => { ui.played.insert(name.clone()); }
+                    None => act(&what),
+                }
             }).cursor(Cursor::Pointer).press_on_return();
             // The keys stay in the field, as in any app of the system, but where there is none that is always there. With Tab they get here.
             made = made.focusable(true).keyboard_focus_only().preserve_focus_on_press(!self.clicks);

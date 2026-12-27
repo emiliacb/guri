@@ -89,7 +89,7 @@ impl Drawing<'_> {
         let side = self.color("side");
         let mut inside = at_once(rune::col()).w_full().h_full().live_scale(&part.seen.press).origin(part.origin[0], part.origin[1]).child(self.head(part));
         if is_held {
-            inside = inside.radius(PAD).fill(self.color("raised")).box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 4.0, color: self.color("raised"), inset: false })
+            inside = inside.radius(PAD).continuous_corners().fill(self.color("raised")).box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 4.0, color: self.color("raised"), inset: false })
                 .box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 5.0, color: self.color("strong"), inset: false }).shadow(8.0, 24.0, Color::srgb(0).alpha(if self.dark { 0.55 } else { 0.16 }));
         }
         if part.shown > 0.0 {
@@ -125,7 +125,7 @@ impl Drawing<'_> {
         let mut made = at_once(rune::row()).key(format!("head {}", part.key)).w_full().h(ROW).items_center().hover_group_pointer().cursor(Cursor::Grab).live_opacity(&part.seen.head);
         if !group.titled {
             let here = is(front, "here");
-            made = self.row(front, made.radius(PAD).hover_fill(self.color(if here { "selected" } else { "glance" })));
+            made = self.row(front, made.radius(PAD).continuous_corners().hover_fill(self.color(if here { "selected" } else { "glance" })));
             if here {
                 made = made.fill(self.color("selected"));
             }
@@ -183,10 +183,10 @@ impl Drawing<'_> {
             made = made.child(at_once(rune::el()).pin(None, Some(6.0), Some(1.0), None).size(6.0, 6.0).radius(3.0).fill(self.color("accent")).role("status").label("Something new"));
         }
         if is(head, "ring") && self.ui.by_keys {
-            made = made.radius(PAD).border(2.0, self.color("accent"));
+            made = made.radius(PAD).continuous_corners().border(2.0, self.color("accent"));
         }
         if is_held {
-            made = made.radius(PAD).fill(self.color("raised")).border(1.0, self.color("strong"));
+            made = made.radius(PAD).continuous_corners().fill(self.color("raised")).border(1.0, self.color("strong"));
         } else if is_coming {
             made = made.live_opacity(&part.seen.coming).live_offset(&part.seen.coming_at);
         }
@@ -244,8 +244,8 @@ impl Drawing<'_> {
     fn fly(&self, fly: &Fly) -> El {
         let (line, raised) = (self.color("line"), self.color("raised"));
         let corner = |made: El| made.pin(Some(0.0), Some(0.0), None, None);
-        let shade = corner(rune::el()).size(10.0, 10.0).radius(11.0).live_rect(&fly.surface).live_opacity(&fly.shade).shadow(12.0, 32.0, Color::srgb(0).alpha(if self.dark { 0.55 } else { 0.16 }));
-        let back = corner(rune::el()).size(10.0, 10.0).radius(11.0).fill(raised).border(1.0, line).live_rect(&fly.surface).live_opacity(&fly.back);
+        let shade = corner(rune::el()).size(10.0, 10.0).radius(12.0).continuous_corners().live_rect(&fly.surface).live_opacity(&fly.shade).shadow(12.0, 32.0, Color::srgb(0).alpha(if self.dark { 0.55 } else { 0.16 }));
+        let back = corner(rune::el()).size(10.0, 10.0).radius(12.0).continuous_corners().fill(raised).border(1.0, line).live_rect(&fly.surface).live_opacity(&fly.back);
         let is_titled = is(&fly.head, "list");
         let head = rune::row().w_full().h(ROW).items_center();
         let head = if is_titled { head.child(self.name(&fly.head, "quiet").pin(Some(PAD), Some(7.0), None, None)) } else { self.row(&fly.head, head) };
@@ -258,7 +258,7 @@ impl Drawing<'_> {
                 }
             }
         }
-        let face = rune::el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(PAD).fill(raised).border(1.0, line).shadow(6.0, 18.0, Color::srgb(0).alpha(if self.dark { 0.5 } else { 0.14 })).live_opacity(&fly.face);
+        let face = rune::el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(PAD).continuous_corners().fill(raised).border(1.0, line).shadow(6.0, 18.0, Color::srgb(0).alpha(if self.dark { 0.5 } else { 0.14 })).live_opacity(&fly.face);
         let pill = at_once(corner(rune::row())).w(fly.pill_wide).h(ROW).items_center().center().origin(0.0, 0.0).live_offset(&fly.pill.at).live_scale(&fly.pill.scale).live_opacity(&fly.pill.alpha).child(face).child(self.name(&fly.head, "text").align(Align::Center));
         let made = at_once(corner(rune::el())).key(format!("fly {}", fly.id)).w(fly.wide).h(ROW).live_offset(&fly.at).live_opacity(&fly.alpha);
         let made = made.child(shade.inert()).child(back.inert()).child(card.inert()).child(pill.inert());

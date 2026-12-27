@@ -1,7 +1,8 @@
 /** What the person does with the parts of the sidebars: carries one, sends it somewhere with a menu, takes that back, and sees where each one is. */
-import { FLOATING, button, col, dialog, icon, iconButton, row, text } from "./elements.js";
+import { CORNER, FLOATING, button, col, dialog, icon, iconButton, row, text } from "./elements.js";
 
 const SAID_MS = 6000;
+const LANDS_MS = 600; // what a part that was left takes to be in its place
 const SIDES = [["left", "Left"], ["right", "Right"], ["hidden", "Hidden"]];
 const IMAGES = { create: "plus", up: "up", down: "down", together: "link", alone: "arrow-right", left: "panel-left", right: "panel-right", hide: "hide", fit: "chevrons-up-down", reset: "reply" };
 
@@ -10,6 +11,7 @@ export function createPlaces({ parts, menu, redraw, seen }) {
   let said; // what was done, with its `undo`
   let timer;
   let hand; // the part that the mouse has
+  let left = -LANDS_MS; // when it was let go
   let count = 0; // how many things the program said of them
   let went; // the last part that a menu sent somewhere, and how many there were, so the program takes it there
   let isOpen = false; // the list of where each one is
@@ -35,6 +37,8 @@ export function createPlaces({ parts, menu, redraw, seen }) {
       }
       parts().leave(!spot);
       hand = undefined;
+      left = performance.now();
+      setTimeout(redraw, LANDS_MS);
     },
     rows: (id, rows) => parts().change({ part: id, rows }),
   };
@@ -69,12 +73,13 @@ export function createPlaces({ parts, menu, redraw, seen }) {
     },
     close: quiet,
     hand: () => hand,
+    areMoving: () => Boolean(hand) || performance.now() < left + LANDS_MS,
     /** What the program has to know of them. */
     now: () => ({ n: count, ...(went && { went }), ...(hand && { carried: hand }), ...(!hand && parts().carried() && { held: parts().carried().id }) }),
     /** The options of a part, with their icons. */
     imaged: (groups) => groups.map((group) => group.map((option) => ({ ...option, image: option.part ? parts().all().find(({ id }) => id === option.part).icon : IMAGES[option.is] ?? option.image }))),
-    toast: () => said && row({ key: "did", pin: [null, 0, 132, 0], center: true, enter: "question" }, row({ key: "said so", h: 38, pl: 14, pr: said.undo ? 6 : 14, gap: 12, maxw: 560, radius: 10, fill: "raised", border: "line", shadow: FLOATING, role: "status", label: said.text },
-      text(said.text, { cut: true, shrink: true }), said.undo && row({ key: "undo", h: 26, px: 8, radius: 7, hover: "hover", role: "button", label: "Undo", do: ["undo"] }, text("Undo", { weight: 500 })))),
+    toast: () => said && row({ key: "did", pin: [null, 0, 132, 0], center: true, enter: "question" }, row({ key: "said so", h: 38, pl: 14, pr: said.undo ? 6 : 14, gap: 12, maxw: 560, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, role: "status", label: said.text },
+      text(said.text, { cut: true, shrink: true }), said.undo && row({ key: "undo", h: 26, px: 8, radius: CORNER.small, hover: "hover", role: "button", label: "Undo", do: ["undo"] }, text("Undo", { weight: 500 })))),
     isOpen: () => isOpen,
     keys: { escape: ["sidebars", "close"] },
     act(what, ...given) {
@@ -88,9 +93,9 @@ export function createPlaces({ parts, menu, redraw, seen }) {
       return dialog({ key: "sidebars", w: 420, pad: 8, label: "Sidebars" }, ["sidebars", "close"],
         row({ h: 40, pl: 8, pr: 4, between: true, wide: true }, text("Sidebars", { weight: 600 }), iconButton("x", "Close", ["sidebars", "close"], { size: 16 })),
         parts().all().map(({ id, title, icon: sign }) => row({ key: `where ${id}`, h: 40, pl: 8, pr: 4, gap: 10, wide: true }, icon(sign), text(title, { grow: 1, basis: 0, shrink: true, cut: true }),
-          row({ pad: 2, radius: 8, fill: "hover" }, SIDES.map(([side, name]) => {
+          row({ pad: 2, radius: CORNER.medium, fill: "hover" }, SIDES.map(([side, name]) => {
             const isHere = now[side].flat().includes(id);
-            return row({ key: `set ${id} ${side}`, h: 26, px: 10, radius: 6, role: "radio", label: `${title}: ${name}`, checked: isHere, do: ["sidebars", "move", id, side], ...(isHere && { fill: "#ffffff|#3a3732", shadow: [1, 2, 0.05, 0.05] }) }, text(name, { size: 13, color: isHere ? "text" : "quiet" }));
+            return row({ key: `set ${id} ${side}`, h: 26, px: 10, radius: CORNER.small, role: "radio", label: `${title}: ${name}`, checked: isHere, do: ["sidebars", "move", id, side], ...(isHere && { fill: "#ffffff|#3a3732", shadow: [1, 2, 0.05, 0.05] }) }, text(name, { size: 13, color: isHere ? "text" : "quiet" }));
           })))),
         col({ px: 8, pt: 10, pb: 8 }, row({}, button("Put all as at first", ["sidebars", "reset"]))));
     },

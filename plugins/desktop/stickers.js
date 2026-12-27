@@ -1,7 +1,7 @@
 /** The stickers of the person: a click sends one, and the first place makes another from an image. */
 import { readFileSync } from "node:fs";
 import { basename, extname } from "node:path";
-import { FLOATING, act, away, col, icon, row, stickerNode, text } from "./elements.js";
+import { CORNER, FLOATING, act, away, col, icon, row, stickerNode, text } from "./elements.js";
 
 const TILE = 78;
 
@@ -44,11 +44,11 @@ export function createStickers({ app, window, form, send, remove }) {
       } });
     },
     tree: () => [away("stickers", ["stickers", "toggle"]),
-      col({ key: "picker", w: 332, maxh: 340, scroll: "y", pad: 7, radius: 12, fill: "raised", border: "line", shadow: FLOATING, over: { key: "add", side: app.state.channel === null ? "bottom" : "top", align: "start", gap: 4 }, enter: "menu", role: "dialog", label: "Stickers" },
+      col({ key: "picker", w: 332, maxh: 340, scroll: "y", pad: 7, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, over: { key: "add", side: app.state.channel === null ? "bottom" : "top", align: "start", gap: 4 }, enter: "menu", role: "dialog", label: "Stickers" },
         row({ flow: true, gap: 2, wide: true },
-          row({ key: "new sticker", w: TILE, h: TILE, radius: 10, center: true, border: "strong", hover: "hover", sinks: true, role: "button", label: "New sticker", do: ["stickers", "new"] }, icon("plus", { size: 20 })),
-          mine().map(({ name, sticker }) => row({ key: `sticker ${name}`, w: TILE, h: TILE, radius: 10, center: true, hover: "hover", sinks: true, group: true, role: "button", label: `Send ${name}`, help: `:${name}:`, do: ["stickers", "send", name] }, stickerNode(`:${name}:`, sticker, 64),
-            row({ pin: [2, 2, null, null], radius: 6, fill: "raised", hovered: true }, act("x", `Remove ${name}`, ["stickers", "remove", name], { size: 13, key: `remove ${name}` }))))),
+          row({ key: "new sticker", w: TILE, h: TILE, radius: CORNER.small, center: true, border: "strong", hover: "hover", sinks: true, role: "button", label: "New sticker", do: ["stickers", "new"] }, icon("plus", { size: 20 })),
+          mine().map(({ name, sticker }) => row({ key: `sticker ${name}`, w: TILE, h: TILE, radius: CORNER.small, center: true, hover: "hover", sinks: true, group: true, role: "button", label: `Send ${name}`, help: `:${name}:`, do: ["stickers", "send", name] }, stickerNode(`:${name}:`, sticker, 64),
+            row({ pin: [2, 2, null, null], radius: CORNER.small, fill: "raised", hovered: true }, act("x", `Remove ${name}`, ["stickers", "remove", name], { size: 13, key: `remove ${name}` }))))),
         !mine().length && text("None yet. Make one from an image, or save the ones that others send.", { size: 13, color: "quiet", wrap: true, px: 6, pt: 10, pb: 6 }))],
   };
 }

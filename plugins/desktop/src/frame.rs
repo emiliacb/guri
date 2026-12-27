@@ -109,10 +109,10 @@ impl Places {
         changed |= count != self.gone.len();
         for side in &mut self.sides {
             on |= side.end.step(dt) | side.out.step(dt) | side.give.step(dt);
-            // The conversation takes its new width once, when the sidebar is still, and until then it only moves.
+            // The conversation takes its new width once, when the sidebar is still, or when it already goes away: not in the frame that a part is left, which has enough to do. Until then it only moves.
             let is_full = !side.over && side.give.to == side.wide;
             let is_in = is_full && side.give.still();
-            if is_in != side.is_in && (is_in || !is_full) {
+            if is_in != side.is_in && (is_in || (!is_full && side.give.x < side.wide - 6.0)) {
                 side.is_in = is_in;
                 changed = true;
             }

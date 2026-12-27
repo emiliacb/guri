@@ -1,0 +1,9 @@
+{
+  "about": { "title": "Containers", "help": "A container of its own for each agent, in the computer of the gateway, only for you", "loses": "The agents that run in one do not answer until each person chooses another place next to where they write. The computer of the gateway is only for you, and there they run as you.", "uses": ["agent/heard", "agent/machines/refresh"], "fields": ["program", "image", "idle_seconds"] },
+  "containers/reset": { "function": "reset", "help": "stop and forget the containers of the agents, when guri starts from zero" },
+  "host/containers/run": { "function": "run", "title": "Containers", "owner": true, "help": "run a program for a bot in its container", "when": "containers" },
+  "host/containers/wake": { "function": "wake", "help": "leave the container of a bot on for longer", "when": "containers" },
+  "host/containers/turn": { "function": "turn", "help": "run a turn of a bot in its container", "when": "containers" },
+  "host/containers/list": { "function": "list", "help": "what the container of each bot does", "when": "containers" },
+  "host/containers/place": { "function": "place", "help": "what a bot has to know of its container", "when": "containers" }
+}

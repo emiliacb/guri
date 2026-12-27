@@ -2,7 +2,7 @@
 import { createWriting } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { plain, wrapped } from "./dialog.js";
-import { button, element } from "./element.js";
+import { button, element, named } from "./element.js";
 import { createPageBar } from "./format.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
@@ -12,6 +12,8 @@ import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { createPagePreviews } from "./previews.js";
 import { createWriter } from "./writer.js";
+
+const CLOSED = "guri.titles-closed"; // there while the person has the titles closed
 
 /** The words under a node that are seen, each one with where it is. */
 function wordsIn(node) {
@@ -68,13 +70,13 @@ export function createWiki(app, navigation, on) {
   });
   const writing = createWriting({ app, center, field, redraw: on.redraw });
 
-  /** The titles of the page: a list at its side, or a button with it when there is no room. */
+  /** The titles of the page: a list at its side, which its button closes, or a menu of that button when there is no room. */
   const titles = Object.assign(element("div", "outline"), { role: "navigation" }); // a nav would be taken for a sidebar
   const list = element("div", "outline-list");
-  const opener = button("outline", "outline-button", icon("list", { size: 16 }));
-  opener.ariaLabel = titles.ariaLabel = "On this page";
-  opener.setAttribute("aria-haspopup", "menu");
-  titles.append(withHint(opener, "On this page"), element("h2", "", "On this page"), list);
+  titles.ariaLabel = "On this page";
+  titles.append(element("h2", "", "On this page"), list);
+  let isClosed = localStorage.getItem(CLOSED) !== null;
+  titles.classList.toggle("closed", isClosed);
   let outline = [];
   let read = 0;
 
@@ -90,8 +92,28 @@ export function createWiki(app, navigation, on) {
     return isWritten ? field.headings() : [...titles.parentNode?.querySelectorAll(".text > .stop") ?? []];
   }
 
+  const isBeside = () => getComputedStyle(titles).getPropertyValue("--beside") === "1";
+
+  /** Says in the button of the titles what it does here. */
+  function showButton() {
+    const opener = titles.parentNode?.querySelector(".outline-button");
+    if (!opener) return;
+    opener.hidden = !outline.length;
+    opener.ariaPressed = isBeside() ? String(!isClosed) : null;
+    opener.ariaHasPopup = isBeside() ? null : "menu";
+  }
+
+  function toggleTitles() {
+    isClosed = !isClosed;
+    if (isClosed) localStorage.setItem(CLOSED, "");
+    else localStorage.removeItem(CLOSED);
+    titles.classList.toggle("closed", isClosed);
+    showButton();
+  }
+
   /** Marks the title that is read. */
   function mark() {
+    showButton();
     const page = titles.closest(".page");
     const all = page && !titles.hidden ? headings() : [];
     if (!all.length) return;
@@ -117,7 +139,8 @@ export function createWiki(app, navigation, on) {
 
   function pageNode() {
     const saves = element("div", "saves", Object.assign(plain("button small-button", "Cancel"), { act: "cancel" }), wrapped("ui-button", Object.assign(plain("button small-button primary", "Save"), { act: "save" })));
-    const acts = element("div", "page-acts stop", saves, button("mode", "button small-button mode"));
+    const opener = named(button("outline", "button small-button outline-button", icon("list", { size: 16 })), "On this page");
+    const acts = element("div", "page-acts stop", saves, element("div", "turns", withHint(opener, "On this page"), button("mode", "button small-button mode")));
     const late = element("div", "late", Object.assign(element("p", "problem"), { role: "alert" }));
     const body = element("section", "stop part body", element("div", "text"), element("div", "writer"), element("div", "about", Object.assign(button("run", "changed"), { key: "h" }), Object.assign(button("run", "changed verify", "Verify"), { key: "v" })), late);
     body.write = writing.start;
@@ -192,7 +215,8 @@ export function createWiki(app, navigation, on) {
     /** @returns {boolean} whether the button was of a page */
     click(pressed) {
       if (pressed.act === "outline") {
-        openTitles(pressed);
+        if (isBeside()) toggleTitles();
+        else openTitles(pressed);
         return true;
       }
       if (["mode", "save", "cancel"].includes(pressed.act)) {

@@ -2,17 +2,17 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, createApp, createNavigation, createPreviews, machineLines, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
+import { LINK, MODES, createApp, createNavigation, createPreviews, machineLines, stepped, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
-import { areasAt, centerRows, roomOf } from "./center.js";
+import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
 import { copy } from "./clipboard.js";
 import { createDrag } from "./drag.js";
 import { accountRows, drawerRows, inputRows, pieceRows, questionRows } from "./drawer.js";
 import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
 import { hitsOf, rowOf, textOf } from "./hits.js";
-import { attachImages, makeSticker } from "./images.js";
+import { attachImages, imagePaths, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
@@ -59,10 +59,10 @@ export async function open({ url, unix, image, goOut, openTerminal, state, saved
     state.app = app;
   } else if (state.createApp !== createApp) state.app = ready(await state.app.replace(createApp)); // ui.js changed
   state.createApp = createApp;
-  return openScreen(state.app, async (path) => (await state.app.call("POST /images", { data: image(path) })).text, { saved, save });
+  return openScreen(state.app, async (path) => (await state.app.call("POST /images", { data: image(path) })).text, { saved, save, image });
 }
 
-function openScreen(app, attach, { saved, save }) {
+function openScreen(app, attach, { saved, save, image }) {
   const { state } = app;
   const { stdin, stdout } = process;
   const keys = new PassThrough();
@@ -92,6 +92,7 @@ function openScreen(app, attach, { saved, save }) {
   let line = lineOf(); // what is written in it
   const undo = createUndo(redraw, () => navigation.parts.places());
   const navigation = createNavigation({
+    titles: () => toggleTitles(places.center, { saved, save }, navigation.center.went()),
     app,
     adds: () => [
       { title: "Image from the clipboard", run: () => paste("") },
@@ -115,6 +116,11 @@ function openScreen(app, attach, { saved, save }) {
       save({ widths: asked });
     },
     openSettings: (section) => settings.open(section),
+    readPicture(written) {
+      const [path] = imagePaths(written);
+      if (!path) throw new Error("there is no image there");
+      return image(path);
+    },
     told: undo.told,
     resize: (part, step) => drag.resize(part, places[focusedSide()].parts?.[part]?.count ?? 0, step),
   });
@@ -132,7 +138,9 @@ function openScreen(app, attach, { saved, save }) {
   }
   function titleNow(address) {
     const card = previews.known(address);
-    return card && !card.isPicture ? clean(card.title) : undefined;
+    if (!card) return undefined;
+    if (card.isPicture) return card.picture.type === "image/gif" ? clean(`GIF: ${new URL(address).pathname.split("/").at(-1)}`) : undefined; // it draws no pictures
+    return clean(card.isVideo || card.plays ? `Video: ${card.title}` : card.title);
   }
   const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
 
@@ -178,10 +186,14 @@ function openScreen(app, attach, { saved, save }) {
     [small, turn] = [next, next?.turn];
   }
 
+  /** The part of a written time that the arrows move: the one of the cursor, and at its end the day. */
+  const partAt = (at) => at <= 4 ? "FullYear" : at <= 7 ? "Month" : at <= 10 || at >= 16 ? "Date" : at <= 13 ? "Hours" : "Minutes";
+
   /** What is typed while a small field is open. */
   function typeSmall(part) {
     const key = nameOf(part);
     if (small.long && (key === "up" || key === "down")) line = moveField(center, line, key === "up" ? -1 : 1);
+    else if (small.time && (key === "up" || key === "down")) line = { text: stepped(line.text, partAt(line.at), key === "up" ? 1 : -1), at: line.at };
     else if (key === "up" || key === "down") navigation.type(line.text, key === "up" ? -1 : 1);
     else if ((part === "\x7f" || part === "\b") && !line.text && small.pieces?.length) navigation.drop();
     else if (key === "enter") navigation.finish(line.text);
@@ -336,7 +348,7 @@ function openScreen(app, attach, { saved, save }) {
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const does = { chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); } };
     const visible = view ? centerRows(view, width, room, {
-      ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, titleOf, extra, writing, dragged: drag.in("center"),
+      ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.find(({ list }) => list.focused);
@@ -351,7 +363,8 @@ function openScreen(app, attach, { saved, save }) {
     const did = drag.part() ? undefined : undo.now(focused?.list.says ?? "");
     if (did) status.push(paint(32, short(clean(did.text), width - 20)), "  ", { text: paint("4;90", "Ctrl+Z undoes it"), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
-    if (state.notice) status.push(notice(state.notice));
+    if (app.link) status.push(paint(90, LINK[app.link]), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
+    else if (state.notice) status.push(notice(state.notice));
     else if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.list.says), rest, press));
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });
     const header = headerRow(app.places(), state.channel, width, {
@@ -473,7 +486,8 @@ function openScreen(app, attach, { saved, save }) {
         for (const one of (hasInput() && !focusedSide()) || part < " " ? [part] : part) { // the first letter can open a field for the others, and a sidebar takes one key at a time
           followSmall();
           const key = nameOf(one);
-          if ((key === "escape" && cancel()) || (key === "ctrl+z" && undo.run())) redraw();
+          if (key === "ctrl+r" && app.link) app.retry();
+          else if ((key === "escape" && cancel()) || (key === "ctrl+z" && undo.run())) redraw();
           else if (small) typeSmall(one);
           else if (!navigation.press(key)) type(key, one);
         }
@@ -506,6 +520,12 @@ function openScreen(app, attach, { saved, save }) {
   console.error = (...parts) => { state.notice = parts.join(" "); redraw(); };
   app.onNotify = (one) => stdout.write(alertOf(one));
   app.onChange = refresh;
+  app.onStartOver = () => {
+    settings.close(true);
+    navigation.leave();
+    keys.write("\x05\x15"); // to the end, and everything before out
+    editor.history.length = 0;
+  };
   const timer = setInterval(() => { if (since || moves || center.shown()?.kind === "board" || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null && !center.covers())) draw(); }, 100);
 
   return () => {

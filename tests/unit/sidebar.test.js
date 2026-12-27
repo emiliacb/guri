@@ -110,6 +110,23 @@ test("a click does the same, and the keys stay in the text", () => {
   expect(sides.isOpen()).toBe(false);
 });
 
+test("another click on the open channel folds what it has inside, the next one shows it, and one that opens it shows it too", () => {
+  sides.click("left", 1);
+  app.state.channel = 1;
+  expect([did.at(-1), titles().includes("may")]).toEqual(["go 1", true]);
+  const before = did.length;
+  sides.click("left", 1);
+  expect(titles().includes("may")).toBe(false);
+  sides.click("left", 1);
+  expect(titles().includes("may")).toBe(true);
+  sides.click("left", 1);
+  expect([did.length, titles().includes("may")]).toEqual([before, false]);
+  app.state.channel = 5;
+  sides.click("left", 1);
+  app.state.channel = 1;
+  expect([did.at(-1), titles().includes("may")]).toEqual(["go 1", true]);
+});
+
 test("a subchannel without a goal is with the conversations, also if it was a chat, and one with a goal is at the right too, or only there with its news if a bot opened it", () => {
   app.known.push({ id: 7, name: "@guri/chat", usual: "all", progress: chat("guri", "needs") }, { id: 8, name: "#sales/june", goal: "it is sold", byBot: true }, { id: 9, name: "#sales/july", usual: "all", goal: "it is sold" });
   app.state.channel = 8;
