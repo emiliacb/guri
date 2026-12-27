@@ -1,5 +1,5 @@
 /**
- * Passes on what inside.js writes, in the machine of a bot. It starts it, which it says with a line, or finds the one of the same turn that goes on
+ * Passes on what in-machine.js writes, in the machine of a bot. It starts it, which it says with a line, or finds the one of the same turn that goes on
  * since before the gateway closed: then it begins with the last thing that it asked.
  */
 import { spawn } from "node:child_process";
@@ -22,7 +22,7 @@ if (pid && lives()) seen = readFileSync(out).lastIndexOf("\n", -2) + 1;
 else {
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder);
-  const program = spawn(process.execPath, [join(home, "inside.js"), folder], { stdio: ["ignore", openSync(out, "a"), openSync(errors, "a")], detached: true });
+  const program = spawn(process.execPath, [join(home, "in-machine.js"), folder], { stdio: ["ignore", openSync(out, "a"), openSync(errors, "a")], detached: true });
   program.unref();
   pid = program.pid;
   writeFileSync(saved, String(pid));
