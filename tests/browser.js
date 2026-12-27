@@ -84,7 +84,7 @@ export function createBrowser(guri, more = []) {
 
   async function open() {
     if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
-    server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${PORT}` } });
+    server = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${PORT}` } });
     await until(() => fetch(URL).then(() => true, () => false), "the page is served");
 
     const profile = newFolder();

@@ -9,17 +9,21 @@ import { SOCKET, serve } from "../src/server.js";
 export const ROOT = join(import.meta.dir, "..");
 const PORTS = 50; // that a process takes at once
 let port = 0;
-/** A port that nothing else uses, not even another run: who listens in the first one of some has all of them. */
+const listenIn = (one) => { try { return Bun.listen({ hostname: "127.0.0.1", port: one, socket: { data() {} } }); } catch {} }; // nothing if somebody has it
+/** A port that nothing else uses, not even another run: who listens in the first one of some has all of them, but for what a run that was killed left open. */
 export function newPort() {
-  for (let i = process.pid; port % PORTS === 0; i++) {
+  for (let i = process.pid; ; i++) {
+    for (; port % PORTS; port++) {
+      const found = listenIn(port);
+      found?.stop(true);
+      if (found) return port++;
+    }
     if (i - process.pid === 500) throw new Error("no port is free");
     const first = 20_000 + (i % 500) * PORTS;
-    try {
-      Bun.listen({ hostname: "127.0.0.1", port: first, socket: { data() {} } }).unref();
-      port = first + 1;
-    } catch {} // somebody has them
+    const mine = listenIn(first);
+    mine?.unref();
+    port = mine ? first + 1 : 0;
   }
-  return port++;
 }
 export const PASSWORD = "secret";
 
@@ -108,8 +112,8 @@ export const { routinesOf } = await import("../plugins/routines/routines.js");
 const hash = await Bun.password.hash(PASSWORD, { algorithm: "bcrypt", cost: 4 });
 
 /** Its plugins are asked by HTTP, but in this process, so they reach answerForTests. */
-export function openGuri(dir) {
-  const guri = new Guri(dir);
+export function openGuri(dir, key) {
+  const guri = new Guri(dir, key);
   guris.set(dir, guri);
   let program;
   guri.programs.open = async () => program ??= servePlugins(guri.plugins, join(dir, `${newPort()}.sock`));
@@ -117,9 +121,9 @@ export function openGuri(dir) {
 }
 
 /** With emilia, who is the owner, and ana, both in #terminal. */
-export function createGuri(dir = createData()) {
+export function createGuri(dir = createData(), key) {
   Object.assign(provider, { requests: [], answers: [], at: {} });
-  const guri = openGuri(dir);
+  const guri = openGuri(dir, key);
   guri.channelId("terminal");
   for (const name of ["emilia", "ana"]) {
     if (!guri.agent(name)) guri.saveAgent({ name, model: null, password: hash });
@@ -135,8 +139,8 @@ export function close(guri) {
 }
 
 /** Opens the file and the port that the screens use: `guri.url` is the address of the port, and `guri.close()` ends both. */
-export function createGateway(dir, port = newPort()) {
-  const guri = createGuri(dir);
+export function createGateway(dir, port = newPort(), key) {
+  const guri = createGuri(dir, key);
   guri.saveConfig(guri.config = { ...guri.config, server: { ...guri.config.server, listen: `127.0.0.1:${port}` } });
   guri.close = serve(guri);
   return guri;

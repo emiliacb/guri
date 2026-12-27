@@ -15,11 +15,12 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "./client.js";
+import { isOff, ownOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-const NEVER = /password|\/(invites|sessions|links|plugins|drafts)/; // what no plugin can ask for, whatever its "uses" says
+const NEVER = /password|\/(invites|sessions|links|plugins|drafts|encryption|code$)/; // what no plugin can ask for, whatever its "uses" says
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
 const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
@@ -35,6 +36,36 @@ function askedBy(guri, { tool, work, channel, starter }) {
     asked: row?.person ? row.content.asked ? "plugin" : "person" : undefined,
     alone: guri.chats.placesOf(channel).every((path) => guri.pair(path) && path.split("/").slice(0, 2).includes(starter)),
   };
+}
+
+/**
+ * Puts in `paths`, which has the ones of the core, what the plugins do. The function of a provider, or of a plugin with `uses`, runs in its program.
+ * @param {import("./guri.js").Guri} guri
+ * @returns the variables of the environment that only a plugin can read, with its plugin, also of the ones that are off
+ */
+export function pluginPaths(guri, paths) {
+  const config = guri.opened ?? guri.config;
+  const hidden = [];
+  for (const { path, plugin, function: name, when, ...facts } of guri.plugins.paths()) {
+    const { key } = facts;
+    const other = key && hidden.find((one) => one.plugin !== plugin && (one.key === key.name || (key.env && one.name === key.env)));
+    if (other) throw new Fatal(`${path}, of the plugin ${plugin}, asks for a key of the plugin ${other.plugin}`);
+    hidden.push(...(facts.secrets ?? []).map((name) => ({ plugin, name })), ...(key ? [{ plugin, name: key.env ?? "", key: key.name }] : []));
+    if (isOff(plugin, config) || (when && !ownOf(when, config))) continue;
+    const before = paths.get(path);
+    if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
+    const { view, by } = { ...before, ...facts };
+    if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
+    const run = async (input, who = {}) => {
+      const given = { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url };
+      if (facts.uses || path.startsWith("provider/")) return guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { ...given, origins: guri.origins }); // the others are still imported here
+      const run = await guri.plugins.functionOf(plugin, name);
+      return run(input, { ...who, ...given, guri, call: (other, more, as = who) => guri.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
+    };
+    if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
+    paths.set(path, { ...before, ...facts, path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
+  }
+  return hidden;
 }
 
 /** @param {import("./guri.js").Guri} guri */
