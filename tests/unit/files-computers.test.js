@@ -95,6 +95,19 @@ test("without the bucket the commands run all the same, its person reads one lin
   close(guri);
 });
 
+test("a turn that runs whole in the computer has the files of before, and what it writes is copied", async () => {
+  const { guri, records, loseDisk } = start();
+  provider.answers = [[["bash", { command: "echo hello > note" }]], "done"];
+  expect(await say(guri, "@guri run it")).toBe("done");
+  await until(() => records() === 2); // one as it began, and one of what it wrote
+  loseDisk();
+  provider.answers = [[["bash", { command: "cat note" }]], "done"];
+  await say(guri, "@guri run it");
+  expect(provider.requests.at(-1).messages.at(-1).content[0].content).toBe("hello");
+  expect(boat.commands.filter(({ detached }) => detached)).toHaveLength(2);
+  close(guri);
+});
+
 test("the computer of the gateway is not copied", async () => {
   const guri = createGuri();
   filesOn(guri);
