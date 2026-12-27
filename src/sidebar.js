@@ -210,7 +210,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const at = (is) => rows.findIndex(is);
     if (focused && side.naming) {
       const named = at(({ id }) => id === side.naming.id);
-      rows.splice(named < 0 ? rows.length : named, 1, { id: NAMING, name: "", title: "", naming: side.naming });
+      rows.splice(named < 0 ? rows.length : named, 1, { id: NAMING, name: "", title: "", depth: rows[named]?.depth, naming: side.naming });
     }
     const center = centerOpen();
     const current = rows.findLastIndex((row) => center ? row.link === center || (row.apart === "page" && row.id === state.channel) : !row.header && !row.naming && !row.apart && isOpen(row));
