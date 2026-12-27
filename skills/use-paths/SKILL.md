@@ -109,6 +109,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | message/read, message/recall, bash/run | bot | channel, words, command. The tools read, recall and bash |
 | pass/keep | plugin | Returns in `text` a pass for the same person that lasts 15 minutes, for what comes after the request |
 | bridge/receive | plugin | bridge, id, from, name, text, images, to, refuse. What arrived in a bridge of the plugin. When it answers, it is saved |
+| later/list, later/save, later/stop, later/again | plugin | text, first, every; id; id, name, since. The texts that people leave for later in the channel of its view, and writing one again when its time comes, in the conversation where it was asked for or in a channel with that name inside it. `done` is false if that was stopped, was done since that time or is still being answered |
 | view/refresh | plugin | path. What that view returns changed: the event refresh says it to every screen |
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | plugin | What the plugin of a way to log in uses, only for its own way |

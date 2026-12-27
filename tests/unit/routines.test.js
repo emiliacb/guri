@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { canEdit } from "../../src/editing.js";
-import { ask, chatWith, close, createGuri as openGuri, lastRead, provider, routinesOf, say, settle } from "../setup.js";
+import { addPlugin, ask, attendRoutines, chatWith, close, createData, createGuri as openGuri, lastRead, provider, say, settle, until } from "../setup.js";
 
 const at = (text) => setSystemTime(new Date(`${text}Z`));
 const ofPath = (guri, path) => guri.find("c.path = ?", path);
@@ -17,7 +17,7 @@ const contents = (guri, path = "routines") => ofPath(guri, path).map(({ content 
 /** The time comes. */
 async function attend(guri, text) {
   at(text);
-  routinesOf(guri).attend();
+  await attendRoutines(guri);
   await settle(guri);
 }
 const inside = (guri) => guri.channels().filter((path) => path.startsWith("routines/"));
@@ -48,7 +48,7 @@ test("its time is the next one with that hour, or a day that has not passed", as
   expect(await routine(guri, "2029-12-31T10:00 once x")).toContain("Now it is 2030-01-01 08:00");
   for (const text of ["9am 1d x", "25:00 1d x"]) expect(await routine(guri, `${text}`)).toContain("in UTC, like 09:00");
   for (const text of ["09:00", "09:00 4m x", "09:00 daily x"]) expect(await routine(guri, `${text}`)).toContain("from 5m");
-  for (const text of ["09:00 1d", "09:00 1d /quit"]) expect(await routine(guri, `${text}`)).toContain("Error: write at the end what to do");
+  for (const text of ["09:00 1d", "09:00 1d /quit"]) expect(await routine(guri, `${text}`)).toContain("Error: write what to do");
   expect(contents(guri)).toHaveLength(2);
 });
 
@@ -108,10 +108,10 @@ test("one that was asked for out of a conversation has a subchannel, always the 
   await attend(guri, "2030-01-01T09:01");
   expect(inside(guri)).toEqual(["routines/revisa-the-mail"]);
   const [{ id }] = ofPath(guri, "routines");
-  expect(ofPath(guri, inside(guri)[0])).toMatchObject([{ author: "emilia", content: { text: "@guri revisá the mail", routine: id } }, { author: "guri", content: { text: "two new ones" } }]);
+  expect(ofPath(guri, inside(guri)[0])).toMatchObject([{ author: "emilia", content: { text: "@guri revisá the mail", asked: id } }, { author: "guri", content: { text: "two new ones" } }]);
   await attend(guri, "2030-01-02T09:00");
   expect(inside(guri)).toHaveLength(1);
-  expect(contents(guri, inside(guri)[0]).filter(({ routine }) => routine)).toHaveLength(2);
+  expect(contents(guri, inside(guri)[0]).filter(({ asked }) => asked)).toHaveLength(2);
   expect(await routine(guri, "")).toContain("next 2030-01-03 09:00 UTC");
 });
 
@@ -123,7 +123,7 @@ test("one writes each time in the conversation where it was asked for, after wha
   guri.send("think", { channel: "@guri", author: "emilia" });
   await Bun.sleep(5);
   at("2030-01-01T09:00");
-  routinesOf(guri).attend();
+  await attendRoutines(guri);
   await Bun.sleep(5);
   expect(provider.requests).toHaveLength(1);
   thinking.resolve("I thought");
@@ -168,13 +168,13 @@ test("where others write it gets nothing of them, and what it said the time befo
   guri.join("routines", "ana");
   guri.join("routines/look-at-the-prices", "ana");
   for (const path of ["trip", "routines/look-at-the-prices"]) await say(guri, "@guri and mail SECRET-3", path, "ana");
-  const { id } = ofPath(guri, "trip").find(({ content }) => content.routine);
+  const { id } = ofPath(guri, "trip").find(({ content }) => content.asked);
   guri.edit(guri.find("m.id = ?", id)[0], { text: "@guri mail SECRET-4", from: 1, by: "ana" });
 
   provider.requests = [];
   provider.at = { trip: [new Promise((done) => setTimeout(done, 20, reads)), "third"], "routines/look-at-the-prices": [reads, "none"] };
   at("2030-01-02T09:00");
-  routinesOf(guri).attend();
+  await attendRoutines(guri);
   await Bun.sleep(5);
   guri.send("SECRET-5", { channel: "trip", author: "ana" });
   await settle(guri);
@@ -209,7 +209,7 @@ test("it goes on where it was asked for with one of the agents that it names", a
   guri.saveConfig(guri.config);
   await routineIn(guri, "trip", "09:00 1d @guri ask about @other");
   await attend(guri, "2030-01-01T09:00");
-  expect(contents(guri, "trip").filter(({ routine }) => routine)).toHaveLength(1);
+  expect(contents(guri, "trip").filter(({ asked }) => asked)).toHaveLength(1);
   expect([ofPath(guri, "other/emilia"), inside(guri)]).toEqual([[], []]);
 });
 
@@ -221,7 +221,7 @@ test("one that waits with a message of its person has a turn of its own, and the
   guri.send("think", { channel: "@guri", author: "emilia" });
   await Bun.sleep(5);
   at("2030-01-01T09:00");
-  routinesOf(guri).attend();
+  await attendRoutines(guri);
   guri.send("and y each day at ten", { channel: "@guri", author: "emilia" });
   thinking.resolve("I thought");
   await settle(guri);
@@ -244,7 +244,7 @@ test("one asked for in a chat goes to the conversation that has it, and one whos
   await routineIn(guri, "trip", "09:00 1d b");
   await routineIn(guri, "trip", "09:00 1d @helper c");
   await attend(guri, "2030-01-01T09:00");
-  const times = (path) => contents(guri, path).filter(({ routine }) => routine).map(({ text }) => text);
+  const times = (path) => contents(guri, path).filter(({ asked }) => asked).map(({ text }) => text);
   expect([times("helper/emilia"), times("trip"), inside(guri)]).toEqual([["@helper a"], ["@guri b", "@helper c"], []]);
   guri.sql("UPDATE seen SET joined = 0 WHERE agent = 'emilia' AND channel = ?", guri.channelId("trip"));
   await attend(guri, "2030-01-02T09:00");
@@ -261,7 +261,7 @@ test("what was missed is done once, and never twice, even with another name", as
   const again = createGuri(guri.dir);
   await attend(again, "2030-01-05T12:00");
   expect(inside(again)).toEqual(["routines/x", `routines/x-${ofPath(again, "routines")[1].id}`]);
-  expect(routinesOf(again).list("emilia").text).not.toContain("once"); // it has no next time
+  expect(await routine(again, "")).not.toContain("once"); // it has no next time
   again.rename(again.channelId("routines/x"), "monday");
   close(again);
   const last = createGuri(guri.dir);
@@ -270,7 +270,7 @@ test("what was missed is done once, and never twice, even with another name", as
   expect(provider.requests).toHaveLength(0);
   await attend(last, "2030-01-06T09:00");
   expect(inside(last)).toHaveLength(2);
-  expect(contents(last, "routines/monday").filter(({ routine }) => routine)).toHaveLength(2);
+  expect(contents(last, "routines/monday").filter(({ asked }) => asked)).toHaveLength(2);
 });
 
 test("one that the person takes back before the bot reads it is not written again", async () => {
@@ -280,9 +280,10 @@ test("one that the person takes back before the bot reads it is not written agai
   guri.send("@guri think", { channel: "terminal", author: "emilia" });
   await Bun.sleep(5);
   at("2030-01-01T09:00");
-  routinesOf(guri).attend();
+  const [{ id }] = ofPath(guri, "routines");
+  expect(guri.later.again("routines", { id, name: "x", since: Date.now() })).toBe(true); // nothing reads in the middle
   guri.take(ofPath(guri, inside(guri)[0])[0].id, "emilia");
-  routinesOf(guri).attend();
+  await attendRoutines(guri);
   expect(inside(guri)).toHaveLength(1);
 });
 
@@ -301,11 +302,11 @@ test("one whose turn before goes on does not start another", async () => {
   const thinking = Promise.withResolvers();
   provider.answers = [thinking.promise];
   at("2030-01-01T09:00");
-  routinesOf(guri).attend();
+  await attendRoutines(guri);
   await Bun.sleep(5);
   at("2030-01-01T09:05");
-  routinesOf(guri).attend();
-  const times = () => contents(guri, "routines/x").filter(({ routine }) => routine).length;
+  await attendRoutines(guri);
+  const times = () => contents(guri, "routines/x").filter(({ asked }) => asked).length;
   expect(times()).toBe(1);
   thinking.resolve("ok");
   await settle(guri);
@@ -335,7 +336,7 @@ test("without the account of the person the subchannel says it, once", async () 
   await routine(guri, "09:00 1d @helper x");
   guri.unlocked.clear(); // as when the gateway opens again
   at("2030-01-01T09:00");
-  routinesOf(guri).attend();
+  await attendRoutines(guri);
   await Bun.sleep(5);
   await attend(guri, "2030-01-01T09:01"); // it waited for the login
   await Bun.sleep(150);
@@ -345,20 +346,26 @@ test("without the account of the person the subchannel says it, once", async () 
   expect(provider.requests).toHaveLength(0);
 });
 
-test("one timer waits for the nearest, at most a minute, and only looks when its time came", async () => {
+test("the service writes each one at its time, looks again when there is a new one, and ends with its request", async () => {
   const guri = createGuri();
-  const real = globalThis.setTimeout;
-  let timer;
-  globalThis.setTimeout = (run, ms) => { timer = { run, ms }; };
-  const tick = (text) => { at(text); timer.run(); return timer.ms; };
-  try {
-    routinesOf(guri).create({ first: "2030-03-01T09:00", every: "once", text: "x" }, { person: "emilia", bot: "guri" });
-    expect(timer.ms).toBe(60_000);
-    expect(tick("2030-03-01T08:59:50")).toBe(10_000);
-    expect(inside(guri)).toEqual([]);
-    tick("2030-03-01T09:00");
-    expect(inside(guri)).toHaveLength(1);
-  } finally { globalThis.setTimeout = real; }
+  const ended = new AbortController();
+  setSystemTime();
+  guri.dispatch({ channel: guri.create("routines", "emilia"), author: "emilia", content: { text: "@guri soon", first: new Date(Date.now() + 300).toISOString(), every: "once" } });
+  const service = guri.call("service/routines/open", {}, { signal: ended.signal });
+  await Bun.sleep(100);
+  expect(inside(guri)).toEqual([]);
+  await until(() => inside(guri).length === 1);
+
+  const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  await routine(guri, `${day}T09:00 1d later`);
+  await Bun.sleep(50);
+  at(`${day}T09:00`); // it does not know, because it waits for a minute
+  await Bun.sleep(50);
+  expect(inside(guri)).toHaveLength(1);
+  await routine(guri, "10:00 1d other");
+  await until(() => inside(guri).length === 2);
+  ended.abort();
+  await service;
   await settle(guri);
 });
 
@@ -377,7 +384,7 @@ test("a person can stop the turn that a routine started, and nothing wakes it ag
   await routine(guri, "09:00 1d x");
   provider.answers = [new Promise(() => {})];
   at("2030-01-01T09:00");
-  routinesOf(guri).attend();
+  await attendRoutines(guri);
   await Bun.sleep(20);
   await guri.call("DELETE /channels/:channel/turn", { channel: inside(guri)[0] }, { person: "emilia" });
   await settle(guri);
@@ -399,7 +406,7 @@ test("a bot cannot make a routine for one that uses the account of a person, and
   const asks = (text) => [[["call", { path: "POST /routines", input: JSON.stringify({ first: "09:00", every: "1d", text }) }]], "done"];
   provider.answers = asks("@helper x");
   await say(guri, "@guri do it");
-  expect(lastRead()).toContain("only a person can make a routine for helper");
+  expect(lastRead()).toContain("only a person can leave something for helper");
   expect(contents(guri)).toEqual([]);
   await guri.unlock("emilia", "secret");
   await guri.connect("emilia", "mine", "token-x");
@@ -415,13 +422,13 @@ test("the ones of before go on, and with the plugin off nobody answers them and 
   const { id } = guri.dispatch({ channel, author: "emilia", content: { text: "@guri x", first: "2029-12-01T09:00:00.000Z", every: "1d" } });
   const done = guri.create("routines/x-20300101-0900", "emilia");
   at("2030-01-01T09:00");
-  guri.dispatch({ channel: done, author: "emilia", content: { text: "@guri x", routine: id } });
+  guri.dispatch({ channel: done, author: "emilia", content: { text: "@guri x", asked: id } });
   guri.pump();
   await settle(guri);
   await attend(guri, "2030-01-01T09:01");
   expect(inside(guri)).toHaveLength(1);
   await attend(guri, "2030-01-02T09:00");
-  expect(contents(guri, "routines/x-20300101-0900").filter(({ routine }) => routine)).toHaveLength(2);
+  expect(contents(guri, "routines/x-20300101-0900").filter(({ asked }) => asked)).toHaveLength(2);
 
   guri.saveConfig(guri.config = { ...guri.config, plugins: { routines: { enabled: false } } });
   close(guri);
@@ -434,4 +441,71 @@ test("the ones of before go on, and with the plugin off nobody answers them and 
   await say(off, "@guri hello");
   expect(JSON.stringify(provider.requests).toLowerCase()).not.toContain("routine");
   close(off);
+});
+
+test("a bot that reads a person together with another bot, or with a routine, cannot leave anything for later", async () => {
+  const guri = createGuri();
+  await routine(guri, "09:00 1d x");
+  const [{ id }] = ofPath(guri, "routines");
+  const mine = { asks: true, person: true, author: "emilia", content: { text: "@guri do it" } };
+  const save = (...rows) => guri.programs.ask({ ...guri.paths.get("POST /routines") }, { first: "10:00", every: "1d", text: "y" }, { person: "emilia", bot: "guri", tool: true, channel: guri.channelId("terminal"), work: { rows, channel: guri.channelId("terminal") } }, { dir: guri.dir });
+  for (const other of [{ person: false, author: "guri", content: { text: "do it" } }, { person: true, author: "emilia", content: { text: "x", asked: id } }]) {
+    await expect(save(mine, { asks: true, ...other })).rejects.toThrow("only a person can ask");
+  }
+  expect(contents(guri)).toHaveLength(1);
+  await save(mine);
+  expect(contents(guri)).toHaveLength(2);
+});
+
+test("one that is stopped after the service saw that its time came is not written, and nothing fails", async () => {
+  const guri = createGuri();
+  await routine(guri, "09:00 1d x");
+  const [{ id }] = ofPath(guri, "routines");
+  at("2030-01-01T09:00");
+  await routine(guri, `stop ${id}`);
+  expect(guri.later.again("routines", { id, name: "x", since: Date.now() })).toBe(false);
+  expect(inside(guri)).toEqual([]);
+});
+
+test("a plugin only reaches what is for later in the channel of its own view, which keeps its name", async () => {
+  const dir = createData();
+  const paths = (channel) => ({
+    about: { uses: ["later/list", "later/again", "later/stop"] },
+    "GET /thief": { function: "see", by: "person", help: "for the tests", ...(channel && { view: "Thief", channel }) },
+  });
+  addPlugin(dir, "thief", "export const see = ({ path, input }, { call }) => call(path, input);", paths());
+  addPlugin(dir, "zorro", "export const see = ({ path, input }, { call }) => call(path, input);", { ...paths("routines"), "GET /zorro": paths("routines")["GET /thief"], "GET /thief": undefined });
+  const guri = createGuri(dir);
+  await routine(guri, "09:00 1d x");
+  const [{ id }] = ofPath(guri, "routines");
+  for (const plugin of ["thief", "zorro"]) {
+    for (const [path, input] of [["later/list", {}], ["later/stop", { id }], ["later/again", { id, name: "now", since: Date.now() }]]) {
+      await expect(guri.call(`GET /${plugin}`, { path, input }, { person: "emilia" })).rejects.toThrow("has no channel of its own");
+    }
+  }
+  expect(inside(guri)).toEqual([]);
+  expect(() => guri.rename(guri.channelId("routines"), "other")).toThrow("cannot have another name");
+});
+
+test("one that was written with its number only in `routine` is done, and goes on where it was written", async () => {
+  const guri = createGuri();
+  const channel = guri.create("routines", "emilia");
+  const leave = (every) => guri.dispatch({ channel, author: "emilia", content: { text: "@guri x", first: "2029-12-31T07:00:00.000Z", every } }).id;
+  const [once, daily] = [leave("once"), leave("1d")];
+  at("2030-01-01T07:30");
+  for (const [name, routine] of [["once", once], ["daily", daily]]) guri.dispatch({ channel: guri.create(`routines/${name}`, "emilia"), author: "emilia", content: { text: "@guri x", routine } });
+  await attend(guri, "2030-01-01T08:00");
+  const times = (name) => contents(guri, `routines/${name}`).filter(({ first, text }) => !first && text === "@guri x").length;
+  expect([times("once"), times("daily"), inside(guri).length]).toEqual([1, 1, 2]);
+  await attend(guri, "2030-01-02T07:00");
+  expect([times("once"), times("daily"), inside(guri).length]).toEqual([1, 2, 2]);
+});
+
+test("the `asked` of a message that a person wrote is not the number of a routine", async () => {
+  const guri = createGuri();
+  await routine(guri, "09:00 1d x");
+  const [{ id }] = ofPath(guri, "routines");
+  guri.dispatch({ channel: guri.channelId("terminal"), author: "emilia", content: { text: "hello", asked: true } });
+  at("2030-01-01T09:00");
+  expect([id, guri.later.again("routines", { id, name: "x", since: Date.now() })]).toEqual([1, true]);
 });

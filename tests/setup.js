@@ -106,8 +106,10 @@ export function addChats(guri, chats) {
   return answers;
 }
 
-/** What the plugin routines does, without a path. It imports guri, which has to be there before. */
-export const { routinesOf } = await import("../plugins/routines/routines.js");
+/** The time of the routines comes: what the plugin does each time that it stops waiting. */
+export const attendRoutines = (guri) => guri.programs.ask({ ...guri.paths.get("service/routines/open"), function: "attend" }, {}, {}, { dir: guri.dir });
+/** A routine of emilia, far from now unless `first` says it. */
+export const addRoutine = (guri, input) => guri.call("POST /routines", { first: "2099-01-01T09:00", every: "1d", text: "check the mail", ...input }, { person: "emilia" });
 
 const hash = await Bun.password.hash(PASSWORD, { algorithm: "bcrypt", cost: 4 });
 
