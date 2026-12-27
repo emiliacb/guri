@@ -186,7 +186,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     edges.follow({ left: seen, right });
     drawClocks();
     const room = window.width - (seen ? edges.width("left") : 0) - (right ? edges.width("right") : 0);
-    const goal = !center.isAlone() && goalTree(app);
+    const goal = !center.isAlone() && goalTree(app, room);
     const isHome = !shownView && channel === null;
     const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused, ...(isHome && { wide: HOME }) });
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },

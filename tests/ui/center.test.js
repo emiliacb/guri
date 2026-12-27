@@ -253,8 +253,9 @@ test("the headings of a page go to their place, and below it is who links to it"
   await guri.call("PATCH /wiki/pages", { channel, text: `# Flights\n\n${lines("flight")}\n\n# Hotel\n\nIt is near the [[museums]]\n\n${lines("hotel")}`, from: page.body.from }, { person: "emilia" });
   await until(async () => { await press("\x1b[6~"); return seen().includes("Links to this page"); });
   await click("Lisbon trip  It is near the museums");
-  await sees("On this page");
-  await click("Hotel");
+  await sees("flight 0.");
+  await press("\x1b[A"); // the last heading
+  await press("\r");
   await sees("hotel 3.");
   expect(seen()).not.toContain("flight 39.");
   await press("#wiki/museums\r");
@@ -288,7 +289,7 @@ test("the pages are found by what they say", async () => {
   await sees("Lisbon trip");
   await sees("Pages");
   await press("\r");
-  await sees("On this page");
+  await sees("◧ Wiki/Lisbon trip");
   await click("⌕ Search");
   await press("nowhere at all");
   await sees("Create #nowhere at all");

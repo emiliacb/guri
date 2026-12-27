@@ -227,7 +227,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [icon] for a view: the name of its icon, like clock. A UI that does not know it shows only the title
  * @property {"center"} [place] for a view: it is a link over the channels, and opens in the centre. Without it, it is a tab of a sidebar
  * @property {number} [order] for a view: the lower ones go first
- * @property {boolean} [chats] for a view: it shows the chats, so the screens ask for it again when one changes
+ * @property {string} [short] for a view: the path that gives a few rows of it, as a list, for a sidebar. A list and the pages are their own
+ * @property {boolean} [chats] it shows the chats, so the screens ask for it again when one changes
  * @property {string} [channel] for a view: the path of a channel that it keeps. That one and the ones inside are seen there, and not with the other channels
  * @property {(input: Record<string, any>, who: Who) => any} run returns a text, or an object, which is the answer to a request, with a `text` for a command or a tool and what an After has
  */
@@ -246,7 +247,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 /** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], outline?: { title: string, depth: number }[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, `outline` each heading of the text that is not inside something else, in its order, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
 /**
  * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it.
- * @typedef {{ id: string | number, title: string, text?: string, status?: string, inside?: ViewRow[], actions?: ViewAction[] }} ViewRow
+ * @typedef {{ id: string | number, title: string, text?: string, count?: number, status?: string, inside?: ViewRow[], actions?: ViewAction[] }} ViewRow
  */
 /**
  * Something to do with a row: the first one is what Enter or a click does. It runs `path` for the person who is looking, so it has to be
@@ -416,7 +417,7 @@ export class Guri extends Db {
 
   /** What the plugins have to show, besides the channels, in their `order`. */
   views = () => [...this.paths.values()].filter(({ view }) => view).sort((a, b) => (a.order ?? LAST) - (b.order ?? LAST))
-    .map(({ path, view, kind = "list", icon, place, channel }) => ({ path, title: view, kind, icon, place, channel }));
+    .map(({ path, view, kind = "list", icon, place, channel, short }) => ({ path, title: view, kind, icon, place, channel, short }));
 
   // The agents and the settings
 

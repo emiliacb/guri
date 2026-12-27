@@ -5,6 +5,9 @@ import { markdownNodes } from "./markdown.js";
 import { chatsNode } from "./chats.js";
 
 export const WIDE = 760;
+export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page
+/** That line, in what is this wide. */
+export const insetOf = (room) => Math.max(20, (room - WIDE) / 2);
 const PINNED = 66.75; // pixels, as high as one that stays is in the page: 14 over its name, its name, one line and 10 under it
 export const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one
 
@@ -72,7 +75,7 @@ export function workTree(work, ms) {
 const quietOf = (app) => app.work(app.state.channel) ? [] : machineLines(app.machines(app.state.channel));
 
 /** What the computers of the agents do while nobody works, apart as well: some lines count the seconds. */
-export const machinesTree = (app) => col({ gap: 4, wide: true, pt: 14, pl: 46, role: "status" }, quietOf(app).map(({ text: said }) => text(said, { size: 13, color: "quiet", wrap: true })));
+export const machinesTree = (app) => col({ gap: 4, wide: true, pt: 14, pl: WORDS, role: "status" }, quietOf(app).map(({ text: said }) => text(said, { size: 13, color: "quiet", wrap: true })));
 
 /** What to do where there is nothing to read. */
 function emptyNode(app) {

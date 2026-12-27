@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { arranged, changeTo, changed, frontOf, isFolded, moved, saysOf, sidePartsOf, spotOf, spotsFor } from "../../src/arrangement.js";
 import { ask, client, close, createData, createGateway, createGuri, until } from "../setup.js";
 
-const parts = sidePartsOf([{ path: "GET /a", title: "A", icon: "board" }, { path: "GET /b", title: "B", icon: "book", place: "right" }]);
+const parts = sidePartsOf([{ path: "GET /a", title: "A", icon: "board" }, { path: "GET /b", title: "B", icon: "book" }]).map((one) => ({ ...one, side: one.id === "GET /b" ? "right" : one.side }));
 const first = arranged(undefined, parts);
 const titleOf = (id) => parts.find((one) => one.id === id).title;
 
