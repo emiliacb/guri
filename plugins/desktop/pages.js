@@ -1,5 +1,5 @@
 /** Pages that people and agents write together: the one that is open. */
-import { MODES, embedsOf } from "guri/ui";
+import { embedsOf } from "guri/ui";
 import { CORNER, around, button, col, dot, icon, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { linesOf } from "./chats.js";
@@ -12,7 +12,8 @@ export const OVER = 28;
 /** Of what scrolls around a page. */
 export const pageKey = (channel) => `page of ${channel}`;
 
-const modeButton = (mode) => button(MODES.find(({ name }) => name === mode).title, ["center", "modes"], "", { small: true, key: "mode", minw: 116, center: false, between: true, after: icon("chevron-down", { size: 12 }) });
+/** Edit goes to write, and Done goes back to reading. */
+const modeButton = (mode) => button(mode === "preview" ? "Edit" : "Done", ["center", mode === "preview" ? "write" : "done"], "", { small: true, key: "mode", minw: 64 });
 
 /** Says which line of the text each node starts, so ui.rs can find it in the field. */
 function markLines(nodes, text) {
@@ -67,7 +68,7 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   const work = app.work(state.channel);
   const chats = page?.chats ?? [];
   const key = pageKey(here?.channel);
-  const top = here && row({ key: "page title", gap: 12, wide: true }, text(page?.title ?? here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" }), page && row({ gap: 8 }, row({ minw: 122, end: true }, written.isHalf && saveButtons([NOTE, "save"], [NOTE, "cancel"])), modeButton(page.mode))); // Cancel and Save have their room from the start, so the title keeps its lines
+  const top = here && row({ key: "page title", gap: 12, wide: true }, text(page?.title ?? here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" }), page && row({ gap: 8 }, row({ minw: 122, end: true }, written.isHalf && saveButtons([NOTE, "save"], [NOTE, "cancel"])), !page.archived && modeButton(page.mode))); // Cancel and Save have their room from the start, so the title keeps its lines
   const restore = page?.archived && row({ gap: 10, pt: 10, wide: true, flow: true }, text("This page is archived.", { color: "quiet" }), button("Bring it back", ["center", "follow", "restore"], "", { small: true, key: "restore", ...ring("restore") }));
   const outline = page?.outline ?? [];
   const words = page && textNodes({ ...app, chosen, isPage: true, pages: () => pages, previews, embeds: embedsOf(app, { inPage: true }) }, page, { written, chosen: isWide && chosen?.startsWith("heading ") ? undefined : chosen }); // the list has the ring

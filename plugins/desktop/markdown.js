@@ -42,7 +42,7 @@ function previewNode(app, { address, spans }, key) {
   if (card === undefined && !isPage(app)) return col({ key: `${key} waits`, wide: true, ...(leadsToPicture(address) ? { h: PICTURE.height, maxw: PICTURE.width, radius: CORNER.large, fill: "hover" } : CARD), nears: ["preview", address] }); // its space, until it is near the screen and arrives
   if (!card?.isPicture) return { t: "card", key: `${key} card`, path: previewPath(address), words, target: address };
   const { width = 16 * largest.height / 9, height = largest.height } = card;
-  return { ...imageNode(app, card.picture, [width, height], `${key} picture`, largest), fill: undefined, radius: undefined, label: words, help: address, do: ["open", address], instead: written(app, spans) };
+  return { ...imageNode(app, card.picture, [width, height], `${key} picture`, largest), fill: undefined, label: words, help: address, do: ["open", address], instead: written(app, spans) };
 }
 
 /** What a link with a ! before shows of its page, with a line at its left and a button that opens it. Nothing if it is only a link. */

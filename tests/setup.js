@@ -30,12 +30,23 @@ export const PASSWORD = "secret";
 /** What the bots were asked, and what they answer next: a text, or calls like [["bash", { command: "ls" }]]. The ones in `at` are of a channel, by its path. Without more answers they say "ok". */
 export const provider = { requests: [], answers: [], at: {} };
 let calls = 0;
+const closed = new WeakSet();
+const held = []; // the channel of each request that the test has not answered yet
 const guris = new Map(); // the last one of each folder
 
 globalThis.answerForTests = async (request, { signal, channel, dir }) => {
+  const guri = guris.get(dir);
+  if (closed.has(guri) && !signal?.aborted) return new Promise(() => {}); // a turn that was left in a test that is over: it would take the answers of the next one
   provider.signal = signal;
   provider.requests.push(structuredClone(request));
-  const next = await (provider.at[guris.get(dir).channelPath(channel)]?.shift() ?? provider.answers.shift() ?? "ok");
+  let next = provider.at[guri.channelPath(channel)]?.shift() ?? provider.answers.shift() ?? "ok";
+  if (next.then) {
+    const one = { guri, channel };
+    const answered = () => { const at = held.indexOf(one); if (at >= 0) held.splice(at, 1); };
+    held.push(one);
+    signal?.addEventListener("abort", answered);
+    next = await Promise.resolve(next).finally(answered);
+  }
   if (next instanceof Error) throw next;
   if (typeof next === "string") return { content: [{ type: "text", text: next }], stop: "end_turn" };
   return { content: next.map(([name, input]) => ({ type: "tool_use", id: `call_${++calls}`, name, input })), stop: "tool_use" };
@@ -139,6 +150,7 @@ export function createGuri(dir = createData(), key) {
 }
 
 export function close(guri) {
+  closed.add(guri);
   guri.stopped = true;
   guri.db.close();
   guri.lock.close();
@@ -204,6 +216,28 @@ export async function settle(guri) {
   for (let i = 0; i < 40; i++) {
     await Promise.all(guri.jobs.values());
     await Bun.sleep(1);
+  }
+}
+
+const over = new WeakSet(); // the jobs that ended
+const watched = new WeakSet();
+
+/** Waits until nothing goes on, but what waits for an answer that the test holds. It does not count time: a slow computer only makes it wait more. */
+export async function rest(guri) {
+  for (let quiet = 0; quiet < 2;) {
+    await Bun.sleep(1); // what an answer or a request starts is there after this
+    const free = held.filter((one) => one.guri === guri);
+    const busy = [...guri.jobs].filter(([key, job]) => {
+      if (!watched.has(job)) {
+        watched.add(job);
+        const end = () => over.add(job);
+        job.then(end, end);
+      }
+      if (over.has(job)) return false;
+      const at = free.findIndex(({ channel }) => channel === guri.states.get(key)?.channel);
+      return at < 0 || !free.splice(at, 1);
+    });
+    quiet = busy.length ? 0 : quiet + 1;
   }
 }
 

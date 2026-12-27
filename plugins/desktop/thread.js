@@ -8,7 +8,6 @@ export const WIDE = 760;
 export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page
 /** That line, in what is this wide. */
 export const insetOf = (room) => Math.max(20, (room - WIDE) / 2);
-const PINNED = 66.75; // pixels, as high as one that stays is in the page: 14 over its name, its name, one line and 10 under it
 export const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one
 
 const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -36,17 +35,19 @@ function cardNode(app, { id, name, status, count, last }, { who, opened, author,
 
 const isAsked = ({ person, content }) => person && !content.child;
 
-/** The last message of a person above the screen, as the others are drawn but cut to one line. The window cannot say how far it went, so this is a copy. */
-function pinnedNode(app, { id, author, at, content: { text: said, images, sticker } }) {
+/** How one that stays looks when it is small: its name and the first line of what it says, as high as in the page, and where a click takes. */
+function staying(app, { id, author, at, waiting, content: { text: said, images, sticker, quote } }, again, top) {
   const [first = images?.length ? "[image]" : sticker ? "[sticker]" : "", ...rest] = said.split("\n").filter((line) => !line.trimStart().startsWith("```")).map(previewOf).filter(Boolean);
-  return col({ key: "pinned", pin: [0, 0, null, 0], h: PINNED, px: 20, pt: 14, middle: true, fill: "back", sides: [0, 0, 1, 0], role: "button", label: `${author}: ${said}`, do: ["center message", id] },
-    col({ pin: [PINNED, 0, null, 0], h: 24, fading: "back" }), // the fade of what scrolls, which here begins below it
-    row({ maxw: WIDE, wide: true, gap: 12, middle: false }, col({ w: 34 }, avatar(app, author, 34)), col({ grow: 1, basis: 0, shrink: true },
+  const pt = again ? 10 : 14, small = pt + 52.5; // its name, one line and 10 under it, as turns.js measures it
+  const face = col({ wide: true, h: small, pt, fill: "back", sides: [0, 0, 1, 0], role: "button", label: `${author}: ${said}`, key: `small ${id}` },
+    row({ wide: true, gap: 12, middle: false, ...(waiting && { opacity: 0.55 }) }, col({ w: 34 }, avatar(app, author, 34)), col({ grow: 1, basis: 0, shrink: true },
       row({ gap: 8, baseline: true, middle: false }, text(author, { size: 15, line: 20.25, weight: 600 }), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet" })),
-      text(rest.length ? `${first} …` : first, { size: 15, line: 22.5, cut: true }))));
+      row({ gap: 2, middle: false }, text(first, { size: 15, line: 22.5, cut: true, shrink: true }), rest.length > 0 && text("…", { size: 15, line: 22.5, color: "quiet" })))));
+  // What has something before its first line cannot hold where it is and end as the small one.
+  return { small, top, face, do: ["center message", id], swaps: Boolean(again || quote || images?.length || sticker || /^\s*(```|\||#|>|[-*] |\d+\. )/.test(said)) };
 }
 
-function messageNode(app, message, again, { picked, chosen, edits, peek, chats, passed, top, busyWith }) {
+function messageNode(app, message, again, { picked, chosen, edits, peek, chats, top, busyWith }) {
   const { id, person, author, at, thread, content: { system, child, text: said, images, sticker, quote } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
@@ -65,7 +66,8 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, chats, 
   const words = chats ? [chats] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
     quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), where && text(where, { size: 12, color: "quiet" }),
   ].map(faded).concat(taking || acts);
-  const passes = isAsked(message) && { passed: ["passed", id], above: passed.has(id), top: top + PINNED }; // once all of it is under the copy, so none of it is seen twice
+  const asked = isAsked(message); // apart from what is before, edited or not: else it is mounted again
+  const passes = { asked, ...(asked && !edits.isOn(message) && { stays: staying(app, message, again, top) }) };
   if (again) return col({ pt: 10, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, waits, faded(text(clock(at), { size: 11, line: 23, tabular: true, color: "quiet", hovered: true, help: new Date(at).toLocaleString("en-GB") })), ring, words));
   return col({ pt: 14, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, waits, alone ? undefined : faded(faceNode(`face ${id}`, author, avatar(app, author, 34))), ring,
     faded(row({ gap: 8, baseline: true, middle: false }, alone ? text("guri", { size: 14, line: 18.9, weight: 500, color: "quiet" }) : faceNode(`name ${id}`, author, text(author, { size: 15, line: 20.25, weight: 600 })), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" }))), words));
@@ -98,12 +100,22 @@ function emptyNode(app) {
   return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.");
 }
 
+/** What a person asked and what follows it, apart, so what is asked next pushes it out. */
+function sections(nodes) {
+  const all = [];
+  for (const node of nodes) {
+    if (node.asked || !all.length) all.push([]);
+    all.at(-1).push(node);
+  }
+  return all.map((inside) => col({ key: `exchange ${inside[0].key}`, wide: true }, inside));
+}
+
 /**
  * @param {any} app
  * @param {any[]} messages the ones to draw
- * @param {{ picked?: number, chosen?: string, size: number, far: boolean, passed: Set<number>, top: number, edits: any, open: (key: string) => boolean, peek: (child: any) => any }} how the subchannel and the message that the arrows chose, how many are drawn, whether the end is far, the messages above the screen, where it begins, what createEdits() gives, whether a group of chats is open, and what createPeeks() gives
+ * @param {{ picked?: number, chosen?: string, size: number, far: boolean, top: number, edits: any, open: (key: string) => boolean, peek: (child: any) => any }} how the subchannel and the message that the arrows chose, how many are drawn, whether the end is far, where the screen begins, what createEdits() gives, whether a group of chats is open, and what createPeeks() gives
  */
-export function threadTree(app, messages, { picked, chosen, size, far, passed, top, edits, open, peek, busyWith }) {
+export function threadTree(app, messages, { picked, chosen, size, far, top, edits, open, peek, busyWith }) {
   const work = app.work(app.state.channel);
   const items = withChats(threadOf(messages, Boolean(work)));
   const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, chats, at }) => {
@@ -111,13 +123,12 @@ export function threadTree(app, messages, { picked, chosen, size, far, passed, t
     if (type === "cleared") return line("Agents start fresh from here", key);
     if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", false, undefined, faceNode("face now", work.bot, avatar(app, work.bot, 34)), faceNode("name now", work.bot, text(work.bot, { size: 15, line: 20.25, weight: 600 })), part("work")));
     const cards = chats && chatsNode(app, chats.map((one) => one.content.child), { key: `chats ${message.id}`, open: open(`chats ${message.id}`), picked: chats.find((one) => one.id === picked)?.content.child.id });
-    return messageNode(app, message, again, { picked, chosen, edits, peek, chats: cards, passed, top, busyWith });
+    return messageNode(app, message, again, { picked, chosen, edits, peek, chats: cards, top, busyWith });
   });
   const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
   const machines = quietOf(app).length > 0 && part("machines");
-  const pinned = messages.slice(-size).findLast((one) => isAsked(one) && passed.has(one.id));
   return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], far, ...(items.length > size && { early: ["before"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
       isEmpty ? [emptyNode(app), machines] : col({ maxw: WIDE, wide: true, together: true, key: "messages" },
-        nodes, machines))), pinned && pinnedNode(app, pinned));
+        sections(nodes), machines))));
 }

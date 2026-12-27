@@ -29,7 +29,7 @@ test("a bot does what the other commands did", async () => {
   const moved = [];
   guri.screens = () => [{ notice() {}, move: (id) => moved.push(id), join: (id) => moved.push(id) }];
   guri.create("open", "ana");
-  await does(guri, [uses("POST /channels", { channel: "terminal/new trip" }), uses("PUT /channels/:channel/members/:name", { channel: "open" })]);
+  await does(guri, [uses("POST /channels", { channel: "terminal/new trip", goal: "it is planned" }), uses("PUT /channels/:channel/members/:name", { channel: "open" })]);
   expect([guri.exists("terminal/new trip"), guri.isIn("emilia", "open")]).toEqual([true, true]);
 
   await does(guri, [

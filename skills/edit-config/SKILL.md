@@ -60,7 +60,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## plugins
 
-What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: boat, email, telegram and whatsapp. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
+What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: boat, email, files, telegram and whatsapp. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
 
 | Field | What it is |
 |---|---|
@@ -68,6 +68,11 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.boat.type` | The size of the new machines, `"small"` |
 | `plugins.boat.idle_seconds` | How long an agent does nothing before its machine stops, 1800 |
 | `plugins.boat.url` | The address of the API of boat |
+| `plugins.files.endpoint` | The address of the S3 of the bucket of the copies of the computers. It is needed |
+| `plugins.files.bucket`, `plugins.files.access_key_id` | The name of the bucket, and the id of its key. They are needed |
+| `plugins.files.region` | The region of the bucket, if its S3 asks for one |
+| `plugins.files.pause` | `false` to let the programs run while a copy is read. `true` |
+| `plugins.files.seconds` | How long after a command the copy is made, 60, and 600 at most |
 | `plugins.email.address` | The address of guri. It is needed |
 | `plugins.email.imap`, `plugins.email.smtp` | The servers that its mail arrives to and goes out from. They are needed |
 | `plugins.email.authserv` | The name of the server that checks who wrote, or a list. It is needed |

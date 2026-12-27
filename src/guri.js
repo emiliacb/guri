@@ -259,7 +259,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * a route that they can reach, and if it returns the id of a channel in `join` their screen goes there. `key` is one character, and
  * `confirm` what to ask them before. With `fields` the screen asks for them first, and only what was changed goes in the input. One with
  * a `time` is written in the clock of the person and arrives in UTC, and one of `kind` long takes several lines.
- * @typedef {{ title: string, path: string, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
+ * With `open` it runs nothing: the screen opens that address of the web, or the terminal copies it.
+ * @typedef {{ title: string, path?: string, open?: string, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
  */
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────
@@ -552,7 +553,8 @@ export class Guri extends Db {
     const given = { ...changes, ...(!other && { status }) };
     const clean = Object.fromEntries(FIELDS.filter((field) => given[field] !== undefined).map((field) => [field, String(given[field] ?? "").trim()]));
     const { deadline, goal } = clean;
-    if (goal === "" && path.split("/").length > 2 && this.pair(path)) throw new Fatal("a chat inside a private conversation needs a goal", 400);
+    if (goal === "" && this.pair(path) && path.split("/").length > 2) throw new Fatal("a chat inside a private conversation needs a goal", 400);
+    if (goal === "" && !this.pair(path) && path.includes("/") && this.agent(by)?.model) throw new Fatal(`only a person can leave ${path} without a goal`, 400);
     const isColumn = this.chats.has(id) && this.chats.isColumn(clean.status);
     if (isColumn || clean.status === "archived") this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");

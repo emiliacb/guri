@@ -38,6 +38,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
   }
 
   async function run(action) {
+    if (action.open) return window.send({ open: action.open });
     const { path } = center.shown();
     const output = await app.call(action.path, action.input);
     if (Number.isInteger(output?.join)) navigation.open(output.join);
@@ -102,9 +103,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       center.follow(to);
     },
     write: writing.start,
-    modes() {
-      menu.open("How you see this page", () => [center.modes.map(({ name, title }) => ({ title, checked: name === center.shown().page.mode, run() { center.show(name); redraw(); } }))], { key: "mode", align: "end" });
-    },
+    done: () => center.show("preview"),
   };
 
   return {

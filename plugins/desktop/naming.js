@@ -1,5 +1,5 @@
 /** The small field that takes the place of a name, to write another one there. */
-import { CORNER, row } from "./elements.js";
+import { CORNER, col, row, text } from "./elements.js";
 
 const FIELD = "small name";
 
@@ -30,15 +30,22 @@ export function createNaming({ window, redraw, focus }) {
     async finish() {
       const mine = asked;
       const name = window.field(FIELD).text.trim();
-      if (!name || !mine || mine.sent) return;
+      if (!mine || mine.sent) return;
+      if (!name) return void naming.leave();
       mine.sent = true;
       const done = name === mine.start || await mine.save(name);
       mine.sent = false;
       if (done && asked === mine) naming.leave();
       redraw();
     },
-    /** The field, in the place that asked for it. */
-    at: (place) => asked?.at === place && smallField(FIELD, asked, ["naming", "finish"], ["naming", "leave"]),
+    /** The field, in the place that asked for it, as wide as what is written in it. Its letters are the ones of the name that it takes the place of. */
+    at(place) {
+      if (asked?.at !== place) return false;
+      const look = { size: 15, weight: 600 };
+      return row({ key: "name box", h: 32, px: 6, minw: 48, radius: CORNER.medium, fill: "raised", border: "accent" }, col({ shrink: true },
+        text(window.field(FIELD).text, { ...look, color: "#00000000", pr: 2 }),
+        col({ pin: [0, 0, 0, 0] }, { t: "field", key: FIELD, value: asked.start, picked: true, label: asked.hint, color: "text", line: 22.5, ...look, submit: ["naming", "finish"], blur: ["naming", "finish"], keys: { escape: ["naming", "leave"] }, wide: true })));
+    },
   };
   return naming;
 }

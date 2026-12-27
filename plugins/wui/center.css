@@ -36,8 +36,12 @@
 
 /* ─── The board ─── */
 
-.of-board { padding: 18px 20px; overflow: auto; }
-.board { display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 14px; align-items: start; }
+.of-board { container-type: inline-size; padding: 18px 20px; overflow: auto; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 14px; align-items: start; }
+/* where they do not all fit, half of one is left to see at the edge */
+@container (width < 602px) { .board { grid-template-columns: repeat(4, calc((100cqw - 42px) / 3.5)); } }
+@container (width < 532px) { .board { grid-template-columns: repeat(4, calc((100cqw - 28px) / 2.5)); } }
+@container (width < 378px) { .board { grid-template-columns: repeat(4, max(140px, (100cqw - 14px) / 1.5)); } }
 .board h2 { padding: 0 4px 8px; color: var(--quiet); font-size: 13px; font-weight: 600; }
 .board h2 small { margin-left: 6px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .board section { min-width: 0; }
@@ -169,7 +173,7 @@
 .wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
 .page-acts { display: flex; gap: 8px; }
 .page-acts .saves:not(.needed) { visibility: hidden; } /* it keeps its room, so the title keeps its lines */
-.mode { min-width: 116px; justify-content: space-between; } /* as wide as the longest one */
+.mode { min-width: 64px; justify-content: center; } /* the same for Edit and Done */
 .wiki header:has(~ :is(.writable, .writing)), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
 .of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: calc(var(--top, 0px) + 24px) 64px; }
 .part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
@@ -181,6 +185,9 @@
 .writer > .rubric { min-height: 3lh; }
 .preview.rubric { display: inline-block; width: 100%; vertical-align: top; color: inherit; font-weight: 400; text-decoration: none; } /* the line breaks around it do not leave empty lines */
 .preview.rubric:has(> img) { display: inline; }
+.preview img.still { cursor: pointer; }
+.rubric img { border-radius: var(--corner-large); }
+.preview video, .rubric-card::part(video) { display: block; width: min(100%, 420px); aspect-ratio: 16 / 9; border-radius: var(--corner-large); corner-shape: squircle; background: #000; } /* its size does not change when it is played. The rule for all of the page does not get inside of a card */
 .writer > .rubric > div > div { scroll-margin-top: 16px; }
 .writer > .rubric > div > div:not(.rubric-fence, .rubric-table) { max-width: 600px; } /* as where it is read */
 .writer > .rubric > div:has(.rubric-drawn) { container-type: inline-size; }
@@ -206,6 +213,11 @@
 .outline ui-tooltip-trigger { pointer-events: auto; }
 .outline-button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: var(--corner); background: var(--raised); color: var(--quiet); box-shadow: var(--shadow); }
 .outline h2, .outline-list { display: none; }
+@container (max-width: 839.98px) {
+  .of-pages .view-body { display: flex; flex-direction: column; min-height: 100%; } /* so the button is at the bottom also with little text */
+  .of-pages .wiki { display: flex; flex: 1 0 auto; flex-direction: column; width: 100%; }
+  .outline { margin: auto 0 calc(12px - var(--under)); }
+}
 @container (min-width: 840px) {
   .of-pages .wiki { display: grid; grid-template-columns: minmax(0, 1fr) 190px; column-gap: 28px; max-width: 900px; } /* the column is there also with no titles, so the text stays in its place */
   .outline { top: 0; bottom: auto; flex-direction: column; justify-content: flex-start; align-self: start; max-height: calc(100vh - 160px); pointer-events: auto; }
@@ -239,9 +251,7 @@
   .linked { align-items: center; min-height: 44px; }
   .wiki header { display: contents; } /* so its buttons stay at the top, and a long title does not */
   .page-acts { flex-direction: row-reverse; justify-content: space-between; margin: 10px 0 6px; }
-  .late { min-height: 40px; }
-  .mode { min-width: 124px; }
-  .part { margin-top: 6px; }
+  .late { min-height: 40px; }  .part { margin-top: 6px; }
   .about { min-height: 40px; padding-top: 0; }
   .part .verify { margin-top: -10px; }
   .part .changed:not(.verify) { position: relative; padding-block: 6px; } /* over the room of Verify, or a tap on the end of the line verifies */

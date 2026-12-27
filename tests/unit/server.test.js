@@ -49,7 +49,7 @@ test("each path of the core says who can reach it", () => {
     "PATCH /sidebars | person", "PUT /sidebars | person", "GET /settings | person /settings", "PATCH /config | owner", "PUT /keys | person", "config/save | plugin", "PUT /plugins/:name | owner", "PUT /drafts/:name | owner", "DELETE /plugins/:name | owner", "POST /links | person", "POST /encryption | owner", "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | person", "PUT /code | person", "DELETE /links/:bridge | person",
     "GET /guides/:name | bot", "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot",
     "POST /channels/:channel/questions | bot", "chat/done | bot", "chat/failed | bot", "chat/ask | bot", "chat/wait | bot", "POST /channels/:channel/answers | person", "POST /channels/:channel/archive | person bot",
-    "program/run | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/working | plugin", "agent/place | code", "host/here/run | code", "host/here/place | code",
+    "program/run | plugin", "agent/stops | plugin", "agent/closing | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/working | plugin", "agent/place | code", "host/here/run | code", "host/here/place | code",
     "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot", "GET /channels/:channel/log | person bot", "PUT /channels/:channel/subscription | person bot",
     "GET /statuses | person", "PUT /statuses/:name | person bot", "DELETE /statuses/:name | person",
     "session/quit | person bot /quit quit",
@@ -264,7 +264,7 @@ test("a private conversation does not get to anybody else", async () => {
 
 test("a bot moves only the screens of who asked, and they know from where", async () => {
   const [here, there, other] = [await enter("emilia"), await enter("emilia"), await enter("ana")];
-  provider.answers = [[["call", { path: "POST /channels", input: '{"channel":"terminal/trip","move":true}' }]], "done"];
+  provider.answers = [[["call", { path: "POST /channels", input: '{"channel":"terminal/trip","goal":"it is booked","move":true}' }]], "done"];
   await emilia.ask("POST /messages", { channel: "terminal", text: "@guri open one for the trip" });
   await until(() => here.of("move").length && there.of("move").length);
   expect([here.of("move"), there.of("move")]).toEqual(Array(2).fill([{ from: idOf("terminal"), to: idOf("terminal/trip") }]));

@@ -1,0 +1,72 @@
+/** The one button of a page, which writes it and goes back to reading it, and the ways to see it. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createBrowser } from "../browser.js";
+import { createGateway } from "../setup.js";
+import { createTerminal } from "../terminal.js";
+
+const guri = createGateway();
+const terminal = createTerminal(guri);
+const archive = (path) => guri.call("PATCH /channels/:channel", { channel: path, status: "archived" }, { person: "emilia" });
+const { click, close, errors, gone, has, login, open, press, value } = createBrowser(guri);
+
+beforeAll(async () => {
+  guri.create("sales", "emilia"); // the terminal waits for it
+  await guri.call("POST /wiki/pages", { name: "prices", text: "Bread and oil" }, { person: "emilia" });
+  for (const name of ["old news", "stale news"]) await guri.call("POST /wiki/pages", { name, text: "Nothing" }, { person: "emilia" });
+  await terminal.open(); // one after the other: the gateway makes a second login of the same person wait while the first one is checked
+  await open();
+  await login();
+}, 60_000);
+afterAll(async () => {
+  terminal.screen.kill();
+  await close();
+});
+
+test("a page has one button to write it and to read it again, and the ways to see it are with its options", async () => {
+  await click(".view-link", "Wiki");
+  await click("#left .links .row .open", "Prices");
+  await has(".wiki h1", "Prices");
+  await has(".mode", "Edit");
+  await click(".mode");
+  await has(".part.writable .rubric");
+  await has(".mode", "Done");
+  await click("#header .more");
+  expect(await value('[...document.querySelectorAll(".menu .item[aria-checked=true]")].map((one) => one.textContent).join()')).toContain("Live preview");
+  await press("Escape");
+  await gone(".menu");
+  await click(".mode");
+  await has(".mode", "Edit");
+  await gone(".part.writable");
+  expect(errors).toEqual([]);
+});
+
+test("an archived page has no way to write it with its options either", async () => {
+  await click("#left .links .row .open", "Old news");
+  await has(".wiki h1", "Old news");
+  await archive("wiki/old news");
+  await has(".wiki .archived");
+  await click("#header .more");
+  await has(".menu .item");
+  expect(await value('[...document.querySelectorAll(".menu .item")].map((one) => one.textContent).join()')).not.toMatch(/Source|Preview/);
+  await press("Escape");
+  expect(errors).toEqual([]);
+});
+
+test("in the terminal the ways to see a page are with its options, for the mouse too", async () => {
+  await terminal.press("#wiki/prices\r");
+  await terminal.sees("Bread and oil");
+  await terminal.press("\x0f");
+  await terminal.sees("Source");
+  await terminal.click("Source");
+  await terminal.sees("m shows its Preview");
+  await terminal.press("\x0f");
+  await terminal.click("Preview");
+  await terminal.sees("m shows its Source");
+  await terminal.press("#wiki/'stale news'\r");
+  await terminal.sees("Stale news");
+  await archive("wiki/stale news");
+  await terminal.sees("This page is archived");
+  await terminal.press("\x0f");
+  await terminal.sees("Copy the page");
+  expect(terminal.seen()).not.toMatch(/Source|Preview/);
+});
