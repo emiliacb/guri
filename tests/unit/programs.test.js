@@ -75,6 +75,22 @@ test("the included provider answers with the key of its path, and says when it i
   } finally { globalThis.fetch = fetch; }
 });
 
+test("a stop that comes while the plugin still loads is not lost", async () => {
+  const dir = createSlow();
+  addPlugin(dir, "late", `import { writeFileSync } from "node:fs";
+    writeFileSync(import.meta.dir + "/loading", "");
+    await Bun.sleep(500);
+    export const run = () => writeFileSync(import.meta.dir + "/ran", "");`, { about: { uses: ["program/run"] }, "late/run": { function: "run", help: "runs late" } });
+  const guri = new Guri(dir);
+  guris.push(guri);
+  const stop = new AbortController();
+  const asked = guri.call("late/run", {}, { person: "emilia", signal: stop.signal }).catch((error) => error.name);
+  await until(() => existsSync(join(dir, "plugins", "late", "loading")));
+  stop.abort();
+  expect(await asked).toBe("AbortError");
+  expect(existsSync(join(dir, "plugins", "late", "ran"))).toBe(false);
+});
+
 test("a stop reaches the provider, and when its program dies in the middle the bot asks again and answers once", async () => {
   const guri = openSlow();
   write(guri, "wait 60000");
