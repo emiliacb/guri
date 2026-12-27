@@ -6,55 +6,17 @@ import { join } from "node:path";
 import { Db } from "../../src/db.js";
 import SCHEMA from "../../src/schema.sql" with { type: "text" };
 import { convert } from "../../src/locks.js";
-import { newKey, newPair, placeOf, sealTo, show } from "../../src/sealed.js";
+import { newKey, newPair, sealTo, show } from "../../src/sealed.js";
 import { keyOf, newSalt } from "../../src/vault.js";
 import { newFolder } from "../folders.js";
+import { KEY, PEOPLE, close, create, kept, keptOf, out, outside, say, settle, textsOf } from "../sealed.js";
 import { createGuri, close as closeGuri } from "../setup.js";
 
 const FILES = ["chat.db", "chat.db-wal", "chat.db-shm"];
-const PEOPLE = ["emilia", "ana", "bruno"];
-const KEY = newKey();
 /** The tables as they are today, without what a sealed database adds. */
 const TODAY = SCHEMA.replace(/,\n(  --.*\n)+  key TEXT,\n(  --.*\n)+  keys TEXT NOT NULL DEFAULT '\{\}'\n/, "\n").replace(/,\n(  --.*\n)+  key TEXT\n/, "\n");
 const passes = Object.fromEntries(await Promise.all(PEOPLE.map(async (name) => [name, await keyOf(`the password of ${name}`, newSalt())])));
 
-/** Those people, and a bot that reads everywhere except in the channels of `only`, which have their people. */
-function settle(db, dir, only) {
-  for (const name of PEOPLE) db.sql("INSERT OR IGNORE INTO agents (name, password) VALUES (?, 'a hash')", name);
-  db.sql("INSERT OR IGNORE INTO agents (name, model) VALUES ('guri', 'a-model')");
-  const above = (path) => Object.keys(only).find((one) => `${path}/`.startsWith(`${one}/`));
-  return Object.assign(db, { dir, byItself: (path) => !above(path), isIn: (name, path) => Boolean(only[above(path)]?.includes(name)) });
-}
-
-/** What the owner does to take the access of somebody away. */
-function out(db, name) {
-  db.sql("UPDATE agents SET password = NULL WHERE name = ?", name);
-  db.locks.out(name);
-}
-
-/** A sealed database: a new one, or the one of a folder, opened again. */
-function create(dir, only = {}) {
-  const folder = dir ?? newFolder();
-  const db = new Db(folder, dir && KEY);
-  if (!dir) db.seal(KEY);
-  return settle(db, folder, only);
-}
-
-function close(db) {
-  db.db.close();
-  db.lock.close();
-}
-
-/** Every byte of the database as somebody finds it in the folder. */
-const outside = (dir) => FILES.filter((name) => existsSync(join(dir, name))).map((name) => readFileSync(join(dir, name)).toString("latin1")).join("");
-const say = (db, path, text, author = "emilia", more = {}) => db.save({ channel: db.channelId(path), author, content: { text, ...more } });
-/** A message as it is in a file, and where: what somebody who has a key tries to open. */
-function kept(raw, id) {
-  const { content, ...row } = raw.query("SELECT m.id, m.channel, m.at, a.id AS writer, json(m.content) AS content FROM messages m JOIN agents a ON a.name = m.author WHERE m.id = ?").get(id);
-  return { place: placeOf(row), stored: JSON.parse(content) };
-}
-const textsOf = (rows) => rows.map(({ content }) => content.text);
-const keptOf = (db, path) => db.sql("SELECT key FROM channels WHERE path = ?", path)[0].key;
 const TALK = { "ana/emilia": ["ana", "emilia"] };
 
 test("what is said is not in the file, and each channel has its own key", () => {
@@ -234,6 +196,57 @@ test("what only one person read comes back with their code after they lose their
   close(db);
 });
 
+test("one code opens what a person held with each password that they had since then", () => {
+  const only = { diary: ["ana"], notes: ["ana"], letters: ["ana"] };
+  let db = create(undefined, only);
+  const code = (db.locks.unlock("ana", passes.ana), db.locks.code("ana"));
+  for (const [path, pass] of [["diary", passes.ana], ["notes", passes.bruno], ["letters", passes.emilia]]) {
+    db.locks.unlock("ana", pass);
+    say(db, path, `in ${path}`);
+    close(db);
+    db = create(db.dir, only);
+  }
+  const last = newKey();
+  db.locks.unlock("ana", last);
+  expect(textsOf(db.find("TRUE"))).toEqual(["", "", ""]);
+  db.locks.recover("ana", code, last);
+  close(db);
+  db = create(db.dir, only);
+  db.locks.unlock("ana", last);
+  expect(textsOf(db.find("TRUE"))).toEqual(["in diary", "in notes", "in letters"]);
+  db.locks.unlock("ana", passes.ana);
+  db.locks.recover("ana", code, passes.ana); // it goes on working
+  expect(textsOf(db.find("TRUE"))).toEqual(["in diary", "in notes", "in letters"]);
+  close(db);
+});
+
+test("somebody can log in while a channel waits for another key, and after a message was changed in the file", () => {
+  const only = { "top/mid": ["ana", "bruno"], top: ["emilia"] };
+  const db = create(undefined, only);
+  db.fenced = (path) => path === "top/mid";
+  for (const name of PEOPLE) db.locks.unlock(name, passes[name]);
+  for (const path of ["top", "top/mid"]) say(db, path, `in ${path}`);
+  close(db);
+  const again = create(db.dir, only);
+  again.locks.unlock("ana", newKey());
+  again.locks.unlock("bruno", passes.bruno); // ana gets the key from bruno while the one of top is closed
+  expect(textsOf(again.find("TRUE"))[1]).toBe("in top/mid");
+  expect(again.locks.rootOf("top/mid")).toBe(again.channelId("top/mid"));
+  close(again);
+
+  const broken = create(db.dir, only);
+  broken.fenced = (path) => path === "top/mid";
+  broken.locks.settle();
+  out(broken, "ana");
+  broken.sql("UPDATE messages SET content = jsonb_set(content, '$.sealed', 'a.b.c') WHERE channel = ?", broken.channelId("top/mid"));
+  const warned = spyOn(console, "error").mockImplementation(() => {});
+  broken.locks.unlock("bruno", passes.bruno);
+  expect(warned.mock.calls.flat().join()).toContain("#top/mid stays with the key that it had");
+  warned.mockRestore();
+  expect(broken.locks.people.has("bruno")).toBe(true);
+  close(broken);
+});
+
 test("who has no password gets no key", () => {
   const db = create(undefined, { quiet: PEOPLE });
   for (const name of PEOPLE) db.locks.unlock(name, passes[name]);
@@ -401,4 +414,67 @@ test("a database of today is sealed after a copy of it, and the copy puts it bac
   const back = new Db(dir);
   expect([back.sealed, back.find("TRUE")]).toEqual([false, before]);
   close(back);
+});
+
+test("a channel that stops being private, with one inside that starts to be, moves whole or stays whole", () => {
+  const only = { "top/mid": ["ana"], top: ["emilia"] };
+  const db = create(undefined, only);
+  let fences = ["top/mid"];
+  const fence = (to) => { to.fenced = (path) => fences.includes(path); };
+  fence(db);
+  for (const name of ["emilia", "ana"]) db.locks.unlock(name, passes[name]);
+  for (const path of ["top", "top/mid", "top/mid/low"]) say(db, path, `in ${path}`);
+  close(db);
+  const again = create(db.dir, only);
+  fence(again);
+  fences = ["top/mid/low"];
+  again.locks.settle();
+  again.locks.unlock("ana", passes.ana);
+  expect(textsOf(again.find("TRUE"))).toEqual(["", "in top/mid", "in top/mid/low"]);
+  again.locks.unlock("emilia", passes.emilia);
+  expect(textsOf(again.find("TRUE"))).toEqual(["in top", "in top/mid", "in top/mid/low"]);
+  for (const path of ["top/mid", "top/mid/low"]) expect(again.locks.rootOf(path)).toBe(again.locks.ruleOf(path));
+  close(again);
+});
+
+test("a name that becomes the one of an agent makes a private conversation of its channel, with nothing lost", () => {
+  const db = create();
+  say(db, "guri/zoe", "before her");
+  db.sql("INSERT INTO agents (name) VALUES ('zoe')");
+  say(db, "guri/zoe", "after her");
+  expect(db.locks.rootOf("guri/zoe")).toBe(db.channelId("guri/zoe"));
+  expect(textsOf(db.find("TRUE"))).toEqual(["before her", "after her"]);
+  close(db);
+});
+
+test("a private channel that changes its name keeps its own key", () => {
+  const guri = createGuri();
+  guri.create("quiet", "emilia");
+  convert(guri, KEY, join(guri.dir, "chat.before.db"));
+  const id = guri.create("quiet/plans", "emilia");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "quiet/plans": { private: true } } });
+  guri.readConfig();
+  guri.send("a regatta", { channel: id, author: "emilia" });
+  const { key } = guri.sql("SELECT key FROM channels WHERE id = ?", id)[0];
+  guri.rename(id, "races", "emilia");
+  guri.readConfig();
+  expect(guri.channelPath(id)).toBe("quiet/races");
+  expect([guri.locks.rootOf("quiet/races"), guri.locks.ruleOf("quiet/races"), guri.sql("SELECT key FROM channels WHERE id = ?", id)[0].key]).toEqual([id, id, key]);
+  expect(guri.find("m.channel = ?", id).at(-1).content.text).toBe("a regatta");
+  closeGuri(guri);
+});
+
+test("who lost their recovery code can give up what only it opens, and gets another one", () => {
+  const db = create(undefined, { diary: ["ana"] });
+  db.locks.unlock("ana", passes.ana);
+  say(db, "diary", "the lighthouse was closed");
+  db.locks.code("ana");
+  close(db);
+  const again = create(db.dir, { diary: ["ana"] });
+  again.locks.unlock("ana", passes.bruno);
+  expect(() => again.locks.code("ana")).toThrow("use the recovery code");
+  const code = again.locks.code("ana", { giveUp: true });
+  again.locks.recover("ana", code, passes.bruno);
+  expect([again.locks.needsCode("ana"), again.find("TRUE")[0].content.closed]).toEqual([false, true]);
+  close(again);
 });

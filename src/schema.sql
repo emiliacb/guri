@@ -111,7 +111,9 @@ CREATE TABLE IF NOT EXISTS agents (
   -- Only for a person, in a sealed database. JSON: {"pub": "...", "sig": "...", "priv": "...", "rec": "..."}, their X25519 pair. `sig`
   -- is the stamp of the public key, made with the key of the gateway. The private key is sealed with the key that their password
   -- gives, the same one of subscriptions, and in `rec` with their recovery code, which is never kept. The owner also has `gate`, the
-  -- key of the gateway sealed with that code, and `was` is what a pair from before held. NULL until they log in for the first time.
+  -- key of the gateway sealed with that code. `was` has what each pair from before held, as [{"keys": {...}, "next": "..."}], and `next`
+  -- the private key of the pair after it, sealed to that one, so the code of the first opens them all. `held` is what they had when
+  -- they lost their access. NULL until they log in for the first time.
   key TEXT,
   -- JSON: {"<channel id>": "..."}, the key of each channel where no bot reads that they are in, sealed to their public key. Only the
   -- channels that decide who reads them have a key.
