@@ -10,9 +10,9 @@ const SLIDES_MS = 200; // what motion.rs says that the panel of the filters take
 const BESIDE = 880; // the narrowest center with the titles of a page at its side
 
 /**
- * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void }} options `writing` is what createWriting() has
+ * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `writing` is what createWriting() has
  */
-export function createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw }) {
+export function createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw, saved, save }) {
   const { state } = app;
   const { center } = navigation;
   let was; // the board that was drawn and whether its panel was open
@@ -51,13 +51,18 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
   }
 
   let titles = { was: [0, false, false] }; // what the window said last of the titles of a page, and of which one
+  let isClosed = Boolean(saved.titlesClosed); // the list at the side of a page
   const marked = () => center.reading(titles.was[0], titles.count, titles.was[1], titles.was[2]);
 
   const does = {
     read(...was) { titles.was = was; },
     titles() {
+      if (titles.isWide) {
+        save({ titlesClosed: isClosed = !isClosed });
+        return redraw();
+      }
       const indent = String.fromCharCode(8195); // a space that a menu does not take away
-      menu.open("On this page", () => [center.shown().page.outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", side: "top", align: "end", long: true });
+      menu.open("On this page", () => [center.shown().page.outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", align: "end", long: true });
     },
     leave: () => center.leave(),
     back: () => center.back(),
@@ -155,8 +160,9 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
         titles.count = count;
         const isWide = room >= BESIDE;
         const at = count ? marked() : 0;
-        titles.row = isWide && count ? `outline ${at}` : undefined;
-        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, read: at, was: titles.was });
+        titles.isWide = isWide;
+        titles.row = isWide && !isClosed && count ? `outline ${at}` : undefined;
+        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, isClosed, read: at, was: titles.was });
       }
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);

@@ -1,6 +1,6 @@
 /**
  * Where the programs of the bots run. Each environment is a host: `host/<name>/run`, which any plugin can add, with its `title`, and next to it
- * `place`, what a bot has to know of it, `wake` and `list` if it has machines that start and stop, and `room` if only some agents can work there at once. The core has `here`, the computer of the gateway.
+ * `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, `wake` and `list` if it has machines that start and stop, and `room` if only some agents can work there at once. The core has `here`, the computer of the gateway.
  *
  * What a message asks for runs in the host that it says, in `content.host`, and so does all that comes from it. If that host fails or is not there
  * anymore nothing runs: it never goes to another one by itself.
@@ -9,6 +9,7 @@ import { userInfo } from "node:os";
 import { join } from "node:path";
 import { Fatal, opens } from "./db.js";
 import { runProgram } from "./gateway.js";
+import { heardPath } from "./outside.js";
 import { readMachines } from "./rows.js";
 
 const HERE = "here";
@@ -72,6 +73,21 @@ export function createHosts(guri) {
   const api = {
     of, find, titleOf, usual, check, hostOf, forChats, keepOut,
 
+    /** Whether there is one where a whole turn can run. */
+    haveTurn: () => all().some(({ name }) => guri.paths.has(`host/${name}/turn`)),
+    /** The path that runs a whole turn in the host of a bot, which starts its machine if it is not on, or nothing if the host only runs programs. */
+    turnOf(who) {
+      const path = `host/${hostOf(who)}/turn`;
+      return guri.paths.has(path) && check(hostOf(who), personOf(who)) ? path : undefined;
+    },
+
+    /** Whether a bot can run a whole turn in a machine of its host that is on now. */
+    async awake(who) {
+      if (!guri.paths.has(`host/${hostOf(who)}/turn`)) return false;
+      const machines = await guri.paths.get(`host/${hostOf(who)}/list`)?.run({});
+      return !machines || machines.some(({ bot, channel, person, state }) => state === "on" && bot === who.bot && channel === who.channel && person === personOf(who));
+    },
+
     /** Where what a person writes in a channel runs if they do not choose: a chat goes on where it is. */
     inChannel,
     /** Where what a person writes now runs. `name` is the one that they chose, if they did. */
@@ -104,9 +120,13 @@ export function createHosts(guri) {
       api.rooms = Object.fromEntries(await Promise.all([...guri.paths.values()].filter(({ path }) => ROOM.test(path)).map(async ({ path, run }) => [path.match(ROOM)[1], await run({})])));
     },
 
-    /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. One with no machine yet may never use it, so its host says no when it asks for it. */
+    /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. One with no machine yet may never use it, if only its commands run there, so its host says no when it asks for it. */
     holds(waiting, working) {
-      const wakes = (turn) => guri.machines.some((one) => one.state !== "on" && one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
+      const wakes = (turn) => {
+        const mine = guri.machines.filter((one) => one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
+        const isWhole = guri.paths.has(`host/${turn.host}/turn`) && guri.setting("in_machine", guri.channelPath(turn.channel)) === "agent"; // it starts its machine, also if it has none yet
+        return isWhole ? !mine.some(({ state }) => state === "on") : mine.some(({ state }) => state !== "on");
+      };
       const needy = (turns) => new Set(turns.filter((turn) => !turn.wrote && !turn.free && api.rooms[turn.host]?.starts !== undefined && wakes(turn)));
       const [need, starting] = [needy(waiting), needy(working)];
       const count = (turns, host) => [...turns].filter((turn) => turn.host === host).length;
@@ -201,6 +221,7 @@ export function hostsPaths(guri) {
       },
     },
     "agent/machines/refresh": { by: "plugin", help: "say that what agent/machines returns changed, so the screens get it", run: () => readMachines(guri) },
+    "agent/heard": heardPath,
     "agent/working": { by: "plugin", help: "the agents that are in a turn, each with its channel", run: () => [...guri.turns.values()].map(({ bot, work }) => ({ bot, channel: work.channel })) },
     "agent/place": {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",

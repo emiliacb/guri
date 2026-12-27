@@ -4,9 +4,10 @@
 import { isUtf8 } from "node:buffer";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SENT } from "./src/outside.js";
 import { SHARED } from "./src/plugins.js";
 
-const CORE = [...SHARED.map((name) => `src/${name}`), "src/schema.sql", "skills/**/*"]; // what a browser, a script or a bot reads as a file
+const CORE = [...[...SHARED, ...SENT].map((name) => `src/${name}`), "src/schema.sql", "skills/**/*"]; // what a browser, a script or a bot reads as a file
 const BINARIES = { "guri-core": CORE, "guri-full": [...CORE, "plugins/**/*"] };
 
 /** A text as it is, and what is not one in base64. */
