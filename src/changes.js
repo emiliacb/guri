@@ -9,6 +9,7 @@ const DOES = {
   skipped: () => "archived it by skipping it",
   access: (was) => was ? "took its access away" : "gave it access",
   verified: () => "verified it",
+  picture: (was) => was ? "changed the picture" : "chose a picture",
   stopped: (was) => was ? "started it again" : "stopped it",
 };
 

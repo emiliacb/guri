@@ -53,9 +53,10 @@ function aboutOf({ changed, verified }) {
  * @param {() => boolean} [options.listsTitles] shows or hides the titles of a page, and says whether the keys go to their list. Without it they are no stop
  * @param {boolean} [options.showsHalf] whether a page has on the screen what is half written in it, and not what is saved
  * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
+ * @param {(path: string) => string} [options.readPicture] for createNavigation()
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles }) {
+export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -149,9 +150,20 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   }
 
   function profileShown(name) {
-    const { model, profile } = app.agents().find((one) => one.name === name) ?? {};
+    const { model, profile, picture } = app.agents().find((one) => one.name === name) ?? {};
     const empty = model ? `Nothing is said about ${name} yet. Ask an agent to write it.` : name === state.person ? "Nothing is said about you yet. Write it in your settings, in Profile." : `Nothing is said about ${name} yet.`;
-    return { kind: "profile", title: `Profile of ${name}`, name, role: model ? `Agent · ${model}` : "Person", about: profile || empty, note: "" };
+    const does = model || name === state.person ? [{ id: "picture", title: "Change picture" }, ...(picture ? [{ id: "animal", title: "Use the little animal" }] : [])] : [];
+    return { kind: "profile", title: `Profile of ${name}`, name, role: model ? `Agent · ${model}` : "Person", about: profile || empty, does, note: "" };
+  }
+
+  /** @param {string} [data] the bytes of an image, in base64. Without them it is the little animal again */
+  const setPicture = (name, data = "-") => app.call("PATCH /agents/:name", { name, picture: data }).then(() => true, ({ message }) => { state.notice = message; }).finally(redraw);
+
+  /** Asks for the path of a file, where nothing else can choose one. */
+  function askPicture(name) {
+    naming = { start: "", hint: "Path of an image", fields: true, save: async (path) => {
+      try { return await setPicture(name, readPicture(path)); } catch ({ message }) { state.notice = message; }
+    } };
   }
 
   const timeOf = ({ last, since }) => last ?? since;
@@ -350,7 +362,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
 
   /** What there is to choose in each kind of view, in its order. */
   const STOPS = {
-    profile: () => [],
+    profile: ({ name, does }) => readPicture ? does.map(({ id }) => stop(id, id === "picture" ? "asks for an image" : "uses it", () => id === "picture" ? askPicture(name) : setPicture(name))) : [],
     log: ({ rows }) => rows.map(({ id, open, versions, before, restores }) => ({ id, does: [
       versions.length && { title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } },
       restores && { title: "restores what it said before", key: "r", run: () => state.center.log.restore(before) },
@@ -450,6 +462,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     },
     openLog,
     openProfile,
+    setPicture,
     canVerify,
     /** Says how to know that the field of a page is stale. */
     follows(check) { isStale = check; },

@@ -14,6 +14,15 @@ async function ask(app, name) {
   return URL.createObjectURL(await response.blob());
 }
 
+/** What an image has as its address here. It is asked for only once. */
+export function addressOf(app, name) {
+  if (!addresses.has(name)) addresses.set(name, ask(app, name).catch((error) => {
+    addresses.delete(name);
+    throw error;
+  }));
+  return addresses.get(name);
+}
+
 const seen = new IntersectionObserver((entries) => {
   for (const { target, isIntersecting } of entries) {
     if (!isIntersecting) continue;
@@ -35,8 +44,7 @@ export function pictureNode(app, name, [width, height], { alt = "An image", inst
   node.style.aspectRatio = `${width} / ${height}`;
   image.onerror = fail;
   node.load = async () => {
-    if (!addresses.has(name)) addresses.set(name, ask(app, name));
-    try { image.src = await addresses.get(name); } catch { fail(); }
+    try { image.src = await addressOf(app, name); } catch { fail(); }
   };
   seen.observe(node);
   return node;
@@ -50,7 +58,7 @@ export function stickerNode(app, text, file, side = STICKER) {
 }
 
 /** An image as POST /images takes it: reduced here when the browser can read it, and whole if not, for the gateway to do it. */
-async function imageData(file) {
+export async function imageData(file) {
   let reduced;
   try {
     const picture = await createImageBitmap(file);

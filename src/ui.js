@@ -34,7 +34,7 @@ export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadin
 export { HOLD_MS, canPin, optionsHere, renameOf, renamesHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { critterOf } from "./critters.js";
-export { colorOf, isAgent } from "./who.js";
+export { colorOf, isAgent, pictureOf } from "./who.js";
 export { PIXELS, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
 export { connect };
