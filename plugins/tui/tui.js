@@ -356,7 +356,7 @@ function openScreen(app, attach, { saved, save }) {
       return { ...one, start: one.start + by, end: one.end + by };
     });
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
-    const does = { chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); } };
+    const does = { chosen: center.seen(), run: (id, key) => { center.run(id, key); redraw(); } };
     const visible = view ? centerRows(view, width, room, {
       ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, titleOf, extra, writing, dragged: drag.in("center"),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];

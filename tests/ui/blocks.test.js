@@ -66,6 +66,16 @@ test("in the page, a block that is chosen gets its id, and the link goes to it a
   expect(errors).toEqual([]);
 });
 
+test("a code that is shown alone is as wide as the ones of the page, with its button beside the one that opens it", async () => {
+  await guri.call("POST /wiki/pages", { name: "Steps", text: "```sh\nstir\n```\n\n^stir" }, who);
+  await guri.call("POST /wiki/pages", { name: "Guide", text: "![[Steps#^stir]]\n\n```\nserve\n```" }, who);
+  await click("#left .links .open", "Guide");
+  await has(".wiki .embed", "stir");
+  const [shown, own, copy, opens] = await value('[".embed .code", ".text > .code", ".embed .copy-code", ".embed > .open"].map((one) => document.querySelector(`.wiki .wiki-text ${one}, .wiki .text ${one}`)).map((node) => (({ left, right, height }) => ({ left, right, height }))(node.getBoundingClientRect()))');
+  expect([shown.right, copy.right <= opens.left, opens.height]).toEqual([own.right, true, 28]);
+  expect(errors).toEqual([]);
+});
+
 test.skipIf(!findProgram())("in the window", async () => {
   const desktop = createDesktop(guri, undefined, ["1000", "900"]);
   await desktop.open();
@@ -82,6 +92,17 @@ test.skipIf(!findProgram())("in the window", async () => {
   await until(() => desktop.sent.some(({ top }) => /^block /.test(top)), "it goes to it");
   await desktop.sees("salt from the sea");
   expect(desktop.shown()).not.toContain(`^${id}`);
+
+  await desktop.press("Menu");
+  await desktop.press("Recipes"); // at its top, where its modes are
+  await desktop.press("mode");
+  await desktop.press("Live preview");
+  await desktop.press(`row ${guri.channelId("sales")}`);
+  await desktop.sees("that one");
+  const before = desktop.sent.length;
+  await desktop.hear({ act: desktop.nodes().flatMap(({ runs }) => runs ?? []).find(({ s }) => s === "that one").do });
+  const at = (await textOf("wiki/recipes")).split("\n").findIndex((line) => line.startsWith("- salt"));
+  await until(() => desktop.sent.slice(before).some(({ line }) => line === at), "the field goes to its line");
   desktop.close();
 });
 
@@ -93,5 +114,14 @@ test("in the terminal", async () => {
   await terminal.sees("pepper  Recipes");
   await terminal.press("\t");
   await until(() => marked("pepper"), "the id is written");
-  await terminal.sees(`get [[Recipes#^${await marked("pepper")}]]`);
+  const id = await marked("pepper");
+  await terminal.sees(`get [[Recipes#^${id}]]`);
+  await terminal.press("\r");
+  await until(() => !terminal.seen().includes("get [["), "it is sent");
+  await terminal.click(`Recipes#^${id}`);
+  await terminal.sees("• pepper");
+  expect(terminal.seen()).not.toContain(`^${id}`);
+  await terminal.click("Menu");
+  await terminal.sees("Today:");
+  await terminal.chooses("Preview"); // what is chosen in a page that does not have that block
 });

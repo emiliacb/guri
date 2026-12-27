@@ -9,7 +9,7 @@ const EMBED = /!\[\[([^[\]\n]+)\]\]/;
 const CODE_OR_LINK = new RegExp(`(?<!\`)(\`+)(?!\`)[^]*?(?<!\`)\\1(?!\`)|${LINK.source}`, "g");
 const MOST = 50; // options at once
 const LONGEST = 100; // letters of a block in one
-const cut = (text, size) => text.length > size ? `${text.slice(0, size).trimEnd()}…` : text;
+const cut = (text, size) => text.length > size ? `${[...text].slice(0, size).join("").trimEnd()}…` : text;
 
 /**
  * What is between the [[ and the ]] of a link. Without a `name` it is of the page that has it.

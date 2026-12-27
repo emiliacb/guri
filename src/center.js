@@ -381,10 +381,11 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     hasKeys,
     stops,
     chosen: () => chosen()?.id,
-    /** What has to be on the screen: the chosen one, or the heading or the block that was asked for, which is not chosen by that. */
+    /** What has to be on the screen: the chosen one, or the heading that was asked for, which is not chosen by that, or before them the block, which cannot be chosen. */
     seen() {
       reach();
-      return chosen()?.id ?? (/^(heading|block) /.test(at) ? at : undefined);
+      const text = String(at).startsWith("block ") && shown()?.page?.body.text;
+      return text && placeIn(text, `^${at.slice("block ".length)}`) ? at : chosen()?.id ?? (String(at).startsWith("heading ") ? at : undefined);
     },
     takesLetters,
     open(path) {
