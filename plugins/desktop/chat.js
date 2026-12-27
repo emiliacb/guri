@@ -533,6 +533,11 @@ export function createChat({ app, window, image, address, saved, save }) {
   }, 500);
 
   app.onChange = redraw;
+  app.onStartOver = () => {
+    for (const one of [form.close, edits.leave, writing.leave, naming.leave, stickers.leave]) one();
+    settings.act("leave");
+    field.set("");
+  };
   app.onNotify = ({ channel: id, title, text }) => window.send({ notify: { id: String(id), title, text } });
   window.show("over");
   draw();
@@ -547,7 +552,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       edits.leave();
       writing.leave();
       clearInterval(clock);
-      app.onChange = app.onSettings = app.onNotify = () => {};
+      app.onChange = app.onSettings = app.onNotify = app.onStartOver = () => {};
       window.send({ menu: [], keys: {} });
     },
   };

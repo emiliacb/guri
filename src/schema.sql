@@ -121,8 +121,8 @@ CREATE TABLE IF NOT EXISTS agents (
   keys TEXT NOT NULL DEFAULT '{}'
 );
 
--- What everybody said and did, each thing once. Nothing is deleted from here: /clear and /compact only add a message that says
--- from where the bot starts again. What a bot remembers, and what it still has to answer, is computed from this table when guri
+-- What everybody said and did, each thing once. Nothing is deleted from here, except when the owner starts from zero: /clear and
+-- /compact only add a message that says from where the bot starts again. What a bot remembers, and what it still has to answer, is computed from this table when guri
 -- opens, so it can be closed at any moment.
 CREATE TABLE IF NOT EXISTS messages (
   -- Also the order: a higher one was saved later.
