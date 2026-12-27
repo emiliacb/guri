@@ -1,6 +1,6 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
 import { ROOM } from "./format.js";
-import { pageKey, pagesTree } from "./pages.js";
+import { OVER, pageKey, pagesTree } from "./pages.js";
 import { boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
 /**
@@ -88,7 +88,10 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       if (view.kind === "pages") {
         const written = view.page && { ...writing.update(view.page.text, view.page.mode), isPlain: !window.hasRubric };
         const { channel } = state;
-        if (window.hasRubric && written?.isOpen && read === channel) queueMicrotask(() => window.send({ down: pageKey(channel), by: ROOM })); // what is read stays where it was. After the tree, which has another scroll
+        if (window.hasRubric && written?.isOpen && read === channel) { // what is read stays where it was
+          window.send({ hold: pageKey(channel), over: OVER + ROOM });
+          queueMicrotask(() => window.send({ down: true })); // after the tree, which has the field
+        }
         read = written && !written.isOpen ? channel : undefined;
         return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar });
       }

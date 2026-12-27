@@ -11,7 +11,7 @@ use rubric_window::{HAS_CORE, markdown, options};
 use rubric_window::note::{Note, styles};
 use rubric_window::style::{Colors, Style, Theme};
 use rune_notify::Notification;
-use rune::{AppHandle, Color, FileDialogOptions, FileDialogRequest, Icon, IconSource, Image, ImageCache, MenuItem, TextEdit, Tx};
+use rune::{AppHandle, Color, ElementInfo, FileDialogOptions, FileDialogRequest, Icon, IconSource, Image, ImageCache, MenuItem, TextEdit, Tx};
 
 /// A text that the person writes.
 pub struct Field {
@@ -33,6 +33,9 @@ const HIGHEST: f32 = 304.0;
 
 /// The name of the field of Rubric where a page is written, which there is one of. writer.js has the same.
 pub const NOTE: &str = "note";
+/// How much of what scrolls fades at its top.
+const FADE: f32 = 24.0;
+
 /// The one of the messages, which is of Rubric too where it has a core. It and the note are never seen at once.
 pub const DRAFT: &str = "draft";
 
@@ -78,6 +81,20 @@ pub struct Ui {
     pub width: Cell<f32>,
     /// Where what scrolls begins to be seen, and how tall it is.
     pub seen: [f32; 2],
+    /// Which line of the page that was read stays where it is, and how far below the top of what will scroll.
+    held: Option<(usize, f32)>,
+}
+
+/// The first line that will be seen whole in `page` when its title and `over` points more stay over what scrolls, or the last one. Nothing if it is not scrolled.
+fn held(all: &[ElementInfo], page: &str, over: f32) -> Option<(usize, f32)> {
+    let rect = |key: &str| all.iter().find(|one| !one.exiting && one.key.as_deref() == Some(key)).map(|one| one.rect);
+    let ([_, top, ..], [_, title, _, high]) = (rect(page)?, rect("page title")?);
+    if title >= top {
+        return None;
+    }
+    let lines = all.iter().filter_map(|one| Some((one.key.as_deref()?.strip_prefix("line ")?.parse().ok()?, one.rect[1] - top - high - over)));
+    let (below, above): (Vec<(usize, f32)>, Vec<_>) = lines.partition(|(_, at)| *at >= FADE);
+    below.into_iter().min_by(|a, b| a.1.total_cmp(&b.1)).or_else(|| above.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)))
 }
 
 /// The items that the plugin puts in the menu bar, after the ones that every app has.
@@ -147,7 +164,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2] }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
     }
 }
 
@@ -361,8 +378,14 @@ impl Ui {
                 },
                 "end" => tx.scroll_to_bottom_instant(value.as_str().unwrap_or("")),
                 "page" => tx.scroll_to_y(value.as_str().unwrap_or(""), self.seen[0] + number(message.get("by")).unwrap_or(1.0) * self.seen[1] / 2.0),
-                "down" => if self.seen[0] > 0.0 {
-                    tx.scroll_to_y(value.as_str().unwrap_or(""), self.seen[0] + number(message.get("by")).unwrap_or(0.0));
+                "hold" => {
+                    let (key, over) = (value.as_str().unwrap_or("").to_string(), number(message.get("over")).unwrap_or(0.0));
+                    tx.read_elements(move |ui: &mut Ui, all, _| ui.held = held(all, &key, over));
+                }
+                "down" => if let Some((line, at)) = self.held.take() {
+                    if let Some(line) = self.note.note.lines.get(line) {
+                        tx.scroll_key_to(format!("{NOTE}/lines/{}", line.id), at);
+                    }
                 },
                 "reveal" => tx.scroll_into_view(value.as_str().unwrap_or("")),
                 "top" => tx.scroll_key_to(value.as_str().unwrap_or(""), 12.0),

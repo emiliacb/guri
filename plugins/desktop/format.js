@@ -6,7 +6,7 @@ import { NOTE } from "./writer.js";
 const KIND = "format kind";
 const MORE = "format more";
 const BAR = 38;
-/** How much the one of a page moves its text down, with what is over it. */
+/** How much of the one of a page is over its text, with the space over it. */
 export const ROOM = BAR + 8;
 const line = () => row({ px: 6 }, col({ w: 1, h: 18, fill: "strong" }));
 
