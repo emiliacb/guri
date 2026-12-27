@@ -103,9 +103,10 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     const name = app.placeName(state.channel);
     const answers = isAgent(app, name.split("/")[0].slice(1));
     const progress = app.places().find(({ id }) => id === state.channel)?.progress;
+    const beside = Boolean(navigation.center.beside());
     empty.hidden = !isEmpty;
-    if (!isEmpty || !isNew(empty, "what", [state.channel, name])) return;
-    empty.replaceChildren(...(progress ? [
+    if (!isEmpty || !isNew(empty, "what", [state.channel, name, beside])) return;
+    empty.replaceChildren(...(beside ? [element("h2", "", "Nothing was written yet")] : progress ? [
       avatar(app, progress.agent, "big"),
       element("h2", "", name.split("/").at(-1)),
       element("p", "", `Here you see how ${progress.agent} works on this goal.\nWhat you write below, it reads.`),
