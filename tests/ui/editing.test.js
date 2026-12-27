@@ -94,7 +94,7 @@ test("a page is changed where it is read, and what was being written comes back 
   await sees("Writing Wiki");
   await press(" and rice\r");
   await sees("Eat fish and rice");
-  await sees("Changed by emilia, ");
+  await sees("Edited and verified by emilia, ");
   await until(async () => { await press(DOWN); return seen().includes("Enter edits"); });
   await press("\r");
   await sees("Writing Wiki");

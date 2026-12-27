@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Blood Browser", "help": "A browser for the agents, installed where their commands run the first time that one uses it" },
+  "about": { "title": "Blood Browser", "help": "A browser for the agents, installed where their commands run the first time that one uses it", "uses": ["program/run"] },
   "browser/open": {
     "function": "open",
     "by": "bot",

@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Claude", "help": "The models of Claude, and the agent @claude, which answers each person with their own account" },
+  "about": { "title": "Claude", "help": "The models of Claude, and the agent @claude, which answers each person with their own account", "uses": ["program/run"] },
   "provider/claude/ask": {
     "function": "askApi",
     "params": ["key", "model", "system", "messages", "tools", "effort", "maxTokens", "seconds"],
@@ -15,5 +15,6 @@
     "color": "#d97757"
   },
   "agent/claude/turn": { "function": "runCode", "params": ["account", "system", "messages", "effort"], "help": "a whole turn of @claude, for its machine: Claude Code with its own tools and the ones of guri" },
+  "agent/claude/read": { "function": "readCode", "params": ["line", "said"], "help": "what a line of that whole turn says" },
   "agent/claude/account": { "function": "readAccount", "params": ["text"], "help": "the token in what a person pasted, as it is saved", "title": "Claude", "command": "claude setup-token" }
 }

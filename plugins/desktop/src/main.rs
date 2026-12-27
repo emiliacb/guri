@@ -13,14 +13,16 @@ use rune::rune_json::{Value, json};
 use rune::{App, AppHandle, AppSpec, ImageCache, Key, KeyEvent, Titlebar, Tx};
 
 use chord::chord;
-use ui::{Ui, act, say};
+use rubric_window::{HAS_CORE, field};
+use ui::{DRAFT, NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 4;
+pub const SPEAKS: u64 = 9;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     ui.by_keys = true;
-    let selected = if tx.text_focused() { None } else { tx.text_selection() };
+    let is_writing = tx.text_focused() || tx.focus_within(NOTE) || tx.focus_within(DRAFT);
+    let selected = if is_writing { None } else { tx.text_selection() };
     if event.is_command('v') {
         // A field takes the text of the clipboard, and nobody takes its image. With something selected in the conversation no field has the keys.
         let writes = selected.is_some();
@@ -36,6 +38,7 @@ fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
         say(json!({ "act": ["copy"], "text": selection.text(), "texts": Value::Array(texts) }));
         return true;
     }
+    let is_selected = selected.is_some();
     let Some(name) = chord(event, tx.key_base()) else { return false };
     if let Some(mut what) = ui.keys.get("any").cloned() {
         if let Some(all) = what.as_array_mut() {
@@ -44,14 +47,17 @@ fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
         act(&what);
         return true;
     }
-    let free = if tx.text_focused() { None } else { ui.keys.get(&format!("free {name}")) };
+    if name == "shift+enter" && tx.focus_within(DRAFT) && HAS_CORE && field::enter(ui, tx) {
+        return true; // Enter sends
+    }
+    let free = if is_writing { None } else { ui.keys.get(&format!("free {name}")) };
     if let Some(what) = ui.keys.get(&name).or(free) {
         act(what);
         return true;
     }
     // A key that is for the text goes on being for it.
     let is_typed = !event.mods.cmd && !event.mods.ctrl && !matches!(event.key, Key::Command(_));
-    let writes = selected.is_some() && is_typed;
+    let writes = is_selected && is_typed;
     if writes {
         say(json!({ "act": ["write", if let Key::Text(text) = &event.key { text.as_str() } else { "" }] }));
     }
@@ -78,7 +84,7 @@ fn main() {
         setup: Some(|ui: &mut Ui, waker| ui.cache = Some(ImageCache::new(waker))),
         ..AppSpec::new("guri", (1280.0, 820.0), Ui::default, draw::view)
     };
-    let app = App::new(spec).titlebar(Titlebar::new(52.0)).font_smoothing(rune::FontSmoothing::Off).on_key_capture(captured);
+    let app = App::new(spec).titlebar(Titlebar::new(52.0)).font_smoothing(rune::FontSmoothing::Off).on_key_capture(captured).on_ime(field::ime::<Ui>);
     if args.first().is_some_and(|first| first == "--headless") {
         let side = |at: usize, or: f32| args.get(at).and_then(|side| side.parse().ok()).unwrap_or(or);
         if let Err(error) = headless::run(app, (side(1, 1280.0), side(2, 820.0)), args.iter().any(|arg| arg == "--dark")) {
@@ -92,5 +98,5 @@ fn main() {
     handle.update(move |ui, _| ui.handle = Some(own));
     listen(handle);
     rune_notify::on_click(|click| say(json!({ "act": ["told", click.get("channel").and_then(|id| id.parse::<i64>().ok())] })));
-    app.on_focus(|_, focused, _| say(json!({ "focused": focused }))).on_ready(|_| say(json!({ "ready": true, "speaks": SPEAKS }))).run();
+    app.on_focus(|_, focused, _| say(json!({ "focused": focused }))).on_ready(|_| say(json!({ "ready": true, "speaks": SPEAKS, "rubric": HAS_CORE }))).run();
 }

@@ -18,6 +18,7 @@
  * Everything that guri does is a path, and `Path` says what one is. The key of one that can be asked for from outside is its route,
  * like "PATCH /channels/:channel", and one that only the code runs has a name, like provider/<name>/ask. The ones of the core are
  * in paths.js, and a plugin adds or replaces any number of them in its plugin.json, which plugins.js reads. No plugin is needed.
+ * programs.js runs a plugin in another process.
  *
  * This file is the bots, and it treats them all the same. What answers for each one is the path of a provider, which offers models,
  * or the path of an agent that a plugin brings: `Ask` says what it gets and returns. server.js lets the screens reach the paths, sessions.js
@@ -38,7 +39,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
-import { DEFAULTS, isOff, ownOf, readJson, setTalks, talksOf, writeWhole } from "./config.js";
+import { DEFAULTS, readJson, setTalks, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { createHosts } from "./hosts.js";
@@ -46,10 +47,12 @@ import { createPaths } from "./paths.js";
 import { renameConfig } from "./old-config.js";
 import { Plugins } from "./plugins.js";
 import { createQuotes } from "./quotes.js";
+import { createPrograms, pluginPaths } from "./programs.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath, whole } from "./places.js";
 import { createStickers } from "./stickers.js";
+import { createLater } from "./later.js";
 import { createChats } from "./chats.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
@@ -106,6 +109,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {number} [child]
  * @property {number} [quote]
  * @property {string} [first]
+ * @property {string} [every]
+ * @property {boolean} [stopped]
  * @property {boolean} [quiet]
  * @property {string} [sticker]
  * @property {string} [name]
@@ -172,11 +177,11 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 /**
  * What the path agent/<name>/turn does, if the agent has one: it says how to run its program once for a whole turn, in the machine of the bot, where it uses
- * tools of its own. In `command`, {tools} is the address of the tools of guri, with MCP. Each line that it writes is a JSON, and `read` gets the ones whose `type` is in
- * `only`, and returns the `blocks` of a step, the `results` of its tools, or the `end`, which is its answer.
- * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) => {
- *   program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[], callId: string },
- *   read: (line: any) => { blocks?: Block[], results?: { id: string, text: string, failed?: boolean }[], end?: string } }} Whole
+ * tools of its own. In `command`, {tools} is the address of the tools of guri, with MCP. Each line that it writes is a JSON, and the path agent/<name>/read gets
+ * in `line` the ones whose `type` is in `only`, and returns the `blocks` of a step, the `results` of its tools, or the `end`, which is its answer. What it has to
+ * remember for the next line it returns in `said`, and gets it back there.
+ * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) =>
+ *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[], callId: string } }} Whole
  */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */
 /** @typedef {{ call: ToolCall, row?: Seen }} OpenCall `row` exists once the call has started */
@@ -211,12 +216,9 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 
 /**
- * Something that guri does. The function of a plugin also gets in `who` a `call(path, input)` that runs another path for the same one
- * who asks, `guri`, the program itself, for what no path does, `before(input)`, the path that it replaced, `dir`, the folder of the data, `owner`, the name of the first person, `url`, the address of
- * the gateway for a browser if it has one, `key`, the API key that the path says it needs, and
- * `settings`, what config.json has in `plugins` under the name in `when`.
+ * Something that guri does. What a plugin does runs in its program, as programs.js says: its `who` has what fits in JSON, a `call(path, input)`, and in `settings` what config.json has under the name in `when`.
  * @typedef {object} Path
- * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, and a "bot" uses it as a tool, or with `call`. Without it, only the code of guri and of the plugins
+ * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, a "bot" uses it as a tool, or with `call`, and a "plugin" while it does something. Without it, only the code of guri, and the plugin that has it
  * @property {string} [direct] for a route: what a person writes in a screen to ask for it, like "roll sides?". It is not a command, because the answer of one stays in the channel
  * @property {string} [slash] its name as a /command, which a person writes. People ask a bot for the rest, so it is for what a bot cannot do or what is faster to write
  * @property {string} [as] its name as a tool of a bot
@@ -226,7 +228,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
  * @property {{ name: string, title: string, url: string, env?: string }} [key] the API key that it needs, and the environment variable that can have it
  * @property {string} [when] for a plugin: the name in `plugins` of config.json that turns it on. Without a value there, it is as if the plugin did not say this path
- * @property {string} [settings] the section of GET /settings where what it returns goes, "accounts" or "plugins", or "agent" for each agent, whose name comes in `agent`: { title?, options }, for the person who asks. settings.js says what an Option is
+ * @property {string} [settings] the section of GET /settings where what it returns goes, "accounts", "plugins" or "profile", or "agent" for each agent, whose name comes in `agent`: { title?, options }, for the person who asks. settings.js says what an Option is
+ * @property {boolean} [previews] it gets an address of the internet in `of` and returns { card }, a Card of previews.js, or null if it shows nothing. Every person can ask for any address, so it has to refuse the ones of this computer and of its network
  * @property {string} [login] for a route "POST /logins/<name>": the title of a service, and then the screens offer it as another way to log in. logins.js says who comes in, and skills/make-plugin what it takes and returns
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
  * @property {string} [kind] for a view: "list", "board" or "pages", as what it returns
@@ -240,13 +243,13 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 
 /**
  * What a path with `view` returns: a list, a board with columns or a tree of pages with the one that is open, that any UI can show, as it
- * wants. A card can be moved to a column with `drop`: it runs that path, with the id of the card in the field `as`. `title` goes over the one of the path. It is plain data, and its texts are only text, except the one of a page.
- * @typedef {{ kind?: "list", title?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[], drop?: { path: string, input?: Record<string, any>, as: string } }[] } | { kind: "pages", title?: string, pages: PageRow[], page: Page }} View
+ * wants. A card can be moved to a column with `drop`: it runs that path, with the id of the card in the field `as`. A board with `filters` lets each person choose which cards they see and in what order: `chosen` is what they chose, as filters.js says it, `path` keeps what they change of it, and each card says its `last` activity and whether it `needs` them. `title` goes over the one of the path. It is plain data, and its texts are only text, except the one of a page.
+ * @typedef {{ kind?: "list", title?: string, rows: ViewRow[] } | { kind: "board", title?: string, columns: { title: string, cards: Card[], drop?: { path: string, input?: Record<string, any>, as: string } }[], filters?: { chosen: import("./filters.js").Chosen, path: string } } | { kind: "pages", title?: string, pages: PageRow[], page: Page }} View
  */
 /**
  * `note` is a line of what happens with it now, `agent` who has it, `mark` that there is something for the person, and `live` that it is
- * being done, for the time in `since`, in milliseconds since 1970. `at` is a time that goes after the note, in the clock of who looks. `image` is one of guri, with its width and height, and `link` an address to read: the last thing that came out of it.
- * @typedef {{ id: string | number, title: string, text?: string, note?: string, at?: number, agent?: string, mark?: boolean, live?: boolean, since?: number, image?: { name: string, size: [number, number] }, link?: string, actions?: ViewAction[] }} Card
+ * being done, for the time in `since`, in milliseconds since 1970. `at` is a time that goes after the note, in the clock of who looks. `image` is one of guri, with its width and height, and `link` an address to read: the last thing that came out of it. `last` is when something was last said in it, and `needs` that it waits for the person.
+ * @typedef {{ id: string | number, title: string, text?: string, note?: string, at?: number, agent?: string, mark?: boolean, live?: boolean, since?: number, last?: number, needs?: boolean, image?: { name: string, size: [number, number] }, link?: string, actions?: ViewAction[] }} Card
  */
 /** @typedef {{ channel: number | null, name: string, title: string, link: string, also?: string[], inside: PageRow[] }} PageRow a page is a channel, or null while nothing is in it. `link` is what goes between [[ and ]] to name it, and `also` has other names that go to it */
 /** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], outline?: { title: string, depth: number }[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, `outline` each heading of the text that is not inside something else, in its order, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
@@ -350,6 +353,7 @@ export class Guri extends Db {
   constructor(dir, key) {
     super(dir, key);
     this.plugins = new Plugins(dir);
+    this.programs = createPrograms(this);
     this.skills = this.plugins.skills(); // once, because the prompt cannot change during a turn
     this.dir = dir;
     this.images = join(dir, "images");
@@ -366,6 +370,7 @@ export class Guri extends Db {
     this.chats = createChats(this);
     this.stickers = createStickers(this);
     this.bridges = new Bridges(this);
+    this.later = createLater(this);
     Object.assign(this, createWork(this));
     this.readPaths();
     const [model] = this.models;
@@ -389,20 +394,7 @@ export class Guri extends Db {
   readPaths() {
     const paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
 
-    const config = this.opened ?? this.config;
-    for (const { path, plugin, function: name, when, ...facts } of this.plugins.paths()) {
-      if (isOff(plugin, config) || (when && !ownOf(when, config))) continue;
-      const before = paths.get(path);
-      if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
-      const { key, view, by } = { ...before, ...facts };
-      if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
-      const run = async (input, who = {}) => {
-        const { [name]: run } = await this.plugins.load(plugin);
-        if (typeof run !== "function") throw new Fatal(`${path} needs ${name}, and the plugin ${plugin} does not export it`);
-        return run(input, { ...who, guri: this, key: key && this.keys[key.name], settings: ownOf(when, this.config) ?? ownOf(when, this.opened ?? {}), dir: this.dir, owner: this.owner(), url: this.url, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
-      };
-      paths.set(path, { ...before, ...facts, path, plugin, function: name, run });
-    }
+    this.hidden = pluginPaths(this, paths);
     /** @type {Map<string, Path & { path: string, plugin?: string, function?: string, [fact: string]: any }>} */
     this.paths = paths;
     /** @type {[RegExp, string][]} what a request has to look like to be each path that is a route */
@@ -415,12 +407,15 @@ export class Guri extends Db {
     });
   }
 
-  /** Runs a path for the code of guri or of a plugin, which can run them all. `who` is in whose name. */
+  /** Runs a path for the code of guri, which can run them all. `who` is in whose name. */
   call(path, input = {}, who = {}) {
     const found = this.paths.get(path);
     if (!found) throw new Fatal(`there is no ${path}`);
     return found.run(input, who);
   }
+
+  /** The variables of the environment that have what only a plugin can read, of the plugins that `check` takes, also if they are off. */
+  secrets = (check) => this.hidden.filter(check).map(({ name }) => name);
 
   /** The paths that a "person" writes as /commands, or that a "bot" uses as tools. The ones with `call` a bot only reaches with the tool of that name. */
   usable = (by) => [...this.paths.values()].filter((one) => one.by?.includes(by) && (by === "person" ? one.slash : one.as && !one.call));
@@ -621,7 +616,7 @@ export class Guri extends Db {
     const to = from.includes("/") ? `${parentOf(from)}/${name}` : name;
 
     if (!isPath(name) || name.includes("/")) throw new Fatal(`a name can only have ${NAMES}`);
-    if (this.agentIn(from)) throw new Fatal(`${from} cannot have another name`);
+    if (this.agentIn(from) || this.views().some(({ channel }) => channel === from)) throw new Fatal(`${from} cannot have another name`);
     if (this.exists(to) || this.agent(to)) throw new Fatal(`there is already something called ${to}`, 409);
     const channels = Object.entries(before.channels).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]);
     this.saveConfig(this.config = { ...before, channels: Object.fromEntries(channels) });
@@ -652,11 +647,11 @@ export class Guri extends Db {
     this.onChange();
   }
 
-  /** What a bot has to know of the channel where it answers and of who is there, if it has something. */
-  about(bot, channel, person) {
+  /** What a bot has to know of the channel where it answers and of who is there, if it has something. With `alone`, nothing that others can write. */
+  about(bot, channel, person, alone) {
     const row = this.channelsOf(person).find(({ id }) => id === channel);
-    const fields = Object.fromEntries(FIELDS.filter((field) => row[field]).map((field) => [field, row[field]]));
-    const others = [person, ...this.botsIn(row.path)].filter((name) => name !== bot);
+    const fields = Object.fromEntries(FIELDS.filter((field) => row[field] && !alone).map((field) => [field, row[field]]));
+    const others = [person, ...(alone ? [] : this.botsIn(row.path))].filter((name) => name !== bot);
     const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
     const opening = this.chats.openingOf(channel);
     const by = opening?.author;
@@ -844,7 +839,7 @@ export class Guri extends Db {
   lastId = () => this.sql("SELECT coalesce(max(id), 0) AS id FROM messages")[0].id;
 
   /** The last messages of a channel before one, as a bot reads them. */
-  recent = (channel, before) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before)
+  recent = (channel, before, isHeard = () => true) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before).filter(isHeard)
     .slice(-RECENT_MESSAGES).map((row) => cut(label(this.quotes.whole(row), true), 2_000)).join("\n");
 
   /** Something changed in a channel, that a view can be showing. */

@@ -25,18 +25,18 @@ const CODE_TRIES = 5; // wrong ones, from anybody
 const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others
 const CODE = /^guri-[0-9a-z]{5}-[0-9a-z]{5}\b/i;
 const MAX_WAIT_MS = 300_000;
-const STEADY_MS = 60_000; // one that lasted this long was working
+export const STEADY_MS = 60_000; // one that lasted this long was working
 
 /** @typedef {{ bridge: string, from: string, name: string, person: string, channel: number, to?: any, at?: number }} Link `from` is the id of the person in the service, `channel` where what they write goes, and `to` and `at` where the last thing that they wrote there can be answered and when it came */
 /**
- * What a plugin gives to `receive`. It has to be sure of `from`: that id is the only thing that says who writes.
+ * What a plugin gives to bridge/receive. It has to be sure of `from`: that id is the only thing that says who writes.
  * @typedef {object} Received
  * @property {string} from the id of who wrote it in the service, which nobody else can have or fake
  * @property {string} [id] the one of the message. If it arrives again it is ignored
  * @property {string} [name] of who wrote it, only to show it
  * @property {string} [text] only what they wrote: not what they quote or forward, because others can have written that
- * @property {(() => Promise<string>)[]} [images] each one returns it in base64. They only run for somebody who is linked
- * @property {{ name?: string, data: () => Promise<string> }} [sticker] instead of the text and the images: what it is called, and the function that returns it in base64
+ * @property {string[]} [images] the id of each one, that its path bridge/<name>/image turns into base64. It is only asked for somebody who is linked
+ * @property {{ name?: string, id: string }} [sticker] instead of the text and the images: what it is called, and its id, as the one of an image
  * @property {any} [to] where the answer goes, as `send` takes it, if it is not `from`. Only that person can be there
  * @property {string} [refuse] instead of the rest, why it cannot be read. Only somebody who is linked is told
  */
@@ -96,7 +96,7 @@ export class Bridges {
   async listen(name) {
     for (let tries = 0; !this.signal.aborted;) {
       const began = Date.now();
-      const error = await this.guri.call(`bridge/${name}/open`, {}, { signal: this.signal, receive: (message) => this.receive(name, message) }).then(() => new Error("it ended"), (error) => error);
+      const error = await this.guri.call(`bridge/${name}/open`, {}, { signal: this.signal }).then(() => new Error("it ended"), (error) => error);
       if (this.signal.aborted) return;
       if (Date.now() - began > STEADY_MS) tries = 0;
       const wait = waitOf(tries++, error);
@@ -111,9 +111,10 @@ export class Bridges {
   /**
    * @param {string} bridge
    * @param {Received} message
+   * @param {AbortSignal} [signal] of who gives it
    * @returns {Promise<void>} once it is saved, so the service can forget it. It throws if it has to be sent again
    */
-  async receive(bridge, { id, from: sender, name = "", text = "", images = [], sticker, to = sender, refuse }) {
+  async receive(bridge, { id, from: sender, name = "", text = "", images = [], sticker, to = sender, refuse }, signal) {
     const { guri } = this;
     const from = String(sender);
     const said = text.trim();
@@ -124,7 +125,7 @@ export class Bridges {
     const link = this.linkOf(bridge, from);
     if (!link) return;
     if (refuse) return tell(refuse);
-    if (sticker) return this.receiveSticker(bridge, { id, from, to }, sticker, tell);
+    if (sticker) return this.receiveSticker(bridge, { id, from, to }, sticker, tell, signal);
     if (!images.length && /^\/unlink$/i.test(said)) return tell(this.unlink(bridge, link)); // there are no settings there, and who lost their screens has to be able to end it
     if (!images.length) {
       let place;
@@ -135,19 +136,27 @@ export class Bridges {
     const marks = [];
     for (const image of images) {
       try {
-        marks.push(await guri.call("POST /images", { data: await image() }, { person: link.person }));
+        marks.push(await guri.call("POST /images", { data: await this.picture(bridge, image) }, { person: link.person }));
       } catch (error) {
+        if (error.stopped) throw error;
         if (!said) return tell(`I could not read the image, so nobody got this message: ${error.message}`);
         marks.push("[it came with an image that guri could not read]");
       }
     }
+    signal?.throwIfAborted(); // the program that gave it is over, and the next one gives it again, with all its images
     const whole = [said, ...marks].filter(Boolean).join("\n");
     if (whole) this.write(whole, bridge, { id, from, to }, tell);
   }
 
-  async receiveSticker(bridge, from, { name, data }, tell) {
+  picture = (bridge, id) => this.guri.call(`bridge/${bridge}/image`, { id });
+
+  async receiveSticker(bridge, from, { name, id }, tell, signal) {
     let sticker;
-    try { sticker = await this.guri.stickers.keep(await data()); } catch (error) { return tell(`I could not read the sticker, so nobody got it: ${error.message}`); }
+    try { sticker = await this.guri.stickers.keep(await this.picture(bridge, id)); } catch (error) {
+      if (error.stopped) throw error;
+      return tell(`I could not read the sticker, so nobody got it: ${error.message}`);
+    }
+    signal?.throwIfAborted();
     this.write(`:${nameOf(name)}:`, bridge, from, tell, sticker);
   }
 
@@ -290,7 +299,7 @@ export class Bridges {
         if (!answer) return;
         const { from, to } = asked.content.via;
         try {
-          if (this.linkOf(bridge, from)?.person === asked.author) await guri.call(path, { to, text: answer.content.text, id: String(answer.id), sticker: answer.content.sticker && Bun.file(join(guri.images, answer.content.sticker)) }, { signal: this.signal });
+          if (this.linkOf(bridge, from)?.person === asked.author) await guri.call(path, { to, text: answer.content.text, id: String(answer.id), sticker: answer.content.sticker && (await Bun.file(join(guri.images, answer.content.sticker)).bytes()).toBase64() }, { signal: this.signal });
         } catch (error) {
           const wait = waitOf(tries++, error);
           if (guri.stopped) return;
@@ -308,3 +317,15 @@ export class Bridges {
     if (this.signal) guri.jobs.set(path, Promise.resolve(guri.jobs.get(path)).then(work).catch((error) => guri.onNotice(undefined, `${bridge}: ${error.message}`)));
   }
 }
+
+/** @param {import("./guri.js").Guri} guri */
+export const bridgesPaths = (guri) => ({
+  "bridge/receive": {
+    by: "plugin", params: ["bridge", "from", "id?", "name?", "text?", "images?", "sticker?", "to?", "refuse?"], help: "giving guri what people write from another service",
+    async run({ bridge, ...message }, { plugin, signal }) {
+      if (!guri.bridges.names().includes(bridge) || guri.plugins.ownerOf(`bridge/${bridge}/open`) !== plugin) throw new Fatal(`the plugin ${plugin} does not open the bridge ${bridge}`, 403);
+      await guri.bridges.receive(bridge, message, signal);
+      return {};
+    },
+  },
+});

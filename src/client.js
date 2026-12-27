@@ -9,9 +9,10 @@ const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: t
 export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
   let stream; // what stops the one that is open
 
+  /** Without `timeout`, because Bun cuts at five minutes and a program that a plugin asks for can take more. */
   async function request(method, path, body, more = {}) {
     try {
-      return await fetch(url + path, { unix, method, body, ...more, headers: { ...(gateway.token && { authorization: `Bearer ${gateway.token}` }), ...more.headers } });
+      return await fetch(url + path, { unix, method, body, timeout: false, ...more, headers: { ...(gateway.token && { authorization: `Bearer ${gateway.token}` }), ...more.headers } });
     } catch {
       throw new Error(method === "POST" && path === "/messages" ? "the gateway did not answer. Check if your last message arrived" : "the gateway is not running. Open it in another terminal: guri gateway");
     }
@@ -19,8 +20,8 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
   /** Throws what the gateway says that went wrong, with its `status`. */
   async function checked(response) {
     if (response.ok) return response;
-    const { error, account, needs, join } = await response.json().catch(() => ({ error: `the gateway answered ${response.status}` }));
-    throw Object.assign(new Error(error), { status: response.status, account, needs, join });
+    const { error, ...more } = await response.json().catch(() => ({ error: `the gateway answered ${response.status}` }));
+    throw Object.assign(new Error(error), { ...more, status: response.status });
   }
 
   const gateway = {
@@ -36,7 +37,7 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
       const path = pattern.replace(/:(\w+)/g, (_, name) => {
         const value = rest[name];
         delete rest[name];
-        return encodeURIComponent(value);
+        return value === undefined ? ":" : encodeURIComponent(value); // a value is encoded, so it is never one
       });
       const query = new URLSearchParams(Object.entries(rest).filter(([, value]) => value !== undefined)).toString();
       const response = await request(method, method === "GET" && query ? `${path}?${query}` : path, method === "GET" ? undefined : JSON.stringify(rest));

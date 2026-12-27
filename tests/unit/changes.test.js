@@ -44,3 +44,8 @@ test("the log of a private conversation is the one of its agent, and a row has c
   expect([changes.has(row), changes.has({ id: 4, name: "#sales" })]).toEqual([true, false]);
   expect([...asked, Object.values(changes.placeOf({ id: 9, name: "@claude/prices" }))]).toEqual([["GET /agents/:name/log", { name: "claude" }], ["GET /channels/:channel/log", { channel: 9 }]]);
 });
+
+test("what is verified after a change keeps what the change had before, and has nothing to go back to", () => {
+  const log = [{ at, by: "emilia", was: { text: "one" } }, { at, by: "guri", was: { verified: undefined } }, { at, by: "ana", was: { verified: at } }];
+  expect(changesOf(log, "two").map(({ before, versions }) => [before, versions.map(({ text }) => text)])).toEqual([[undefined, []], [undefined, []], ["one", ["one", "two"]]]);
+});

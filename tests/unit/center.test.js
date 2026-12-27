@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
 import { createCenter, linksIn } from "../../src/center.js";
+import { when } from "../../src/thread.js";
 import { readView } from "../../src/view.js";
 
 const open = (channel) => [{ title: "open", path: "GET /channels/:channel", input: { channel } }];
@@ -29,7 +30,7 @@ test("a list covers the conversation, with the rows of each status together", ()
   expect([center.leave(), center.covers(), center.leave()]).toEqual([true, false, false]);
 });
 
-test("a board has the cards of one agent or of all, and the arrows go over an empty column", () => {
+test("the arrows go over an empty column of a board, and the agent of the right sidebar does not change it", () => {
   center.open("GET /board");
   press("right");
   expect(center.chosen()).toBe(3);
@@ -37,7 +38,78 @@ test("a board has the cards of one agent or of all, and the arrows go over an em
   press("left", "down");
   expect(center.chosen()).toBe(2);
   app.state.only = "claude";
-  expect(center.shown().columns.map(({ cards }) => cards.map(({ id }) => id))).toEqual([[2], [], [3]]);
+  expect(center.shown().columns.map(({ cards }) => cards.map(({ id }) => id))).toEqual([[1, 2], [], [3]]);
+});
+
+test("the filters of a board are over its cards and before them, and what is chosen is seen before it is kept", async () => {
+  const { columns } = data["GET /board"];
+  const card = (id, agent, needs) => ({ id, title: `card ${id}`, agent, needs, last: 100 - id, actions: open(id) });
+  const chosen = { agents: [], active: "any", needs: false, sort: "last", hand: [] };
+  Object.assign(data["GET /board"], { filters: { path: "PUT /board/filters", chosen }, columns: [{ title: "a", cards: [card(1, "guri"), card(2, "claude", true), card(3, "guri")] }, { title: "b", cards: [card(4, "claude")] }] });
+  const all = () => center.shown().columns.map(({ cards }) => cards.map(({ id }) => id));
+  const saved = () => did.map((one) => one.replace("PUT /board/filters ", ""));
+  center.open("GET /board");
+  expect([center.chosen(), center.shown().filters]).toMatchObject([1, { open: false, on: 0, all: 4, seen: 4, groups: [] }]);
+  press("up", "enter", "down", "enter");
+  expect([center.chosen(), all(), center.shown().filters]).toMatchObject(["agents claude", [[2], [4]], { open: true, on: 1, seen: 2 }]);
+  press("right");
+  expect(center.chosen()).toBe(2);
+  press("left", "left", "up", "right", "enter"); // Clear is beside the button
+  expect([center.chosen(), all()]).toEqual(["filters", [[1, 2, 3], [4]]]);
+  center.run("needs needs");
+  center.run("agents guri");
+  expect(center.shown()).toMatchObject({ note: "No chat fits these filters.", filters: { on: 2, seen: 0, all: 4 } });
+  center.run("clear");
+  await Bun.sleep(0);
+  expect(saved()).toEqual(['{"agents":["claude"]}', '{"agents":[],"active":"any","needs":false}', '{"needs":true}', '{"agents":["guri"]}', '{"agents":[],"active":"any","needs":false}']);
+
+  did = [];
+  press("down", "right", "m", "down", "down", "up", "enter"); // one place below
+  expect([all()[0], center.shown().filters.sort]).toEqual([[2, 1, 3], "hand"]);
+  center.run("agents guri");
+  await center.move(3, 0, 0); // over the first one that is seen
+  center.run("clear");
+  expect(all()[0]).toEqual([2, 3, 1]);
+  await center.move(3, 0, 1); // where it is
+  await Bun.sleep(0);
+  expect(saved()).toEqual(['{"sort":"hand","hand":[2,1,3,4]}', '{"agents":["guri"]}', '{"sort":"hand","hand":[2,3,1,4]}', '{"agents":[],"active":"any","needs":false}']);
+  expect([center.leave(), center.shown()?.filters.open]).toEqual([true, false]);
+
+  app.state.filtering = true;
+  center.run("sort last");
+  app.state.filtering = false;
+  await Bun.sleep(0);
+  did = [];
+  press("down", "m", "right");
+  expect(center.ways().map(({ text }) => text)).not.toContain("↑ ↓ order it");
+  press("down", "up", "enter"); // in another column the last activity says the place
+  await Bun.sleep(0);
+  expect([did.filter((one) => one.startsWith("PUT")), center.shown().filters.sort]).toEqual([[], "last"]);
+
+  data["GET /board"].columns = columns;
+  delete data["GET /board"].filters;
+});
+
+test("the arrows choose two days in the calendar of the filters", () => {
+  data["GET /board"].filters = { path: "PUT /board/filters", chosen: { agents: [], active: { from: "2027-03-10", to: "2027-03-12" }, needs: false, sort: "last", hand: [] } };
+  app.state.filtering = true;
+  center.open("GET /board");
+  const days = () => center.shown().filters.groups.find(({ name }) => name === "active").rows.at(-1);
+  expect(days().calendar).toMatchObject({ title: "March 2027", at: undefined });
+  center.run("active between", undefined, true);
+  press("down", "enter"); // the first day again, a week later
+  expect(days().text).toMatch(/^19 Mar 2027 – …$/);
+  press("left", "left", "enter");
+  expect(days()).toMatchObject({ text: "17 Mar 2027 – 19 Mar 2027", calendar: { at: undefined } });
+  center.run("active between", undefined, true);
+  expect([center.leave(), center.covers()]).toEqual([true, true]); // only the calendar leaves the keys
+  for (const leaves of ["forget", "rest"]) { // a click, and another chat
+    center.run("active between", undefined, true);
+    expect(days().calendar.at).toBe("2027-03-17");
+    center[leaves]();
+    expect(days().calendar.at).toBeUndefined();
+  }
+  delete data["GET /board"].filters;
 });
 
 test("the master key takes a card to another column, also an empty one, and only leaving it there says so", async () => {
@@ -81,6 +153,37 @@ test("a channel that a view of pages keeps is a page", () => {
   expect(center.hasInput()).toBe(true);
   app.state.channel = 6;
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
+});
+
+test("a page says who edited it and who verified it, and v verifies it", () => {
+  const { page } = data["GET /wiki"];
+  const saysOf = (changed, verified) => {
+    data["GET /wiki"].page = { ...page, changed, verified };
+    return center.shown().page.about;
+  };
+  app.state.channel = 5;
+  const [ana, guri] = [{ by: "ana", at: 1 }, { by: "guri", at: 60_001 }];
+  const [first, second] = [ana, guri].map(({ at }) => when(at));
+  expect([saysOf(), saysOf(ana), saysOf(ana, ana), saysOf(ana, guri)]).toEqual(["", `Edited by ana, ${first}`, `Edited and verified by ana, ${first}`, `Edited by ana, ${first} · Verified by guri, ${second}`]);
+  expect([saysOf(ana, { ...ana, until: 2 }), saysOf(ana, { ...ana, until: Date.now() + 60_000 })]).toEqual([`Edited and verified by ana, ${first} · Verification expired`, `Edited and verified by ana, ${first}`]);
+  press("v");
+  expect(did).toEqual(['POST /wiki/pages/verify {"channel":5,"from":"2.1"}']);
+  data["GET /wiki"].page = { ...page, body: { ...page.body, text: "" } };
+  expect(center.stops().find(({ id }) => id === "text").does.map(({ key }) => key)).not.toContain("v");
+  data["GET /wiki"].page = page;
+});
+
+test("what is half written in a page is not verified where it is on the screen, and a terminal has what is saved there", () => {
+  app.state.channel = 5;
+  app.state.half = { [center.shown().page.text.id]: { from: 1, written: "half" } };
+  press("v");
+  expect(did).toEqual(['POST /wiki/pages/verify {"channel":5,"from":"2.1"}']);
+  const screen = createCenter({ app, showsHalf: true, edit: async (path) => { did.push(path); }, redraw() {} });
+  screen.press("v");
+  expect(did).toHaveLength(1);
+  app.state.half = {};
+  screen.press("v");
+  expect(did).toHaveLength(2);
 });
 
 test("a page has its chats until they are over", () => {

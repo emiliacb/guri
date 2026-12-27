@@ -46,13 +46,17 @@ function messageOf(raw, whole, { from, id }) {
   return {
     id, from, name: from,
     text: parts.filter(Boolean).join("\n\n"),
-    images: alone ? [] : images.map((image) => async () => image.toString("base64")),
+    images: alone ? [] : images,
     to: { address: from, subject, references: [...(thread.length ? thread : [answered].filter(Boolean)), id].slice(-MAX_REFERENCES) },
   };
 }
 
+/** What bridge/email/image gives, while the email that has it is given to guri. */
+const waiting = new Map();
+export const image = ({ id }) => waiting.get(id).toString("base64");
+
 /** bridge/email/open */
-export async function open(_, { key, settings, dir, receive, signal }) {
+export async function open(_, { key, settings, dir, call, signal }) {
   const wanted = settingsOf(settings, key);
   const path = join(dir, "email.json");
   const place = [wanted.user, wanted.imap, wanted.folder].join(" ");
@@ -70,7 +74,12 @@ export async function open(_, { key, settings, dir, receive, signal }) {
     const checked = check(top.raw, top.arrived, wanted);
     if ("refused" in checked) return console.error(`email: guri ignored one: ${checked.refused}`);
     const { raw, whole } = await folder.whole(uid) ?? {};
-    if (raw) await receive(messageOf(raw, whole, checked));
+    if (raw) {
+      const message = messageOf(raw, whole, checked);
+      const images = message.images.map((_, i) => `${uid}/${i}`);
+      images.forEach((id, i) => waiting.set(id, message.images[i]));
+      await call("bridge/receive", { bridge: "email", ...message, images }).finally(() => images.forEach((id) => waiting.delete(id)));
+    }
     return top.arrived;
   }
 

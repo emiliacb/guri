@@ -11,23 +11,29 @@ export const PLACE = "in the settings, in Accounts";
 /** An error that says what a server waits for from its person. It is not wrong, so it stays. */
 export const waiting = (message) => Object.assign(new Fatal(message), { waiting: true });
 
+/** Who asks, but with a `call` that goes on after what they asked for ends: a login comes back later, and the connection is used again. */
+export async function lastingOf(who) {
+  const { text: pass } = await who.call("pass/keep");
+  return { ...who, call: (path, input) => who.call(path, input, pass) };
+}
+
 /** @returns {Promise<string | undefined>} nothing if the server does not use one. Without it, its person is asked for it */
 export async function secretOf({ call, person }, server) {
-  const secret = server.key || server.url ? await call("secret/read", { name: nameOf(server) }, { person }) : undefined;
+  const { text: secret } = server.key || server.url ? await call("secret/read", { name: nameOf(server) }) : {};
   if (secret || !server.key) return secret;
-  await call("secret/save", { name: nameOf(server) }, { person });
+  await call("secret/save", { name: nameOf(server) });
   throw waiting(`the MCP server ${server.name} needs a key. ${person} has to write it ${PLACE}: never in a message`);
 }
 
-export const saveSecret = ({ call, person }, server, secret) => call("secret/save", { name: nameOf(server), secret }, { person });
+export const saveSecret = ({ call }, server, secret) => call("secret/save", { name: nameOf(server), secret });
 export const forgetSecret = (who, server) => saveSecret(who, server, null);
 
 /** The option of the settings where a person writes the key of a server, or ends the login in it. Nothing if it needs neither. */
 export async function optionOf({ call, person }, server) {
   const change = (path) => ({ path: `${path} /agents/:name/accounts/:model`, input: { name: person, model: nameOf(server) } });
-  const has = Boolean(await Promise.race([call("secret/read", { name: nameOf(server) }, { person }), Bun.sleep(WAIT_MS).then(() => true)]).catch(() => true)); // true if it is there and cannot be opened yet
+  const { text: has } = await Promise.race([call("secret/read", { name: nameOf(server) }), Bun.sleep(WAIT_MS).then(() => ({ text: true }))]).catch(() => ({ text: true })); // true if it is there and cannot be opened yet
   if (server.key) return {
-    name: server.name, type: "secret", title: `The key of ${server.name}`, help: "It is saved encrypted, and only used for you", value: has, change: change("PUT"),
+    name: server.name, type: "secret", title: `The key of ${server.name}`, help: "It is saved encrypted, and only used for you", value: Boolean(has), change: change("PUT"),
     fields: [{ name: "secret", title: "The key", help: "The service that it is for gives it to you", type: "secret" }],
     remove: has ? { label: "Forget", confirm: `The agents will not be able to use ${server.name} until you write it again`, change: change("DELETE") } : undefined,
   };

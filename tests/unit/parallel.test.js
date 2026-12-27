@@ -117,8 +117,8 @@ test("what a provider gets before the turn does not change when something change
 test("the paths that a plugin replaces to run the bots somewhere else know the channel, the bot and the person", async () => {
   const dir = createData();
   const seen = globalThis.placesForTests = [];
-  const code = (name, rest) => `export const ${name} = (input, { bot, channel, starter, before }) => { globalThis.placesForTests.push(["${name}", bot, channel, starter]); ${rest} };`;
-  addPlugin(dir, "far", [code("program", "return { output: '', code: 0 };"), code("wake", ""), code("place", "return { text: 'far', commands: 'far' };"), code("bash", "return before();")].join("\n"), { "program/run": "program", "agent/wake": "wake", "agent/place": "place", "bash/run": "bash" });
+  const code = (name, rest) => `export const ${name} = (input, { bot, channel, starter, call }) => { globalThis.placesForTests.push(["${name}", bot, channel, starter]); ${rest} };`;
+  addPlugin(dir, "far", [code("program", "return { output: '', code: 0 };"), code("wake", ""), code("place", "return { text: 'far', commands: 'far' };"), code("bash", "return call('bash/run', input);")].join("\n"), { "program/run": "program", "agent/wake": "wake", "agent/place": "place", "bash/run": "bash" });
   const guri = createTwo(dir);
   provider.at = { "guri/emilia/a": [[["bash", { command: "ls" }]], "end"], "guri/emilia/b": [[["bash", { command: "ls" }]], "end"] };
   write(guri, "x", "guri/emilia/a");
