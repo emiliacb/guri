@@ -77,7 +77,7 @@ export function createWiki(app, navigation, on) {
   const writing = createWriting({ app, center, field, redraw: on.redraw });
 
   /** The titles of the page: a list at its side, or a button with it when there is no room. */
-  const titles = element("nav", "outline");
+  const titles = Object.assign(element("div", "outline"), { role: "navigation" }); // a nav would be taken for a sidebar
   const list = element("div", "outline-list");
   const opener = button("outline", "outline-button", icon("list", { size: 16 }));
   opener.ariaLabel = titles.ariaLabel = "On this page";
