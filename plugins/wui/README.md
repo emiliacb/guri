@@ -10,7 +10,7 @@ In `config.json`:
 
 - `listen`: the address and the port of the gateway, like `0.0.0.0:4821`. `GURI_LISTEN` says it for one run
 - `url`: the address that people open, like `https://guri.example.com`. `GURI_URL` says it for one run
-- `proxies`: the addresses of the servers in front, which guri believes about who asks
+- `proxies`: the addresses of the servers in front, which guri believes about who asks. Behind one whose address nobody knows, `GURI_PROXIED=1` counts wrong passwords only by name
 - `web: false`: the gateway goes on without the web
 
 ## On a server apart

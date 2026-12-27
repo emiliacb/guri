@@ -1,6 +1,7 @@
 /** Where the two sidebars are: beside the conversation, or in drawers when the page is narrow. The person can hide them. */
 import { element } from "./element.js";
 import { isNew } from "./keep.js";
+import { rest, slide } from "./motion.js";
 import { ON_ITS_SIDE } from "./phone.js";
 import "./sdk.js";
 
@@ -43,8 +44,26 @@ export function createSides({ chat, nodes, on }) {
     return [where, side];
   }));
 
+  function stop({ node }) {
+    rest(node);
+    node.classList.remove("leaving");
+    node.inert = false;
+  }
+
+  /** Beside the conversation, which is at once as wide as it will be, one that leaves goes over it. */
+  function go({ where, node }, comes) {
+    slide(node, where, comes, () => { // before the class, which changes what the percentages are of
+      node.hidden = !comes;
+      node.classList.remove("leaving");
+    });
+    node.classList.toggle("leaving", !comes);
+    node.inert = !comes;
+  }
+
   /** There is only one of each, which goes from one place to the other as it is. */
-  function put({ where, node, content, drawer, narrow }) {
+  function put(side) {
+    const { where, node, content, drawer, narrow } = side;
+    stop(side);
     if (narrow.matches) content.append(node);
     else {
       drawer.api.close();
@@ -86,6 +105,7 @@ export function createSides({ chat, nodes, on }) {
       const side = sides[where];
       if (side.narrow.matches) side.open = !side.open;
       else {
+        side.goes = !on.byKeys();
         hidden[where] = seen[where]; // also one that is only there because it has the keys
         localStorage.setItem(KEPT, JSON.stringify(hidden));
       }
@@ -108,7 +128,9 @@ export function createSides({ chat, nodes, on }) {
       for (const side of Object.values(sides)) {
         const { where, node, content, drawer, narrow } = side;
         const is = visible[where] = isVisible(side, sidebars[where].focused());
-        node.hidden = !narrow.matches && !is;
+        if (!narrow.matches && is !== side.is) (side.goes ? go : stop)(side, is);
+        [side.is, side.goes] = [is, false];
+        node.hidden = !narrow.matches && !is && !node.classList.contains("leaving");
         chat.classList.toggle(`with-${where}`, !narrow.matches && is);
         if (!narrow.matches || is === drawer.api.isOpen()) continue;
         drawer.physics = on.byKeys() ? INSTANT : undefined;
