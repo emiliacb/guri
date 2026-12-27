@@ -27,7 +27,7 @@ await call("PATCH /channels/:channel", { channel: join, status: "doing", deadlin
 await call("DELETE /sessions/:id", { id: "current" });
 ```
 
-Who asks is who logged in, never something in the input, and each path checks what they can do. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs any path, as skills/make-plugin says.
+Who asks is who logged in, never something in the input, and each path checks what they can do. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs the paths of its `uses`, as skills/make-plugin says.
 
 `GET /paths` returns every path that there is now, also the ones of the plugins, with its `path`, `by`, `slash`, `as`, `params`, `help` and `plugin`. A bot gets the same with the tool help, or with `call`. `under` leaves only the ones that have it in their path. These are the ones of the core, with more detail:
 

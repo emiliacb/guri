@@ -1,6 +1,6 @@
 /** The programs of the plugins as they are, each in its own process. The provider is a plugin that does what the last message says. */
 import { afterAll, expect, test, spyOn } from "bun:test";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { connect } from "../../src/client.js";
@@ -142,7 +142,8 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
   expect(await peek(ana, "GET /channels")).toEqual(await ana.ask("GET /channels"));
   expect(JSON.stringify(await peek(emilia, "GET /messages", { channel: "guri/emilia" }))).toContain("PRIVATE");
   await expect(peek(ana, "GET /messages", { channel: "guri/emilia" })).rejects.toMatchObject({ status: 403, message: "#guri/emilia is private" });
-  for (const path of ["GET /agents", "secret/read", "program/run", "agent/wake", "POST /invites"]) await expect(peek(emilia, path, { name: "x" })).rejects.toMatchObject({ status: 403, message: `the plugin peek cannot ask for ${path}` });
+  const unsaid = ': write it in "uses", in the "about" of its plugin.json';
+  for (const [path, why] of [["GET /agents", unsaid], ["secret/read", unsaid], ["program/run", unsaid], ["agent/wake", ""], ["POST /invites", ""]]) await expect(peek(emilia, path, { name: "x" })).rejects.toMatchObject({ status: 403, message: `the plugin peek cannot ask for ${path}${why}` });
   const { signal, ...who } = await peek(ana, "peek/own");
   expect(who).toEqual({ person: "ana", dir, owner: "emilia", url: guri.url, origins: guri.origins, address: "this computer", screen: { id: expect.any(Number) } });
   expect(await emilia.ask("GET /health?path=GET%20%2Fhealth")).toEqual({ ok: true }); // the one that it replaced
@@ -306,3 +307,51 @@ test("when the gateway dies in the middle its programs end, and the next one ask
   second.kill("SIGKILL");
   await until(() => !isAlive(stuck.pid));
 }, 30_000);
+
+test("a plugin without uses runs in its own program and can ask for nothing, and the gateway goes on when it throws or never ends", async () => {
+  const dir = createData();
+  addPlugin(dir, "alone", `
+    export const facts = (_, who) => ({ pid: process.pid, given: Object.keys(who).sort() });
+    export const ask = (_, { call }) => call("GET /channels");
+    export const fail = () => { throw new Error("it broke"); };
+    export const crash = () => new Promise(() => setTimeout(() => { throw new Error("it broke later"); }));
+    export const hang = () => { while (true); };`, Object.fromEntries(["facts", "ask", "fail", "crash", "hang"].map((name) => [`alone/${name}`, { function: name, help: "for the tests" }])));
+  close(createGuri(dir));
+  const guri = new Guri(dir);
+  guris.push(guri);
+  const run = (name, who) => guri.call(`alone/${name}`, {}, { person: "emilia", ...who });
+  const { pid, given } = await run("facts");
+  expect([pid === process.pid, given.includes("guri"), given.includes("before")]).toEqual([false, false, false]);
+  await expect(run("ask")).rejects.toThrow('the plugin alone cannot ask for GET /channels: write it in "uses", in the "about" of its plugin.json');
+  await expect(run("fail")).rejects.toThrow("it broke");
+  await expect(run("crash")).rejects.toThrow("the program of the plugin alone stopped in the middle");
+  const again = (await until(() => run("facts").catch(() => false))).pid;  expect(again).not.toBe(pid);
+
+  const stop = new AbortController();
+  const hung = run("hang", { signal: stop.signal }).catch((error) => error.message);
+  await Bun.sleep(100);
+  expect((await guri.call("GET /health")).ok).toBe(true);
+  expect((await guri.call("GET /channels", {}, { person: "emilia" })).length).toBeGreaterThan(0);
+  guri.programs.forget("alone");
+  expect(await hung).toBe("the program of the plugin alone stopped in the middle");
+  await until(() => !isAlive(again));
+}, 15_000);
+
+test("a draft whose code never ends loading goes back, and leaves no program behind", async () => {
+  const dir = createData();
+  const folder = join(dir, "drafts", "loop");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "loop.js"), "while (true); export const run = () => {};");
+  writeFileSync(join(folder, "plugin.json"), JSON.stringify({ "loop/run": { function: "run", help: "loops" } }));
+  close(createGuri(dir));
+  const guri = new Guri(dir);
+  guris.push(guri);
+  const who = { person: "emilia" };
+  const { sections } = await guri.call("GET /settings", { section: "plugins" }, who);
+  const { version } = sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "draft.loop").change.input;
+  const programs = () => Bun.spawnSync(["pgrep", "-f", `run-plugins .*${dir}`]).stdout.toString();
+  const before = programs();
+  await expect(guri.call("PUT /drafts/:name", { name: "loop", version }, who)).rejects.toThrow("loop stays as it was: its code did not end loading");
+  expect([existsSync(join(folder, "loop.js")), guri.paths.has("loop/run"), (await guri.call("GET /health")).ok]).toEqual([true, false, true]);
+  await until(() => programs() === before, "its program ends");
+}, 20_000);

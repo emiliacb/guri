@@ -66,15 +66,16 @@ export function draftsOf(guri) {
 const waitsFor = ({ plugins }, name) => plugins.packed && plugins.paths().some(({ plugin, path }) => plugin === name && OPENS.test(path));
 
 /** Moves folders, and moves them back if what comes after fails. */
-async function moving(guri, name, moves, check) {
+async function moving(guri, name, moves, check, first) {
   const made = [];
-  const read = () => { guri.plugins.forgetOne(name); guri.programs.forget(name); guri.readPaths(); };
+  const read = () => { guri.programs.forget(name); guri.readPaths(); };
   try {
+    const found = await first?.(); // before any move, which opens the gateway again
     for (const [from, to] of moves) {
       renameSync(from, to);
       made.unshift([to, from]);
     }
-    await check();
+    await check(found);
     read();
   } catch (error) {
     for (const [from, to] of made) renameSync(from, to);
@@ -91,22 +92,20 @@ export async function useDraft(guri, name, version) {
   if (!NAME.test(name) || !existsSync(join(plugins.drafts, name))) throw new Fatal(`there is no draft called ${name}`, 404);
   const [draft, own, aside] = [join(plugins.drafts, name), join(plugins.own, name), join(plugins.drafts, `.${name}`)];
   const waited = waitsFor(guri, name);
-  await moving(guri, name, existsSync(own) ? [[own, aside], [draft, own], [aside, draft]] : [[draft, own]], async () => {
-    if (versionOf(own) !== version) throw new Error("it changed since you looked at it. Look at it again");
-    plugins.forgetOne(name);
+  const same = (folder) => { if (versionOf(folder) !== version) throw new Error("it changed since you looked at it. Look at it again"); };
+  await moving(guri, name, existsSync(own) ? [[own, aside], [draft, own], [aside, draft]] : [[draft, own]], (exported) => {
+    same(own);
     guri.readPaths();
-    const code = await plugins.load(name);
     for (const { path, plugin, function: run } of plugins.paths()) {
       if (plugin !== name) continue;
-      if (typeof code[run] !== "function") throw new Error(`${path} needs ${run}, and it does not export it`);
+      if (run && !exported.includes(run)) throw new Error(`${path} needs ${run}, and it does not export it`);
       const [, agent] = path.match(/^agent\/([^/]+)\/ask$/) ?? [];
       if (agent && !NAME.test(agent)) throw new Error(`${path}: the name of an agent can only have lowercase letters, numbers, - and _`); // guri would not open again
     }
     const { title, help } = pluginsOf(guri).find((one) => one.name === name); // the settings need it, and it throws with what they cannot read
     if (!Array.isArray(plugins.about(name).fields ?? [])) throw new Error("the fields of its about have to be a list");
     if (typeof title !== "string" || typeof help !== "string") throw new Error("the title and the help of its about have to be texts");
-  });
-  const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
+  }, () => (same(draft), guri.programs.check(name, join(draft, `${name}.js`))));  const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
   if (!on) return `${title} is there, but off. Turn it on here.`;
   return [`${title} is on.`, keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, (waited || waitsFor(guri, name)) && "Part of it changes only when the gateway opens again."].filter(Boolean).join(" ");
 }
