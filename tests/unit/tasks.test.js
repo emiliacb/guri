@@ -320,7 +320,7 @@ test("an agent that waits for the tasks that it opened says it, and one that a p
   await until(() => taskOf(guri, "guri/emilia/part")?.state === "working" && taskOf(guri, "helper/emilia/big").state === "waiting");
   expect(taskOf(guri, "helper/emilia/big")).toMatchObject({ step: "After part", waits: [idOf(guri, "guri/emilia/part")] });
   guri.call("DELETE /channels/:channel/turn", { channel: idOf(guri, "guri/emilia/part") }, person);
-  await until(() => taskOf(guri, "guri/emilia/part").step === "Stopped");
+  await until(() => taskOf(guri, "guri/emilia/part").step === "Stopped by emilia");
   close(guri);
 });
 

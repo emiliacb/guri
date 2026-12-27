@@ -10,7 +10,7 @@ const COLUMN = 22; // the narrowest column of a board, and with less they go one
 const LIST = 30; // the same for the lists below a page
 const TREE = 24; // columns of the pages, next to the one that is open
 const BESIDE = 80; // columns from which they are next to it
-const NOTE_ROWS = 2; // of what a card says
+const NOTE_ROWS = 3; // of what a card says
 const LEAST = 3; // rows of a page that is written
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
@@ -41,13 +41,14 @@ function changeLines({ id, title, open, versions, restores }, width, { chosen, r
   return { index: id, rows: [rowOf(name), ...had] };
 }
 
-function cardLines({ id, title, text, note, agent, mark, since, live, held }, width, { chosen, run, colorOf, dragged }, drag) {
+function cardLines({ id, title, text, note, agent, mark, since, live, held, image, link }, width, { chosen, run, colorOf, dragged }, drag) {
   const clock = held || (dragged && dragged.id === id) ? " ↔" : live && since ? ` ${lasted(Date.now() - since)}` : "";
   const name = fit(` ${clean(title)}`, Math.max(1, width - 5 - clock.length - (mark ? 2 : 0)));
   const says = wrap(clean(note || text), width - 2);
   const rows = [
     `${agent ? face(agent, colorOf(agent)) : "   "}${paint(id === chosen ? 7 : 1, name)}${mark ? " ●" : ""}${paint(33, clock)}`,
     ...says.slice(0, NOTE_ROWS).map((row, i) => paint(note ? 39 : 90, i === NOTE_ROWS - 1 && says.length > NOTE_ROWS ? fit(`${row}…`, width - 2) : row)),
+    ...(image ? [paint(90, "▣ An image")] : link ? [paint(90, short(clean(link), width - 2))] : []),
   ];
   return { index: id, rows: [...rows.map((row) => rowOf({ text: row, run: () => run(id), ...(drag && { drag: { ...drag, id } }) })), ""] };
 }
