@@ -64,14 +64,14 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
 }
 
 /** A task: its name, which is not the one of its agent, and below what it needs or does. One that works has its clock and what stops it. */
-function taskRows({ title, text, news, task, color }, { chosen, current }, width, on) {
-  const works = task.state === "working";
+function taskRows({ title, text, news, part, agent, task, color }, { chosen, current }, width, on) {
+  const works = part === "working";
   const style = chosen ? 7 : current ? 1 : news ? 39 : 90;
   const marks = [...(works ? [{ text: lasted(Date.now() - task.since) }, { text: STOP, run: on.stop }] : []), ...(news ? [{ text: NEWS }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
   const does = { run: on.open, menu: on.menu };
   return [
-    rowOf({ text: face(task.agent, color), ...does }, { text: paint(style, fit(` ${clean(title)}`, Math.max(1, width - 5 - size))), ...does }, ...marks.map(({ text: mark, run }) => ({ text: paint(style, ` ${mark}`), ...does, ...(run && { run }) })), { text: paint(style, " "), ...does }),
+    rowOf({ text: face(agent ?? "#", color), ...does }, { text: paint(style, fit(` ${clean(title)}`, Math.max(1, width - 5 - size))), ...does }, ...marks.map(({ text: mark, run }) => ({ text: paint(style, ` ${mark}`), ...does, ...(run && { run }) })), { text: paint(style, " "), ...does }),
     rowOf({ text: paint(chosen ? 7 : 90, fit(`    ${clean(text).replace(/\n/g, " ")}`, width - 1)), ...does }),
   ];
 }
@@ -91,7 +91,7 @@ function taskLines(items, width) {
   const parts = Object.keys(PARTS).map((part) => ({ part, inside: items.filter(({ row }) => row.part === part) })).filter(({ part, inside }) => part === "needs" || inside.length);
   return parts.flatMap(({ part, inside }, i) => [
     ...(i ? [{ rows: [""] }] : []),
-    ...(part === "done" ? [] : [{ rows: [heading(PARTS[part], width)] }]), // that one has a row that folds it
+    ...(part === "archived" ? [] : [{ rows: [heading(PARTS[part], width)] }]), // that one has a row that folds it
     ...inside,
     ...(inside.length ? [] : [{ rows: [paint(90, fit(" Nothing needs you.", width - 1))] }]),
   ]);
@@ -117,24 +117,25 @@ export function scrolled(lines, height, followed, place) {
  * @param {"left" | "right"} where
  * @param {number} height
  * @param {number} width with the line that separates it
- * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any }, dragged?: { id: any, over?: number }, does: (row: any, index: number) => any, tab: (path?: string) => void, seek: (start: string) => void }} options
+ * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any }, dragged?: { id: any, over?: number }, does: (row: any, index: number) => any, tab: (path?: string) => void, seek: (start: string) => void, home: () => void }} options
  *   `small` is what is written in a small field, `place` where the list is, and `does` what the mouse does with a row
  * @returns {import("./hits.js").Row[]}
  */
-export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, chosen, held }, where, height, width, { small, colorOf, place, dragged, does, tab, seek }) {
+export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, chosen, held }, where, height, width, { small, colorOf, place, dragged, does, tab, seek, home }) {
   const inner = width - 1;
   const items = rows.map((row, index) => {
     if (row.naming) return { row, index, rows: [` ${lineRow(small, width - 3, row.naming.hint)} `] };
-    const color = row.task ? colorOf(row.task.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;
+    const isJob = row.part && !row.header;
+    const color = isJob ? row.agent && colorOf(row.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;
     const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };
-    return { row, index, rows: row.task ? taskRows({ ...row, color }, how, width, does(row, index)) : [itemRow({ ...row, color }, how, width, does(row, index))] };
+    return { row, index, rows: isJob ? taskRows({ ...row, color }, how, width, does(row, index)) : [itemRow({ ...row, color }, how, width, does(row, index))] };
   });
-  const isFoot = ({ row }) => row.apart === "me" || (row.part && row.header && row.folded);
-  const isHead = ({ row }) => row.apart && row.apart !== "me";
+  const isFoot = ({ row }) => ["search", "me"].includes(row.apart) || (row.part && row.header && row.folded);
+  const isHead = ({ row }) => row.link;
   const middle = items.filter((item) => !isHead(item) && !isFoot(item));
 
   const head = [
-    ...(where === "left" ? [paint(1, fit(" guri", inner)), ...items.filter(isHead).flatMap((item) => item.rows), ""] : []),
+    ...(where === "left" ? [rowOf({ text: paint(1, " guri "), run: home }, " ".repeat(Math.max(0, inner - 6))), ...items.filter(isHead).flatMap((item) => item.rows), ""] : []),
     ...(tabs.length ? [tabsRow(tabs, onBar, held && onBar, inner, tab), paint(90, "─".repeat(inner))] : []),
     ...(note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, inner))) : []),
   ];
@@ -146,6 +147,7 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
 
   return all.map((row) => {
     const filled = row === "" ? " ".repeat(inner) : row;
-    return where === "left" ? rowOf(filled, paint(90, "│")) : rowOf(paint(90, "│"), filled);
+    const line = { text: paint(90, "│"), edge: where };
+    return where === "left" ? rowOf(filled, line) : rowOf(line, filled);
   });
 }

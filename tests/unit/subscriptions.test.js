@@ -102,7 +102,8 @@ for (const count of [2, 3, 5]) {
       await say(guri, "talk", "sales");
       await settle(guri);
       expect(requests() - before).toBeGreaterThanOrEqual(20);
-      expect(requests() - before).toBeLessThan(500); // each one reads together what the others said meanwhile      expect(texts(guri).filter((text) => text.includes("20 turns of agents led to this one"))).toHaveLength(i + 1);
+      expect(requests() - before).toBeLessThan(500); // each one reads together what the others said meanwhile
+      expect(texts(guri).filter((text) => text.includes("20 turns of agents led to this one"))).toHaveLength(i + 1);
     }
     provider.at = {};
     provider.answers = forever("👍");

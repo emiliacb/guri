@@ -33,7 +33,7 @@ test("the gateway gives the page of the UI for the browser, with only its files 
   const page = await fetch(guri.url);
   expect([page.status, page.headers.get("content-type"), page.headers.get("content-security-policy")]).toEqual([200, "text/html; charset=utf-8", CSP]);
   expect(await page.text()).toContain("/plugins/wui/page.js");
-  for (const file of ["/ui.js", "/client.js", "/navigation.js", "/keys.js", "/sidebar.js", "/view.js", "/jobs.js", "/words.js", "/center.js", "/question.js", "/editing.js", "/changes.js", "/places.js", "/secrets.js", "/seek.js", "/options.js", "/machines.js", "/thread.js", "/markdown.js", "/who.js", "/peeks.js", "/works.js", "/plugins/wui/page.css", "/plugins/wui/sdk.js", "/plugins/wui/menu.js", "/plugins/wui/tooltip.js", "/plugins/wui/icons/more.svg"]) expect([file, await status(guri.url + file)]).toEqual([file, 200]);
+  for (const file of ["/ui.js", "/client.js", "/navigation.js", "/keys.js", "/sidebar.js", "/view.js", "/jobs.js", "/words.js", "/center.js", "/question.js", "/editing.js", "/quoting.js", "/changes.js", "/places.js", "/secrets.js", "/seek.js", "/options.js", "/machines.js", "/thread.js", "/markdown.js", "/who.js", "/peeks.js", "/works.js", "/plugins/wui/page.css", "/plugins/wui/sdk.js", "/plugins/wui/menu.js", "/plugins/wui/tooltip.js", "/plugins/wui/icons/more.svg"]) expect([file, await status(guri.url + file)]).toEqual([file, 200]);
   for (const file of ["/guri.js", "/src/guri.js", "/config.json", "/plugins/wui/plugin.json", "/plugins/wui/sdk/package.json", "/plugins/wui/sdk/build.js", "/plugins/../config.json", "/%2e%2e/config.json"]) expect([file, await status(guri.url + file)]).toEqual([file, 404]);
   const api = await fetch(`${guri.url}/health`);
   expect([await api.json(), api.headers.get("content-security-policy"), api.headers.get("x-content-type-options")]).toEqual([{ ok: true }, CSP, "nosniff"]);
@@ -77,6 +77,19 @@ test("only the file of the gateway and a server that the owner named say for who
   const behind = gatewayWith({ proxies: ["127.0.0.1"] });
   expect(await wrong(`http://${behind.config.listen}`, { "x-forwarded-for": "10.1.1.1, 10.9.9.9" })).toBe(401);
   expect(waitsOf(behind)).toBe("address 10.9.9.9");
+});
+
+test("behind a proxy that nobody named, wrong passwords make only their name wait, and its header is not believed", async () => {
+  process.env.GURI_PROXIED = "1";
+  try {
+    const behind = gatewayWith({});
+    const to = `http://${behind.config.listen}`;
+    expect(await wrong(to, { "x-forwarded-for": "10.1.1.1" })).toBe(401);
+    for (let i = 0; i < 5; i++) expect(await wrong(to, { "x-forwarded-for": `10.1.1.${i}` })).toBe(429);
+    expect([...behind.sessions.waits.keys()]).toEqual(["name nobody"]);
+    expect((await client(to).login("emilia")).token).toBeString();
+    expect(await client(to).ask("GET /health")).toEqual({ ok: true });
+  } finally { delete process.env.GURI_PROXIED; }
 });
 
 test("the web on a server apart passes on the login, the messages, the images and the stream of two people, and goes on when either opens again", async () => {

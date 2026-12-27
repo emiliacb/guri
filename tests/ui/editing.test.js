@@ -24,7 +24,7 @@ test("with the keys: Ctrl+X takes them to the messages, and what was being writt
   await press("#sales\r");
   await sees("the price is 10");
   await press("a draft", PICK);
-  await sees("Enter changes it · c copies it · Escape goes back");
+  await sees("Enter changes it · c copies it · q quotes it · Escape goes back");
   await press(UP, "\r");
   await sees("Changing what guri wrote · Enter saves · Escape leaves it as it was");
   await press(" euros\r");

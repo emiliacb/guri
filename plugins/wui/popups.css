@@ -59,7 +59,46 @@
 .seek { display: flex; align-items: center; gap: 9px; padding: 0 14px; border-bottom: 1px solid var(--line); color: var(--quiet); }
 .seek .small { height: 42px; padding: 0; border: 0; border-radius: 0; background: none; }
 .places .problem { padding: 8px 14px 0; }
+.seek .icon:last-child { display: none; }
+/* While no conversation is open its field is where the place was, and red if a message was sent without one. */
+.stays { width: 230px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.stays ui-command { display: grid; gap: 6px; }
+.stays .seek { gap: 4px; width: 150px; height: 24px; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--faint) 45%, var(--strong)); border-radius: 6px; background: var(--raised); }
+.missing .seek { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--back)); color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); }
+.stays .seek .icon:first-child { display: none; }
+.stays .seek .icon:last-child { display: block; }
+.stays .seek ui-command-input { flex: 1; min-width: 0; }
+.stays .seek .small { width: 100%; height: 100%; font-size: 13px; }
+.missing .small { color: var(--bad); caret-color: var(--bad); }
+.missing .small::placeholder { color: var(--bad); }
+.stays .options { mask: none; } /* it would hide its border and its shadow */
+.stays :is(.options, .problem) { border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--floating); }
+.stays .problem { padding: 8px 14px; }
+@media (max-width: 759.98px), (pointer: coarse) {
+  .stays .seek { height: 40px; }
+  .stays .seek .small { font-size: 16px; }
+}
+:root:has(.places[data-open]) .tooltip { display: none; }
+.places.over { --tall: calc(var(--anchor-height) - 2px); height: var(--anchor-height); border: 0; background: none; box-shadow: none; } /* always as tall as its button: the library puts it in its place one frame after its size changes */
+.over ui-command { position: absolute; inset: auto 0 0; display: flex; flex-direction: column-reverse; border: 1px solid var(--line); border-radius: 12px 12px 8px 8px; background: var(--raised); box-shadow: var(--floating); }
+.over .seek { gap: 8px; padding: 0 8px 0 9px; border-top: 1px solid var(--line); border-bottom: 0; }
+.over .seek .small { height: var(--tall); }
+.over .options:empty { display: none; }
+.over:has(.options:empty) { ui-command { border-radius: 8px; } .seek { border: 0; } }
 @media (hover: hover) and (pointer: fine) { .words .option:hover { background: var(--hover); } }
+
+/* ─── The stickers ─── */
+
+.picker { width: min(332px, 100vw - 16px); max-height: min(340px, var(--space)); overflow: hidden auto; overscroll-behavior: contain; padding: 6px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
+.stickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+.tile { display: grid; place-items: center; aspect-ratio: 1; border-radius: 10px; transition: transform 125ms var(--ease-out); }
+.tile:active { transform: scale(0.95); }
+.tile.new { border: 1px solid var(--strong); color: var(--quiet); }
+.slot { position: relative; display: grid; }
+.slot .remove { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--raised); color: var(--quiet); }
+@media (hover: hover) and (pointer: fine) { .slot:not(:hover, :focus-within) .remove { opacity: 0; } .slot .remove:hover { background: var(--hover); color: var(--text); } }
+.picker p { padding: 10px 6px 6px; font-size: 13px; text-wrap: pretty; }
+@media (hover: hover) and (pointer: fine) { .tile:hover { background: var(--hover); } }
 
 /* ─── Dialogs ─── */
 
@@ -147,6 +186,7 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
 @media (pointer: coarse) { [data-by="pointer"] .item small { display: none; } } /* only the keys */
 @media (prefers-reduced-motion: reduce) {
   .tooltip, .menu, .popup, .dialog, .toast { transition-property: opacity; }
+  .tile:active { transform: none; }
   :is(.tooltip, .menu, .popup, .dialog):is([data-starting-style], [data-ending-style]) { transform: none; }
 }
 

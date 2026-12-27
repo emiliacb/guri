@@ -1,9 +1,24 @@
 nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; background: var(--side); user-select: none; }
 #left { border-right: 1px solid var(--line); }
 #right { border-left: 1px solid var(--line); }
+#chat > .leaving { position: absolute; z-index: 1; top: 0; }
+#left.leaving { left: 0; width: var(--left); }
+#right.leaving { right: 0; width: var(--right); }
+
+/* Over the conversation, and beside what scrolls in each sidebar. */
+#chat > nav:not(.leaving) { position: relative; }
+.edge { position: absolute; z-index: 2; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
+#left .edge { right: -6px; }
+#right .edge { left: -3px; }
+.drawer .edge { display: none; }
+.edge::after { content: ""; position: absolute; inset: 0 auto 0 1px; width: 2px; background: var(--accent); opacity: 0; transition: opacity 150ms ease; }
+.edge:active::after { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .edge:hover::after { opacity: 1; transition-delay: 100ms; } }
+@media (pointer: coarse) { .edge { width: 20px; } }
 
 nav .top { display: flex; flex: none; align-items: center; justify-content: space-between; height: 52px; padding: 0 10px 0 18px; }
 nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
+.start { margin-left: -8px; padding: 4px 8px; border-radius: 8px; }
 nav:not(.drawer > nav) .hide { display: none; }
 :root:not([data-phone]) #right .top b { visibility: hidden; }
 
@@ -18,7 +33,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   align-items: center;
   gap: 8px;
   height: 32px;
-  margin: 0 10px 10px;
+  margin: 0 10px;
   padding: 0 8px 0 9px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -66,7 +81,10 @@ nav:not(.drawer > nav) .hide { display: none; }
 .rows > .status:first-child { margin-top: 0; }
 .status .open { gap: 4px; height: 28px; }
 .status .total { padding-left: 4px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.status .icon { transition: transform 150ms var(--ease-out); }
 .folded .open .icon { transform: rotate(-90deg); }
+[data-by="keys"] .status .icon { transition: none; }
+@media (prefers-reduced-motion: reduce) { .status .icon { transition: none; } }
 
 .naming { padding: 0 2px; }
 
@@ -116,7 +134,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   .row.channel:hover:not(.current), .view-link:hover:not(.current), .me:hover { background: var(--hover); color: var(--text); }
   .status .open:hover { color: var(--text); }
-  .act:hover { background: var(--hover); color: var(--text); }
+  :is(.act, .start):hover { background: var(--hover); color: var(--text); }
   .find:hover { border-color: var(--strong); }
   .tab:hover { color: var(--text); }
 }
@@ -131,6 +149,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .row, .view-link, .open, .nested .open, .find { height: 44px; }
   .status, .status .open { height: 40px; }
   .act { width: 40px; height: 40px; }
+  .start { min-width: 40px; min-height: 40px; }
   .tab { height: 40px; }
   .me { padding: 9px 8px; }
   nav { font-size: 15px; }

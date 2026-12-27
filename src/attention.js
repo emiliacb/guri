@@ -62,12 +62,20 @@ export function createAttention(guri) {
   }
 
   /** The messages that led to one, each one to the one before it in the list, up to the one of a person. */
-  function causesOf({ content, read }) {
+  function* causesOf({ content, read }) {
     const [message] = guri.find("m.id = ?", content.asked ?? read);
-    return message ? [message, ...(message.person ? [] : causesOf(message))] : [];
+    if (!message) return;
+    yield message;
+    if (!message.person) yield* causesOf(message);
   }
   /** Who asked for what a bot wrote: a person, also when the bots gave each other parts of it. */
-  const askedBy = (message) => causesOf(message).find(({ person }) => person)?.author;
+  function askedBy(message) {
+    let left = MAX_CHAIN + 2; // so the notice of a chain that was too long still finds who asked for it
+    for (const { person, author } of causesOf(message)) {
+      if (person) return author;
+      if (!--left) return undefined;
+    }
+  }
   /** Whether a bot wrote it for another one, or for itself in another channel. */
   const isTask = (message) => !message.person && !message.content.system && guri.botsIn(message.path).some((bot) => (bot !== message.author || message.content.sent) && guri.asks(bot, message, true));
   /** Whether a bot wrote it only because it gets all that the others say, so it answers no person. */
@@ -100,7 +108,7 @@ export function createAttention(guri) {
     isLooking: (person, channel) => guri.screens(person).some(({ looking }) => looking === channel),
     reasonFor,
     /** Whether agents led to a message so many times, without a person in between, that it wakes nobody. */
-    isTooLong: (message) => causesOf(message).filter(({ person }) => !person).length >= MAX_CHAIN,
+    isTooLong: (message) => [...causesOf(message).filter(({ person }) => !person).take(MAX_CHAIN)].length === MAX_CHAIN,
     /** The person who asked for the first of the things that led to a message. */
     starterOf: (message) => message.person ? message.author : askedBy(message),
     /** Why the screens of a person have to tell them of a message, if they do: not of what they have seen or are looking at. */
@@ -148,7 +156,7 @@ export function createAttention(guri) {
     /** Says it once for each thing that a person asked, because several agents get there at the same time. */
     endChain(message) {
       const { id, channel, author } = message;
-      const chain = causesOf(message).at(-1).id;
+      const chain = [...causesOf(message)].at(-1).id;
       if (!guri.find("c.id = ? AND m.content ->> '$.chain' = ?", channel, chain).length) api.fail(`${MAX_CHAIN} turns of agents led to this one. Write to them if they have to go on`, { channel, author, asked: id, chain });
     },
 

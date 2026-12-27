@@ -53,16 +53,18 @@ export function createScreens(guri) {
   }
 
   /** Sends to each stream the rows that changed since what it has, the messages that changed or were taken back, and the ones after its last one. */
-  function flush(some, old) {
+  function flush(some, changed) {
+    if (![...some].length) return;
+    const old = [...changed, ...guri.quotes.of(changed)];
     const people = new Map(); // what each one sees, once
     for (const stream of some) {
       const seen = people.get(stream.person) ?? people.set(stream.person, seenBy(guri, stream.person)).get(stream.person);
       for (const [event, rows] of Object.entries(seen.rows)) {
         const sent = stream.sent[event] ??= new Map();
         const texts = new Map(rows.map((row) => [row.id, JSON.stringify(row)]));
-        const changed = rows.filter(({ id }) => sent.get(id) !== texts.get(id));
-        for (const { id } of changed) send(stream, event, texts.get(id));
-        if (event === "channel" && sent.size && changed.some(({ task }) => task)) for (const { path, tasks } of guri.paths.values()) if (tasks) send(stream, "refresh", { path });
+        const news = rows.filter(({ id }) => sent.get(id) !== texts.get(id));
+        for (const { id } of news) send(stream, event, texts.get(id));
+        if (event === "channel" && sent.size && news.some(({ task }) => task)) for (const { path, tasks } of guri.paths.values()) if (tasks) send(stream, "refresh", { path });
         for (const id of sent.keys()) if (!texts.has(id)) send(stream, event, { id, gone: true });
         stream.sent[event] = texts;
       }
@@ -173,7 +175,7 @@ export function serve(guri) {
       if (output instanceof Response) return output;
       return output instanceof Blob ? new Response(output) : json(typeof output === "string" ? { text: output } : output ?? {});
     } catch (error) {
-      return json({ error: error.message, account: error.account, join: error.join }, error.status ?? 400);
+      return json({ error: error.message, account: error.account, needs: error.needs, join: error.join }, error.status ?? 400);
     }
   }
 
@@ -182,6 +184,8 @@ export function serve(guri) {
   const mask = process.umask(0o177); // the file is created already closed to everybody else
   const file = listen({ unix: socket }, answer);
   const proxies = () => guri.config.proxies ?? [];
+  // Behind a proxy that config.json does not name, everybody comes from its address, and a stranger could make them all wait.
+  const fromPort = (request, address) => answer(request, process.env.GURI_PROXIED && !proxies().length ? undefined : address);
   process.umask(mask);
   const stops = [() => clearInterval(beat), () => file.stop(true)];
 
@@ -189,7 +193,7 @@ export function serve(guri) {
   const address = process.env.GURI_LISTEN ?? guri.config.listen ?? (page && `127.0.0.1:${PORT}`);
   try {
     if (address) {
-      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.url, plugins: guri.plugins, page, api: answer, proxies });
+      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.url, plugins: guri.plugins, page, api: fromPort, proxies });
       Object.assign(guri, { url: web.url, origins: web.origins });
       stops.push(web.stop);
     }

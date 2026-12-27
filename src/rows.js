@@ -5,6 +5,7 @@
 import { keysOf } from "./config.js";
 import { WORKING } from "./db.js";
 import { sizesIn } from "./gateway.js";
+import { titleOf } from "./view.js";
 
 /**
  * What a machine of a bot does: `starting` is a new one, and `waking` one that starts again with its files. `at` is since when, `text` why it
@@ -19,11 +20,14 @@ export function placeName(guri, path, person) {
   return other ? `@${[other.name, ...inside].join("/")}` : `#${path}`;
 }
 
+/** The same outside of guri, where nobody knows that a page is a channel. */
+export const placeTitle = (guri, path, person) => titleOf(guri.views(), placeName(guri, path, person));
+
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
 const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "open", "task", "archived", "end", "from"];
-function shownOf(guri, content) {
+function shownOf(guri, content, reads) {
   const images = sizesIn(content.text, guri.images);
-  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(Object.keys(images).length && { images }) };
+  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(Object.keys(images).length && { images }) };
 }
 
 /** Asks the plugin that has the machines of the bots what each one does now, and keeps what it says in `guri.machines`. */
@@ -71,25 +75,26 @@ export function seenBy(guri, person) {
   const counts = guri.attention.countsOf(person);
   const busy = new Set(work.filter((row) => row.busy).map(({ id }) => id));
   const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path))
-    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, unseen: 0, failed: 0, ...counts.get(row.id), ...guri.attention.levels(person, row.path), agents: guri.attention.agentsIn(row.path), ...machinesOf(guri, person, row), order }));
+    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, unseen: 0, failed: 0, ...counts.get(row.id), ...guri.attention.levels(person, row.path), agents: guri.attention.agentsIn(row.path), ...machinesOf(guri, person, row), source: guri.quotes.sourceOf(row.id), order }));
   const mine = new Set(channel.map(({ id }) => id));
   for (const row of channel) {
     const task = guri.tasks.rowOf(row.id);
     if (task) row.task = { ...task, from: mine.has(task.from) ? task.from : null, waits: task.waits.filter((id) => mine.has(id)) };
   }
   const accounts = guri.accountsFor(person);
+  const reads = (id) => mine.has(id);
 
   return {
     rows: {
       channel,
-      agent: guri.agents().map(({ name, model, color, profile, status, password }, order) => ({ id: name, name, model, color, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { keys: keysOf(guri.config, person), away: guri.attention.away.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
+      agent: guri.agents().map(({ name, model, color, profile, status, password }, order) => ({ id: name, name, model, color, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { keys: keysOf(guri.config, person), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       status: guri.statuses().map((one, order) => ({ id: one.name, ...one, busy: one.name === WORKING, order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: guri.views().map((view, order) => ({ id: view.path, ...view, order })),
     },
-    reads: (id) => mine.has(id),
+    reads,
     messages: (where, ...values) => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)
       .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
-      .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content) })),
+      .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content, reads) })),
   };
 }

@@ -4,6 +4,7 @@ import { createSidebars } from "../../src/sidebar.js";
 let app, sides, did;
 const views = [{ path: "GET /board", title: "Board", icon: "board", place: "center" }, { path: "GET /wiki", title: "Wiki", place: "center", kind: "pages", channel: "wiki" }, { path: "GET /notes", title: "Notes" }];
 const task = (agent, state, more) => ({ agent, state, since: 1, step: "Thinking", ...more });
+const withGoals = (...tasks) => tasks.map((one) => ({ goal: "done", ...one }));
 
 beforeEach(() => {
   did = [];
@@ -19,8 +20,8 @@ beforeEach(() => {
 const titles = (where = "left") => sides.sidebar(where).rows.map(({ title }) => title);
 const chosen = () => { const { rows, chosen: at } = sides.sidebar("left"); return rows[at]?.title; };
 
-test("the views of the center are links over the search, and the person is the last row", () => {
-  expect(titles()).toEqual(["Board", "Wiki", "Go to or create…", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
+test("the views of the center are links over the channels, and the search and the person are below them", () => {
+  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "Go to or create…", "emilia"]);
   expect(sides.sidebar("left").tabs.map(({ title }) => title)).toEqual(["Channels", "Notes"]);
   const { rows, current } = sides.sidebar("left");
   expect(rows[current].title).toBe("#zoo");
@@ -45,8 +46,8 @@ test("the tasks are at the right by their part, and not with the conversations",
   for (const key of ["down", "up", "right", "left"]) sides.press(key);
   expect(sides.where()).toBe("right");
   sides.close();
-  app.known.push({ id: 7, name: "@guri/publish it", usual: "all", task: task("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", task: task("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", task: task("guri", "done", { result: "ready" }) });
-  expect(titles()).toEqual(["Board", "Wiki", "Go to or create…", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
+  app.known.push(...withGoals({ id: 7, name: "@guri/publish it", usual: "all", task: task("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", task: task("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", task: task("guri", "archived", { result: "ready" }) }));
+  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "Go to or create…", "emilia"]);
   expect(titles("right")).toEqual(["prices", "publish it", "Archived"]);
   app.fresh.add(7);
   expect(sides.news()).toEqual({ left: false, right: true });
@@ -73,7 +74,7 @@ test("the next conversation is the one below, and the next one that waits can be
   expect([goes(-1), goes(1)]).toEqual(["#sales", "#sales/may"]); // the one on the screen is open
   expect(sides.near(1, true)).toBeUndefined();
 
-  app.known.push({ id: 7, name: "@claude/prices", usual: "all", task: task("claude", "needs") }, { id: 8, name: "@claude/header", usual: "all", task: task("claude", "working") });
+  app.known.push(...withGoals({ id: 7, name: "@claude/prices", usual: "all", task: task("claude", "needs") }, { id: 8, name: "@claude/header", usual: "all", task: task("claude", "working") }));
   app.state.only = "guri"; // the tab of another agent
   Object.assign(app.state, { channel: 5 });
   for (const id of [2, 4, 8]) app.fresh.add(id);
@@ -83,10 +84,10 @@ test("the next conversation is the one below, and the next one that waits can be
 });
 
 test("a task can be stopped while it works, and archived until it is", () => {
-  app.known.push(...["working", "waiting", "done"].map((state, i) => ({ id: 7 + i, name: `@guri/${state}`, usual: "all", task: task("guri", state) })));
+  app.known.push(...withGoals(...["working", "waiting", "done", "archived"].map((state, i) => ({ id: 7 + i, name: `@guri/${state}`, usual: "all", task: task("guri", state) }))));
   const about = (id) => sides.options("right", id).flat().map(({ title }) => title).filter((title) => /it$/.test(title));
   sides.click("right", "/archived");
-  expect([7, 8, 9].map(about)).toEqual([["Stop it", "Archive it"], ["Archive it"], []]);
+  expect([7, 8, 9, 10].map(about)).toEqual([["Stop it", "Archive it"], ["Archive it"], ["Archive it"], []]);
   for (const { is, run } of sides.options("right", 7).flat()) if (["stop", "archive"].includes(is)) run();
   expect(did).toEqual(['DELETE /channels/:channel/turn {"channel":7}', 'POST /channels/:channel/archive {"channel":7}']);
   expect(sides.options("right", "/archived").flat().map(({ title }) => title)).toEqual(["Fold"]);
@@ -95,16 +96,17 @@ test("a task can be stopped while it works, and archived until it is", () => {
 test("the arrows go through the links, the search and the person, and Enter opens each one", () => {
   sides.enter("left");
   expect(chosen()).toBe("#zoo");
-  for (const key of ["up", "up", "up", "up"]) sides.press(key);
+  for (const key of ["up", "up", "up"]) sides.press(key);
   expect(chosen()).toBe("Wiki");
   sides.press(" ");
   expect([did.join(), sides.isOpen()]).toEqual(["view GET /wiki", true]);
-  sides.press("down");
+  sides.enter("left", "me");
+  sides.press("up");
   sides.press("enter");
   expect([did.at(-1), sides.isOpen()]).toEqual(["seek ", false]);
   sides.enter("left", 1);
   sides.press("up");
-  expect(sides.sidebar("left").onBar).toBe(true); // the tabs are between the search and the channels
+  expect(sides.sidebar("left").onBar).toBe(true); // the tabs are between the links and the channels
 
   sides.enter("left", "me");
   expect(sides.press("m")).toBe(false); // nothing moves it, so it is for the text
@@ -132,4 +134,17 @@ test("a click does the same, and the keys stay in the text", () => {
   sides.click("left", "me");
   sides.press("escape");
   expect(sides.isOpen()).toBe(false);
+});
+
+test("a subchannel without a goal is with the conversations, also if it was a task, and one with a goal is at the right too", () => {
+  app.known.push({ id: 7, name: "@guri/chat", usual: "all", task: task("guri", "needs") }, { id: 8, name: "#sales/june", goal: "it is sold" });
+  app.state.channel = 8;
+  expect(titles("right")).toEqual(["june"]);
+  expect(titles()).toContain("june");
+  sides.click("left", 6); // the row of @guri
+  sides.enter("left", 6);
+  sides.press("right");
+  expect(titles()).toContain("chat");
+  app.fresh.add(7);
+  expect(sides.news()).toEqual({ left: true, right: false });
 });

@@ -7,7 +7,7 @@ One container with 512 MB, and a disk in `/data` with everything that has to sta
 | **Render** | [$7](https://render.com/pricing) for the server and [$0.25](https://render.com/pricing) for 1 GB of disk | The button of the [README](../README.md), which reads `render.yaml` |
 | **Railway** | [$5](https://docs.railway.com/pricing/plans), with $5 of use included, which should be enough for guri alone. The free plan [sleeps](https://docs.railway.com/pricing/free-plan), and a routine would not run | New project from this repository, a volume in `/data`, a public domain, and the variables. `railway.json` says the rest |
 
-**The first time.** The logs have a link that works once and for a day: who opens it is the owner, with the username and the password that they choose there. Nobody else can be, so do not share it. If the day passed, restart the server and it writes another.
+**The first time.** The logs have a link that works once and for a day: who opens it is the owner, with the username and the password that they choose there. Nobody else can be, so do not share it. If the day passed, restart the server and it writes another. On Railway add the public domain first: if the link says 127.0.0.1, add it and restart.
 
 **The variables.** `ANTHROPIC_API_KEY`, without which the bots do not answer, and `TZ`, like `Europe/Madrid`, for the hours of the routines. With a domain of your own, `GURI_URL` is its address, like `https://guri.example.com`.
 
