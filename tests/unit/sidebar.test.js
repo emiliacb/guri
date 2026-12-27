@@ -131,11 +131,17 @@ test("a click does the same, and the keys stay in the text", () => {
   expect(sides.isOpen()).toBe(false);
 });
 
-test("a subchannel without a goal is with the conversations, also if it was a chat, and one with a goal is at the right too", () => {
+test("a subchannel without a goal is with the conversations, also if it was a chat, and one with a goal is only at the right, with its news", () => {
   app.known.push({ id: 7, name: "@guri/chat", usual: "all", progress: chat("guri", "needs") }, { id: 8, name: "#sales/june", goal: "it is sold" });
   app.state.channel = 8;
   expect(titles("right")).toEqual(["june"]);
-  expect(titles()).toContain("june");
+  expect(titles()).not.toContain("june");
+  app.fresh.add(8);
+  expect([sides.news(), sides.sidebar("right").rows[0].news]).toEqual([{ left: false, right: true }, true]);
+  app.state.channel = 7;
+  expect(sides.near(1, true)).toBe(8);
+  app.fresh.delete(8);
+  app.state.channel = 8;
   sides.click("left", 6); // the row of @guri
   sides.enter("left", 6);
   sides.press("right");

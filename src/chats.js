@@ -231,7 +231,6 @@ export function createChats(guri) {
   function open({ channel, goal, text = goal, waits = [], host: wanted }, who) {
     const { bot, starter, channel: from, work } = who;
     if (!starter) throw new Fatal("only what a person asked for can have chats");
-    if (!String(goal ?? "").trim()) throw new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it");
     const { above, name } = placeIn(channel, starter);
     guri.enter(above, starter);
     guri.needAccounts(starter, guri.botsIn(above));
@@ -243,6 +242,15 @@ export function createChats(guri) {
     checkChain(asked);
 
     return start(pathFrom(guri, above, name || String(goal)), bot, String(goal), { text: String(text), from, waits: before, sent: true, asked, host });
+  }
+
+  /** Makes the channel that a bot wants, which is a chat inside the conversation with an agent. One inside any other always has a goal. */
+  function make(input, who) {
+    const { channel, goal } = input;
+    const person = who.starter ?? who.person;
+    const path = guri.pathOf(channel, person);
+    if (path.includes("/") && !String(goal ?? "").trim()) throw new Fatal(`${path} is inside another channel, so it needs a goal: send in goal, in one sentence, what has to be true to end it. If there is nothing to end, write in the channel above`, 400);
+    return isInside(channel, person) ? open(input, who) : guri.create(channel, person, who.bot, String(goal ?? ""));
   }
 
   /** A chat that the bot of a turn opened from there. */
@@ -338,7 +346,7 @@ export function createChats(guri) {
   }
 
   return {
-    next, startOf, rowOf, put, start, isInside, open, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
+    next, startOf, rowOf, put, start, make, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
     has: (channel) => known.has(channel),
     /** Where it runs now. Nothing if the channel is not a chat. */
     hostOf: (channel) => known.has(channel) ? guri.hosts.ofMessage(lastAsk(known.get(channel))) : undefined,
