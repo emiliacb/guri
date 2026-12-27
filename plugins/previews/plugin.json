@@ -1,0 +1,4 @@
+{
+  "about": { "title": "Previews", "help": "Shows the picture or the card of an address in a page of the wiki, as ![words](address). The computer of the gateway reads it, and the site does not learn who looks" },
+  "preview/read": { "function": "read", "previews": true, "help": "what the page or the picture of an address on the internet shows" }
+}

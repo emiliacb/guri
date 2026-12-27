@@ -1,12 +1,13 @@
 //! What the window shows and what it says. It knows elements and nothing about guri: the plugin sends the trees.
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::io::Write;
+use std::rc::Rc;
 
 use crate::base64;
 use rune::rune_json::{Value, json, parse_owned};
 use rubric_window::field::{self, HasField};
-use rubric_window::{HAS_CORE, markdown};
+use rubric_window::{HAS_CORE, markdown, options};
 use rubric_window::note::{Note, styles};
 use rubric_window::style::{Colors, Style, Theme};
 use rune_notify::Notification;
@@ -41,6 +42,8 @@ pub struct Ui {
     pub gone: HashMap<String, Field>,
     pub icons: HashMap<String, IconSource>,
     pub images: HashMap<String, Image>,
+    /// The ones of the previews, which the field draws too.
+    previews: Rc<RefCell<HashMap<String, Image>>>,
     pub cache: Option<ImageCache>,
     pub light: HashMap<String, Color>,
     pub dark: HashMap<String, Color>,
@@ -120,7 +123,11 @@ fn colors(value: Option<&Value>) -> HashMap<String, Color> {
 
 impl Default for Ui {
     fn default() -> Self {
-        Self { note: field::Field::new(NOTE, "", style_of), is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), keys: Value::default(), handle: None, headless: false, width: Cell::new(0.0), seen: [0.0; 2] }
+        let previews = Rc::<RefCell<HashMap<String, Image>>>::default();
+        let mut note = field::Field::new(NOTE, "", style_of);
+        let own = previews.clone();
+        note.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
+        Self { note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), keys: Value::default(), handle: None, headless: false, width: Cell::new(0.0), seen: [0.0; 2] }
     }
 }
 
@@ -136,6 +143,9 @@ impl HasField for Ui {
     }
     fn link_pressed(&mut self, link: &str, _: &mut Tx) {
         say(json!({ "act": [NOTE, "follow", link] }));
+    }
+    fn request(&mut self, number: u64, _: &str, path: &str, _: &str, _: &mut Tx) {
+        say(json!({ "asks": { "number": number.to_string(), "path": path } }));
     }
     fn text_changed(&mut self, _: &mut Tx) {
         self.edits += 1;
@@ -243,6 +253,13 @@ impl Ui {
                     self.is = value.get("is").and_then(Value::as_u64).unwrap_or(0);
                     self.edits = 0;
                 }
+                "plugin" if HAS_CORE => if let Err(error) = options::add_plugin(&mut self.note, &value.to_string()) {
+                    eprintln!("the plugin of the field: {error}");
+                },
+                "answer" => if let Ok(number) = string(value, "number").parse() {
+                    let card = value.get("card").map(Value::to_string);
+                    options::answered(self, number, card.as_deref(), tx);
+                },
                 "marks" => self.note.shows_marks = value.as_bool() == Some(true),
                 "put" => if value.get("n").and_then(Value::as_u64) == Some(self.edits) {
                     let text = self.plain();
@@ -283,7 +300,11 @@ impl Ui {
 
     fn image(&mut self, name: &str, data: &str) {
         if let Some(cache) = &self.cache {
-            self.images.insert(name.to_string(), cache.load(base64::decode(data)));
+            let image = cache.load(base64::decode(data));
+            if name.starts_with("preview ") {
+                self.previews.borrow_mut().insert(name.to_string(), image.clone());
+            }
+            self.images.insert(name.to_string(), image);
         }
     }
 

@@ -1,4 +1,4 @@
-// Rubric 37ee836, MIT (LICENSE). Made by build.js
+// Rubric 20ff48b313c5aa7bc7f2fda1c29a559f323ee0a1, MIT (LICENSE). Made by build.js
 //! The field where a note is written. Rune draws and gives the keys, and the core has the text.
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -7,7 +7,7 @@ use std::rc::Rc;
 use rune::text::TextHighlight;
 use rune::{Cx, Drag, El, GrowthSpec, Ime, InlineAlign, InlineBox, Key, KeyEvent, Mods, Phase, ScrollSpec, Span, SurfaceFit, TextDecoration, TextHit, TextStyle, Tx};
 
-use crate::cards::{self, Cards};
+use crate::cards::{self, Below, Cards};
 use crate::given::{self, Given};
 use crate::note::{Link, Look, Note, Unit, styles};
 use crate::options::{self, Options};
@@ -63,13 +63,19 @@ pub struct Picture {
     pub size: Option<[f32; 2]>,
 }
 
-/// A picture of a line, and the bytes of the line where it is written.
-struct Shown {
+/// What is seen for a picture of a line, and the bytes of the line where it is written.
+pub(crate) struct Shown {
     from: usize,
     to: usize,
-    picture: Picture,
+    pub(crate) what: What,
     /// Its words hide, as the marks do.
     is_away: bool,
+}
+
+/// A picture that the program has not is what a plugin says of it: another picture, or a card.
+pub(crate) enum What {
+    Picture(Picture),
+    Card(Below),
 }
 
 /// How a handler finds the field in what the app has.
@@ -270,16 +276,17 @@ impl Field {
     }
 
     /// In a table they are seen as links.
-    fn pictures(&self, line: usize, look: &Look) -> Vec<Shown> {
+    pub(crate) fn shown(&self, line: usize, look: &Look) -> Vec<Shown> {
         let is = |bits: u32, has: fn(&Style) -> bool| {
             let mut style = Style::default();
             self.change(bits, &Colors::new(false), &mut style);
             has(&style)
         };
-        let mut pictures = Vec::new();
+        let mut all = Vec::new();
         if look.parts.iter().all(|part| !is(part.style, |style| style.is_picture)) || is(look.style, |style| style.is_row) {
-            return pictures;
+            return all;
         }
+        let mark = self.styles.iter().position(|name| *name == "mark").map_or(0, |bit| 1 << bit);
         let start = self.note.byte_of(line, 0);
         let mut next = 0;
         for part in look.parts.iter().filter(|part| is(part.style, |style| style.is_picture)) {
@@ -288,18 +295,28 @@ impl Field {
             while next < part.text.end {
                 let Some(link) = self.note.link_at(start + next + 1).filter(|link| link.range.end > start + next) else { break };
                 next = link.range.end - start;
-                if let Some(picture) = (self.picture)(&link.target).filter(|picture| picture.image.error().is_none()) {
-                    let is_away = !self.near().is_some_and(|(anchor, head)| anchor.min(head) <= link.range.end && anchor.max(head) >= link.range.start);
-                    pictures.push(Shown { from: link.range.start - start, to: next, picture, is_away });
+                let from = link.range.start - start;
+                let is_away = !self.near().is_some_and(|(anchor, head)| anchor.min(head) <= link.range.end && anchor.max(head) >= link.range.start);
+                let can_be_drawn = |picture: &Picture| picture.image.error().is_none();
+                let what = (self.picture)(&link.target).filter(can_be_drawn).map(What::Picture).or_else(|| {
+                    let path = self.card_path(link.range.start + 1, !is_away).filter(|_| !self.shows_marks)?;
+                    if self.is_picture(&path) {
+                        return self.picture_of(&path).filter(can_be_drawn).map(What::Picture);
+                    }
+                    let words: String = look.parts.iter().filter(|part| part.text.start >= from && part.text.end <= next && part.style & mark == 0).map(|part| &self.note.lines[line].text[part.text.clone()]).collect();
+                    Some(What::Card(Below { path, words: if words.is_empty() { link.target.clone() } else { words }, target: link.target.clone() }))
+                });
+                if let Some(what) = what {
+                    all.push(Shown { from, to: next, what, is_away });
                 }
             }
         }
-        pictures
+        all
     }
 
     /// It is whole in the width of the note and in the height that the theme says, and never bigger than it is.
     fn draw_picture(&self, picture: &Picture) -> ([f32; 2], El) {
-        let room = [if self.width > 0.0 { self.width } else { f32::INFINITY }, self.theme.picture_height];
+        let room = [if self.width > 0.0 { self.width } else { f32::INFINITY }.min(self.theme.widest), self.theme.picture_height];
         let size = picture.size.or_else(|| picture.image.intrinsic_size()).unwrap_or([room[1] * 16.0 / 9.0, room[1]]);
         let scale = (room[0] / size[0]).min(room[1] / size[1]).min(1.0);
         let size = size.map(|side| side * scale);
@@ -309,7 +326,7 @@ impl Field {
     /// What a line is made of, with what is composed in its place.
     fn pieces(&self, line: usize, look: Look, (cursor, at): (usize, usize)) -> Vec<Piece<'_>> {
         let text = &self.note.lines[line].text;
-        let pictures = self.pictures(line, &look);
+        let pictures = self.shown(line, &look);
         let mut parts = look.parts;
         for part in &mut parts {
             part.hides |= pictures.iter().any(|shown| shown.is_away && shown.from <= part.text.start && part.text.end <= shown.to);
@@ -431,9 +448,9 @@ fn go_to_line<S: HasField>(field: &mut Field, down: bool, extend: bool, tx: &mut
     // The pictures and the card below the words of a line have no words of the text. If the first place is in them, the second is past them.
     let line = field.note.place_of(field.note.head).0;
     let with_pictures = if down { Some(line) } else { line.checked_sub(1) };
-    let pictures = with_pictures.map_or(Vec::new(), |line| field.pictures(line, &field.note.look(line, field.near())));
-    let height: f32 = pictures.iter().filter(|shown| !shown.is_away).map(|shown| field.draw_picture(&shown.picture).0[1]).sum();
-    let height = height + with_pictures.and_then(|line| field.card_below(line)).map_or(0.0, |_| cards::height(field));
+    let shown = with_pictures.map_or(Vec::new(), |line| field.shown(line, &field.note.look(line, field.near())));
+    let height: f32 = shown.iter().filter(|shown| !shown.is_away).map(|shown| if let What::Picture(picture) = &shown.what { field.draw_picture(picture).0[1] } else { 0.0 }).sum();
+    let height = height + with_pictures.map_or(0, |line| field.cards_below(line).len()) as f32 * cards::height(field);
     tx.text_at_in(field.key, x, y, true, move |state: &mut S, hit, _| {
         let found = hit.filter(|hit| (hit.rect()[1]..hit.rect()[1] + hit.rect()[3]).contains(&y));
         state.field_mut().before = found.and_then(|hit| state.field().byte_of(hit.key()?, hit.offset()));
@@ -688,7 +705,7 @@ fn line<S: HasField>(field: &Field, index: usize, places: &Places, colors: &Colo
     let note = &field.note;
     let look = note.look(index, field.near());
     let whole = field.style_of(&look, colors);
-    let pictures = field.pictures(index, &look);
+    let pictures = field.shown(index, &look);
     let theme = field.theme;
     let size = theme.size * whole.size;
     let height = (size * theme.height).round();
@@ -712,7 +729,8 @@ fn line<S: HasField>(field: &Field, index: usize, places: &Places, colors: &Colo
     let (away, near): (Vec<_>, Vec<_>) = pictures.iter().partition(|shown| shown.is_away);
     for shown in away {
         let at = pieces.iter().filter(|piece| piece.is_drawn && piece.from < shown.from).map(|piece| piece.text.len()).sum();
-        let ([width, height], drawn) = field.draw_picture(&shown.picture);
+        let What::Picture(picture) = &shown.what else { continue };
+        let ([width, height], drawn) = field.draw_picture(picture);
         line = line.inline(at, InlineBox::new(width, height).align(InlineAlign::TextTop), drawn);
     }
     if shows_cursor {
@@ -734,8 +752,9 @@ fn line<S: HasField>(field: &Field, index: usize, places: &Places, colors: &Colo
         let across = rune::el().h(1.0).fill(colors.line).pin(Some(0.0), Some(height / 2.0), Some(0.0), None);
         return rune::col().w_full().child(line).child(across);
     }
-    let card = field.card_below(index).map(|(path, words)| cards::draw::<S>(field, path, words, colors, false));
-    if near.is_empty() && card.is_none() { line } else { rune::col().w_full().child(line).children(near.iter().map(|shown| field.draw_picture(&shown.picture).1)).children(card) }
+    let cards: Vec<El> = field.cards_below(index).into_iter().map(|below| cards::draw::<S>(field, below, colors, false)).collect();
+    let near: Vec<El> = near.iter().filter_map(|shown| if let What::Picture(picture) = &shown.what { Some(field.draw_picture(picture).1) } else { None }).collect();
+    if near.is_empty() && cards.is_empty() { line } else { rune::col().w_full().child(line).children(near).children(cards) }
 }
 
 /// How wide a sign is, and what it draws.

@@ -17,7 +17,7 @@ use rubric_window::{HAS_CORE, field};
 use ui::{NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 5;
+pub const SPEAKS: u64 = 6;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     ui.by_keys = true;

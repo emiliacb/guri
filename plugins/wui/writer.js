@@ -1,4 +1,5 @@
 /** The field where a page is written, which is Rubric: a text goes in, and a text comes out. What it does not do is asked for in its repository, and never done here. */
+import { PREVIEWS } from "/ui.js";
 import { element } from "./element.js";
 import { combinationOf } from "./shortcuts.js";
 
@@ -10,7 +11,7 @@ const load = () => loaded ??= import("./rubric.js").then(async ({ core, createEd
   throw error;
 });
 
-/** @param {{ wrote: () => void, press: (key: string) => boolean, follow: (link: string) => void, fail: (problem: string) => void, redraw: () => void }} on */
+/** @param {{ previews: any, wrote: () => void, press: (key: string) => boolean, follow: (link: string) => void, fail: (problem: string) => void, redraw: () => void }} on */
 export function createWriter(on) {
   let place; // the node of the page that is on the screen
   let now;
@@ -18,10 +19,11 @@ export function createWriter(on) {
   async function make(mine, text) {
     try {
       const { createEditor, core } = await load();
-      const editor = await createEditor(mine.root, { core, text, marks: mine.marks, onChange: () => { if (now === mine) on.wrote(); }, onLink: on.follow });
+      const editor = await createEditor(mine.root, { core, text, marks: mine.marks, ...on.previews.options, onChange: () => { if (now === mine) on.wrote(); }, onLink: on.follow });
       if (now !== mine) return editor.close();
       mine.editor = editor;
       editor.marks = mine.marks;
+      editor.addPlugin(PREVIEWS);
       on.redraw();
     } catch ({ message }) { on.fail(`pages can only be read here: ${message}`); }
   }

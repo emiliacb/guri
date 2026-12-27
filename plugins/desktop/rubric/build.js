@@ -22,7 +22,7 @@ const CHANGES = {
     ["    pub padding: f32,\n", "    pub padding: f32,\n    /// The widest that a line can be, if it is not of a code or of a table.\n    pub widest: f32,\n"],
     ["padding: 20.0,", "padding: 20.0, widest: f32::INFINITY,"],
   ],
-  "field.rs": [["&whole, &theme, colors).w_full();\n    for (at, sign)", "&whole, &theme, colors).w_full().max_w(if whole.fill.is_some() { f32::INFINITY } else { theme.widest });\n    for (at, sign)"]],
+  "field.rs": [["let room = [if self.width > 0.0 { self.width } else { f32::INFINITY },", "let room = [if self.width > 0.0 { self.width } else { f32::INFINITY }.min(self.theme.widest),"], ["&whole, &theme, colors).w_full();\n    for (at, sign)", "&whole, &theme, colors).w_full().max_w(if whole.fill.is_some() { f32::INFINITY } else { theme.widest });\n    for (at, sign)"]],
 };
 
 for (const target of targets.length ? targets : ["aarch64-apple-darwin"]) {
