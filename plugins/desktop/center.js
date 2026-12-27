@@ -1,4 +1,5 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
+import { placeBefore } from "guri/ui";
 import { clearButton, filterBar, isBeside, PANEL, panelTree } from "./filters.js";
 import { pagesTree } from "./pages.js";
 import { col, row } from "./elements.js";
@@ -18,8 +19,6 @@ export function createCenter({ app, window, navigation, menu, form, edits, writi
     const { rows, columns } = center.shown();
     return (rows ?? columns.flatMap(({ cards }) => cards)).find((one) => one.id === id);
   };
-
-  const calendar = () => center.shown().filters.groups.flatMap(({ rows }) => rows).find((one) => one.calendar)?.calendar;
 
   /** A board, with the panel of its filters beside it, or over it where there is no room. */
   function boardWith(view, room, moves) {
@@ -56,19 +55,15 @@ export function createCenter({ app, window, navigation, menu, form, edits, writi
       center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${author} wrote` });
     },
     fold: (id) => center.run(id),
-    /** Leaves a card, which was `at` a place of a column, in the column `to`, before the one that is `below` there, or after all of them. */
-    move(to, { id, column, at }, below = Infinity) {
-      const { length } = center.shown().columns[to].cards;
-      const place = Math.min(below, length) - (column === to && at < below ? 1 : 0);
-      center.move(id, to, center.takesPlace(id, to) ? place : undefined);
-    },
+    /** Leaves a card in the column `to`, before the one that is `below` there, or after all of them. */
+    move: (to, { id }, below) => center.move(id, to, center.takesPlace(id, to) ? placeBefore(center.shown().columns[to].cards, id, below) : undefined),
     day(day) {
       center.forget();
-      calendar()?.pick(day);
+      center.shown().filters.calendar?.pick(day);
     },
     turn(months) {
       center.forget();
-      calendar()?.turn(months);
+      center.shown().filters.calendar?.turn(months);
     },
     run(id, i) {
       const { title, actions } = find(id);
