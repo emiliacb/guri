@@ -99,7 +99,7 @@ test("a turn that runs whole in the computer has the files of before, and what i
   const { guri, records, loseDisk } = start();
   provider.answers = [[["bash", { command: "echo hello > note" }]], "done"];
   expect(await say(guri, "@guri run it")).toBe("done");
-  await until(() => records() === 1);
+  await until(() => records() === 2); // one as it began, and one of what it wrote
   loseDisk();
   provider.answers = [[["bash", { command: "cat note" }]], "done"];
   await say(guri, "@guri run it");
