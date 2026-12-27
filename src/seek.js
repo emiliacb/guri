@@ -1,5 +1,6 @@
 /** The small field of the place: a channel or a private conversation is found while its name is written, or it is created. The browser loads this file too. */
 import { PARTS } from "./jobs.js";
+import { isWithin } from "./inside.js";
 import { bare, byLevel, whole } from "./places.js";
 import { titleOf, viewOf } from "./view.js";
 
@@ -86,10 +87,19 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     state.notice = "";
   };
 
+  /** @param {(text: string) => any[]} list */
+  const openList = (list, { hint, heading, isKeys = false }) => begin({ start: "", text: "", hint, chosen: firstOf(list("")), list, heading, isKeys });
+
   return {
     asked: () => seeking,
     /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. `isKeys` says that the title of each one is a key. */
-    openList: (list, { hint, heading, isKeys = false }) => begin({ start: "", text: "", hint, chosen: firstOf(list("")), list, heading, isKeys }),
+    openList,
+    /** Looks for what a channel has inside by its name, in all its levels and also in what is archived. */
+    openInside(id) {
+      const above = app.placeName(id);
+      const inside = known().filter(({ name }) => name !== above && isWithin(name, above)).map((place) => ({ ...itemOf(place), title: place.name.slice(above.length + 1), run: () => go(place.id) }));
+      openList((text) => inside.filter(({ title }) => bare(title).includes(bare(whole(nameOf(text))))), { heading: `Search in ${above}`, hint: "the name of a subchannel" });
+    },
     /**
      * @param {string} [start] what is already written, like #trips/. A page writes nothing, because it is read by its title
      * @param {{ stays?: boolean, missing?: boolean }} [how] whether it only says who the next message goes to, and whether one was sent without saying it

@@ -185,6 +185,7 @@ test("what is let go while it moves goes on a little, but not with less motion",
 });
 
 test("the board goes with the mouse without opening a card, and says so only when there is more", async () => {
+  await size(1500, 760); // the four columns fit beside the two sidebars
   await click("#left .view-link .open", "Board");
   await has(".task-card");
   await mouse("mouseMoved", await middle(".task-card"), "none");
