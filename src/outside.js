@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const FILES = ["follow.js", "in-machine.js", "loop.js"];
+/** The files of src that go into the machine, which build.js puts in the binaries. */
+export const SENT = ["follow.js", "in-machine.js", "loop.js"];
 const sh = (script) => ["/bin/sh", "-c", script];
 
 /**
@@ -36,8 +37,8 @@ export async function turnInside(guri, path, id, open, who) {
     await guri.call("program/run", { command: sh(`cat > ${folder}/turn/${n}.new && mv ${folder}/turn/${n}.new ${folder}/turn/${n}`), input: JSON.stringify({ next }), seconds: 30 }, inside).catch(() => {});
   }
 
-  const files = FILES.map((name) => `echo ${Buffer.from(readFileSync(join(guri.plugins.root, "src", name))).toString("base64")} | base64 -d > ${folder}/${name}`);
-  const command = sh([`mkdir -p ${folder}`, ...files, `exec node ${folder}/${FILES[0]}`].join(" && "));
+  const files = SENT.map((name) => `echo ${Buffer.from(readFileSync(join(guri.plugins.root, "src", name))).toString("base64")} | base64 -d > ${folder}/${name}`);
+  const command = sh([`mkdir -p ${folder}`, ...files, `exec node ${folder}/${SENT[0]}`].join(" && "));
   const closing = guri.stopping.promise.then(async () => {
     await Promise.allSettled(answers.values()); // a step that is on its way is saved
     throw new Error("the gateway is closing");
