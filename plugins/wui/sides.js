@@ -76,7 +76,7 @@ export function createSides({ chat, nodes, on }) {
   const edges = createEdges({ chat, nodes, take: (where) => stop(sides[where]), redraw: on.redraw });
 
   const conversation = chat.querySelector("#conversation");
-  const goesSideways = (node) => node !== conversation && (node.matches("input, textarea, #field, [data-phone] .agents") || (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) || goesSideways(node.parentElement));
+  const goesSideways = (node) => node !== conversation && (node.matches("input, textarea, #field") || (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) || goesSideways(node.parentElement));
   let from; // where a finger began, while it can still take out a sidebar
   let finger; // the one that is taking it out
 

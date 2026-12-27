@@ -461,11 +461,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     recent: () => recentOf(app, peek),
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
     drawer: () => openList().shown(),
-    /** What createSidebars() says of a side. The agents over a board are at the right when it is seen, so there they show the keys that are on them. */
-    sidebar(where, visible) {
-      const shown = sides.sidebar(where, visible);
-      return where === "right" && !sides.where() && center.chosen() === "tabs" ? { ...shown, onBar: true } : shown;
-    },
+    /** What createSidebars() says of a side. */
+    sidebar: sides.sidebar,
     news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
     options: sides.options,

@@ -56,16 +56,13 @@ test("a list opens in the center, over the conversation, and its rows do what th
   await goes("#sales");
 });
 
-test("a board has its columns, a tab for each agent, and the arrows go from one card to another", async () => {
+test("a board has its columns, and the arrows go from one card to another", async () => {
   await click("Board");
   await chooses("prices");
   await sees("Which one do people");
   await sees("1m 0");
   await press(RIGHT);
   await chooses("header");
-  await click("guri", { after: "Board" });
-  await until(() => !seen().includes("prices"));
-  await click("All", { after: "guri" });
   await press(LEFT);
   await chooses("prices");
   await press("\r");
@@ -237,20 +234,6 @@ test("a notification says the title of a page", async () => {
   await goes("#sales");
   await say(guri, "@guri how much is it", "wiki/museums", "emilia");
   await until(() => terminal.output.includes("notify;guri answered in Museums"), "the title");
-});
-
-test("the tabs of a board are over its columns, where the arrows go to another agent", async () => {
-  await opens("Board");
-  await press(UP);
-  await sees("← → change the agent");
-  await press(RIGHT);
-  await until(() => !seen().includes("prices"));
-  await sees("the logo and");
-  await press(LEFT, LEFT); // there is nothing before the first one
-  await sees("prices");
-  await press(DOWN);
-  await chooses("prices");
-  await press(ESCAPE);
 });
 
 test("a page opens at its start, wherever the other one was left", async () => {
