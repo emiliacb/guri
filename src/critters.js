@@ -27,8 +27,7 @@ export function critterOf(name, color) {
   const id = `${name}\n${color}`;
   if (made.has(id)) return made.get(id);
   const pick = (what, list) => list[hash(`${what}:${name}`) % list.length];
-  const paint = { ink: INK, body: /^#[0-9a-f]{6}$/i.test(color) ? pale(color) : pick("body", art.colors.body.values) };
-  paint.accent = pick("accent", art.colors.accent.values);
+  const paint = { ink: INK, body: pale(color), accent: pick("accent", art.colors.accent.values) };
 
   function draw({ type, name: tag, attributes = {}, children = [] }) {
     const set = Object.entries(attributes).map(([key, value]) => ` ${key}="${typeof value === "string" ? value : paint[value.name]}"`).join("");

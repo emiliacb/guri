@@ -362,7 +362,7 @@ export class Guri extends Db {
     for (const { agent, name, path } of this.models) {
       if (!agent || this.agent(agent) || this.exists(agent)) continue;
       this.saveAgent({ name: agent, model: name, password: null });
-      this.sql("UPDATE agents SET color = ? WHERE name = ?", this.paths.get(path).color ?? null, agent);
+      this.sql("UPDATE agents SET color = ? WHERE name = ?", Bun.color(this.paths.get(path).color ?? "", "hex"), agent);
       this.saveConfig(this.config = { ...this.config, defaults: { ...this.config.defaults, bots: [...this.setting("bots", "/"), agent] } });
     }
     this.load(...this.agents().filter(({ model }) => model).map(({ name }) => name));
