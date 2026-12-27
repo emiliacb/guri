@@ -112,7 +112,7 @@ test("thousands are given by pages, and each page is one request", async () => {
   expect(titles(await emilia.ask("GET /sentry")).slice(-2)).toEqual(["TypeError: 2350 is not a function", "Go back to the first ones"]);
   await press(emilia, rowOf(second, "first"));
   expect((await emilia.ask("GET /sentry")).rows[0].title).toBe("TypeError: 1 is not a function");
-  expect(fake.requests.filter(({ path, query }) => path.endsWith("/issues/") && query.sort)).toHaveLength(3);
+  expect(fake.requests.filter(({ path, query }) => path.endsWith("/issues/") && query.sort)).toHaveLength(4);
   expect(fake.requests.every(({ path }) => !path.includes("evil"))).toBe(true);
 });
 
@@ -211,13 +211,6 @@ test("a cut and a problem of Sentry are said without what it answered", async ()
   expect((await emilia.ask("GET /sentry")).rows).toHaveLength(2);
 });
 
-test("two screens at once are one request", async () => {
-  await connect();
-  Object.assign(fake, { slow: 50, requests: [] });
-  await Promise.all([emilia, await client(guri).login("emilia"), emilia].map((who) => who.ask("GET /sentry")));
-  expect(fake.requests).toHaveLength(1);
-});
-
 test("the key only goes to the Sentry of config.json, and to its regions", () => {
   expect(homeOf()).toBe("https://sentry.io");
   for (const url of ["http://sentry.example", "ftp://sentry.io", "sentry"]) expect(() => homeOf({ url })).toThrow("https");
@@ -227,18 +220,19 @@ test("the key only goes to the Sentry of config.json, and to its regions", () =>
   expect([cursorIn(link, "previous"), cursorIn(link, "next"), cursorIn(null, "next")]).toEqual([undefined, "0:100:0", undefined]);
 });
 
+test("the key goes to the Sentry of config.json, also when the person wrote another address in their secret", async () => {
+  const key = await connect();
+  const asked = [];
+  const other = Bun.serve({ port: 0, fetch: (request) => (asked.push(request.url), Response.json([])) });
+  try {
+    await emilia.ask("PUT /agents/emilia/accounts/sentry%2Faccount", { secret: JSON.stringify({ token: key, organization: "acme", url: `http://127.0.0.1:${other.port}` }) });
+    expect((await emilia.ask("GET /sentry")).rows).toHaveLength(2);
+  } finally { other.stop(true); }
+  expect([asked, fake.requests.length > 0]).toEqual([[], true]);
+});
+
 test("a key that is taken away is forgotten", async () => {
   await connect();
   await emilia.ask("DELETE /sentry/account");
   expect(rowOf(await emilia.ask("GET /sentry"), "make")).toBeDefined();
-});
-
-test("without the network it says so, and what was there before stays", async () => {
-  await connect();
-  await emilia.ask("GET /sentry");
-  fake.close();
-  const later = spyOn(Date, "now").mockImplementation(() => performance.timeOrigin + performance.now() + 60_000);
-  const { rows } = await emilia.ask("GET /sentry").finally(() => later.mockRestore());
-  expect([rows[0].title, rows[0].text, rows.length]).toEqual(["This is from before", "Sentry does not answer. Try again in a moment", 3]);
-  await expect(emilia.ask("PUT /sentry/shown", { cursor: "0:900:0" }).then(() => emilia.ask("GET /sentry"))).rejects.toThrow("Sentry does not answer");
 });

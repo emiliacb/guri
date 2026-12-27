@@ -60,21 +60,19 @@ function rowsOf(id, title, text) {
   return cut.map((line, i) => ({ id: `${id} ${i}`, title: i ? "…" : title, text: line.trim() }));
 }
 
-const problemRow = (problem) => problem ? [{ id: "problem", title: "This is from before", text: problem }] : [];
-
-function listed({ issues, next, previous, problem }, { cursor }) {
+function listed({ issues, next }, { cursor }) {
   const rows = issues.map(({ id, title, project, count, lastSeen, substatus }) => ({
     id, title: title || "An error without a name", text: [substatus === "regressed" && "it came back", project?.slug, counted(count, "time"), ago(lastSeen)].filter(Boolean).join(" · "), actions: [showing("open", { issue: id })],
   }));
   const pages = [cursor && { id: "first", title: "Go back to the first ones", actions: [showing("go back")] }, next && { id: "next", title: "Show the ones before these", actions: [showing("show", { cursor: next })] }];
-  const none = !rows.length && [{ id: "none", title: previous || cursor ? "There are no more errors" : "There are no open errors", text: "When there is one, it is here within a minute" }];
-  return { title: "Errors", rows: [...problemRow(problem), ...(none || rows), ...pages.filter(Boolean)] };
+  const none = !rows.length && [{ id: "none", title: cursor ? "There are no more errors" : "There are no open errors", text: "When there is one, it is here within a minute" }];
+  return { title: "Errors", rows: [...(none || rows), ...pages.filter(Boolean)] };
 }
 
 /** The last two names of a path say more than the first ones. */
 const shortOf = (place) => place.split("/").slice(-2).join("/");
 
-async function opened({ issue, event, problem }, { call }) {
+async function opened({ issue, event }, { call }) {
   const { id, shortId, title, status, count, userCount, firstSeen, lastSeen, project, assignedTo, permalink } = issue;
   const bots = (await call("GET /agents")).filter(({ model }) => model);
   const change = (name, input) => ({ title: name, path: "PATCH /sentry/issues/:issue", input: { issue: id, ...input } });
@@ -85,7 +83,6 @@ async function opened({ issue, event, problem }, { call }) {
     title: title || shortId,
     rows: [
       { id: "back", title: "Back to all the errors", actions: [showing("go back")] },
-      ...problemRow(problem),
       ...inGroup("What to do", [
         ...bots.map(({ name }) => ({ id: `ask ${name}`, title: `Ask @${name} to solve it`, text: "In a channel of its own", actions: [{ title: "ask", path: "POST /sentry/issues/:issue/chats", input: { issue: id, agent: name } }] })),
         isOpen ? { id: "resolve", title: "Resolve it", text: "For everybody in Sentry", actions: [change("resolve", { status: "resolved" })] } : { id: "reopen", title: "Open it again", text: `It is ${status}`, actions: [change("open again", { status: "unresolved" })] },

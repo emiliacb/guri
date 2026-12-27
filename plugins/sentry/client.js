@@ -72,7 +72,7 @@ function restOf(response) {
   return Math.min(Math.max(until || 0, 1_000), LONGEST_REST_MS);
 }
 
-/** The cursor of the page that is before or after, which is the only thing taken of the address that Sentry gives. */
+/** The cursor of the page that is after, which is the only thing taken of the address that Sentry gives. */
 export function cursorIn(link, rel) {
   const part = (link ?? "").split(/,\s*(?=<)/).find((one) => one.includes(`rel="${rel}"`) && one.includes('results="true"'));
   return part?.match(/;\s*cursor="([\d:]+)"/)?.[1];
@@ -82,7 +82,7 @@ export function cursorIn(link, rel) {
  * @param {Pick<Account, "token" | "url">} account
  * @param {string} route like "GET /organizations/:organization/issues/"
  * @param {Record<string, any>} [input] what the route names with a colon. The rest goes in the address of a GET, and in the body of a PUT
- * @returns {Promise<{ data: any, next?: string, previous?: string }>}
+ * @returns {Promise<{ data: any, next?: string }>}
  */
 export async function ask({ token, url }, route, input = {}, signal) {
   const [method, pattern] = route.split(" ");
@@ -112,45 +112,17 @@ export async function ask({ token, url }, route, input = {}, signal) {
   }
   if (!response.ok) throw wrong(PROBLEMS[response.status] ?? `Sentry has a problem now (${response.status}). Try again in a moment`, { code: response.status });
   const data = await response.text().then((text) => JSON.parse(text, seen)).catch(cut);
-  const link = response.headers.get("link");
-  return { data, next: cursorIn(link, "next"), previous: cursorIn(link, "previous") };
+  return { data, next: cursorIn(response.headers.get("link"), "next") };
 }
 
-const FRESH_MS = 20_000;
-const MOST = 200; // answers in memory
 const PAGE = 100; // the most that Sentry gives at once
 export const OPEN = "is:unresolved";
 
-const known = new Map(); // by who asks and what
-
-/** What Sentry said, with `problem` if it cannot say it again now and this is what it said before. */
-async function fresh(key, load) {
-  const one = known.get(key) ?? {};
-  if (one.value && Date.now() - one.at < FRESH_MS) return one.value;
-  known.delete(key);
-  known.set(key, one); // the last one that was asked for is the last one to go away
-  if (known.size > MOST) known.delete(known.keys().next().value);
-  one.asking ??= load().then((value) => Object.assign(one, { value, at: Date.now() })).finally(() => { one.asking = undefined; });
-  try {
-    await one.asking;
-    return one.value;
-  } catch (error) {
-    if (!one.value || (error.code >= 400 && error.code < 429)) throw error;
-    return { ...one.value, problem: error.message };
-  }
+/** @param {{ query?: string, cursor?: string, limit?: number, sort?: "date" | "new" }} what @returns {Promise<{ issues: any[], next?: string }>} the last ones to happen first, or to be new */
+export async function list(account, { query = OPEN, cursor, limit = PAGE, sort = "date" } = {}) {
+  const { data: issues, next } = await ask(account, "GET /organizations/:organization/issues/", { organization: account.organization, query, sort, limit, cursor, collapse: "stats" });
+  return { issues, next };
 }
-
-const keyOf = ({ token, organization }, ...what) => JSON.stringify([token, organization, ...what]);
-function forget({ token, organization }) {
-  const start = JSON.stringify([token, organization]).slice(0, -1);
-  for (const key of known.keys()) if (key.startsWith(start)) known.delete(key);
-}
-
-/** @param {{ query?: string, cursor?: string, limit?: number, sort?: "date" | "new" }} what @returns {Promise<{ issues: any[], next?: string, previous?: string, problem?: string }>} the last ones to happen first, or to be new */
-export const list = (account, { query = OPEN, cursor, limit = PAGE, sort = "date" } = {}) => fresh(keyOf(account, "list", query, cursor, limit, sort), async () => {
-  const { data: issues, ...pages } = await ask(account, "GET /organizations/:organization/issues/", { organization: account.organization, query, sort, limit, cursor, collapse: "stats" });
-  return { issues, ...pages };
-});
 
 /** An id goes in the address of a request, and in a name. */
 const NUMBER = /^\d{1,20}$/;
@@ -161,10 +133,8 @@ async function numberOf(account, written) {
   const id = String(written ?? "").trim().toUpperCase();
   if (NUMBER.test(id)) return id;
   if (!SHORT.test(id)) throw wrong("The id of an error is like WEB-12");
-  const { found } = await fresh(keyOf(account, "short", id), async () => {
-    const { data } = await ask(account, "GET /organizations/:organization/issues/", { organization: account.organization, query: id, shortIdLookup: 1, limit: 1 });
-    return { found: data.find(({ shortId }) => shortId === id)?.id };
-  });
+  const { data } = await ask(account, "GET /organizations/:organization/issues/", { organization: account.organization, query: id, shortIdLookup: 1, limit: 1 });
+  const found = data.find(({ shortId }) => shortId === id)?.id;
   if (!found) throw wrong(`There is no ${id} in ${account.organization}`, { code: 404 });
   return found;
 }
@@ -173,27 +143,23 @@ async function numberOf(account, written) {
 export async function one(account, written) {
   const issue = await numberOf(account, written);
   const where = { organization: account.organization, issue };
-  return fresh(keyOf(account, "one", issue), async () => {
-    const [{ data }, event] = await Promise.all([
-      ask(account, "GET /organizations/:organization/issues/:issue/", { ...where, collapse: "stats" }),
-      ask(account, "GET /organizations/:organization/issues/:issue/events/latest/", where).then((answer) => answer.data, (error) => {
-        if (error.code !== 404) throw error;
-      }),
-    ]);
-    return { issue: data, event };
-  });
+  const [{ data }, event] = await Promise.all([
+    ask(account, "GET /organizations/:organization/issues/:issue/", { ...where, collapse: "stats" }),
+    ask(account, "GET /organizations/:organization/issues/:issue/events/latest/", where).then((answer) => answer.data, (error) => {
+      if (error.code !== 404) throw error;
+    }),
+  ]);
+  return { issue: data, event };
 }
 
 /** The people that an error can be assigned to: only who said yes to their invitation has a user. */
-export const people = (account) => fresh(keyOf(account, "people"), async () => {
+export async function people(account) {
   const { data, next } = await ask(account, "GET /organizations/:organization/members/", { organization: account.organization });
   return { people: data.filter(({ user, pending }) => user && !pending).map(({ user, name }) => ({ id: user.id, name: name || user.name || user.email })), more: Boolean(next) };
-});
+}
 
 /** @param {{ status?: string, assignedTo?: string }} changes */
 export async function update(account, written, changes) {
   const issue = await numberOf(account, written);
-  try {
-    await ask(account, "PUT /organizations/:organization/issues/:issue/", { organization: account.organization, issue, ...changes });
-  } finally { forget(account); }
+  await ask(account, "PUT /organizations/:organization/issues/:issue/", { organization: account.organization, issue, ...changes });
 }

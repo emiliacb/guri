@@ -9,8 +9,10 @@ const WAIT_MS = 1_000; // the settings do not wait long for a plugin
 const SCOPES = "org:read, event:read, event:write and member:read";
 
 /** @returns {Promise<import("./client.js").Account | undefined>} the one of who asks, or of who asked the agent first */
-export async function accountOf({ call }) {
-  return parsed((await call("secret/read", { name: NAME }))?.text);
+export async function accountOf({ call, settings }) {
+  const account = parsed((await call("secret/read", { name: NAME }))?.text);
+  // The person can write in their own secret, and config.json can change: the key only goes to the Sentry of now.
+  return account && { ...account, url: regionOf(homeOf(settings), account.url) };
 }
 
 /** What a secret has, or nothing: there is none, or its person wrote something else there. */

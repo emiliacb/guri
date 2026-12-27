@@ -35,4 +35,4 @@ It is encrypted with your password, like your other accounts. It goes only to yo
 
 ## Limits
 
-100 errors in each page. If Sentry says that there were too many requests, guri does not ask again until the time that it gives, and shows what it had.
+100 errors in each page. If Sentry says that there were too many requests, guri does not ask again until the time that it gives.
