@@ -18,7 +18,7 @@ async function stateOf({ origins, settings = {}, call }) {
   const { hasSecret } = await call("oauth-google/client").catch(() => ({})); // it is not there yet
   const sites = sitesOf(origins, settings);
   const missing = [
-    !sites.length && 'An address that Google takes, in "url" of config.json: one with https and a name, like https://guri.example.com. Then open the gateway again',
+    !sites.length && 'An address that Google takes, in "server.url" of config.json: one with https and a name, like https://guri.example.com. Then open the gateway again',
     !id && "The client ID (step 5)",
     !hasSecret && (id ? "The client secret (step 6)" : "the client secret (step 6)"),
   ].filter(Boolean);
@@ -36,7 +36,7 @@ export async function setup(_, who) {
     { name: "missing", type: "text", title: "What is missing", value: missing.length ? `${missing.length} ${missing.length === 1 ? "thing" : "things"}` : "Nothing", help: missing.length ? `${missing.join(", and ")}${id ? "" : ". Do the steps in order: guri cannot see what you did in Google"}` : "It is ready. Now each person links their own account, in Accounts, and from then on can log in with it" },
     ...STEPS.map((one) => step(one)),
     ...sites.map((site, i) => step({ name: `address${i || ""}`, title: i ? "Another address of this guri, for the same place" : "4. Paste this address in the client", help: `Below Authorized redirect URIs press Add URI and paste it exactly as it is: ${site}${CALLBACK}. ${i ? "Add it if you open guri there too" : "Then press Create. Google shows a client ID and a client secret: do not close that page before step 6, because the secret is shown only once. Google can take from five minutes to some hours to know a new address"}` }, "Copy it")),
-    { name: "id", type: "write", kind: "line", title: "5. Paste here the client ID", help: `It ends in .apps.googleusercontent.com, and it is not a secret. guri keeps it in config.json, as client_id in "${NAME}"`, value: id ?? "", change: { path: "PUT /logins/google/client", field: "id" } },
+    { name: "id", type: "write", kind: "line", title: "5. Paste here the client ID", help: `It ends in .apps.googleusercontent.com, and it is not a secret. guri keeps it in config.json, as client_id in "plugins.${NAME}"`, value: id ?? "", change: { path: "PUT /logins/google/client", field: "id" } },
     { name: "secret", type: "text", title: "6. Give the client secret to guri", value: hasSecret ? "guri has it" : "Missing", help: "Not in this page, and never in a message: only in the terminal where guri gateway is open. After step 5, close it there with Ctrl+C and open it again with guri gateway. It asks for the secret: paste it and press Enter. On a server without a keychain it goes in a variable, which the README of plugins/oauth-google says. To change it another day, open it with guri gateway --key" },
   ];
   return { options: [{ name: "setup", type: "list", title: "Set up the login with Google", items: [{ name: "client", title: "The steps, once for everybody", help: missing.length ? "not ready" : "ready", options }] }] };

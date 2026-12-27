@@ -23,7 +23,7 @@ function createOn(dir = createData(), create = createGuri) {
   const guri = create(dir);
   guri.notices = [];
   guri.onNotice = (_, text) => guri.notices.push(text);
-  guri.saveConfig(guri.config = { ...guri.config, pigeon: {} });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { pigeon: {} } });
   guri.readPaths();
   guris.push(guri);
   return guri;
@@ -144,7 +144,7 @@ test("an answer goes only where the question came from", async () => {
 test("what the bots say to each other after a question goes where it came from", async () => {
   const guri = await openOn();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   await arrive(guri, { text: await codeFor(guri, "pigeon", "terminal") });
   pigeon.sent.length = 0;
@@ -293,5 +293,5 @@ test("the check of new code does not open the bridges", async () => {
   const guri = createOn();
   await tryOut(guri.dir);
   expect(pigeon.opened).toEqual([]);
-  expect(JSON.parse(readFileSync(join(guri.dir, "config.json"), "utf8")).pigeon).toEqual({});
+  expect(JSON.parse(readFileSync(join(guri.dir, "config.json"), "utf8")).plugins.pigeon).toEqual({});
 });

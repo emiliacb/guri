@@ -6,8 +6,11 @@ import { bundled } from "./bundle.js";
 const HERE = import.meta.dir;
 const TARGET = join(HERE, "..", "..", "dist", "desktop"); // out of the folder of the plugins, which is watched
 
-/** Where cargo left it, or nothing if nobody built it. */
-export const findProgram = () => ["release", "debug"].map((kind) => join(TARGET, kind, "guri-desktop")).find((path) => existsSync(path));
+/**
+ * Where cargo left it, or nothing if nobody built it.
+ * @param {string} [root] of guri: a copy of this plugin that has not built its own uses the program of there
+ */
+export const findProgram = (root = join(HERE, "..", "..")) => [TARGET, join(root, "dist", "desktop")].flatMap((target) => ["release", "debug"].map((kind) => join(target, kind, "guri-desktop"))).find((path) => existsSync(path));
 
 const SPEAKS = 4; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
 const HOW_TO_BUILD = `the desktop is not built. With Rust, build it once: cargo build --release --manifest-path '${join(HERE, "Cargo.toml")}' --target-dir '${TARGET}'`;
@@ -64,9 +67,9 @@ export function createWindow(send) {
 
 /**
  * Opens the program.
- * @param {{ program?: string, args?: string[] }} [options]
+ * @param {{ root?: string, program?: string, args?: string[] }} [options]
  */
-export function startWindow({ program = findProgram(), args = [] } = {}) {
+export function startWindow({ root, program = findProgram(root), args = [] } = {}) {
   if (!program) throw new Error(HOW_TO_BUILD);
   const child = Bun.spawn([args.length ? program : bundled(program), ...args], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
   let ended = false;

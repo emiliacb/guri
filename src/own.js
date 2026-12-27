@@ -32,8 +32,10 @@ export function ownPaths(guri) {
       run(_, who) {
         const pages = seen(who).sort().map((path) => ({ id: guri.channelId(path), path }));
         const texts = Map.groupBy(textsOf(...pages.map(({ id }) => id)), ({ channel }) => channel);
+        const archived = new Set(guri.channelRows().filter(({ status }) => status === "archived").map(({ path }) => path));
+        const goneOf = (path) => path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).slice(1).find((one) => archived.has(one)); // the root is never gone
         return pages.map(({ id, path }) => ({
-          id, path, bots: guri.botsIn(path), was: guri.logOf("channels", id).flatMap((one) => one.was.name ?? []),
+          id, path, ...(goneOf(path) && { gone: guri.channelId(goneOf(path)), goneAt: goneOf(path) }), bots: guri.botsIn(path), was: guri.logOf("channels", id).flatMap((one) => one.was.name ?? []),
           messages: (texts.get(id) ?? []).map(({ id, author, person, at, edited, content: { text, system, child, first, from, upto } }) => ({ id, author, person, at, edited, content: { text, system, child, first, from, upto }, images: sizesIn(text, guri.images) })),
         }));
       },
@@ -66,7 +68,8 @@ export function ownPaths(guri) {
         if (!message) return { id: guri.dispatch({ channel: Number(channel), author: by, content: { text: String(text), upto: 0, quiet: true, ...(who.tool && { sent: true }) } }).id };
         const whole = guri.edit(message, { text: read.map(({ content }) => content.text).join("\n\n"), from: versions, by: read.at(-1).author }); // so what was in more than one message is in its versions too
         guri.edit(whole, { text: String(text), from: whole.edited?.versions ?? 1, by });
-        guri.sql("UPDATE messages SET content = jsonb_set(content, '$.upto', ?, '$.quiet', jsonb('true')) WHERE id = ?", Math.max(message.id, upto), message.id);
+        const [saved] = guri.find("m.id = ?", message.id);
+        guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, upto), quiet: true } });
         return { id: message.id };
       },
     },

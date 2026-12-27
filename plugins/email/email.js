@@ -12,7 +12,7 @@ import { decodeHeader, headerOf, idsOf, ownText, readContent, split, writeEmail 
 import { check, isAddress } from "./proof.js";
 import { sendEmail } from "./smtp.js";
 
-/** What "email" can change in config.json, besides "address", "imap", "smtp" and "authserv", which it needs. "user" is the address if it does not say it. */
+/** What "plugins.email" can change in config.json, besides "address", "imap", "smtp" and "authserv", which it needs. "user" is the address if it does not say it. */
 const SETTINGS = { folder: "INBOX", seconds: 20, imap_port: 993, smtp_port: 465 };
 const MAX_REFERENCES = 20;
 const OWN = "<guri."; // how the ids of the answers start
@@ -21,7 +21,7 @@ const ALONE = /^(\/|guri-|[@#]\S+$)/i; // a command, a code or a place: guri rea
 
 function settingsOf(settings, key) {
   const missing = ["address", "imap", "smtp", "authserv"].filter((name) => !settings[name]?.length);
-  if (missing.length) throw new Fatal(`"email" in config.json needs ${missing.join(", ")}`);
+  if (missing.length) throw new Fatal(`"plugins.email" in config.json needs ${missing.join(", ")}`);
   if (!key) throw new Fatal("the password of the mailbox is missing. Open the gateway again with --key, or with it in EMAIL_PASSWORD");
   const address = settings.address.toLowerCase();
   if (!isAddress(address)) throw new Fatal(`"${address}" is not an address`);

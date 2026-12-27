@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { Fatal, cut } from "guri";
 
-/** What "whatsapp" can change in config.json. */
+/** What "plugins.whatsapp" can change in config.json. */
 const SETTINGS = { phone_id: "", port: 4822, url: "https://graph.facebook.com/v27.0" };
 const ROUTE = "/whatsapp";
 const MAX_BODY = 4_000_000; // bytes. Meta sends 3 MB at most
@@ -34,7 +34,7 @@ const arrived = new Map();
 
 const settingsOf = ({ settings }) => {
   const all = { ...SETTINGS, ...settings };
-  if (!all.phone_id) throw new Fatal('config.json has to say the id of the number, like "whatsapp": { "phone_id": "106540352242922" }');
+  if (!all.phone_id) throw new Fatal('config.json has to say the id of the number, like "plugins": { "whatsapp": { "phone_id": "106540352242922" } }');
   return all;
 };
 

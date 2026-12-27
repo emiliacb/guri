@@ -26,6 +26,12 @@ nav:not(.drawer > nav) .hide { display: none; }
 .view-link { display: flex; align-items: center; height: 32px; border-radius: 8px; color: var(--quiet); }
 .view-link .open { flex: 1; padding-left: 8px; }
 .view-link .news { margin-right: 8px; }
+.view-link .act { margin-right: 4px; }
+.links:has(.row) { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; max-height: 60%; }
+.links .view-link { flex: none; }
+.tree { min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; } /* the pages of a wiki can be many, and the views and the channels stay */
+.links [data-starts] { margin-top: 30px; }
+.links [data-starts]::before { content: attr(data-starts); position: absolute; top: -22px; left: 0; color: var(--quiet); font-size: 12px; font-weight: 600; }
 
 .bar { display: flex; gap: 2px; margin: 0 10px 10px; padding: 2px; overflow-x: auto; scrollbar-width: none; border-radius: 9px; background: var(--hover); }
 .tab { flex: 1 0 auto; max-width: 120px; height: 26px; padding: 0 9px; overflow: hidden; border-radius: 7px; color: var(--quiet); font-size: 13px; font-weight: 500; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
@@ -50,10 +56,27 @@ nav:not(.drawer > nav) .hide { display: none; }
 .current:is(.row, .view-link, .open) { background: var(--selected); color: var(--text); font-weight: 500; }
 .unseen { color: var(--text); font-weight: 600; }
 
-/* What a row has inside is below it, under its name. */
-.nested, .naming { margin-left: calc(var(--depth, 0) * 14px); }
+/* What a row has inside is below it, under its name, with a line for each level that comes from the icon of the first one. */
+nav { --rail: 18px; }
+.nested, .naming { margin-left: calc(min(var(--depth, 0), 1) * (var(--rail) - 10px) + var(--depth, 0) * 14px); }
 .nested { height: 28px; font-size: 13.5px; }
-.nested .open { height: 28px; padding-left: 22px; }
+.nested .open { height: 28px; padding-left: 14px; }
+.nested .open::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(10px - var(--depth) * 14px); width: calc(var(--depth) * 14px); background: repeating-linear-gradient(90deg, var(--strong) 0 1px, transparent 1px 14px); pointer-events: none; }
+.all, .all .open { height: 24px; }
+.all .open { gap: 6px; color: var(--faint); font-size: 12px; }
+.all .total { font-variant-numeric: tabular-nums; }
+
+/* The channel that has all the list. */
+.block { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.rooted { --ground: light-dark(#fdfcfb, #1c1a18); margin: 0 4px; border-radius: 10px; background: var(--ground); }
+.rooted :is(.list, .over, .archive) { padding-inline: 6px; }
+.over:not(:empty) { flex: none; padding-top: 4px; }
+.root { height: 36px; color: var(--text); font-weight: 600; }
+.root .open { padding-left: 6px; }
+.root .back { position: relative; margin-left: 6px; }
+.root .back .news { position: absolute; top: calc(50% - 11px); right: calc(50% - 11px); margin: 0; box-shadow: 0 0 0 2px var(--ground); }
+.end { height: 400px; margin-top: -400px; pointer-events: none; } /* what is seen near the end, so more of the list comes before it */
+.rooted .archive:not(:empty) { --above: 0px; --beside: 6px; --below: 4px; padding: 0 6px 4px; border: 0; }
 .nested .lead { width: auto; }
 .nested .lead:empty { display: none; }
 .turn .icon { transition: transform 150ms var(--ease-out); }
@@ -142,6 +165,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 
 @media (max-width: 759.98px), (pointer: coarse) {
   .row, .view-link, .open, .nested .open { height: 44px; }
+  .all, .all .open { height: 40px; }
   .status, .status .open { height: 40px; }
   .act { width: 40px; height: 40px; }
   .start { min-width: 40px; min-height: 40px; }
@@ -160,11 +184,21 @@ nav:not(.drawer > nav) .hide { display: none; }
   .drawer .top { height: 58px; padding: 10px 14px 0 24px; }
   .top b { font-size: 20px; }
   .hide:not(:focus-visible) { opacity: 0; } /* for the keys and who listens to the page: a finger has all what is beside the drawer */
-  .links { display: none; }
+  .links:not(:has(.row, .act)), .links .view-link:not(:has(.act)) { display: none; } /* the views are in the foot, and here only the pages */
+  .links { flex: none; max-height: none; padding: 0 12px; }
+  .tree { flex: none; overflow: visible; }
   .list { flex: none; padding: 0 12px; overflow: visible; }
   .row.channel, .row.channel .open { height: 46px; border-radius: 23px; }
   .row.channel .open { gap: 12px; padding-left: 14px; }
-  .nested.channel .open { padding-left: 28px; }
+  nav { --rail: 26px; }
+  .nested.channel .open { padding-left: 20px; }
+  .block { flex: none; }
+  .rooted { --under: calc(62px + max(20px, var(--low))); margin: 0 6px calc(-1 * var(--under)); border-radius: 20px; } /* it goes on under the foot */
+  .rooted .list { padding-inline: 6px; }
+  .rooted:has(> .archive:empty) .list { padding-bottom: var(--under); }
+  .root .back { margin-left: 4px; }
+  .root .open { padding-left: 2px; }
+  .rooted .archive:not(:empty) { --below: var(--under); bottom: 0; padding: 0 6px var(--under); background: var(--ground); box-shadow: 0 -10px 10px -2px var(--ground); }
   .plain { padding: 0 0 0 12px; }
   .note { padding-left: 12px; }
   .acts { padding-right: 0; }
@@ -193,6 +227,6 @@ nav:not(.drawer > nav) .hide { display: none; }
   .foot .icon { color: var(--quiet); }
   .foot > [aria-expanded="true"] { border-color: transparent; background: var(--text); color: var(--back); }
   .foot > [aria-expanded="true"] :is(.lead, .icon) { color: inherit; }
-  &[data-by="pointer"] nav > :is(.top, .tabs, .list) { transition: opacity 150ms; }
-  nav:has(.foot > [aria-expanded="true"]) > :is(.top, .tabs, .list) { opacity: 0.28; }
+  &[data-by="pointer"] nav > :is(.top, .tabs, .list, .block) { transition: opacity 150ms; }
+  nav:has(.foot > [aria-expanded="true"]) > :is(.top, .tabs, .list, .block) { opacity: 0.28; }
 }

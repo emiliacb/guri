@@ -128,7 +128,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   }
 
   /** The one that has the keys is always seen. */
-  const isSeen = (where) => navigation.sidebar(where).focused || (where === "right" && isNarrow() ? over : !state.hidden[where]);
+  const isSeen = (where) => navigation.sidebar(where).focused || navigation.sidebar(where).asks || (where === "right" && isNarrow() ? over : !state.hidden[where]);
 
   const moves = () => performance.now() < changed + MOVES_MS;
 
@@ -271,6 +271,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     menu: (...what) => menu.act(...what),
     naming: (what) => naming[what](),
     unfold: (id) => navigation.unfold("left", id),
+    grow: navigation.grow,
     seek(start, at) {
       from = at;
       navigation.seek(start ?? undefined);
@@ -290,6 +291,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       navigation.open(id);
     },
     home: navigation.home,
+    adds: () => navigation.center.ask(),
     settings: () => settings.open(),
     set: (...what) => settings.act(...what),
     form: (...what) => form.act(...what),
@@ -351,12 +353,10 @@ export function createChat({ app, window, image, address, saved, save }) {
         navigation.close();
         return actions.me();
       } else if (key === "ctrl+o" && where) {
-        if (row && !row.apart && !row.empty) openOptions(row.id, where, { key: `${where === "right" ? "work" : "row"} ${row.id}` });
+        if (row && (!row.apart || row.apart === "page" || row.adds) && !row.empty) openOptions(row.id, where, { key: `${where === "right" ? "work" : "row"} ${row.id}` });
         return;
       }
-      const [, page] = /^page (\d+)$/.exec(navigation.center.chosen() ?? "") ?? [];
-      if (key === "ctrl+o" && page) center.act("inside", Number(page));
-      else keys.press(key);
+      keys.press(key);
     },
     open: (link) => /^https?:|^mailto:/i.test(link) && window.send({ open: link }),
     copy: (words) => navigation.copy(words, copier),

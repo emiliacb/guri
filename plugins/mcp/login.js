@@ -76,7 +76,7 @@ export function optionsOf(who, server, account, onSecret) {
     codeVerifier: () => verifier,
     discoveryState: () => found,
     saveDiscoveryState(given) {
-      if (!url && !account.tokens) throw new Fatal("it asks its person to log in, and this gateway has no address for a browser: config.json needs listen, and url if it is on another computer");
+      if (!url && !account.tokens) throw new Fatal("it asks its person to log in, and this gateway has no address for a browser: config.json needs server.listen, and server.url if it is on another computer");
       found = given;
     },
     redirectToAuthorization(link) {

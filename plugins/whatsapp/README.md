@@ -20,7 +20,7 @@ There is no other way without risk. The clients that act as WhatsApp Web, like B
 4. Add this to `config.json`, with the id of the number, which is not the number:
 
    ```json
-   "whatsapp": { "phone_id": "106540352242922" }
+   "plugins": { "whatsapp": { "phone_id": "106540352242922" } }
    ```
 
 5. Open the gateway again. It asks for three things and keeps them in the keychain. On a server without one they go in the environment:
@@ -31,11 +31,11 @@ There is no other way without risk. The clients that act as WhatsApp Web, like B
 7. In the app, in the configuration of WhatsApp, write the address, like `https://guri.your-tailnet.ts.net/whatsapp`, and the verify token, and subscribe to `messages`. If nothing arrives, look if the app is in Live mode.
 8. On a screen of guri, in Accounts of the settings, ask for a code to write from WhatsApp, and choose the channel where you want to write. Send the code to the number. `/unlink`, there or in the settings, ends it.
 
-Without `"whatsapp"` in `config.json` the plugin does nothing and asks for nothing.
+Without `whatsapp` in the `plugins` of `config.json` the plugin does nothing and asks for nothing.
 
 ## The public address
 
-Meta only delivers messages by calling an address with https, so there is no way without one. The plugin listens in `127.0.0.1:4822`, or in the `port` that you say in `"whatsapp"`, and only answers in `/whatsapp`. Make only that port public, and nothing else of guri:
+Meta only delivers messages by calling an address with https, so there is no way without one. The plugin listens in `127.0.0.1:4822`, or in the `port` that you say there, and only answers in `/whatsapp`. Make only that port public, and nothing else of guri:
 
 - With [Tailscale Funnel](https://tailscale.com/kb/1223/funnel): `tailscale funnel --bg 4822`. **If that machine already shares something with `tailscale serve` in the port 443, like the web of guri, do not run it there**: the same port cannot be private and public. Look at `tailscale funnel status` after it.
 - With Caddy: `guri.example.com { reverse_proxy /whatsapp 127.0.0.1:4822 }`

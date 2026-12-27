@@ -12,7 +12,7 @@ afterAll(() => {
   guri.close();
 });
 guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, bots: ["guri", "helper"] } });
 fake.mails = [mailOf("e1", { text: "for emilia" }), mailOf("n1", { text: "for ana", of: "ana@example.com" })];
 await connect(emilia);
 fake.email = "ana@example.com";
