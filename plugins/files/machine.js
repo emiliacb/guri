@@ -42,18 +42,18 @@ function isMadeAgain(path, names) {
 }
 
 /** Calls `seen` with each thing that is saved: a folder before what it has. */
-function walk(seen, unread, left, folder = "") {
+function walk(seen, folder = "") {
   let names;
-  try { names = fs.readdirSync(join(HOME, folder)); } catch { return unread.push(folder); }
+  try { names = fs.readdirSync(join(HOME, folder)); } catch { return; }
   for (const name of names.sort()) {
     const path = folder ? `${folder}/${name}` : name;
     if (LEFT.includes(path)) continue;
     const stat = fs.lstatSync(join(HOME, path), { throwIfNoEntry: false });
     if (!stat) continue;
-    if (stat.isDirectory() && isMadeAgain(path, name)) left.push(path);
-    else if (stat.isDirectory()) {
+    if (stat.isDirectory() && isMadeAgain(path, name)) continue;
+    if (stat.isDirectory()) {
       seen(path, "d", stat);
-      walk(seen, unread, left, path);
+      walk(seen, path);
     } else if (stat.isFile() || stat.isSymbolicLink()) seen(path, stat.isFile() ? "f" : "l", stat);
   }
 }
@@ -109,7 +109,7 @@ async function copy({ id, last, key, part, limit, put, indexPut, pause: stops })
   };
 
   function read(prior) {
-    const [files, unread, left] = [[], [], []];
+    const files = [];
     let size = 0;
     walk((path, type, stat) => {
       const one = { path, type, mode: stat.mode & 0o7777, time: stat.mtimeMs };
@@ -120,7 +120,7 @@ async function copy({ id, last, key, part, limit, put, indexPut, pause: stops })
       const same = prior.get(path);
       if (same?.type === "f" && same.size === stat.size && same.time === stat.mtimeMs && same.changed === stat.ctimeMs) return files.push({ ...same, mode: one.mode });
       let from;
-      try { from = fs.openSync(join(HOME, path), "r"); } catch { return unread.push(path); }
+      try { from = fs.openSync(join(HOME, path), "r"); } catch { return; }
       const at = parts * part + used;
       let length = 0;
       for (let got; (got = fs.readSync(from, buffer, used, part - used, null)) > 0;) {
@@ -130,22 +130,21 @@ async function copy({ id, last, key, part, limit, put, indexPut, pause: stops })
       }
       fs.closeSync(from);
       files.push({ ...one, size: length, changed: stat.ctimeMs, pack: id, at });
-    }, unread, left);
-    return { files, unread, left };
+    });
+    return files;
   }
 
   try {
     const prior = new Map(before.id === last ? before.files.map((one) => [one.path, one]) : []);
-    for (const one of read(prior).files) prior.set(one.path, one);
+    for (const one of read(prior)) prior.set(one.path, one);
     const resume = stops ? pause() : () => true;
-    let taken;
+    let files;
     let whole;
     try {
-      taken = read(prior);
+      files = read(prior);
       flush();
     } finally { whole = resume(); }
     if (!whole) throw new Error("too much changed to read it while the programs were stopped");
-    const { files, unread, left } = taken;
 
     const listed = JSON.stringify(files);
     if (before.id === last && listed === JSON.stringify(before.files)) return { same: true };
@@ -153,7 +152,7 @@ async function copy({ id, last, key, part, limit, put, indexPut, pause: stops })
       await ask(url, { method: "PUT", body: bytes });
       return { size: bytes.length, md5: createHash("md5").update(bytes).digest("hex") };
     };
-    const done = { parts: [], packs: [...new Set(files.flatMap(({ pack }) => pack ?? []))], left, unread };
+    const done = { parts: [], packs: [...new Set(files.flatMap(({ pack }) => pack ?? []))] };
     for (let n = 0; n < parts; n++) done.parts.push(await sent(put[n], fs.readFileSync(join(temp, String(n)))));
     done.index = await sent(indexPut, seal(key, `${id}/index`, Buffer.from(listed)));
     fs.writeFileSync(INDEX, JSON.stringify({ id, files })); // if the copy is not recorded, the next one does not find it as the last and reads all again
@@ -185,14 +184,17 @@ async function back({ record, skel }) {
   };
   const folders = [];
   const kept = [];
-  const hasFolder = (path) => fs.statSync(join(HOME, dirname(path)), { throwIfNoEntry: false })?.isDirectory(); // not if a file of this computer has its name
+  const real = new Set(["."]); // the folders that nothing goes out of the home through: not a file nor a link of this computer with their name
   for (const one of files.filter(({ type }) => type === "d")) {
-    if (!hasFolder(one.path) || statOf(one.path)) continue;
-    fs.mkdirSync(join(HOME, one.path));
-    folders.push(one);
+    if (!real.has(dirname(one.path))) continue;
+    if (!statOf(one.path)) {
+      fs.mkdirSync(join(HOME, one.path));
+      folders.push(one);
+    }
+    if (statOf(one.path).isDirectory()) real.add(one.path);
   }
   for (const one of files.filter(({ type }) => type !== "d").sort((a, b) => (a.pack ?? "").localeCompare(b.pack ?? "") || a.at - b.at)) {
-    if (!hasFolder(one.path)) {
+    if (!real.has(dirname(one.path))) {
       kept.push(one.path);
       continue;
     }
@@ -207,6 +209,7 @@ async function back({ record, skel }) {
       continue;
     }
     const temp = join(STATE, "coming"); // it takes its place only when it is whole
+    fs.rmSync(temp, { force: true }); // one of a return that was ended can be read only
     const into = fs.openSync(temp, "w", 0o600);
     for (let at = one.at; at < one.at + one.size;) {
       const bytes = await partOf(one.pack, Math.floor(at / part));

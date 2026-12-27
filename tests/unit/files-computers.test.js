@@ -2,6 +2,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { run } from "../../plugins/files/files.js";
 import { at, openBoat, RUN, turnOn } from "../boat.js";
 import { openBucket } from "../bucket.js";
 import { close, createGuri, provider, say, until } from "../setup.js";
@@ -53,6 +54,18 @@ test("a computer is copied after its commands, and one that lost its disk gets i
   expect(await runs("cat note")).toBe("hello");
   expect(told).toEqual([]);
   close(guri);
+});
+
+test("a command that is cut is copied after all the same", async () => {
+  const asked = [];
+  const call = async (path) => {
+    asked.push(path);
+    if (path === "program/run") throw new Error("cut");
+    return { text: "pass" };
+  };
+  bucket = openBucket();
+  await expect(run({ command: ["true"] }, { dir: "cut", bot: "guri", channel: 1, person: "emilia", host: "there", settings: { seconds: 600 }, call })).rejects.toThrow("cut");
+  expect(asked).toEqual(["program/run", "pass/keep"]);
 });
 
 test("what an agent runs in its turn is copied", async () => {

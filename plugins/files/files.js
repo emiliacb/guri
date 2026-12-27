@@ -100,7 +100,7 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     }
     const packs = Object.fromEntries(done.packs.map((one) => [one, one === id ? { ...pack, parts: done.parts.length } : before?.packs[one]]));
     if (Object.values(packs).includes(undefined)) throw new Error("the computer names a copy that is not there");
-    const record = { id, at: Date.now(), part, index: { name: index, key: pack.key }, packs, left: done.left, unread: done.unread };
+    const record = { id, part, index: { name: index, key: pack.key }, packs };
     await write(`${folderOf(who)}/records/${id}`, record);
     return record;
   }
@@ -176,13 +176,21 @@ export async function run(program, who) {
   if (!who.host || who.host === "here" || program.home || program.command[2] === MACHINE) return through(program); // the last is a copy of its own
   const computer = computerOf(who);
   const guarded = { ...program, command: [...GUARD, ...program.command] };
-  let ran = await through(guarded);
-  if (ran.code === 97 && ran.output?.startsWith(NEW)) {
-    if (!await work(computer, who, "back")) return through(program); // and nothing is copied until its files are back
+  let ran;
+  let coming = true;
+  try {
     ran = await through(guarded);
+    if (ran.code === 97 && ran.output?.startsWith(NEW)) {
+      if (!await work(computer, who, "back")) {
+        coming = false; // nothing is copied until its files are back
+        return through(program);
+      }
+      ran = await through(guarded);
+    }
+    return ran;
+  } finally {
+    if (coming) await copyLater(computer, who); // also after one that was cut: it can have written
   }
-  await copyLater(computer, who);
-  return ran;
 }
 
 /** GET /files, in the settings of the owner. */
