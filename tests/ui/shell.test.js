@@ -38,8 +38,13 @@ afterAll(close);
 test("everything can be done with only the mouse", async () => {
   await click(".find");
   await has(".places .small");
+  await still();
+  const far = () => value('document.querySelector(".places .seek .icon").getBoundingClientRect().y - document.querySelector("#left .find .icon").getBoundingClientRect().y');
+  expect(await far()).toBe(0);
   await type("new place");
-  await click(".places .option", "Create #new place");
+  await has(".places .option", "Create #new place");
+  expect(await far()).toBe(0);
+  await clickOn(".places .option", "Create #new place");
   await opens("#new place");
   await click("#left .channel .open", "terminal");
   await opens("#terminal");

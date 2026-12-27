@@ -19,8 +19,8 @@ beforeEach(() => {
 const titles = (where = "left") => sides.sidebar(where).rows.map(({ title }) => title);
 const chosen = () => { const { rows, chosen: at } = sides.sidebar("left"); return rows[at]?.title; };
 
-test("the views of the center are links over the search, and the person is the last row", () => {
-  expect(titles()).toEqual(["Board", "Wiki", "Go to or create…", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
+test("the views of the center are links over the channels, and the search and the person are below them", () => {
+  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "Go to or create…", "emilia"]);
   expect(sides.sidebar("left").tabs.map(({ title }) => title)).toEqual(["Channels", "Notes"]);
   const { rows, current } = sides.sidebar("left");
   expect(rows[current].title).toBe("#zoo");
@@ -46,7 +46,7 @@ test("the tasks are at the right by their part, and not with the conversations",
   expect(sides.where()).toBe("right");
   sides.close();
   app.known.push({ id: 7, name: "@guri/publish it", usual: "all", task: task("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", task: task("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", task: task("guri", "done", { result: "ready" }) });
-  expect(titles()).toEqual(["Board", "Wiki", "Go to or create…", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
+  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "Go to or create…", "emilia"]);
   expect(titles("right")).toEqual(["prices", "publish it", "Archived"]);
   app.fresh.add(7);
   expect(sides.news()).toEqual({ left: false, right: true });
@@ -95,16 +95,17 @@ test("a task can be stopped while it works, and archived until it is", () => {
 test("the arrows go through the links, the search and the person, and Enter opens each one", () => {
   sides.enter("left");
   expect(chosen()).toBe("#zoo");
-  for (const key of ["up", "up", "up", "up"]) sides.press(key);
+  for (const key of ["up", "up", "up"]) sides.press(key);
   expect(chosen()).toBe("Wiki");
   sides.press(" ");
   expect([did.join(), sides.isOpen()]).toEqual(["view GET /wiki", true]);
-  sides.press("down");
+  sides.enter("left", "me");
+  sides.press("up");
   sides.press("enter");
   expect([did.at(-1), sides.isOpen()]).toEqual(["seek ", false]);
   sides.enter("left", 1);
   sides.press("up");
-  expect(sides.sidebar("left").onBar).toBe(true); // the tabs are between the search and the channels
+  expect(sides.sidebar("left").onBar).toBe(true); // the tabs are between the links and the channels
 
   sides.enter("left", "me");
   expect(sides.press("m")).toBe(false); // nothing moves it, so it is for the text

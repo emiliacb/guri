@@ -338,7 +338,7 @@ test("a narrow window with a mouse is not a phone", async () => {
   await has("#left");
   await until(async () => (await boxOf("#left")).left === 0, "it is a drawer too");
   await has("#left .view-link", "Dates");
-  expect(await value('[...document.querySelectorAll("#left :is(.links, .find, .list, .me)")].map((one) => one.className).join()')).toBe("links,find,list,me");
+  expect(await value('[...document.querySelectorAll("#left :is(.links, .find, .list, .me)")].map((one) => one.className).join()')).toBe("links,list,find,me");
   expect(await value('getComputedStyle(document.querySelector("#left .hide")).opacity')).toBe("1");
   await value('document.querySelector("#left .list").scrollTop = 0');
   await clickOn("#left .channel .open", "place-0", "right");
@@ -405,7 +405,7 @@ test("the views, the search and the person are at the bottom of the left sidebar
   await tap("#left .hide");
   await gone("#left");
   await size(1300, 760);
-  await until(async () => await order() === "links,find,list,me", "a wide page has them where they were");
+  await until(async () => await order() === "links,list,find,me", "a wide page has them where they were");
   await has("#left .view-link", "Dates");
   await size(390, 760);
   await gone("#left");
