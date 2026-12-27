@@ -201,3 +201,18 @@ test("the copy of one person or agent is not given to another", async () => {
     expect(existsSync(join(other.home, "notes"))).toBe(false);
   }
 });
+
+test("only the last copies stay, with what they need of the older ones", async () => {
+  const { first, next } = await start();
+  first.put("stays", "written once, in the first copy. ".repeat(100));
+  for (let n = 0; n < 6; n++) {
+    first.put("changes", `number ${n}`);
+    await first.copy(who);
+  }
+  const names = [...bucket.objects.keys()];
+  const under = (kind) => names.filter((name) => name.split("/")[1] === kind);
+  expect([under("records").length, under("index").length, new Set(under("packs").map((name) => name.split("/")[2])).size]).toEqual([3, 3, 4]);
+  const other = next();
+  await other.back(who);
+  expect([other.read("changes"), other.read("stays").length]).toEqual(["number 5", 3_300]);
+});

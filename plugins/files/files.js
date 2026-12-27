@@ -14,6 +14,7 @@ const REQUEST_MS = 15_000; // Bun's client has no limit of time
 const ADDRESS_S = 3_600;
 const MACHINE = await Bun.file(new URL("machine.js", import.meta.url)).text();
 const newKey = () => randomBytes(32).toString("base64");
+const KEPT = 3; // copies of each computer; what only older ones had is deleted
 const COPY_AFTER_S = 60;
 const COPY_AFTER_MOST_S = 600; // the pass of pass/keep ends after 15 minutes
 const NEW = "guri-files: this computer is new";
@@ -34,6 +35,17 @@ export function bucketOf({ settings, key, dir, wait = REQUEST_MS }) {
   const s3 = new Bun.S3Client({ endpoint, bucket, accessKeyId, secretAccessKey: key, region });
   const soon = (promise) => Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error("the bucket does not answer")), wait).unref())]);
   return { s3, soon, master: masterOf(dir) };
+}
+
+/** What is under a folder of the bucket, in the order of the names. */
+export async function listed({ s3, soon }, prefix) {
+  const found = [];
+  for (let startAfter; ;) {
+    const { contents = [], isTruncated } = await soon(s3.list({ prefix, startAfter }));
+    found.push(...contents);
+    if (!isTruncated) return found;
+    startAfter = found.at(-1).key;
+  }
 }
 
 /** Runs machine.js in the computer and reads its answer. */
@@ -75,14 +87,25 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     await write("key", { guri: 1 });
   }
 
-  /** The name of the last record of a computer. */
-  async function lastOf(who) {
-    let last;
-    for (let startAfter; ;) {
-      const { contents = [], isTruncated } = await soon(s3.list({ prefix: `${folderOf(who)}/records/`, startAfter }));
-      last = contents.at(-1)?.key ?? last;
-      if (!isTruncated) return last;
-      startAfter = last;
+  const recordsOf = async (who) => (await listed({ s3, soon }, `${folderOf(who)}/records/`)).map(({ key }) => key);
+
+  /** Deletes the copies before the last ones. A record goes before what it names, so none is left without its files. */
+  async function forget(who) {
+    const records = await recordsOf(who);
+    if (records.length <= KEPT) return;
+    const needed = new Set();
+    for (const name of records.slice(-KEPT)) {
+      const { index, packs } = await read(name);
+      for (const one of [index, ...Object.values(packs)]) needed.add(one.name);
+    }
+    for (const name of records.slice(0, -KEPT)) await soon(s3.delete(name));
+    const folder = folderOf(who);
+    const first = records.at(-KEPT).split("/").at(-1); // what is newer can be of a copy that is not recorded yet
+    for (const kind of ["index", "packs"]) {
+      for (const { key } of await listed({ s3, soon }, `${folder}/${kind}/`)) {
+        const id = key.split("/")[2];
+        if (id < first && !needed.has(`${folder}/${kind}/${id}`)) await soon(s3.delete(key));
+      }
     }
   }
 
@@ -93,7 +116,7 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
   /** @returns {Promise<object | undefined>} the record of the copy, or nothing if nothing changed */
   async function copy(who) {
     await check();
-    const last = await lastOf(who);
+    const last = (await recordsOf(who)).at(-1);
     const before = last ? await read(last) : undefined;
     const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomBytes(4).toString("hex")}`;
     const pack = { name: `${folderOf(who)}/packs/${id}`, key: newKey() };
@@ -111,13 +134,14 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     if (Object.values(packs).includes(undefined)) throw new Error("the computer names a copy that is not there");
     const record = { id, part, index: { name: index, key: pack.key }, packs };
     await write(`${folderOf(who)}/records/${id}`, record);
+    await forget(who).catch(() => {}); // the copy is made; the next one tries again
     return record;
   }
 
   /** Brings the last copy to a computer that does not have it yet. */
   async function back(who) {
     await check();
-    const last = await lastOf(who);
+    const last = (await recordsOf(who)).at(-1);
     if (!last) return machine("back", {});
     const { id, part, index, packs } = await read(last);
     return machine("back", {

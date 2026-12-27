@@ -4,7 +4,7 @@
  */
 import { createHmac, randomBytes } from "node:crypto";
 import { Fatal } from "guri";
-import { bucketOf, inMachine } from "./files.js";
+import { bucketOf, inMachine, listed } from "./files.js";
 
 const LINK_S = 3_600;
 const MOST = 100 * 2 ** 20;
@@ -14,17 +14,6 @@ function sharesOf(who) {
   const { s3, soon, master } = bucketOf(who);
   const folder = `shared/${createHmac("sha256", master).update(`shared/${who.starter ?? who.person}`).digest("hex").slice(0, 32)}/`;
   return { s3, soon, folder, link: (name) => s3.presign(name, { method: "GET", expiresIn: LINK_S }) };
-}
-
-/** What is under a folder, each with the parts of its name after it. */
-async function listed({ s3, soon }, prefix) {
-  const found = [];
-  for (let startAfter; ;) {
-    const { contents = [], isTruncated } = await soon(s3.list({ prefix, startAfter }));
-    found.push(...contents);
-    if (!isTruncated) return found;
-    startAfter = found.at(-1).key;
-  }
 }
 
 /** file/share */
