@@ -11,6 +11,7 @@ import { Writable } from "node:stream";
 import { STEADY_MS, waitOf } from "./bridges.js";
 import { connect } from "./client.js";
 import { isOff, ownOf, readJson, unknownIn, writeWhole } from "./config.js";
+import { saveDownload } from "./downloads.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { goOut } from "./out.js";
 import { Plugins, SHARED } from "./plugins.js";
@@ -424,7 +425,7 @@ export async function openUi(name, dir, url) {
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
   const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
   // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.
-  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, goOut, serveWeb, openTerminal, state: {}, ...savedIn(join(dir, `${name}.json`)) };
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, state: {}, ...savedIn(join(dir, `${name}.json`)) };
   let timer;
 
   async function prepare() {

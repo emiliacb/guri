@@ -249,7 +249,7 @@ test("a finger on the conversation takes out the sidebar of its side, which foll
   await still();
   await swipe(60, 350, { until: () => until(async () => (await boxOf("#left")).right > 200 && (await boxOf("#left")).right < 300, "the drawer is where the finger is") });
   await until(async () => (await boxOf("#left")).left === 0, "it is whole when the finger leaves");
-  await swipe(280, 20);
+  await swipe(280, 20, { y: 500 }); // on a channel: a title goes with the finger
   await gone("#left");
   await swipe(340, 60);
   await until(async () => (await boxOf("#right")).right === 390, "the right one");

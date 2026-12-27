@@ -31,7 +31,19 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
      * @param {string} route like "PATCH /channels/:channel". What it names with a colon is taken from the input
      * @param {Record<string, any>} [input] the rest goes in the address of a GET, and in the body of the others
      */
-    async call(route, input = {}) {
+    async call(route, input) {
+      const output = await (await gateway.ask(route, input)).json();
+      if (route === "POST /sessions") gateway.token = output.token;
+      return output;
+    },
+    /** The file that a route answers. It has no type, so a browser never opens it as a page. @returns {Promise<{ name: string, blob: Blob }>} */
+    async download(route, input) {
+      const response = await gateway.ask(route, input);
+      const [, name] = response.headers.get("content-disposition")?.match(/filename\*=UTF-8''([^;]+)/) ?? [];
+      return { name: name ? decodeURIComponent(name) : "file", blob: new Blob([await response.arrayBuffer()]) };
+    },
+    /** What a route answers, as it comes. It throws what went wrong. */
+    async ask(route, input = {}) {
       const [method, pattern] = route.split(" ");
       const rest = { ...input };
       const path = pattern.replace(/:(\w+)/g, (_, name) => {
@@ -40,10 +52,7 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
         return value === undefined ? ":" : encodeURIComponent(value); // a value is encoded, so it is never one
       });
       const query = new URLSearchParams(Object.entries(rest).filter(([, value]) => value !== undefined)).toString();
-      const response = await request(method, method === "GET" && query ? `${path}?${query}` : path, method === "GET" ? undefined : JSON.stringify(rest));
-      const output = await (await checked(response)).json();
-      if (route === "POST /sessions") gateway.token = output.token;
-      return output;
+      return checked(await request(method, method === "GET" && query ? `${path}?${query}` : path, method === "GET" ? undefined : JSON.stringify(rest)));
     },
     /**
      * Opens GET /events. It throws if the gateway does not give it.

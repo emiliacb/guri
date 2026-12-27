@@ -6,7 +6,7 @@ import { createGateway, until } from "../setup.js";
 
 setDefaultTimeout(20_000);
 const RIGHT = [1100, 300];
-const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Favorites", "Channels", "Direct messages"]], ["right", ["Agents"]]]);
+const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages"]], ["right", ["Agents"]]]);
 const guri = createGateway();
 const desktop = createDesktop(guri, undefined, ["1240", "760"]);
 const { ask, hear, key, nodes, press, sees } = desktop;
