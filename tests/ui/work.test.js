@@ -42,12 +42,12 @@ test("the right sidebar says that nothing needs the person, and then has each ta
   work({
     prices: { agent: "helper", state: "needs", needs: prices },
     header: { agent: "guri", state: "working", step: "Using bash", since: at - 65_000 },
-    publish: { agent: "guri", state: "waiting", step: "After header" },
+    publish: { agent: "guri", state: "todo", step: "After header" },
     texts: { agent: "guri", state: "done", result: "four lines" },
     days: { agent: "guri", state: "archived" },
   });
   await sees("Needs attention");
-  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "Waiting", "After header", "Done", "Goal met", "▸ Archived"]) await sees(text);
+  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "To do", "After header", "Done", "Goal met", "▸ Archived"]) await sees(text);
   expect(terminal.listed().join()).not.toContain("prices"); // they are not with the conversations
 });
 
@@ -114,8 +114,8 @@ test("one that failed says it and how to go on, and one that is done says how to
 });
 
 test("one that waits for a time says it", async () => {
-  work({ mail: { agent: "guri", state: "waiting", step: "Waits until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
-  await until(() => /Waits until 31 Jan/.test(seen()), () => seen());
+  work({ mail: { agent: "guri", state: "waiting", step: "Waiting until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
+  await until(() => /Waiting until 31 Jan/.test(seen()), () => seen());
 });
 
 test("the one that works is stopped or archived in its row", async () => {
