@@ -26,9 +26,9 @@ export function createAgents(app, choose) {
      * @param {boolean} [chosen] whether they have the keys
      */
     update(tabs, chosen = false) {
-      if (isNew(node, "tabs", [phone.matches, ...tabs.map(({ path, mark }) => [path, mark, path && app.colorOf(path)])])) node.replaceChildren(...tabs.map(({ title, path, mark }) => {
+      if (isNew(node, "tabs", [phone.matches, ...tabs.map(({ path }) => [path, path && app.colorOf(path)])])) node.replaceChildren(...tabs.map(({ title, path }) => {
         const name = path ? `The work of ${title}` : "The work of all the agents";
-        return Object.assign(button("agent", "agent", path ? avatar(app, path, "", mark) : phone.matches ? icon("users", { size: 20 }) : title, newsDot()), { agent: path, title: name, ariaLabel: name });
+        return Object.assign(button("agent", "agent", path ? avatar(app, path) : phone.matches ? icon("users", { size: 20 }) : title, newsDot()), { agent: path, title: name, ariaLabel: name });
       }));
       for (const [i, { current, news }] of tabs.entries()) {
         node.children[i].ariaPressed = String(current);

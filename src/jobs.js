@@ -106,8 +106,6 @@ export function workOf(places, agents, { only, isFolded = () => true } = {}) {
   const others = goals.filter((place) => !hasProgress(place))
     .map((place) => ({ ...place, agent: place.name.startsWith("@") ? place.name.slice(1).split("/")[0] : undefined, title: titleIn(place), text: line(place.goal), part: "goals" }))
     .filter(({ agent }) => !current || agent === current);
-  /** Some of its letters, if the first one is not enough to tell it from the others. */
-  const markOf = (name) => bots.some((other) => other !== name && other[0] === name[0]) ? name[0].toUpperCase() + name.slice(1, 2) : undefined;
   const below = (part) => {
     const inside = rowsIn(part);
     const folded = isFolded(part);
@@ -115,7 +113,7 @@ export function workOf(places, agents, { only, isFolded = () => true } = {}) {
   };
 
   return {
-    tabs: [{ title: "All", current: !current }, ...bots.map((name) => ({ title: name, path: name, mark: markOf(name), current: name === current, news: needy(name) }))],
+    tabs: [{ title: "All", current: !current }, ...bots.map((name) => ({ title: name, path: name, current: name === current, news: needy(name) }))],
     rows: [...["needs", "working", "stopped"].flatMap(rowsIn), ...others, ...FOLDED.flatMap(below)],
   };
 }

@@ -26,6 +26,7 @@ export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withChats } from 
 export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { HOLD_MS, canPin, optionsHere } from "./options.js";
 export { titleOf } from "./view.js";
+export { critterOf } from "./critters.js";
 export { colorOf, isAgent } from "./who.js";
 export { PIXELS, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
