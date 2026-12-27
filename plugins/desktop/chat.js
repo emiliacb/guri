@@ -11,6 +11,7 @@ import { createForm } from "./form.js";
 import { goalTree, headerTree } from "./header.js";
 import { createImages } from "./images.js";
 import { createKeys, pressedFor, signs } from "./keys.js";
+import { createWindowPreviews } from "./previews.js";
 import { leftTree } from "./left.js";
 import { selectedText } from "./markdown.js";
 import { createNaming } from "./naming.js";
@@ -53,6 +54,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section) });
   const shift = createShift({ navigation, redraw });
   const work = createWork(app, redraw);
+  const previews = createWindowPreviews({ app, window, redraw });
   const edges = createEdges({ window, saved, save });
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
@@ -67,7 +69,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   const writer = createWriter({ window, focus(key) { focus = key; }, within: () => pageKey(state.channel) });
   const writing = createWriting({ app, center: navigation.center, field: writer, redraw });
-  const center = createCenter({ app, window, navigation, menu, form, edits, writing, redraw });
+  const center = createCenter({ app, window, navigation, menu, form, edits, writing, previews, redraw });
   const unfolded = new Set(); // the groups of chats whose chats are seen
   const isOpen = (key) => unfolded.has(key);
   let focused = true;
@@ -186,7 +188,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves(), keysOf("home"), shift.now()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), search: keysOf("search"), room }),
         goal,
-        isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer]),
+        isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree({ ...app, previews: previews.inMessages }, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer]),
       right && col({ key: "right", w: edges.width("right"), tall: true, enter: "right", there }, part("right"), edge("right"))),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
@@ -205,7 +207,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     const asked = navigation.question.shown();
     const answer = asked?.choices[asked.chosen]?.number;
     const picked = state.channel === null && navigation.picked();
-    const next = at >= 0 ? `word ${at}` : picked ? `talk ${picked}` : String(navigation.center.chosen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
+    const next = at >= 0 ? `word ${at}` : picked ? `talk ${picked}` : String(navigation.center.seen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
     const [, heading] = /^heading (\d+)$/.exec(next) ?? [];
     const isWritten = navigation.center.shown()?.page?.mode !== "preview" && writer.isReady();
     if (found !== navigation.center.found()) window.send({ center: `around ${next}` });
@@ -394,7 +396,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
     else if (name === "attach" && files?.length) attach(() => images.attach(files));
     else if (name === "sticker" && files?.length) stickers.make(files);
-    else if (name === "copy" && more.texts) navigation.copy(selectedText(app, more, app.messages(channel)), copier);
+    else if (name === "copy" && more.texts) navigation.copy(selectedText({ ...app, previews: previews.inMessages }, more, app.messages(channel)), copier);
     else if (name === "write") {
       navigation.center.rest();
       field.replace("", id);
@@ -402,6 +404,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     } else if (name === "paste") attach(() => images.paste(data));
     else if (name === "width") edges.pull(id, more);
     else if (name === "shift") shift.move(id, more);
+    else if (name === "preview") previews.ask(id);
     else if (name === "scrolled") far = Boolean(isFar);
     else if (name === "passed") passed[above ? "add" : "delete"](id);
     else return false;
@@ -412,6 +415,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     focused = isFocused !== false;
     if (said.rubric === false) modes.splice(0, modes.length, ...modesHere()); // the program can say it when the navigation has the list already
     if (said.typed === "find") navigation.type(said.text);
+    if (said.asks) previews.answer(said.asks);
     if (said.typed === NOTE) writing.wrote();
     if (said.within !== undefined) writer.keys(said.within);
     if (said.typed === "draft") {
@@ -420,7 +424,10 @@ export function createChat({ app, window, image, address, saved, save }) {
       navigation.press("typed");
     }
     const [name, ...given] = said.act ?? [];
-    if (name && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) actions[name](...given);
+    if (name && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) {
+      if (!["press", "center", "near", "early"].includes(name)) navigation.center.forget(); // the rest are clicks
+      actions[name](...given);
+    }
     redraw();
   }
 

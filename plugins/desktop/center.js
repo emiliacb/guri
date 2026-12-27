@@ -3,9 +3,9 @@ import { pagesTree } from "./pages.js";
 import { boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
 /**
- * @param {{ app: any, window: any, navigation: any, menu: any, form: any, edits: any, writing: any, redraw: () => void }} options `writing` is what createWriting() has
+ * @param {{ app: any, window: any, navigation: any, menu: any, form: any, edits: any, writing: any, previews: any, redraw: () => void }} options `writing` is what createWriting() has
  */
-export function createCenter({ app, window, navigation, menu, form, edits, writing, redraw }) {
+export function createCenter({ app, window, navigation, menu, form, edits, writing, previews, redraw }) {
   const { state } = app;
   const { center } = navigation;
   const find = (id) => {
@@ -70,20 +70,20 @@ export function createCenter({ app, window, navigation, menu, form, edits, writi
     },
     /** The rest have a field where the person writes. */
     isAlone: center.covers,
-    /** The letters do more with what is chosen. */
+    /** The arrows choose, and then the letters do more with what they chose, but not on a page. */
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());
       const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x", ...(center.shown()?.kind === "board" ? [app.master()] : [])].map((key) => [key, ["press", key]]));
       if (center.holds()) return { ...pressed, enter: ["press", "enter"] };
-      const more = chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) ?? [];
+      const more = center.takesLetters() && chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) || [];
       const found = center.shown()?.kind === "pages" && { "/": ["press", "/"] };
       if (chosen) return { ...pressed, ...found, enter: ["center", "enter"], ...Object.fromEntries(more) };
-      return center.covers() ? pressed : { ...found };
+      return center.hasKeys() ? { ...pressed, ...found } : {};
     },
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
     tree({ view, title }, room, moves) {
-      if (view.kind === "pages") return pagesTree(app, view, { written: view.page && { ...writing.update(view.page.text, view.page.mode), isPlain: !window.hasRubric }, chosen: center.chosen() });
+      if (view.kind === "pages") return pagesTree(app, view, { written: view.page && { ...writing.update(view.page.text, view.page.mode), isPlain: !window.hasRubric }, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined });
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);
       return (view.kind === "board" ? boardTree(app, view, center.chosen(), room, moves) : listTree(view, center.chosen()));

@@ -9,6 +9,7 @@ import { isNew } from "./keep.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { drawTogether } from "./chats.js";
+import { createPagePreviews } from "./previews.js";
 import { createTurns, isAsked } from "./turns.js";
 import { workNode } from "./work.js";
 
@@ -39,7 +40,7 @@ function cardNode({ name, status, count, last }, { who = [], opened = 0, author,
 }
 
 /** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string, together?: any }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, and `together` the chats that it is the first one of */
-function updateMessage(node, message, { again, picked, peek, doing, together }, app) {
+function updateMessage(node, message, { again, picked, peek, doing, together }, app, previews) {
   const { person, author, at, color, thread, content: { system, child, text, images, sticker, quote } } = message;
   const [side, body] = node.children;
   const [who, quoted, words, answers, acts] = body.children;
@@ -61,7 +62,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
   answers.hidden = !thread;
   if (thread && isNew(node, "thread", thread.count)) answers.replaceChildren(icon("message", { size: 13 }), answersOf(thread));
   if (together) drawTogether(words, together, app);
-  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker })));
+  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker }, previews)));
 }
 
 /**
@@ -122,6 +123,20 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     return node && { node, at: node.getBoundingClientRect().top };
   }
 
+  /** Something in the conversation gets another height. What is above the screen moves nothing in it, and who is at the end stays there. */
+  function hold(node, change) {
+    // Also what is in the message that stays is above all that is read, though it is seen at the top.
+    const isAbove = node.getBoundingClientRect().bottom <= scroll.getBoundingClientRect().top || Boolean(node.closest(".message.stuck"));
+    const { scrollTop } = scroll;
+    change();
+    if (!node.isConnected || !scroll.clientHeight) return;
+    if (state.scroll > AT_END && !isAbove) {
+      scroll.scrollTop = scrollTop;
+      state.scroll = Math.max(0, scroll.scrollHeight - scroll.clientHeight - scrollTop);
+    } else scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight - (state.scroll ?? 0);
+  }
+  const previews = createPagePreviews(app).inMessages(scroll, hold);
+
   function howOf({ message, again, chats, text }) {
     const { child } = message.content;
     if (chats) {
@@ -152,7 +167,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
         const { type, message, chats } = block;
         if (message) {
           node.chats = chats;
-          updateMessage(node, message, howOf(block), app);
+          updateMessage(node, message, howOf(block), app, previews);
           updateEdits(node.querySelector(".edits"), message, app);
         }
         if (type !== "reply" || !isNew(node, "who", [doing.bot, doing.color])) return;

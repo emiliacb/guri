@@ -1,5 +1,5 @@
 /** The text of a message, as the nodes that draw it. */
-import { pageOf, parseMarkdown } from "guri/ui";
+import { PICTURE, leadsToPicture, pageOf, parseMarkdown, partsOf, previewPath } from "guri/ui";
 import { col, row, stickerNode, text } from "./elements.js";
 
 const SIZE = 15;
@@ -8,6 +8,8 @@ const HEADINGS = [{ size: 19.05, track: -0.01 }, { size: 16.95 }];
 const LINK = /\[\[([^[\]\n]+)\]\]/; // to another page, in one
 const LARGEST = { width: 420, height: 320 }; // of an image
 const STICKER = 160;
+const LARGEST_PREVIEW = { width: WIDEST, height: 480 }; // as Rubric draws it
+const CARD = { h: 103, maxw: 510 }; // the same, with the space around it
 
 const isPage = ({ pages }) => Boolean(pages); // only pages.js gives them
 
@@ -17,13 +19,34 @@ function linked(app, run) {
   return run.s.split(LINK).flatMap((s, i) => i % 2 ? [{ ...run, s, ...(!pageOf(app.pages, s) ? { color: "quiet", dashed: true, under: "quiet", help: "There is no page with this name. A click makes it" } : { color: "accent", under: "accent" }), ...(app.chosen === `link ${s.trim()}` && { fill: "selected" }), do: ["center", "follow", `link ${s.trim()}`] }] : s ? [{ ...run, s }] : []);
 }
 
-const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, code, href }) => linked(app, {
-  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && { do: ["open", href], under: "quiet", thick: true, help: href }),
+const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, code, bare, href }) => linked(app, {
+  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && !(bare && isPage(app)) && { do: ["open", href], under: "quiet", thick: true, help: href }),
 }));
 
 const lineOf = (app) => isPage(app) ? 24 : 22.5;
 
 const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), size: SIZE, line: lineOf(app), color: "text", wrap: true, anywhere: true, pretty: true, select: true, wide: true, ...props });
+
+const wordsOf = (spans) => spans.map(({ text }) => text).join("");
+
+/** What an address shows: its picture, or its card, which Rubric draws and asks for. */
+function previewNode(app, { address, spans }, key) {
+  const words = wordsOf(spans);
+  const card = app.previews.card(address);
+  const largest = isPage(app) ? LARGEST_PREVIEW : PICTURE;
+  if (card === undefined && !isPage(app)) return col({ key: `${key} waits`, wide: true, ...(leadsToPicture(address) ? { h: PICTURE.height, maxw: PICTURE.width, radius: 10, fill: "hover" } : CARD), nears: ["preview", address] }); // its space, until it is near the screen and arrives
+  if (!card?.isPicture) return { t: "card", key: `${key} card`, path: previewPath(address), words, target: address };
+  const { width = 16 * largest.height / 9, height = largest.height } = card;
+  return { ...imageNode(app, card.picture, [width, height], `${key} picture`, largest), fill: undefined, radius: undefined, label: words, help: address, do: ["open", address], instead: written(app, spans) };
+}
+
+/** A text with its previews between its words. */
+function withPreviews(app, spans, key, props) {
+  const parts = app.previews ? partsOf(spans, (address) => app.previews.card(address) !== null) : [];
+  if (!parts.some(({ address }) => address)) return written(app, spans, props);
+  const said = parts.map((part) => part.address ? part : { spans: part.spans.map((span, i, { length }) => ({ ...span, text: i && i < length - 1 ? span.text : i ? span.text.trimEnd() : length > 1 ? span.text.trimStart() : span.text.trim() })) });
+  return col({ wide: true }, said.map((part, i) => part.address ? previewNode(app, part, `${key} ${i}`) : wordsOf(part.spans).trim() && written(app, part.spans, props)));
+}
 
 const MAX_COLUMNS = 50; // each row has a cell in every column, so without it a short message with one very wide row takes all the memory
 
@@ -39,10 +62,10 @@ function tableNode(app, { rows, align }, key) {
 }
 
 function blockNode(app, block, key) {
-  if (block.type === "paragraph") return written(app, block.spans);
+  if (block.type === "paragraph") return withPreviews(app, block.spans, key);
   if (block.type === "heading") {
     const look = block.level === 1 && isPage(app) ? { size: 17, weight: 600, track: -0.01 } : { size: SIZE, weight: 650, ...HEADINGS[block.level - 1] };
-    return written(app, block.spans, { ...look, line: look.size * 1.4, role: "heading", level: block.level });
+    return withPreviews(app, block.spans, key, { ...look, line: look.size * 1.4, role: "heading", level: block.level });
   }
   if (block.type === "rule") return col({ h: 1, wide: true, fill: "line" });
   if (block.type === "quote") return row({ middle: false, gap: 12, wide: true }, col({ w: 2, fill: "line" }), col({ grow: 1, basis: 0, shrink: true, gap: 8 }, nodesOf(app, block.blocks, key)));

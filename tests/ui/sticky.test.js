@@ -206,6 +206,7 @@ test("a link that gets the keys in the part that is not seen is brought into vie
   await value('document.querySelector("#thread .message.asked a").focus({ focusVisible: true })');
   await frames();
   expect(await value('((link) => { const { x, y, width, height } = link.getBoundingClientRect(); return link.contains(document.elementFromPoint(x + width / 2, y + height / 2)); })(document.querySelector("#thread .message.asked a"))')).toBe(true);
+  await click("#field");
   await write("#sales");
   await opens("#sales");
   await still();

@@ -4,7 +4,7 @@ const TALL = 0.7; // of the screen: a longer one is read to its end before it tu
 const BELOW = 10; // pixels under the one line that stays, as much as is over its name
 const PICTURE = 44; // pixels, the height of one that stays
 
-const STATES = ["tall", "cut", "moves"]; // what read() finds of a message that stays
+const STATES = ["tall", "cut", "moves", "worded"]; // what read() finds of a message that stays
 
 export const isAsked = (message) => Boolean(message?.person && !message.content.child);
 
@@ -60,13 +60,14 @@ export function createTurns(scroll, messages) {
     const picture = first?.matches(".picture, .sticker");
     const head = node.classList.contains("again") ? who.offsetHeight : 0;
     const quote = quoted.hidden ? 0 : text.offsetTop - quoted.offsetTop;
-    const line = firstLine(first, text);
+    const preview = first?.firstChild instanceof Element && first.firstChild.matches("a.preview") ? first.firstChild : undefined; // its words stay, and not what it shows
+    const line = preview ? lineOf(first) : firstLine(first, text);
     const full = node.offsetHeight;
     const small = body.offsetTop + text.offsetTop - quote + head + line + BELOW;
     const cut = Math.max(0, full - small);
-    const px = Object.entries({ small, cut, over: Math.max(0, small - full), lift: head - quote, line: text.offsetTop + line, row: line, end: endOfLine(first, text, body) }).map(([name, value]) => [`stay-${name}`, `${value}px`]);
+    const px = Object.entries({ small, cut, over: Math.max(0, small - full), lift: head - quote, line: text.offsetTop + line, row: line, end: preview ? 0 : endOfLine(first, text, body) }).map(([name, value]) => [`stay-${name}`, `${value}px`]);
     const values = [...px, ["stay-scale", picture ? line / first.offsetHeight : 1], ["stay-back", first?.matches(".code") ? "var(--raised)" : "var(--back)"]];
-    return { node, cut, values, full, more: full + head - small + BELOW > 2 };
+    return { node, cut, values, full, words: preview?.dataset.words, more: full + head - small + BELOW > 2 };
   }
 
   /** Chrome keeps where a scroll animation began and ended when only its sizes change, so it is made again. */
@@ -78,11 +79,12 @@ export function createTurns(scroll, messages) {
 
   /** All are read before one is written, or each would make the browser lay out the page again. */
   function measure(nodes) {
-    for (const { node, cut, values, full, more } of nodes.map(read).filter(Boolean)) {
+    for (const { node, cut, values, full, words, more } of nodes.map(read).filter(Boolean)) {
       for (const [name, value] of values) node.style.setProperty(`--${name}`, value);
       if (node.cut !== cut && node.parentElement.classList.contains("near")) restart(node.parentElement);
       Object.assign(node, { cut, full });
-      node.kept = [isTall(node) && "tall", more && "cut", cut > 0 && "moves"]; // cut: there is more than what stays
+      node.kept = [isTall(node) && "tall", more && "cut", cut > 0 && "moves", words !== undefined && "worded"]; // cut: there is more than what stays
+      if (words !== undefined) node.children[1].dataset.words = words;
       for (const name of STATES) node.classList.toggle(name, node.kept.includes(name));
     }
   }
