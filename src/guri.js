@@ -805,8 +805,7 @@ export class Guri extends Db {
 
   /** Reads every message once, for the bots that have not read them. */
   load(...bots) {
-    const fresh = bots.filter((bot) => !this.bots.has(bot));
-    for (const bot of fresh) this.bots.add(bot);
+    const fresh = bots.filter((bot) => !this.bots.has(bot) && this.bots.add(bot));
     if (fresh.length) for (const message of this.each("TRUE")) for (const bot of fresh) this.show(bot, message);
   }
 
@@ -948,7 +947,8 @@ export class Guri extends Db {
   }
 }
 
-export { sizesIn } from "./gateway.js";
+export { runProgram, sizesIn } from "./gateway.js";
 export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
+export { WORKSPACE, linesTo, quote, ranOf, scriptOf } from "./shell.js";
 export { Fatal, readJson, writeWhole };

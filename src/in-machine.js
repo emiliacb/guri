@@ -109,9 +109,9 @@ async function runWhole({ command: [name, ...args], env, input, only, hide, maxC
     await stop(program);
     break;
   }
-  const code = await ended;
-  running.delete(program);
-  return { output, code };
+  try { return { output, code: await ended }; } catch ({ message }) {
+    return { output: `${name} could not start in this machine: ${message}`, code: 127 };
+  } finally { running.delete(program); }
 }
 
 /** What the gateway answered and nobody read can have a token of the environment of a command. */
