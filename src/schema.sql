@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS channels (
   -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
   path TEXT NOT NULL UNIQUE,
   -- Where it is in the sidebar on the left. Deleting a status leaves its channels without one. The first level of a private
-  -- conversation shows the status of the agent it is with, and uses this one only to be pinned.
+  -- conversation shows the status of the agent it is with, and uses this one only to be pinned. In a task it is the column of the board
+  -- where somebody put it: to do, in progress, blocked or done. Something new in the task empties it.
   status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What has to be true for it to be done. The bots get this and the rest of the row each time that they answer in the channel.
   goal TEXT,
@@ -125,9 +126,10 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"text": "opened a task", "child": 31}                    the same for a task, which is a channel with a goal where one agent works
   --   {"text": "Write the page", "sent": true, "asked": 8, "task": {"from": 4, "waits": [30]}}
   --                                                             the first message of a task: what to do, the channel where it was asked, and the
-  --                                                             tasks that have to end before. With "archived" when a person ended it
+  --                                                             tasks that have to be done before. With "archived" when a person put it away,
+  --                                                             and in its "as" if it was done, or skipped so what waits for it goes on
   --   {"text": "...", "end": {"done": "..."}}                   how the agent of a task said that it ended: done, failed, or the questions that it asks
-  --   {"text": "...", "sent": true, "asked": 40, "ended": 31}   the result of the task of the channel 31, for the bot that opened it
+  --   {"text": "...", "sent": true, "asked": 40, "from": 31}    what the bot of a task, in the channel 31, sent to the one that opened it, or the other way
   --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z"}
   --                                                             for later, so nobody answers it: a plugin, like routines, writes it again when
   --                                                             its time comes. The other fields that it has are of the plugin

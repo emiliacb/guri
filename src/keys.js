@@ -47,6 +47,7 @@ export const KEYS = {
   Center: [
     { keys: "up down", does: "choose" },
     { keys: "left right", does: "go to another column, or on the tabs to another agent" },
+    { keys: "master", does: "takes a card, and the arrows move it to another column" },
     { keys: "enter", does: "opens" },
     { keys: "e", does: "changes a message" },
     { keys: "c", does: "copies it" },

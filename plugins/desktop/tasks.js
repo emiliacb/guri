@@ -1,5 +1,5 @@
 /** The tasks, where somebody asked for them: one says how it is, and more than one how many are done, with each one inside. */
-import { lineOf, plainText } from "guri/ui";
+import { isMet, lineOf, plainText } from "guri/ui";
 import { avatar, col, icon, row, text } from "./elements.js";
 
 const HIGH = 34;
@@ -23,7 +23,7 @@ export const linesOf = (app, places, picked) => col({ wide: true, maxw: 472, h: 
  * @param {{ key: string, open: boolean, picked?: number }} how whether each one is seen, and the channel that the arrows are on
  */
 export function tasksNode(app, places, { key, open, picked }) {
-  const done = places.filter(({ task }) => task.state === "done").length;
+  const done = places.filter(({ task }) => isMet(task)).length;
   const says = done === places.length ? "All done" : `${done} of ${places.length} done`;
   const isOpen = open || places.some(({ id }) => id === picked);
   return col({ key, wide: true, maxw: 472, ...(places.length > 1 ? { gap: 8 } : { pt: 4 }) },

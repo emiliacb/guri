@@ -84,7 +84,7 @@ test("Ctrl+K searches from any part, and what needs the person goes first, and t
   await chooses("@guri/header");
   await press(ESCAPE);
   await click("Board");
-  await sees("Needs attention");
+  await sees("Blocked");
   await press("\x0b");
   await sees("channel or @agent");
   await press("sales\r");

@@ -5,7 +5,7 @@ import { heightsOf } from "./left.js";
 const LEAST = 4; // points, before it is not a click
 
 /** @param {{ navigation: any, redraw: () => void }} options */
-export function createCarry({ navigation, redraw }) {
+export function createShift({ navigation, redraw }) {
   let carried; // the row by its `id`, how far `by` it is, the one that it is `over`, and while it is on the title the `timer` that says if it `pins`
   const places = () => navigation.sidebar("left").rows.filter(({ apart }) => !apart);
 

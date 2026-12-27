@@ -71,6 +71,7 @@ test("in the page one that is held over the title is pinned, and it is not when 
   say("ana");
   await shows("direct", "helper,ana,guri");
   await shot("pinned");
+  await still();
   await drag("helper", (await boxOf("guri")).y + 12);
   await shows("direct", "ana,guri,helper");
   expect(order()).toBe("ana guri helper");

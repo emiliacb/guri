@@ -215,9 +215,9 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     };
     keep(rows, itemsOf(shown), { ...how, moves });
     if (agents) {
-      const done = shown.rows.filter(({ part }) => part === "done");
-      const go = isNew(archive, "rows", done.map(keyOf)) && moves ? glide(new Map([[archive, archive]])) : undefined;
-      keep(archive, done, how);
+      const archived = shown.rows.filter(({ part }) => part === "archived");
+      const go = isNew(archive, "rows", archived.map(keyOf)) && moves ? glide(new Map([[archive, archive]])) : undefined;
+      keep(archive, archived, how);
       go?.(new Map([[archive, archive]]));
     }
 

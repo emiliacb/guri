@@ -48,7 +48,7 @@ function channelRow(app, item, { current, chosen, carried, marked }) {
   const look = current ? "selected" : "hover";
   const node = row({
     key: `row ${id}`, ...(!depth && { enter: "line" }), h: heightOf(item), pl: depth ? 22 : 8, radius: 8, wide: true, group: true, role: "button", label: title,
-    ...(!carried && { hover: look }), ...(current && { fill: look }), ...(chosen && { ring: true }), do: ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"], carry: ["carry", id] }),
+    ...(!carried && { hover: look }), ...(current && { fill: look }), ...(chosen && { ring: true }), do: ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"], shifts: ["shift", id] }),
     ...(carried && { y: carried.by, fill: "raised", shadow: FLOATING }),
   },
   marked && col({ pin: marked === "before" ? [-1, 6, null, 6] : [null, 6, -1, 6], h: 2, radius: 1, fill: "accent" }),
@@ -61,7 +61,7 @@ function channelRow(app, item, { current, chosen, carried, marked }) {
   return depth ? row({ key: `inside ${id}`, enter: "line", pl: depth * 14, wide: true }, node) : node;
 }
 
-/** @param {any} app @param {any} list what navigation.sidebar() says @param {number} width @param {boolean} moves whether it is the same list as before @param {string} home the keys that go to the start screen @param {any} [carried] the row that the mouse has, as carry.js says */
+/** @param {any} app @param {any} list what navigation.sidebar() says @param {number} width @param {boolean} moves whether it is the same list as before @param {string} home the keys that go to the start screen @param {any} [carried] the row that the mouse has, as shift.js says */
 export function leftTree(app, { rows, current, chosen }, width, moves, home, carried) {
   const places = rows.filter(({ apart }) => !apart);
   const at = cutOf(places);
