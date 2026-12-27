@@ -1,6 +1,7 @@
 /** The side of the gateway of a turn that runs in a machine with inside.js. Its host only has to run a program, with `host/<name>/turn`, and write a file, with `host/<name>/run`. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Fatal } from "./db.js";
 
 const FILES = ["follow.js", "inside.js", "loop.js"];
 const sh = (script) => ["/bin/sh", "-c", script];
@@ -33,7 +34,7 @@ export async function turnInside(guri, path, id, open, who) {
     if (!answers.has(n)) answers.set(n, last = last.then(() => answer(done, !(began && n === 1)))); // one at a time, whatever the program sends
     const next = await answers.get(n);
     // It is there whole or not at all. If the host fails, the program asks again.
-    await guri.call("program/run", { command: sh(`cat > ${folder}/turn/${n}.new && mv ${folder}/turn/${n}.new ${folder}/turn/${n}`), input: JSON.stringify({ next }), seconds: 30 }, inside).catch(() => {});
+    await guri.call("program/run", { command: sh(`cat > ${folder}/turn/${n}.new && mv ${folder}/turn/${n}.new ${folder}/turn/${n}`), input: JSON.stringify({ next }), seconds: 30 }, inside).catch((error) => { if (error instanceof Fatal) throw error; });
   }
 
   const files = FILES.map((name) => `echo ${Buffer.from(readFileSync(join(guri.plugins.root, "src", name))).toString("base64")} | base64 -d > ${folder}/${name}`);
