@@ -2,13 +2,16 @@
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
+use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
 use rubric_window::{HAS_CORE, cards, field::{self, HasField}, options};
+
+mod table;
 
 use crate::chord::chord;
 use crate::drag;
 use crate::motion;
+use crate::tooltip::tooltip;
 use crate::ui::{DRAFT, NOTE, Ui, act, files, number, say, string};
 
 /// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
@@ -46,13 +49,18 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     let note = Cell::new(Some(field::view(ui, cx)));
     let list = if options::is_seen(ui.field()) { options::options(ui, cx) } else { None };
     let drawing = Drawing { ui, note: &note, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
-    cx.help_look(drawing.tooltip());
+    cx.help_look(tooltip(ui, dark, drawing.less));
     cx.focus_ring(2.0, 1.0, drawing.color("accent"));
     if drawing.clicks {
         cx.web_focus();
     }
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
     motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(list).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+}
+
+/// What a field of Rubric shows of another page.
+pub fn embed(ui: &Ui, tree: &Value, dark: bool) -> El {
+    Drawing { ui, note: &Cell::new(None), dark, chosen: false, group: "", less: true, clicks: false }.node(tree)
 }
 
 fn children(node: &Value) -> &[Value] {
@@ -95,25 +103,6 @@ fn align(name: &str) -> Align {
 impl Drawing<'_> {
     fn color(&self, name: &str) -> Color {
         self.ui.color(name, self.dark)
-    }
-
-    fn tooltip(&self) -> HelpLook {
-        HelpLook::system(self.dark)
-            .fill(self.color("raised"))
-            .ink(self.color("text"))
-            .ring(1.0, self.color("line"))
-            .radius(7.0)
-            .padding(10.0, 5.0)
-            .font(TextStyle::new(12.5, 400.0).lh(18.0))
-            .max_width(Some(320.0))
-            .keycaps(Color::srgb(0).alpha(0.0), self.color("quiet"), TextStyle::new(11.5, 400.0).lh(18.0), false)
-            .keycap_shape(18.0, 0.0, 0.0, 0.0, 7.0)
-            .shadows([Shadow { x: 0.0, y: 4.0, blur: 14.0, spread: 0.0, color: Color::srgb(0).alpha(0.14), inset: false }])
-            .margin(8.0)
-            .delay(0.6)
-            .on_focus(true)
-            .skip_delay(0.4)
-            .fade(0.125, 0.125, if self.less { 1.0 } else { 0.97 })
     }
 
     fn part(&self, name: &str) -> El {
@@ -209,39 +198,6 @@ impl Drawing<'_> {
             made = made.on_submit(move |_: &mut Ui, _| act(&what));
         }
         made
-    }
-
-    /// The rows of a table, with each column as wide as in a browser: its longest word, and a part of the room that is left, as large as what it needs to be in one line.
-    fn rows(&self, node: &Value) -> (GridTrack, Vec<El>) {
-        let rows = children(node).chunks(number(node.get("columns")).map_or(1, |columns| columns.max(1.0) as usize));
-        let mut widths = vec![(0.0_f32, 0.0_f32); rows.clone().next().map_or(0, <[Value]>::len)];
-        for cells in rows.clone() {
-            for (cell, width) in cells.iter().zip(&mut widths) {
-                let (least, most) = self.widths(cell);
-                *width = (width.0.max(least), width.1.max(most));
-            }
-        }
-        let (least, most) = widths.iter().fold((0.0, 0.0), |(least, most), one| (least + one.0, most + one.1));
-        let row = |cells: &[Value]| rune::row().children(cells.iter().zip(&widths).map(|(cell, (least, most))| self.node(cell).grow(most - least).flex_basis(*least).min_w(*least)));
-        (GridTrack::minmax(GridTrack::fixed(least), GridTrack::fixed(most)), rows.map(row).collect())
-    }
-
-    /// Of a cell: with its longest word, and in one line or as wide as it can be.
-    fn widths(&self, cell: &Value) -> (f32, f32) {
-        let Some(written) = children(cell).first() else { return (0.0, 0.0) };
-        let size = number(written.get("size")).unwrap_or(14.0);
-        let (mut text, mut spans, mut side) = (String::new(), Vec::new(), number(cell.get("pr")).unwrap_or(0.0));
-        for run in written.get("runs").and_then(Value::as_array).unwrap_or(&[]) {
-            let from = text.len();
-            text.push_str(string(run, "s"));
-            spans.push(span_of(run, from, text.len(), size));
-            if run.get("fill").is_some() {
-                side += size * CODE_SIDE * 2.0;
-            }
-        }
-        let (word, line) = rune::text::content_widths(&text, &spans, self.font(written));
-        let least = if is(written, "anywhere") { 0.0 } else { word + side }.max(number(cell.get("minw")).unwrap_or(0.0));
-        (least, (line + side).min(450.0).max(least))
     }
 
     fn node(&self, node: &Value) -> El {

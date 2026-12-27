@@ -1,6 +1,6 @@
 /** The text of a message, as the nodes that draw it. */
-import { PICTURE, isMissing, leadsToPicture, parseMarkdown, partsOf, previewPath, splitLinks } from "guri/ui";
-import { col, row, stickerNode, text } from "./elements.js";
+import { PICTURE, copiedCode, isMissing, leadsToPicture, parseMarkdown, partsOf, previewPath, splitEmbeds, splitLinks } from "guri/ui";
+import { act, col, iconButton, row, stickerNode, text } from "./elements.js";
 
 const SIZE = 15;
 const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
@@ -16,8 +16,9 @@ const isPage = (app) => Boolean(app.isPage);
 function linked(app, run) {
   if (run.mono || run.do || !app.pages || !run.s.includes("[[")) return [run];
   const pages = app.pages();
-  return splitLinks(run.s).map((part) => {
-    if (typeof part === "string") return { ...run, s: part };
+  return splitLinks(run.s).map((link) => {
+    if (typeof link === "string") return { ...run, s: link };
+    const part = app.embeds?.own(link) ?? link;
     const missing = isMissing(pages, part);
     return { ...run, s: part.words, ...(missing ? { color: "quiet", dashed: true, under: "quiet", help: "There is no page with this name. A click makes it" } : { color: "accent", under: "accent", ...(part.words !== part.to && { help: part.to }) }), ...(app.chosen === `link ${part.to}` && { fill: "selected" }), do: ["center", "link", part.to] };
   });
@@ -44,12 +45,40 @@ function previewNode(app, { address, spans }, key) {
   return { ...imageNode(app, card.picture, [width, height], `${key} picture`, largest), fill: undefined, radius: undefined, label: words, help: address, do: ["open", address], instead: written(app, spans) };
 }
 
-/** A text with its previews between its words. */
+/** What a link with a ! before shows of its page, with a line at its left and a button that opens it. Nothing if it is only a link. */
+function embedNode(app, link, key) {
+  const { isLink, isMissing: isLost, title, text: source, images, inside } = app.embeds.find(link);
+  if (isLink) return undefined;
+  if (isLost) return text(`“${link.to}” was not found`, { size: SIZE, line: lineOf(app), color: "quiet", wrap: true });
+  const [first, ...rest] = [title && text(title, { size: SIZE, line: lineOf(app), weight: 650, wrap: true }), ...(source ? markdownNodes({ ...app, embeds: inside, chosen: undefined }, { text: source, images }, key) : [])].filter(Boolean);
+  return row({ middle: false, gap: 12, wide: true, embeds: true }, col({ w: 2, fill: "line" }),
+    col({ grow: 1, basis: 0, shrink: true, gap: 8 }, first && col({ pr: 36, wide: true }, first), rest), // the button is over the first line, so the rest is as wide as what is around
+    row({ pin: [0, 0, null, null] }, act("arrow-right", `Open ${link.to}`, ["center", "link", link.to], { key: `${key} open` })));
+}
+
+/** The spans of a text, and apart what each link with a ! before shows. */
+function withEmbeds(app, spans, key) {
+  const parts = [{ spans: [] }];
+  for (const span of spans) {
+    const isPlain = Object.keys(span).length === 1;
+    for (const piece of isPlain ? splitEmbeds(span.text) : [span.text]) {
+      const embed = typeof piece !== "string" && embedNode(app, app.embeds.own(piece), `${key} embed ${parts.length}`);
+      if (embed) parts.push({ embed }, { spans: [] });
+      else parts.at(-1).spans.push({ ...span, text: typeof piece === "string" ? piece : `[[${piece.to}|${piece.words}]]` });
+    }
+  }
+  return parts.filter((part) => part.embed || part.spans.length);
+}
+
+/** A text with its previews and what it shows of other pages between its words. */
 function withPreviews(app, spans, key, props) {
-  const parts = app.previews ? partsOf(spans, (address) => app.previews.card(address) !== null) : [];
-  if (!parts.some(({ address }) => address)) return written(app, spans, props);
-  const said = parts.map((part) => part.address ? part : { spans: part.spans.map((span, i, { length }) => ({ ...span, text: i && i < length - 1 ? span.text : i ? span.text.trimEnd() : length > 1 ? span.text.trimStart() : span.text.trim() })) });
-  return col({ wide: true }, said.map((part, i) => part.address ? previewNode(app, part, `${key} ${i}`) : wordsOf(part.spans).trim() && written(app, part.spans, props)));
+  const apart = app.embeds && !props && spans.some(({ text: said }) => said.includes("![[")) ? withEmbeds(app, spans, key) : [{ spans }];
+  const parts = apart.flatMap((part) => part.embed || !app.previews ? [part] : partsOf(part.spans, (address) => app.previews.card(address) !== null));
+  if (!parts.some(({ address, embed }) => address || embed)) return written(app, spans, props);
+  const said = parts.map((part) => part.address || part.embed ? part : { spans: part.spans.map((span, i, { length }) => ({ ...span, text: i && i < length - 1 ? span.text : i ? span.text.trimEnd() : length > 1 ? span.text.trimStart() : span.text.trim() })) });
+  const isWide = parts.some(({ embed }) => embed); // as a code is, and then only its words are not
+  const narrow = (node) => isWide && node ? col({ wide: true, maxw: WIDEST }, node) : node;
+  return col({ wide: true, isWide }, said.map((part, i) => part.embed ?? narrow(part.address ? previewNode(app, part, `${key} ${i}`) : wordsOf(part.spans).trim() && written(app, part.spans, props))));
 }
 
 const MAX_COLUMNS = 50; // each row has a cell in every column, so without it a short message with one very wide row takes all the memory
@@ -65,6 +94,17 @@ function tableNode(app, { rows, align }, key) {
   return { ...col({ scroll: "x", drags: true, key: `${key} table`, wide: true }, rows.flatMap((cells, i) => Array.from({ length: columns }, (_, column) => cell(cells[column], i, column)))), t: "table", columns };
 }
 
+/** The button has its own column, so no text goes below it, also one that is scrolled. */
+function codeNode(app, { language, text: code }, key) {
+  const copy = copiedCode(code);
+  const button = `${key} copy`;
+  return row({ wide: true, middle: false, group: true, fill: "raised", border: "line", radius: 10, py: 1 },
+    col({ grow: 1, basis: 0, shrink: true },
+      language && text(language, { size: 12, line: 15.6, color: "quiet", px: 13, pt: 7 }),
+      col({ scroll: "x", drags: true, key: `${key} code`, wide: true, pl: 13, pr: 12, py: 9 }, text(code.replace(/\t/g, "  "), { mono: true, size: 13.05, line: 20.2275, select: true }))),
+    copy.trim() && col({ pt: 4, pr: 4, hovered: true }, iconButton(app.state?.copied === button ? "check" : "copy", app.state?.copied === button ? "Copied" : "Copy", ["code", button, copy], { size: 14, key: button })));
+}
+
 function blockNode(app, block, key) {
   if (block.type === "paragraph") return withPreviews(app, block.spans, key);
   if (block.type === "heading") {
@@ -73,9 +113,7 @@ function blockNode(app, block, key) {
   }
   if (block.type === "rule") return col({ h: 1, wide: true, fill: "line" });
   if (block.type === "quote") return row({ middle: false, gap: 12, wide: true }, col({ w: 2, fill: "line" }), col({ grow: 1, basis: 0, shrink: true, gap: 8 }, nodesOf(app, block.blocks, key)));
-  if (block.type === "code") return col({ wide: true, fill: "raised", border: "line", radius: 10, py: 1 },
-    block.language && text(block.language, { size: 12, line: 15.6, color: "quiet", px: 13, pt: 7 }),
-    col({ scroll: "x", drags: true, key: `${key} code`, wide: true, px: 13, py: 9 }, text(block.text, { mono: true, size: 13.05, line: 20.2275, select: true })));
+  if (block.type === "code") return codeNode(app, block, key);
   if (block.type === "list") return col({ wide: true }, block.items.map((item, i) => row({ middle: false, wide: true, ...(item.apart && { pt: 6 }) },
     text(item.mark, { size: SIZE, line: lineOf(app), tabular: true, color: "quiet", minw: block.ordered ? 24 : 18.75 }),
     col({ grow: 1, basis: 0, shrink: true }, nodesOf(app, item.blocks, `${key}.${i}`).map((node, at) => item.blocks[at].apart ? col({ pt: 6, wide: true }, node) : node)))));
@@ -102,7 +140,7 @@ export function markdownNodes(app, { text: source, images = {}, sticker }, key) 
   return (names.length ? source.split(new RegExp(`\\[image (${names.join("|")})\\]`)) : [source]).flatMap((piece, i) => {
     if (i % 2) return [imageNode(app, piece, images[piece], `${key} image ${i}`)];
     const blocks = piece.trim() ? parseMarkdown(piece.trim()) : [];
-    return nodesOf(app, blocks, `${key} ${i}`).map((node, at) => ["code", "table"].includes(blocks[at].type) ? node : { ...node, maxw: WIDEST });
+    return nodesOf(app, blocks, `${key} ${i}`).map((node, at) => node.isWide || ["code", "table"].includes(blocks[at].type) ? node : { ...node, maxw: WIDEST });
   });
 }
 

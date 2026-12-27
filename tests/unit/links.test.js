@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { completeLink, createLinkWords, headingAt, headingsOf, linksIn, splitLinks, withoutLinks } from "../../src/links.js";
+import { completeLink, createLinkWords, headingAt, headingsOf, linksIn, splitEmbeds, splitLinks, withoutLinks } from "../../src/links.js";
 
 test("a link says its page, its heading and the words that are seen, and one in a code is not a link", () => {
   expect(linksIn("[[Rome]] [[ rome/Hotels # Near the river |the hotels ]] [[#Food]] `[[no]]`\n```\n[[no]]\n```\n[[ ]")).toEqual([
@@ -9,6 +9,7 @@ test("a link says its page, its heading and the words that are seen, and one in 
   ]);
   expect(splitLinks("a [[B|c]] d").map((part) => part.words ?? part)).toEqual(["a ", "c", " d"]);
   expect(withoutLinks("to [[Rome#Food|eat]] and [[Rome]]")).toBe("to eat and Rome");
+  expect([withoutLinks("a ![[Rome|b]]"), splitLinks("a ![[B]]!").map((part) => part.words ?? part), splitEmbeds("[[a]] ![[B]]").map((part) => part.words ?? part)]).toEqual(["a b", ["a ", "B", "!"], ["[[a]] ", "B"]]);
 });
 
 test("a heading is found without its capitals, accents or signs, the first one of two that are the same, and never in a code", () => {

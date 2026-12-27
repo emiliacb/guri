@@ -51,7 +51,7 @@ async function pageFor(channel, who) {
 }
 
 const treeOf = (pages, above) => pages.filter(({ path }) => path.startsWith(`${above}/`) && !path.slice(above.length + 1).includes("/"))
-  .map(({ id, path, title, link, also }) => ({ name: nameOf(path), title, channel: id, link, also, inside: treeOf(pages, path) }));
+  .map((page) => ({ name: nameOf(page.path), title: page.title, channel: page.id, link: page.link, version: versionOf(page), also: page.also, inside: treeOf(pages, page.path) }));
 
 /**
  * What a page says: the message that was saved as the page, and below it what was written in the channel later, like the answer of an agent.
@@ -71,6 +71,9 @@ function bodyOf({ messages, bots }) {
     changed: last && { by: last.author, at: last.at },
   };
 }
+
+/** Another one each time that what a page says changes. The `from` of a page does not have the changes of what was written below it. */
+const versionOf = (page) => bodyOf(page).parts.map(({ id, edited }) => `${id}.${edited?.versions ?? 1}`).join(" ");
 
 /**
  * Who said last that all that a page says is right: who verified it, or who saved it after, but not who only wrote in its channel. `until` is when that
@@ -134,7 +137,10 @@ function lately(who, pages) {
   ];
 }
 
-const rowsOf = (pages) => [{ name: "Home", title: "Wiki", channel: pages.find(({ path }) => path === ROOT)?.id ?? null, link: ROOT, inside: [] }, ...treeOf(pages, ROOT)];
+function rowsOf(pages) {
+  const home = pages.find(({ path }) => path === ROOT);
+  return [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, version: home && versionOf(home), inside: [] }, ...treeOf(pages, ROOT)];
+}
 
 /** What a link needs, also from a conversation. */
 export async function listed({ of }, who) {

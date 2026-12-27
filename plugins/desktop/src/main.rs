@@ -5,6 +5,7 @@ mod drag;
 mod draw;
 mod headless;
 mod motion;
+mod tooltip;
 mod ui;
 
 use std::io::BufRead;

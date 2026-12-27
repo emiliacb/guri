@@ -22,7 +22,7 @@ const on = (bar) => value(`[...document.querySelectorAll("${bar} [aria-pressed=t
 const written = () => value('[...document.querySelectorAll(".writer > .rubric > div > div")].map((line) => line.textContent).join("\\n")');
 const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`);
 const mode = async (name) => {
-  await click("#header .more button");
+  await click("#header .more");
   await click(".menu .item", name);
   await gone(".menu");
 };
@@ -65,7 +65,7 @@ test("the short bar is only where something is seen selected, and next to the fi
   expect([await value("document.activeElement.ariaLabel"), await isSeen()]).toEqual(["Bold", true]);
   await press("Tab");
   await gone(".selected-bar");
-  expect(await value('Boolean(document.activeElement.closest("#tools"))')).toBe(true);
+  expect(await value('Boolean(document.activeElement.closest("#box .send"))')).toBe(true);
 });
 
 test("the rest is in a menu, which gives the keys and the selection back, and is undone at once", async () => {
