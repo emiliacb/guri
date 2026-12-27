@@ -258,15 +258,16 @@ test("in the terminal the field of a new channel finds the ones that there are, 
 
 test("in the two screens a channel inside the conversation with an agent asks for its goal, and the agent starts", async () => {
   const taskOf = (path) => guri.tasks.rowOf(guri.channelId(path));
+  await browser.press("Escape"); // the left sidebar had the keys
   await browser.write("@guri/plan");
-  await browser.has(".dialog h2", "The goal of @guri/plan");
+  await browser.has("ui-dialog-title", "The goal of @guri/plan");
   await shot("goal");
   await browser.press("Escape");
   await isClosed();
   expect(guri.exists("guri/emilia/plan")).toBe(false);
   await browser.clickOn("#where .place", "#sales");
   await browser.write("@guri/plan");
-  await browser.has(".dialog h2", "The goal of @guri/plan");
+  await browser.has("ui-dialog-title", "The goal of @guri/plan");
   await browser.cdp("Input.insertText", { text: "the plan is written" });
   await browser.has(".option", "the plan is written");
   await browser.press("Enter", "\r");
@@ -285,8 +286,9 @@ test("in the two screens a channel inside the conversation with an agent asks fo
 test("in the browser the plus of an agent asks for a name, and then for the goal", async () => {
   await browser.clickOn("#left .row:not(.plain) .name", "guri", "right");
   await browser.click(".menu .item", "inside");
+  await fieldHas("");
   await browser.write("menu");
-  await browser.has(".dialog h2", "The goal of @guri/menu");
+  await browser.has("ui-dialog-title", "The goal of @guri/menu");
   await browser.write("the menu is chosen");
   await browser.opens("menu");
   expect(guri.tasks.has(guri.channelId("guri/emilia/menu"))).toBe(true);
