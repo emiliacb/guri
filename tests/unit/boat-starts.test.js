@@ -117,3 +117,35 @@ test("with a key that cannot read the limits the machines start, the owner is to
   expect(boat.requests.filter(({ method }) => method === "POST")).toHaveLength(calls);
   close(guri);
 });
+
+test("a command that was stopped while it waited starts no machine", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  const seen = watch(guri);
+  boat.limits = { starts: { day: { limit: 200, used: 200, remaining: 0 } }, startWindowFull: { window: "day", freesAt: new Date(Date.now() + 1_000).toISOString() } };
+  const over = new AbortController();
+  const stopped = guri.call("program/run", { command: ["true"], seconds: 5 }, { ...at(guri), signal: over.signal });
+  stopped.catch(() => {});
+  await until(() => seen.at(-1)?.[0].again);
+  const other = wake(guri, "helper");
+  over.abort();
+  boat.limits = {};
+  await expect(stopped).rejects.toThrow("aborted");
+  await other;
+  expect(boat.boxes.map(({ labels }) => labels.agent)).toEqual(["helper"]);
+  expect(seen.at(-1).map(({ bot }) => bot)).toEqual(["helper"]);
+  close(guri);
+});
+
+test("a machine that somebody deleted in boat gives no place, and the next one does", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  boat.room = 2;
+  await wake(guri);
+  await wake(guri, "helper");
+  Object.assign(boat.boxes[0], { id: "bx_other", labels: {} }); // of somebody else now, and it is still on
+  await wake(guri, "guri", "guri/emilia");
+  expect(boat.boxes.map(({ state }) => state)).toEqual(["ready", "archived", "ready"]);
+  expect(sentTo("/stop")).toHaveLength(2);
+  close(guri);
+});

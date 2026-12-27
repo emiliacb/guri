@@ -179,11 +179,14 @@ async function takePlace(who) {
   const machine = machineOf(its);
   const stop = async () => {
     if (isBusy(who, key)) return false;
-    await send(its, "POST", `/sandboxes/${id}/stop`); // never with `force`, which loses the files
+    const gone = await send(its, "POST", `/sandboxes/${id}/stop`).then(() => false, (error) => { // never with `force`, which loses the files
+      if (error.code !== "not_found") throw error;
+      return true;
+    });
     remember(its, id, Date.now());
     Object.assign(machine, { prepared: false, until: 0, now: undefined, gone: undefined });
     await who.call("agent/machines/refresh");
-    return true;
+    return gone ? takePlace(who) : true; // one that somebody deleted in boat leaves no place
   };
   machine.last = machine.last.then(stop, stop);
   return machine.last.catch(() => false);
@@ -225,6 +228,8 @@ async function startAll(account) {
     }
     const one = queue.find(({ who }) => !who.starter || who.starter === who.person) ?? queue[0]; // what a person wrote goes before what a bot asked for
     try {
+      one.who.signal?.throwIfAborted();
+      if (Date.now() > one.end) throw Object.assign(new Error("boat took too long"), { passing: true });
       const limits = account.blind ? {} : await ask(one.who, "GET", "/limits").catch((error) => {
         if (error.status !== 403) throw error;
         account.blind = true;
@@ -397,7 +402,10 @@ function up(who, seconds, again) {
     try {
       return await start(who, machine, Math.max(seconds, idle));
     } catch (error) {
-      await tell(who, machine, "failed", { text: error.reason ?? error.message, again: error.again });
+      if (who.signal?.aborted) {
+        machine.now = undefined; // somebody stopped it, so nothing failed
+        await who.call("agent/machines/refresh");
+      } else await tell(who, machine, "failed", { text: error.reason ?? error.message, again: error.again });
       throw error;
     }
   };
