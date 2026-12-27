@@ -195,9 +195,11 @@ test("where to be told of what is not seen is chosen once there is a service, al
 test("a person is invited and removed", async () => {
   await go("people");
   await press("\r", "bea\r");
-  await sees("Invite only who could use it");
+  await chooses("✓ Member");
+  await press(DOWN, "\r");
+  await sees("Invite only who you trust");
   await press("\r");
-  await sees("For bea, once and for a day");
+  await sees("For bea, as guest, once and for a day");
   await until(() => readFileSync(copied, "utf8").startsWith(`${guri.url}/#invite=`));
   await press("\r");
   await sees("@bea");
@@ -205,7 +207,9 @@ test("a person is invited and removed", async () => {
   await chooses("@ana");
   await press("\r");
   await title("Settings › People › @ana");
-  await press(DOWN, "\r");
+  await chooses("Role");
+  while (!chosen().includes("[Remove]")) await press(DOWN);
+  await press("\r");
   await sees("@ana loses their access now");
   await press(UP, "\r");
   await sees("ana cannot log in anymore");

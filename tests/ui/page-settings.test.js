@@ -186,7 +186,7 @@ test("a color out of the list is written, and an invitation stays until it is cl
   await type("bea");
   await click(".dialog button", "Invite");
   await has(".dialog code a[target=_blank]", "#invite=");
-  await has(".dialog .said-whole", "For bea, once and for a day. They will");
+  await has(".dialog .said-whole", "For bea, as member, once and for a day. They will");
   await click(".dialog button", "Done");
   await gone(".dialog");
   await has("#page .setting", "@bea");

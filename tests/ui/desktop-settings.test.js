@@ -123,10 +123,10 @@ test("what an agent has is seen when it is opened", async () => {
 test("an invitation asks for a yes, and gives a link to copy", async () => {
   await press("section people");
   await press("Invite: Invite somebody");
-  await sees("Whoever can write to an agent");
+  await sees("Whoever is not a guest");
   await press("save");
   await until(() => shown().includes("/#"), () => shown());
-  expect(shown()).toContain("For somebody new, once and for a day. They");
+  expect(shown()).toContain("For somebody new, as member, once and for a day. They");
   await press("copy the command");
   expect(said("copy")).toContain("/#");
   const link = desktop.nodes().find(({ runs }) => runs?.[0].do?.[0] === "open").runs[0];
