@@ -10,12 +10,13 @@ import { loop } from "./loop.js";
 
 const AGAIN_MS = 30_000; // what is not answered is asked again: the gateway can have closed in the middle
 const LOOK_MS = 50;
+const folder = dirname(process.argv[1]);
 const running = new Set();
 let last = 0;
 
 async function ask(what, input = {}) {
   const n = ++last;
-  const file = join(dirname(process.argv[1]), String(n));
+  const file = join(folder, String(n));
   for (;;) {
     process.stdout.write(`${JSON.stringify({ n, what, input })}\n`);
     for (const end = Date.now() + AGAIN_MS; Date.now() < end; await sleep(LOOK_MS)) {
@@ -49,9 +50,15 @@ function run({ command: [name, ...args], env, seconds, maxChars }) {
   });
 }
 
+/** What the gateway answered and nobody read can have a token of the environment of a command. */
+function end(code) {
+  rmSync(folder, { recursive: true, force: true });
+  process.exit(code);
+}
+
 process.on("SIGTERM", () => {
   running.forEach(kill);
-  process.exit(143);
+  end(143);
 });
 await loop(ask, run);
-process.exit(); // what a command left in the background does not keep it here
+end(0); // what a command left in the background does not keep it here

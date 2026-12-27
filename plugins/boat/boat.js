@@ -445,7 +445,9 @@ export function list(_, { dir, call }) {
   });
 }
 
-const IN_WORKSPACE = `export HOME=${HOME}; mkdir -p ${HOME}/workspace && cd ${HOME}/workspace || exit 1`;
+const OLD = "/home/guri/workspace"; // where the machines that are there since before the whole turns have the files of the agent
+const MOVE = `[ -e ${HOME}/workspace ] || ! sudo test -d ${OLD} || { sudo chown -R user: ${OLD} && sudo mv -n ${OLD} ${HOME}/workspace; } || [ -e ${HOME}/workspace ] || { echo "the files of ${OLD} could not be moved" >&2; exit 1; }`;
+const IN_WORKSPACE = `export HOME=${HOME}; ${MOVE}; mkdir -p ${HOME}/workspace && cd ${HOME}/workspace || exit 1`;
 const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
 
 /** host/boat/run. `Program` in src/gateway.js says what it takes and returns. */
@@ -495,9 +497,10 @@ export async function turn({ command, heard }, who) {
   const { processId } = await ask(who, "POST", `/sandboxes/${id}/commands`, { command: `/bin/bash -c ${quote(`${IN_WORKSPACE}; exec ${command.map(quote).join(" ")}`)}`, detached: true });
   const program = `/sandboxes/${id}/commands/${processId}`;
   const next = { stdoutOffset: 0, stderrOffset: 0 };
-  let [line, errors, cuts, ended] = ["", "", 0, false];
+  let [line, errors, cuts, ended, code] = ["", "", 0, false];
   const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await send(who, "DELETE", program).catch(() => {}); };
   who.signal?.addEventListener("abort", stop);
+  if (who.signal?.aborted) stop(); // while it was starting
 
   /** @returns {Promise<number | undefined>} how the program ended, or nothing if the stream did before */
   async function follow() {
@@ -518,11 +521,16 @@ export async function turn({ command, heard }, who) {
 
   try {
     for (;;) {
-      const code = await follow().catch((error) => { if (error instanceof Fatal || ++cuts > CUTS) throw error; return Bun.sleep(POLL_MS * cuts); });
+      code = await follow().catch((error) => { if (error instanceof Fatal || ++cuts > CUTS) throw error; return Bun.sleep(POLL_MS * cuts); });
       if (code !== undefined) return { code, errors };
     }
   } finally {
     ended = true;
+    for (let tries = 0; code === undefined && tries < CUTS; tries++) { // it was lost, and it would go on alone next to the one that comes after it
+      const gone = await send(who, "DELETE", program).then(() => true, (error) => error.code === "not_found");
+      if (gone) break;
+      await Bun.sleep(POLL_MS);
+    }
     machineOf(who).used = Date.now();
     who.signal?.removeEventListener("abort", stop);
   }

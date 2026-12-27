@@ -65,7 +65,7 @@ export function createWork(guri) {
         return now;
       };
       const whole = guri.setting("in_machine", guri.channelPath(channel)) === "agent"; // it ends as it began, also if the setting changes
-      const doing = trying({ bot, look, next, signal, cut, whole }, work.type === "command" ? command : turn);
+      const doing = trying({ bot, look, next, signal, whole }, work.type === "command" ? command : turn);
       try {
         await Promise.race([doing, cut]); // it saves nothing after the signal
       } catch (error) { if (!signal.aborted && !guri.stopped) giveUp(bot, work, error); }
@@ -79,19 +79,22 @@ export function createWork(guri) {
   /** Runs the loop of a turn in the machine of the bot, or here with only its commands there. */
   async function turn(bot, work, signal, at) {
     const who = whoOf(bot, work, signal);
-    const answers = answersOf(at);
-    const answer = async (what, input) => answers[what](input);
+    const open = (until) => {
+      const answers = answersOf({ ...at, signal: until, look: () => { until.throwIfAborted(); return at.look(); } });
+      return async (what, input) => answers[what](input);
+    };
     at.there ??= (at.whole && await guri.hosts.turnOf(who)) || "";
-    if (at.there) return void await turnInside(guri, at.there, answer, who);
+    if (at.there) return void await turnInside(guri, at.there, open, who);
     Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
-    await loop(answer, (program) => guri.call("program/run", program, who));
+    await loop(open(signal), (program) => guri.call("program/run", program, who));
   }
 
   const giveUp = (bot, work, { message }) => say(bot, work, { text: `${bot} could not finish: ${message}`, system: true, failed: true });
 
   /** Does something, and again after a while if it fails and that can help. */
   async function trying(at, act) {
-    const { bot, look, signal, cut } = at;
+    const { bot, look, signal } = at;
+    const cut = new Promise((done) => signal.addEventListener("abort", done));
     for (const wait of [...RETRY_MS, undefined]) {
       const work = look();
       try { return await act(bot, work, signal, at); } catch (error) {
@@ -148,7 +151,7 @@ export function createWork(guri) {
         signal.throwIfAborted();
         const work = next(); // also while the gateway closes, because it was done
         const [one] = openIn(work, id);
-        if (one) finish(work, one, error === undefined ? { text: commands.get(id).said(ran) } : { text: `Error: ${error}`, failed: true });
+        if (one && commands.has(id)) finish(work, one, error === undefined ? { text: commands.get(id).said(ran) } : { text: `Error: ${error}`, failed: true });
       },
     };
   }
