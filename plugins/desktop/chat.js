@@ -23,7 +23,7 @@ import { HOME, recentTree, underTop } from "./recent.js";
 import { keyOf } from "./rows.js";
 import { createSettings } from "./settings.js";
 import { DRAWER, sideTree } from "./sides.js";
-import { pageKey } from "./pages.js";
+import { headColumn, pageKey } from "./pages.js";
 import { createShift } from "./shift.js";
 import { createStickers } from "./stickers.js";
 import { PAGE, WIDE, machinesTree, threadTree, workTree } from "./thread.js";
@@ -67,6 +67,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
   const places = createPlaces({ parts: () => navigation.parts, menu, redraw, seen });
   const shift = createShift(navigation);
+  const isMoving = () => places.areMoving() || shift.isCarrying();
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
   const stickers = createStickers({ app, window, form, send(words) {
@@ -78,7 +79,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const writer = createWriter({ window, focus(key) { focus = key; }, within: () => pageKey(state.channel) });
   const format = createFormat({ window, menu, writer, focus(key) { focus = key; } });
   const writing = createWriting({ app, center: navigation.center, field: writer, redraw });
-  const center = createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw, saved, save });
+  const center = createCenter({ app, window, navigation, menu, form, format, edits, writing, naming, previews, redraw, saved, save });
   let focused = true;
   let queued = false;
   let closed = false;
@@ -145,7 +146,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     turn = now?.turn;
     if (now && now === small) return void window.write("find", now.start);
     window.forget("find", "naming");
-    isWhole = Boolean(now) && !now.start && !now.stays;
+    isWhole = Boolean(now) && !now.start && !now.over;
     if (now) window.write(now.place ? "find" : "naming", now.start);
     focus = now ? now.place ? "find" : "naming" : focus ?? "draft"; // what closed it can have opened a menu
     small = now;
@@ -218,10 +219,10 @@ export function createChat({ app, window, image, address, saved, save }) {
     const wide = Math.max(LEAST, Math.min(WIDE, window.width - AROUND - (isNarrow() ? 0 : widthOf("right")) - widthOf("left"))); // as with both sidebars, so its lines stay while one comes or goes
     const goal = !center.isAlone() && goalTree(app, wide);
     const isHome = !shownView && channel === null;
-    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: left.focused || chats.focused, wide: isHome ? HOME : wide });
+    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: left.focused || chats.focused, wide: isHome ? HOME : wide, tall: isHome });
     window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, goal, isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : withAbout([shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, top: goal ? 84 : 52, edits, opened: navigation.opened }), composer], !shownView && center.beside(isNarrow()), isNarrow()))); // apart, so what moves in the sidebars does not send the conversation again
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
-      { t: "sides", ...places.now(), ...(!shownView && !isHome && { column: wide }), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },
+      { t: "sides", ...places.now(), ...(shownView?.view.kind === "pages" ? { column: headColumn(room, center.listed(shownView.view, room)), words: 0 } : !shownView && !isHome && { column: wide }), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },
         headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: keysOf("search"), room }),
         part("said")),
       open.right && !right && col({ key: "behind", pin: [0, 0, 0, 0], do: ["side", "right"] }), // not a modal, which would take the keys from the field
@@ -321,6 +322,7 @@ export function createChat({ app, window, image, address, saved, save }) {
 
   const actions = {
     rename: (id) => naming.ask({ at: "header", ...renameOf(app, id, navigation.edit) }),
+    retitle: (id) => naming.ask({ at: "page title", ...renameOf(app, id, navigation.edit) }),
     row(id, where) {
       again(id);
       navigation.click(where, id);
@@ -385,6 +387,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       navigation.choose("right", path || undefined);
       navigation.close();
     },
+    ...shift.does,
     halt: (id) => navigation.edit("DELETE /channels/:channel/turn", { channel: id }),
     opened: (id, to) => navigation.pressOpened({ id, channel: to }),
     turn: navigation.turnOpened,
@@ -483,7 +486,6 @@ export function createChat({ app, window, image, address, saved, save }) {
       focus = "draft"; // what was selected left it without the keys
     } else if (name === "paste") attach(() => images.paste(data));
     else if (name === "width") edges.pull(id, more);
-    else if (name === "shift") shift.move(id, words, more);
     else if (name === "preview") previews.ask(id);
     else if (name === "code") copyCode(id, words);
     else if (name === "scrolled") far = Boolean(isFar);
@@ -521,13 +523,13 @@ export function createChat({ app, window, image, address, saved, save }) {
   }
 
   const clock = setInterval(() => {
-    if (places.areMoving()) return;
+    if (isMoving()) return;
     drawClocks();
     if (center.isLive()) redraw();
   }, 500);
 
   /** What the agents do while a part is carried is drawn when it is in its place. */
-  app.onChange = () => { if (!places.areMoving()) redraw(); };
+  app.onChange = () => { if (!isMoving()) redraw(); };
   app.onStartOver = () => {
     for (const one of [form.close, edits.leave, writing.leave, naming.leave, stickers.leave]) one();
     settings.act("leave");

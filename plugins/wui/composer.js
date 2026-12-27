@@ -1,4 +1,4 @@
-/** Where the person writes: the place that it goes to, the field with what can be added to it, and the row under it. */
+/** Where the person writes: the place that it goes to, and the field with what can be added to it. */
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
@@ -19,13 +19,12 @@ const keyboardClosed = () => new Promise((done) => {
  * @param {object} options
  * @param {HTMLElement} options.where
  * @param {HTMLElement} options.box the field, between the button that adds to it and the one that sends
- * @param {HTMLElement} options.under
  * @param {any} options.field what createDraft() gives
  * @param {any} options.app
  * @param {any} options.work what followWork() gives
  * @param {{ place: (from: Element) => void, host: (from: Element) => void, attach: (files: File[]) => void, stickers: (from: Element) => void, send: () => void, stop: () => void, added: (typing: boolean) => void }} options.on added: the menu of what can be added closed, over a keyboard that was open or not
  */
-export function createComposer({ where, box, under, field, app, work, on }) {
+export function createComposer({ where, box, field, app, work, on }) {
   const { state } = app;
   const files = Object.assign(element("input"), { type: "file", accept: "image/*", multiple: true, hidden: true });
   const place = button("place", "place");
@@ -41,10 +40,9 @@ export function createComposer({ where, box, under, field, app, work, on }) {
   add.setAttribute("aria-haspopup", "menu");
   sending.setAttribute("focusable-when-disabled", "");
   const keys = element("small", "ways");
-  where.append(place);
   box.querySelector("#field").before(add);
   box.append(hint, files);
-  under.append(aside, note, keys);
+  where.append(place, aside, note, keys);
 
   place.addEventListener("click", () => on.place(place));
   host.addEventListener("click", () => on.host(host));

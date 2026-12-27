@@ -1,5 +1,5 @@
 /** The titles of the parts of a sidebar, alone or as tabs, and where a part goes when the mouse leaves it over one of them. */
-import { saysOf, spotOf, without } from "guri/ui";
+import { spotOf, without } from "guri/ui";
 import { rowOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, fit, short } from "./text.js";
@@ -20,7 +20,7 @@ export function targetOf(parts, { id, seen }, over) {
   const at = over?.ids ? rest.findIndex((ids) => ids.some((one) => over.ids.includes(one))) : rest.length;
   const spot = !over || at < 0 ? own : over.is === "with" ? { side: over.side, i: at, join: true } : { side: over.side, i: over.is === "after" ? at + 1 : at };
   const moves = spot.side !== own.side || spot.i !== own.i || Boolean(spot.join) !== Boolean(own.join);
-  return { spot, moves, near: without(seen, id)[spot.side][spot.i], says: `${parts.titleOf(id)}: ${moves ? saysOf(seen, id, spot, parts.titleOf) : "it stays where it is"}` };
+  return { spot, moves, near: without(seen, id)[spot.side][spot.i], says: `${parts.titleOf(id)}: ${moves ? parts.saysAt(id, spot, seen) : "it stays where it is"}` };
 }
 
 /** Some tabs in one row, from the first one that lets the `chosen` one be seen, or the one in `front`. The marks at the ends go to the ones that do not fit. */

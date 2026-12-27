@@ -153,6 +153,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #header h1 > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 > :not(.last) { flex-shrink: 5; }
 #header .last { min-width: 3ch; font-weight: 600; }
+#header h1 .part > *, #header .more > .icon { translate: 0 1px; } /* or they look higher than the middle of their boxes */
 #header h1 .part { display: flex; align-items: center; height: 32px; margin: 0; padding: 0 6px; border-radius: var(--corner); letter-spacing: inherit; }
 #header h1 .said { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 .last { color: var(--text); }
@@ -230,17 +231,20 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   :is(.open, .item, .option, .goal-card, .opened-go, .goal-line, .linked, .me, .here, .place, .tab, .talk, .agent, .up, .act, button.setting):active { background-image: linear-gradient(var(--hover), var(--hover)); }
 }
 
-/* The bar begins where the column does: its first button in the place of the avatars, and the name in the place of the texts. */
+/* The bar begins where the column does, or on a wide screen its name where the texts do, after the button, which is at the end. */
 #chat:not(.home, .paged) :is(#header, #goal) { padding-left: calc((100% - var(--column)) / 2); }
-#chat:not(.home, .paged) #header > :first-child > button { margin: 0 calc(var(--words) - var(--icon-button) / 2 - 16.5px) 0 calc((17px - var(--icon-button)) / 2); }
-#chat:not(.home, .paged) #header { --gap: 8px; } /* the margin above counts on it, also in a narrow window */
+#chat:not(.home, .paged) #header { --gap: 8px; }
 #goal .up:first-child { margin-left: -4px; }
 [data-phone] #chat:not(.home, .paged) #header { --gap: 4px; }
-[data-phone] #chat:not(.home, .paged) #header > :first-child > button { margin: 0 calc(var(--words) - var(--icon-button) - 1px) 0 -3px; } /* its circle is 3 pixels inside */
+
+@media (min-width: 760px) {
+  :root:not([data-phone]) #chat:not(.home, .paged) #header { position: relative; padding-left: max((100% - var(--column)) / 2 + var(--words), var(--icon-button) + 20px); }
+  :root:not([data-phone]) #chat:not(.home, .paged) #header > .side:first-child { position: absolute; inset: 0 auto 0 12px; margin: auto 0; }
+}
 
 /* ─── A page in the place of the conversation ─── */
 
-.paged :is(#goal, #view, #question, #where, #under) { display: none; }
+.paged :is(#goal, #view, #question, #where) { display: none; }
 .reading #view { display: none; }
 .silent footer { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; } /* its field still has the keys */
 .page { flex: 1; min-height: 0; overflow: hidden auto; padding: 36px max(20px, (100% - 640px) / 2) 44px; }

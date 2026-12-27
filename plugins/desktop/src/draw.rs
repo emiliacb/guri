@@ -337,7 +337,13 @@ impl Drawing<'_> {
         }
         if let Some(over) = node.get("over") {
             let (key, side, align, gap) = (string(over, "key"), side(string(over, "side")), align(string(over, "align")), number(over.get("gap")).unwrap_or(6.0));
-            made = if key == "selection" { made.anchored_rect(self.ui.selected.get(), side, align, gap) } else { made.anchored(key.to_string(), side, align, gap) };
+            made = if key == "selection" {
+                made.anchored_rect(self.ui.selected.get(), side, align, gap)
+            } else if over.get("fit") == Some(&Value::Bool(true)) {
+                made.anchored_fit(key.to_string(), side, align, gap).anchored_flip(false) // it stays on that side, and what scrolls in it gets shorter
+            } else {
+                made.anchored(key.to_string(), side, align, gap)
+            };
             made = made.on_press(|_: &mut Ui| {}).focusable(false).preserve_focus_on_press(true); // or a click where it has nothing would be of what is behind
         }
         let (made, fade) = match string(node, "scroll") {
@@ -494,6 +500,10 @@ impl Drawing<'_> {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
         }
         made = drag::drag(node, made, self.ui, self.color("hover"), self.color("accent"));
+        if node.get("carries").is_some() && node.get("tells").is_some() {
+            let (tree, dark, fill) = (sides::bare(node), self.dark, self.color("raised")); // a row has no surface of its own, and the line where it goes is seen beside it
+            made = made.drag_preview_opacity(0.8).drag_ghost_offset(10.0, 0.0).drag_preview(move |ui: &Ui| embed(ui, &tree, dark).fill(fill).shadow(8.0, 24.0, Color::srgb(0).alpha(if dark { 0.55 } else { 0.16 })));
+        }
         if let Some(what) = node.get("scrolled").cloned() {
             let was = Cell::new(is(node, "far"));
             let early = Cell::new(node.get("early").cloned()); // once for each tree: at the very top it stays near after it gets more

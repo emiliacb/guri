@@ -16,9 +16,10 @@ const same = (a, b) => a.side === b.side && a.i === b.i && Boolean(a.join) === B
  * @param {(path: string, input: object) => Promise<any>} options.edit
  * @param {() => void} options.redraw
  * @param {(did: { text: string, undo?: () => void, part?: string }) => void} [options.told] says for a moment what was done, with what takes it back and the `part` that was moved
+ * @param {(id: string) => (() => void) | undefined} [options.favors] what makes the first page of a part a favorite, if it can be one
  * @param {(id: string) => any[]} [options.adds] the options of a part that make something new in it
  */
-export function createParts({ app, edit, redraw, told = () => {}, adds = () => [] }) {
+export function createParts({ app, edit, redraw, told = () => {}, favors = () => undefined, adds = () => [] }) {
   let local; // what the person chose here, until the gateway says it too
   let asked = 0; // how many changes are on their way
   let before; // what the gateway had said when the last one was answered
@@ -80,6 +81,10 @@ export function createParts({ app, edit, redraw, told = () => {}, adds = () => [
     told({ text, undo, part: id });
   }
 
+  /** A wiki that is carried to Favorites is a favorite, and stays where it is. */
+  const favorsAt = (id, spot, seen) => spot.join && without(seen, id)[spot.side][spot.i].includes("favorites") ? favors(id) : undefined;
+  const saysAt = (id, spot, seen) => favorsAt(id, spot, seen) ? "in your favorites" : saysOf(seen, id, spot, titleOf);
+
   function reset() {
     const was = kept() && whole();
     replace();
@@ -121,7 +126,7 @@ export function createParts({ app, edit, redraw, told = () => {}, adds = () => [
   }
 
   return {
-    all, now, places, favorite, titleOf, put, change, options, resets: resetOption,
+    all, now, places, favorite, titleOf, favors, saysAt, put, change, options, resets: resetOption,
     /** What can go in a sidebar that has nothing. */
     door: (side) => inGroups([shows(side), [resetOption]]),
     carried: carrying,
@@ -141,13 +146,13 @@ export function createParts({ app, edit, redraw, told = () => {}, adds = () => [
       if (STEP[key]) carried.to = spots[Math.max(0, Math.min(spots.length - 1, at + STEP[key]))];
       else if (!ACROSS[key]) return undefined;
       else if (carried.to.side !== key) carried.to = spots.find(({ side }) => side === key);
-      return saysOf(seen, id, carried.to, titleOf);
+      return saysAt(id, carried.to, seen);
     },
     /** Leaves it where it is seen, or where it was if it `cancels`. */
     leave(cancels) {
       const { id, to, seen } = carrying() ?? {};
       carried = undefined;
-      if (id && !cancels) put(id, to, seen);
+      if (id && !cancels) (favorsAt(id, to, seen) ?? (() => put(id, to, seen)))();
     },
   };
 }

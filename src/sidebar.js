@@ -160,7 +160,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
 
   // ─── The parts that the person puts there ──────────────────────────────────────────────────────
 
-  const parts = createParts({ app, edit, redraw, told, adds: (id) => [
+  const parts = createParts({ app, edit, redraw, told, favors: (id) => moving.favors(id), adds: (id) => [
     id === "channels" && { title: "New channel…", is: "create", run: () => seek("#") },
     id === "direct" && { title: "Write to somebody…", is: "create", run: () => seek("@") },
     parts.all().find((one) => one.id === id)?.kind === "pages" && { title: "New page", is: "create", run() {
@@ -168,7 +168,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
       redraw();
     } },
   ] });
-  const { groupsAt, openIn, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, isChat, calls, go, view, pages, renaming: () => side?.naming && side.part, centerOpen });
+  const { groupsAt, openIn, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, isChat, calls, go, view, pages, renaming: () => side?.naming && side.part, isOver: () => moving.isOver(), centerOpen });
 
   /**
    * What a side shows, by `groups` as lists.js says, and all of it in one list of `rows`, in the order in which it is seen. The title of a part is a row too.
@@ -332,11 +332,11 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const { rows } = sidebar(where);
     const row = byId(rows, id);
     if (side || (row?.view && !row.header)) enter(where, id);
-    if (index !== undefined && row && !row.view && (!row.apart || row.apart === "favorite")) moving.drop(rows, row, index);
+    if (index !== undefined) row && moving.drop(rows, row, index);
     else if (row) open(row, { clicked: true, action });
   }
 
-  const moving = createMoving({ edit, channels: () => channels(true).items });
+  const moving = createMoving({ app, parts, edit, told: (did) => told?.(did), channels: () => channels(true).items });
 
   /** Where an arrow goes from where the keys are, in the order in which it is seen. */
   function nextStop(shown, step) {
@@ -490,7 +490,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     choose,
     isOpen: () => Boolean(side),
     where: () => side?.where,
-    parts, alone,
+    parts, alone, moving,
     /** Whether the person left a side without any part. */
     isBare,
     close() {
