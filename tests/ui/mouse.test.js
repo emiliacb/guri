@@ -11,7 +11,7 @@ setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const path of ["terminal/trip", "sales"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   await open();
 });
