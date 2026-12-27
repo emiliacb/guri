@@ -14,6 +14,7 @@ import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { renamed } from "./old-config.js";
 import { goOut } from "./out.js";
 import { Plugins, SHARED } from "./plugins.js";
+import { readMachines } from "./rows.js";
 import { SOCKET, serve } from "./server.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { callsOf } from "./turns.js";
@@ -23,6 +24,7 @@ import { serveWeb } from "./web.js";
 
 const RELOAD_MS = 300; // without more changes in the code of the screens
 const CHECK_MS = 5_000;
+const ROOMS_MS = 2_000;
 const MAX_IMAGE = 4 * 1024 * 1024; // bytes of one that is already reduced
 const IMAGE_MARK = /\[image ([0-9a-f]{16}\.jpg)\]/g; // how the text of a message names an image of the images folder
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
@@ -212,6 +214,12 @@ export function openServices(guri) {
   for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) Promise.resolve().then(() => guri.call(path)).catch(({ message }) => console.error(`${path}: ${message}`));
 }
 
+/** Starts what was left, once the hosts say how many turns they take. One that does not answer stops nobody. */
+export async function startWork(guri, most = ROOMS_MS) {
+  await Promise.race([readMachines(guri), Bun.sleep(most)]);
+  guri.pump();
+}
+
 /**
  * @param {Guri} guri
  * @param {boolean} changeKey
@@ -229,7 +237,7 @@ export async function openGateway(guri, changeKey) {
   if (!guri.sealed) console.log("The messages are not encrypted. The owner can do it in the settings, under Encryption.");
   guri.opened = guri.config;
   serve(guri);
-  guri.pump();
+  await startWork(guri);
   guri.bridges.open();
   guri.attention.away.open();
   openServices(guri);

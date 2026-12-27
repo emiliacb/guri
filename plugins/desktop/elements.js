@@ -11,7 +11,7 @@
  * An image has its `name`, what is seen `instead` if it cannot be read, and in `maxw` and `maxh` how large it is, or smaller where it does not fit.
  * A text has `s`, or `runs` of texts, each one with its weight, italic, mono, strike, color, fill, do, help, and the color of the line `under` it, which can be `dashed`. `select` lets the mouse take it, and `together` all the ones inside.
  */
-import { answeredIn, colorOf, isAgent, quotedText } from "guri/ui";
+import { answeredIn, colorOf, critterOf, isAgent, quotedText } from "guri/ui";
 
 /** Shadows: how low, how blurred, and how dark by day and by night. */
 export const LOW = [1, 2, 0.05, 0.05];
@@ -96,20 +96,17 @@ export const longField = (key, { problem, ...what }, save, cancel) => col({ key:
 export const pageField = (key, { problem, ...what }, save, cancel) => ({ ...longText(key, what, save, cancel), maxw: 600, minh: 3 * what.line, hint: "Write…" });
 export const lateNode = (key, { problem, ...what }) => col({ key: `late ${key}`, wide: true, gap: 8, minh: 26 }, problemNode(problem), what.fits.length > 0 && row({ gap: 8 }, fitNodes(key, what)));
 
-const letters = new Intl.Segmenter();
-
 const mixed = (color, other, much) => `#${[1, 3, 5].map((at) => Math.round([color, other].reduce((sum, one, i) => sum + parseInt(one.slice(at, at + 2), 16) * (i ? 1 - much : much), 0)).toString(16).padStart(2, "0")).join("")}`;
 
-const AVATARS = { 16: [5, 9], 18: [6, 10], 20: [6, 11], 26: [8, 12], 32: [9, 14], 34: [9, 15] }; // the radius and the letter of each size
+const AVATARS = { 16: 5, 18: 6, 20: 6, 26: 8, 32: 9, 34: 9 }; // the radius of each size
 
-/** The initial of somebody, or a `mark`: in a circle for a person and in a square for an agent. */
-export function avatar(app, name, size = 20, { mark, ...props } = {}) {
+/** The little animal of somebody: in a circle for a person and in a square for an agent. `svg` goes to the window apart. */
+export function avatar(app, name, size = 20, props) {
   const known = name.replace(/^@/, "").split("/")[0];
-  const [first] = letters.segment(known);
   const color = colorOf(app, known);
-  const [radius, letter] = AVATARS[size];
-  return row({ w: size, h: size, radius: isAgent(app, known) ? radius : size / 2, center: true, fill: `${mixed(color, "#ffffff", 0.16)}|${mixed(color, "#191816", 0.4)}`, ...props },
-    text(mark ?? first?.segment.toUpperCase() ?? "?", { size: letter, line: letter, weight: 650, color: `${mixed(color, "#000000", 0.82)}|${mixed(color, "#ffffff", 0.38)}` }));
+  const radius = isAgent(app, known) ? AVATARS[size] : size / 2;
+  return row({ w: size, h: size, radius, fill: `${mixed(color, "#ffffff", 0.16)}|${mixed(color, "#191816", 0.4)}`, ...props },
+    { t: "image", name: `critter ${color} ${known}`, svg: critterOf(known, color), w: size, h: size, maxw: size, maxh: size, radius });
 }
 
 /** What a sticker is on the screen, or its name between colons if it cannot be read. */
