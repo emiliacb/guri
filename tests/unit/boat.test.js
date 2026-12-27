@@ -3,38 +3,17 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
-import { machineLines } from "../../src/machines.js";
-import { readMachines, seenBy } from "../../src/rows.js";
-import { openBoat } from "../boat.js";
+import { readMachines } from "../../src/rows.js";
+import { RUN, at, lines, openBoat, renew, runs, turnOn, wake, watch } from "../boat.js";
 import { PASSWORD, close, createData, createGuri, lastRead, provider, say, until } from "../setup.js";
 
 let boat;
 afterEach(() => boat.close());
 
-/** With the plugin on, and a second bot, helper. */
-function createOn(options = {}, dir = createData()) {
-  const guri = createGuri(dir);
-  if (!guri.agent("helper")) guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  Object.assign(guri.config, { boat: { url: boat.url, ...options } });
-  guri.config.channels["/"].bots = ["guri", "helper"];
-  guri.saveConfig(guri.config);
-  guri.keys["boat-api-key"] = "boat_test";
-  guri.readPaths();
-  return guri;
-}
-
-const at = (guri, bot = "guri", channel = "terminal", person = "emilia") => ({ bot, person, channel: guri.channelId(channel) });
-/** What the core says when a turn starts. */
-const renew = (guri, ...who) => guri.call("agent/wake", {}, at(guri, ...who));
+const createOn = (...how) => turnOn(boat, ...how);
 const agents = () => boat.boxes.map(({ labels }) => labels.agent).sort();
 /** The machines that started, when they can be used. */
 const ready = (count) => until(() => boat.boxes.length === count && new Set(boat.requests.filter(({ method }) => method === "PATCH").map(({ path }) => path)).size === count, () => `${count} machines`);
-
-/** What a command writes in the machine of an agent for somebody. */
-const runs = (guri, command, ...who) => guri.call("bash/run", { command }, at(guri, ...who));
-const wake = (guri, ...who) => runs(guri, "true", ...who);
-const RUN = [["bash", { command: "true" }]];
-const sentTo = (end) => boat.requests.filter(({ path }) => path.endsWith(end));
 
 test("an agent has another machine in each channel, also inside another one, and for each person", async () => {
   boat = openBoat();
@@ -316,19 +295,7 @@ test("a machine is there for as long as a command can take, even if its idle tim
   close(guri);
 });
 
-/** What a person sees of the machines of a channel, each time that it changes. */
-function watch(guri, person = "emilia", channel = "terminal") {
-  const seen = [];
-  const { onChange } = guri;
-  guri.onChange = () => {
-    onChange();
-    const { machines = [] } = seenBy(guri, person).rows.channel.find(({ id }) => id === guri.channelId(channel));
-    if (JSON.stringify(machines) !== JSON.stringify(seen.at(-1) ?? [])) seen.push(machines);
-  };
-  return seen;
-}
 const states = (seen) => seen.map((machines) => machines.map(({ state }) => state).join());
-const lines = (seen) => machineLines(seen.at(-1)).map(({ text }) => text);
 
 test("the person is told that a machine starts, that it is asleep and that it wakes up", async () => {
   boat = openBoat({ startMs: 700 });
@@ -447,102 +414,5 @@ test("why a machine does not start is said with what to do", async () => {
   boat.fail = () => undefined;
   await runs(guri, "true");
   expect(states(seen).at(-1)).toBe("on");
-  close(guri);
-});
-
-test("nobody starts a machine while the plan has no start left, and what a person wrote goes first", async () => {
-  boat = openBoat();
-  const guri = createOn();
-  const seen = watch(guri);
-  const freesAt = Date.now() + 1_500;
-  boat.limits = { starts: { day: { limit: 200, used: 200, remaining: 0 } }, startWindowFull: { window: "day", freesAt: new Date(freesAt).toISOString() } };
-  const ofBot = guri.call("program/run", { command: ["true"], seconds: 5 }, { ...at(guri, "helper"), person: "guri", starter: "emilia" });
-  await until(() => seen.at(-1)?.[0].again);
-  const ofPerson = wake(guri);
-  await until(() => seen.at(-1)?.length === 2);
-  expect(lines(seen)[0]).toMatch(/^Starting the computer of \w+ for this channel: the starts of the plan of boat are used up for now\. It tries again in \ds$/);
-  await Bun.sleep(300);
-  expect(sentTo("/limits")).toHaveLength(1);
-  expect(boat.boxes).toHaveLength(0);
-  boat.limits = {};
-  await Promise.all([ofBot, ofPerson]);
-  expect(Date.now()).toBeGreaterThanOrEqual(freesAt);
-  expect(boat.boxes.map(({ labels }) => labels.agent)).toEqual(["guri", "helper"]);
-  close(guri);
-});
-
-test("a start that is paid apart is never made, and it says until when", async () => {
-  boat = openBoat();
-  const guri = createOn();
-  const seen = watch(guri);
-  boat.limits = { nextStartDollars: 0.03, startWindowFull: { window: "hour", freesAt: new Date(Date.now() + 1_800_000).toISOString() } };
-  await expect(wake(guri)).rejects.toThrow(/the machine of guri did not start: boat: the plan has no start left \(rate_limited\)\. It can be tried again in 1[78]\d\d s/);
-  await expect(wake(guri, "helper")).rejects.toThrow("no start left");
-  expect(sentTo("/limits")).toHaveLength(1);
-  expect(boat.boxes).toHaveLength(0);
-  expect(lines(seen)[0]).toBe("The computer of guri did not start: the starts of the plan of boat are used up for now. Write to @guri again in 30 min");
-  close(guri);
-});
-
-test("with too many machines at once, the one that was used least recently and does nothing gives its place", async () => {
-  boat = openBoat();
-  const guri = createOn();
-  boat.room = 2;
-  await runs(guri, "echo kept > note");
-  await wake(guri, "helper");
-  await runs(guri, "true", "guri", "guri/emilia");
-  const [first, second, third] = boat.boxes;
-  expect([first, second, third].map(({ state }) => state)).toEqual(["archived", "ready", "ready"]);
-
-  const long = runs(guri, "sleep 1", "helper");
-  expect(await runs(guri, "cat note")).toBe("kept");
-  expect([first, second, third].map(({ state }) => state)).toEqual(["ready", "ready", "archived"]);
-  await long;
-
-  const seen = watch(guri, "emilia", "guri/emilia");
-  const busy = Promise.all([runs(guri, "sleep 1", "helper"), runs(guri, "sleep 1")]);
-  const waits = runs(guri, "true", "guri", "guri/emilia");
-  await until(() => seen.at(-1)?.[0].again);
-  expect(lines(seen)[0]).toContain("too many computers are on at the same time for the plan of boat. It tries again in");
-  const calls = boat.requests.length;
-  await Bun.sleep(700);
-  expect(boat.requests).toHaveLength(calls);
-  await busy;
-  close(guri);
-  waits.catch(() => {});
-}, 20_000);
-
-test("each start is told to boat once, and it is saved why it was", async () => {
-  boat = openBoat();
-  const guri = createOn();
-  await wake(guri);
-  boat.boxes[0].stopsAt = 0;
-  boat.lateMs = 1_200; // it goes on saying that it is archived
-  await renew(guri);
-  await wake(guri);
-  expect(sentTo("/resume")).toHaveLength(1);
-  const { starts } = JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8"));
-  expect(starts.map(({ cause, machine }) => [cause, machine.split("/")[0]])).toEqual([["new", "guri"], ["woken", "guri"]]);
-  close(guri);
-});
-
-test("what an agent is asked keeps its machine on, and starts none", async () => {
-  boat = openBoat();
-  const guri = createOn();
-  await renew(guri);
-  expect(boat.requests).toHaveLength(0);
-  await wake(guri);
-  boat.boxes[0].stopsAt = Date.now() + 5_000;
-  await renew(guri);
-  expect(boat.boxes[0].stopsAt - Date.now()).toBeGreaterThan(1_700_000);
-  close(guri);
-});
-
-test("without the right to read the limits nothing starts, and the person knows what to do", async () => {
-  boat = openBoat();
-  const guri = createOn();
-  boat.fail = ({ path }) => path.endsWith("/limits") ? { status: 403, code: "forbidden" } : undefined;
-  await expect(wake(guri)).rejects.toThrow("Make one that has account.read too");
-  expect(boat.boxes).toHaveLength(0);
   close(guri);
 });

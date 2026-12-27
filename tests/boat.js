@@ -4,7 +4,10 @@
  */
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { machineLines } from "../src/machines.js";
+import { seenBy } from "../src/rows.js";
 import { newFolder } from "./folders.js";
+import { createData, createGuri } from "./setup.js";
 
 const TIMEOUT = `#!/usr/bin/perl
 my (undef, undef, $seconds, @command) = @ARGV;
@@ -139,3 +142,38 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
   server.close = () => http.stop(true);
   return server;
 }
+
+// ─── A guri that uses it ─────────────────────────────────────────────────────────────────────────
+
+/** With the plugin on, and a second bot, helper. */
+export function turnOn(boat, options = {}, dir = createData()) {
+  const guri = createGuri(dir);
+  if (!guri.agent("helper")) guri.saveAgent({ name: "helper", model: "sonnet", password: null });
+  Object.assign(guri.config, { boat: { url: boat.url, ...options } });
+  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.saveConfig(guri.config);
+  guri.keys["boat-api-key"] = "boat_test";
+  guri.readPaths();
+  return guri;
+}
+
+export const at = (guri, bot = "guri", channel = "terminal", person = "emilia") => ({ bot, person, channel: guri.channelId(channel) });
+/** What the core says when a turn starts. */
+export const renew = (guri, ...who) => guri.call("agent/wake", {}, at(guri, ...who));
+/** What a command writes in the machine of an agent for somebody. */
+export const runs = (guri, command, ...who) => guri.call("bash/run", { command }, at(guri, ...who));
+export const wake = (guri, ...who) => runs(guri, "true", ...who);
+export const RUN = [["bash", { command: "true" }]];
+
+/** What a person sees of the machines of a channel, each time that it changes. */
+export function watch(guri, person = "emilia", channel = "terminal") {
+  const seen = [];
+  const { onChange } = guri;
+  guri.onChange = () => {
+    onChange();
+    const { machines = [] } = seenBy(guri, person).rows.channel.find(({ id }) => id === guri.channelId(channel));
+    if (JSON.stringify(machines) !== JSON.stringify(seen.at(-1) ?? [])) seen.push(machines);
+  };
+  return seen;
+}
+export const lines = (seen) => machineLines(seen.at(-1)).map(({ text }) => text);
