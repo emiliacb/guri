@@ -79,6 +79,19 @@ test("only the file of the gateway and a server that the owner named say for who
   expect(waitsOf(behind)).toBe("address 10.9.9.9");
 });
 
+test("behind a proxy that nobody named, wrong passwords make only their name wait, and its header is not believed", async () => {
+  process.env.GURI_PROXIED = "1";
+  try {
+    const behind = gatewayWith({});
+    const to = `http://${behind.config.listen}`;
+    expect(await wrong(to, { "x-forwarded-for": "10.1.1.1" })).toBe(401);
+    for (let i = 0; i < 5; i++) expect(await wrong(to, { "x-forwarded-for": `10.1.1.${i}` })).toBe(429);
+    expect([...behind.sessions.waits.keys()]).toEqual(["name nobody"]);
+    expect((await client(to).login("emilia")).token).toBeString();
+    expect(await client(to).ask("GET /health")).toEqual({ ok: true });
+  } finally { delete process.env.GURI_PROXIED; }
+});
+
 test("the web on a server apart passes on the login, the messages, the images and the stream of two people, and goes on when either opens again", async () => {
   const far = gatewayWith({ proxies: ["127.0.0.1"], wui: { proxies: ["127.0.0.1"] } });
   const port = newPort();
