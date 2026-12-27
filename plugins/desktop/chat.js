@@ -207,7 +207,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     const asked = navigation.question.shown();
     const answer = asked?.choices[asked.chosen]?.number;
     const picked = state.channel === null && navigation.picked();
-    const next = at >= 0 ? `word ${at}` : picked ? `talk ${picked}` : String(navigation.center.chosen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
+    const next = at >= 0 ? `word ${at}` : picked ? `talk ${picked}` : String(navigation.center.seen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
     const [, heading] = /^heading (\d+)$/.exec(next) ?? [];
     const isWritten = navigation.center.shown()?.page?.mode !== "preview" && writer.isReady();
     if (found !== navigation.center.found()) window.send({ center: `around ${next}` });
@@ -423,7 +423,10 @@ export function createChat({ app, window, image, address, saved, save }) {
       navigation.press("typed");
     }
     const [name, ...given] = said.act ?? [];
-    if (name && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) actions[name](...given);
+    if (name && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) {
+      if (!["press", "center", "near", "early"].includes(name)) navigation.center.forget(); // the rest are clicks
+      actions[name](...given);
+    }
     redraw();
   }
 
