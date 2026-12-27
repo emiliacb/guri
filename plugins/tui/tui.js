@@ -18,7 +18,7 @@ import { paint, wrap } from "./markdown.js";
 import { labelOf, loading, messageRows, pinnedRows, quoteRow, tasksRows } from "./message.js";
 import { nameOf } from "./pressed.js";
 import { recentRows } from "./recent.js";
-import { movedParts, selectedParts, selectedText } from "./selection.js";
+import { createSelection } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
 import { clean, fit, safe, short } from "./text.js";
@@ -78,8 +78,8 @@ function openScreen(app, attach, { saved, save }) {
   let pasting = false;
   let pasted; // the text of the paste that is arriving
   let drawn = [];
-  let shown = { rows: [], hits: [], messages: [], sides: [], left: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, and the sidebars go over them
-  let selection; // while the mouse drags it goes from a point `to` another one and the screen stays still, and then it has its `text` and its `parts`
+  let shown = { rows: [], hits: [], messages: [], texts: [], sides: [], left: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, and the sidebars go over them
+  const selection = createSelection(() => settings.isOpen() ? "settings" : `${state.channel} ${center.shown()?.path}`);
   let pressed; // what the mouse is on, until it lets it go
   let ends = false; // whether the other button only ended a drag, so letting it go opens nothing
   let edge; // the sidebar whose edge the mouse has
@@ -130,7 +130,8 @@ function openScreen(app, attach, { saved, save }) {
 
   /** Writes the rows that changed, with the selection over them. */
   function show() {
-    const parts = selection?.parts ? movedParts(shown.rows, selection.parts) : selection?.moved ? selectedParts(shown.rows, selection) : [];
+    if (selection.leaves(shown)) redraw(); // the line below says how to copy it
+    const parts = selection.partsIn(shown);
     const { sides, left } = shown;
     const over = (i) => sides.map(({ column, rows: side }) => i < side.length ? `\x1b[0m\x1b[${column}G${side[i]}` : "").join("");
     const rows = shown.rows.map((row, i) => (left ? `\x1b[${left + 1}G` : "") + row + over(i));
@@ -157,16 +158,14 @@ function openScreen(app, attach, { saved, save }) {
       pressed = hitAt(shown.hits, at, "run");
       edge = hitAt(shown.hits, at, "edge")?.edge;
       if (small && !pressed?.keeps) navigation.leave();
-      if (!isOnSide(at) && !pressed?.drag) selection = { from: point, to: point, moved: false };
-    } else if (selection?.to && (button === 32 || released)) {
-      if (point.row !== selection.to.row || point.column !== selection.to.column) Object.assign(selection, { to: point, moved: true });
+      if (!isOnSide(at) && !pressed?.drag) selection.begin(point);
+    } else if (selection.isDragged() && (button === 32 || released)) {
+      selection.move(point);
     } else if (pressed?.drag && button === 32) {
       drag.move(pressed.drag, hitAt(shown.hits, at, "drag")?.drag, Boolean(hitAt(shown.hits, at, "pins")));
     }
     if (button === 0 && released) {
-      const { moved } = selection ?? {};
-      const text = moved ? selectedText(shown.rows, selection, shown.messages) : "";
-      selection = text.trim() ? { text, parts: selectedParts(shown.rows, selection) } : undefined;
+      const moved = selection.end(shown);
       if (drag.drop()) pressed = undefined;
       else if (!moved && pressed) pressed.run();
       else if (!moved && (!isOnSide(at) || navigation.drawer().items.length)) navigation.close();
@@ -285,12 +284,12 @@ function openScreen(app, attach, { saved, save }) {
 
   function draw() {
     app.look(isFocused() && !center.covers());
-    if (selection?.to) return show();
+    if (selection.isDragged()) return show();
     followSmall();
     const columns = stdout.columns || 80;
     if (settings.isOpen()) {
       const rows = settings.rows(columns, stdout.rows || 24, navigation.done());
-      shown = { rows: rows.map(textOf), hits: hitsOf(rows), messages: [], sides: [], left: 0, cursor: "" };
+      shown = { rows: rows.map(textOf), hits: hitsOf(rows), messages: [], texts: [], sides: [], left: 0, cursor: "" };
       return show();
     }
     const left = taken("left");
@@ -313,7 +312,7 @@ function openScreen(app, attach, { saved, save }) {
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
-    const marked = selection?.text;
+    const marked = selection.text();
     const asks = navigation.question.shown();
     const free = Math.max(0, height - size - 3 - quoted.length);
     const options = asking ? accountRows(asking, width, navigation.press).slice(0, free) : items.length ? drawerRows(items, chosen, free, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : asks && !view ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : [];
@@ -416,7 +415,7 @@ function openScreen(app, attach, { saved, save }) {
     });
     if (view) hits.unshift(...columnsAt(view, width).map((one) => ({ ...one, top: 1, bottom: 1 + room, from: left + one.from, to: left + one.to })), { top: 1, bottom: 1 + room, from: left, to: left + width, wheel: (step) => { places.center.top += step * WHEEL_ROWS; } });
     const cursor = focused || small || writing || (center.hasKeys() && !navigation.asking()) ? "" : `\x1b[${room + options.length + 3 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
-    shown = { rows, hits, messages, sides, left, cursor };
+    shown = { rows, hits, messages, texts, sides, left, cursor };
     show();
   }
 
@@ -432,7 +431,7 @@ function openScreen(app, attach, { saved, save }) {
   }
 
   function scroll(rows) {
-    selection = undefined;
+    selection.clear();
     if (settings.isOpen()) return settings.move(-rows);
     if (center.shown()) places.center.top -= rows;
     else state.scroll += rows;
@@ -490,8 +489,12 @@ function openScreen(app, attach, { saved, save }) {
       return "";
     });
     pending = half;
-    if (text === "\x03" && selection?.text) return void navigation.copy(selection.text, copy);
-    if (text) selection = undefined; // typing gives up the selection
+    const marked = selection.text();
+    if (text) selection.clear(); // typing gives up the selection, and once it is copied Ctrl+C is again what stops or leaves
+    if (text === "\x03" && marked) {
+      navigation.copy(marked, copy);
+      return redraw();
+    }
     for (const part of text.split(/([\uE001\uE002\x00-\x1a\x7f]|\x1b?\x1b\[[\d;]*[A-Za-z~]|\x1bO[A-D]|^\x1b[^\x1b[O]?$)/)) {
       followSmall();
       if (part === PASTE) pasted = "";
@@ -513,7 +516,7 @@ function openScreen(app, attach, { saved, save }) {
       }
     }
   }
-  const onResize = () => { selection = undefined; drawn = []; stdout.write("\x1b[2J"); redraw(); };
+  const onResize = () => { selection.clear(); drawn = []; stdout.write("\x1b[2J"); redraw(); };
   const leave = () => stdout.write(LEAVE);
 
   if (state.draft) editor.write(state.draft);

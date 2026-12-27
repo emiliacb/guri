@@ -20,7 +20,7 @@ pub const SPEAKS: u64 = 4;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     ui.by_keys = true;
-    let selected = if ui.has_selected() { None } else { tx.text_selection() };
+    let selected = if tx.text_focused() { None } else { tx.text_selection() };
     if event.is_command('v') {
         // A field takes the text of the clipboard, and nobody takes its image. With something selected in the conversation no field has the keys.
         let writes = selected.is_some();
