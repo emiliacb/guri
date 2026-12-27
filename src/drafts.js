@@ -1,0 +1,104 @@
+/**
+ * The plugins that somebody made for this guri and that wait for the yes of the owner. They are in the folder `drafts` of the data, where
+ * nothing runs them: here only their plugin.json is read. With the yes the folder goes to `plugins`. The one that it replaces takes its
+ * place as a draft, and one that is taken away is a draft again, so nothing is ever deleted.
+ */
+import { existsSync, lstatSync, readFileSync, readdirSync, renameSync } from "node:fs";
+import { join, relative } from "node:path";
+import { pluginsOf } from "./config.js";
+import { Fatal } from "./db.js";
+
+const NAME = /^[a-z0-9_-]+$/;
+const OPENS = /^(bridge|service)\/|^agent\/[^/]+\/ask$/; // what only starts when the gateway opens
+
+/** @returns {string[]} */
+function filesOf(folder) {
+  if (lstatSync(folder).isSymbolicLink()) throw new Error("it has a link to another place, whose files could change after your yes");
+  return lstatSync(folder).isDirectory() ? readdirSync(folder).sort().flatMap((name) => filesOf(join(folder, name))) : [folder];
+}
+
+/** It changes with any file, so a yes is only for what the owner was looking at. */
+function versionOf(folder) {
+  const hash = new Bun.CryptoHasher("sha256");
+  for (const file of filesOf(folder)) {
+    const content = readFileSync(file);
+    hash.update(`${JSON.stringify(relative(folder, file))} ${content.length}\n`).update(content);
+  }
+  return hash.digest("hex");
+}
+
+/**
+ * @param {import("./guri.js").Guri} guri
+ * @returns {{ name: string, folder: string, title: string, help: string, version?: string, asks?: string, problem?: string }[]} `asks` is what the owner reads before their yes, and one with a `problem` cannot be used
+ */
+export function draftsOf(guri) {
+  const { plugins } = guri;
+  return readdirSync(plugins.drafts).filter((name) => NAME.test(name)).sort().map((name) => {
+    const folder = join(plugins.drafts, name);
+    try {
+      const version = versionOf(folder);
+      if (!existsSync(join(folder, `${name}.js`))) throw new Error(`it has no ${name}.js`);
+      const { about, ...paths } = JSON.parse(readFileSync(join(folder, "plugin.json"), "utf8"));
+      const does = Object.keys(paths);
+      if (!does.length) throw new Error("its plugin.json has no paths");
+      const others = does.filter((path) => (guri.paths.get(path)?.plugin ?? name) !== name || Object.hasOwn(guri.core, path));
+      return {
+        name, folder, version, title: String(about?.title ?? name), help: String(about?.help ?? paths[does[0]]?.help ?? ""),
+        asks: [
+          `It does ${does.join(", ")}.`,
+          others.length && `From now on it does ${others.join(", ")} in place of what does it now.`,
+          plugins.has(name) && (plugins.isOwn(name) ? `The ${name} that you have now goes back to wait here.` : `It is used in place of the ${name} that comes with guri, until you take it away.`),
+          `Its code will run on the computer of the gateway as who opened guri, and it can read everything that guri has. It is in ${folder}.`,
+        ].filter(Boolean).join(" "),
+      };
+    } catch (error) { return { name, folder, title: name, help: "", problem: error.message }; }
+  });
+}
+
+/** Moves folders, and moves them back if what comes after fails. */
+async function moving(guri, name, moves, check) {
+  const made = [];
+  const read = () => { guri.plugins.forgetOne(name); guri.readPaths(); };
+  try {
+    for (const [from, to] of moves) {
+      renameSync(from, to);
+      made.unshift([to, from]);
+    }
+    await check();
+    read();
+  } catch (error) {
+    for (const [from, to] of made) renameSync(from, to);
+    read();
+    throw new Fatal(`${name} stays as it was: ${error.message}`, 409);
+  }
+  guri.onChange();
+  guri.onSettings();
+}
+
+/** The yes of the owner, for the `version` that they saw. */
+export async function useDraft(guri, name, version) {
+  const { plugins } = guri;
+  if (!NAME.test(name) || !existsSync(join(plugins.drafts, name))) throw new Fatal(`there is no draft called ${name}`, 404);
+  const [draft, own, aside] = [join(plugins.drafts, name), join(plugins.own, name), join(plugins.drafts, `.${name}`)];
+  await moving(guri, name, existsSync(own) ? [[own, aside], [draft, own], [aside, draft]] : [[draft, own]], async () => {
+    if (versionOf(own) !== version) throw new Error("it changed since you looked at it. Look at it again");
+    plugins.forgetOne(name);
+    guri.readPaths();
+    const code = await plugins.load(name);
+    for (const { path, plugin, function: run } of plugins.paths()) if (plugin === name && typeof code[run] !== "function") throw new Error(`${path} needs ${run}, and it does not export it`);
+  });
+  const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
+  const waits = plugins.packed && plugins.paths().some(({ plugin, path }) => plugin === name && OPENS.test(path));
+  if (!on) return `${title} is there, but off. Turn it on here.`;
+  return [`${title} is on.`, keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, waits && "Part of it starts when the gateway opens again."].filter(Boolean).join(" ");
+}
+
+/** Takes away one of the folder of the data. The included one with its name, if there is one, is used again. */
+export async function takeAway(guri, name) {
+  const { plugins } = guri;
+  if (!plugins.isOwn(name)) throw new Fatal(plugins.has(name) ? `${name} comes with guri, so it can only be turned off` : `there is no plugin called ${name}`, plugins.has(name) ? 409 : 404);
+  const draft = join(plugins.drafts, name);
+  const to = existsSync(draft) ? `${draft}.${Date.now()}` : draft; // a newer one waits there
+  await moving(guri, name, [[join(plugins.own, name), to]], () => {});
+  return `${name} is not used anymore. Its folder is ${to}.`;
+}

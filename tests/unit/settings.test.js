@@ -139,7 +139,7 @@ test("ana cannot do what is only of the owner", async () => {
 
 test("a bot reaches none of it, also with call", async () => {
   const before = [readFileSync(path, "utf8"), guri.agents().map(({ password }) => password)];
-  const routes = ["GET /settings", "PATCH /config", "PUT /plugins/:name", "POST /links", "DELETE /links/:bridge", "POST /invites", "PUT /agents/:name/password", "DELETE /agents/:name/password", "DELETE /sessions/:id", "PUT /agents/:name/accounts/:model"];
+  const routes = ["GET /settings", "PATCH /config", "PUT /plugins/:name", "PUT /drafts/:name", "DELETE /plugins/:name", "POST /links", "DELETE /links/:bridge", "POST /invites", "PUT /agents/:name/password", "DELETE /agents/:name/password", "DELETE /sessions/:id", "PUT /agents/:name/accounts/:model"];
   for (const route of routes) {
     provider.answers = [[["call", { path: route, input: JSON.stringify({ name: "dice", on: false, effort: "low", bridge: "pigeon", channel: "terminal", id: "others", password: "a new password", old: PASSWORD, model: "mine", secret: "token-x" }) }]], "done"];
     await say(guri, "@guri do it");
