@@ -31,8 +31,8 @@ function cardText({ name, ...child }, picked) {
 /** What a message quotes, in one row. */
 export const quoteRow = (quote, width) => paint(90, short(`▏ ${quote.author ? `${answeredIn(quote, "@")} ` : ""}${clean(quotedText(quote))}`, width));
 
-/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, and a last one if it has a thread. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out. */
-export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false) {
+/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, and a last one if it has a thread. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, and `titleOf` says what the address of a preview is called. */
+export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false, titleOf) {
   const called = picked && !content.child ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
   const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(picked ? 7 : content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
   const text = clean(content.sticker ? `[sticker ${content.text}]` : content.text ?? "");
@@ -40,7 +40,7 @@ export function messageRows({ person, author, content, waiting, color, edited, t
   const indent = Bun.stringWidth(who);
   const above = indent > width / 2; // too narrow to indent
   const room = above ? width : width - indent;
-  const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting);
+  const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting, titleOf, true);
   const says = writtenBy({ person, content });
   if (content.quote) rows.unshift(quoteRow(content.quote, room));
   if (says) rows.push(paint(90, says));

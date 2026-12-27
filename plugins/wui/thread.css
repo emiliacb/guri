@@ -28,6 +28,11 @@
 .system .text, .system .who b { color: var(--quiet); }
 .system .who b { font-weight: 500; }
 .text > :not(.code, .wide, .card, .picture) { max-width: 600px; } /* a longer line is hard to read, but a code or a table needs the room */
+.message .preview { --rubric-picture-height: min(236px, 236 / 420 * (100vw - 75px)); } /* as PICTURE in previews.js of the core, and on a phone what is beside it is 75 pixels */
+.message .preview img { max-width: 420px; }
+.message .preview.waits { display: inline-block; width: 100%; min-height: 6.8em; vertical-align: top; } /* as high as a card with the space around it */
+.message .preview.frame { display: inline-block; width: min(100%, 420px); min-height: var(--rubric-picture-height); vertical-align: top; }
+.message .preview.frame:not(:has(> img)) { border-radius: 10px; background: var(--hover); color: transparent; text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .message.again:hover time { visibility: visible; } }
 [data-by="keys"] .message.again.chosen time { visibility: visible; }
 
