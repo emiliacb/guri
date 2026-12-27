@@ -260,6 +260,17 @@ function byTime(level) {
   return level.sort((a, b) => Boolean(b.pinned) - Boolean(a.pinned) || placeOf(b) - placeOf(a));
 }
 
+/**
+ * The channels inside another one: the last one where somebody wrote goes first, until somebody gives them an order. Then the new ones go at the end.
+ * place() numbers the ones that it orders from 0. Older data can have all the channels numbered at once, where a level in the order of its paths is one that nobody ordered.
+ */
+function byActivity(level) {
+  const placed = level.filter(({ position }) => position !== undefined).sort((a, b) => a.position - b.position);
+  const isByHand = placed[0]?.position === 0 || placed.some(({ path }, i) => path < placed[i - 1]?.path);
+  const placeOf = ({ position }) => isByHand ? position ?? Number.MAX_SAFE_INTEGER : 0;
+  return level.sort((a, b) => placeOf(a) - placeOf(b) || b.last - a.last);
+}
+
 /** "/" is above every first level. */
 const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";
 /** What tells apart the private conversations that go together: the ones of a person with each agent, or the ones inside the same one. */
@@ -519,7 +530,7 @@ export class Guri extends Db {
     const { deadline, goal } = clean;
     if (goal === "" && path.split("/").length > 2 && this.pair(path)) throw new Fatal("a chat inside a private conversation needs a goal", 400);
     const isColumn = this.chats.has(id) && this.chats.isColumn(clean.status);
-    if (isColumn) this.editStatus(clean.status, {});
+    if (isColumn || clean.status === "archived") this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
     if (pinned !== undefined && !other) throw new Fatal("only the conversation with an agent can be pinned", 400);
     if (isColumn) this.chats.put(id, clean.status, by);
@@ -527,7 +538,8 @@ export class Guri extends Db {
     if (other) this.editRow("agents", other.name, { status }, by);
     if (pinned !== undefined) this.pin(id, pinned === true, person);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
-    else if (before !== undefined) this.place("channels", id, before, this.channelRows().filter((row) => !this.pair(row.path)));
+    else if (before !== undefined) this.place("channels", id, before, this.channelsOf(person).filter((row) => !this.pair(row.path) && parentOf(row.path) === parentOf(path)));
+    this.refreshViewOf(path);
     this.onChange();
   }
 
@@ -560,13 +572,14 @@ export class Guri extends Db {
     const [talks, rest] = [[], []];
     for (const row of this.channelRows()) (/^[^/]+\//.test(row.path) && row.path.split("/", 2).every((name) => agents.includes(name)) ? talks : rest).push(row);
     const times = new Map(); // when somebody wrote in each one or inside it, but the work of a chat moves nothing
-    for (const { id, path } of talks) for (let at = path; at !== "/"; at = this.chats.has(id) ? "/" : parentOf(at)) times.set(at, Math.max(times.get(at) ?? 0, counts.get(id)?.last ?? 0));
+    for (const { id, path } of [...talks, ...rest]) for (let at = path; at !== "/"; at = this.chats.has(id) ? "/" : parentOf(at)) times.set(at, Math.max(times.get(at) ?? 0, counts.get(id)?.last ?? 0));
     const known = talks.map((row) => {
       const other = this.agentIn(row.path, person);
       return { ...row, last: times.get(row.path), position: mine[row.id]?.at, ...(other && { status: other.status, pinned: mine[row.id]?.pinned === true || undefined }), nth: agents.indexOf(other?.name) };
     }).sort((a, b) => a.nth - b.nth);
     const levels = [...Map.groupBy(known, ({ path }) => levelOf(path, person)).values()];
-    return [...rest, ...levels.flatMap(byTime)].map(({ position: _, last: __, nth: ___, ...row }) => row);
+    const inside = [...Map.groupBy(rest.map((row) => ({ ...row, last: times.get(row.path) })), ({ path }) => parentOf(path))].flatMap(([above, level]) => above === "/" ? level : byActivity(level));
+    return [...inside, ...levels.flatMap(byTime)].map(({ position: _, last: __, nth: ___, ...row }) => row);
   }
 
   /** Changes the last name of a channel. Its settings are by path, so they go with it. */
