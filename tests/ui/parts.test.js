@@ -137,6 +137,20 @@ test("its border says how much of a list is seen, never less than a few rows", a
   await until(() => !kept().rows.channels, () => JSON.stringify(kept()));
 });
 
+test("a border that is pulled lets go when another screen hides its part", async () => {
+  await reset();
+  await still();
+  const at = await value(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(document.querySelector(".part-border[aria-label='Height of Channels']").getBoundingClientRect())`);
+  await mouse("mouseMoved", at, "none");
+  await mouse("mousePressed", at);
+  await go(at, { ...at, y: at.y - 100 });
+  await guri.call("PATCH /sidebars", { part: "channels", side: "hidden" }, { person: "emilia" });
+  await until(async () => !(await parts()).includes("Channels"), "it is hidden");
+  await until(() => value('!document.documentElement.classList.contains("parts-move")'), "nothing moves anymore");
+  await mouse("mouseReleased", { ...at, y: at.y - 100 });
+  expect(kept().rows).toEqual({});
+});
+
 test("the keys take a part with Space, and it goes with the arrows", async () => {
   await reset();
   await press("ArrowLeft");
@@ -193,6 +207,8 @@ test("a finger takes a part after a moment, and before it the list scrolls", asy
   await touch("touchStart", at);
   await Bun.sleep(400);
   await has(".fly", "Favorites");
+  for (const type of ["pointerup", "pointercancel"]) await value(`dispatchEvent(new PointerEvent("${type}", { pointerId: 99, pointerType: "touch", isPrimary: false }))`); // of another finger, which Chrome does not let a test lift alone
+  expect(await value('document.documentElement.classList.contains("carries")')).toBe(true);
   const to = await headOf("Board");
   await go(at, { ...at, y: to.y - 20 }, { move: (one) => touch("touchMove", one), rests, steps: 20 });
   await touch("touchEnd");

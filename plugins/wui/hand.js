@@ -76,7 +76,7 @@ export function createHand({ stage, parts, sides, on }) {
       x: new Spring(x), y: new Spring(y), scale: new Spring(scale, 0.001), tab: new Spring(isTab ? 1 : 0, 0.004), up: new Spring(0, 0.004),
     };
     node.addEventListener("pointerdown", (event) => {
-      if (!fly.lands || event.button || stage.hand) return;
+      if (!fly.lands || event.button || !event.isPrimary || stage.hand) return;
       event.preventDefault();
       event.stopPropagation();
       catchAgain(fly, event);
@@ -297,6 +297,7 @@ export function createHand({ stage, parts, sides, on }) {
 
   // ─── What the mouse and the finger do ─────────────────────────────────────────────────────────
 
+  const holdStill = (event) => { if (stage.hand && event.cancelable) event.preventDefault(); };
   addEventListener("pointerdown", ({ target, button, isPrimary, clientX: x, clientY: y, pointerType }) => {
     isDropped = false;
     const head = target.closest?.(".part-top");
@@ -310,7 +311,7 @@ export function createHand({ stage, parts, sides, on }) {
     part.node.classList.add("pressed");
     stage.wake();
     if (!mine.isTouch) return;
-    target.addEventListener("touchmove", (event) => { if (stage.hand && event.cancelable) event.preventDefault(); }, { passive: false }); // its own events go on also if it is drawn again
+    target.addEventListener("touchmove", holdStill, { passive: false }); // its own events go on also if it is drawn again
     mine.timer = setTimeout(() => {
       if (press !== mine || stage.hand) return;
       mine.isOn = true;
@@ -336,8 +337,8 @@ export function createHand({ stage, parts, sides, on }) {
       lift(press.id, x, y);
     }
   });
-  addEventListener("pointerup", () => {
-    if (!press) return;
+  addEventListener("pointerup", ({ isPrimary }) => {
+    if (!press || !isPrimary) return;
     if (stage.hand) {
       isDropped = true;
       drop(true);
@@ -351,7 +352,7 @@ export function createHand({ stage, parts, sides, on }) {
     }
     letGo();
   }
-  addEventListener("pointercancel", () => { if (press) cancel(); });
+  addEventListener("pointercancel", ({ isPrimary }) => { if (press && isPrimary) cancel(); });
   addEventListener("blur", () => { if (stage.hand) cancel(); }); // it can be let go out of the window
   addEventListener("click", (event) => {
     if (!isDropped) return;
