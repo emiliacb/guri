@@ -45,7 +45,7 @@ test("a bot reads the message that is answered whole, also an old one, and as it
 test("in a channel, who quotes an agent is answered by it, unless they name another one", async () => {
   const guri = createGuri();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, bots: ["guri", "helper"] } });
   await say(guri, "@guri hello");
   const answer = last(guri);
   await quote(guri, "why?", answer.id, "terminal");

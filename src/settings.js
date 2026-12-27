@@ -7,7 +7,7 @@
  * To add options of the core, add them to one of the SECTIONS, or a section with a function. A section without options is not there. A plugin adds
  * its own with a path that has `settings`, as Path in guri.js says.
  */
-import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, waitingOf } from "./config.js";
+import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, unknownIn, waitingOf } from "./config.js";
 import { KEYS, textOf } from "./keys.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { seenBy } from "./rows.js";
@@ -200,15 +200,16 @@ function people(guri) {
 function plugins(guri) {
   return [{ options: pluginsOf(guri).map((plugin) => {
     const { name, title, help, on, running, missing, whens, loses } = plugin;
-    const needs = !on && missing.length ? `It needs ${missing.join(", ")} in "${whens[0]}" of config.json first` : undefined;
+    const needs = !on && missing.length ? `It needs ${missing.join(", ")} in "plugins.${whens[0]}" of config.json first` : undefined;
     const now = running === on ? undefined : running;
     return option("switch")(`plugin.${name}`, title, help, { value: on, now, note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
   }) }];
 }
 
 function advanced(guri) {
-  const own = (name) => Object.entries(guri.config.channels).filter(([path, settings]) => path !== "/" && settings?.[name] !== undefined).length;
-  return [{ options: Object.entries(DEFAULTS).map(([name, { title, help, choices, titles, when, min, max }]) => {
+  const own = (name) => Object.entries(guri.config.channels).filter(([, settings]) => settings?.[name] !== undefined).length;
+  const unknown = unknownIn(guri.config, guri);
+  return [{ options: [unknown.length && text("config.unknown", "Not used in config.json", "Nothing uses these names now. They stay there until you take them out", { value: unknown.join(", ") })] }, { options: Object.entries(DEFAULTS).map(([name, { title, help, choices, titles, when, min, max }]) => {
     if (when && !when(guri)) return undefined;
     const count = own(name);
     const isHost = name === "host";
@@ -288,7 +289,7 @@ export const settingsPaths = (guri) => ({
     by: "person", params: ["name?", "keys?"], help: "change a shortcut of yours by its name, or the main key with main, which is ctrl, cmd or option. keys is like main+k or alt+up, and without it that one is the usual one again. Without a name all of them are",
     run: ({ name, keys }, { person }) => setKeys(guri, person, name, keys === undefined ? keys : String(keys)),
   },
-  "config/save": { params: ["name", "values"], help: "change what config.json has for a plugin under that name, for a path of the plugin that already knows who asks. An empty value is taken away", run: ({ name, values }) => setOwn(guri, name, values) },
+  "config/save": { params: ["name", "values"], help: "change what config.json has for a plugin under that name, in `plugins`, for a path of the plugin that already knows who asks. An empty value is taken away", run: ({ name, values }) => setOwn(guri, name, values) },
   "PUT /plugins/:name": {
     by: "owner", params: ["name", "on"], help: "turn a plugin on or off. What config.json has for it stays, and most of them change when the gateway opens again",
     run: ({ name, on }) => setPlugin(guri, name, on),

@@ -164,7 +164,7 @@ test("a shortcut is changed by pressing it, and the menu bar has it too", async 
   await sees("a shortcut is a letter");
   await key("cmd+y");
   await sees("⌘Y");
-  expect(guri.config.keys.emilia).toEqual({ search: "main+y" });
+  expect(guri.config.shortcuts.people.emilia).toEqual({ search: "main+y" });
   expect(barKeys("Search…")).toBe("cmd+y");
   await press("⌘Y: Searches");
   await key("escape");
@@ -172,7 +172,7 @@ test("a shortcut is changed by pressing it, and the menu bar has it too", async 
   await press("⌘Y: Searches");
   await key("backspace");
   await sees("⌘K");
-  expect(guri.config.keys).toBeUndefined();
+  expect(guri.config.shortcuts).toBeUndefined();
 });
 
 test("another main key changes them all", async () => {

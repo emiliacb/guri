@@ -13,7 +13,7 @@ afterAll(() => {
 test("a password keeps its spaces, typed or pasted, also the ones at its ends", async () => {
   const password = " a pass  word ";
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   guri.create("sales", "emilia");
   await terminal.open();
