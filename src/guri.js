@@ -42,6 +42,7 @@ import { DEFAULTS, isOff, ownOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING } from "./db.js";
 import { Logins } from "./logins.js";
 import { createPaths } from "./paths.js";
+import { renameConfig } from "./old-config.js";
 import { Plugins } from "./plugins.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
@@ -300,7 +301,8 @@ export class Guri extends Db {
     this.tasks = createTasks(this);
     this.bridges = new Bridges(this);
     Object.assign(this, createWork(this));
-    if (!existsSync(join(dir, "config.json"))) this.saveConfig({ defaults: SETTINGS, channels: {} });
+    if (existsSync(join(dir, "config.json"))) renameConfig(dir);
+    else this.saveConfig({ defaults: SETTINGS, channels: {} });
     this.readConfig();
     this.readPaths();
     const [model] = this.models;

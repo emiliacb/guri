@@ -11,6 +11,7 @@ import { Writable } from "node:stream";
 import { connect } from "./client.js";
 import { isOff, ownOf } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
+import { renamed } from "./old-config.js";
 import { goOut } from "./out.js";
 import { Plugins, SHARED } from "./plugins.js";
 import { SOCKET, serve } from "./server.js";
@@ -326,7 +327,7 @@ export function sizesIn(text, folder) {
  */
 export async function openUi(name, dir, url) {
   const plugins = new Plugins(dir);
-  const config = existsSync(join(dir, "config.json")) ? JSON.parse(readFileSync(join(dir, "config.json"), "utf8")) : {};
+  const config = existsSync(join(dir, "config.json")) ? renamed(JSON.parse(readFileSync(join(dir, "config.json"), "utf8"))) : {}; // the gateway is who writes it
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
   const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
   // `state` is what the plugin keeps when it is loaded again.
