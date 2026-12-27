@@ -1,22 +1,25 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { canEdit, createNavigation, createPeeks, createWork, optionsHere } from "guri/ui";
+import { canEdit, createNavigation, createWork, optionsHere } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
 import { composerTree } from "./composer.js";
+import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
-import { FLOATING, act, col, icon, part, row, text } from "./elements.js";
+import { FLOATING, act, col, edge, icon, part, row, text } from "./elements.js";
 import { finderTree, listTree } from "./finder.js";
 import { createForm } from "./form.js";
 import { goalTree, headerTree } from "./header.js";
 import { createImages } from "./images.js";
 import { createKeys, pressedFor, signs } from "./keys.js";
-import { WIDTH, leftTree } from "./left.js";
+import { leftTree } from "./left.js";
 import { selectedText } from "./markdown.js";
 import { createNaming } from "./naming.js";
 import { barOf, createMenu } from "./menu.js";
 import { questionKeys, questionTree } from "./questions.js";
-import { RIGHT, rightTree } from "./right.js";
+import { HOME, recentTree, underTop } from "./recent.js";
+import { rightTree } from "./right.js";
 import { createSettings } from "./settings.js";
+import { createStickers } from "./stickers.js";
 import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
 
 const SLIDES_MS = 200; // what motion.rs says that a sidebar takes
@@ -25,10 +28,10 @@ const ASKED_MS = 1000; // a board that opens shows what it had, until it has wha
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
- * @param {{ app: any, window: any, image: (path: string) => string, address: { url: string, unix?: string } }} options
+ * @param {{ app: any, window: any, image: (path: string) => string, address: { url: string, unix?: string }, saved: any, save: (changes: any) => void }} options
  * @returns {{ hear: (said: any, focused: boolean) => void, close: () => void }}
  */
-export function createChat({ app, window, image, address }) {
+export function createChat({ app, window, image, address, saved, save }) {
   const { state } = app;
   const field = {
     text: () => window.field("draft").text,
@@ -42,17 +45,21 @@ export function createChat({ app, window, image, address }) {
     },
   };
   const copier = (words) => window.send({ copy: words });
-  const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, openSettings: (section) => settings.open(section) });
+  const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section) });
   const work = createWork(app, redraw);
+  const edges = createEdges({ window, saved, save });
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
+  const stickers = createStickers({ app, window, form, send(words) {
+    window.send({ end: `thread ${channel}` });
+    navigation.sendSticker(words);
+  } });
   const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   const center = createCenter({ app, navigation, menu, form, edits, redraw });
-  const peek = createPeeks(app, redraw);
   const unfolded = new Set(); // the groups of tasks whose tasks are seen
   const isOpen = (key) => unfolded.has(key);
   let focused = true;
@@ -114,7 +121,7 @@ export function createChat({ app, window, image, address }) {
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
     const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (center.isAlone() ? "header" : "place"), state.notice) : undefined;
-    window.show("over", col({ pin: [0, 0, 0, 0] }, over, menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
+    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
   }
 
   /** A board has all that is at the right. */
@@ -137,6 +144,7 @@ export function createChat({ app, window, image, address }) {
       [channel, place, size, far] = [state.channel, shownView?.path, PAGE, false];
       edits.leave();
       naming.leave();
+      stickers.leave();
       over = false;
       focus = "draft";
     }
@@ -152,27 +160,29 @@ export function createChat({ app, window, image, address }) {
     const asked = center.isAlone() ? undefined : navigation.question.shown();
     const drawer = navigation.drawer();
     const sidebar = navigation.sidebar("left", seen);
-    images.want(shown.flatMap(({ content }) => Object.keys(content.images ?? {})));
+    images.want([...shown.flatMap(({ content }) => [...Object.keys(content.images ?? {}), content.sticker]), ...drawer.items.map(({ sticker }) => sticker), ...stickers.files()].filter(Boolean));
     const tasks = navigation.sidebar("right");
     const lists = JSON.stringify([channel, shownView?.path, sidebar.rows.length > 0, tasks.tabs.find(({ current }) => current)?.path]);
     const order = JSON.stringify([sidebar.rows.map(({ id, naming }) => naming ? "" : id), tasks.rows.map(({ id, part }) => [id, part]), shownView?.view.columns?.map(({ cards }) => cards.map(({ id }) => id))]);
     if (shownView?.path !== board) [board, opened] = [shownView?.path, performance.now()];
     if (order !== lines) [lines, changed] = [order, lists === list && (!board || performance.now() > opened + ASKED_MS) ? performance.now() : 0];
     list = lists;
+    edges.follow({ left: seen, right });
     drawClocks();
-    const room = window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0);
+    const room = window.width - (seen ? edges.width("left") : 0) - (right ? edges.width("right") : 0);
     const goal = !center.isAlone() && goalTree(app);
+    const isHome = !shownView && channel === null;
+    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused, ...(isHome && { wide: HOME }) });
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
-      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, moves()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
+      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
         goal,
-        shownView ? center.tree(shownView, room, moves()) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek }),
-        navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused })),
-      right && col({ key: "right", w: RIGHT, tall: true, enter: "right", there }, part("right"))),
+        isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer]),
+      right && col({ key: "right", w: edges.width("right"), tall: true, enter: "right", there }, part("right"), edge("right"))),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
     drawOver();
-    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : small || (edits.isOpen() && !isLog) || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() && !navigation.center.hasKeys() ? {} : { ...(asked && questionKeys(asked)), ...((shownView || navigation.center.hasKeys()) && center.keys()), ...(over && isNarrow() && { escape: ["side", "right"] }) }, isFree());
+    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : stickers.isOpen() ? stickers.keys() : small || (edits.isOpen() && !isLog) || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() && !navigation.center.hasKeys() ? {} : { ...(asked && questionKeys(asked)), ...((shownView || navigation.center.hasKeys()) && center.keys()), ...(over && isNarrow() && { escape: ["side", "right"] }) }, isFree());
     const bar = barOf(navigation.shortcuts, settings.isWaiting());
     if (JSON.stringify(bar) !== JSON.stringify(shownBar)) window.send({ menu: shownBar = bar });
     follow();
@@ -185,7 +195,8 @@ export function createChat({ app, window, image, address }) {
     const { chosen: at } = navigation.drawer();
     const asked = navigation.question.shown();
     const answer = asked?.choices[asked.chosen]?.number;
-    const next = at >= 0 ? `word ${at}` : String(navigation.center.chosen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
+    const picked = state.channel === null && navigation.picked();
+    const next = at >= 0 ? `word ${at}` : picked ? `talk ${picked}` : String(navigation.center.chosen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
     if (next !== reached && next) window.send({ [next.startsWith("heading ") ? "top" : "reveal"]: next });
     reached = next;
     const agent = navigation.sidebar("right").tabs.find(({ current }) => current)?.path ?? "all";
@@ -196,7 +207,7 @@ export function createChat({ app, window, image, address }) {
   function drawClocks() {
     window.show("work", workTree(app.work(channel), work.lasts(channel)));
     window.show("machines", machinesTree(app));
-    window.show("right", rightTree(app, navigation.sidebar("right"), isNarrow(), moves()));
+    window.show("right", rightTree(app, navigation.sidebar("right"), edges.width("right"), isNarrow(), moves()));
   }
 
   function redraw() {
@@ -219,11 +230,11 @@ export function createChat({ app, window, image, address }) {
 
   async function send() {
     if (navigation.press("enter")) return;
-    const to = state.channel;
+    const { channel: from, to } = state;
     const changed = edits.now();
     state.notice = "";
     await attaching; // an image that is on its way goes too
-    if (state.channel !== to || edits.now() !== changed || navigation.asking() || state.notice) return; // what is written was for something else, or its image failed, and it is not the secret
+    if (state.channel !== from || state.to !== to || edits.now() !== changed || navigation.asking() || state.notice) return; // what is written was for something else, or its image failed, and it is not the secret
     const words = field.text().trim();
     keys.remember(words);
     field.set("");
@@ -311,6 +322,7 @@ export function createChat({ app, window, image, address }) {
       if (back && edits) field.set([back.text, field.text()].filter(Boolean).join("\n"));
     },
     send,
+    stickers: (...what) => stickers.act(...what),
     images: () => window.send({ pick: { title: "Attach images", do: ["attach"] } }),
     "center message": (id) => window.send({ center: `around message ${id}` }),
     end: () => window.send({ end: `thread ${channel}` }),
@@ -351,10 +363,12 @@ export function createChat({ app, window, image, address }) {
   function takeMore({ act: [name, , , where], x, y, files, data, far: isFar, above, ...more }, id) {
     if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
     else if (name === "attach" && files?.length) attach(() => images.attach(files));
+    else if (name === "sticker" && files?.length) stickers.make(files);
     else if (name === "selected") {
       navigation.copy(selectedText(app, more, app.messages(channel)), copier);
       if (!navigation.small()) focus = "draft"; // the text took the keys
     } else if (name === "paste") attach(() => images.paste(data));
+    else if (name === "width") edges.pull(id, more);
     else if (name === "scrolled") far = Boolean(isFar);
     else if (name === "passed") passed[above ? "add" : "delete"](id);
     else return false;

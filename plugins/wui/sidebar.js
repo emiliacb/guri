@@ -98,7 +98,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   const links = element("div", "links");
   const archive = element("div", "archive");
   const agents = where === "right" ? createAgents(app, (agent) => { on.taken(); navigation.choose(where, agent); on.redraw(); }) : undefined;
-  const foot = agents ? undefined : createFoot({ nav: list.parentNode, tabs, go: openView });
+  const foot = agents ? undefined : createFoot({ nav: list.parentNode, go: openView });
   let shown; // what navigation.sidebar() said last
   const adding = createNaming(on.redraw); // a channel `inside` another one
   let attended; // the field that already has the keys
@@ -192,7 +192,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
       key: keyOf,
       make(row) {
         if (row.heading || row.says) return partNode(row);
-        if (row.task && where === "right") return jobNode();
+        if (row.part && !row.header && where === "right") return jobNode();
         if (row.naming) return element("div", "row naming", smallField(row.naming, row.naming === adding.small() ? adding : navigation));
         return row.section ? sectionNode(row, on) : row.header ? headerNode() : channelNode();
       },

@@ -32,7 +32,7 @@ afterAll(async () => {
 
 test("the terminal says what a machine does in the place of the work, and in a quiet line without it", async () => {
   const { press, sees, shown } = terminal;
-  await until(() => !shown().includes("No channel is open"));
+  await until(() => !shown().includes("Message…"));
   expect(shown()).not.toContain("computer");
   const answer = Promise.withResolvers();
   provider.answers = [answer.promise];

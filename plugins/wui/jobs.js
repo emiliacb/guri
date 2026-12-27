@@ -21,13 +21,13 @@ export const partNode = ({ heading, says }) => heading ? element("div", "row pla
 
 export const jobNode = () => element("div", "row job", button("open", "open"), element("span", "acts"));
 
-export function updateJob(node, { title, text, part, task: { agent, since } }, app) {
+export function updateJob(node, { title, text, part, agent, task: { since } = {} }, app) {
   const isWorking = part === "working";
-  if (!isNew(node, "job", [title, text, part, agent, app.colorOf(agent), isWorking && since])) return;
+  if (!isNew(node, "job", [title, text, part, agent, agent && app.colorOf(agent), isWorking && since])) return;
   const [open, acts] = node.children;
   node.classList.toggle("old", part === "done");
   open.title = [title, plainText(text)].filter(Boolean).join(" · ");
-  open.replaceChildren(avatar(app, agent), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), isWorking ? sinceNode(since) : part === "needs" ? newsDot() : "");
+  open.replaceChildren(agent ? avatar(app, agent) : icon("hash", { size: 15 }), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), isWorking ? sinceNode(since) : part === "needs" ? newsDot() : "");
   acts.replaceChildren(
     ...(isWorking ? [withHint(button("stop", "act extra", icon("stop", { size: 14 })), "Stop it")] : []),
     withHint(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it", "⌃O"),

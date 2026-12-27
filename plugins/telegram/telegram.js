@@ -17,7 +17,7 @@ const MAX_FILE = 20_000_000; // bytes that a bot can download
 
 const FOREIGN = ["forward_origin", "via_bot", "sender_chat", "sender_business_bot", "is_automatic_forward", "story"]; // somebody else wrote it, or a program
 const NOT_YOURS = "I do not read what is forwarded or comes from another bot, because whoever wrote it could give orders as you. Write it yourself, or copy the part that you need.";
-const NOT_TEXT = "I can only read text and photos here.";
+const NOT_TEXT = "I can only read text, photos and stickers here.";
 
 /** @type {Map<string, number>} by answer, how many of its messages arrived before one failed */
 const arrived = new Map();
@@ -39,8 +39,9 @@ async function reach({ key }, url, options, ms, signals = []) {
 
 /** @returns {Promise<any>} the `result`. It throws a Fatal if asking again is useless, and an error with `badToken` if it is because of the token */
 async function ask(who, method, input, { ms = REQUEST_MS, signals } = {}) {
+  const sent = input instanceof FormData ? { body: input } : { headers: { "content-type": "application/json" }, body: JSON.stringify(input) };
   for (;;) {
-    const { body, status } = await reach(who, `${urlOf(who)}/bot${who.key}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) }, ms, signals);
+    const { body, status } = await reach(who, `${urlOf(who)}/bot${who.key}/${method}`, { method: "POST", ...sent }, ms, signals);
     let answer;
     try { answer = JSON.parse(new TextDecoder().decode(body)); } catch { throw new Error(`Telegram answered something that is not JSON (${status})`); }
     if (answer.ok) return answer.result;
@@ -60,7 +61,7 @@ async function ask(who, method, input, { ms = REQUEST_MS, signals } = {}) {
 async function download(who, id) {
   const { file_path: path } = await ask(who, "getFile", { file_id: id });
   const { status, body } = await reach(who, `${urlOf(who)}/file/bot${who.key}/${path}`, {}, REQUEST_MS);
-  if (status !== 200) throw new Error(`Telegram did not give the photo (${status})`);
+  if (status !== 200) throw new Error(`Telegram did not give the picture (${status})`);
   return Buffer.from(body).toString("base64");
 }
 
@@ -68,12 +69,14 @@ async function download(who, id) {
 
 /** @returns {import("../../src/bridges.js").Received | undefined} nothing for what is not from one person alone with the bot: others would read the answers */
 function read(update, message, who) {
-  const { chat, from, text, caption = "", photo } = message;
+  const { chat, from, text, caption = "", photo, sticker } = message;
   if (chat.type !== "private" || !from || from.is_bot || from.id !== chat.id) return undefined;
   const received = { id: `${update}/${message.message_id}`, from: String(from.id), name: [from.first_name, from.last_name].filter(Boolean).join(" ") };
 
   if (FOREIGN.some((field) => message[field])) return { ...received, refuse: NOT_YOURS };
   if (text !== undefined) return { ...received, text: text.replace(/^\/start\b/, "") }; // what the button to begin writes
+  const still = sticker?.is_animated || sticker?.is_video ? sticker.thumbnail : sticker; // one that moves is another kind of file
+  if (still) return { ...received, sticker: { name: sticker.emoji, data: () => download(who, still.file_id) } };
   const best = photo?.filter(({ file_size: size = 0 }) => size <= MAX_FILE).sort((a, b) => b.width * b.height - a.width * a.height)[0];
   return best ? { ...received, text: caption, images: [() => download(who, best.file_id)] } : { ...received, refuse: NOT_TEXT };
 }
@@ -127,8 +130,21 @@ export function format(text) {
   return { text: plain + text.slice(last), entities };
 }
 
+/** @returns {Promise<boolean>} whether Telegram took it */
+async function sendSticker(to, sticker, who) {
+  const form = new FormData();
+  form.set("chat_id", String(to));
+  form.set("sticker", sticker, "sticker.webp");
+  try { await ask(who, "sendSticker", form); } catch (error) {
+    if (error instanceof Fatal) return false;
+    throw error;
+  }
+  return true;
+}
+
 /** bridge/telegram/send */
-export async function send({ to, text, id }, who) {
+export async function send({ to, text, id, sticker }, who) {
+  if (sticker && await sendSticker(to, sticker, who)) return;
   const parts = split(text);
   for (let i = arrived.get(id) ?? 0; i < parts.length; i++) {
     const write = (message) => ask(who, "sendMessage", { chat_id: to, link_preview_options: { is_disabled: true }, ...message }); // a preview would open an address that the bot wrote

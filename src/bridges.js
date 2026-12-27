@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { isPath, readPlace } from "./places.js";
 import { placeTitle } from "./rows.js";
+import { nameOf } from "./stickers.js";
 
 const CODE_MS = 10 * 60_000;
 const CODE_TRIES = 5; // wrong ones, from anybody
@@ -35,6 +36,7 @@ const STEADY_MS = 60_000; // one that lasted this long was working
  * @property {string} [name] of who wrote it, only to show it
  * @property {string} [text] only what they wrote: not what they quote or forward, because others can have written that
  * @property {(() => Promise<string>)[]} [images] each one returns it in base64. They only run for somebody who is linked
+ * @property {{ name?: string, data: () => Promise<string> }} [sticker] instead of the text and the images: what it is called, and the function that returns it in base64
  * @property {any} [to] where the answer goes, as `send` takes it, if it is not `from`. Only that person can be there
  * @property {string} [refuse] instead of the rest, why it cannot be read. Only somebody who is linked is told
  */
@@ -107,7 +109,7 @@ export class Bridges {
    * @param {Received} message
    * @returns {Promise<void>} once it is saved, so the service can forget it. It throws if it has to be sent again
    */
-  async receive(bridge, { id, from: sender, name = "", text = "", images = [], to = sender, refuse }) {
+  async receive(bridge, { id, from: sender, name = "", text = "", images = [], sticker, to = sender, refuse }) {
     const { guri } = this;
     const from = String(sender);
     const said = text.trim();
@@ -118,6 +120,7 @@ export class Bridges {
     const link = this.linkOf(bridge, from);
     if (!link) return;
     if (refuse) return tell(refuse);
+    if (sticker) return this.receiveSticker(bridge, { id, from, to }, sticker, tell);
     if (!images.length && /^\/unlink$/i.test(said)) return tell(this.unlink(bridge, link)); // there are no settings there, and who lost their screens has to be able to end it
     if (!images.length) {
       let place;
@@ -135,11 +138,23 @@ export class Bridges {
       }
     }
     const whole = [said, ...marks].filter(Boolean).join("\n");
+    if (whole) this.write(whole, bridge, { id, from, to }, tell);
+  }
+
+  async receiveSticker(bridge, from, { name, data }, tell) {
+    let sticker;
+    try { sticker = await this.guri.stickers.keep(await data()); } catch (error) { return tell(`I could not read the sticker, so nobody got it: ${error.message}`); }
+    this.write(`:${nameOf(name)}:`, bridge, from, tell, sticker);
+  }
+
+  /** Writes what arrived in the channel of who sent it. */
+  write(text, bridge, { id, from, to }, tell, sticker) {
+    const { guri } = this;
     const { person, channel } = this.linkOf(bridge, from) ?? {}; // again, because it may have changed while the images arrived
-    if (!whole || !person || this.isSaved(bridge, id)) return;
+    if (!person || this.isSaved(bridge, id)) return;
     this.relink({ bridge, from }, { to, at: Date.now() });
     try {
-      this.showTyping(guri.send(whole, { channel, author: person, via: { bridge, from, to, id: id && String(id) } }));
+      this.showTyping(guri.send(text, { channel, author: person, sticker, via: { bridge, from, to, id: id && String(id) } }));
     } catch (error) {
       if (!(error instanceof Fatal)) throw error;
       return tell(`${error.message}${error.account ? ". Do it on a screen of guri, never here" : ""}`);
@@ -272,7 +287,7 @@ export class Bridges {
         if (!answer) return;
         const { from, to } = asked.content.via;
         try {
-          if (this.linkOf(bridge, from)?.person === asked.author) await guri.call(path, { to, text: answer.content.text, id: String(answer.id) }, { signal: this.signal });
+          if (this.linkOf(bridge, from)?.person === asked.author) await guri.call(path, { to, text: answer.content.text, id: String(answer.id), sticker: answer.content.sticker && Bun.file(join(guri.images, answer.content.sticker)) }, { signal: this.signal });
         } catch (error) {
           const wait = error instanceof Fatal ? undefined : waitOf(tries++);
           if (guri.stopped) return;
