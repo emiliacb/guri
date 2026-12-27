@@ -16,7 +16,7 @@ const NEAR = 400; // pixels from the end of a long list, where more of it comes
 
 /** What is below a row that folds it. */
 const isFolded = ({ part }, _, rows) => rows.some((row) => row.header && row.part === part);
-const keyOf = ({ naming, id }) => naming ?? id;
+const keyOf = ({ naming, id, back }) => naming ?? (back ? `all of ${id}` : id); // the title of all that a channel has is not its row
 
 /** The one that has a `row`, from what was pressed. */
 function rowAt(node) {

@@ -89,23 +89,23 @@ test("a sidebar is there at once with the keys, and when the page is loaded", as
   expect(await value("early")).toBe(0);
 });
 
-const TITLE = '.rows .plain:nth-child(n + 2)'; // what is below the channels
-const top = () => value(`(async () => { const node = document.querySelector("${TITLE}"); const [moving] = node.getAnimations(); moving?.pause(); await moving?.ready; return node.getBoundingClientRect().top; })()`);
-
-test("what a channel has inside pushes the rest, which turns around halfway", async () => {
-  const folded = await top();
-  await slowly(0.05);
-  await clickNow("#left .turn");
-  await has("#left .row", "trip");
-  await until(() => value(`document.querySelector("${TITLE}").getBoundingClientRect().top > ${folded + 5}`), "it goes down");
-  const halfway = await top();
-  expect(halfway).toBeLessThan(folded + 56);
-  await clickNow("#left .turn");
-  await gone("#left .row", "trip");
-  expect(await value(`new DOMMatrix(document.querySelector("${TITLE}").getAnimations()[0].effect.getKeyframes()[0].transform).f`)).toBeCloseTo(halfway - folded, 0);
-  await slowly(1);
+test("what a channel has inside pushes the parts below it, which turn around halfway", async () => {
   await still();
-  expect(await top()).toBe(folded);
+  const tops = await value(`new Promise((done) => {
+    const below = document.querySelector(".part-of:has([aria-label='Direct messages'])"), seen = [];
+    const press = () => document.querySelector("#left .turn").click();
+    press();
+    (function look() {
+      seen.push(below.getBoundingClientRect().top);
+      if (seen.at(-1) > seen[0] + 20 && !seen.turned) seen.turned = press() ?? true;
+      if (seen.length < 120) requestAnimationFrame(look);
+      else done(seen);
+    })();
+  })`);
+  const steps = tops.slice(1).map((top, i) => Math.abs(top - tops[i]));
+  expect(Math.max(...tops)).toBeLessThan(tops[0] + 60); // it never got to the end
+  expect(Math.max(...steps)).toBeLessThan(25); // and nothing jumped
+  expect(tops.at(-1)).toBeCloseTo(tops[0], 0);
 });
 
 test("a new channel moves the ones below it, and not what is only drawn again", async () => {

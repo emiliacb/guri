@@ -32,7 +32,7 @@ function build(part, { titled, heads: [first] }) {
     head.replaceChildren(part.tabsNode, element("span", "part-end", part.total, part.turn), moreNode());
   } else {
     part.tabsNode = part.total = part.turn = undefined;
-    head.replaceChildren(Object.assign(button("open", "open", element("span", "lead", icon(first.icon, { size: 16 })), element("span", "name", first.title), newsDot()), { of: first.of }), moreNode());
+    head.replaceChildren(Object.assign(button("open", "open", element("span", "lead", first.icon ? icon(first.icon, { size: 16 }) : element("span", "dot")), element("span", "name", first.title), newsDot()), { of: first.of }), moreNode());
   }
 }
 

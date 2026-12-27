@@ -36,7 +36,7 @@ export function createStage({ navs, byKeys, draw, also }) {
     /** What is in the hand, and the border that is pulled. */
     hand: undefined, pull: undefined,
     /** What goes with each frame: hand.js and border.js put theirs. */
-    before: [], fly() {}, landed() {},
+    before: [], fly() {}, touched() {},
     lay, place, fade, wake, reveal, sizeOf, partOf: (id) => stage.parts.find(({ ids }) => ids.includes(id)),
     inSide: (where) => stage.parts.filter(({ side }) => side === where),
   };
@@ -50,6 +50,7 @@ export function createStage({ navs, byKeys, draw, also }) {
   function newPart() {
     const part = { y: new Spring(), press: new Spring(1, 0.0005), folds: new Spring(0, 0.004), shown: 0, ...newInside() };
     part.node = Object.assign(element("section", "part-of", element("i", "part-air"), part.inside), { holds: part });
+    part.head.addEventListener("touchstart", (event) => stage.touched(event), { passive: false }); // with a passive one, Chrome does not say whether it scrolls
     return part;
   }
 
@@ -73,6 +74,22 @@ export function createStage({ navs, byKeys, draw, also }) {
       const part = old ?? newPart();
       return Object.assign(part, { group, ids: group.ids, isNew: old?.side !== group.side, side: group.side, isHole: isHole(group), coming: group.ids.length > 1 ? group.ids.find((id) => flying.has(id)) : undefined });
     }) };
+  }
+
+  /** In the order in which they are seen, for the keys of the browser and for who listens to the page. Not while a finger has one, which would lose it. */
+  function order(parts) {
+    for (const { where, list, end } of Object.values(sides)) {
+      const nodes = [...list.children].filter((node) => node.holds && !node.classList.contains("leaves"));
+      const wanted = parts.filter(({ side }) => side === where);
+      if (wanted.every(({ node }, i) => node === nodes[i])) continue;
+      const focused = list.contains(document.activeElement) ? document.activeElement : undefined;
+      for (const { node, body } of wanted) {
+        const at = body.scrollTop;
+        list.insertBefore(node, end);
+        body.scrollTop = at;
+      }
+      focused?.focus({ preventScroll: true }); // a node that is moved loses it
+    }
   }
 
   function measure(part) {
@@ -121,6 +138,7 @@ export function createStage({ navs, byKeys, draw, also }) {
         fade(part.node, 1, 0, { gone: true });
       }
     }
+    if (!stage.hand) order(parts);
     stage.parts = parts;
     for (const part of parts) measure(part);
     const isFirst = parts.some(({ isLoaded }) => isLoaded); // what the gateway says when the page opens is there at once
@@ -133,7 +151,7 @@ export function createStage({ navs, byKeys, draw, also }) {
       part.folds.rest();
       if (!part.isHole && !sides[part.side].isNow) fade(part.node, 0, 1);
     }
-    if (now) frame(0);
+    frame(0); // who measures the page before the next frame sees each one where it is
     wake();
   }
 
@@ -216,13 +234,13 @@ export function createStage({ navs, byKeys, draw, also }) {
   function loop(time) {
     const seconds = last === undefined ? 1 / 60 : Math.min(LONGEST, (time - last) / 1000);
     last = time;
+    for (const step of stage.before) step(seconds); // they can draw, which puts all in its place with frame()
     if (frame(seconds)) requestAnimationFrame(loop);
     else asked = false;
   }
 
   function frame(seconds) {
     let isOn = Boolean(stage.hand || stage.pull);
-    for (const step of stage.before) step(seconds);
     for (const part of stage.parts) isOn = move(part, seconds) || isOn;
     cover();
     for (const side of Object.values(sides)) {

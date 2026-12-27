@@ -3,7 +3,7 @@ import { createBrowser } from "../browser.js";
 import { addViews, createGateway, until, views } from "../setup.js";
 
 const guri = createGateway();
-const { boxOf, cdp, clickOn, close, errors, login, mouse, open: openPage, opens, place, press, shows, still, value, write } = createBrowser(guri);
+const { boxOf, cdp, clickOn, close, errors, login, mouse, open: openPage, opens, place, press, shows, still, unfold, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip"]) guri.create(path, "emilia");
@@ -25,12 +25,12 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
   await write("#sales");
   await shows("left", "sales,terminal");
   await open("terminal");
-  expect(await items()).toBe("Open,Notify me of,What @guri gets,Search inside…,New channel inside…,Rename… ⌃R");
+  expect(await items()).toBe("Open,Add to favorites,Notify me of,What @guri gets,Search inside…,New channel inside…,Rename… ⌃R");
   expect(await value('document.querySelector(".menu .label").innerText')).toBe("#terminal");
   guri.send("hello", { channel: guri.enter("sales", "emilia"), author: "emilia" });
   await Bun.sleep(150);
-  expect(await items()).toBe("Open,Notify me of,What @guri gets,Search inside…,New channel inside…,Rename… ⌃R");
-  for (let i = 0; i < 2; i++) await press("ArrowDown");
+  expect(await items()).toBe("Open,Add to favorites,Notify me of,What @guri gets,Search inside…,New channel inside…,Rename… ⌃R");
+  for (let i = 0; i < 3; i++) await press("ArrowDown");
   await chosen("Notify me of");
   await press("ArrowRight");
   await until(async () => (await items()).includes("As usual: only what is for me,All messages,"), "the levels");
@@ -115,8 +115,7 @@ test("a row of a view has its actions in the menu, and one that asks still asks"
   await value("window.before = true");
   addViews(guri);
   await until(() => value('!window.before && document.readyState === "complete"'), "the page is loaded again, because there is another plugin");
-  await until(() => value('document.querySelectorAll("#left .tab").length === 4'), "the tabs");
-  await clickOn("#left .tab", "Notes");
+  await unfold("Notes");
   await until(() => value('document.querySelector("#left .channel")?.textContent.startsWith("milk")'), "the view");
   await clickOn("#left .channel .open", "milk", "right");
   await until(() => value('[...document.querySelectorAll(".menu .item")].map((one) => one.innerText.replace(/\\s+/g, " ")).join() === "taste,throw away x,fail 3"'), "its menu");
@@ -127,8 +126,8 @@ test("a row of a view has its actions in the menu, and one that asks still asks"
   await clickOn("ui-dialog .button", "Cancel");
   await until(() => value('!document.querySelector("ui-menu")'), "no menu");
   expect(views.done).toEqual([]);
+  await clickOn(".view-link .open", "Notes");
   await press("Escape");
-  await clickOn("#left .tab", "Channels");
   await press("Escape");
 });
 
@@ -142,7 +141,7 @@ test("on a phone what is inside an option is inside the window", async () => {
   for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, "right");
   await until(() => value('Boolean(document.querySelector(".menu .item"))'), "the menu");
   await Bun.sleep(200);
-  for (let i = 0; i < 2; i++) await press("ArrowDown");
+  for (let i = 0; i < 3; i++) await press("ArrowDown");
   await press("ArrowRight");
   await until(() => value('document.querySelector("ui-menu-sub-content .item")?.checkVisibility()'), "the levels");
   await Bun.sleep(200);

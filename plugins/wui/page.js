@@ -190,11 +190,14 @@ function openChat(app) {
    * @param {any} own the sidebar `where` it is, or nothing for a channel that is on the screen, what opens the fields, `create` and `rename`, if it does not leave it to createNavigation()
    */
   function showMenu(title, id, place, from, own) {
+    const isPart = String(id).startsWith("part ");
     const ways = {
-      create: ({ run }) => ({ run: own.create ?? run }),
+      create: ({ run }) => ({ run: own.create ?? (isPart ? () => { // a drawer would be over the search
+        sides.close();
+        run();
+      } : run) }),
       rename: ({ run }) => own.rename ? { run: own.rename } : { key: "⌃R", run },
     };
-    const isPart = String(id).startsWith("part ");
     const channel = app.places().find((one) => one.id === id);
     const options = own.where ? navigation.options(own.where, id) : optionsHere(navigation.options(undefined, id), { name: app.placeName(id), views: app.views(), ...own });
     const groups = options.map((group) => group.filter(({ is }) => is !== "inside").map((option) => ({ ...option, ...(isPart && { image: imageFor(option) }), ...ways[option.is]?.(option) }))).filter((group) => group.length);

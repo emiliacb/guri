@@ -155,6 +155,7 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
 /* ─── What just happened ─── */
 
 .did { position: fixed; z-index: 70; bottom: calc(132px + var(--low, 0px)); left: 50%; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); height: 38px; padding: 0 6px 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); box-shadow: var(--floating); transform: translateX(-50%); }
+.drawer .did { max-width: calc(100% - 24px); }
 .did span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .did button { flex: none; height: 26px; padding: 0 8px; border-radius: 7px; font-weight: 500; }
 @media (hover: hover) and (pointer: fine) { .did button:hover { background: var(--hover); } }

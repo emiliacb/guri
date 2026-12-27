@@ -41,18 +41,16 @@ test("in the page", async () => {
   await until(async () => (await names()).join() === [...FIVE, `Show all${COUNT}`].join());
   await page.click("#left .all .open");
   await page.has("#left .root", "sales");
-  expect(await page.value('document.querySelector("#left .list").textContent')).not.toContain("Direct messages");
-  expect(await page.value('document.querySelector("#left .links").checkVisibility()')).toBe(true);
+  await page.gone("#left .channel .open", "sales"); // the title says it
   expect((await names()).length).toBe(50);
   await page.value('document.querySelector("#left .list").scrollTop = 99999');
   await until(async () => (await names()).length === COUNT, "more of them come");
 
-  expect(await page.value('document.querySelector("#left .back .news").hidden')).toBe(true);
   writes("one");
-  await until(() => page.value('!document.querySelector("#left .back .news").hidden'), "something new outside");
+  await page.has("#left .channel:has(.news:not([hidden]))", "guri"); // the private ones are still below
   sees();
-  await page.click("#left .archive .open", "Archived");
-  await page.has("#left .archive .channel", "old prices");
+  await page.click("#left .status .open", "Archived");
+  await page.has("#left .channel", "old prices");
   await page.click('#left [aria-label="Search inside"]');
   await page.has(".dialog", "Search in #sales");
   await page.cdp("Input.insertText", { text: "old" });
@@ -60,7 +58,7 @@ test("in the page", async () => {
   await page.press("Enter", "\r");
   await page.opens("#sales/old prices");
   await page.click("#left .back");
-  await page.has("#left .plain", "Direct messages");
+  await page.has("#left .channel .open", "sales");
   await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1200, height: 2400, deviceScaleFactor: 1, mobile: false });
   await page.click("#left .all .open");
   await until(async () => (await names()).length === COUNT, "more of them come when all the first ones fit");

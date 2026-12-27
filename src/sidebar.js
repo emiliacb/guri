@@ -235,7 +235,10 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   const parts = told && createParts({ app, edit, redraw, told, adds: (id) => [
     id === "channels" && { title: "New channel…", is: "create", run: () => seek("#") },
     id === "direct" && { title: "Write to somebody…", is: "create", run: () => seek("@") },
-    parts.all().find((one) => one.id === id)?.kind === "pages" && { title: "New page", is: "create", run: () => pages.add() },
+    parts.all().find((one) => one.id === id)?.kind === "pages" && { title: "New page", is: "create", run() {
+      pages.add();
+      redraw();
+    } },
   ] });
   const { groupsAt, openIn, alone } = told ? createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, go, view, pages, centerOpen }) : {};
 

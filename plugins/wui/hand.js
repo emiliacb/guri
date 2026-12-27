@@ -36,16 +36,24 @@ export function createHand({ stage, parts, sides, on }) {
 
   // ─── What is seen in the hand ─────────────────────────────────────────────────────────────────
 
+  let drawers = []; // that are open
+  /** Over all, also over a drawer, which is in the top layer of the browser and goes over the ones that came before it. */
+  function raise(node) {
+    if (node.matches(":popover-open")) node.hidePopover();
+    node.showPopover();
+  }
+
   function newFly(id, { x, y, grab, isTab, scale = 1, wide }) {
     const { inside, body, content, turn, total, group } = on.copy(id);
     const [shade, back, face] = ["fly-shade", "fly-back", "fly-face"].map((name) => element("i", name));
     const card = element("div", "fly-card", inside);
     const pill = element("div", "fly-pill", face, element("span", "", parts.titleOf(id)));
-    const node = Object.assign(element("div", "fly", shade, back, card, pill), { ariaHidden: "true" });
+    const node = Object.assign(element("div", "fly", shade, back, card, pill), { ariaHidden: "true", popover: "manual" });
     for (const one of node.querySelectorAll("button")) one.tabIndex = -1;
     card.style.width = `${wide}px`;
     back.style.width = shade.style.width = `${wide + 2 * RIM}px`;
     document.body.append(node);
+    raise(node);
 
     const isOpen = !group.folded && content.offsetHeight > 0;
     const most = group.most ? group.most * (stage.row + GAP) - GAP : Infinity;
@@ -173,6 +181,9 @@ export function createHand({ stage, parts, sides, on }) {
     if (!hand) return;
     if (!parts.carried()) return drop(false); // its plugin went off
     const { fly } = hand;
+    const open = [...document.querySelectorAll("ui-drawer-viewport:popover-open")];
+    if (open.some((one) => !drawers.includes(one))) raise(fly.node);
+    drawers = open;
     fly.x.go(hand.x - hand.off.x, { now: true });
     fly.y.go(hand.y - hand.off.y, { now: true });
     if (hand.over) roll(stage.sides[hand.over], hand.y, seconds);
@@ -306,6 +317,7 @@ export function createHand({ stage, parts, sides, on }) {
       lift(id, mine.x, mine.y);
     }, HOLD.ms);
   });
+  stage.touched = ({ cancelable }) => { if (!cancelable && !stage.hand) letGo(); }; // it stops a list that still goes, and the browser keeps that finger for the scroll
   addEventListener("pointermove", ({ clientX: x, clientY: y, isPrimary }) => {
     if (!press || !isPrimary) return;
     if (stage.hand) {

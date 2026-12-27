@@ -51,7 +51,9 @@ export function createLists({ app, parts, channels, tree, work, isNew, go, view,
   function pagesOf(part, visible) {
     const { pages: all = [], page, loaded, error } = app.view(part.view, visible);
     const outline = page?.channel === state.channel && !state.center?.log ? page.outline : [];
-    return { rows: pageRows(app, { top: headOf(part.id), pages: [undefined, ...all], outline, naming: pages.naming(), run: pages.run }), count: all.length, note: error || (loaded ? "" : "…"), failed: Boolean(error) };
+    const rows = pageRows(app, { top: headOf(part.id), pages: [undefined, ...all], outline, naming: pages.naming(), run: pages.run })
+      .map((row) => row.id === null ? { ...row, id: `home ${part.id}`, empty: true, says: "opens it", does: () => view(part.view) } : row); // the first page, before somebody opens the wiki
+    return { rows, count: all.length, note: error || (loaded ? "" : "…"), failed: Boolean(error) };
   }
 
   /** The rows of a view, or the few that it gives for a sidebar. Their ids are of the view, and can be the ones of a channel too. */

@@ -151,9 +151,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 .taken .part-air { visibility: hidden; }
 .taken .part-in { border-radius: 8px; background: var(--raised); box-shadow: 0 0 0 4px var(--raised), 0 0 0 5px var(--strong), 0 8px 24px 4px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.55)); }
 
-.fly { position: fixed; z-index: 60; top: 0; left: 0; color: var(--text); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; will-change: transform; }
-.fly-card { position: relative; transform-origin: 0 0; will-change: transform, opacity; }
-.fly-card { pointer-events: none; } /* its surface is what can be caught */
+.fly { position: fixed; inset: 0 auto auto 0; overflow: visible; margin: 0; padding: 0; border: 0; background: none; color: var(--text); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; will-change: transform; }
+.fly-card { position: relative; transform-origin: 0 0; pointer-events: none; will-change: transform, opacity; } /* its surface is what can be caught */
 .fly .part-more { visibility: hidden !important; }
 .fly :is(.part-turn, .part-border) { opacity: 0 !important; }
 .fly-back, .fly-shade { position: absolute; top: 0; left: 0; border-radius: 11px; transform-origin: 0 0; will-change: transform, opacity; }
@@ -215,7 +214,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .top b { font-size: 20px; }
   .hide:not(:focus-visible) { opacity: 0; } /* for the keys and who listens to the page: a finger has all what is beside the drawer */
   .list { padding: 0 12px max(12px, var(--low)); }
-  .me { margin: 0 12px; padding: 9px 8px max(14px, var(--low)); border-radius: 0; }
+  .me { margin: 0 12px max(6px, var(--low)); padding: 9px 8px; }
   :is(nav, .fly) { --row: 46px; --indent: 50px; }
   :is(.part-tab, .part-end, .fly-pill) { font-size: 14px; }
   .row.channel, .row.channel .open { border-radius: 23px; }
@@ -225,7 +224,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .root .back { margin-left: 4px; }
   .root .open { padding-left: 2px; }
   .plain { padding: 0 0 0 12px; }
-  .note { padding-left: 12px; }
+  .note { padding-left: 8px; }
   .acts { padding-right: 0; }
   .act { width: 44px; height: 44px; }
   .part-top .part-more { margin-right: 0; }

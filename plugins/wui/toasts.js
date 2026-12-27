@@ -43,7 +43,7 @@ export function createToasts(state, navigation) {
         undo?.();
       });
       did = Object.assign(element("div", "did", element("span", "", text), back), { role: "status" });
-      document.body.append(did);
+      (document.querySelector(".drawer[data-open]") ?? document.body).append(did); // nothing goes over a drawer but what is in it
       leaves = setTimeout(untell, 6_000);
     },
     /** @param {boolean} quiet the notice is already seen in another place */
