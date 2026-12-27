@@ -138,7 +138,7 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await press(BACK);
   await chooses("Board");
   await press(TAB);
-  await chooses("header"); // the board has no text, and has the place of the other sidebar
+  await chooses("header"); // the board has no text, and the other sidebar is before it
   await press("\x0f", LEFT, ESCAPE);
   await press(ESCAPE);
   await goes("#sales", "it is mine");

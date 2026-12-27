@@ -23,7 +23,7 @@ const seen = new IntersectionObserver((entries) => {
 });
 
 /** One of a message, which has its place before it arrives, and is only asked for when it comes into view. Without it there is its name. */
-export function pictureNode(app, name, [width, height], { alt = "An image", instead = `[image ${name}]` } = {}) {
+export function pictureNode(app, name, [width, height], { alt = "An image", instead = `[image ${name}]`, largest = LARGEST } = {}) {
   const image = Object.assign(element("img"), { alt, draggable: false }); // a drag selects the text
   const node = element("div", "picture", image);
 
@@ -31,7 +31,7 @@ export function pictureNode(app, name, [width, height], { alt = "An image", inst
     addresses.delete(name);
     node.replaceWith(element("p", "", instead));
   }
-  node.style.width = `${width * Math.min(1, LARGEST.width / width, LARGEST.height / height)}px`;
+  node.style.width = `${width * Math.min(1, largest.width / width, largest.height / height)}px`;
   node.style.aspectRatio = `${width} / ${height}`;
   image.onerror = fail;
   node.load = async () => {
