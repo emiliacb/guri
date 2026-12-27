@@ -1,6 +1,6 @@
 /**
  * Where the programs of the bots run. Each environment is a host: `host/<name>/run`, which any plugin can add, with its `title`, and next to it
- * `place`, what a bot has to know of it, and `wake` and `list` if it has machines that start and stop. The core has `here`, the computer of the gateway.
+ * `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, and `wake` and `list` if it has machines that start and stop. The core has `here`, the computer of the gateway.
  *
  * What a message asks for runs in the host that it says, in `content.host`, and so does all that comes from it. If that host fails or is not there
  * anymore nothing runs: it never goes to another one by itself.
@@ -69,6 +69,14 @@ export function createHosts(guri) {
 
   const api = {
     of, find, titleOf, usual, check, hostOf, forTasks, keepOut,
+
+    /** Whether there is one where a whole turn can run. */
+    haveTurn: () => all().some(({ name }) => guri.paths.has(`host/${name}/turn`)),
+    /** The path that runs a whole turn in the host of a bot, or nothing if it only runs programs. */
+    turnOf(who) {
+      const path = `host/${hostOf(who)}/turn`;
+      return guri.paths.has(path) && check(hostOf(who), personOf(who)) ? path : undefined;
+    },
 
     /** Where what a person writes in a channel runs if they do not choose: a task goes on where it is. */
     inChannel,

@@ -1,10 +1,10 @@
 /**
- * One Linux machine of boat.dev for each agent in each channel and for each person, where its programs run instead of on the machine of the
+ * One Linux machine of boat.dev for each agent in each channel and for each person, where its whole turn runs instead of on the machine of the
  * gateway. It starts when somebody asks the agent something there, and boat stops it by itself when it has been idle for idle_seconds. Its
  * disk stays for the next time. An agent that is asked in another channel, or by another person, starts clean: nothing of one machine gets to another.
  *
- * Two users of the machine keep the secrets apart: the commands of the bot run as guri, which cannot become another one, and a program
- * that has a secret runs as user, the one of boat, which has sudo. A secret only travels in `env` and `stdin`, which boat does not save.
+ * All runs as the user of boat, so an agent can read what is in its machine, also the account of its person: that is why nobody shares one.
+ * A secret only travels in `env` and `stdin`, which boat does not save.
  *
  * If boat fails, the bot gets the error, and nothing runs in another place.
  */
@@ -14,13 +14,17 @@ import { Fatal, cut } from "guri";
 
 /** What "boat" can change in config.json. */
 const SETTINGS = { url: "https://boat.dev/api/v1", type: "small", idle_seconds: 1_800 };
-const HOME = "/home/guri"; // boat saves all of /home when a machine stops
+const HOME = "/home/user"; // boat saves all of /home when a machine stops
 const MAX_SECONDS = 590; // boat gives a command 600 at most, and the machine has to stop it before
 const SPARE_SECONDS = 10;
 const MAX_INPUT = 5_000_000; // bytes that boat takes for a program
 const START_MS = 180_000;
 const REQUEST_MS = 60_000;
 const POLL_MS = 500;
+const STREAM_MS = 660_000; // boat ends the stream of a program after 10 minutes, and it is opened again
+const TURN_SECONDS = 60; // that a machine has left at least while a turn runs in it: boat says something each 15 s
+const CUTS = 5; // in a row, before a turn starts again
+const MAX_ERRORS = 1_000;
 const LATE_MS = 1_000; // what the news of the start of a command can take
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 const KILLED = 137; // how a program ends when it is stopped by force
@@ -42,7 +46,7 @@ const DELETED = "the one before was deleted in boat, with its files";
  * What this process knows of each machine, by the folder of the data and its place. `last` ends when nothing is starting
  * it, so two messages at once do not make two. `until` is when boat stops it, `now` what was said last of it, and `gone` what
  * happened to its files, which is said until it goes to sleep.
- * @type {Map<string, { last: Promise<any>, id?: string, prepared?: boolean, until: number, expired?: string, gone?: string, now?: { state: string, at: number, text?: string, again?: number } }>}
+ * @type {Map<string, { last: Promise<any>, id?: string, known?: boolean, until: number, expired?: string, gone?: string, now?: { state: string, at: number, text?: string, again?: number } }>}
  */
 const machines = new Map();
 const timers = new Map(); // by the folder of the data, the one of the next machine that goes to sleep
@@ -115,33 +119,37 @@ async function send(who, method, path, body, { headers = {}, ms = REQUEST_MS } =
 
 const ask = async (...request) => (await send(...request)).json();
 
-/** Runs a command in a machine and waits for it. */
-async function execute(who, id, { command, user, env, input, seconds, maxChars = Infinity }) {
-  const body = { command, user, env, stdin: input, timeoutSeconds: seconds + SPARE_SECONDS, stream: true };
-  const response = await send(who, "POST", `/sandboxes/${id}/commands`, body, { ms: (seconds + SPARE_SECONDS) * 1_000 + 2 * REQUEST_MS });
-  const ran = { output: "", errors: "" };
-  let began = Date.now();
+/** What boat says while something runs, which comes in lines. */
+async function* linesOf(response) {
   let rest = "";
-
   for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
     const lines = (rest + chunk).split("\n");
     rest = lines.pop();
-    for (const line of lines.filter(Boolean)) {
-      const { type, data, exitCode, error, message, retryable } = JSON.parse(line);
-      if (type === "started") began = Date.now();
-      if (type === "stdout") ran.output = (ran.output + data).slice(-maxChars);
-      if (type === "stderr") ran.errors = (ran.errors + data).slice(-maxChars);
-      if (type === "error") throw problem({ code: error, message, retryable });
-      if (type === "exit") return (exitCode ?? KILLED) === KILLED && Date.now() - began >= seconds * 1_000 - LATE_MS ? { ...ran, stopped: seconds } : { ...ran, code: exitCode ?? KILLED };
-    }
+    for (const line of lines.filter(Boolean)) yield JSON.parse(line);
+  }
+}
+
+/** Runs a command in a machine and waits for it. */
+async function execute(who, id, { command, env, input, seconds, maxChars = Infinity }) {
+  const body = { command, env, stdin: input, timeoutSeconds: seconds + SPARE_SECONDS, stream: true };
+  const response = await send(who, "POST", `/sandboxes/${id}/commands`, body, { ms: (seconds + SPARE_SECONDS) * 1_000 + 2 * REQUEST_MS });
+  const ran = { output: "", errors: "" };
+  let began = Date.now();
+
+  for await (const { type, data, exitCode, error, message, retryable } of linesOf(response)) {
+    if (type === "started") began = Date.now();
+    if (type === "stdout") ran.output = (ran.output + data).slice(-maxChars);
+    if (type === "stderr") ran.errors = (ran.errors + data).slice(-maxChars);
+    if (type === "error") throw problem({ code: error, message, retryable });
+    if (type === "exit") return (exitCode ?? KILLED) === KILLED && Date.now() - began >= seconds * 1_000 - LATE_MS ? { ...ran, stopped: seconds } : { ...ran, code: exitCode ?? KILLED };
   }
   throw new Error("boat cut the connection before the command ended. It may have been done: check it before you do it again");
 }
 
 /** Ends a program with its children, by the `mark` in its arguments. Boat goes on with a command that nobody listens to, and its API only stops the ones that it runs in the background. */
-async function kill(who, id, user, mark) {
+async function kill(who, id, mark) {
   const groups = `ps -ewwo pgid=,args= | awk '/^ *[0-9]+ \\/bin\\/bash -c "[$]@".* ${mark} / { print $1 }'`;
-  await execute(who, id, { command: `for group in $(${groups}); do kill -KILL -- "-$group"; done`, user, seconds: SPARE_SECONDS });
+  await execute(who, id, { command: `for group in $(${groups}); do kill -KILL -- "-$group"; done`, seconds: SPARE_SECONDS });
 }
 
 // ─── The machines ────────────────────────────────────────────────────────────────────────────────
@@ -164,17 +172,6 @@ async function find(who, machine) {
     .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   remember(who, found?.id);
   return found;
-}
-
-/** Makes the user of the commands of the bot. It fails if that user could become another one, because then it could read their secrets. */
-const PREPARE = `set -e
-id guri >/dev/null 2>&1 || useradd --create-home --shell /bin/bash guri
-install -d -o guri -g guri -m 700 ${HOME} ${HOME}/workspace
-if id -nG guri | grep -qwE 'root|sudo|admin|wheel|docker|lxd' || runuser -u guri -- sudo -n true 2>/dev/null; then echo "the user guri can do too much" >&2; exit 1; fi`;
-
-async function prepare(who, id) {
-  const { code, errors } = await execute(who, id, { command: PREPARE, user: "root", seconds: 60 });
-  if (code !== 0) throw new Fatal(`the machine of ${who.bot} could not be prepared: ${cut(errors.trim(), 300)}`);
 }
 
 /**
@@ -202,8 +199,7 @@ async function start(who, machine, ttlSeconds) {
         await send(who, "PATCH", `/sandboxes/${box.id}`, { ttlSeconds });
         const until = stopAt();
         remember(who, box.id, until);
-        if (!machine.prepared) await prepare(who, box.id);
-        Object.assign(machine, { id: box.id, prepared: true, until });
+        Object.assign(machine, { id: box.id, known: true, until });
         await tell(who, machine, "on", { text: machine.gone });
         return box.id;
       }
@@ -213,12 +209,12 @@ async function start(who, machine, ttlSeconds) {
       if (state === "archived" && machine.now?.state === "on") machine.gone = undefined;
       await tell(who, machine, doing, { text: machine.gone });
       if (!box) {
-        machine.prepared = false;
+        machine.known = false;
         const wanted = { name: `guri ${who.bot} ${who.channel}`, type: settingsOf(who).type, labels: labelsOf(who), ttlSeconds, noEnv: true, monitoring: false }; // nothing of the account goes in, and boat keeps no commands
         remember(who, (await ask(who, "POST", "/sandboxes", wanted, once)).sandbox.id, stopAt());
       } else if (state === "archived" || state === "error") {
         if (++resumes > 3) throw new Fatal(`the machine of ${who.bot} does not start: ${box.error ?? state}`);
-        machine.prepared = false;
+        machine.known = false;
         await send(who, "POST", `/sandboxes/${box.id}/resume`, { ttlSeconds });
         remember(who, box.id, stopAt());
       } else if (state === "cancelled") {
@@ -254,7 +250,7 @@ function up(who, seconds, again) {
   const { idle_seconds: idle } = settingsOf(who);
   const next = async () => {
     const enough = Date.now() + Math.max(seconds, idle / 2) * 1_000; // so each command does not have to ask for more time
-    if (!again && machine.prepared && machine.until > enough) {
+    if (!again && machine.known && machine.until > enough) {
       await tell(who, machine, "on", { text: machine.gone }); // the last time that it was looked at can have failed
       return machine.id;
     }
@@ -293,15 +289,16 @@ export function list(_, { dir, call }) {
   });
 }
 
+const IN_WORKSPACE = `export HOME=${HOME}; mkdir -p ${HOME}/workspace && cd ${HOME}/workspace || exit 1`;
 const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
 
 /** host/boat/run. `Program` in src/gateway.js says what it takes and returns. */
 export async function run({ command, env, input, seconds, maxChars, home }, who) {
   if (Buffer.byteLength(input ?? "") > MAX_INPUT) throw new Fatal("boat takes 5 MB for a program, and this conversation with its images is bigger");
   const limit = Math.min(seconds, MAX_SECONDS);
-  const [user, place] = home
-    ? ["user", `umask 077; home=$(mktemp -d) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`]
-    : ["guri", `export HOME=${HOME} USER=guri LOGNAME=guri; cd ${HOME}/workspace || exit 1`];
+  const place = home
+    ? `umask 077; home=$(mktemp -d) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`
+    : IN_WORKSPACE;
   const mark = `run-${crypto.randomUUID()}`;
   // The inner cat waits for whoever still has the output, and timeout stops them all. The machine keeps only the end of it, in bytes.
   const program = `timeout -s KILL ${limit} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' ${mark} ${command.map(quote).join(" ")}${input === undefined ? " </dev/null" : ""}`;
@@ -311,10 +308,10 @@ export async function run({ command, env, input, seconds, maxChars, home }, who)
     const id = await up(who, limit + SPARE_SECONDS, tries > 1);
     who.signal?.throwIfAborted();
     let ended = false;
-    const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await kill(who, id, user, mark).catch(() => {}); }; // again, because it can be about to start
+    const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await kill(who, id, mark).catch(() => {}); }; // again, because it can be about to start
     who.signal?.addEventListener("abort", stop);
     try {
-      return await execute(who, id, { command: script, user, env, input, seconds: limit, maxChars });
+      return await execute(who, id, { command: script, env, input, seconds: limit, maxChars });
     } catch (error) {
       if (error.lost) throw new Error(`${error.message}. The command may have been done: check it before you do it again`);
       if (!error.passing || tries === 3) throw error;
@@ -326,11 +323,50 @@ export async function run({ command, env, input, seconds, maxChars, home }, who)
   }
 }
 
+/** host/boat/turn. Runs a program in the background, without a limit of time, and gives each line that it writes to `heard`. */
+export async function turn({ command, heard }, who) {
+  const id = await up(who, TURN_SECONDS, true);
+  who.signal?.throwIfAborted();
+  const { processId } = await ask(who, "POST", `/sandboxes/${id}/commands`, { command: `/bin/bash -c ${quote(`${IN_WORKSPACE}; exec ${command.map(quote).join(" ")}`)}`, detached: true });
+  const program = `/sandboxes/${id}/commands/${processId}`;
+  const next = { stdoutOffset: 0, stderrOffset: 0 };
+  let [line, errors, cuts, ended] = ["", "", 0, false];
+  const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await send(who, "DELETE", program).catch(() => {}); };
+  who.signal?.addEventListener("abort", stop);
+
+  /** @returns {Promise<number | undefined>} how the program ended, or nothing if the stream did before */
+  async function follow() {
+    const response = await send(who, "GET", `${program}/stream?${new URLSearchParams(next)}`, undefined, { ms: STREAM_MS });
+    for await (const { type, data, nextOffset, exitCode } of linesOf(response)) {
+      cuts = 0;
+      up(who, TURN_SECONDS).catch(() => {}); // if boat does not answer now, it is asked with the next line
+      if (type === "exit") return exitCode ?? KILLED;
+      if (type === "stderr") errors = (errors + data).slice(-MAX_ERRORS);
+      if (type === "stdout") {
+        const lines = (line + data).split("\n");
+        line = lines.pop();
+        lines.forEach(heard);
+      }
+      if (type === "stdout" || type === "stderr") next[`${type}Offset`] = nextOffset;
+    }
+  }
+
+  try {
+    for (;;) {
+      const code = await follow().catch((error) => { if (error instanceof Fatal || ++cuts > CUTS) throw error; return Bun.sleep(POLL_MS * cuts); });
+      if (code !== undefined) return { code, errors };
+    }
+  } finally {
+    ended = true;
+    who.signal?.removeEventListener("abort", stop);
+  }
+}
+
 /** host/boat/place */
 export const place = (_, { bot }) => ({
   text: [
-    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, as the user guri and in ${HOME}/workspace: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. You have no sudo, so install what you need in your home. The machine starts when somebody writes to you and stops when you have been idle for a while: your home stays, and the programs that you left running end. A command is stopped after ${MAX_SECONDS} seconds at most. If nobody writes to you for weeks, you can get an empty one.`,
+    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, as a user with sudo and in ${HOME}/workspace: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. Only your home stays when it stops, so install what you need there. The machine starts when somebody writes to you and stops when you have been idle for a while, and the programs that you left running end. If nobody writes to you for weeks, you can get an empty one.`,
     "guri itself runs in another machine that you cannot reach: its code, its settings, its messages, its plugins and the images that they attach are not in yours. To see messages use read and recall, and to see the settings use config. You cannot change them with bash: if something of guri has to change, tell the person what and where.",
   ].join("\n\n"),
-  commands: `as guri, in ${HOME}/workspace, in the machine that ${bot} has in boat for this channel and person`,
+  commands: `in ${HOME}/workspace, in the machine that ${bot} has in boat for this channel and person`,
 });

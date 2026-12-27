@@ -193,6 +193,9 @@ test("what an agent asks for has to be of its app", async () => {
   expect((await uses([call("GET /github")], { bot: "other" }))[0]).toContain("other is not connected to GitHub. emilia can connect it");
 });
 
+/** The one that the last command got in its machine. */
+const tokenIn = ({ commands }) => commands.map(({ stdin }) => stdin?.includes("GH_TOKEN") && JSON.parse(stdin).value.env.GH_TOKEN).findLast(Boolean);
+
 /** The same data, with a machine for each agent. */
 async function withMachines(work) {
   const boat = openBoat();
@@ -215,11 +218,11 @@ test("in a machine of its own it is the same, only for the owner, also when anot
     const print = bash('git config --get-all credential.$0.helper; echo "$GH_TOKEN" | cut -c1-5; echo "$GITHUB_PROBLEM"'.replace("$0", github.url));
     const [, mine] = await uses([needs("site"), print]);
     expect(mine).toContain("ghs_1");
-    const token = boat.commands.at(-1).env.GH_TOKEN;
+    const token = tokenIn(boat);
     expect(github.tokens.has(token)).toBe(true);
     boat.program("gh", '#!/bin/bash\necho "gh got ${GH_TOKEN:0:5}"');
     expect((await uses([bash("gh pr list")]))[0]).toBe("gh got ghs_1");
-    for (const { command, stdin = "" } of boat.commands) expect(command + stdin).not.toContain(token);
+    for (const { command } of boat.commands) expect(command).not.toContain(token);
 
     const [asked, hers] = await uses([needs("site"), print], { person: "ana" });
     expect(asked).toContain("emilia does not let ana make guri use GitHub");
@@ -242,10 +245,10 @@ test("the owner lets another person make an agent use it, and takes it back", as
   await withMachines(async (boat) => {
     const print = bash("echo $GH_TOKEN | cut -c1-5");
     expect((await uses([needs("site"), print], { person: "ana" }))[1]).toBe("ghs_1");
-    const token = boat.commands.at(-1).env.GH_TOKEN;
+    const token = tokenIn(boat);
     expect((await uses([needs("site")], { bot: "helper", person: "ana" }))[0]).toContain("does not let ana make helper use GitHub"); // only that agent
     await uses([print]);
-    const mine = boat.commands.at(-1).env.GH_TOKEN;
+    const mine = tokenIn(boat);
     await emilia.ask(route, { on: false });
     expect([github.tokens.has(token), github.tokens.has(mine)]).toEqual([false, true]);
     expect((await uses([print], { person: "ana" }))[0]).toBe("none");

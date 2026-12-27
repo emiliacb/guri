@@ -7,6 +7,7 @@ import { Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
 import { stateKey, label } from "./guri.js";
 import { loop } from "./loop.js";
+import { turnInside } from "./outside.js";
 import { askedIn, callsOf } from "./turns.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
@@ -61,9 +62,8 @@ export function createWork(guri) {
         guri.onChange();
         return now;
       };
-      const answers = answersOf(bot, look, next, signal, cut);
-      const run = (program) => guri.call("program/run", program, whoOf(bot, guri.turns.get(key).work, signal));
-      const doing = work.type === "command" ? trying(bot, look, signal, cut, command) : loop(async (what, input) => answers[what](input), run);
+      const whole = guri.setting("in_machine", guri.channelPath(channel)) === "agent"; // it ends as it began, also if the setting changes
+      const doing = trying({ bot, look, next, signal, cut, whole }, work.type === "command" ? command : turn);
       try {
         await Promise.race([doing, cut]); // it saves nothing after the signal
       } catch (error) { if (!signal.aborted && !guri.stopped) giveUp(bot, work, error); }
@@ -74,14 +74,27 @@ export function createWork(guri) {
     if (worked && !guri.stopped && guri.tasks.has(channel)) pump(); // only now it can be done, and others can wait for it
   }
 
+  /** Runs the loop of a turn in the machine of the bot, or here with only its commands there. */
+  async function turn(bot, work, signal, at) {
+    const who = whoOf(bot, work, signal);
+    const answers = answersOf(at);
+    const answer = async (what, input) => answers[what](input);
+    const there = at.whole && guri.hosts.turnOf(who);
+    if (there) return void await turnInside(guri, there, answer, who);
+    Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
+    await loop(answer, (program) => guri.call("program/run", program, who));
+  }
+
   const giveUp = (bot, work, { message }) => say(bot, work, { text: `${bot} could not finish: ${message}`, system: true, failed: true });
 
   /** Does something, and again after a while if it fails and that can help. */
-  async function trying(bot, look, signal, cut, act) {
+  async function trying(at, act) {
+    const { bot, look, signal, cut } = at;
     for (const wait of [...RETRY_MS, undefined]) {
       const work = look();
-      try { return await act(bot, work, signal); } catch (error) {
+      try { return await act(bot, work, signal, at); } catch (error) {
         signal.throwIfAborted();
+        if (guri.stopped) throw error;
         if (!wait || error instanceof Fatal) return void giveUp(bot, work, error);
         guri.onNotice(work.channel, `${bot} failed in ${guri.channelPath(work.channel)}, retrying: ${error.message}`);
         await Promise.race([Bun.sleep(wait), guri.stopping.promise, cut]);
@@ -90,7 +103,8 @@ export function createWork(guri) {
   }
 
   /** What the loop of a turn asks for, as loop.js says. What is already done is not done again. */
-  function answersOf(bot, look, next, signal, cut) {
+  function answersOf(at) {
+    const { bot, look, next, signal } = at;
     const commands = new Map(); // by the id of the call, the ones that the loop runs
     const openIn = (work, id) => (work?.rows ?? []).filter(({ content }) => content.blocks).flatMap((step) => callsOf(step, work.rows)).filter(({ call, row }) => row?.content.result === undefined && (!id || call.id === id));
     const finish = (work, { call, row }, { text, failed, ...after }) => {
@@ -104,7 +118,7 @@ export function createWork(guri) {
       async step() {
         const work = look();
         for (const one of openIn(work)) if (one.row && !commands.has(one.call.id)) finish(work, one, { text: "Error: it was interrupted halfway and may have been done. Check it before you do it again", failed: true });
-        if (work?.type === "step") await trying(bot, look, signal, cut, step);
+        if (work?.type === "step") await trying(at, step);
         const now = next();
         return now?.type === "tool" ? openIn(now).map((one) => ({ id: one.call.id, runs: toolOf(one)?.path === "bash/run" && !toolOf(one).plugin })) : undefined;
       },
@@ -191,7 +205,6 @@ export function createWork(guri) {
     const limit = guri.setting("max_steps", guri.channelPath(work.channel));
     if (work.steps >= limit) throw new Fatal(`reached the limit of ${limit} steps without finishing`);
     const who = { ...askers(work.rows), bot, channel: work.channel };
-    if (!work.steps) Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
     const first = work.rows.find((row) => row.content.blocks);
     const began = first ? first.content.began ?? first.at : Date.now();
     const { content, stop, text } = await ask(bot, work.channel, work.rows, signal, began);

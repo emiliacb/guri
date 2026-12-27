@@ -1,6 +1,6 @@
 /**
  * A boat.dev made from what its API says, which never leaves this computer: https://docs.boat.dev/openapi/boat-v1.yaml. Each machine is
- * a folder, and its commands really run there, except the ones of root, which are only written down.
+ * a folder, and its commands really run there.
  */
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,6 +22,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
   const requests = []; // with the ones that failed
   const commands = []; // as they were sent
   const made = new Map(); // by idempotency key
+  const programs = new Map(); // the ones in the background, by the id of their process
   const root = newFolder();
   /** What the next requests get: it returns nothing, or an error like { status, code, message, retryable, after }, or "lost" to do it and not answer. */
   const server = { boxes, requests, commands, root, startMs, fail: () => undefined };
@@ -40,23 +41,51 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     look(box);
   }
 
-  function run(box, { command, env, stdin, user, timeoutSeconds = 30, stream }) {
+  const start = (box, command, env, more) => Bun.spawn(["/bin/bash", "-c", command.replaceAll("/home/user", box.home)], { cwd: box.home, env: { ...env, PATH: `${join(root, "bin")}:/usr/bin:/bin` }, stdout: "pipe", stderr: "pipe", ...more });
+
+  /** One in the background, which keeps all that it writes. */
+  function detach(box, { command, env }) {
+    const proc = start(box, command, env, { stdin: "ignore", detached: true });
+    const one = { proc, box, frames: [], wake: Promise.withResolvers() };
+    const add = (frame) => {
+      one.frames.push(frame);
+      one.wake.resolve();
+      one.wake = Promise.withResolvers();
+    };
+    const pass = async (type) => { let at = 0; for await (const chunk of proc[type]) add({ type, data: new TextDecoder().decode(chunk), at, nextOffset: at += chunk.length }); };
+    Promise.all([pass("stdout"), pass("stderr"), proc.exited]).then(([, , exitCode]) => add({ type: "exit", exitCode }));
+    programs.set(String(proc.pid), one);
+    return Response.json({ ok: true, type: "command.started", processId: proc.pid });
+  }
+  const kill = ({ proc }) => { try { process.kill(-proc.pid, "SIGTERM"); } catch {} };
+
+  /** What one in the background writes after some bytes, until it ends or `server.cut` cuts it. */
+  function attach({ frames, ...one }, url, pid) {
+    const from = { stdout: Number(url.searchParams.get("stdoutOffset")), stderr: Number(url.searchParams.get("stderrOffset")) };
+    return new Response(new ReadableStream({ async start(to) {
+      server.cut = () => { try { to.close(); } catch {} };
+      try {
+        for (let i = 0; ; i++) {
+          while (i >= frames.length) await programs.get(pid).wake.promise;
+          const { at, ...frame } = frames[i];
+          if (frame.type === "exit" || at >= from[frame.type]) to.enqueue(new TextEncoder().encode(`${JSON.stringify(frame)}\n`));
+          if (frame.type === "exit") return to.close();
+        }
+      } catch {} // it was cut
+    } }), { headers: { "content-type": "application/x-ndjson" } });
+  }
+
+  function run(box, { command, env, stdin, timeoutSeconds = 30, stream, detached }) {
+    commands.push({ box: box.id, command, env, stdin, detached });
+    if (detached) return detach(box, { command, env });
     if (!stream) throw new Error("this one only knows how to stream");
-    commands.push({ box: box.id, command, env, stdin, user });
     const frames = new TransformStream();
     const writer = frames.writable.getWriter();
     const write = (frame) => writer.write(new TextEncoder().encode(`${JSON.stringify(frame)}\n`));
 
     (async () => {
       write({ type: "started", commandId: "cmd_1" });
-      if (user === "root") {
-        mkdirSync(join(box.home, "guri", "workspace"), { recursive: true });
-        write({ type: "exit", exitCode: 0, success: true, timedOut: false });
-        return writer.close();
-      }
-      const proc = Bun.spawn(["/bin/bash", "-c", command.replaceAll("/home/guri", join(box.home, "guri"))], {
-        cwd: box.home, env: { ...env, PATH: `${join(root, "bin")}:/usr/bin:/bin` }, stdin: stdin === undefined ? "ignore" : new Blob([stdin]), stdout: "pipe", stderr: "pipe", timeout: timeoutSeconds * 1_000,
-      });
+      const proc = start(box, command, env, { stdin: stdin === undefined ? "ignore" : new Blob([stdin]), timeout: timeoutSeconds * 1_000 });
       const pass = async (type) => { for await (const chunk of proc[type].pipeThrough(new TextDecoderStream())) write({ type, data: chunk }); };
       await Promise.all([pass("stdout"), pass("stderr")]);
       const exitCode = await proc.exited;
@@ -67,7 +96,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
   }
 
   function answer(method, url, body, headers) {
-    const [, , , , id, action] = url.pathname.split("/");
+    const [, , , , id, action, pid, what] = url.pathname.split("/");
     if (headers.get("authorization") !== `Bearer ${key}`) return failure({ status: 401, code: "unauthorized" });
     if (method === "GET" && !id) {
       const unknown = [...url.searchParams.keys()].find((name) => !QUERY.includes(name));
@@ -90,6 +119,12 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     const box = boxes.find((one) => one.id === id);
     if (!box) return failure({ status: 404, code: "not_found" });
     look(box);
+    if (pid) {
+      const program = programs.get(pid);
+      if (program?.box !== box || box.state !== "ready") return failure({ status: 404, code: "not_found" });
+      if (method === "DELETE") kill(program);
+      return what === "stream" ? attach(program, url, pid) : Response.json({ ok: true, running: program.proc.exitCode === null });
+    }
     if (method === "GET") return Response.json({ ok: true, sandbox: shown(box) });
     if (method === "PATCH") {
       Object.assign(box, { ttlSeconds: body.ttlSeconds, stopsAt: Date.now() + body.ttlSeconds * 1_000 });
@@ -110,13 +145,14 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     chmodSync(join(root, "bin", name), 0o755);
   };
   server.program("timeout", TIMEOUT);
+  server.program("node", `#!/bin/bash\nexec "${process.execPath}" "$@"`);
   const http = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     idleTimeout: 0,
     async fetch(request) {
       const url = new URL(request.url);
-      const body = request.method === "GET" ? undefined : await request.json();
+      const body = ["GET", "DELETE"].includes(request.method) ? undefined : await request.json();
       requests.push({ method: request.method, path: url.pathname.replace("/api/v1", ""), body });
       const failed = server.fail(requests.at(-1));
       if (failed && failed !== "lost") return failure(failed);
@@ -125,6 +161,9 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     },
   });
   server.url = `http://127.0.0.1:${http.port}/api/v1`;
-  server.close = () => http.stop(true);
+  server.close = () => {
+    for (const program of programs.values()) kill(program);
+    return http.stop(true);
+  };
   return server;
 }
