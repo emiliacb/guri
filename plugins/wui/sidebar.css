@@ -32,7 +32,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   align-items: center;
   gap: 8px;
   height: 32px;
-  margin: 0 10px 10px;
+  margin: 0 10px;
   padding: 0 8px 0 9px;
   border: 1px solid var(--line);
   border-radius: 8px;

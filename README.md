@@ -64,7 +64,7 @@ Ask a bot in your own words for what guri can do: "check my mail each day at nin
 
 An agent can open tasks for itself or for others: channels with a goal inside your private conversation with the one that does it, which only you see. Each one works on its own, at the same time as the rest, and knows only what it was given. Its result comes back once to the agent that asked for it. A task that needs you says what for: answer one of its options, or in your own words. Writing in one that ended opens it again. An agent that spends your account only works for you.
 
-In the terminal the right sidebar has the tasks in four parts, Needs attention, Working now, Waiting and Archived, with a tab for each agent. The question of a task is over the input: ↑ ↓ and Enter, or the number of an answer, choose, and what you write is an answer too. When it lets you choose more than one, each one is marked, and then comes Next or Send. The tasks that were asked for together are one card in the conversation: ↑ with nothing written goes to them and Enter opens one.
+In the terminal the right sidebar has the subchannels with a goal: the tasks in Needs attention, Working now, Waiting and Archived, and the others in Goals, with a tab for each agent. The question of a task is over the input: ↑ ↓ and Enter, or the number of an answer, choose, and what you write is an answer too. When it lets you choose more than one, each one is marked, and then comes Next or Send. The tasks that were asked for together are one card in the conversation: ↑ with nothing written goes to them and Enter opens one.
 
 Anybody in a channel can change a message. Each message, channel and agent keeps what it had before each change, and who made it. In the terminal, Ctrl+X takes the keys to the messages, and Enter changes the chosen one in the input: Enter saves it and Escape leaves it as it was. Changes, in the options of a channel or of an agent, shows theirs, and only if there is one: Enter opens what it had before.
 
@@ -72,7 +72,7 @@ The page in the browser does the same with the mouse, and with the same keys. Th
 
 Write `#trips` alone to go to that channel, or to create it if there is none, and `#trips/'new york'` for one inside it with a space in its name. In the browser, click on the name of the channel over the text to find any of them.
 
-The left sidebar has the search, the channels and the direct messages, and what a row has inside goes below it. The right one has the work of the agents. Over the search are the places that plugins add: Board, Wiki and Routines, and any other view that opens in the center.
+The left sidebar has the channels, the direct messages and the search, and what a row has inside goes below it. The right one has the work of the agents and every other subchannel with a goal. Over the channels are the places that plugins add: Board, Wiki and Routines, and any other view that opens in the center.
 
 **Keys.** With nothing written, `?` shows all the keys by parts, and the line below the conversation says the ones of the part where you are. These are the ones to learn first:
 
