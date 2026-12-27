@@ -9,6 +9,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { arrangingPaths } from "./arranging.js";
 import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, unknownIn, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
@@ -335,6 +336,7 @@ function openOf(guri, who) {
 
 /** The paths of the settings, which createPaths() adds to the others. None of them is for a bot. */
 export const settingsPaths = (guri) => ({
+  ...arrangingPaths(guri),
   "GET /settings": {
     by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, agents, people, plugins, advanced and encryption",
     /** As a message it comes from where there is no screen for them, like another service. */

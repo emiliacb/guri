@@ -5,6 +5,9 @@ import { markdownNodes } from "./markdown.js";
 import { chatsNode } from "./chats.js";
 
 export const WIDE = 760;
+export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page
+/** That line, in what is this wide. */
+export const insetOf = (room) => Math.max(20, (room - WIDE) / 2);
 const PINNED = 66.75; // pixels, as high as one that stays is in the page: 14 over its name, its name, one line and 10 under it
 export const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one
 
@@ -72,7 +75,7 @@ export function workTree(work, ms) {
 const quietOf = (app) => app.work(app.state.channel) ? [] : machineLines(app.machines(app.state.channel));
 
 /** What the computers of the agents do while nobody works, apart as well: some lines count the seconds. */
-export const machinesTree = (app) => col({ gap: 4, wide: true, pt: 14, pl: 46, role: "status" }, quietOf(app).map(({ text: said }) => text(said, { size: 13, color: "quiet", wrap: true })));
+export const machinesTree = (app) => col({ gap: 4, wide: true, pt: 14, pl: WORDS, role: "status" }, quietOf(app).map(({ text: said }) => text(said, { size: 13, color: "quiet", wrap: true })));
 
 /** What to do where there is nothing to read. */
 function emptyNode(app) {
@@ -80,10 +83,10 @@ function emptyNode(app) {
   const name = app.placeName(state.channel);
   const who = name.startsWith("@") && name.slice(1).split("/")[0];
   const { progress } = app.places().find(({ id }) => id === state.channel) ?? {};
-  const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), choices.length > 0 && row({ gap: 8, pt: 14, flow: true, center: true }, choices));
+  const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), about && text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), choices.length > 0 && row({ gap: 8, pt: 14, flow: true, center: true }, choices));
   const say = (words) => button(words, ["say", words]);
   if (progress) return page(avatar(app, progress.agent, 34), name.split("/").at(-1), `Here you see how ${progress.agent} works on this goal.\nWhat you write below, it reads.`);
-  if (who) return page(avatar(app, who, 34), name.slice(1), isAgent(app, who) ? "This conversation is private.\nWrite below and it answers here." : "Only the two of you read this conversation.", ...(isAgent(app, who) && !name.includes("/") ? [say("What can you do?"), say("What did you do today?")] : []));
+  if (who) return page(avatar(app, who, 34), name.slice(1), isAgent(app, who) ? "" : "Only the two of you read this conversation.", ...(isAgent(app, who) && !name.includes("/") ? [say("What can you do?"), say("What did you do today?")] : []));
   return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.");
 }
 
