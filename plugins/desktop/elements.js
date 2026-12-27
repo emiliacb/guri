@@ -104,8 +104,9 @@ const AVATARS = { 16: 5, 18: 6, 20: 6, 26: 8, 32: 9, 34: 9 }; // the radius of e
 export function avatar(app, name, size = 20, props) {
   const known = name.replace(/^@/, "").split("/")[0];
   const color = colorOf(app, known);
-  return row({ w: size, h: size, radius: isAgent(app, known) ? AVATARS[size] : size / 2, fill: `${mixed(color, "#ffffff", 0.16)}|${mixed(color, "#191816", 0.4)}`, ...props },
-    { t: "image", name: `critter ${color} ${known}`, svg: critterOf(known, color), w: size, h: size, maxw: size, maxh: size });
+  const radius = isAgent(app, known) ? AVATARS[size] : size / 2;
+  return row({ w: size, h: size, radius, fill: `${mixed(color, "#ffffff", 0.16)}|${mixed(color, "#191816", 0.4)}`, ...props },
+    { t: "image", name: `critter ${color} ${known}`, svg: critterOf(known, color), w: size, h: size, maxw: size, maxh: size, radius });
 }
 
 /** What a sticker is on the screen, or its name between colons if it cannot be read. */
