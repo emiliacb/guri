@@ -52,6 +52,9 @@ export function createChats(guri) {
   }
   for (const { channel } of guri.sql(`SELECT DISTINCT channel FROM messages WHERE content -> '$.${SAVED}' IS NOT NULL`)) read(channel);
 
+  /** The channels that a bot opened inside another one. */
+  const byBots = new Set(guri.sql("SELECT m.content ->> '$.child' AS id FROM messages m JOIN agents a ON a.name = m.author WHERE m.content ->> '$.child' IS NOT NULL AND a.model IS NOT NULL").map(({ id }) => id));
+
   const fromOf = (channel) => opens(known.get(channel)?.opening)?.from;
   /** The bot that a chat sends messages to: the one that opened it, or the one of the channel where a person did. */
   const openerOf = (message) => message.person ? guri.botsIn(guri.channelPath(opens(message).from))[0] : message.author;
@@ -348,6 +351,7 @@ export function createChats(guri) {
   return {
     next, startOf, rowOf, put, start, make, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
     has: (channel) => known.has(channel),
+    isByBot: (channel) => byBots.has(channel),
     /** Where it runs now. Nothing if the channel is not a chat. */
     hostOf: (channel) => known.has(channel) ? guri.hosts.ofMessage(lastAsk(known.get(channel))) : undefined,
     /** How each chat that one waited for is, for its agent. */
@@ -356,7 +360,8 @@ export function createChats(guri) {
     /** Who a message between a chat and where it was asked is for. */
     heardBy: ({ channel, content: { from } }) => fromOf(from) === channel ? openerOf(known.get(from).opening) : known.get(channel)?.agent,
     /** A message was saved or changed. */
-    changed({ id, author, channel, content }) {
+    changed({ id, author, person, channel, content }) {
+      if (content.child && !person) byBots.add(content.child);
       if (!content[SAVED] && (!known.has(channel) || content.text === undefined)) return;
       read(channel);
       const chat = known.get(channel);

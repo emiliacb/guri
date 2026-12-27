@@ -72,8 +72,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   let last; // the conversation that was on the screen when the list was drawn
 
   const isNew = ({ id }) => app.unseen(id) > 0;
-  /** A subchannel with a goal, which is at the right, and so not with the conversations. */
-  const isChat = (place) => hasGoal(place) && !keeperOf(place);
+  /** A chat with an agent, or a subchannel with a goal that one opened, which is only at the right, and so not with the conversations. */
+  const isChat = (place) => hasGoal(place) && (hasProgress(place) || Boolean(place.byBot)) && !keeperOf(place);
   /** Whether one at the right has something for the person: only a chat with an agent says it by its state. */
   const calls = (one) => hasProgress(one) ? one.progress.state === "needs" : isNew(one);
   const isCenter = ({ place: at }) => Boolean(view) && at === "center";
@@ -187,7 +187,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   /** The right of a whole screen: the chats of the agent of a tab, which is in `state.only`, and over them its conversation. Each row says its `part`. */
   function work() {
     const { tabs, rows: all } = workOf(app.places(), app.agents(), { only: state.only, isFolded: (part) => state.folded[part] ?? true });
-    const rows = all.map((row) => row.part === "goals" ? { ...row, news: isNew(row) } : row);
+    const rows = all.map((row) => row.part === "goals" && isChat(row) ? { ...row, news: isNew(row) } : row);
     const agent = tabs.find(({ current }) => current).path;
     return { tabs, rows: agent ? [talkWith(agent), ...rows] : rows, note: rows.length ? "" : agent ? `${agent} has no chats with a goal yet` : "No chats with a goal yet", failed: false, isOpen: ({ id }) => !state.center && id === state.channel };
   }

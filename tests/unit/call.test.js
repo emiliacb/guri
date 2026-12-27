@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { createChats } from "../../src/chats.js";
+import { seenBy } from "../../src/rows.js";
 import { chatWith, close, createGuri, lastRead, provider, say } from "../setup.js";
 
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
@@ -62,6 +64,9 @@ test("a channel that a bot makes inside another needs a goal, wherever it is, an
   const person = { person: "emilia", screen: {} };
   const { join } = await guri.call("POST /channels", { channel: "terminal/a" }, person);
   expect(guri.channelPath(join)).toBe("terminal/a");
+  const byBots = seenBy(guri, "emilia").rows.channel.filter(({ byBot }) => byBot).map(({ path }) => path);
+  expect(byBots).toEqual(["terminal/c"]);
+  expect(createChats(guri).isByBot(guri.channelId("terminal/c"))).toBe(true); // after the gateway opens again
   await guri.call("PATCH /channels/:channel", { channel: "terminal/c", goal: "" }, person);
   expect(guri.channelRows().find(({ path }) => path === "terminal/c").goal).toBeFalsy();
   close(guri);

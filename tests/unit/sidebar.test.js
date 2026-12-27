@@ -131,11 +131,18 @@ test("a click does the same, and the keys stay in the text", () => {
   expect(sides.isOpen()).toBe(false);
 });
 
-test("a subchannel without a goal is with the conversations, also if it was a chat, and one with a goal is only at the right, with its news", () => {
-  app.known.push({ id: 7, name: "@guri/chat", usual: "all", progress: chat("guri", "needs") }, { id: 8, name: "#sales/june", goal: "it is sold" });
+test("a subchannel without a goal is with the conversations, also if it was a chat, and one with a goal is at the right too, or only there with its news if a bot opened it", () => {
+  app.known.push({ id: 7, name: "@guri/chat", usual: "all", progress: chat("guri", "needs") }, { id: 8, name: "#sales/june", goal: "it is sold", byBot: true }, { id: 9, name: "#sales/july", usual: "all", goal: "it is sold" });
   app.state.channel = 8;
-  expect(titles("right")).toEqual(["june"]);
+  expect(titles("right")).toEqual(["june", "july"]);
+  app.state.channel = 9;
+  expect(titles()).toContain("july");
   expect(titles()).not.toContain("june");
+  expect(sides.options("left", 9).flat().map(({ is }) => is)).toContain("rename");
+  app.fresh.add(9);
+  expect([sides.news(), sides.sidebar("right").rows[1].news]).toEqual([{ left: true, right: false }, undefined]);
+  app.fresh.delete(9);
+  app.state.channel = 8;
   app.fresh.add(8);
   expect([sides.news(), sides.sidebar("right").rows[0].news]).toEqual([{ left: false, right: true }, true]);
   app.state.channel = 7;
