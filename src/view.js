@@ -35,7 +35,7 @@ const actionsOf = (actions = []) => actions.map((action, i) => ({ ...action, tit
 /** All the rows in one list, each one with the id of its `parent`. */
 const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions }) => {
   if (id === undefined || !line(title)) throw new Error("each row needs an id and a title");
-  return [{ id, title: line(title), name: line(title), text: line(text), count, status: line(status) || undefined, actions: actionsOf(actions), parent }, ...rowsOf(inside, id)];
+  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(actions), parent }, ...rowsOf(inside, id)];
 });
 
 const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [], drop }) => ({
