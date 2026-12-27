@@ -12,6 +12,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { commandOf } from "./bash.js";
+import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { keep } from "./gateway.js";
 import { Fatal, cut, label, need } from "./guri.js";
@@ -366,9 +367,13 @@ export function createPaths(guri) {
         const here = who.channel ?? (named && guri.enter(named, personOf(who)));
         const path = here && guri.channelPath(here);
         const visible = path ? guri.visible(who.bot ?? guri.botsIn(path)[0], path) : [];
-        const channels = Object.entries(guri.config.channels).filter(([one]) => one === "/" || visible.includes(one));
+        const channels = Object.entries(guri.config.channels).filter(([one]) => visible.includes(one));
+        const me = personOf(who), mine = (all) => all?.[me] && { [me]: all[me] }; // what a person set for themselves is nobody else's
+        const { talks, shortcuts } = guri.config;
+        const config = { ...guri.config, channels: Object.fromEntries(channels), talks: mine(talks), shortcuts: shortcuts && { ...shortcuts, people: mine(shortcuts.people) } };
         return [
-          JSON.stringify({ ...guri.config, channels: Object.fromEntries(channels) }, null, 2),
+          JSON.stringify(config, null, 2),
+          `names there that nothing uses now: ${unknownIn(config, guri).join(", ") || "none"}`,
           `channels: ${visible.join(", ")}`,
           `agents: ${guri.agents().map(({ name, model }) => `${name} (${model ?? "person"})`).join(", ")}`,
           `code: ${guri.plugins.packed ? process.execPath : import.meta.dir}, data: ${guri.dir}, plugins: ${guri.plugins.names().map(guri.plugins.folderOf, guri.plugins).join(", ")}`,

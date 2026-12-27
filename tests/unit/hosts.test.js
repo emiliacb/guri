@@ -23,10 +23,10 @@ function createFar(create = createGuri, facts = FACTS) {
   return guri;
 }
 function setFar(far) {
-  guri.saveConfig(guri.config = { ...guri.config, far });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, far } });
   guri.readPaths();
 }
-const setHost = (host) => guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "/": { ...guri.config.channels["/"], host } } });
+const setHost = (host) => guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, host } });
 const post = async (text, host, person = "emilia", channel = "terminal") => guri.call("POST /messages", { channel, text, host }, { person });
 const mark = () => join(guri.dir, "mark");
 /** What the bot reads of a command, asked with a host or without one. */
