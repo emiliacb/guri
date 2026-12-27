@@ -16,7 +16,7 @@ export const hasGoal = ({ name, goal }) => Boolean(goal) && name.includes("/");
 
 export const isOver = (progress) => ["done", "archived"].includes(progress?.state);
 /** Whether the goal of a chat was met, also in one that was archived later. */
-export const isMet = (progress) => isOver(progress) && progress.result !== undefined;
+const isMet = (progress) => isOver(progress) && progress.result !== undefined;
 const endOf = (progress) => progress.state === "done" ? "Goal met" : [isMet(progress) ? "Goal met, archived" : "Archived", progress.step].filter(Boolean).join(" ");
 
 /** The second line of a chat: what it asks, how it ended, or what is being done and where. A screen can say the `step` its own way. */
@@ -39,26 +39,6 @@ export function headOf(places, channel, views = []) {
   });
   const from = progress && byId(places, progress.from);
   return { parts, goal: goal && [`${progress && isOver(progress) ? endOf(progress) : "Goal"}: ${line(goal)}`, progress?.host && `Runs in ${progress.host}`].filter(Boolean).join(" · "), asked: from && { id: from.id, title: `Asked in ${titleOf(views, from.name)}` } };
-}
-
-/**
- * The cards of the chats that one author opened in a row go together, with how many are done.
- * @param {any[]} items what threadOf() gives
- */
-export function withChats(items) {
-  const joined = [];
-  for (const item of items) {
-    const { type, message } = item;
-    const last = joined.at(-1);
-    if (type !== "message" || !message.content.child?.progress) joined.push(item);
-    else if (last?.type === "chats" && last.message.author === message.author) last.chats.push(message);
-    else joined.push({ type: "chats", message, chats: [message] });
-  }
-  const says = (chats) => {
-    const done = chats.filter(({ content }) => isMet(content.child.progress)).length;
-    return chats.length === 1 ? "opened a chat" : done === chats.length ? "All done" : `${done} of ${chats.length} done`;
-  };
-  return joined.map((item) => item.type === "chats" ? { ...item, text: says(item.chats) } : item);
 }
 
 /** How long something takes, as the clock of a chat that works, with two `digits` so it does not move. */

@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { LINK, MODES, createApp, createNavigation, createPreviews, machineLines, stepped, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
+import { LINK, MODES, createApp, createNavigation, createPreviews, machineLines, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
@@ -77,7 +77,7 @@ function openScreen(app, attach, { saved, save, image }) {
   const selection = createSelection(() => settings.isOpen() ? "settings" : `${state.channel} ${center.shown()?.path}`);
   const asked = { ...saved.widths };
   const places = { left: {}, right: {}, center: {} }; // where the list of each sidebar is, and what is in the center
-  let cards = []; // the subchannels on the screen, as messages
+  let cards = []; // the channels that were opened that are on the screen
   let thread;
   let stale = true;
   let closed = false;
@@ -314,7 +314,7 @@ function openScreen(app, attach, { saved, save, image }) {
     const chosenId = view ? undefined : center.chosen();
     const following = `${chosenId} ${center.found()}`;
     if (stale || thread.width !== width || thread.busy !== Boolean(work) || thread.chosenId !== chosenId) {
-      const said = threadRows(withChats(threadOf(app.messages(state.channel), Boolean(work))), width, { app, picked: navigation.picked(), chosenId, titleOf: titleNow, follow: (link) => { center.follow(link); redraw(); } });
+      const said = threadRows(navigation.opened(threadOf(app.messages(state.channel), Boolean(work))), width, { app, picked: navigation.picked(), chosenId, titleOf: titleNow, follow: (link) => { center.follow(link); redraw(); }, press: navigation.pressOpened, turns: navigation.turnOpened });
       thread = { ...said, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(thread?.width === width && { total: thread.total, read: thread.read }) };
       stale = false;
     }
@@ -374,9 +374,7 @@ function openScreen(app, attach, { saved, save, image }) {
     });
     const body = [header, ...over, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || asking || small ? row : rowOf({ text: label, run: () => navigation.seek() }, row.slice(label.length), written ? "" : paint(90, short(navigation.placeholder(), Math.max(1, width - Bun.stringWidth(row) - 1)))))];
     const rows = body.map(textOf);
-    const above = under + room - visible.length;
-    const opens = (view ? [] : onScreen).map(({ channel, start, end: last }) => ({ top: above + Math.max(start, pinned.length), bottom: above + Math.min(last, visible.length), from: left, to: left + width, run: () => navigation.open(channel) }));
-    const hits = [...opens, ...presses, ...hitsOf(body, 0, left)];
+    const hits = [...presses, ...hitsOf(body, 0, left)];
 
     const sides = lists.filter(({ where, list }) => isBeside(where) || list.focused || list.asks || drag.part()).map(({ where, breadth, list }) => {
       const column = where === "left" ? 1 : columns - breadth + 1;

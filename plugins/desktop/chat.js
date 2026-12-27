@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { LINK, MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf } from "guri/ui";
+import { LINK, MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
 import { titled } from "./views.js";
@@ -79,8 +79,6 @@ export function createChat({ app, window, image, address, saved, save }) {
   const format = createFormat({ window, menu, writer, focus(key) { focus = key; } });
   const writing = createWriting({ app, center: navigation.center, field: writer, redraw });
   const center = createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw, saved, save });
-  const unfolded = new Set(); // the groups of chats whose chats are seen
-  const isOpen = (key) => unfolded.has(key);
   let focused = true;
   let queued = false;
   let closed = false;
@@ -126,7 +124,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const isFree = () => !menu.isOpen() && !form.isOpen() && !edits.isOpen() && !naming.isOpen() && !settings.isWriting() && !settings.isWaiting() && (navigation.small() ? navigation.small().place && !navigation.small().list : true);
 
   function cards() {
-    return app.messages(state.channel).slice(-size).filter(({ content }) => content.child).map(({ id, content }) => ({ id, channel: content.child.id }));
+    return navigation.opened(threadOf(app.messages(state.channel), false)).slice(-size).flatMap(({ line, rows }) => line ? [line, ...rows] : []);
   }
 
   function toast() {
@@ -231,7 +229,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       { t: "sides", ...places.now(), ...(!shownView && !isHome && { column: wide }), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },
         headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: keysOf("search"), room }),
-        col({ key: "said", grow: 1, basis: 0, wide: true }, goal, isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : withAbout([shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer], !shownView && center.beside(isNarrow())))),
+        col({ key: "said", grow: 1, basis: 0, wide: true }, goal, isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : withAbout([shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, top: goal ? 84 : 52, edits, opened: navigation.opened }), composer], !shownView && center.beside(isNarrow())))),
       open.right && !right && col({ key: "behind", pin: [0, 0, 0, 0], do: ["side", "right"] }), // not a modal, which would take the keys from the field
       ...sides.trees()].filter(Boolean) },
       toast(), places.toast()));
@@ -394,7 +392,8 @@ export function createChat({ app, window, image, address, saved, save }) {
       navigation.close();
     },
     halt: (id) => navigation.edit("DELETE /channels/:channel/turn", { channel: id }),
-    fold(key) { if (!unfolded.delete(key)) unfolded.add(key); },
+    opened: (id, to) => navigation.pressOpened({ id, channel: to }),
+    turn: navigation.turnOpened,
     ask: (i) => navigation.question.pick(i),
     center: (...what) => {
       reached = undefined; // so a heading that was already chosen is gone to again

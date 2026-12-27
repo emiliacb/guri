@@ -23,7 +23,7 @@ test("it asks, the person answers with a click, and what it sends is in the conv
     "guri/emilia/header": [[call("chat/done", { result: "in header.html" })], "ok"],
   };
   await press("#sales\r", "@guri make the pages\r");
-  await sees("1 of 2 done");
+  await sees("prices page, header ● ▾");
   await click("Board");
   await sees("Blocked");
   await click("prices page", { after: "Blocked" });
@@ -33,7 +33,7 @@ test("it asks, the person answers with a click, and what it sends is in the conv
   await settle(guri);
   await sees("Goal met");
   await click("Asked in #sales");
-  await sees("All done");
+  await sees("prices page, header ▾");
   await sees("All of it is there");
   await sees("in prices.html");
 });

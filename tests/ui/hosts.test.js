@@ -101,10 +101,10 @@ test("a chat says where it runs", async () => {
   provider.at = { "guri/emilia/prices": [end.promise] };
   provider.answers = [[chatWith({ goal: "the prices are in a list", text: "do it", name: "prices" })], "I will do it."];
   await write("@guri find the prices");
-  await has("#thread .goal-line", "Working now · Far server");
+  await has("#thread .opened-go", "prices");
   await has("#right .row", "Thinking · Far server");
   await shot("web-chat-message");
-  await click("#thread .goal-line");
+  await click("#thread .opened-go");
   await until(() => value('document.body.innerText.includes("Goal: the prices are in a list · Runs in Far server")'), "it over the conversation");
   await shot("web-chat");
   end.resolve("done");
