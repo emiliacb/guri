@@ -44,6 +44,47 @@ test("the tabs of the header leave the work of one agent", async () => {
   await has(".task-card", "prices");
 });
 
+test("a card goes to another column from where it was, and only that one", async () => {
+  await value(`(() => {
+    globalThis.moved = [];
+    const { animate } = Element.prototype;
+    Element.prototype.animate = function (...given) { moved.push([this.stop, new DOMMatrix(given[0][0].transform).e < -100]); return animate.apply(this, given); };
+  })()`);
+  await Bun.sleep(1000); // or it would be what the board had when it opened
+  guri.dispatch({ channel: guri.channelId("sales"), author: "ana", content: { text: "hello" } });
+  await has("#left .row.unseen", "sales");
+  expect(await value("moved")).toEqual([]);
+  columnOf[2] = 2;
+  guri.onRefresh("GET /board");
+  await has(".board section:nth-child(3)", "header");
+  expect(await value("moved")).toEqual([[2, true]]);
+  columnOf[2] = 1;
+  guri.onRefresh("GET /board");
+  await has(".board section:nth-child(2)", "header");
+});
+
+test("nothing moves when the page is loaded, nor in a board that changed while it was not seen", async () => {
+  await cdp("Page.enable");
+  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "globalThis.moved = []; const { animate } = Element.prototype; Element.prototype.animate = function (...given) { moved.push(this.textContent); return animate.apply(this, given); };" });
+  await cdp("Page.reload");
+  await has(".board section:nth-child(2)", "header");
+  await click("#left .row .open", "sales");
+  await has("#right .job", "header");
+  await cdp("Page.reload");
+  await has("#right .job", "header");
+  columnOf[2] = 2;
+  await click(".view-link", "Board");
+  await has(".board section:nth-child(3)", "header");
+  await click("#left .row .open", "sales");
+  await gone(".board");
+  columnOf[2] = 1;
+  guri.onRefresh("GET /board");
+  await click(".view-link", "Board");
+  await has(".board section:nth-child(2)", "header");
+  await Bun.sleep(300);
+  expect(await value("moved")).toEqual([]);
+});
+
 test("a card is dragged to another column, also an empty one, and that does not open it", async () => {
   const [from, to] = [await placeOf("prices"), await placeIn(2)];
   await mouse("mousePressed", from);

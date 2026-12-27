@@ -34,7 +34,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | Path | Who | Input, and how else it is reached |
 |---|---|---|
 | GET /paths | guest, person, bot | under. Before logging in, only the ones of a guest. /help |
-| GET /health | guest | Nothing. The gateway is running |
+| GET /health | guest | Nothing. The gateway is running. `empty`: it has no owner yet |
 | POST /sessions | guest | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | person | Where they are logged in |
 | DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others` |
@@ -79,7 +79,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /channels/:channel | person | Returns its id in `join` |
 | POST /channels | person, bot | channel, and goal for one inside a private conversation with an agent, like @guri/trip, which is a task: without it, it is a 400. A bot opens those with POST /tasks. A bot creates it in its own name, and the screen goes there only with move |
 | PUT /channels/:channel/members/:name | person, bot | Only themselves |
-| PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before. For a task the status `to do`, `in progress`, `blocked` or `done` puts it in that column of the board until something new happens in it, and an empty one takes that away. It starts nothing and stops nothing |
+| PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before. For a task the status `to do`, `in progress`, `blocked` or `done` puts it in that column of the board until something new happens in it, and an empty one takes that away. `done` says that its goal was met: its agent stops, and what waits for it starts. Another column opens again one that was done, without starting its agent |
 | GET /channels/:channel/log | person, bot | As the one of a message |
 | PUT /channels/:channel/alerts | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one |
 | GET /statuses | person | The ones that group the channels and the agents |

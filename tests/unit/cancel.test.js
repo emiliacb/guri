@@ -52,7 +52,7 @@ test("an agent cancels a chain that it opened when the person asks, none of it s
 
   write(guri, "go on", "helper/emilia/one");
   await settle(guri);
-  expect(taskOf(guri, "helper/emilia/one")).toMatchObject({ state: "needs", needs: { text: "back" } });
+  expect(taskOf(guri, "helper/emilia/one")).toMatchObject({ state: "done" }); // it was, before the agent put it away
   expect(taskOf(guri, "helper/emilia/two").state).toBe("archived");
   close(guri);
 });

@@ -23,6 +23,9 @@ export function createPlaces({ app, navigation, anchor, close }) {
     update(node, { help }) { node.lastElementChild.textContent = help; },
   }, problem);
   const content = element("ui-popover-content", "popup places", command.node);
+  const input = command.node.querySelector("input");
+  const { ariaLabel: label, placeholder } = input;
+  command.node.querySelector(".seek").append(icon("chevron-down", { size: 13 }));
   const popover = element("ui-popover", "", content);
   let asked; // what createNavigation() asks for, while this is open
   let from;
@@ -42,7 +45,16 @@ export function createPlaces({ app, navigation, anchor, close }) {
 
       if (now && now !== asked) {
         const place = from?.offsetWidth && !from.closest(".drawer") ? from : anchor(); // a drawer leaves, and it would close with it
-        content.setAttribute("side", place.classList.contains("place") ? "top" : "bottom");
+        const { stays, missing, heading } = now;
+        const isOver = !stays && place.matches(".find"); // its field goes where the button is, and what is written does not move
+        content.classList.toggle("over", isOver);
+        content.setAttribute("side", isOver || place.matches(".place") && app.state.channel !== null ? "top" : "bottom");
+        content.setAttribute("side-offset", String(stays || isOver ? -place.offsetHeight : 4)); // when it stays its field goes over the place
+        content.classList.toggle("stays", Boolean(stays));
+        content.classList.toggle("missing", Boolean(missing));
+        input.ariaInvalid = missing ? "true" : null;
+        input.ariaLabel = missing ? heading : label;
+        input.placeholder = stays ? "#" : placeholder;
         asked = now;
         popover.api.open({ anchor: place });
       } else if (!now && asked) {

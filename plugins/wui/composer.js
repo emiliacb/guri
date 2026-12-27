@@ -12,26 +12,29 @@ import "./sdk.js";
  * @param {HTMLTextAreaElement} options.field
  * @param {any} options.app
  * @param {any} options.work what followWork() gives
- * @param {{ place: (from: Element) => void, attach: (files: File[]) => void, send: () => void, stop: () => void }} options.on
+ * @param {{ place: (from: Element) => void, attach: (files: File[]) => void, stickers: (from: Element) => void, send: () => void, stop: () => void }} options.on
  */
 export function createComposer({ where, tools, field, app, work, on }) {
   const { state } = app;
   const files = Object.assign(element("input"), { type: "file", accept: "image/*", multiple: true, hidden: true });
   const place = button("place", "place");
   const attach = button("attach", "icon-button", icon("image", { size: 17 }));
+  const stickers = button("stickers", "icon-button", icon("sticker", { size: 17 }));
   const send = button("send", "send");
   const sending = element("ui-button", "", send);
   const hint = withHint(sending, "");
   const note = element("small", "later", "Waits until the work ends");
 
   attach.setAttribute("aria-label", "Attach images");
+  stickers.setAttribute("aria-haspopup", "dialog");
   sending.setAttribute("focusable-when-disabled", "");
   const keys = element("small", "ways");
   where.append(withHint(place, "Go to another place, or create one"), keys);
-  tools.append(withHint(attach, "Attach images. They can be pasted or dropped too"), files, element("span", "space"), note, hint);
+  tools.append(withHint(attach, "Attach images. They can be pasted or dropped too"), files, withHint(stickers, "Stickers"), element("span", "space"), note, hint);
 
   place.addEventListener("click", () => on.place(place));
   attach.addEventListener("click", () => files.click());
+  stickers.addEventListener("click", () => on.stickers(stickers));
   files.addEventListener("change", () => {
     if (files.files.length) on.attach([...files.files]);
     files.value = ""; // the same file again is a change too
@@ -46,17 +49,18 @@ export function createComposer({ where, tools, field, app, work, on }) {
      */
     update(asks, ways = []) {
       keys.textContent = ways.map(({ text }) => text).join(" · ");
-      const name = app.titleOf(state.channel);
+      const name = app.titleOf(state.channel ?? state.to);
       const written = Boolean(field.value.trim());
       const working = app.work(state.channel);
       const stops = !written && Boolean(working);
       const waits = stops && app.messages(state.channel).some(({ waiting }) => waiting);
 
       if (isNew(place, "name", name)) {
-        place.replaceChildren(element("span", "", name || "no channel"), icon("chevron-down", { size: 13 }));
+        place.replaceChildren(element("span", "", name || "#"), icon("chevron-down", { size: 13 }));
         place.classList.toggle("none", !name);
+        place.ariaLabel = name ? null : "Choose a channel, a person or an agent";
       }
-      field.placeholder = name ? asks || `Message ${name}` : "Go to a channel to write in it";
+      field.placeholder = asks || `Message ${name}`;
       note.hidden = !written || !working || !(name.startsWith("@") || field.value.includes(`@${working.bot}`)); // another agent does not wait
       sending.toggleAttribute("disabled", !written && !stops);
       if (!isNew(send, "act", [stops, waits])) return;

@@ -32,7 +32,7 @@ function cardText({ name, ...child }, picked) {
 export function messageRows({ person, author, content, waiting, color, edited }, width, again = false, picked = false) {
   const called = picked && !content.child ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
   const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(picked ? 7 : content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
-  const text = clean(content.text ?? "");
+  const text = clean(content.sticker ? `[sticker ${content.text}]` : content.text ?? "");
   const drawn = content.loading || (content.child && cardText(content.child, picked));
   const indent = Bun.stringWidth(who);
   const above = indent > width / 2; // too narrow to indent
@@ -71,5 +71,5 @@ export function pinnedRows(asked, first, room, width) {
   return rows.slice(0, next ? next.start - first : rows.length);
 }
 
-/** What goes before the input: the name of the channel, or in gray that there is none. */
-export const labelOf = (channel) => channel ? fill(idle, channel, paint(36, `${channel}> `)) : fill(nowhere, "no channel", paint(90, "no channel> "));
+/** What goes before the input: the name of the channel, or a gray # if there is none. */
+export const labelOf = (channel) => channel ? fill(idle, channel, paint(36, `${channel}> `)) : fill(nowhere, "#", paint(90, "#> "));

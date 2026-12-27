@@ -46,7 +46,7 @@ export function createAlerts({ call, placeName, notify }) {
     const places = [...new Set(messages.map((message) => placeName(message.channel)))];
     arrived = [];
     if (messages.length > 1) return notify({ channel, title: `${messages.length} new messages`, text: places.join(", ").slice(0, MAX_TEXT) });
-    const text = content.text.replace(/\s+/g, " ").trim();
+    const text = `${content.sticker ? "Sticker " : ""}${content.text}`.replace(/\s+/g, " ").trim();
     notify({ channel, title: sayOf({ author, notify: reason, place: places[0] }), text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text });
   }
 
