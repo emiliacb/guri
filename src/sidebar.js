@@ -134,7 +134,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   function work() {
     const { tabs, rows } = workOf(app.places(), app.agents(), { only: state.only, isFolded: (part) => state.folded[part] ?? true });
     const agent = tabs.find(({ current }) => current).path;
-    return { tabs, rows: agent ? [talkWith(agent), ...rows] : rows, note: rows.length ? "" : agent ? `${agent} has no tasks yet` : "No tasks yet", failed: false, isOpen: ({ id }) => !state.center && id === state.channel };
+    return { tabs, rows: agent ? [talkWith(agent), ...rows] : rows, note: rows.length ? "" : agent ? `${agent} has no chats with a goal yet` : "No chats with a goal yet", failed: false, isOpen: ({ id }) => !state.center && id === state.channel };
   }
 
   /**

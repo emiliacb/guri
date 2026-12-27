@@ -15,7 +15,7 @@ const AGAIN_MS = 30_000; // before asking again for one that failed: a command s
 /** @typedef {{ dir: string, agent: string, person: string, repositories: string[], ready?: Promise<string>, until: number }} Use */
 /** @type {Map<string, Use>} by where it is: the agent, the channel and the person */
 const uses = new Map();
-const askerOf = ({ starter, person }) => starter ?? person; // also when another bot gave the task
+const askerOf = ({ starter, person }) => starter ?? person; // also when another bot asked
 const idOf = (who) => JSON.stringify([who.dir, who.bot, who.channel, askerOf(who)]);
 
 /** The app of the bot that asks, and never of another one. It throws if who began the turn cannot use it. */

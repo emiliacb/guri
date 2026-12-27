@@ -40,7 +40,7 @@ function createWriter(guri) {
       guri.sql("UPDATE messages SET content = jsonb_set(content, '$.summary', jsonb(?)) WHERE id = ?", JSON.stringify(summary), opening);
     } catch (error) {
       failed.set(channel, { key, at: Date.now() });
-      if (!guri.stopped) console.error(`the summary of a task: ${error.message}`);
+      if (!guri.stopped) console.error(`the summary of a chat: ${error.message}`);
     }
   }
 

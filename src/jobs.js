@@ -55,7 +55,7 @@ export function withTasks(items) {
   }
   const says = (tasks) => {
     const done = tasks.filter(({ content }) => isMet(content.child.task)).length;
-    return tasks.length === 1 ? tasks[0].content.text : done === tasks.length ? "All done" : `${done} of ${tasks.length} done`;
+    return tasks.length === 1 ? "opened a chat" : done === tasks.length ? "All done" : `${done} of ${tasks.length} done`;
   };
   return joined.map((item) => item.type === "tasks" ? { ...item, text: says(item.tasks) } : item);
 }

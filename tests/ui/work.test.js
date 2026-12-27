@@ -38,7 +38,7 @@ function work(all) {
 
 test("the right sidebar says that nothing needs the person, and then has each task in its part", async () => {
   await press("#sales\r");
-  await sees("No tasks yet");
+  await sees("No chats with a goal yet");
   work({
     prices: { agent: "helper", state: "needs", needs: prices },
     header: { agent: "guri", state: "working", step: "Using bash", since: at - 65_000 },

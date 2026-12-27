@@ -31,7 +31,7 @@ const COLUMNS = ["to do", "in progress", "blocked", "done"];
  */
 
 /** The path of a new channel inside another one, whose name is the first words of a text. */
-export function pathFrom(guri, above, text, other = "task") {
+export function pathFrom(guri, above, text, other = "chat") {
   const words = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 5).join(" ").slice(0, 40).trim() ?? other;
   let path = `${above}/${words}`;
   for (let i = 2; guri.exists(path); i++) path = `${above}/${words} ${i}`;
@@ -113,7 +113,7 @@ export function createTasks(guri) {
     const found = new Set([channel]);
     for (const one of found) for (const task of known.values()) if (!isArchived(task) && heldBy(task, guri.stateOf(task.agent, task.channel)).includes(one)) found.add(task.channel);
     const count = found.size - 1;
-    return count ? ` · ${count} ${count === 1 ? "task" : "tasks"} after it` : "";
+    return count ? ` · ${count} ${count === 1 ? "chat" : "chats"} after it` : "";
   }
 
   /** What happens in a task, without where somebody put it. */

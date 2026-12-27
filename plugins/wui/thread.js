@@ -94,7 +94,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     empty.replaceChildren(...(task ? [
       avatar(app, task.agent, "big"),
       element("h2", "", name.split("/").at(-1)),
-      element("p", "", `Here you see how ${task.agent} does this task. What you write below, it reads.`),
+      element("p", "", `Here you see how ${task.agent} works on this goal. What you write below, it reads.`),
     ] : name.startsWith("@") ? [
       avatar(app, name, "big"),
       element("h2", "", name.slice(1)),

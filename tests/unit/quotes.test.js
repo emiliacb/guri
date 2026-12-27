@@ -112,7 +112,7 @@ test("a thread in the conversation with an agent is a task, whose goal is the an
 
   const other = last(guri, `c.id = ${join}`);
   const inside = await answer("[image 0123456789abcdef.jpg]", { channel: join, quote: other.id });
-  expect(guri.channelPath(inside.join)).toBe("guri/emilia/task");
+  expect(guri.channelPath(inside.join)).toBe("guri/emilia/chat");
   expect(() => guri.quotes.thread("", { channel: plan.channel, author: "emilia", quote: 999 })).toThrow("there is no message");
   close(guri);
 });

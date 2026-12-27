@@ -60,7 +60,7 @@ test.each(["this computer", "a machine of boat"])("an agent stops its task in th
 
   expect(await does([stop()])).toEqual(["Stopped. What it did is still there."]);
   await until(() => !running(`sleep ${seconds}`));
-  expect(taskOf(PAGE)).toMatchObject({ state: "stopped", column: "blocked", step: "Stopped by guri · 1 task after it" });
+  expect(taskOf(PAGE)).toMatchObject({ state: "stopped", column: "blocked", step: "Stopped by guri · 1 chat after it" });
   expect(texts(PAGE)).toEqual(["do page", "guri stopped helper."]);
   expect(taskOf("helper/emilia/after")).toMatchObject({ state: "todo", step: "After page" });
 
@@ -68,7 +68,7 @@ test.each(["this computer", "a machine of boat"])("an agent stops its task in th
   const before = requestsIn(PAGE);
   expect(await does([ask("what were you doing?")])).toEqual(["I was writing the note"]);
   expect(requestsIn(PAGE)).toBe(before + 1);
-  expect(taskOf(PAGE)).toMatchObject({ column: "blocked", step: "Stopped by guri · 1 task after it" });
+  expect(taskOf(PAGE)).toMatchObject({ column: "blocked", step: "Stopped by guri · 1 chat after it" });
   expect(texts(PAGE).slice(-2)).toEqual(["what were you doing?", "I was writing the note"]);
 
   provider.at[PAGE] = [[["bash", { command: "cat note" }], call("chat/done", { result: "R" })], "ok"];
@@ -134,7 +134,7 @@ test("a stopped task says how many go after it, also after another one, and they
   await does([task("next", { waits: [guri.channelId(PAGE)] })]);
   await does([task("last", { waits: [guri.channelId("helper/emilia/next")] })]);
   await does([stop()]);
-  expect(taskOf(PAGE)).toMatchObject({ state: "stopped", step: "Stopped by guri · 2 tasks after it" });
+  expect(taskOf(PAGE)).toMatchObject({ state: "stopped", step: "Stopped by guri · 2 chats after it" });
   expect(taskOf("helper/emilia/last")).toMatchObject({ state: "todo", column: "to do", step: "After next" });
   guri.send("go on", { channel: PAGE, author: "emilia" });
   await until(() => taskOf(PAGE).state === "done" && taskOf("helper/emilia/next").state !== "todo");

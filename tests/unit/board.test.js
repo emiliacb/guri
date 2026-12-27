@@ -44,7 +44,7 @@ test("the tasks of a person are cards, in the column of what happens with them, 
   await emilia.ask(`DELETE /channels/${idOf("slow")}/turn`);
   await emilia.ask(`PATCH /channels/${idOf("check")}`, { name: "colors" });
   await has([["after"], [], ["colors", "slow", "trip"], ["page"]]);
-  expect((await emilia.ask("GET /board")).columns[2].cards.find(({ title }) => title === "slow").note).toBe("Stopped by emilia · 1 task after it");
+  expect((await emilia.ask("GET /board")).columns[2].cards.find(({ title }) => title === "slow").note).toBe("Stopped by emilia · 1 chat after it");
 
   await emilia.ask(`PATCH /channels/${idOf("colors")}`, (await emilia.ask("GET /board")).columns[0].drop.input);
   await has([["after", "colors"], [], ["slow", "trip"], ["page"]]);

@@ -75,7 +75,7 @@ function emptyNode(app) {
   const { task } = app.places().find(({ id }) => id === state.channel) ?? {};
   const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), choices.length > 0 && row({ gap: 8, pt: 14, flow: true, center: true }, choices));
   const say = (words) => button(words, ["say", words]);
-  if (task) return page(avatar(app, task.agent, 34), name.split("/").at(-1), `Here you see how ${task.agent} does this\ntask. What you write below, it reads.`);
+  if (task) return page(avatar(app, task.agent, 34), name.split("/").at(-1), `Here you see how ${task.agent} works on this goal.\nWhat you write below, it reads.`);
   if (who) return page(avatar(app, who, 34), name.slice(1), isAgent(app, who) ? "This conversation is private.\nWrite below and it answers here." : "Only the two of you read this conversation.", ...(isAgent(app, who) && !name.includes("/") ? [say("What can you do?"), say("What did you do today?")] : []));
   return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.");
 }

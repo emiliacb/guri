@@ -151,9 +151,9 @@ test("a subchannel without a goal is with the conversations, also if it was a ta
 
 test("over the tasks of an agent is its conversation, the same one as at the left", async () => {
   const row = () => sides.sidebar("right").rows[0];
-  expect(sides.sidebar("right")).toMatchObject({ rows: [], note: "No tasks yet" });
+  expect(sides.sidebar("right")).toMatchObject({ rows: [], note: "No chats with a goal yet" });
   app.state.only = "claude"; // nobody wrote to it yet
-  expect(sides.sidebar("right")).toMatchObject({ note: "claude has no tasks yet", rows: [{ part: "chat", title: "claude", text: "No messages yet" }] });
+  expect(sides.sidebar("right")).toMatchObject({ note: "claude has no chats with a goal yet", rows: [{ part: "chat", title: "claude", text: "No messages yet" }] });
   app.state.only = "guri";
   expect(row()).toMatchObject({ part: "chat", title: "guri" });
   sides.enter("right");
