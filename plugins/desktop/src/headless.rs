@@ -15,7 +15,7 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
     stepper.state_mut().headless = true;
     stepper.state_mut().cache.get_or_insert_with(|| ImageCache::new(Arc::new(|| {}))); // only a window runs the setup of the app
     stepper.step_frame()?;
-    say(json!({ "ready": true, "speaks": SPEAKS }));
+    say(json!({ "ready": true, "speaks": SPEAKS, "rubric": rubric_window::HAS_CORE }));
     let mut held = false; // whether the time only goes on when a line says how much
     for line in std::io::stdin().lock().lines() {
         let line = line.map_err(|error| error.to_string())?;

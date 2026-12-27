@@ -1,0 +1,45 @@
+/** What the addresses of a page show in the window, with its program where somebody built it. */
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createDesktop } from "../desktop.js";
+import { findProgram } from "../../plugins/desktop/window.js";
+import { addPreviews, asked, at } from "../previews.js";
+import { createGateway, until } from "../setup.js";
+
+const guri = createGateway();
+const isBuilt = Boolean(findProgram());
+const desktop = createDesktop(guri, undefined, isBuilt ? ["1000", "900"] : undefined);
+const { nodes, press, sees, shown } = desktop;
+const mode = async (name) => {
+  await press("mode");
+  await press(name);
+};
+
+beforeAll(async () => {
+  addPreviews(guri);
+  await guri.call("POST /wiki/pages", { name: "tomatoes", text: `${at("/card/wide.png")}\n\nBefore ![the pot](${at("/card/16-9.png")}) after\n\n![a photo](${at("/file/9-16.png")})\n\n![letters](${at("/file/letters.svg")})\n\n![the words](${at("/nowhere")})` }, { person: "emilia" });
+  await desktop.open();
+  await desktop.login();
+  await press("Wiki");
+  await press("Tomatoes");
+  await sees("Before");
+}, 60_000);
+afterAll(() => desktop.stop());
+
+test("a page that is read has its cards and its pictures, and what does not answer is a link", async () => {
+  await until(() => nodes().filter(({ t, name }) => t === "image" && name?.startsWith("preview ")).length === 2, "the pictures");
+  await until(() => shown().includes("the words"), "the link");
+  expect(nodes().filter(({ t }) => t === "card").map(({ words, target }) => [words, target])).toEqual([["the pot", at("/card/16-9.png")]]);
+  const { runs } = nodes().find(({ runs }) => runs?.some(({ s }) => s === "the words"));
+  expect(runs).toMatchObject([{ do: ["open", at("/nowhere")] }]);
+  expect(nodes().find(({ runs }) => runs?.some(({ s }) => s === at("/card/wide.png"))).runs[0].do).toBeUndefined();
+  expect(asked.some(({ path }) => path === "/card/wide.png")).toBe(false);
+});
+
+test.skipIf(!isBuilt)("the field asks for the same ones, and gets what is known already", async () => {
+  await mode("Live preview");
+  await until(() => desktop.state.window && desktop.sent.filter(({ answer }) => answer).length >= 3, "its answers");
+  const answers = desktop.sent.filter(({ answer }) => answer).map(({ answer }) => answer.card);
+  expect(answers).toContainEqual(expect.objectContaining({ title: "Tomatoes", text: "in a pot", picture: `preview ${at("/card/16-9.png")}` }));
+  expect(answers).toContain(null);
+  expect(asked.filter(({ path }) => path === "/card/16-9.png")).toHaveLength(1);
+});

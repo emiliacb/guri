@@ -2,8 +2,8 @@
  * Everything that guri does for somebody who asks is a path, and the ones of the core are here. The key of a path that can be asked
  * for from outside is its route, like "PATCH /channels/:channel": a screen or a script requests it over HTTP, a person writes the few
  * ones with `slash` as a /command, a bot uses the ones with `as` as tools, and reaches the rest of its own with `call`. A key without a method, like
- * program/run, is not a route: it can still be a command or a tool, and the code of guri and of the plugins runs any of them with
- * guri.call(). A plugin adds its own, or replaces one of these, in its plugin.json.
+ * program/run, is not a route: it can still be a command or a tool, and the code of guri runs any of them with guri.call(), and a
+ * plugin the ones that its `uses` names. A plugin adds its own, or replaces one of these, in its plugin.json.
  *
  * What a route names with a colon comes in the input with the rest, whoever asks. Who asks comes from the session or from the turn,
  * never from the input, and each path checks what they can do: what a person reads and changes is decided here, never by a screen.
@@ -15,10 +15,15 @@ import { commandOf } from "./bash.js";
 import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { keep } from "./gateway.js";
+import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
-import { isKept, read, save } from "./kept.js";
+import { laterPaths } from "./later.js";
+import { modelPaths } from "./models.js";
+import { readingPaths } from "./reading.js";
+import { isKept, keptPaths, save } from "./kept.js";
+import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
 import { textOf } from "./loop.js";
 import { seenBy } from "./rows.js";
@@ -197,7 +202,9 @@ export function createPaths(guri) {
       run: ({ screen, channel, message }, { person }) => guri.look(person, Number(screen), channel ? guri.enter(channel, person) : undefined, message),
     },
 
-    "view/refresh": { params: ["path"], help: "say that what a view returns changed, so the screens that show it ask for it again", run: ({ path }) => guri.onRefresh(path) },
+    "plugin/notice": { by: "plugin", params: ["text"], help: "telling the owner of something that they have to know of", run: ({ text }) => guri.onNotice(undefined, String(text), guri.owner()) },
+    "pass/keep": { by: "plugin", help: "go on for some minutes after it answers, for the same person", run: (_, { pass }) => guri.programs.keep(pass) },
+    "view/refresh": { by: "plugin", params: ["path"], help: "tell the screens that what a view shows changed", run: ({ path }) => guri.onRefresh(path) },
     "path/call": {
       by: "bot", as: "call", params: ["path", "input?"], help: "use any path that a bot can reach, with its input as JSON",
       tool: { get help() { return `Uses the app by its paths, with input as JSON. It is you who acts, not the person. ${reached().filter(({ path }) => !guri.usable("bot").some((tool) => tool.path === path)).map(({ path, call, help = "", params = [] }) => `"${path}" ${call ?? `{${params.join(", ")}}: ${help}.`}`).join(" ")}`; } },
@@ -220,6 +227,7 @@ export function createPaths(guri) {
         return after ? rows.slice(0, PAGE) : rows.slice(-PAGE);
       },
     },
+    "GET /preview": { by: "person", params: ["of"], help: "what an address on the internet shows, which a plugin reads: { card }, with null if it shows nothing", run: async ({ of }, who) => await [...guri.paths.values()].find(({ previews }) => previews)?.run({ of: String(of) }, who) ?? { card: null } },
     "GET /search": { by: "person", params: ["q"], help: "what you can read that has some words, by kind: what each plugin finds, and the last messages. Each one says its channel", run: ({ q }, who) => search(guri, q, who) },
     "POST /messages": {
       by: "person bot", params: ["channel", "text", "quote?", "thread?", "host?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers. With thread true it goes to a channel inside that one, where that message is answered, and the screen goes there. host is where what it asks for runs, of the ones in their row of GET /agents",
@@ -324,8 +332,10 @@ export function createPaths(guri) {
       },
     },
     "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, "") : guri.connect(name, model, null) },
-    "secret/read": { params: ["name"], help: "a secret that a plugin keeps for the person who asks, by its name, like <plugin>/<what>, or nothing if there is none", run: ({ name }, { person }) => read(guri, person, name) },
-    "secret/save": { params: ["name", "secret?"], help: "keep a secret for the person who asks. Without it, they can write it with PUT /agents/:name/accounts/:model, and with null it is forgotten", run: ({ name, secret = "" }, { person }) => save(guri, person, name, secret) },
+    ...keptPaths(guri),
+    ...bridgesPaths(guri),
+    ...laterPaths(guri),
+    ...readingPaths(guri),
     "PUT /agents/:name/away": {
       by: "person bot", params: ["name?", "bridge?"], help: "choose where you are told of what no screen of yours has seen: the name of a service that you linked in the settings, or empty for nowhere. It only says who wrote and where",
       call: '{bridge}: chooses where the person who asks is told of what no screen of theirs has seen: the name of a service that they linked, or "" for nowhere. It only says who wrote and where, and you cannot write in it.',
@@ -494,11 +504,12 @@ export function createPaths(guri) {
       run({ words: wanted }, { channel, bot, work }) {
         const visible = guri.visible(bot, guri.channelPath(channel));
         const words = wanted.toLowerCase().split(/\s+/).filter(Boolean);
+        const isHeard = heardAlone(guri, { bot, channel }, work.rows);
         const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
-          .filter((row) => visible.includes(row.path))
+          .filter((row) => visible.includes(row.path) && (!isHeard || isHeard(row)))
           .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
 
-        return found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.";
+        return (isHeard ? ALONE : "") + (found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.");
       },
     },
     "message/read": {
@@ -506,7 +517,9 @@ export function createPaths(guri) {
       run({ channel }, who) {
         const path = reach(channel, who);
         if (!guri.visible(who.bot, guri.channelPath(who.channel)).includes(path)) throw new Error(`you cannot use ${path} here`);
-        return guri.recent(guri.channelId(path), who.work.rows[0].id) || "Nothing.";
+        const from = guri.channelId(path);
+        const isHeard = from === who.channel ? heardAlone(guri, who, who.work.rows) : undefined;
+        return (isHeard ? ALONE : "") + (guri.recent(from, who.work.rows[0].id, isHeard) || "Nothing.");
       },
     },
     "bash/run": {
@@ -520,22 +533,6 @@ export function createPaths(guri) {
     /** A plugin that replaces it adds its own to what `before` gives. The other programs of a bot, which can have the account of a person, do not get it. */
     "bash/env": { help: "what the commands of a bot get in their environment, in env, and in secrets which of its values must not be in what they print", run: () => ({ env: {}, secrets: [] }) },
 
-    "model/ask": {
-      params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds", "whole?", "commandSeconds?"], help: "the next step of a bot, from the provider or the agent that has its model, or with whole how to run all of its turn, as Whole in guri.js says",
-      /** With the key or the account that its path says it needs. */
-      async run({ model, whole, ...request }, who) {
-        const payer = who.starter ?? who.person;
-        const { path, account, turn } = guri.models.find(({ name }) => name === model) ?? {};
-        if (!path) throw new Fatal(`no provider offers the model ${model}`);
-        const { key } = guri.paths.get(path);
-        const failed = (error) => {
-          if (error.badAccount) delete guri.unlocked.get(payer)?.accounts[model]; // so the next message asks for another one
-          if (error.badAccount) guri.onSettings();
-          throw error;
-        };
-        const answer = await guri.call(whole ? turn.path : path, { ...request, model, key: key && guri.keys[key.name], account: account && await guri.accountOf(payer, model, who.bot) }, who).catch(failed);
-        return whole ? { ...answer, read: (line) => { try { return answer.read(line); } catch (error) { return failed(error); } } } : answer;
-      },
-    },
+    ...modelPaths(guri),
   };
 }

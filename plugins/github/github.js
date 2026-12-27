@@ -19,7 +19,7 @@ export async function options({ agent }, { dir, url, call, person: owner }) {
     fields: [{ name: "organization", title: "The organization that has the repositories", help: "Nothing if they are in your own account", type: "write", optional: true }],
     change: { path: "POST /github/apps/:agent", input: { agent } },
   }] };
-  const people = (await call("GET /agents", {}, { person: owner })).filter(({ name, model }) => !model && name !== owner).map(({ name }) => name);
+  const people = (await call("GET /agents")).filter(({ name, model }) => !model && name !== owner).map(({ name }) => name);
   return { options: [
     { name: "app", type: "text", title: "GitHub", help: `Its app, in the account of ${app.owner.login}`, value: nameOf(app) },
     { name: "repositories", type: "text", title: "Its repositories in GitHub", help: "Open this address to choose them", value: installLink(dir, app) },
@@ -48,7 +48,7 @@ export async function share({ agent, person: name, on }, who) {
   const others = (app.people ?? []).filter((one) => one !== name);
   saveApp(who.dir, agent, { ...app, people: on ? [...others, name] : others });
   if (!on) await end(who, agent, name);
-  who.call("view/refresh", { path: "GET /settings" });
+  await who.call("view/refresh", { path: "GET /settings" });
   return { text: `@${name} ${on ? "can" : "cannot"} make @${agent} use GitHub${on ? "" : " anymore"}.` };
 }
 
@@ -58,6 +58,6 @@ export async function disconnect({ agent }, who) {
   saveApp(who.dir, agent);
   await saveKey(who, agent, null);
   await end(who, agent);
-  who.call("view/refresh", { path: "GET /settings" });
+  await who.call("view/refresh", { path: "GET /settings" });
   return { text: `@${agent} is not connected to GitHub anymore. The app ${app.slug} is still there, without use: delete it in GitHub, in the settings of ${app.owner.login}, Developer settings, GitHub Apps.` };
 }

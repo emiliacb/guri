@@ -95,7 +95,6 @@ const WHOLE_PROMPT = `You work from guri, a chat, with your own tools and with t
 
 /** A whole turn of Claude Code in the machine of the agent. @type {import("guri").Whole} */
 export function runCode({ account, system, messages, effort, commandSeconds }) {
-  let said = [];
   return {
     program: {
       command: [
@@ -110,22 +109,21 @@ export function runCode({ account, system, messages, effort, commandSeconds }) {
       only: ["assistant", "user", "result"],
       callId: "claudecode/toolUseId", // where it says which tool use a call is
     },
-    read({ type, message, parent_tool_use_id: inner, is_error: failed, result }) {
-      if (type === "result") {
-        if (failed) throw problemOf(result);
-        return { end: result ?? "" };
-      }
-      if (inner || !Array.isArray(message.content)) return {}; // of an agent that it opened
-      if (type === "user") {
-        const results = message.content.filter((block) => block.type === "tool_result").map(({ tool_use_id: id, content, is_error }) => ({ id, failed: is_error, text: typeof content === "string" ? content : (content ?? []).map((block) => block.text ?? `[${block.type}]`).join("\n") }));
-        return { results };
-      }
-      said.push(...message.content.filter((block) => block.type === "text").map(({ text }) => ({ type: "text", text })));
-      const uses = message.content.filter((block) => block.type === "tool_use").map(({ id, name, input }) => ({ type: "tool_use", id, name: name.replace(OWN, ""), input }));
-      if (!uses.length) return {};
-      const blocks = [...said, ...uses];
-      said = [];
-      return { blocks };
-    },
   };
+}
+
+/** What a line of that program says. `said` is the text of the step so far, which the next line gets back. */
+export function readCode({ line: { type, message, parent_tool_use_id: inner, is_error: failed, result }, said = [] }) {
+  if (type === "result") {
+    if (failed) throw problemOf(result);
+    return { end: result ?? "" };
+  }
+  if (inner || !Array.isArray(message.content)) return { said }; // of an agent that it opened
+  if (type === "user") {
+    const results = message.content.filter((block) => block.type === "tool_result").map(({ tool_use_id: id, content, is_error }) => ({ id, failed: is_error, text: typeof content === "string" ? content : (content ?? []).map((block) => block.text ?? `[${block.type}]`).join("\n") }));
+    return { said, results };
+  }
+  const texts = [...said, ...message.content.filter((block) => block.type === "text").map(({ text }) => ({ type: "text", text }))];
+  const uses = message.content.filter((block) => block.type === "tool_use").map(({ id, name, input }) => ({ type: "tool_use", id, name: name.replace(OWN, ""), input }));
+  return uses.length ? { said: [], blocks: [...texts, ...uses] } : { said: texts };
 }

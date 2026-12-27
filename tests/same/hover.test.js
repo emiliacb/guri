@@ -5,14 +5,14 @@ import { LEFT, RUNS, click, go, mouse, openBoth, options, placeOf, section } fro
 /** What there is on the screen, and what the mouse goes over in it, with its text if it is not the first one. */
 const PLACES = [
   ["a conversation", [go("ideas")], [["#left .view-link", "Board"], [".find"], ["#left .plain button"], [LEFT, "ideas"], [LEFT, "sales"], [LEFT, "terminal"], [LEFT, "ana"], [".me"],
-    ['#header button[aria-label$="right sidebar"]'], ['#header button[aria-label^="What to do"]'], ["#right .agent", "All"], ["#right .agent", "C"], ["#right .job", "prices page"], ["#right .job", "new header"], ["#right .archive button"],
+    ['#header button[aria-label$="right sidebar"]'], ['#header button[aria-label^="What to do"]'], ["#right .agent", "All"], ['#right .agent[aria-label="The work of claude"]'], ["#right .job", "prices page"], ["#right .job", "new header"], ["#right .archive button"],
     [".message", "maybe"], [".changed"], [".code"], ["button.place"], ["#tools button"], [".send"]]],
   ["a message", [go("ideas"), mouse(".message", "maybe", "move")], [[".message .edit"]]],
   ["the menu of a channel", [go("ideas"), options], [[".menu .item", "Notify"], [".menu .item", "Rename"]]],
   ["where to go", [go("ideas"), click("button.place")], [[".popup .option", "sales"]]],
   ["a card of chats", [go("website")], [[".together"]]],
   ["a message of a chat", [go("website"), mouse(".message", "", "move")], [[".message .icon-button"]]],
-  ["the wiki", [click("#left .view-link", "Wiki")], [[".pages .channel", "Lisbon"], [".pages .plain button"], [".page-link"], [".page-link.missing"], [".part-edit"], [".part .changed"]]],
+  ["the wiki", [click("#left .view-link", "Wiki")], [["#left .links .row", "Lisbon"], ["#left .links ui-tooltip-trigger button"], [".page-link"], [".page-link.missing"], [".mode"], [".part .changed"], [".part .verify"]]],
   ["the board", [click("#left .view-link", "Board")], [[".goal-card"]]],
   ["the routines", [click("#left .view-link", "Routines")], [[".entry"]]],
   ["what a chat asks", [click("#right .job", "prices page")], [["#question .option", "Year"], ["#question button", "Month"], ["#right .job", "prices page"]]],

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { PORT, URL, createBrowser } from "../browser.js";
 import { MARKDOWN, WORDS } from "../markdown.js";
-import { PASSWORD, addViews, createGateway, provider, routinesOf, until, views } from "../setup.js";
+import { PASSWORD, addRoutine, addViews, createGateway, provider, until, views } from "../setup.js";
 
 const guri = createGateway();
 const { boxOf, cdp, click, clickOn, close, errors, has, isHome, login, mouse, open, opens, place, press, rows, settled, shows, still, value, write } = createBrowser(guri);
@@ -283,7 +283,7 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
 
 test("the routines open in the center from their link, with an address, and are not with the channels", async () => {
   const seesEntries = (text) => until(async () => await value('[...document.querySelectorAll("#center .entry b")].map((one) => one.textContent).join()') === text, text);
-  routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  await addRoutine(guri);
   guri.create("routines/check-mail-1", "emilia");
   expect(await rows("left")).not.toContain("#routines");
   await clickOn(".view-link .open", "Routines");
@@ -443,7 +443,7 @@ test("who logs in next in the tab does not get what the one before wrote", async
       await click(".dialog button", "Log out");
     },
     async "/quit"() {
-      await value('document.querySelector("#field").select()');
+      await value('{ const field = document.querySelector("#field"); field.setSelectionRange(0, field.value.length); }');
       await write("/quit");
     },
   };

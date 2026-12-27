@@ -61,7 +61,7 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 
 | Field | What it is |
 |---|---|
-| `plugins.board.summaries` | The model that writes the summaries of the tasks, or `off`. `"haiku"` |
+| `plugins.board.summaries` | The model that writes the summaries of the chats, or `off`. `"haiku"` |
 | `plugins.boat.type` | The size of the new machines, `"small"` |
 | `plugins.boat.idle_seconds` | How long an agent does nothing before its machine stops, 1800 |
 | `plugins.boat.url` | The address of the API of boat |
@@ -84,4 +84,5 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.whatsapp.phone_id` | The id of the number, which is not the number. It is needed |
 | `plugins.whatsapp.port` | Where Meta reaches it, 4822 |
 | `plugins.whatsapp.url` | The address of the API of Meta |
+| `plugins.wiki.days` | How many days the verification of a page lasts. Without it, it never expires |
 | `plugins.wui.listen`, `plugins.wui.url`, `plugins.wui.proxies` | As in `server`, for `guri wui`, the web from a server apart |

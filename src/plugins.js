@@ -10,11 +10,11 @@ import { readJson } from "./config.js";
 import * as guri from "./guri.js";
 import * as firstUi from "./ui.js";
 
-/** @type {Record<string, string> | undefined} the files inside a binary, by path. build.js defines FILES */
+/** @type {Record<string, string | { base64: string }> | undefined} the files inside a binary, by path. build.js defines FILES */
 const PACKED = typeof FILES === "undefined" ? undefined : FILES;
 
 /** What the screens share: ui.js, and what it imports. */
-export const SHARED = ["ui.js", "client.js", "navigation.js", "keys.js", "alerts.js", "sidebar.js", "pages.js", "inside.js", "view.js", "jobs.js", "words.js", "center.js", "question.js", "editing.js", "quoting.js", "changes.js", "places.js", "secrets.js", "panel.js", "seek.js", "options.js", "machines.js", "thread.js", "markdown.js", "who.js", "peeks.js", "works.js", "critters.js", "critters-art.js", "home.js", "widths.js"];
+export const SHARED = ["ui.js", "client.js", "navigation.js", "keys.js", "alerts.js", "sidebar.js", "pages.js", "inside.js", "view.js", "filters.js", "filtering.js", "jobs.js", "words.js", "center.js", "question.js", "editing.js", "quoting.js", "writing.js", "formats.js", "changes.js", "places.js", "secrets.js", "panel.js", "seek.js", "options.js", "machines.js", "thread.js", "markdown.js", "previews.js", "who.js", "peeks.js", "works.js", "critters.js", "critters-art.js", "home.js", "widths.js"];
 
 let ui = firstUi;
 
@@ -39,11 +39,12 @@ export class Plugins {
     this.root = PACKED ? join(dir, "included") : join(import.meta.dir, "..");
     this.included = join(this.root, "plugins");
     for (const folder of [this.own, this.drafts]) mkdirSync(folder, { recursive: true });
-    for (const [path, text] of Object.entries(PACKED ?? {})) {
+    for (const [path, packed] of Object.entries(PACKED ?? {})) {
       const file = join(this.root, path);
-      if (existsSync(file) && readFileSync(file, "utf8") === text) continue;
+      const bytes = typeof packed === "string" ? Buffer.from(packed) : Buffer.from(packed.base64, "base64");
+      if (existsSync(file) && readFileSync(file).equals(bytes)) continue;
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, text);
+      writeFileSync(file, bytes);
     }
   }
 
@@ -73,12 +74,6 @@ export class Plugins {
     return import(join(this.folderOf(name), `${name}.js`));
   }
 
-  /** So the next load() of a plugin reads its files again. The others keep what they know. */
-  forgetOne(name) {
-    const folder = join(realpathSync(this.own), name) + sep;
-    for (const path of Object.keys(require.cache)) if (path.startsWith(folder)) delete require.cache[path];
-  }
-
   /** So the next load() reads the files again, and the ones that the screens share too. */
   async forget() {
     const folders = this.names().map((name) => this.folderOf(name) + sep);
@@ -97,11 +92,11 @@ export class Plugins {
 
   manifest = (name) => readJson(join(this.folderOf(name), "plugin.json"));
 
-  /** What a plugin says of itself in "about": its name for people, what it does, the `fields` that it reads there in config.json, which ones it `needs` to be turned on, and what somebody `loses` without it. */
+  /** What a plugin says of itself in "about": its name for people, what it does, the `fields` that it reads there in config.json, what it `needs` in config.json to be turned on, what somebody `loses` without it, and the paths that it `uses`, as programs.js says. */
   about(name) {
     const { about, ...paths } = this.manifest(name);
     const [help = ""] = Object.values(paths).flatMap((one) => one?.help ?? []);
-    return { title: name, help, needs: [], ...about };
+    return { title: name, help, needs: [], uses: [], ...about };
   }
 
   /**
@@ -110,13 +105,17 @@ export class Plugins {
    */
   paths = () => this.names().flatMap((plugin) => {
     try {
-      return Object.entries(this.manifest(plugin)).filter(([path]) => path !== "about").map(([path, one]) => {
+      const { about, ...paths } = this.manifest(plugin);
+      return Object.entries(paths).map(([path, one]) => {
         const facts = typeof one === "string" ? { function: one } : one;
-        if (typeof facts?.function !== "string") throw new Error(`"${path}" has to be a path with the name of the function that does it`);
-        return { ...facts, path, plugin };
+        if (typeof facts?.function !== "string" && !facts?.help) throw new Error(`"${path}" has to be a path with the name of the function that does it`);
+        return { ...facts, path, plugin, uses: about?.uses ?? [] };
       });
     } catch (error) { throw new guri.Fatal(`plugin.json of ${plugin}: ${error.message}`); }
   });
+
+  /** The plugin that says a path before the others, also if it is off: what people trusted it with is not of one that says it again. */
+  ownerOf = (path) => this.paths().find((one) => one.path === path)?.plugin;
 
   /** @returns {string} the path of each guide and what it is for */
   skills = () => list(join(this.root, "skills")).sort().map((name) => join(this.root, "skills", name, "SKILL.md")).filter(existsSync)

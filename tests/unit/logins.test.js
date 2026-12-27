@@ -46,7 +46,7 @@ function withMoon() {
       if (!person) return call("login/open", { way: "moon", account, device: "a moon" });
       await call("login/check", { password });
       return call("login/link", { way: "moon", account, label: account + "@moon" });
-    }`, { "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", params: ["account", "password?"], help: "log in with Moon" } });
+    }`, { about: { uses: ["login/check", "login/link", "login/open"] }, "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", params: ["account", "password?"], help: "log in with Moon" } });
   return dir;
 }
 
@@ -96,14 +96,14 @@ test("a new account takes the place of the one before, and that or unlinking clo
 test("a session that an invitation closed cannot finish a link that it began", async () => {
   const dir = createData();
   addPlugin(dir, "moon", `
-    export async function login({ account, password }, { call, guri }) {
+    export async function login({ account, password }, { call }) {
       await call("login/check", { password });
-      await guri.held;
+      await globalThis.heldForTests;
       return call("login/link", { way: "moon", account });
-    }`, { "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", params: ["account", "password?"], help: "log in with Moon" } });
+    }`, { about: { uses: ["login/check", "login/link", "login/open"] }, "POST /logins/moon": { function: "login", by: "guest person", login: "Moon", params: ["account", "password?"], help: "log in with Moon" } });
   const guri = createGateway(dir);
   const { promise, resolve } = Promise.withResolvers();
-  guri.held = promise;
+  globalThis.heldForTests = promise;
   const ana = await client(guri).login("ana");
   const linking = statusOf(() => ana.ask("POST /logins/moon", { account: "7", password: PASSWORD }));
   await guri.sessions.setPassword("ana", { password: "a new password", code: guri.sessions.invite("ana").code }, {});
@@ -143,10 +143,10 @@ test("a session without the password only opens the accounts with it, once, and 
   const before = second.sql("SELECT salt, subscriptions FROM agents WHERE name = 'emilia'");
   const again = client(second, token);
   const locked = async (...request) => (await again.raw(...request)).json();
-  const wanted = { error: "write your password to open the accounts that you connected", account: { bot: "helper", title: "Mine", locked: true } };
+  const wanted = { error: "write your password to open the accounts that you connected", account: { bot: "helper", title: "Mine", locked: true }, fatal: true };
   expect(await locked("POST /messages", { channel: "@helper", text: "hello" })).toEqual(wanted);
   expect(await locked(`GET /channels/${encodeURIComponent("@helper")}`)).toEqual(wanted);
-  expect(await locked("PUT /agents/emilia/accounts/mine", { secret: "token-other" })).toEqual({ error: wanted.error, account: { locked: true } });
+  expect(await locked("PUT /agents/emilia/accounts/mine", { secret: "token-other" })).toEqual({ error: wanted.error, account: { locked: true }, fatal: true });
   expect(await again.status("POST /messages", { channel: "terminal", text: "@guri hello" })).toBe(200);
   await expect(again.ask("PUT /sessions/current/password", { password: "no" })).rejects.toMatchObject({ status: 401 });
   second.sessions.waits.clear();

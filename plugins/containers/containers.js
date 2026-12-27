@@ -1,7 +1,8 @@
 /**
  * One container for each agent in each channel and for each person, in the computer of the gateway but closed: nothing of its disk is inside. The
  * program that has them can be docker, podman or the container of Apple, because only what the three do in the same way is used. The first command
- * makes it, and the next ones start it if it is not on. It stops when nobody used it for idle_seconds, and its disk stays.
+ * makes it, and the next ones start it if it is not on. It stops when nobody used it for idle_seconds, and its disk stays. What it says to guri
+ * after a request ends does not arrive, so list() says `until` when each one stops and guri asks again then.
  *
  * Nothing here deletes a container or an image.
  */
@@ -23,8 +24,8 @@ const DELETED = "the one before was deleted, with its files";
 
 /**
  * What this process knows of each container, by the folder of the data and its place. `last` ends when nothing is starting or stopping it, `running`
- * counts its programs, `idle` is the timer that stops it, `now` what was said last of it, and `gone` what happened to its files.
- * @type {Map<string, { last: Promise<any>, running: number, idle?: any, gone?: string, now?: { state: string, at: number, text?: string } }>}
+ * counts its programs, `idle` is the timer that stops it, at `stopsAt`, `now` what was said last of it, and `gone` what happened to its files.
+ * @type {Map<string, { last: Promise<any>, running: number, idle?: any, stopsAt?: number, gone?: string, now?: { state: string, at: number, text?: string } }>}
  */
 const containers = new Map();
 const settingsOf = ({ settings }) => ({ ...SETTINGS, ...settings });
@@ -57,11 +58,13 @@ function remember(dir, key, state) {
 /** By a hash, because "a-b" and "c" cannot get the one of "a" and "b-c". */
 const nameOf = (dir, key) => `guri-${new Bun.CryptoHasher("sha256").update(`${memoryOf(dir).guri}/${key}`).digest("hex").slice(0, 24)}`;
 
+const refresh = (who) => who.call("agent/machines/refresh").catch(() => {}); // a container works also if the screens cannot be told
+
 /** Says what a container does now to the screens of its person. */
 async function tell(who, container, state, text) {
   if (container.now?.state === state && container.now.text === text) return;
   container.now = { state, at: Date.now(), text };
-  await who.call("agent/machines/refresh");
+  await refresh(who);
 }
 
 const ask = (who, args, more) => runProgram({ command: [settingsOf(who).program, ...args], seconds: START_SECONDS, maxChars: MAX_ERRORS, ...more }, { folder: who.dir, secrets: [], signal: who.signal });
@@ -96,7 +99,7 @@ function up(who) {
     } catch (error) {
       if (who.signal?.aborted) {
         container.now = undefined; // somebody stopped it, so nothing failed
-        await who.call("agent/machines/refresh");
+        await refresh(who);
       } else await tell(who, container, "failed", error.message);
       throw error;
     }
@@ -118,10 +121,12 @@ function rest(who, key) {
     }
     Object.assign(container, { now: undefined, gone: undefined });
     remember(who.dir, key, "asleep");
-    await who.call("agent/machines/refresh");
+    await refresh(who);
   };
   clearTimeout(container.idle);
-  container.idle = setTimeout(() => { container.last = container.last.then(stop, stop); }, Math.min(settingsOf(who).idle_seconds * 1_000, LONGEST_MS)).unref();
+  const idle = Math.min(settingsOf(who).idle_seconds * 1_000, LONGEST_MS);
+  container.stopsAt = Date.now() + idle;
+  container.idle = setTimeout(() => { container.last = container.last.then(stop, stop); }, idle).unref();
 }
 
 /** Runs a script in the container of a bot. If it has to end before its time `stop` runs there, because the one that waits for it here can end alone. */
@@ -135,11 +140,12 @@ async function runThere(who, { script, stop }, { env = {}, input, seconds, maxCh
   clearTimeout(container.idle);
   let ended = false;
   let end;
+  const over = heard ? who.signal?.stopped : who.signal; // a turn goes on in its container while the gateway is closed
   try {
     const name = await up(who);
     end = async () => { for (; !ended; await Bun.sleep(STOP_MS)) await ask({ ...who, signal: undefined }, ["exec", name, "/bin/bash", "-c", stop], { seconds: SPARE_SECONDS }).catch(() => {}); }; // again, because it can be about to start
-    who.signal?.addEventListener("abort", end);
-    if (who.signal?.aborted) end();
+    over?.addEventListener("abort", end);
+    if (over?.aborted) end();
     const restore = names.map((each) => `export ${each}="$${OUTSIDE}${each}"; unset ${OUTSIDE}${each}; `).join("");
     // The values are not in the command, which anybody in the computer can read.
     const command = ["exec", ...(input === undefined ? [] : ["-i"]), ...names.flatMap((each) => ["-e", OUTSIDE + each]), name, "/bin/bash", "-c", restore + script];
@@ -147,9 +153,10 @@ async function runThere(who, { script, stop }, { env = {}, input, seconds, maxCh
     return { began, ...await ask({ ...who, signal: undefined }, command, { env: Object.fromEntries(Object.entries(env).map(([each, value]) => [OUTSIDE + each, value])), input, seconds: seconds && seconds + SPARE_SECONDS, maxChars, heard }) };
   } finally {
     ended = true;
-    if (end) who.signal?.removeEventListener("abort", end);
+    if (end) over?.removeEventListener("abort", end);
     container.running--;
     rest(who, key);
+    await refresh(who); // so guri knows when it stops
   }
 }
 
@@ -162,17 +169,23 @@ export async function run(program, who) {
   return ran.stopped ? ran : ranOf(ran, code, began, seconds);
 }
 
-/** host/containers/turn. Runs a program without a limit of time, and gives each line that it writes to `heard`. */
-export function turn({ command, heard }, who) {
+/** host/containers/turn. Runs a program without a limit of time, and gives guri each line that it writes, with agent/heard. */
+export async function turn({ command, listener }, who) {
+  let sent = Promise.resolve();
+  const heard = (line) => { sent = sent.then(() => who.call("agent/heard", { listener, line })).catch(() => {}); }; // the program asks again what gets lost
   const pid = `/tmp/guri-${crypto.randomUUID()}`;
   const script = `${WORKSPACE}; echo $$ > ${pid}; exec ${command.map(quote).join(" ")}`;
-  return runThere(who, { script, stop: `[ ! -e ${pid} ] || kill -TERM "$(cat ${pid})"` }, { heard, seconds: undefined, maxChars: MAX_ERRORS });
+  const ran = await runThere(who, { script, stop: `[ ! -e ${pid} ] || kill -TERM "$(cat ${pid})"` }, { heard, seconds: undefined, maxChars: MAX_ERRORS });
+  await sent;
+  return ran;
 }
 
 /** host/containers/wake. It starts none: one that is on stays for longer, because its agent is asked something. */
-export function wake(_, who) {
+export async function wake(_, who) {
   const key = keyOf(who);
-  if (memoryOf(who.dir).containers[key]?.state === "on") rest(who, key);
+  if (memoryOf(who.dir).containers[key]?.state !== "on") return;
+  rest(who, key);
+  await refresh(who);
 }
 
 /** host/containers/list. One that was on when the gateway closed has its idle time again, because nobody else stops it. */
@@ -183,7 +196,9 @@ export function list(_, who) {
     const container = containerOf(who.dir, key);
     if (saved[key]?.state === "on" && !container.idle && !container.running) rest(who, key);
     const [bot, channel, person] = key.split("/");
-    return { bot, channel: Number(channel), person, ...(container.now ?? saved[key]) };
+    const doing = container.now ?? saved[key];
+    const until = doing.state === "on" && !container.running ? Math.max(container.stopsAt ?? 0, Date.now()) + 1_000 : undefined; // after it stopped, which takes a moment
+    return { bot, channel: Number(channel), person, ...doing, until };
   });
 }
 
