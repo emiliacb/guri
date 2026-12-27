@@ -378,8 +378,14 @@ export function createPaths(guri) {
 
     "GET /channels": {
       by: "person bot", help: "the channels that you are in and your private conversations, in the order of the sidebar, with what each one has",
-      call: "{}: the channels with what they have, and the statuses.",
-      run: (_, { person, starter = person, bot, channel, tool }) => tool ? JSON.stringify({ statuses: listStatuses(), channels: guri.channelsOf(starter).filter(({ path }) => guri.visible(bot, guri.channelPath(channel)).includes(path)).map((row) => ({ ...row, notifies: guri.attention.levelOf(starter, row.path) })) }) : seenBy(guri, person).rows.channel,
+      call: "{}: the channels with what they have, and the statuses. Also the tasks that you opened, each with its state and the ones that it waits for in task.",
+      run(_, who) {
+        const { person, starter = person, bot, channel, tool } = who;
+        if (!tool) return seenBy(guri, person).rows.channel;
+        const visible = guri.visible(bot, guri.channelPath(channel));
+        const channels = guri.channelsOf(starter).map((row) => ({ ...row, task: guri.tasks.ownOf(row.id, who), notifies: guri.attention.levelOf(starter, row.path) })).filter(({ path, task }) => task || visible.includes(path));
+        return JSON.stringify({ statuses: listStatuses(), channels });
+      },
     },
     "GET /channels/:channel": {
       by: "person", params: ["channel"], help: "a channel that you are in, or your private conversation with an agent, as @name: its id is in join",

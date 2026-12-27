@@ -11,13 +11,13 @@ const places = [
   place(3, "@guri/flights", { state: "needs", needs: { text: "The page did not open", failed: true } }),
   place(6, "@guri/texts", { state: "done", result: "four lines" }),
   place(7, "@guri/days", { state: "archived" }),
-  place(8, "@guri/old", { state: "archived", result: "" }),
+  place(8, "@guri/old", { state: "archived", result: "", step: "by guri" }),
 ];
 const seen = (shown) => workOf(places, agents, shown).rows.map(({ title, text = "" }) => `${title}: ${text}`);
 
 test("the tasks are in their parts, by when they started, and the archived ones are folded", () => {
   expect(seen()).toEqual(["flights: The page did not open", "prices page: Which price?", "new header: Using bash", "publish it: After new header", "texts: Goal met", "Archived: "]);
-  expect(seen({ folded: false }).slice(-4)).toEqual(["texts: Goal met", "Archived: ", "old: Goal met, archived", "days: Archived"]);
+  expect(seen({ folded: false }).slice(-4)).toEqual(["texts: Goal met", "Archived: ", "old: Goal met, archived by guri", "days: Archived"]);
   expect(workOf(places.slice(0, 2), agents).rows).toEqual([]);
 });
 

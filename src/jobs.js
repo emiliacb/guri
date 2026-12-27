@@ -14,7 +14,7 @@ export const hasGoal = ({ name, goal }) => Boolean(goal) && name.includes("/");
 export const isOver = (task) => ["done", "archived"].includes(task?.state);
 /** Whether the goal of a task was met, also in one that was archived later. */
 export const isMet = (task) => isOver(task) && task.result !== undefined;
-const endOf = (task) => task.state === "done" ? "Goal met" : isMet(task) ? "Goal met, archived" : "Archived";
+const endOf = (task) => task.state === "done" ? "Goal met" : [isMet(task) ? "Goal met, archived" : "Archived", task.step].filter(Boolean).join(" ");
 
 /** The second line of a task: what it asks, what is being done or how it ended. */
 export const lineOf = (task) => (isOver(task) ? endOf(task) : task.state === "needs" ? task.needs?.text : task.step) ?? "";
