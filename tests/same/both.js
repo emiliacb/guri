@@ -6,8 +6,7 @@ import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
 import { createDesktop, createSecrets } from "../desktop.js";
 import { KNOWN, compare, failing } from "./same.js";
-import { chatWith, createGateway, provider, routinesOf, until } from "../setup.js";
-
+import { addRoutine, chatWith, createGateway, provider, until } from "../setup.js";
 const HEIGHT = 900;
 const SILENT_MS = 45_000; // after these client.js says that the gateway stopped, and the page loads again, so its timer is never held
 
@@ -35,7 +34,7 @@ async function createDemo() {
     "claude/emilia/new header": [new Promise(() => {})],
     "claude/emilia/prices page": [[call("chat/ask", { questions: [{ text: "Which price do people see first?", why: "It changes the order of the whole page.", options: [{ title: "Month", note: "What most pages like this one do" }, { title: "Year", note: "Two months free, but the number looks big" }] }] })], "The page is ready but for one thing."],
     "helper/emilia/test on phones": [new Promise(() => {})],
-    "helper/emilia/texts": [Bun.sleep(500).then(() => [call("POST /messages", { channel: "website", text: "Four lines, ready" }), call("chat/done", { result: "Four lines, ready" })]), "ok"],
+    "helper/emilia/texts": [Bun.sleep(500).then(() => [call("POST /messages", { channel: "website", text: "@guri the texts are in the folder" }), call("chat/done", { result: "Four lines, ready" })]), "ok"],
   };
   await guri.call("POST /messages", { channel: "website", text: "@guri make the new home and the `/prices` page, and publish them" }, { person: "emilia" });
   await until(() => guri.find("c.id = ?", guri.channelId("website")).some(({ content }) => content.text === "The texts are ready, in four lines."), "the chats are shared out");
@@ -51,7 +50,7 @@ async function createDemo() {
   put("ideas", "ana", "The first plan was to send it each Monday, but nobody reads anything on a Monday, so it is better to send it when there is something to tell, and to make it short enough to be read while the coffee is made.");
   put("ideas", "guri", "Like this:\n\n1. write it\n2. read it aloud\n\n> short is better\n\n### Then\n\n```js\nsend(days);\n```\n\n| Day | Who |\n| --- | --- |\n| Friday | ana |");
   put("terminal/first letter", "ana", "I have a **draft**, tell me what you think of it");
-  routinesOf(guri).create({ first: "09:00", every: "1d", text: "@guri read the news and say what is new" }, { person: "emilia" });
+  await addRoutine(guri, { first: "09:00", text: "@guri read the news and say what is new" });
   guri.dispatch({ channel: guri.channelId("terminal"), author: "emilia", content: { text: "@guri read the news and say what is new", asked: true } });
   guri.dispatch({ channel: guri.channelId("terminal"), author: "emilia", content: { text: "@guri read the news each day", first: "2027-01-01T09:00:00.000Z", every: "1d" } });
   return guri;
@@ -138,8 +137,10 @@ export async function openBoth(mode, width, still, closed) {
     await page.cdp("Emulation.setEmulatedMedia", { features });
     await page.cdp("Browser.grantPermissions", { permissions: ["notifications", "clipboardSanitizedWrite"] }); // the window needs nobody to allow them
     await page.cdp("Emulation.setFocusEmulationEnabled", { enabled: true }); // another Chrome can take it away
+    await page.cdp("Emulation.setScrollbarsHidden", { hidden: true }); // they are there for a moment after each turn of the wheel
     await page.cdp("Page.enable");
     await page.cdp("Animation.enable");
+    await page.cdp("Animation.setPlaybackRate", { playbackRate: 1 }); // browser.js has it faster, and UI SDK takes what begins behind that time as something that ended
     await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `Date.now = () => ${Date.now()}; Date = class extends Date { constructor(...given) { super(...(given.length ? given : [${Date.now()}])); } }; const later = setTimeout; setTimeout = (run, wait, ...given) => globalThis.held && wait >= 100 && wait < ${SILENT_MS} ? held.push(run) : later(run, wait, ...given); document.addEventListener("DOMContentLoaded", () => document.body.style.caretAnimation = "manual")` });
     if (!closed) await page.login();
     await page.cdp("Page.reload");
@@ -219,7 +220,7 @@ export async function openBoth(mode, width, still, closed) {
     /** The same, from the state that they are in. */
     async goOnFrom(...steps) {
       for (const step of steps) {
-        await step(page, window);
+        await step(page, window, guri);
         await Bun.sleep(500);
         await end();
         await window.ask({}); // half a second for it too, whose time only goes on when something is asked

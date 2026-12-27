@@ -52,13 +52,12 @@ function headerNode() {
   return element("div", "row status", open);
 }
 
-function updateHeader(node, { title, folded, count, bottom }) {
+function updateHeader(node, { title, folded, count }) {
   const [open] = node.children;
   open.querySelector(".name").textContent = title;
   open.querySelector(".total").textContent = folded ? count : "";
   open.setAttribute("aria-expanded", String(!folded));
   node.classList.toggle("folded", Boolean(folded));
-  node.classList.toggle("nested", Boolean(bottom));
 }
 
 /** A view that opens in the center. */

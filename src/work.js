@@ -2,6 +2,7 @@
  * The work of the bots: what the loop of a turn, in loop.js, asks for: the next step from the provider, and each tool. All of it is saved here. guri.js says
  * what a message, a State and a Work are, and turns.js what comes next.
  */
+import { heardAlone } from "./alone.js";
 import { commandOf } from "./bash.js";
 import { Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
@@ -261,10 +262,10 @@ export function createWork(guri) {
       const began = beganIn(work) ?? Date.now();
       const { env, secrets } = await guri.call("bash/env", {}, who);
       const { history, tools, ...request } = await requestOf(bot, work.channel, work.rows, began, who);
-      const { program, read } = await guri.call("model/ask", { ...request, tools, messages: [...history, ...nowOf(work.rows, began)], whole: true, commandSeconds: guri.setting("bash_seconds", guri.channelPath(work.channel)) }, who);
+      const { program } = await guri.call("model/ask", { ...request, tools, messages: [...history, ...nowOf(work.rows, began)], whole: true, commandSeconds: guri.setting("bash_seconds", guri.channelPath(work.channel)) }, who);
       const hide = [...secrets, ...program.hide];
       const mine = guri.usable("bot").filter(({ path, plugin }) => path === "bash/run" && !plugin).map(({ as }) => as); // it has its own
-      agent = { read, began, program: { ...program, env: { ...env, ...program.env }, hide, maxChars: ERROR_CHARS, tools: tools.filter(({ name }) => !mine.includes(name)) } };
+      agent = { model: guri.modelOf(bot).name, who, said: [], began, program: { ...program, env: { ...env, ...program.env }, hide, maxChars: ERROR_CHARS, tools: tools.filter(({ name }) => !mine.includes(name)) } };
       return agent.program;
     }
 
@@ -274,7 +275,9 @@ export function createWork(guri) {
       async hear(line) {
         if (!isMine(look())) return {}; // it ended before
         if (!agent) await open(look()); // the gateway opened again in the middle
-        const { blocks, results = [], end } = agent.read(line);
+        const { said = agent.said, blocks, results = [], end } = await guri.call("model/read", { model: agent.model, line, said: agent.said }, agent.who);
+        agent.said = said;
+        if (!isMine(look())) return {};
         const isNew = blocks && !look().rows.some(({ content }) => content.blocks?.some((block) => block.type === "tool_use" && blocks.some((one) => one.id === block.id)));
         if (isNew) {
           saveStep(bot, look(), blocks, at.there, agent.began);
@@ -526,7 +529,7 @@ export function createWork(guri) {
    */
   function historyOf(bot, channel, rows, began) {
     const { summary, past } = guri.stateOf(bot, channel);
-    const about = guri.about(bot, channel, askedIn(rows).starter ?? askedIn(rows).author);
+    const about = guri.about(bot, channel, askedIn(rows).starter ?? askedIn(rows).author, Boolean(heardAlone(guri, { bot, channel }, rows)));
     const turns = about ? [[{ role: "user", content: about }]] : [];
     let size = 0;
 

@@ -62,9 +62,16 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     program?.send(line);
     sent.push(line);
     if (line.part) parts[line.part] = line.tree;
-    if (line.focus) focus = line.focus;
+    if (!program && line.focus !== undefined && (line.focus === "note") !== (focus === "note")) hear({ within: line.focus === "note" });
+    if (line.focus || (line.focus === "" && focus === "note")) focus = line.focus;
     if (line.select) selected = line.select;
     if (line.forget) delete fields[line.forget];
+    if (line.note) fields.note = { n: 0, text: line.note.text };
+    if (line.put) {
+      const { text, n } = fields.note;
+      fields.note = { n: n + 1, text: text.slice(0, line.put.from) + line.put.text + text.slice(line.put.to) };
+      hear({ typed: "note", ...fields.note, before: line.put.from + line.put.text.length });
+    }
     if (line.set) fields[line.set.field] = { n: 0, ...fields[line.set.field], text: line.set.text };
   }
 
@@ -75,6 +82,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     state: {},
     saved: {},
     focus: () => focus,
+    window: () => window,
     ask,
     close: () => program?.close(),
     text: (field = focus) => fields[field]?.text ?? "",
@@ -85,7 +93,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
       const start = () => window = createWindow(send);
       if (args) {
         program = startWindow({ args: ["--headless", ...args] });
-        program.onSay = (said) => {
+        program.hear = (said) => {
           if (said.missing) missing = said.missing;
           else if (said.tested) waiting[said.tested - 1](said);
           else window.hear(said);
@@ -117,7 +125,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     /** A key goes to who asked for it, and then to the field. */
     async key(name) {
       if (program) return ask({ do: "key", key: name });
-      const field = nodes().find((node) => node.t === "field" && node.key === focus);
+      const field = nodes().find((node) => ["field", "note"].includes(node.t) && node.key === focus);
       const { any, ...keys } = said("keys") ?? {};
       const action = any ? [...any, name] : keys[name] ?? field?.keys?.[name] ?? (name === "enter" ? field?.submit : undefined);
       if (action) await hear({ act: action });

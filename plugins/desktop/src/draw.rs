@@ -4,10 +4,12 @@ use std::cell::Cell;
 use rune::rune_json::{Value, json};
 use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
+use rubric_window::{HAS_CORE, cards, field::{self, HasField}};
+
 use crate::chord::chord;
 use crate::drag;
 use crate::motion;
-use crate::ui::{Ui, act, files, number, say, string};
+use crate::ui::{DRAFT, NOTE, Ui, act, files, number, say, string};
 
 /// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
 const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.000), (0.0625, 0.980), (0.125, 0.916), (0.1875, 0.810), (0.25, 0.675), (0.3125, 0.540), (0.375, 0.434), (0.4375, 0.370), (0.5, 0.350), (0.5625, 0.370), (0.625, 0.434), (0.6875, 0.540), (0.75, 0.675), (0.8125, 0.810), (0.875, 0.916), (0.9375, 0.980), (1.0, 1.000)], still: 1.0, fps: 20.0 };
@@ -15,8 +17,13 @@ const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.000), (0.
 /// What a code has at each side, for each point of its letter.
 const CODE_SIDE: f32 = 0.3045;
 
+/// How far out of the window something is asked for, in points.
+const NEAR: f32 = 1000.0;
+
 struct Drawing<'a> {
     ui: &'a Ui,
+    /// The field of Rubric, until the node that it goes in is drawn.
+    note: &'a Cell<Option<El>>,
     dark: bool,
     /// Whether the person asked for less motion.
     less: bool,
@@ -34,7 +41,10 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
-    let drawing = Drawing { ui, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
+    ui.tell_formats();
+    ui.draft.hides_cursor.set(ui.is_away && ui.by_keys);
+    let note = Cell::new(Some(field::view(ui, cx)));
+    let drawing = Drawing { ui, note: &note, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
     cx.help_look(drawing.tooltip());
     cx.focus_ring(2.0, 1.0, drawing.color("accent"));
     if drawing.clicks {
@@ -177,7 +187,8 @@ impl Drawing<'_> {
         // What is picked is as tall as a line, and the caret is shorter than it. The page has both of the same height.
         let (from, to) = field.edit.range();
         let font = if from == to && !is(node, "long") { self.font(node).lh(number(node.get("size")).unwrap_or(14.0) * 1.5) } else { self.font(node) };
-        let mut made = rune::text_input(&field.edit, font).placeholder(string(node, "hint"), self.color("quiet")).caret(self.color("accent"), self.color("picked")).caret_blink(!self.ui.headless).caret_style(CaretStyle::new().width(1.0));
+        let color = |usual| self.color(if string(node, "color") == "bad" { "bad" } else { usual });
+        let mut made = rune::text_input(&field.edit, font).placeholder(string(node, "hint"), color("quiet")).caret(color("accent"), self.color("picked")).caret_blink(!self.ui.headless).caret_style(CaretStyle::new().width(1.0));
         if is(node, "away") && self.ui.by_keys {
             made = made.caret(Color::srgb(0).alpha(0.0), self.color("picked"));
         }
@@ -189,6 +200,9 @@ impl Drawing<'_> {
         }
         let (edited, typed) = (name.clone(), name.clone());
         made = made.on_edit_opt(move |ui: &mut Ui| ui.fields.get_mut(&edited).map(|field| &mut field.edit)).on_input_change(move |ui: &mut Ui, _| ui.typed(&typed));
+        if name == NOTE {
+            made = made.on_focus_change(|_: &mut Ui, is_focused, _: &mut Tx| say(json!({ "within": is_focused })));
+        }
         if let Some(what) = node.get("submit").cloned() {
             made = made.on_submit(move |_: &mut Ui, _| act(&what));
         }
@@ -237,7 +251,13 @@ impl Drawing<'_> {
                 Some(runs) => self.runs(runs, size).font(self.font(node)),
                 None => rune::text(string(node, "s").to_string()).font(self.font(node)),
             },
-            "field" => self.field(node),
+            "field" if !HAS_CORE || string(node, "key") != DRAFT => self.field(node),
+            "field" | "note" => self.note.take().unwrap_or_else(rune::el).label(string(node, "label").to_string()),
+            "card" => {
+                let theme = &self.ui.note.theme;
+                let below = cards::Below { path: string(node, "path").into(), words: string(node, "words").into(), target: string(node, "target").into() };
+                cards::draw::<Ui>(self.ui.field(), below, if self.dark { &theme.dark } else { &theme.light }, false)
+            }
             "icon" => match self.ui.icons.get(string(node, "name")) {
                 Some(icon) => rune::icon(icon, size),
                 None => rune::el().size(size, size),
@@ -301,6 +321,7 @@ impl Drawing<'_> {
                     "mid" => made.align(Align::Center),
                     "right" => made.align(Align::End),
                     "cut" => made.truncate(),
+                    "clips" => made.clip_rounded(0.0),
                     _ => made,
                 };
             }
@@ -322,7 +343,8 @@ impl Drawing<'_> {
             made = made.anchored_backdrop(key.to_string()).hover_passes_below();
         }
         if let Some(over) = node.get("over") {
-            made = made.anchored(string(over, "key").to_string(), side(string(over, "side")), align(string(over, "align")), number(over.get("gap")).unwrap_or(6.0));
+            let (key, side, align, gap) = (string(over, "key"), side(string(over, "side")), align(string(over, "align")), number(over.get("gap")).unwrap_or(6.0));
+            made = if key == "selection" { made.anchored_rect(self.ui.selected.get(), side, align, gap) } else { made.anchored(key.to_string(), side, align, gap) };
             made = made.on_press(|_: &mut Ui| {}).focusable(false).preserve_focus_on_press(true); // or a click where it has nothing would be of what is behind
         }
         let (made, fade) = match string(node, "scroll") {
@@ -350,7 +372,7 @@ impl Drawing<'_> {
             made = made.color(ink);
         }
         if let Some(line) = color("border") {
-            made = made.border(1.0, line);
+            made = made.border(number(node.get("thick")).unwrap_or(1.0), line);
         }
         if let Some(line) = color("focused") {
             made = made.focus_within_ring(1.0, -1.0, line).focus_within_ring_except(string(node, "except"));
@@ -468,7 +490,7 @@ impl Drawing<'_> {
         if let Some(what) = node.get("drop").cloned() {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
         }
-        made = drag::drag(node, made, self.ui, self.color("hover"));
+        made = drag::drag(node, made, self.ui, self.color("hover"), self.color("accent"));
         if let Some(what) = node.get("scrolled").cloned() {
             let was = Cell::new(is(node, "far"));
             let early = Cell::new(node.get("early").cloned()); // once for each tree: at the very top it stays near after it gets more
@@ -486,10 +508,19 @@ impl Drawing<'_> {
                 tx.live_only();
             });
         }
+        if let Some(what) = node.get("nears").cloned() {
+            let was = Cell::new(false);
+            made = made.on_drawn_layout_tx(move |ui: &mut Ui, [_, y, _, high], tx| {
+                if y < ui.seen[1] + NEAR && y + high > -NEAR && !was.replace(true) {
+                    act(&what);
+                }
+                tx.live_only();
+            });
+        }
         if let Some(what) = node.get("passed").cloned() {
             let (top, was) = (number(node.get("top")).unwrap_or(0.0), Cell::new(is(node, "above")));
-            made = made.on_drawn_layout_tx(move |_: &mut Ui, [_, y, ..], tx| {
-                let above = y < top;
+            made = made.on_drawn_layout_tx(move |_: &mut Ui, [_, y, _, h], tx| {
+                let above = y + h <= top;
                 if was.replace(above) != above {
                     say(json!({ "act": what.clone(), "above": above }));
                 }

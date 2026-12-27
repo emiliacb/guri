@@ -127,7 +127,7 @@ export const isOff = (plugin, config) => ownOf(plugin, config)?.enabled === fals
  * Every plugin, and what turning it on or off means.
  * @param {import("./guri.js").Guri} guri
  * @returns {{ name: string, title: string, help: string, on: boolean, running: boolean, whens: string[], missing: string[], keys: string[], loses: string[] }[]}
- *   `on` is what config.json says, and `running` what is true until the gateway opens again. `missing` is what it needs in config.json, `keys` the titles of the ones that
+ *   `on` is what config.json says, and `running` what is true until the gateway opens again. `missing` what it needs in config.json, `keys` the titles of the ones that
  *   the gateway may ask for, and `loses` what stops without it
  */
 export function pluginsOf(guri) {

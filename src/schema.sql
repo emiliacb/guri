@@ -143,9 +143,9 @@ CREATE TABLE IF NOT EXISTS messages (
   --                                                             "until" when it waits, in milliseconds since 1970
   --   {"text": "...", "sent": true, "asked": 40, "from": 31}    what the bot of a chat, in the channel 31, sent to the one that opened it, or the other way
   --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z"}
-  --                                                             for later, so nobody answers it: a plugin, like routines, writes it again when
-  --                                                             its time comes. The other fields that it has are of the plugin
-  --   {"text": "@guri check the mail", "asked": 12}             what a plugin wrote in the name of a person, with the id of the message that made it
+  --                                                             for later, so nobody answers it: a plugin asks to write it again when its
+  --                                                             time comes. "every" is how often, as the plugin says it, and "stopped" ends it
+  --   {"text": "@guri check the mail", "asked": 12}             what was written in the name of a person, with the id of the one that they left for later
   --   {"text": "guri could not finish: ...", "system": true, "failed": true}
   --                                                             what guri says of something that a person asked for and did not end well. It also has
   --                                                             "asked", the id of what asked for it, when no bot was answering

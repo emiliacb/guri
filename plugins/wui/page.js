@@ -6,8 +6,11 @@ import { createCenterPage } from "./center.js";
 import { createComposer } from "./composer.js";
 import { createDialogs } from "./dialog.js";
 import "./drag.js";
+import { createDraft } from "./draft.js";
+import { followSelected } from "./format.js";
 import { createEditor } from "./editor.js";
 import { button, element } from "./element.js";
+import { createFilters } from "./filters.js";
 import { createHeader } from "./header.js";
 import { icon } from "./icon.js";
 import { attachImages } from "./images.js";
@@ -34,7 +37,7 @@ import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 
 const KEPT = ["channel", "to", "scroll", "draft", "quoting", "history", "half", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
-const [chat, page, door, field] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
+const [chat, page, door, area] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
 
@@ -80,7 +83,7 @@ function followKeyboard() {
 function openChat(app) {
   const { state } = app;
   const keys = followKeys();
-  const [scroll, thread, pinned, latest, header, goal, box] = ["scroll", "thread", "pinned", "latest", "header", "goal", "box"].map((id) => document.getElementById(id));
+  const [scroll, thread, latest, header, goal, box] = ["scroll", "thread", "latest", "header", "goal", "box"].map((id) => document.getElementById(id));
   const nodes = { left: document.getElementById("left"), right: document.getElementById("right") };
   let selecting = false; // while the mouse drags over the messages, and then they stay still
   let queued = false;
@@ -88,6 +91,8 @@ function openChat(app) {
   let channel; // the one on the screen
   let shown; // the address of what is on the screen, and its `channel` and `center`
 
+  const field = createDraft(area);
+  const selected = followSelected(field);
   const editor = createEditor(field, state, {
     press(key) {
       if (taken) release();
@@ -101,7 +106,7 @@ function openChat(app) {
         redraw();
         return true;
       }
-      if (!side && ["enter", "e"].includes(key) && changeChosen()) return true;
+      if (!side && (key === "enter" || (key === "e" && navigation.center.takesLetters())) && changeChosen()) return true;
       if (key === "?" && (phone.matches || (!side && touch.matches))) { // it is only written
         if (side) release();
         return false;
@@ -135,7 +140,7 @@ function openChat(app) {
     setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden]) button"))?.click());
   }
 
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, keys: "browser", hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined) });
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined) });
 
   followShortcuts(field, navigation.shortcuts, (combination, shortcut) => {
     if (shortcut === "?" && phone.matches) return;
@@ -146,10 +151,12 @@ function openChat(app) {
 
   /** Writes the chosen message again in its place. False if it cannot be changed, or if none is chosen. */
   function changeChosen() {
-    const edit = navigation.center.hasKeys() && chat.querySelector(":is(.message, .page-acts).chosen :is(.edit, .part-edit):not([hidden])");
-    if (!edit) return false;
+    const page = navigation.center.hasKeys() && chat.querySelector(".part.chosen");
+    const edit = navigation.center.hasKeys() && chat.querySelector(".message.chosen .edit:not([hidden])");
+    if (!edit && !page) return false;
     navigation.center.rest();
-    edit.click();
+    if (page) page.write();
+    else edit.click();
     return true;
   }
 
@@ -257,6 +264,7 @@ function openChat(app) {
 
   const address = createAddress(redraw);
   const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { redraw, close: focusField } });
+  const filters = createFilters({ board: document.getElementById("center"), app, center: navigation.center, on: { redraw, byKeys: keys.are } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave, copy: copied } }) };
   const work = followWork(app, redraw);
@@ -275,25 +283,21 @@ function openChat(app) {
     on: { menu: (row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
   })]));
   const top = createHeader({
-    header, goal, app, navigation,
+    header, goal, app, navigation, filters: filters.bar,
     on: {
       side: sides.toggle,
       search: (from) => goTo(from, ""),
       menu(id, from) {
         showMenu(app.titleOf(id), id, from, from, { rename: () => top.rename(id) });
       },
-      only(agent) {
-        state.only = agent;
-        redraw();
-      },
       redraw,
     },
   });
-  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: navigation.peek, on: { stop, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
+  const conversation = createThread({ scroll, thread, latest, app, navigation, work, peek: navigation.peek, on: { stop, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const recent = createRecent(document.getElementById("recent"), app, navigation);
   const composer = createComposer({
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
-    on: { place: (from) => goTo(from), host: (from) => openMenu("Run it in", [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop },
+    on: { place: (from) => goTo(from), host: (from) => openMenu("", [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop },
   });
   const places = createPlaces({ app, navigation, anchor: ({ start, stays }) => (!start && !stays && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
@@ -348,12 +352,14 @@ function openChat(app) {
     chat.classList.toggle("paged", Boolean(view && covers));
     chat.classList.toggle("silent", !navigation.center.hasInput());
     field.readOnly = !navigation.center.hasInput(); // it still has the keys
+    selected.update();
     chat.classList.toggle("reading", Boolean(view));
     const isHome = !full && !view && channel === null;
     chat.classList.toggle("home", isHome);
     document.getElementById("recent").hidden = !isHome;
     if (isHome) recent.update();
     over.update(view);
+    filters.update(view);
     work.follow();
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused() || sidebar.asks()));
     const { left, right } = sidebars;
@@ -384,7 +390,7 @@ function openChat(app) {
 
   addEventListener("mousedown", (event) => { // the keys stay in the field, but where a text is written or selected
     const { target } = event;
-    if (!target.closest("input, textarea, #thread, .part, #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
+    if (!target.closest("input, textarea, #field, #thread, .part > :not(.about), #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
   thread.addEventListener("pointerdown", ({ target, pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed && !target.closest("form"); });
   addEventListener("pointerup", () => {
@@ -395,7 +401,7 @@ function openChat(app) {
   });
   addEventListener("copy", (event) => {
     const selection = getSelection();
-    if (selection.isCollapsed || event.target.closest?.("input, textarea") || !selection.getRangeAt(0).intersectsNode(thread)) return;
+    if (selection.isCollapsed || event.target.closest?.("input, textarea, #field") || !selection.getRangeAt(0).intersectsNode(thread)) return;
     const range = selection.getRangeAt(0).cloneRange();
     event.clipboardData.setData("text/plain", selectedText(selection, conversation.messages()));
     selection.removeAllRanges();
@@ -404,7 +410,7 @@ function openChat(app) {
   });
   addEventListener("keydown", (event) => { // what is selected has no keys, and they are for the field: it gets this one too
     const { key, target } = event;
-    if (target.closest("input, textarea, button, a") || getSelection().isCollapsed || !page.hidden || ["Shift", "Control", "Alt", "Meta"].includes(key) || ((event.metaKey || event.ctrlKey) && ["a", "c", "insert"].includes(key.toLowerCase()))) return;
+    if (target.closest("input, textarea, #field, button, a") || getSelection().isCollapsed || !page.hidden || ["Shift", "Control", "Alt", "Meta"].includes(key) || ((event.metaKey || event.ctrlKey) && ["a", "c", "insert"].includes(key.toLowerCase()))) return;
     focusField();
     if (!field.dispatchEvent(new KeyboardEvent("keydown", event))) event.preventDefault();
   });
@@ -413,13 +419,14 @@ function openChat(app) {
   document.addEventListener("visibilitychange", redraw);
   scroll.addEventListener("click", ({ target }) => {
     if (target.closest("button, a, form")) return;
+    navigation.center.forget();
     navigation.close();
     if (getSelection().isCollapsed) focusField();
   });
   addEventListener("keydown", (event) => { // when nothing has the keys, or a button or the page does. What had them is the target, because a dialog is already closed here
     const { key, target } = event;
     if (key !== "Escape") return;
-    if (chat.contains(target) && !target.matches("input, textarea")) focusField();
+    if (chat.contains(target) && !target.closest("input, textarea, #field")) focusField();
     else if (target !== document.body && !page.contains(target)) return;
     else if (page.hidden) leave();
     else pages[address.at().name].escape();

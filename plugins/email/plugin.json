@@ -1,5 +1,6 @@
 {
-  "about": { "title": "Email", "help": "Write to the agents by email", "fields": ["address", "imap", "smtp", "authserv", "user", "folder", "seconds", "imap_port", "smtp_port", "ca"], "needs": ["address", "imap", "smtp", "authserv"] },
+  "about": { "title": "Email", "help": "Write to the agents by email", "fields": ["address", "imap", "smtp", "authserv", "user", "folder", "seconds", "imap_port", "smtp_port", "ca"], "needs": ["address", "imap", "smtp", "authserv"], "uses": ["bridge/receive"] },
   "bridge/email/open": { "function": "open", "when": "email", "help": "reads the emails that arrive for the bots", "key": { "name": "email-password", "title": "password of the mailbox of guri, better one only for this app", "url": "https://support.google.com/mail/answer/185833 or in the settings of your provider", "env": "EMAIL_PASSWORD" } },
+  "bridge/email/image": { "function": "image", "when": "email", "help": "an image of an email, in base64" },
   "bridge/email/send": { "function": "send", "when": "email", "help": "answers an email", "key": { "name": "email-password", "title": "password of the mailbox of guri, better one only for this app", "url": "https://support.google.com/mail/answer/185833 or in the settings of your provider", "env": "EMAIL_PASSWORD" } }
 }

@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { connect as dial, createServer } from "node:net";
 import { join } from "node:path";
+import { startWork } from "../../src/gateway.js";
 import { at, runs } from "../boat.js";
 import { openContainers } from "../containers.js";
 import { newFolder } from "../folders.js";
@@ -180,7 +181,7 @@ test("a turn goes on in the computer while the gateway is closed", async () => {
 
   const other = createGateway(guri.dir, new URL(guri.url).port);
   provider.answers = ["done"];
-  other.pump(); // before the computer is back
+  await startWork(other); // before the computer is back
   await until(() => provider.requests.at(-1)?.messages.at(-1).content[0]?.content === "x", "it went on", 8_000);
   await settle(other);
   expect(other.find("m.content ->> '$.text' IS NOT NULL").at(-1).content.text).toBe("done");

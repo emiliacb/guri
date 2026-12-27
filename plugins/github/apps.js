@@ -1,6 +1,6 @@
 /**
  * The GitHub App of each agent: what is known of it, its key, and how something is asked to GitHub. github.json, in the folder of the data, has
- * no secret. The key is kept as src/kept.js says, for the owner: it can only be read after they log in, and it never leaves the gateway.
+ * no secret. The key is kept as src/kept.js says, for the owner: it can only be read after they log in, and only this plugin gets it.
  */
 import { createSign } from "node:crypto";
 import { join } from "node:path";
@@ -29,11 +29,11 @@ export const nameOf = ({ slug }) => `${slug}[bot]`;
 export const installLink = (dir, { slug }) => `${placesOf(dir).web}/apps/${slug}/installations/new`;
 
 const secretOf = (agent) => `github/${agent}`;
-export const saveKey = ({ call, owner }, agent, secret) => call("secret/save", { name: secretOf(agent), secret }, { person: owner });
+export const saveKey = ({ call }, agent, secret) => call("secret/save", { name: secretOf(agent), secret, owner: true });
 
 /** What proves for some minutes that it is the app who asks. */
 export async function signedBy({ call, owner }, agent, { client }) {
-  const key = await call("secret/read", { name: secretOf(agent) }, { person: owner });
+  const { text: key } = await call("secret/read", { name: secretOf(agent), owner: true });
   if (!key) throw new Fatal(`the key of the GitHub App of ${agent} is not here anymore. ${owner} has to disconnect it in the settings, in Agents, and connect it again`);
   const now = Math.floor(Date.now() / 1_000);
   const text = [{ alg: "RS256", typ: "JWT" }, { iat: now - 60, exp: now + 540, iss: client }].map((part) => Buffer.from(JSON.stringify(part)).toString("base64url")).join(".");

@@ -5,7 +5,7 @@
 import { Fatal, cut } from "guri";
 import { checkLogin, optionsOf } from "./login.js";
 import { fetchFor } from "./remote.js";
-import { PLACE, accountOf, headersOf, secretOf, without } from "./secret.js";
+import { PLACE, accountOf, headersOf, lastingOf, saveSecret, secretOf, without } from "./secret.js";
 
 const CONNECT_SECONDS = 60; // npx may have to download the server
 const PROBE_SECONDS = 5; // for the first question, which old programs may leave without an answer
@@ -16,7 +16,7 @@ const IDLE_MS = 10 * 60_000;
 const MAX_PROBLEM = 600;
 const QUIET = { debug() {}, info() {}, warn() {}, error() {}, log() {} }; // what the SDK would print can have what a server said
 
-/** @typedef {{ id: string, secret?: string, ready: Promise<object>, transport?: object, busy: number, timer?: Timer, dropped?: boolean }} Connection */
+/** @typedef {{ id: string, who?: object, secret?: string, ready: Promise<object>, transport?: object, busy: number, timer?: Timer, dropped?: boolean }} Connection */
 /** @type {Map<string, Connection>} by the folder of the data, the person and the name */
 const connections = new Map();
 const idOf = ({ dir }, { person, name }) => JSON.stringify([dir, person, name]);
@@ -30,7 +30,10 @@ async function transportOf(who, server, one) {
   const account = accountOf(secret);
   if (secret && !account) return new StreamableHTTPClientTransport(new URL(server.url), { fetch: fetchFor(server.near), requestInit: { headers: headersOf(server, secret) } });
   checkLogin(who, server);
-  return new StreamableHTTPClientTransport(new URL(server.url), optionsOf(who, server, account ?? {}, (next) => { one.secret = next; }));
+  return new StreamableHTTPClientTransport(new URL(server.url), optionsOf(who, server, account ?? {}, (next) => {
+    one.secret = next;
+    return saveSecret(one.who, server, next);
+  }));
 }
 
 async function open(who, server, one) {
@@ -110,8 +113,10 @@ export async function use(who, server, work, again = false) {
   const { signal } = who;
   const secret = await secretOf(who, server); // it can wait for the person to log in
   signal?.throwIfAborted();
+  const lasting = server.url && !server.key ? await lastingOf(who) : who;
   const wasOpen = isOpen(who, server);
   const one = connectionOf(who, server, secret);
+  one.who = lasting; // who asked last keeps the tokens that the server gives
   const stopped = new Promise((_, fail) => signal?.addEventListener("abort", () => fail(signal.reason)));
 
   clearTimeout(one.timer);

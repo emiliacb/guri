@@ -2,7 +2,7 @@
 
 guri in a window of its own, with the menus, the shortcuts and the notifications of the system. It is drawn with [Rune](https://github.com/anomalyco/rune), and nothing else in guri needs it.
 
-It is built once from the source, with Rust: without it, `guri desktop` says the command. It keeps your session in the keychain, and `guri desktop --url http://server:4821` opens it against another computer.
+It is built once from the source, with Rust: without it, `guri desktop` says the command. A page of the wiki has Live preview on a Mac with Apple silicon, the only one with a library in `rubric/lib`. On other computers it has Source and Preview. It keeps your session in the keychain, and `guri desktop --url http://server:4821` opens it against another computer.
 
 ## Is it like the page?
 

@@ -57,9 +57,9 @@ function keep(dir, id, machines) {
   return true;
 }
 
-function changed({ guri, call }) {
-  guri.onSettings();
-  return call("agent/machines/refresh");
+async function changed({ call }) {
+  await call("view/refresh", { path: "GET /settings" });
+  await call("agent/machines/refresh");
 }
 
 // ─── Adding one and taking it away ───────────────────────────────────────────────────────────────
@@ -142,7 +142,7 @@ export async function stream({ token, open, jobs, machines }, who) {
     start(to) {
       const write = (text) => { try { to.enqueue(new TextEncoder().encode(text)); } catch { cut(); } };
       const send = (order) => write(`data: ${JSON.stringify(order)}\n\n`);
-      cut = () => {
+      cut = async () => {
         if (link.send !== send) return;
         clearInterval(beat);
         clearTimeout(link.silent);
@@ -152,10 +152,11 @@ export async function stream({ token, open, jobs, machines }, who) {
           link.stops.add(job.id);
           job.fail(new Fatal(lostIn(who.dir, id).message)); // trying again would wait as long again
         }, job.patience).unref();
-        if (who.guri.stopped) return;
+        // What was saved stays when it is the gateway that closes, for when it opens again.
+        if (await who.call("agent/machines/refresh").then((said) => said?.closing, () => true)) return;
         keep(who.dir, id, (link.machines ?? []).map((one) => ({ ...one, state: "asleep" }))); // what runs there does not run for guri
         update(who.dir, id, { at: Date.now() });
-        changed(who);
+        await changed(who).catch(() => {});
       };
       Object.assign(link, { send, cut });
       beat = setInterval(() => write(": still here\n\n"), BEAT_MS);
@@ -255,12 +256,13 @@ async function giveTo(who, isTurn, program, { patience, heard }) {
     setTimeout(() => reject(who.signal.reason), link.send ? STOP_MS : 0);
   };
   link.jobs.set(id, job);
-  who.signal?.addEventListener("abort", stop);
+  const over = isTurn ? who.signal?.stopped ?? who.signal : who.signal; // a turn goes on there while the gateway is closed
+  over?.addEventListener("abort", stop);
   if (link.send) sendTo(link, job);
   try { return await promise; } finally {
     clearTimeout(job.late);
     link.jobs.delete(id);
-    who.signal?.removeEventListener("abort", stop);
+    over?.removeEventListener("abort", stop);
   }
 }
 
@@ -268,7 +270,13 @@ async function giveTo(who, isTurn, program, { patience, heard }) {
 export const runFar = (program, who) => giveTo(who, false, Object.fromEntries(PROGRAM.map((name) => [name, program[name]])), { patience: program.seconds * 1_000 + 60_000 });
 
 /** host/computer/turn */
-export const turnFar = ({ command, heard }, who) => giveTo(who, true, { command }, { patience: AWAY_MS, heard });
+export async function turnFar({ command, listener }, who) {
+  let sent = Promise.resolve();
+  const heard = (line) => { sent = sent.then(() => who.call("agent/heard", { listener, line })).catch(() => {}); }; // the program asks again what gets lost
+  const ran = await giveTo(who, true, { command }, { patience: AWAY_MS, heard });
+  await sent;
+  return ran;
+}
 
 /** host/computer/list */
 export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ person, machines = [] }) => machines.filter((one) => one.person === person));

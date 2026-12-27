@@ -6,7 +6,7 @@ import { ICONS } from "../../plugins/desktop/icons.js";
 import { until } from "../setup.js";
 
 await import("../../src/plugins.js"); // what makes "guri/ui" be there
-const { away, button, col, field, part, text } = await import("../../plugins/desktop/elements.js");
+const { away, button, col, field, part, row, text } = await import("../../plugins/desktop/elements.js");
 const { markdownNodes } = await import("../../plugins/desktop/markdown.js");
 
 const isBuilt = Boolean(findProgram());
@@ -246,6 +246,13 @@ check("a conversation says when its beginning is near, and again if it is after 
   await until(() => asked() === 2, "the beginning is near again");
 });
 
+/** Where a text is drawn, from the top of the window. */
+async function topOf(name) {
+  await act({});
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  return all((await act({ tree: true })).at(-1).tree).find((node) => node.name === name).bounds[1];
+}
+
 check("Page Up goes half of what is seen", async () => {
   window.show("root", col({ wide: true, tall: true }, col({ key: "half", scroll: "end", grow: 1, basis: 0, wide: true, scrolled: ["scrolled"] }, Array.from({ length: 100 }, (_, i) => text(`line ${i}`)))));
   await act({});
@@ -253,4 +260,23 @@ check("Page Up goes half of what is seen", async () => {
   expect(await act({})).not.toContainEqual({ act: ["scrolled"], far: true });
   window.send({ page: "half", by: -1 });
   expect([...await act({}), ...await act({})]).toContainEqual({ act: ["scrolled"], far: true });
+  expect(await topOf("line 99")).toBeGreaterThan(400);
+  window.send({ end: "half" });
+  expect(await topOf("line 99")).toBeLessThan(400);
+});
+
+check("what is read stays where it was when it is written, with a bar that was not there", async () => {
+  if (!window.hasRubric) return;
+  const lines = Array.from({ length: 60 }, (_, i) => `place ${i}`);
+  const title = () => row({ key: "page title", h: 30, wide: true }, text("The garden"));
+  const page = (...all) => col({ key: "read", scroll: "y", grow: 1, basis: 0, wide: true }, ...all);
+  window.show("root", col({ wide: true, tall: true }, page(title(), col({ gap: 8 }, lines.map((one, i) => text(one, { key: `line ${2 * i}` }))))));
+  window.send({ top: "line 60" });
+  await act({});
+  window.send({ note: { text: lines.join("\n\n"), marks: false, within: "read", is: 1 } });
+  window.send({ hold: "read", over: 46 });
+  const before = await topOf("place 34");
+  window.show("root", col({ wide: true, tall: true }, title(), col({ h: 46 }), page(col({ wide: true }, { t: "note", key: "note", label: "Its text" }))));
+  window.send({ down: true });
+  expect(await topOf("place 34")).toBeCloseTo(before, 0);
 });
