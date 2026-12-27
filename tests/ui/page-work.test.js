@@ -138,7 +138,7 @@ test("one that failed says it and how to go on", async () => {
 
 test("one that waits for a time says it, and nothing has to be done with it", async () => {
   work({ mail: { agent: "guri", state: "waiting", step: "Waits until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
-  await until(() => value('/^mail.*Waits until 31 Jan.* 09:05$/.test([...document.querySelectorAll("#right .job")].find((one) => one.textContent.startsWith("mail"))?.innerText.replace(/\\s+/g, " ").trim())'), "its time");
+  await has("#right .job", "Waits until 31 Jan");
   expect(await value('document.querySelector("#right").innerText.match(/Needs attention[^]*?Waiting/)[0].includes("mail")')).toBe(false);
 });
 

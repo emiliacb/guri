@@ -90,7 +90,7 @@ test("a time that passed while the gateway was closed wakes it once", async () =
   }
 });
 
-test("a person can write before the time: it still waits, unless its agent says another end or they archive it", async () => {
+test("a person can write before the time: it still waits, unless its agent says another end, or they archive it or move it to Done", async () => {
   const guri = await waiting(["at nine", [call("task/done", {})], "ok"]);
   write(guri, "when?", page);
   await settle(guri);
@@ -112,6 +112,17 @@ test("a person can write before the time: it still waits, unless its agent says 
   expect(texts(other, page)).toEqual(["do page", "later", "hi", "hello"]);
   expect(taskOf(other, page).state).toBe("needs");
   close(other);
+
+  const moved = await waiting();
+  const put = (status) => moved.call("PATCH /channels/:channel", { channel: moved.channelId(page), status }, person);
+  put("to do");
+  expect(taskOf(moved, page)).toMatchObject({ state: "waiting", column: "to do", until: expect.any(Number) });
+  put("done");
+  expect(taskOf(moved, page).state).toBe("done");
+  put("blocked");
+  await at(moved, "2030-01-01T09:00Z");
+  expect(texts(moved, page)).toEqual(["do page", "later", "emilia moved it to Done."]);
+  close(moved);
 });
 
 test("one that waits again and again has to ask the person in the end", async () => {
