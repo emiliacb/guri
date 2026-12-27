@@ -477,3 +477,35 @@ test("who lost their recovery code can give up what only it opens, and gets anot
   expect([again.locks.needsCode("ana"), again.find("TRUE")[0].content.closed]).toEqual([false, true]);
   close(again);
 });
+
+test("who renews their keys leaves nothing that their old pair or their old code opens, and the others go on", () => {
+  const only = { quiet: ["ana", "bruno"], diary: ["ana"] };
+  const db = create(undefined, only);
+  for (const name of ["ana", "bruno"]) db.locks.unlock(name, passes[name]);
+  const { id } = say(db, "quiet", "a picnic", "ana");
+  say(db, "diary", "the lighthouse was closed", "ana");
+  const old = db.locks.code("ana");
+  const { pub } = db.locks.rowOf("ana");
+  const had = Buffer.from(db.locks.open.get(db.locks.rootOf("quiet")));
+  const code = db.locks.fresh("ana", passes.ana);
+  expect(db.locks.rowOf("ana").pub).not.toBe(pub);
+  expect(() => show(had, kept(db.db, id).place, kept(db.db, id).stored)).toThrow();
+  expect(() => db.locks.recover("ana", old, passes.ana)).toThrow("not your recovery code");
+  close(db);
+  for (const [name, read] of [["bruno", ["a picnic", ""]], ["ana", ["a picnic", "the lighthouse was closed"]]]) {
+    const again = create(db.dir, only);
+    again.locks.unlock(name, passes[name]);
+    expect(textsOf(again.find("TRUE"))).toEqual(read);
+    close(again);
+  }
+
+  const broken = create(db.dir, only);
+  broken.locks.unlock("ana", passes.ana);
+  broken.locks.renew = () => { throw new Error("the disk is full"); };
+  expect(() => broken.locks.fresh("ana", passes.ana)).toThrow("the disk is full");
+  delete broken.locks.renew;
+  broken.locks.unlock("ana", passes.emilia);
+  broken.locks.recover("ana", code, passes.emilia);
+  expect(textsOf(broken.find("TRUE")).slice(0, 2)).toEqual(["a picnic", "the lighthouse was closed"]);
+  close(broken);
+});

@@ -190,6 +190,10 @@ test("the recovery code brings back what only one person held", async () => {
   await back.ask("PUT /code", { code });
   expect((await options(back, "profile")).some(({ name }) => name === "security.lost")).toBe(false);
   expect(textsOf(await back.ask(`GET /messages?channel=${diary}`))).toEqual(["dear diary, the tide was low"]);
+  const { copy: another } = await back.ask("POST /code", { renew: true });
+  expect(another).not.toBe(code);
+  await expect(back.ask("PUT /code", { code })).rejects.toMatchObject({ status: 403 });
+  expect(textsOf(await back.ask(`GET /messages?channel=${diary}`))).toEqual(["dear diary, the tide was low"]);
   expect(outside()).not.toContain("diary, the tide");
 });
 
