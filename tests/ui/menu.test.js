@@ -50,7 +50,7 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
 
   await write("#sales");
   await mouse("mouseMoved", await boxOf("terminal"), "none");
-  const dots = await value('(() => { const { x, y } = [...document.querySelectorAll("#left .extra")].find((one) => one.offsetWidth).getBoundingClientRect(); return { x: x + 5, y: y + 5 }; })()');
+  const dots = await value('(() => { const { x, y } = [...document.querySelectorAll("#left .extra")].find((one) => one.checkVisibility({ visibilityProperty: true })).getBoundingClientRect(); return { x: x + 5, y: y + 5 }; })()');
   for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, dots);
   await until(items, "the menu of the button");
   await Bun.sleep(200);

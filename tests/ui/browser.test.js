@@ -443,7 +443,7 @@ test("who logs in next in the tab does not get what the one before wrote", async
       await click(".dialog button", "Log out");
     },
     async "/quit"() {
-      await value('document.querySelector("#field").select()');
+      await value('{ const field = document.querySelector("#field"); field.setSelectionRange(0, field.value.length); }');
       await write("/quit");
     },
   };

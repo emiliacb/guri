@@ -73,8 +73,7 @@ test("a card goes to another column with the mouse and with the keys, and starts
   await desktop.hear({ act: [...nodes("column To do").takes, carries] }); // what the program says when it is left there
   await until(() => inColumn("To do").includes("people can buy"));
   expect(inColumn("Done")).not.toContain("people can buy");
-  await key("right");
-  await key("left");
+  await key("down"); // the card is chosen
   await until(() => desktop.nodes().find((node) => node.key === `card ${carries}`).ring);
   for (const name of ["m", "right", "right", "escape"]) await key(name);
   expect(inColumn("To do")).toContain("people can buy");

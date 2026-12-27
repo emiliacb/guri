@@ -4,18 +4,21 @@ use std::cell::Cell;
 use rune::rune_json::{Value, json};
 use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
-use rubric_window::{cards, field};
+use rubric_window::{HAS_CORE, cards, field::{self, HasField}};
 
 use crate::chord::chord;
 use crate::drag;
 use crate::motion;
-use crate::ui::{NOTE, Ui, act, files, number, say, string};
+use crate::ui::{DRAFT, NOTE, Ui, act, files, number, say, string};
 
 /// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
 const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.000), (0.0625, 0.980), (0.125, 0.916), (0.1875, 0.810), (0.25, 0.675), (0.3125, 0.540), (0.375, 0.434), (0.4375, 0.370), (0.5, 0.350), (0.5625, 0.370), (0.625, 0.434), (0.6875, 0.540), (0.75, 0.675), (0.8125, 0.810), (0.875, 0.916), (0.9375, 0.980), (1.0, 1.000)], still: 1.0, fps: 20.0 };
 
 /// What a code has at each side, for each point of its letter.
 const CODE_SIDE: f32 = 0.3045;
+
+/// How far out of the window something is asked for, in points.
+const NEAR: f32 = 1000.0;
 
 struct Drawing<'a> {
     ui: &'a Ui,
@@ -38,6 +41,7 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
+    ui.draft.hides_cursor.set(ui.is_away && ui.by_keys);
     let note = Cell::new(Some(field::view(ui, cx)));
     let drawing = Drawing { ui, note: &note, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
     cx.help_look(drawing.tooltip());
@@ -246,12 +250,12 @@ impl Drawing<'_> {
                 Some(runs) => self.runs(runs, size).font(self.font(node)),
                 None => rune::text(string(node, "s").to_string()).font(self.font(node)),
             },
-            "field" => self.field(node),
-            "note" => self.note.take().unwrap_or_else(rune::el).label(string(node, "label").to_string()),
+            "field" if !HAS_CORE || string(node, "key") != DRAFT => self.field(node),
+            "field" | "note" => self.note.take().unwrap_or_else(rune::el).label(string(node, "label").to_string()),
             "card" => {
                 let theme = &self.ui.note.theme;
                 let below = cards::Below { path: string(node, "path").into(), words: string(node, "words").into(), target: string(node, "target").into() };
-                cards::draw::<Ui>(&self.ui.note, below, if self.dark { &theme.dark } else { &theme.light }, false)
+                cards::draw::<Ui>(self.ui.field(), below, if self.dark { &theme.dark } else { &theme.light }, false)
             }
             "icon" => match self.ui.icons.get(string(node, "name")) {
                 Some(icon) => rune::icon(icon, size),
@@ -497,6 +501,15 @@ impl Drawing<'_> {
                 let far = at.max[1] - at.offset[1] > at.viewport[1] / 2.0;
                 if was.replace(far) != far {
                     say(json!({ "act": what.clone(), "far": far }));
+                }
+                tx.live_only();
+            });
+        }
+        if let Some(what) = node.get("nears").cloned() {
+            let was = Cell::new(false);
+            made = made.on_drawn_layout_tx(move |ui: &mut Ui, [_, y, _, high], tx| {
+                if y < ui.seen[1] + NEAR && y + high > -NEAR && !was.replace(true) {
+                    act(&what);
                 }
                 tx.live_only();
             });

@@ -4,7 +4,7 @@ const CONTROL = ["o", "r", "t", "x"]; // with Ctrl: for what is chosen in a side
 const HISTORY = 200;
 
 /**
- * @param {HTMLTextAreaElement} field
+ * @param {any} field what createDraft() gives
  * @param {Record<string, any>} state keeps the draft and the history
  * @param {object} on what to do with each thing: press, control, submit, asking, paste, quit, page, attach, write and redraw
  */
@@ -16,20 +16,10 @@ export function createEditor(field, state, on) {
 
   state.history ??= [];
 
-  function resize() {
-    field.style.height = "auto";
-    field.style.height = `${field.scrollHeight}px`;
-  }
-
-  function insert(text) {
-    if (text) document.execCommand("insertText", false, text); // the only way that undo knows about
-    else document.execCommand("delete");
-  }
-
   function put(text) {
     field.value = text;
     field.setSelectionRange(text.length, text.length);
-    resize();
+    field.resize();
     on.write();
   }
 
@@ -60,7 +50,7 @@ export function createEditor(field, state, on) {
   function attach(files) {
     attaching = attaching.then(async () => {
       try {
-        insert(await on.attach(files));
+        field.insert(await on.attach(files));
       } catch (error) {
         failed++;
         state.notice = error.message;
@@ -77,7 +67,7 @@ export function createEditor(field, state, on) {
     on.paste();
     state.notice = "";
     if (images.length && on.attach) attach(images);
-    else insert(text.replace(/\r\n?/g, "\n").replace(/\t/g, "  "));
+    else field.insert(text.replace(/\r\n?/g, "\n").replace(/\t/g, "  "));
     on.redraw();
   }
 
@@ -86,14 +76,14 @@ export function createEditor(field, state, on) {
     const name = KEYS[key];
     const cursor = field.selectionStart;
 
-    if (isComposing || ["Shift", "Control", "Alt", "Meta"].includes(key)) return;
-    if ((key === "Enter" && (shiftKey || altKey || ctrlKey || metaKey)) || (ctrlKey && key === "j")) insert("\n");
+    if (isComposing || event.keyCode === 229 || ["Shift", "Control", "Alt", "Meta"].includes(key)) return;
+    if ((key === "Enter" && (shiftKey || altKey || ctrlKey || metaKey)) || (ctrlKey && key === "j")) field.addLine();
     else if (key === "PageUp" || key === "PageDown") on.page(key === "PageUp" ? -1 : 1);
     else if (ctrlKey && key === "d" && !field.value) on.quit();
     else if (ctrlKey && (key === "u" || key === "w")) {
       const kept = key === "u" ? 0 : field.value.slice(0, cursor).search(/\S+\s*$/);
       if (cursor) field.setSelectionRange(Math.max(0, kept), cursor);
-      if (cursor) insert("");
+      if (cursor) field.insert("");
     } else if (ctrlKey && !metaKey && !altKey && !shiftKey && CONTROL.includes(key.toLowerCase()) && !(key === "x" && cursor !== field.selectionEnd)) { // that one cuts
       if (!on.control(`ctrl+${key.toLowerCase()}`)) return;
     } else if (metaKey || ctrlKey || (name && (shiftKey || altKey))) return; // of the browser
@@ -105,16 +95,17 @@ export function createEditor(field, state, on) {
   });
   field.addEventListener("input", () => {
     at = -1;
-    resize();
+    field.resize();
     on.write();
     on.redraw();
   });
   field.addEventListener("paste", (event) => take(event, event.clipboardData, event.clipboardData.getData("text/plain")));
   addEventListener("dragover", (event) => event.preventDefault());
   addEventListener("drop", (event) => {
+    if (field.has(event.target)) event.stopPropagation(); // the editor would write it too
     field.focus();
     take(event, event.dataTransfer, event.dataTransfer.getData("text/plain"));
-  });
+  }, { capture: true });
 
   return {
     text: () => field.value,
@@ -127,7 +118,7 @@ export function createEditor(field, state, on) {
     replace(typed, word) {
       field.focus();
       field.setSelectionRange(field.selectionStart - typed.length, field.selectionStart);
-      insert(/^@.*\S$/.test(word) ? `${word} ` : word);
+      field.insert(/^@.*\S$/.test(word) ? `${word} ` : word);
     },
     set: put,
     open(text) {

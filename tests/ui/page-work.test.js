@@ -174,6 +174,6 @@ test("the agents have the same air above and below at every width, and no line i
   const air = () => value('(() => { const tabs = document.querySelector("#right .tabs").getBoundingClientRect(), agent = document.querySelector("#right .agent").getBoundingClientRect(); return [agent.top - tabs.top, tabs.bottom - parseFloat(getComputedStyle(document.querySelector("#right .tabs")).borderBottomWidth) - agent.bottom, getComputedStyle(document.querySelector("#right .archive")).borderTopWidth]; })()');
   for (const width of [1400, 900]) {
     await cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
-    await until(async () => JSON.stringify(await air()) === '[6,6,"0px"]', () => `the air at ${width}`);
+    await until(async () => JSON.stringify(await air()) === '[7,7,"0px"]', () => `the air at ${width}`);
   }
 });

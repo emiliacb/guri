@@ -50,6 +50,9 @@ export const quietLink = (label, action, size, props = {}) => row({ group: true,
 /** A square with an icon. */
 export const iconButton = (name, label, action, { size = 17, help = label, turn, ...props } = {}) => row({ w: 28, h: 28, radius: 7, center: true, group: true, hover: "hover", sinks: true, role: "button", label, help, do: action, ...props }, icon(name, { size, turn, lit: "text" }));
 
+export const ROW = 32; // how high each row and title of a sidebar is
+export const SPACE = 2; // between two of them
+
 /** A smaller one, in a row. */
 export const act = (name, label, action, props) => iconButton(name, label, action, { size: 15, w: 24, h: 24, radius: 6, ...props });
 
@@ -95,7 +98,7 @@ export const lateNode = (key, { problem, fits, chosen }) => (problem || fits.len
 
 const mixed = (color, other, much) => `#${[1, 3, 5].map((at) => Math.round([color, other].reduce((sum, one, i) => sum + parseInt(one.slice(at, at + 2), 16) * (i ? 1 - much : much), 0)).toString(16).padStart(2, "0")).join("")}`;
 
-const AVATARS = { 16: 5, 18: 6, 20: 6, 26: 8, 32: 9, 34: 9 }; // the radius of each size
+const AVATARS = { 16: 5, 18: 6, 20: 6, 26: 8, 31: 9, 32: 9, 34: 9 }; // the radius of each size
 
 /** The little animal of somebody: in a circle for a person and in a square for an agent. `svg` goes to the window apart, in the pixels that it has on the screen: the window would shrink a bigger one, and the eyes lose their black. */
 export function avatar(app, name, size = 20, props) {

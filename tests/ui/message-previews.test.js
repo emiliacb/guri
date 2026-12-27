@@ -1,0 +1,149 @@
+/** What the addresses of a message show in the browser, without moving the conversation. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { createBrowser } from "../browser.js";
+import { addPreviews, asked, at } from "../previews.js";
+import { createGateway, until } from "../setup.js";
+import { createTerminal } from "../terminal.js";
+
+const guri = createGateway();
+const { cdp, click, close, errors, has, login, open, opens, value, write } = createBrowser(guri);
+const say = (text, channel = "sales", author = "ana") => guri.send(text, { channel, author });
+const timesOf = (path) => asked.filter((one) => one.path === path).length;
+const SEEN = `[...document.querySelectorAll(".message .preview")].map((one) => one.querySelector(".rubric-card")?.shadowRoot.textContent ?? (one.querySelector("img")?.naturalWidth ? "picture" : one.className.includes("waits") ? "waits" : "link"))`;
+const END = '(() => { const { scrollHeight, clientHeight, scrollTop } = document.querySelector("#scroll"); return Math.round(scrollHeight - clientHeight - scrollTop); })()';
+const topOf = (text) => value(`Math.round([...document.querySelectorAll(".message")].find((one) => one.textContent.includes(${JSON.stringify(text)})).getBoundingClientRect().top)`);
+const shows = (wanted) => {
+  let seen;
+  return until(async () => JSON.stringify(seen = await value(SEEN)) === JSON.stringify(wanted), () => `${wanted}, and not ${seen}`);
+};
+let read;
+let letGo;
+
+/** From now on nothing is known until letGo(). */
+function holdAll() {
+  const held = new Promise((done) => { letGo = done; });
+  globalThis.previewsForTests = async (of) => { await held; return read(of); };
+}
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  addPreviews(guri);
+  read = globalThis.previewsForTests;
+  for (const name of ["sales", "long"]) {
+    guri.create(name, "emilia");
+    for (const one of ["ana", "guri"]) guri.join(name, one);
+  }
+  await open();
+  await login();
+  await write("#sales");
+  await opens("#sales");
+}, 30_000);
+afterAll(close);
+
+test("an address alone and one with words are links, and ![words](address) shows its card or its picture", async () => {
+  say(`${at("/card/wide.png")} and [words](${at("/card/wide.png")})`);
+  say(`Look ![the pot](${at("/card/16-9.png")}) here`);
+  say(`![tall](${at("/file/9-16.png")})\n\n![gone](${at("/nowhere")})`, "sales", "guri");
+  await shows(["Tomatoesin a pot", "picture", "link"]);
+  expect(await value('[...document.querySelector(".message .text").querySelectorAll("a")].map((one) => one.textContent)')).toEqual([at("/card/wide.png"), "words"]);
+  expect(timesOf("/card/wide.png")).toBe(0);
+  const [width, height] = await value('(() => { const { width, height } = document.querySelector(".message .preview img").getBoundingClientRect(); return [width, height]; })()');
+  expect([Math.round(height), Math.round(width / height * 100)]).toEqual([236, 56]);
+});
+
+test("what arrives where it is read moves nothing", async () => {
+  for (let i = 0; i < 30; i++) say(`line ${i}`);
+  holdAll();
+  say(`![a photo](${at("/file/16-9.png")})\n\n![a card](${at("/video")})\n\nthe last words`);
+  await has(".message", "the last words");
+  await until(() => value('document.querySelectorAll(".message .waits").length === 2'), "their spaces are there");
+  await Bun.sleep(200);
+  const before = [await topOf("line 28"), await topOf("the last words"), await value(END)];
+  expect(before[2]).toBe(0);
+  letGo();
+  await shows(["Tomatoesin a pot", "picture", "link", "picture", "Grow"]);
+  expect([await topOf("line 28"), await topOf("the last words"), await value(END)]).toEqual(before);
+});
+
+test("it is asked once, also when the conversation is drawn again", async () => {
+  await write("#long");
+  await opens("#long");
+  await write("#sales");
+  await opens("#sales");
+  await shows(["Tomatoesin a pot", "picture", "link", "picture", "Grow"]);
+  expect(["/card/16-9.png", "/file/9-16.png", "/nowhere", "/video"].map(timesOf)).toEqual([1, 1, 1, 1]);
+  expect(await value(END)).toBe(0);
+});
+
+test("a quote, a search and what is over the conversation have only the words", async () => {
+  const [x, y] = await value('(() => { const one = [...document.querySelectorAll(".message .text")].find((one) => one.textContent.startsWith("Look")); one.scrollIntoView({ block: "center" }); const { left, top } = one.getBoundingClientRect(); return [left + 5, top + 5]; })()');
+  await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  await click(".message:hover .quote");
+  await has("#quoting", "ana Look the pot here");
+  expect(await value('document.querySelector("#quoting").textContent.includes("http")')).toBe(false);
+  await click("#quoting .icon-button");
+  const found = await guri.call("GET /search", { q: "pot" }, { person: "emilia" });
+  expect(found.flatMap(({ items }) => items).map(({ title }) => title)).toContain("Look the pot here");
+});
+
+test("of a long conversation only what is near the screen is asked for, and what is above it moves nothing", async () => {
+  globalThis.previewsForTests = read;
+  const pictures = ["16-9.png", "9-16.png", "wide.png", "tall.png"];
+  for (let i = 0; i < 500; i++) say(i % 10 ? `line ${i} with **some** words` : `number ${i} ![one](${at(`/${i % 20 ? "file" : "card"}/${pictures[i / 10 % 4]}?${i}`)})`, "long");
+  asked.length = 0;
+  await write("#long");
+  await opens("#long");
+  await until(() => value(`${SEEN}.at(-1) !== "waits"`), "the last one");
+  await Bun.sleep(500);
+  const few = await value(`${SEEN}.filter((one) => one !== "waits").length`);
+  expect(few).toBeGreaterThan(0);
+  expect(few).toBeLessThan(15);
+  expect(await value(END)).toBe(0);
+
+  const moved = await value(`(async () => {
+    const scroll = document.querySelector("#scroll");
+    const { top } = scroll.getBoundingClientRect();
+    const frame = () => new Promise(requestAnimationFrame);
+    let most = 0;
+    for (let i = 0; i < 60; i++) {
+      scroll.scrollTop -= 200;
+      await frame();
+      const node = [...document.querySelectorAll(".message")].find((one) => one.getBoundingClientRect().top > top);
+      const at = node.getBoundingClientRect().top;
+      for (let j = 0; j < 4; j++) { await frame(); most = Math.max(most, Math.abs(node.getBoundingClientRect().top - at)); }
+    }
+    return most;
+  })()`);
+  expect(moved).toBeLessThan(2);
+});
+
+test("the terminal has the title of a card with its address, and one that arrives above moves nothing", async () => {
+  const terminal = createTerminal(guri);
+  await terminal.open();
+  await terminal.press("#sales\r");
+  await terminal.sees("Grow (");
+
+  guri.create("reading", "emilia");
+  guri.join("reading", "ana");
+  holdAll();
+  for (let i = 0; i < 20; i++) say(`old ${i}`, "reading");
+  for (let i = 0; i < 3; i++) say(`![${"many words ".repeat(30)}](${at(`/card/16-9.png?read${i}`)})`, "reading");
+  for (let i = 0; i < 20; i++) say(`near ${i}.`, "reading");
+  await terminal.press("\x15", "#reading\r");
+  await terminal.sees("near 19.");
+  while (!terminal.seen().includes("near 2.")) await terminal.wheel("near", { down: false });
+  expect(terminal.seen()).not.toContain("many words");
+  const lines = () => terminal.seen().split("\n").flatMap((row, i) => row.match(/near \d+\./) ? [`${i} ${row.match(/near \d+\./)}`] : []);
+  const before = lines();
+  letGo();
+  await Bun.sleep(700);
+  expect(lines()).toEqual(before);
+  say("one more", "reading");
+  await Bun.sleep(300);
+  expect(lines()).toEqual(before);
+  for (let i = 0; i < 4; i++) await terminal.wheel("near", { down: false });
+  await terminal.sees("Tomatoes (");
+  terminal.screen.kill();
+});
+
+test("nothing was refused by the page", () => expect(errors).toEqual([]));

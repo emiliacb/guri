@@ -1,4 +1,4 @@
-/** What the addresses of a page show. The window never talks to the gateway, so what it asks for is answered here. */
+/** What the addresses of a page and of a message show. The window never talks to the gateway, so what it asks for is answered here. */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,11 +35,14 @@ export function createWindowPreviews({ app, window, redraw }) {
 
   return {
     /** What the field asks for. The number is a text, because it can be larger than the ones of JavaScript. */
-    answer: async ({ number, path }) => window.send({ answer: { number, card: await previews.ask(addressIn(path)) } }),
+    answer: async ({ number, path, draft }) => window.send({ answer: { number, draft, card: await previews.ask(addressIn(path)) } }),
     /** Of a page that is read. Nothing until it is known, and null if there is none. */
     card(address) {
       previews.ask(address);
       return previews.known(address);
     },
+    /** Of a message, which asks for it when it is near the screen. */
+    inMessages: { card: previews.known },
+    ask: previews.ask,
   };
 }
