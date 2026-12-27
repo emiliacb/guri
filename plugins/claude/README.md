@@ -3,7 +3,7 @@
 Claude for guri, as two things:
 
 - **A provider**, in the path `provider/claude/ask`: the Claude API, with the key of this guri. In a machine of its own, where only the owner can write to the agent, the request leaves from the machine, so the key goes into it (`provider/claude/request` and `response`). Any bot can have one of its models: `opus`, `sonnet`, `haiku` and `fable`.
-- **An agent**, `@claude`, in the paths `agent/claude/ask` and `agent/claude/turn`: Claude Code, with the account of whoever writes to it. Where each agent has its machine it runs there once for the whole turn, with its own Bash, Read, Edit, Write, WebFetch and WebSearch, and the tools of guri next to them. A command of its Bash can take as long as the settings of guri say, and none goes on in the background. In the other places guri asks it step by step, and it has only the tools of guri.
+- **An agent**, `@claude`, in the paths `agent/claude/ask` and `agent/claude/turn`: Claude Code, with the account of whoever writes to it. Where each agent has its machine it runs there once for the whole turn, with its own Bash, Read, Edit, Write, WebFetch and WebSearch, and it uses guri by its API, at `GURI_URL`. A command of its Bash can take as long as the settings of guri say, and none goes on in the background. In the other places guri asks it step by step, and it has only the tools of guri.
 
 ## What @claude is
 
@@ -12,6 +12,14 @@ A way for each person to talk to their own Claude from a chat, like `@Claude` in
 - Nobody uses the account of somebody else. Without one connected, `@claude` does not answer.
 - It never uses the login of the computer where the gateway runs.
 - Other bots cannot make it work.
+
+Its machine needs the program `claude`, and a user that is not root, because Claude Code does not work alone as root. An image for a plugin of containers:
+
+```dockerfile
+FROM node:24
+RUN npm install -g @anthropic-ai/claude-code
+USER node
+```
 
 ## Connecting an account
 

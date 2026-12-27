@@ -75,7 +75,7 @@ test("nobody else sees a progress: not its card, its result or its channel, only
   expect(texts(guri, "terminal", "ana").sort()).toEqual(["@guri do it", "I asked for it", "it is ready", "said"]);
   expect(guri.attention.unseen("ana").get(idOf(guri, "terminal"))).toBe(4);
   expect(rowOf(guri, "helper/emilia/secret", "ana")).toBeUndefined();
-  provider.at.terminal = [[["read", {}], ["recall", { words: "secret" }]], "done"];
+  provider.at.terminal = [[["read", {}], ["read", { q: "secret" }]], "done"];
   write(guri, "@guri what happened?", "terminal", "ana");
   await settle(guri);
   expect(lastRead()).not.toContain("SECRET");
@@ -90,7 +90,7 @@ test("a chat only reads what everybody who is where it was asked can read", asyn
   provider.at = { "helper/emilia": ["ok"] };
   write(guri, "my key is PURPLE", "helper/emilia");
   await settle(guri);
-  const looks = [["recall", { words: "purple" }], ["read", { channel: "helper/emilia" }]];
+  const looks = [["read", { q: "purple" }], ["read", { channel: "helper/emilia" }]];
   for (const [channel, name, times] of [["terminal", "open", 0], ["guri/emilia", "alone", 2]]) {
     provider.requests = [];
     provider.at = { [`helper/emilia/${name}`]: [looks, "done"] };

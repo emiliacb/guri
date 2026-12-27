@@ -39,7 +39,10 @@ export { PIXELS, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
 export { connect };
 
-const RECONNECT_MS = 1_000;
+/** The waits between the tries to reach a gateway that went away. The last one is the one of all that follow. */
+export const WAITS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
+/** What a screen says meanwhile, by `app.link`. When it is "lost" it offers app.retry(). */
+export const LINK = { again: "Connecting again…", lost: "Could not connect to guri" };
 
 /**
  * What a UI shows and does, over a stream that opens again on its own. The gateway sends rows, and this keeps them: a UI reads all of
@@ -64,6 +67,8 @@ export function createApp(where, { state, quit }) {
   let live = false; // logged in, with the stream open
   let closed = false;
   let turn = Promise.resolve(); // the lines go one at a time
+  let tries = 0; // to reach the gateway since it went away
+  let wake = () => {}; // ends the wait before the next one
   let moves = 0; // how many of them changed the channel
 
   const memo = (key, make) => made.has(key) ? made.get(key) : made.set(key, make()).get(key);
@@ -237,12 +242,21 @@ export function createApp(where, { state, quit }) {
       live = false;
       for (const { done } of waiters.splice(0)) done();
       if (closed) return;
-      tell("the gateway stopped, waiting for it");
-      while (!live && !closed) {
-        await new Promise((done) => setTimeout(done, RECONNECT_MS));
+      app.link = "again";
+      changed();
+      for (tries = 0; !live && !closed; tries++) {
+        if (tries === WAITS.length - 1) {
+          app.link = "lost";
+          changed();
+        }
+        await new Promise((done) => {
+          wake = done;
+          setTimeout(done, WAITS[Math.min(tries, WAITS.length - 1)]);
+        });
         await listen().catch(({ status }) => status === 401 && app.quit()); // the session was closed
       }
-      tell("");
+      app.link = "";
+      tell(""); // what failed meanwhile
       app.onReconnect();
     });
   }
@@ -299,6 +313,7 @@ export function createApp(where, { state, quit }) {
       await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: to, text, quote: quoted?.id, thread: quoted?.thread, host: to === channel ? host : state.hosts[to] }))); // what was typed after "@guri" is for guri
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
+      else if (error.away) return false;
       else tell(error.message);
     }
   }
@@ -315,6 +330,14 @@ export function createApp(where, { state, quit }) {
     onChange: () => {},
     onReconnect: () => {},
     onStartOver: () => {}, // a UI leaves what it has open, and what is written in it
+    /** @type {"" | "again" | "lost"} whether there is a gateway, and how long it has not been there */
+    link: "",
+    retry() {
+      tries = -1;
+      app.link = "again";
+      changed();
+      wake();
+    },
     onSettings: () => {}, // what GET /settings gives changed
     /** Gets the `channel`, `title` and `text` of a notification. A UI shows it as it can, and only that: what notifies is decided already. */
     onNotify: () => {},
@@ -394,7 +417,7 @@ export function createApp(where, { state, quit }) {
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     colorOf,
     master: () => hello.master,
-    /** @returns {Promise<void>} when it was attended */
+    /** @returns {Promise<boolean | void>} when it was attended, and false if there is no gateway, so the screen keeps what was written */
     send: (text, channel, quoted) => {
       const before = moves;
       const host = state.hosts[channel];
