@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SHARED } from "../../src/plugins.js";
 import { ROOT } from "../setup.js";
 
 const MAX_LINES = 500; // of code, without the blank ones and the comments
@@ -49,6 +50,14 @@ test.each(Object.entries(LIBRARIES))("the library of %s has only its packages, a
   expect([...read("sdk/entry.js").matchAll(/(?:from|import) "(.+?)"/g)].filter(([, from]) => !packages.some((name) => `${from}/`.startsWith(`${name}/`)))).toEqual([]);
   expect(read("sdk.js")).toStartWith(`/* ${versions.join(" ")}, `);
   for (const version of versions) expect(read("sdk/bun.lock")).toContain(`["${version}", ""`);
+});
+
+test("the binary has every file that the page loads", () => {
+  const packed = readFileSync(join(ROOT, "build.js"), "utf8").match(/^const CORE = \[.*\]/m)[0];
+  const missing = (names, has) => names.filter((name) => !has(name));
+  expect(missing(SHARED, (name) => packed.includes(`"src/${name}"`))).toEqual([]);
+  const loaded = SHARED.flatMap((name) => importsOf(files.find(({ path }) => path === `src/${name}`).code)).map(({ from }) => from.replace("./", ""));
+  expect(missing(loaded, (name) => SHARED.includes(name))).toEqual([]);
 });
 
 test("the core does not need any plugin, and a plugin only imports guri", () => {
