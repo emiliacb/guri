@@ -84,12 +84,31 @@ test("a picture of any kind keeps its proportions", async () => {
   for (const name of ["16-9.png", "9-16.png", "wide.png", "tall.png", "dot.png", "moving.gif", "still.avif", "still.webp"]) {
     const { width, height } = await new Bun.Image(await Bun.file(join(FILES, name)).bytes()).metadata();
     const { isPicture, picture } = await read(at(`/file/${name}`));
-    expect([name, isPicture, picture.type]).toEqual([name, true, "image/webp"]);
+    expect([name, isPicture, picture.type]).toEqual([name, true, name.endsWith(".gif") ? "image/gif" : "image/webp"]);
     expect(Math.max(picture.width, picture.height)).toBeLessThanOrEqual(1280);
     expect(Math.abs(picture.width - picture.height * width / height)).toBeLessThanOrEqual(Math.max(1, width / height));
   }
   expect((await read(at("/file/letters.svg"))).picture).toMatchObject({ type: "image/svg+xml", width: 120, height: 63 });
   expect((await read(at("/card/letters.svg"))).picture.type).toBe("image/svg+xml");
+});
+
+test("a GIF of an address goes as it is, with a still picture, and one of a card or a heavy one is still", async () => {
+  const read = reader();
+  const bytes = Buffer.from(await Bun.file(join(FILES, "moving.gif")).bytes());
+  const { picture } = await read(at("/file/moving.gif"));
+  expect([picture.type, picture.data]).toEqual(["image/gif", bytes.toString("base64")]);
+  expect(await new Bun.Image(Buffer.from(picture.still, "base64")).metadata()).toMatchObject({ width: picture.width, height: picture.height, format: "webp" });
+  expect((await read(at("/card/moving.gif"))).picture.type).toBe("image/webp");
+  expect((await read(at("/file/16-9.png"))).picture.still).toBeUndefined();
+  const heavy = Buffer.concat([bytes, Buffer.alloc(4 * 1024 * 1024)]);
+  expect((await pictureOf("image/gif", heavy, 1280, true)).type).toBe("image/webp");
+});
+
+test("an address of a video says that it can be played, and a page that has one does not", async () => {
+  const read = reader();
+  expect(await read(at("/file/clip.webm"))).toEqual({ title: at("/file/clip.webm"), isVideo: true, plays: true });
+  expect((await read(at("/video"))).plays).toBeUndefined();
+  expect((await read(at("/paper"))).plays).toBeUndefined();
 });
 
 test("what is too large, too slow, broken or not there is a link, and a card without its picture is still a card", async () => {

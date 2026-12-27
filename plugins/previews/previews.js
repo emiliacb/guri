@@ -27,8 +27,9 @@ export function createReader(network) {
   async function show(address) {
     const signal = AbortSignal.timeout(TIME);
     const page = await open(address, { accept: "text/html,image/*;q=0.9,*/*;q=0.5", limit: PICTURE, cut: { type: /html/, at: PAGE }, wants: /html|^image\//, signal });
-    if (page.type.startsWith("image/")) return { title: address, picture: await pictureOf(page.type, page.body, LARGEST.photo), isPicture: true };
-    if (!page.type.includes("html")) return { title: address, isVideo: page.type.startsWith("video/") };
+    if (page.type.startsWith("image/")) return { title: address, picture: await pictureOf(page.type, page.body, LARGEST.photo, true), isPicture: true };
+    if (page.type.startsWith("video/")) return { title: address, isVideo: true, plays: true };
+    if (!page.type.includes("html")) return { title: address, isVideo: false };
     const { title = address, text, image, isVideo } = saidBy(page);
     return { title, text, picture: image && isHttp(image) ? await picture(image, LARGEST.card, signal) : undefined, isVideo };
   }
