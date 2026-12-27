@@ -91,7 +91,7 @@ export function createApp(where, { state, quit }) {
       for (const id of old) thread.messages.delete(id);
       for (const message of found) if (!taken.has(message.id)) thread.messages.set(message.id, message);
     }, ({ message, status }) => {
-      if (!status && old.length) { // the gateway went away again: what it had stays, and it is asked for once more
+      if (!status && thread.arrived) { // the gateway went away again: what it had stays, and it is asked for once more
         thread.stale = true;
         return true;
       }

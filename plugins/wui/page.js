@@ -431,11 +431,9 @@ function openChat(app) {
   });
   field.addEventListener("input", leave); // who writes wants to see it
   addEventListener("pagehide", save);
-  const code = () => fetch("/").then(({ headers }) => headers.get("etag"), () => null);
-  const loaded = code();
   app.onReconnect = async () => {
     const now = await code();
-    if (now === null || now !== await loaded) location.reload(); // what cannot be known is taken as changed
+    if (now !== null && now !== await loaded) location.reload(); // without an answer it would be lost, and the next time it looks again
   };
   app.onChange = () => {
     clearRead();
@@ -452,6 +450,8 @@ function openChat(app) {
 
 followKeyboard();
 document.addEventListener("touchstart", () => {}, { passive: true }); // without one, Safari on a phone does not apply :active
+const code = () => fetch("/").then(({ headers }) => headers.get("etag"), () => null);
+const loaded = code(); // of what was loaded, and not of what is there after a long login
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
 const back = comeBack(app.call);

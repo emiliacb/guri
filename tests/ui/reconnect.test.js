@@ -32,8 +32,8 @@ async function reopen(text, between) {
   await value('sessionStorage.removeItem("emptied"), window.old = true');
   guri.close();
   await until(() => value('document.body.textContent.includes("the gateway stopped")'), "it was seen");
-  guri.send(text, { channel: guri.channelId("sales"), author: "emilia" });
   between?.();
+  guri.send(text, { channel: guri.channelId("sales"), author: "emilia" });
   guri.close = serve(guri);
   await until(() => value(`Boolean(document.querySelector("#thread")?.textContent.includes(${JSON.stringify(text)}))`), "it is back", 10_000);
 }
@@ -63,6 +63,43 @@ test("what a view shows is asked for again, without loading the page", async () 
   expect(await value("window.old")).toBe(true);
   await click("#left .channel .open", "sales");
   await opens("#sales");
+}, 30_000);
+
+/** The next request of this page for a path that ends like this gets no answer. */
+const cutNext = (end) => value(`(() => { const { fetch } = window; window.fetch = (url, ...rest) => { if (!String(url).split("?")[0].endsWith(${JSON.stringify(end)})) return fetch(url, ...rest); window.fetch = fetch; window.cut = true; return Promise.reject(new TypeError("cut")); }; })()`);
+
+test("an empty channel stays when what it has cannot be asked for again", async () => {
+  guri.create("quiet", "emilia");
+  await click("#left .channel .open", "quiet");
+  await opens("#quiet");
+  await still();
+  await value("window.cut = false");
+  await cutNext("/messages");
+  await value("window.old = true");
+  guri.close();
+  await until(() => value('document.body.textContent.includes("the gateway stopped")'), "it was seen");
+  for (let i = 0; i < 1_010; i++) guri.dispatch({ channel: guri.channelId("sales"), author: "emilia", content: { text: `more ${i}` } });
+  guri.close = serve(guri);
+  await until(() => value('window.cut && !document.body.textContent.includes("the gateway stopped")'), "it is back", 10_000);
+  await still();
+  guri.send("said in the quiet one", { channel: guri.channelId("quiet"), author: "emilia" });
+  await until(() => value('document.querySelector("#thread").textContent.includes("said in the quiet one")'), "it is still there");
+  await click("#left .channel .open", "sales");
+  await opens("#sales");
+}, 30_000);
+
+test("the page is not loaded again when what it has to know gets no answer", async () => {
+  await value("window.cut = false");
+  await cutNext("/");
+  await reopen("while nothing could be known");
+  await until(() => value("window.cut"), "it looked");
+  await Bun.sleep(300);
+  expect(await value("window.old")).toBe(true);
+}, 30_000);
+
+test("after the database was restored, what is written then arrives", async () => {
+  const [{ id }] = guri.sql("SELECT min(id) AS id FROM messages WHERE channel = $channel", { channel: guri.channelId("sales") });
+  await reopen("written in the restored one", () => guri.sql("DELETE FROM messages WHERE id > $id", { id }));
 }, 30_000);
 
 test("with another code of the page it is loaded again, and never shows the empty conversation", async () => {
