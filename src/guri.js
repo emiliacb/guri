@@ -642,11 +642,11 @@ export class Guri extends Db {
     this.onChange();
   }
 
-  /** What a bot has to know of the channel where it answers and of who is there, if it has something. */
-  about(bot, channel, person) {
+  /** What a bot has to know of the channel where it answers and of who is there, if it has something. With `alone`, nothing that others can write. */
+  about(bot, channel, person, alone) {
     const row = this.channelsOf(person).find(({ id }) => id === channel);
-    const fields = Object.fromEntries(FIELDS.filter((field) => row[field]).map((field) => [field, row[field]]));
-    const others = [person, ...this.botsIn(row.path)].filter((name) => name !== bot);
+    const fields = Object.fromEntries(FIELDS.filter((field) => row[field] && !alone).map((field) => [field, row[field]]));
+    const others = [person, ...(alone ? [] : this.botsIn(row.path))].filter((name) => name !== bot);
     const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
     const opening = this.chats.openingOf(channel);
     const by = opening?.author;
@@ -834,7 +834,7 @@ export class Guri extends Db {
   lastId = () => this.sql("SELECT coalesce(max(id), 0) AS id FROM messages")[0].id;
 
   /** The last messages of a channel before one, as a bot reads them. */
-  recent = (channel, before) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before)
+  recent = (channel, before, isHeard = () => true) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before).filter(isHeard)
     .slice(-RECENT_MESSAGES).map((row) => cut(label(this.quotes.whole(row), true), 2_000)).join("\n");
 
   /** Something changed in a channel, that a view can be showing. */

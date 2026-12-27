@@ -59,7 +59,7 @@ function createRoutines(guri) {
   function placeOf({ id, author, content: { to, text } }) {
     const doers = doersOf(text);
     const before = guri.sql("SELECT channel FROM messages WHERE content ->> '$.routine' = ? GROUP BY channel ORDER BY max(id) DESC", id).map(({ channel }) => channel);
-    const isThere = (bots) => doers.every((name) => bots.includes(name));
+    const isThere = (bots) => !doers.length || doers.some((name) => bots.includes(name));
     const place = [to, ...before].find((channel) => channel && !guri.chats.has(channel) && botsFor(channel, author).length && isThere(botsFor(channel, author)));
     return place ?? (isThere(guri.botsIn(CHANNEL)) ? undefined : guri.channelId(guri.pathOf(`@${doers[0]}`, author)));
   }
