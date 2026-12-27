@@ -1,11 +1,11 @@
 /** What the mouse takes: a row of the left sidebar to another place, or over the title of the private conversations to pin it, and the card of a board to a column. */
-import { HOLD_MS } from "guri/ui";
+import { HOLD_MS, placeBefore } from "guri/ui";
 
 /** The place that a card would have in a column, among the others: the one of the card that it is `at`, or the one `after` it. */
 export function placeIn(cards, { id, at = Infinity, after = false }) {
   const from = cards.findIndex((one) => one.id === id);
   const isAbove = from >= 0 && from <= at; // the ones after it go up when it leaves
-  return Math.min(after && !isAbove ? at + 1 : at, cards.length - (from >= 0 ? 1 : 0));
+  return placeBefore(cards, id, after || isAbove ? at + 1 : at);
 }
 
 /** @param {{ navigation: any, redraw: () => void }} options */

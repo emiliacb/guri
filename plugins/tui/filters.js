@@ -1,4 +1,5 @@
 /** The filters of a board: the buttons over it, and the panel beside its columns. What there is to choose is in createCenter(). */
+import { WEEK } from "guri/ui";
 import { rowOf } from "./hits.js";
 import { paint, wrap } from "./markdown.js";
 import { face } from "./sidebar.js";
@@ -7,7 +8,6 @@ import { clean, fit, short } from "./text.js";
 export const PANEL = 28; // with the line that separates it
 const ROOM = PANEL - 4; // of what is in it, between its line and its sides
 const LEAST = 44; // of the board beside the panel. With less, the panel is over its columns
-const WEEK = "Mo Tu We Th Fr Sa Su";
 const MARKS = { many: ["☐", "▣"], one: ["○", "◉"] };
 
 /** Whether the board has its place beside the panel. */
@@ -27,7 +27,7 @@ function calendarRows({ title, weeks, at, pick, turn }, then) {
   const dayPart = ({ day, n, out, today, edge, inside }) => ({ text: paint([day === at || edge ? 7 : out ? 90 : 39, ...(day === at ? [1, 4] : today ? [4] : []), ...(inside && !edge ? [36] : [])].join(";"), String(n).padStart(2)), run: does(() => pick(day)) });
   return [
     rowOf("   ", paint(1, fit(title, ROOM - 8)), { text: " ‹ ", run: does(() => turn(-1)) }, { text: " › ", run: does(() => turn(1)) }),
-    paint(90, `   ${WEEK}`),
+    paint(90, `   ${WEEK.map((day) => day.slice(0, 2)).join(" ")}`),
     ...weeks.map((days) => rowOf("   ", ...days.flatMap((one, i) => [...(i ? [" "] : []), dayPart(one)]))),
   ];
 }
