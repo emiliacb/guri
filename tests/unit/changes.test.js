@@ -9,9 +9,9 @@ const titles = (log) => changesOf(log).map(({ title }) => title);
 test("each change is a line in words, the last one first", () => {
   expect(titles([
     { at, by: "emilia", was: { goal: null } }, { at, by: "emilia", was: { goal: "sell", deadline: null } }, { at, by: "guri", was: { archived: null } },
-    { at, by: "ana", was: { archived: true } }, { at, by: "emilia", was: { access: false } }, { at, by: "emilia", was: { access: true } }, { at, by: "ana", was: { stopped: null } },
+    { at, by: "ana", was: { archived: true } }, { at, by: "emilia", was: { access: false } }, { at, by: "emilia", was: { access: true } }, { at, by: "ana", was: { stopped: null } }, { at, by: "ana", was: { skipped: false } },
   ])).toEqual([
-    "ana stopped it", "emilia took its access away", "emilia gave it access", "ana opened it again", "guri archived it", "emilia changed the goal and set the deadline", "emilia set the goal",
+    "ana archived it by skipping it", "ana stopped it", "emilia took its access away", "emilia gave it access", "ana opened it again", "guri archived it", "emilia changed the goal and set the deadline", "emilia set the goal",
   ].map((text) => `${text}, ${when(at)}`));
 });
 

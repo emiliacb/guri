@@ -108,6 +108,7 @@ test("without a terminal, the first person is who has the last invitation that w
   await before.opened.exited;
 
   const { opened, code } = await open();
+  expect(await one.call("GET /health")).toEqual({ ok: true, empty: true });
   expect([await enter("eve"), await enter("eve", before.code), await enter("zero", code), await enter("eve", code)]).toEqual([403, 403, 200, 403]);
   await one.call("POST /sessions", { name: "zero", password: "a long password" });
   expect(await one.call("POST /invites")).toHaveProperty("code");
