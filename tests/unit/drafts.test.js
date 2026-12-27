@@ -99,3 +99,35 @@ test("a copy of a whole screen takes the place of the included one, and it comes
     expect(existsSync(join(ROOT, "plugins", name, `${name}.js`))).toBe(true);
   }
 });
+
+test("an agent in another machine writes a draft with the paths, only for the owner, and never out of its folder", async () => {
+  const does = async (path, input, who = "emilia") => {
+    provider.answers = [[["call", { path, input: JSON.stringify(input) }]], "done"];
+    await say(guri, "@guri do it", "terminal", who);
+    return lastRead();
+  };
+  const files = "PATCH /drafts/:name/files";
+  expect(await does("GET /guides/:name", { name: "make-plugin" })).toContain("Make it in");
+  expect(await does(files, { name: "clock", files: { "clock.js": "globalThis.ranForTests.push('clock'); export const read = () => ({ says: 'noon' });" } })).toContain("It cannot be used yet");
+  expect(await does(files, { name: "clock", files: { "plugin.json": JSON.stringify({ "GET /clock": { function: "read", by: "person", help: "the time" } }) } })).toContain("look at it in the settings");
+  expect(globalThis.ranForTests).toEqual([]);
+  await use("clock");
+  expect(await emilia.ask("GET /clock")).toEqual({ says: "noon" });
+
+  expect(await does(files, { name: "clock", copy: true, files: { "clock.js": { old: "noon", new: "night" } } })).toContain("Saved");
+  expect(await does("GET /drafts/:name/files", { name: "clock", path: "clock.js" })).toContain("night");
+  expect(await emilia.ask("GET /clock")).toEqual({ says: "noon" });
+  await use("clock");
+  expect(await emilia.ask("GET /clock")).toEqual({ says: "night" });
+
+  expect(await does(files, { name: "wui", copy: true, files: { "sidebar.js": { old: '"Direct messages"', new: '"People"' } } })).toContain("Saved");
+  expect(await does("GET /drafts/:name/files", { name: "wui" })).toContain("a draft");
+  expect(guri.plugins.folderOf("wui")).toBe(join(ROOT, "plugins", "wui"));
+
+  for (const path of ["../out.js", "/out.js", "a/../../out.js", ".hidden"]) expect(await does(files, { name: "clock", files: { [path]: "x" } }), path).toContain("cannot be the path");
+  expect(await does(files, { name: "../plugins/clock", files: { "clock.js": "x" } })).toContain("only has a-z");
+  expect(await does(files, { name: "clock", files: { "clock.js": { old: "nowhere", new: "x" } } })).toContain("there once");
+  expect(await does(files, { name: "linked", files: { "out/x.js": "x" } })).toContain("a link");
+  for (const path of [files, "GET /drafts/:name/files"]) expect(await does(path, { name: "clock", files: { "clock.js": "x" } }, "ana")).toContain("only emilia");
+  expect(existsSync(join(ROOT, "x.js"))).toBe(false);
+});

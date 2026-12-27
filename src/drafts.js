@@ -3,8 +3,8 @@
  * nothing runs them: here only their plugin.json is read. With the yes the folder goes to `plugins`. The one that it replaces takes its
  * place as a draft, and one that is taken away is a draft again, so nothing is ever deleted.
  */
-import { existsSync, lstatSync, readFileSync, readdirSync, renameSync } from "node:fs";
-import { join, relative } from "node:path";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { pluginsOf } from "./config.js";
 import { Fatal } from "./db.js";
 
@@ -101,4 +101,69 @@ export async function takeAway(guri, name) {
   const to = existsSync(draft) ? `${draft}.${Date.now()}` : draft; // a newer one waits there
   await moving(guri, name, [[join(plugins.own, name), to]], () => {});
   return `${name} is not used anymore. Its folder is ${to}.`;
+}
+
+/** For the agents that run in another machine, which reach no file of guri. They only read and write what waits for a yes. */
+export function draftsPaths(guri) {
+  const { plugins } = guri;
+  /** Another person could change what the owner is about to use, and read what is only theirs. */
+  function folderOf(name, { starter, person }) {
+    if ((starter ?? person) !== guri.owner()) throw new Fatal(`only ${guri.owner()} can ask for the plugins of this guri`, 403);
+    if (!NAME.test(name)) throw new Fatal("the name of a plugin only has a-z, 0-9, - and _", 400);
+    return join(plugins.drafts, name);
+  }
+  const checkFile = (path) => { if (!/^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/.test(path)) throw new Fatal(`"${path}" cannot be the path of a file of a plugin`, 400); };
+
+  /** What a file will have: a text, or the one that it has with one part changed. */
+  function changed(folder, path, given) {
+    checkFile(path);
+    if (typeof given === "string") return given;
+    const [before, ...more] = existsSync(join(folder, path)) ? readFileSync(join(folder, path), "utf8").split(given?.old || undefined) : [];
+    if (typeof given?.new !== "string" || more.length !== 1) throw new Fatal(`${path}: write all its text, or { old, new } with an old that is there once`, 400);
+    return before + given.new + more[0];
+  }
+
+  return {
+    "GET /guides/:name": {
+      by: "bot", params: ["name"], help: "read a guide: make-plugin before you make or change a plugin or a screen of guri, and use-paths for all the paths",
+      run({ name }) {
+        const path = join(plugins.root, "skills", String(name), "SKILL.md");
+        if (!NAME.test(name) || !existsSync(path)) throw new Fatal(`there is no guide called ${name}`, 404);
+        return readFileSync(path, "utf8");
+      },
+    },
+    "GET /drafts/:name/files": {
+      by: "bot", params: ["name", "path?"], help: "read a plugin: the names of its files, or one of them with path. It is the draft with that name, and without one, the plugin that guri uses",
+      run({ name, path }, who) {
+        const draft = folderOf(name, who);
+        const folder = existsSync(draft) ? draft : plugins.folderOf(name);
+        if (!folder) throw new Fatal(`there is no plugin called ${name}`, 404);
+        const files = filesOf(folder).map((file) => relative(folder, file));
+        if (path === undefined) return { is: folder === draft ? "a draft" : "the one that guri uses", files };
+        if (!files.includes(path)) throw new Fatal(`${name} has no ${path}`, 404);
+        return readFileSync(join(folder, path), "utf8");
+      },
+    },
+    "PATCH /drafts/:name/files": {
+      by: "bot", params: ["name", "files?", "copy?"], help: "write a draft of a plugin, which does not run until the owner says yes in the settings. files has by its path the text of each one, or { old, new } to change a part. With copy true it starts from a copy of the plugin that guri uses with that name, like tui, wui or desktop for a whole screen",
+      run({ name, files = {}, copy }, who) {
+        const draft = folderOf(name, who);
+        const from = copy === true ? plugins.folderOf(name) : draft;
+        if (!from) throw new Fatal(`there is no plugin called ${name} to copy`, 404);
+        if (existsSync(from)) filesOf(from); // it throws with a link, which would write out of the folder
+        const texts = Object.entries(files).map(([path, given]) => [path, changed(from, path, given)]);
+        if (from !== draft) {
+          if (existsSync(draft)) renameSync(draft, `${draft}.${Date.now()}`);
+          cpSync(from, draft, { recursive: true });
+        }
+        for (const [path, text] of texts) {
+          mkdirSync(dirname(join(draft, path)), { recursive: true });
+          writeFileSync(join(draft, path), text);
+        }
+        guri.onSettings();
+        const { problem } = draftsOf(guri).find((one) => one.name === name) ?? { problem: "it has no files" };
+        return { text: problem ? `Saved. It cannot be used yet: ${problem}.` : `Saved. When it is ready tell ${guri.owner()} to look at it in the settings, in Plugins, and say Use it.` };
+      },
+    },
+  };
 }
