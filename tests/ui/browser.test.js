@@ -142,16 +142,25 @@ test("the work of a bot moves nothing in the sidebars", async () => {
 test("only a button whose sign does not say it has a hint, which goes on while somebody writes", async () => {
   const hint = () => value('document.querySelector(".tooltip[data-open]")?.textContent');
   const over = async (name) => mouse("mouseMoved", await value(`(() => { const { x, y, width, height } = document.querySelector('[aria-label="${name}"]').getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`), "none");
-  await over("Stickers");
-  await until(async () => await hint() === "Stickers", "the hint of the first one");
+  await value('{ const field = document.querySelector("#field"); field.focus(); }');
+  await cdp("Input.insertText", { text: "words" });
+  await value('document.querySelector("#field").setSelectionRange(0, 5)'); // the formats have only a sign
+  await until(() => value('Boolean(document.querySelector(\'.selected-bar [aria-label="Bold"]\'))'), "the formats");
+  await over("Bold");
+  await until(async () => (await hint())?.startsWith("Bold"), "the hint of the first one");
   guri.send("hello", { channel: guri.enter("terminal", "emilia"), author: "emilia" });
   await Bun.sleep(150);
-  expect(await hint()).toBe("Stickers");
-  await over("Attach images");
-  await until(async () => await hint() === "Attach images", "the hint of the next one");
-  await over("What to do with it"); // the three dots say it
-  await Bun.sleep(700); // longer than the hint waits
-  expect(await hint()).toBeFalsy();
+  expect(await hint()).toStartWith("Bold");
+  await over("Italic");
+  await until(async () => (await hint())?.startsWith("Italic"), "the hint of the next one");
+  await mouse("mouseMoved", { x: 650, y: 300 }, "none");
+  await until(async () => !await hint(), "no hint");
+  await value('{ const field = document.querySelector("#field"); field.value = ""; field.dispatchEvent(new Event("input", { bubbles: true })); }');
+  for (const sign of ["Add", "What to do with it"]) { // the + and the three dots say it
+    await over(sign);
+    await Bun.sleep(700); // longer than the hint waits
+    expect(await hint()).toBeFalsy();
+  }
 });
 
 test("a bot that needs an account asks for it in a pop-up, and the message goes after", async () => {
