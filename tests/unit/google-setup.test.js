@@ -35,9 +35,9 @@ test("the settings say each step, with its link and the exact address", async ()
 test("the client ID is kept in config.json, and the secret written there by mistake is not", async () => {
   await expect(emilia.ask("PUT /google/client", { id: "GOCSPX-SECRET" })).rejects.toThrow("that is the client secret");
   await expect(emilia.ask("PUT /google/client", { id: "abc" })).rejects.toMatchObject({ status: 400 });
-  expect(config()).not.toHaveProperty("google");
+  expect(config()).not.toHaveProperty("plugins");
   await emilia.ask("PUT /google/client", { id: ` ${ID} ` });
-  expect(config().google).toEqual({ client_id: ID });
+  expect(config().plugins.google).toEqual({ client_id: ID });
   expect(await missing()).toBe("The client secret (step 9)");
 });
 
@@ -56,7 +56,7 @@ test("the gateway asks for the secret when it opens again, and no answer has it"
 
 test("only the owner sees it and changes it", async () => {
   for (const [route, body] of [["GET /google/setup"], ["GET /google/setup/client"], ["PUT /google/client", { id: "" }]]) await expect(ana.ask(route, body)).rejects.toMatchObject({ status: 403 });
-  expect(config().google).toEqual({ client_id: ID });
+  expect(config().plugins.google).toEqual({ client_id: ID });
 });
 
 test("an address where Google does not come back is said", async () => {

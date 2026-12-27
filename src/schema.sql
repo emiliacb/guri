@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS statuses (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE,
   -- One character. Pressing it on a row of a sidebar gives this status to that channel or agent, and pressing it again takes it
-  -- away. NULL if it has none. It cannot be the master_key of config.json, which is the one that moves the rows, "m" if it says nothing.
+  -- away. NULL if it has none. It cannot be shortcuts.move_key of config.json, the one that moves the rows, "m" if it says nothing.
   key TEXT UNIQUE,
   -- 1 to have it above everything. Below the pinned ones go the rows without a status, and then the other statuses.
   pinned INTEGER NOT NULL DEFAULT 0,
