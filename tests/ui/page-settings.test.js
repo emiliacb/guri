@@ -269,6 +269,9 @@ test("a person gives a plugin a channel, and reads what it writes there", async 
   await shot("grant-settings");
   await click('#page [aria-label^="Back"]');
   await gone("#page");
+  await gone(".dialog");
+  await click("#left .row:not(.plain)", "guri");
+  await opens("@guri");
   guri.grants.write("far", "emilia", "it is **down**, @guri");
   await has("#chat b", "far (plugin)");
   await shot("grant-message");
