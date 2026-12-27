@@ -1,4 +1,5 @@
 /** How the terminal draws what is written, and what there is to choose over it. */
+import { marked, operatorText } from "guri/ui";
 import { rowOf, textOf } from "./hits.js";
 import { paint, wrap } from "./markdown.js";
 import { clean, fit, short } from "./text.js";
@@ -32,7 +33,26 @@ export function accountRows({ heading, about, label, bot, title, command, connec
 }
 
 /**
- * The items in a box, around the chosen one if there is one.
+ * The operators of a search that are complete, in as many rows as they need. A click takes one away.
+ * @param {{ name: string, value: string }[]} pieces
+ * @param {number} width
+ * @param {(at: number) => void} drop
+ */
+export function pieceRows(pieces, width, drop) {
+  const rows = [];
+  let used = width;
+  pieces.forEach((piece, at) => {
+    const text = paint(7, ` ${short(clean(operatorText(piece)), width - 4)} × `);
+    const size = Bun.stringWidth(text);
+    if (used + size + 1 > width) [used] = [0, rows.push([])];
+    rows.at(-1).push({ text, run: () => drop(at), keeps: true }, " ");
+    used += size + 1;
+  });
+  return rows.map((parts) => rowOf(...parts));
+}
+
+/**
+ * The items in a box, around the chosen one if there is one. The ones that write an operator are together in one row.
  * @param {{ title: string, help: string, header?: boolean }[]} items
  * @param {number} chosen
  * @param {number} room rows
@@ -40,17 +60,34 @@ export function accountRows({ heading, about, label, bot, title, command, connec
  * @param {{ pick: (index: number) => void, move: (step: number) => void }} on
  */
 export function drawerRows(items, chosen, room, width, on) {
-  const size = Math.min(items.length, DRAWER_ROWS, room - 2); // without the borders
   const inner = width - 4;
+  const lines = []; // the items of each row
+  let used = inner;
+  items.forEach(({ id, title, writes }, i) => {
+    if (id === "filters") return; // the row says what they are
+    const size = writes ? Bun.stringWidth(title) + 2 : inner;
+    if (!writes || used + size > inner) [used] = [0, lines.push([])];
+    lines.at(-1).push(i);
+    used += size;
+  });
+  const size = Math.min(lines.length, DRAWER_ROWS, room - 2); // without the borders
   if (size < 1 || inner < 10) return [];
 
-  const first = Math.max(0, chosen - size + 1);
+  const first = Math.max(0, lines.findIndex((line) => line.includes(chosen)) - size + 1);
   const column = Math.min(Math.max(...items.map(({ title }) => title.length)) + 2, Math.max(20, Math.floor(inner * 0.6)));
   const line = "─".repeat(width - 2);
-  const rows = items.slice(first, first + size).map(({ title, help, header }, i) => {
+  const rows = lines.slice(first, first + size).map((at) => {
+    const { title, help, header, marks, writes } = items[at[0]];
+    if (writes) {
+      const parts = at.map((i) => ({ text: paint(i === chosen ? 7 : 0, ` ${items[i].title} `), run: () => on.pick(i), wheel: on.move, keeps: true }));
+      const rest = " ".repeat(Math.max(0, inner + 2 - parts.reduce((all, { text }) => all + Bun.stringWidth(text), 0)));
+      return rowOf(paint(90, "│"), ...parts, rest, paint(90, "│"));
+    }
+    /** With the words that were looked for underlined. */
+    const lit = (said) => marked(said, marks).map(([part, isMarked]) => isMarked ? `\x1b[4m${part}\x1b[24m` : part).join("");
     const text = fit(fit(clean(title), column - 2) + "  " + clean(help), inner);
-    const inside = first + i === chosen || header ? paint(header ? 1 : 7, ` ${text} `) : ` ${text.slice(0, column)}${paint(90, text.slice(column))} `;
-    return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(first + i), wheel: on.move, keeps: true });
+    const inside = at[0] === chosen || header ? paint(header ? 1 : 7, ` ${lit(text)} `) : ` ${lit(text.slice(0, column))}${paint(90, lit(text.slice(column)))} `;
+    return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(at[0]), wheel: on.move, keeps: true });
   });
   return [paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
 }

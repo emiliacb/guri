@@ -1,9 +1,10 @@
 /** Answering one message: it is chosen before anything is written, and what is written next quotes it, there or in its thread. The browser loads this file too. */
+import { mapLinks } from "./links.js";
 import { plainText } from "./markdown.js";
 import { byId } from "./view.js";
 
 /** What is seen of a message where there is only room for a line. */
-export const previewOf = (text) => plainText(text.replace(/\[image [^\]]*\]/g, "[image]"));
+export const previewOf = (text) => plainText(mapLinks(text, ({ words }) => words).replace(/\[image [^\]]*\]/g, "[image]"));
 
 /** What is seen of the message that another one quotes. */
 export const quotedText = ({ text }) => text === undefined ? "This message is not available" : previewOf(text) || "…";

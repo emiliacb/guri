@@ -1,4 +1,4 @@
-/** The right sidebar of the terminal, on a short screen. */
+/** How the terminal draws its sidebars. */
 import { expect, test } from "bun:test";
 import { textOf } from "../../plugins/tui/hits.js";
 import "../../src/plugins.js"; // guri/ui, for the plugin
@@ -30,4 +30,12 @@ test("the title of a group stays where it was when it opens, also on a short ter
     for (const title of TITLES.slice(0, i + 1)) expect([part, title, opened[title]]).toEqual([part, title, folded[title]]);
     expect(titles([], place, i)).toEqual(folded);
   }
+});
+
+test("there is an empty line around each part with a title of its own, and around the ones that are together, also when they are folded", () => {
+  const groups = [["Board"], ["Wiki", "Routines"], ["Favorites"], ["Notes"], ["Files"]].map((ids) => ({
+    ids, front: ids[0], heads: ids.map((id) => ({ id: `part ${id}`, of: id, title: id, folded: true })), titled: ids.length > 1 || ids[0] === "Favorites", folded: true, note: "", rows: [],
+  }));
+  const drawn = sidebarRows({ groups, rows: groups.flatMap(({ heads }) => heads), current: -1, chosen: -1, held: false }, "left", HEIGHT, 40, { small: {}, colorOf: () => undefined, place: {}, rowsOf: () => undefined, adds: () => undefined, does: () => ({}), only() {}, seek() {}, grow() {}, home() {} });
+  expect(drawn.map((row) => Bun.stripANSI(textOf(row)).match(/\w+/)?.[0] ?? "").slice(2, 10)).toEqual(["Board", "", "Wiki", "", "Favorites", "", "Notes", "Files"]);
 });

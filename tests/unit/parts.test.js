@@ -32,7 +32,7 @@ beforeEach(() => {
     return {};
   };
   sides = createSidebars({
-    app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, seek: say("seek"), view: say("view"), whole: true, told: (one) => told.push(one), shortcuts: { hintsOf: () => [] },
+    app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, seek: say("seek"), view: say("view"), whole: true, told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
     pages: { add: say("new page"), naming: () => undefined, run() {} }, mine: () => [[{ title: "Settings", run() {} }], [{ title: "Log out", run() {} }]],
   });
 });
@@ -56,7 +56,7 @@ test("each part has its title and what it lists, and only what can be seen is as
 test("the first page of a wiki where nobody wrote yet opens its view", () => {
   lists["GET /wiki"] = { ...lists["GET /wiki"], pages: [{ channel: null, title: "Wiki", depth: 0 }] };
   sides.click("left", "part GET /wiki");
-  sides.click("left", "first GET /wiki");
+  sides.click("left", "home GET /wiki");
   expect([titles().slice(1, 3), did.at(-1)]).toEqual([["Wiki", "Wiki"], "view GET /wiki"]);
 });
 
@@ -192,6 +192,36 @@ test("the keys choose what goes in a sidebar without anything, and Escape gives 
   sides.enter("right");
   sides.press("enter");
   expect([heads("right"), chosen("right"), sides.where()]).toEqual(["Agents", "Agents", "right"]);
+});
+
+test("a channel that gets another name is seen, wherever its part is", () => {
+  const field = (where) => sides.sidebar(where).groups.flatMap(({ front, folded, rows }) => rows.some(({ naming }) => naming) ? [`${front} ${folded}`] : []).join();
+  const asks = () => { sides.menu(undefined, 5); sides.pick(sides.question().items.findIndex(({ title }) => title === "Rename…")); return [sides.where(), field(sides.where()), sides.naming()?.start]; };
+  sides.click("left", "part channels");
+  expect(asks()).toEqual(["left", "channels false", "zoo"]);
+  sides.close();
+  run("left", "part channels", "To the right sidebar");
+  run("right", "part channels", "Move up");
+  run("right", "part channels", "Together with Agents");
+  sides.click("right", "part agents");
+  expect(asks()).toEqual(["right", "channels false", "zoo"]);
+  sides.close();
+  expect(sides.sidebar("right").groups[0].front).toBe("agents");
+  for (const where of ["left", "right"]) for (const { ids } of sides.sidebar(where).groups) for (const id of ids) run(where, `part ${id}`, "Hide");
+  expect(asks()).toEqual(["left", "channels false", "zoo"]);
+  sides.leaveName();
+  expect(sides.sidebar("left").groups).toEqual([]);
+});
+
+test("+ and - on a title that is unfolded ask for more or fewer rows", () => {
+  sides.enter("left", "part channels");
+  expect(sides.hints().ways).toContainEqual({ text: "+ - more or fewer rows" });
+  sides.press("+");
+  sides.press("-");
+  sides.press("left");
+  sides.press("+");
+  expect(did.filter((one) => one.startsWith("resize"))).toEqual(["resize channels 1", "resize channels -1"]);
+  expect(sides.isOpen()).toBe(true);
 });
 
 test("the options of the conversation on the screen are of no side", () => {

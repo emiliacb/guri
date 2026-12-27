@@ -116,6 +116,21 @@ test("the end of a part leaves fewer rows of it, and there is a way to see the r
   await press(ESCAPE);
 });
 
+test("+ and - on a title show more or fewer rows, from two of them to all", async () => {
+  const channels = () => terminal.listed().filter((row) => /^#/.test(row)).length;
+  const { channels: most } = places().rows;
+  await press(LEFT);
+  await until(async () => { if (terminal.chosen().includes("Channels")) return true; await press(UP); return false; });
+  await sees("+ - more or fewer rows");
+  await press("--");
+  await until(() => channels() === most - 2 && places().rows.channels === most - 2);
+  await press("-".repeat(COUNT));
+  await until(() => channels() === 2 && places().rows.channels === 2);
+  await press("+".repeat(COUNT * 2));
+  await until(() => channels() > COUNT && places().rows.channels === undefined);
+  await press(ESCAPE);
+});
+
 test("the keys take a part to the other side, and Escape leaves it where it was", async () => {
   await press(RIGHT);
   await chooses("Agents");
@@ -162,6 +177,19 @@ test("on a narrow terminal the line below is whole while a part is taken", async
   await press(" ", RIGHT);
   await until(() => /^Favorites: above Agents in the right sidebar · Enter leaves it/m.test(seen()), seen);
   await press("\r");
-  await until(() => /^Favorites: above Agents in the right sidebar {2}Ctrl\+Z undoes it/m.test(seen()), seen);
+  await until(() => /^\+ {2}Favorites: above Agents in the right sidebar {2}Ctrl\+Z undoes it/m.test(seen()), seen);
   await press(ESCAPE);
+});
+
+test("a channel gets another name while the left sidebar has nothing", async () => {
+  terminal.screen.terminal.resize(160, 40);
+  await guri.call("PUT /sidebars", { places: { left: [], right: [["agents"]], hidden: [["GET /board"], ["GET /wiki"], ["GET /routines"], ["favorites"], ["channels"], ["direct"]] } }, { person: "emilia" });
+  await press("#sales\r");
+  await until(() => !/^ Channels/m.test(seen()));
+  await press("\x0f");
+  await click("Rename…");
+  await sees("Channels");
+  await press("\x15shop\r");
+  await until(() => guri.exists("shop"));
+  await until(() => !/^ Channels/m.test(seen()));
 });

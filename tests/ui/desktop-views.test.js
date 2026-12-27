@@ -192,11 +192,10 @@ test("the headings of a page go to their place, and below it is who links to it"
   const channel = guri.channelId("wiki/food");
   await guri.call("PATCH /wiki/pages", { channel, text: "# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
   await press("Food");
-  await sees("On this page");
-  const bread = desktop.nodes().find(({ key: name }) => name === "row heading 1");
+  await sees("Grilled");
   for (const _ of [1, 2]) {
     desktop.sent.splice(0, desktop.sent.length, ...desktop.sent.filter((line) => !line.top));
-    await desktop.hear({ act: bread.do });
+    await desktop.hear({ act: ["center", "follow", "heading 1"] });
     await until(() => desktop.said("top") === "heading 1");
   }
   await press("Lisbon trip");
@@ -209,8 +208,8 @@ test("a letter does nothing on a page, and nothing is framed until an arrow choo
   const framed = () => desktop.nodes().filter((node) => node.chosen === true || node.ring).map(({ key: name }) => name);
   const letters = () => Object.keys(desktop.state.window.said?.("keys") ?? desktop.said("keys") ?? {}).filter((name) => /^[a-z]$/.test(name));
   await press("Food");
-  await sees("On this page");
-  await desktop.hear({ act: desktop.nodes().find(({ key: name }) => name === "row heading 1").do });
+  await sees("Grilled");
+  await desktop.hear({ act: ["center", "follow", "heading 1"] });
   expect(framed().filter((name) => name?.startsWith("heading"))).toEqual([]);
   await key("down");
   expect(framed()).toContain("heading 1"); // where the click went
@@ -228,7 +227,7 @@ test("the pages are found by what they say", async () => {
   await sees("Fish Grilled Bread");
   await sees("Pages");
   await key("enter");
-  await sees("On this page");
+  await until(() => desktop.nodes().some(({ key: name }) => name === "heading 0"));
   await press("Lisbon trip");
   await sees("We go in ");
 });
@@ -253,7 +252,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await until(() => guri.exists("wiki/places to eat/breakfast"));
   await sees("Breakfast");
   expect(shown()).not.toContain("wiki/");
-  await desktop.hear({ act: desktop.nodes().find(({ help }) => help === "Go to Places to eat").do });
+  await desktop.hear({ act: desktop.nodes().find(({ label, do: action }) => label === "Places to eat" && action?.[0] === "go").do });
   await until(() => desktop.state.state.channel === guri.channelId("wiki/places to eat"));
 });
 
@@ -269,19 +268,16 @@ test("Ctrl+O has the options of the page that the arrows chose", async () => {
   await until(() => guri.exists(`${guri.channelPath(Number(chosen.slice("row ".length)))}/notes`));
 });
 
-test("[[ completes the name of a page, with the keys and with the mouse", async () => {
+test("the program is told once what completes the links, and gets the pages for both fields", async () => {
   await press("Wiki");
   await press("Lisbon trip");
-  await writes();
-  await write(" [[lisb");
-  await until(() => desktop.nodes().some(({ key: name }) => name === "fits 0"), "the page that fits");
-  await key("enter");
-  await write(" and [[lisb");
-  await until(() => desktop.nodes().some(({ key: name }) => name === "fits 0"), "the page that fits again");
-  await press("fits 0");
-  await until(() => !desktop.nodes().some(({ key: name }) => name === "fits 0"), "nothing else to choose");
-  await saves();
-  expect(guri.find("m.content ->> '$.text' LIKE '%[[Lisbon trip]] and [[Lisbon trip]]'")).toHaveLength(1);
+  const links = desktop.sent.filter(({ plugin }) => plugin?.name === "links");
+  expect(links.map(({ plugin }) => plugin.draft)).toEqual([false, true]);
+  for (const draft of [false, true]) {
+    await desktop.hear({ asks: { number: "7", path: "/links/find?q=lisb", draft } });
+    await until(() => desktop.said("answer")?.draft === draft, "its answer");
+    expect(desktop.said("answer")).toMatchObject({ number: "7", card: { options: [{ title: "Lisbon trip" }] } });
+  }
 });
 
 test("the text from before is not verified while somebody else saves the page", async () => {

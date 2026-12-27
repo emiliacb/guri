@@ -69,7 +69,7 @@
 .badge { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center; }
 [data-by="keys"] .filter-bar .chosen { background: var(--selected); box-shadow: inset 0 0 0 1.5px var(--quiet); color: var(--text); }
 
-#conversation { overflow-x: clip; } /* the panel comes from its edge */
+#conversation:has(> .filters:not([hidden])) { overflow-x: clip; } /* the panel comes from its edge. Without it nothing is cut, because the header is out of here while a sidebar moves */
 .filters { position: absolute; z-index: 2; top: 52px; bottom: 0; left: 0; width: 248px; overflow: hidden auto; padding: 10px 10px 20px; border-right: 1px solid var(--line); background: var(--back); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; user-select: none; }
 .filtering #center { margin-left: 248px; }
 .filters section + section { margin-top: 12px; }
@@ -129,9 +129,13 @@
 .agent[aria-pressed="true"] { background: var(--selected); color: var(--text); }
 .agent .avatar { width: 32px; height: 32px; border-radius: 9px; }
 .agent .news { position: absolute; top: 5px; right: 5px; box-shadow: 0 0 0 2px var(--back); }
-@media (hover: hover) and (pointer: fine) { .agent:hover:not([aria-pressed="true"]) { background: var(--hover); } }
+@media (hover: hover) and (pointer: fine) {
+  .whose .agent { min-width: 36px; height: 36px; border-radius: 9px; }
+  .whose .agent .avatar { width: 30px; height: 30px; }
+  .agent:hover:not([aria-pressed="true"]) { background: var(--hover); }
+}
 [data-phone] {
-  .agents { gap: 16px; padding: 14px 18px 8px; overscroll-behavior-x: contain; }
+  .agents { gap: 16px; padding: 8px 10px; overscroll-behavior-x: contain; }
   .agent { width: 52px; height: 52px; padding: 0; border-radius: 16px; background: var(--selected); }
   .agent[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
   &[data-by="keys"] .agent.chosen { outline-color: var(--accent); }
@@ -158,12 +162,16 @@
 .part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
 .part.writable > .text, .part:not(.writable) > .writer { display: none; }
 .writer { position: relative; }
+.writer .copy-code { --icon-button: 24px; position: absolute; right: 0; }
+@media (hover: hover) and (pointer: fine) { .writer .copy-code:not(.near, :focus-visible) { opacity: 0; } }
 .writer > .rubric, .preview.rubric { --rubric-accent: var(--accent); --rubric-quiet: var(--faint); --rubric-fill: color-mix(in srgb, var(--text) 8%, transparent); --rubric-line: var(--line); --markdown-heading-1: 17px; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; height: auto; overflow: visible; }
 .writer > .rubric { min-height: 3lh; }
 .preview.rubric { display: inline-block; width: 100%; vertical-align: top; color: inherit; font-weight: 400; text-decoration: none; } /* the line breaks around it do not leave empty lines */
 .preview.rubric:has(> img) { display: inline; }
 .writer > .rubric > div > div { scroll-margin-top: 16px; }
 .writer > .rubric > div > div:not(.rubric-fence, .rubric-table) { max-width: 600px; } /* as where it is read */
+.writer > .rubric > div:has(.rubric-drawn) { container-type: inline-size; }
+.writer .rubric-drawn { width: 100cqw; }
 .writer[data-empty]::before { content: "Write…"; position: absolute; color: var(--faint); pointer-events: none; }
 .about, .late { grid-area: 3 / 1; }
 .about { display: flex; flex-wrap: wrap; align-items: end; gap: 0 12px; min-height: 26px; padding-top: 7px; }
@@ -171,13 +179,12 @@
 .part .changed { margin: 0; font-size: 12.5px; white-space: normal; }
 .part .changed:disabled { cursor: default; text-decoration: none; }
 .late { display: flex; position: sticky; bottom: calc(8px - var(--under)); align-self: end; align-items: center; min-height: 26px; background: var(--back); box-shadow: 0 8px var(--back), 0 -8px var(--back); } /* what comes late has its room, and moves nothing */
-.late:not(:has(.fits > *, .problem:not(:empty))), .late .problem:has(+ .fits > *) { visibility: hidden; }
+.late:not(:has(.problem:not(:empty))) { visibility: hidden; }
 .wiki article:not(:has(.writable, .writing)) .writer[data-empty] ~ .late:not(:has(.problem:not(:empty))) { display: none; } /* or its room is over what says that there is nothing */
-.late .problem:has(+ .fits > *) { position: absolute; }
 .late .problem { margin: 0; }
 .wiki article:has(.writable) > .note-center:not(.problem) { display: none; }
 [data-by="keys"] .part.chosen:not(:focus-within) { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 2px; }
-.page-link { display: inline; border-radius: 3px; color: var(--accent); text-decoration: underline 1px; text-underline-offset: 3px; }
+.page-link { display: inline; text-align: inherit; white-space: normal; border-radius: 3px; color: var(--accent); text-decoration: underline 1px; text-underline-offset: 3px; }
 .page-link.missing { color: var(--quiet); text-decoration: none; }
 .page-link.missing span { padding-bottom: 3px; background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px) 0 calc(100% - 2.5px) / 100% 1px no-repeat; box-decoration-break: clone; }
 [data-by="keys"] .page-link.chosen { outline: 2px solid var(--accent); outline-offset: 1px; }

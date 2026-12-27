@@ -24,6 +24,7 @@ empty! {
     rubric_check(*const u8, usize, *mut u8, usize) -> u32 = 0;
     rubric_question(u64, *const u8, usize, *mut u8, usize) -> u32 = 0;
     rubric_card(u64, u32, *const u8, usize, *mut u8, usize) -> u32 = 0;
+    rubric_pair(u64, u32, *const u8, usize, *mut u32, usize) -> u32 = 2;
     rubric_options(*const u8, usize) -> u32 = 0;
     rubric_choose(u64, *const u8, usize, *const u8, usize, *mut u32, usize) -> u32 = 0;
 }

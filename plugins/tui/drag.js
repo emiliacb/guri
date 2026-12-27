@@ -41,6 +41,12 @@ export function createDrag({ navigation }) {
     pull({ part: tall, rows, all }, by) {
       if (by || dragged) dragged = { tall, rows: Math.max(LEAST_ROWS, Math.min(all, rows + by)), all };
     },
+    /** The keys do the same, a row at a time. `all` is how many rows the part has. */
+    resize(part, all, step) {
+      const { rows: { [part]: most } } = parts.now();
+      const rows = Math.max(LEAST_ROWS, Math.min(most ?? all, all) + step);
+      if (rows < all || most !== undefined) parts.change({ part, rows: rows < all ? rows : null });
+    },
     /** @returns {boolean} whether there was one */
     cancel() {
       const was = Boolean(dragged);

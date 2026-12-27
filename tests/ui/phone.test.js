@@ -51,7 +51,8 @@ test("the button to log in can be reached on a phone that is on its side, with t
 
 test("the field of a new channel stays when the drawer leaves", async () => {
   await openSide("left");
-  await tap('#left [aria-label="Go to or create a channel"]');
+  await tap('#left .part-top:has([aria-label="Channels"]) .part-more');
+  await tap(".menu .item", "New channel…");
   await gone("#left");
   await Bun.sleep(300); // it closed a moment after the drawer
   await has(".places .option", "sales");
@@ -106,7 +107,7 @@ test("nothing to press is under the camera, the corners or the bar of the phone"
   await inside("#header .side");
   await inside("#box");
   await openSide("left");
-  await value('document.querySelector("#left").scrollTop = 0');
+  await value('document.querySelector("#left .list").scrollTop = 0');
   await inside("#left .hide");
   await inside("#left .me");
   await tap(".me");
@@ -148,7 +149,7 @@ test("the keyboard of an iPhone, which goes over the page, leaves the header and
   expect((await boxOf("#box")).bottom).toBeLessThanOrEqual(420); // also with a long draft
   await value('(() => { const field = document.querySelector("#field"); field.value = ""; field.dispatchEvent(new Event("input", { bubbles: true })); })()');
   await keyboard(300, 2); // a page that somebody made bigger with two fingers
-  expect((await boxOf("#box")).bottom).toBeGreaterThan(400);
+  expect((await boxOf("footer")).bottom).toBeGreaterThan(400);
   await keyboard(760);
   await until(async () => (await boxOf("#box")).bottom > 700, "the page has all its height again");
   await value("delete visualViewport.height, delete visualViewport.scale");
@@ -230,8 +231,7 @@ test("a table or a code that goes on at the right shows it, and the date of a ro
   await has("#thread .wide");
   await until(() => value('[...document.querySelectorAll("#thread .wide")].map((one) => getComputedStyle(one).getPropertyValue("--fade-right")).join() === "16px,16px"'), "both show it");
   await openSide("left");
-  await tap("#left .here");
-  await tap(".views .item", "Dates");
+  await tap("#left .view-link .open", "Dates");
   await has(".entry small", "here)");
   expect(await value(`(${seen(".entry small")}).scrollWidth <= (${seen(".entry small")}).clientWidth`)).toBe(true);
 });
@@ -322,7 +322,7 @@ test("the title of a change that takes two lines has its room", async () => {
   await guri.editChannel(guri.channelId("sales"), { description: "what we sell" }, "somebody-with-a-very-long-name-that-goes-on");
   guri.onChange();
   await visit("sales");
-  await tap("#header .more button");
+  await tap("#header .more");
   await tap(".menu .item", "Changes");
   await has(".change .open", "somebody");
   expect(await value('(({ offsetHeight, firstChild, lastChild }) => offsetHeight - lastChild.offsetHeight)(document.querySelector(".change .open"))')).toBeGreaterThanOrEqual(12);
@@ -337,7 +337,7 @@ test("a narrow window with a mouse is not a phone", async () => {
   await has("#left");
   await until(async () => (await boxOf("#left")).left === 0, "it is a drawer too");
   await has("#left .view-link", "Dates");
-  expect(await value('[...document.querySelectorAll("#left :is(.links, .list, .me)")].map((one) => one.className).join()')).toBe("links,list,me");
+  expect(await value('[...document.querySelectorAll("#left :is(.list, .me)")].map((one) => one.className).join()')).toBe("list,me");
   expect(await value('getComputedStyle(document.querySelector("#left .hide")).opacity')).toBe("1");
   await value('document.querySelector("#left .list").scrollTop = 0');
   await clickOn("#left .channel .open", "place-0", "right");
@@ -367,53 +367,31 @@ test("the menus of a phone have an icon in each row, and grow up from a button t
   const [menu, row] = [await boxOf(".menu"), await boxOf("#left .channel:has([title^='place-9'])")];
   expect(menu.bottom).toBeLessThanOrEqual(row.bottom);
   expect(menu.top).toBeGreaterThanOrEqual(0);
-  expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(6).fill(true));
+  expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(7).fill(true));
   await tap(".menu .item", "Open");
   await opens("#place-9");
   await gone("#left");
 });
 
-test("the views and the person are at the bottom of the left sidebar, and the last row can leave them free", async () => {
+test("the person is at the bottom of the left sidebar, the last row can leave them free, and a view is one tap away", async () => {
   await visit("sales");
   await openSide("left");
-  await has("#left .here", "Channels");
-  await value('document.querySelector("#left").scrollTop = 9999');
-  const last = await value('[...document.querySelectorAll("#left .list .row")].at(-1).getBoundingClientRect().bottom');
-  for (const selector of ["#left .here", "#left .me"]) expect((await boxOf(selector)).top).toBeGreaterThanOrEqual(last);
-  const order = () => value('[...document.querySelectorAll("#left :is(.links, .list, .here, .me)")].map((one) => one.className).join()');
-  expect(await order()).toBe("links,list,here,me"); // the links are not seen
-
-  expect(await value('document.querySelector("#left .here").ariaLabel')).toBe("Channels, go to a view");
+  await value('document.querySelector("#left .list").scrollTop = 9999');
+  await still();
+  expect((await boxOf("#left .me")).top).toBeGreaterThanOrEqual(await value('[...document.querySelectorAll("#left .list .row")].at(-1).getBoundingClientRect().bottom'));
   guri.create("dates", "emilia");
   guri.join("dates", "guri");
   guri.send("one more", { channel: guri.channelId("dates"), author: "guri" });
-  await has("#left .here .news");
-  expect(await value('document.querySelector("#left .here").ariaLabel')).toBe("Channels, something new, go to a view");
-  await tap("#left .here");
-  await has(".views .item", "Dates");
-  await still();
-  expect((await boxOf(".views .item:last-of-type")).bottom).toBeLessThanOrEqual((await boxOf("#left .here")).top);
-  await tap("#left .here");
-  await gone(".views");
-  await tap("#left .here");
-  await tap(".views .item", "Dates");
+  await has("#left .view-link:has(.news:not([hidden]))", "Dates");
+  await tap("#left .view-link .open", "Dates");
   await has("#header .last", "Dates");
-  await gone("#left");
-  await openSide("left");
-  await has("#left .here", "Dates");
-  await tap("#left .hide");
-  await gone("#left");
-  await size(1300, 760);
-  await until(async () => await order() === "links,list,me", "a wide page has them where they were");
-  await has("#left .view-link", "Dates");
-  await size(390, 760);
   await gone("#left");
   await visit("sales");
 });
 
 test("a name that is written in the sidebar stays over the keyboard", async () => {
   await openSide("left");
-  await value('document.querySelector("#left").scrollTop = 9999');
+  await value('document.querySelector("#left .list").scrollTop = 9999');
   await tap("#left .channel:has([title^='place-9']) [aria-label='What to do with it']");
   await tap(".menu .item", "Rename…");
   await has("#left .naming .small");
@@ -426,20 +404,14 @@ test("a name that is written in the sidebar stays over the keyboard", async () =
   await gone("#left");
 });
 
-test("the archived are at the foot of the right sidebar, open or not", async () => {
+test("the archived are after the rest of the work, and open there", async () => {
   chats["guri/emilia/old"] = { agent: "guri", by: "guri", from: null, state: "archived", step: "", since: Date.now(), result: "it is there", needs: null };
   guri.channelId("guri/emilia/old");
   guri.onChange();
   await openSide("right");
-  await has("#right .top b", "Agents");
-  await has("#right .archive .open", "Archived");
-  expect((await boxOf("#right .archive")).bottom).toBe(760);
-  await tap("#right .archive .open", "Archived");
-  await has("#right .archive .job", "old");
-  await still();
-  const [list, archive] = [await boxOf("#right .list"), await boxOf("#right .archive")];
-  expect(archive.bottom).toBe(760);
-  expect(archive.top).toBeGreaterThanOrEqual(list.bottom);
+  await has("#right .part-top", "Agents");
+  await tap("#right .status .open", "Archived");
+  await has("#right .job", "old");
   await tap("#right .hide");
   await gone("#right");
 });
@@ -449,7 +421,7 @@ test("a phone, which has no keys, does not speak of them", async () => {
   await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "?", code: "Slash", text: "?", windowsVirtualKeyCode: 191 });
   await Bun.sleep(100);
   expect(await value('Boolean(document.querySelector(".keys"))')).toBe(false);
-  await tap("#header .more button"); // now the page is used with the keys, which is when it said them
+  await tap("#header .more"); // now the page is used with the keys, which is when it said them
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
   await has(".menu .item", "Rename…");
   expect(await value('[...document.querySelectorAll("kbd, .ways, .item small")].some((one) => one.checkVisibility())')).toBe(false);
@@ -465,14 +437,14 @@ test("a phone, which has no keys, does not speak of them", async () => {
   await has("#header");
 });
 
-test("whose work it is can be chosen in a row of avatars, below the name of the right sidebar, and a finger on it only moves the row", async () => {
+test("whose work it is can be chosen in a row of avatars, below the title of their part, and a finger on it only moves the row", async () => {
   await openSide("right");
   await still();
-  const [top, row, all] = [await boxOf("#right .top b"), await boxOf("#right .agents"), await boxOf("#right .agent")];
+  const [top, row, all] = [await boxOf("#right .part-top"), await boxOf("#right .agents"), await boxOf("#right .agent")];
   expect(row.top).toBeGreaterThanOrEqual(top.bottom);
   expect([all.right - all.left, all.bottom - all.top]).toEqual([52, 52]);
   expect(await value('[...document.querySelectorAll("#right .agent")].map((one) => [one.innerText, one.ariaLabel])')).toEqual([["", "The work of all the agents"], ["", "The work of guri"]]);
-  await swipe(60, 340, { y: all.top + 26 });
+  await swipe(90, 340, { y: all.top + 26 });
   expect((await boxOf("#right")).right).toBe(390);
   await tap('#right .agent[aria-label$="guri"]');
   await has('#right .agent[aria-label$="guri"][aria-pressed="true"]');
@@ -502,7 +474,7 @@ test("the buttons of the sidebars and the three dots are big on a phone, and do 
   await visit("sales");
   const sizes = (selector) => value(`[...document.querySelectorAll(${JSON.stringify(selector)})].filter((one) => one.checkVisibility()).map((one) => [one.offsetWidth, one.offsetHeight, one.querySelector(".icon").offsetWidth].join())`);
   expect(await sizes("#header .icon-button")).toEqual(["44,44,24", "44,44,22", "44,44,24", "44,44,24"]);
-  const [more, side] = [await boxOf("#header .more button"), await boxOf('#header [aria-label="Show the right sidebar"]')];
+  const [more, side] = [await boxOf("#header .more"), await boxOf('#header [aria-label="Show the right sidebar"]')];
   expect(more.right).toBeLessThanOrEqual(side.left);
   await openSide("left");
   expect(new Set(await sizes("#left [aria-label='What to do with it']"))).toEqual(new Set(["44,44,24"]));

@@ -3,7 +3,7 @@ import { createBrowser } from "../browser.js";
 import { createGateway, provider, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, clickOn, close, errors, login, mouse, open, opens, press, rows, shows, still, value, write } = createBrowser(guri);
+const { cdp, clickOn, close, errors, login, mouse, ofPart, open, opens, press, rows, shows, still, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const has = (selector, text = "") => until(() => value(`[...document.querySelectorAll('${selector}')].some((one) => one.checkVisibility() && one.textContent.includes('${text}'))`), `${selector} with ${text}`);
 const gone = (selector) => until(() => value(`![...document.querySelectorAll('${selector}')].some((one) => one.checkVisibility())`), `no ${selector}`);
@@ -12,7 +12,7 @@ const says = (text, channel = "sales") => guri.send(text, { channel: guri.channe
 async function middleOf(selector, text) {
   await has(selector, text);
   await still();
-  return value(`(() => { const { x, y, width, height } = [...document.querySelectorAll('${selector}')].find((one) => one.checkVisibility() && one.textContent.includes('${text}')).getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);
+  return value(`(() => { const one = [...document.querySelectorAll('${selector}')].find((one) => one.checkVisibility() && one.textContent.includes('${text}')); one.scrollIntoView({ block: "nearest" }); const { x, y, width, height } = one.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);
 }
 /** Goes over it first, because some buttons are seen only then, and presses it. */
 async function click(selector, text = "") {
@@ -56,7 +56,7 @@ test("everything can be done with only the mouse", async () => {
   await type("@");
   await click(".option", "guri");
   await type("hi");
-  await click("#tools .send");
+  await click("#box .send");
   await until(async () => (await thread()).includes("hello, person"), "the answer");
 
   await click('#header [aria-label^="What to do"]');
@@ -81,7 +81,7 @@ test("the button stops the work, and what waits can be written again or removed"
   await has("#waiting", "one more");
   await click("#waiting button", "Remove");
   await gone("#waiting button");
-  await click("#tools .send");
+  await click("#box .send");
   await gone("#thread .work");
 });
 
@@ -145,12 +145,12 @@ test("without messages people go before the agents, in a circle, also the ones w
   await until(async () => await dots() === "console,ana", "the dot of what is inside");
   await write("@ana");
   await until(async () => await dots() === "console", "it was seen");
-  await click('#left [aria-label="Write to somebody"]');
+  await ofPart("Direct messages", "Write to somebody…");
   await has(".places .option", "ana");
   expect(await value('[...document.querySelectorAll(".places .option")].every((one) => !one.textContent.includes("sales"))')).toBe(true);
   await press("Escape");
   await gone(".places .small");
-  await click('#left [aria-label="Go to or create a channel"]');
+  await ofPart("Channels", "New channel…");
   await has(".places .option", "sales");
   expect(await value('[...document.querySelectorAll(".places .option")].every((one) => one.textContent !== "Aana")')).toBe(true);
   await type("from the title");

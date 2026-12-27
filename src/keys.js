@@ -24,11 +24,12 @@ export const KEYS = {
     { name: "options", keys: "main+o", does: "shows the options", short: "options", terminal: true, fixed: true },
     { name: "settings", keys: "main+t", does: "opens the settings", terminal: true },
     { name: "keys", keys: "?", does: "shows all the keys, with nothing written", short: "all the keys" },
-    { keys: "escape", does: "goes back" },
+    { keys: "escape", does: "goes back, or stops the agent" },
   ],
   Text: [
     { keys: "enter", does: "sends" },
     { keys: "shift+enter", does: "starts a new line" },
+    { keys: "cmd+enter", does: "saves a change in the page and the window, and Ctrl+Enter too in the page" },
     { keys: "up down", does: "bring back what you wrote" },
     { keys: "left right", does: "go to the sidebars, with nothing written" },
     { name: "messages", keys: "main+x", does: "chooses a message, to change it or to copy it", terminal: true, fixed: true },
@@ -39,7 +40,8 @@ export const KEYS = {
     { keys: "left", does: "closes it" },
     { keys: "enter", does: "opens" },
     { keys: "space", does: "opens and stays", short: "stays" },
-    { keys: "master", does: "takes a channel, and the arrows move it" },
+    { keys: "master", does: "takes a channel, a favorite or a part, by its title, and the arrows move it" },
+    { keys: "+ -", does: "show more or fewer rows of a part, on its title", terminal: true },
     { keys: "ctrl+z", does: "undoes the last change of the parts, for some seconds", terminal: true },
     { name: "rename", keys: "main+r", does: "renames", terminal: true },
     { name: "edge-left", keys: "alt+shift+left", does: "moves its edge to the left", sidebar: true },
@@ -165,7 +167,7 @@ export function createShortcuts({ mine, terminal = false, usual = "ctrl", inSide
     /**
      * The list of ? as the items of a drawer, with a `header` for each part, and only the ones that say what is written.
      * @param {string} text
-     * @param {{ master: string, press: (key: string) => void }} options `master` is the key that takes a channel
+     * @param {{ master: string, press: (key: string) => void }} options `master` is the key that takes what the arrows move
      */
     listOf(text, { master, press }) {
       const word = text.trim().toLowerCase();

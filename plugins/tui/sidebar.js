@@ -150,7 +150,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     if (row.back) return [rootRow(row, how, width, on, seek)];
     if (row.part === "chat") return [talkRow(row, how, width, on)];
     if (isJob) return jobRows({ ...row, color }, how, width, on);
-    return [...(row.starts ? [heading(row.starts, width)] : []), itemRow({ ...row, color, depth }, how, width, on)];
+    return [itemRow({ ...row, color, depth }, how, width, on)];
   }
 
   const lines = [];
@@ -165,7 +165,8 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     const all = [...partLines(own.map((row, i) => ({ row, index: first + i, rows: linesOf(row, first + i, shift) })), width), ...(says.length ? [{ rows: says }] : [])];
     const count = countOf(all);
     const inside = (place.parts ??= {})[front] ??= {};
-    if (rowsOf(front)) inside.all = false;
+    if (rowsOf(front) || inside.wanted !== wanted) inside.all = false;
+    Object.assign(inside, { wanted, count });
     const most = rowsOf(front) ?? wanted;
     const seen = most ? fewRows(all, most, follow, inside, inner) : all;
     if (isShort) ends.push(seen !== all && !inside.all ? inside.top + most > count - 3 ? 0 : Infinity : countOf([...lines, ...seen]));
@@ -179,7 +180,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     const first = next;
     const { ids, heads, front, titled, folded } = group;
     next += heads.length + group.rows.length;
-    if (groups[i - 1]?.folded && groups[i - 1].titled !== titled) lines.push(placed({ rows: [""] }, { ids, is: "before" }));
+    if (groups[i - 1]?.folded && (groups[i - 1].titled || titled)) lines.push(placed({ rows: [""] }, { ids, is: "before" }));
     if (isNear(ids) && !taken.spot.join) underlineLast(lines);
     const title = titleRow(group, {
       isChosen: (id) => rows[chosen]?.id === id, isCurrent: (id) => rows[current]?.id === id, isHeld: (id) => heads.some((head) => head.id === id && head.of === carried), isOver: isNear(ids) && Boolean(taken.spot.join),
