@@ -231,7 +231,7 @@ test("with the mouse: a section, an option, one of its choices and the way back"
 
 test("a plugin says what happens and what it waits for, and a number is checked", async () => {
   await go("plugins");
-  await chooses("Board");
+  await chooses("Blood Browser");
   while (!chosen().includes("Pigeon")) await press(DOWN);
   expect(chosen()).toContain("● on");
   await press("\r");
