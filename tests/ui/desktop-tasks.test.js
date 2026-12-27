@@ -152,7 +152,7 @@ test("one that is over says so, and how to open it again", async () => {
 });
 
 test("a channel inside the conversation with an agent asks for its goal", async () => {
-  await press("Go to or create…");
+  await press("search");
   await write("@guri/menu");
   await key("enter");
   await sees("The goal of @guri/menu");

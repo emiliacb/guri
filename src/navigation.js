@@ -58,9 +58,9 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, pickFrom: (...what) => seeker.openList(...what), copy: (text) => copy(text, copier), redraw });
+  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
-  const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
+  const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
   /** A channel inside the conversation with an agent is a task, and what is written is its goal. */
   app.onGoal = (place, stays) => {

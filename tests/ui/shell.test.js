@@ -39,11 +39,10 @@ test("everything can be done with only the mouse", async () => {
   await click(".find");
   await has(".places .small");
   await still();
-  const far = () => value('document.querySelector(".places .seek .icon").getBoundingClientRect().y - document.querySelector("#left .find .icon").getBoundingClientRect().y');
-  expect(await far()).toBe(0);
+  expect(Math.abs(await value('document.querySelector(".places").getBoundingClientRect().top - document.querySelector(".find").getBoundingClientRect().top'))).toBeLessThan(1);
   await type("new place");
   await has(".places .option", "Create #new place");
-  expect(await far()).toBe(0);
+  expect(Math.abs(await value('document.querySelector(".places").getBoundingClientRect().top - document.querySelector(".find").getBoundingClientRect().top'))).toBeLessThan(1);
   await clickOn(".places .option", "Create #new place");
   await opens("#new place");
   await click("#left .channel .open", "terminal");
@@ -197,11 +196,11 @@ test("on a phone everything to press is big enough, and nothing is out of the pa
   await has("#right", "No tasks yet");
 });
 
-test("on a phone a button at the top opens the search, which a wide page has in its sidebar", async () => {
-  await gone('#header [aria-label="Go to or create…"]');
+test("on a phone a button at the top opens the search, which has more room in a wide page", async () => {
+  await gone('#header [aria-label="Search"]');
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
-  await tap('#header [aria-label="Go to or create…"]');
+  await tap('#header [aria-label="Search"]');
   await tap(".places .option", "from the title");
   await opens("#from the title");
   await gone(".places");
