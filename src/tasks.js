@@ -98,7 +98,7 @@ export function createTasks(guri) {
     const running = held.filter((one) => !isArchived(known.get(one)));
     if (running.length) return after(running, opening.at);
     if (held.length) {
-      const question = { text: `Not done, only archived: ${held.map(nameOf).join(", ")}`, options: [{ title: ANYWAY }] };
+      const question = { text: `Go on without ${held.map(nameOf).join(", ")}?`, why: "It was to be done before this one, and it was archived without being done.", options: [{ title: ANYWAY }] };
       return row("needs", "", Math.max(...held.map((one) => known.get(one).opening.content.archived.at)), { needs: { id: opening.id, failed: false, text: question.text, questions: [question] } });
     }
 
