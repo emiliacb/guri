@@ -70,6 +70,22 @@ test("a yes is only for what the owner saw, and one that does not work changes n
   await expect(emilia.ask("PUT /drafts/linked", { version: "x" })).rejects.toMatchObject({ status: 409 });
 });
 
+test("one that would break the settings, or would not let guri open again, goes back", async () => {
+  const read = { function: "read", by: "person", help: "x" };
+  for (const [name, paths, says] of [
+    ["needy", { about: { needs: "address" }, "GET /needy": { ...read, when: "needy" } }, "stays as it was"],
+    ["titled", { about: { title: { a: 1 } }, "GET /titled": read }, "have to be texts"],
+    ["bob", { "agent/Bob/ask": read }, "the name of an agent"],
+    ["hidden", { "agent/Bob/ask": { ...read, when: "hidden" } }, "the name of an agent"],
+  ]) {
+    draft(name, "x", paths);
+    await expect(use(name), name).rejects.toThrow(says);
+    expect(drafts()).toContain(name);
+    expect(await optionOf("plugin.tui")).toBeDefined();
+  }
+  expect(guri.agent("Bob")).toBeUndefined();
+});
+
 test("only the owner says yes, and never a bot", async () => {
   draft("lamp", "on");
   const { version } = (await optionOf("draft.lamp")).change.input;
