@@ -20,7 +20,7 @@ export const PLACES = ["left", "right", "hidden"];
  */
 
 /** Every part that there is, in the order that they have at first. */
-export const sidePartsOf = (views) => [...views.map(({ path, title, icon, kind = "list", place }) => ({ id: path, title, icon, kind, view: path, list: false, side: place === "right" ? "right" : "left" })), ...OWN];
+export const sidePartsOf = (views) => [...views.map(({ path, title, icon, kind = "list", short }) => ({ id: path, title, icon, kind, view: path, short: short ?? (kind === "board" ? undefined : path), list: false, side: "left" })), ...OWN];
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const listOf = (value) => Array.isArray(value) ? value : [];
