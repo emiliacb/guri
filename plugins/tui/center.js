@@ -8,8 +8,6 @@ import { clean, fit, short } from "./text.js";
 
 const COLUMN = 22; // the narrowest column of a board, and with less they go one below the other
 const LIST = 30; // the same for the lists below a page
-const TREE = 24; // columns of the pages, next to the one that is open
-const BESIDE = 80; // columns from which they are next to it
 const NOTE_ROWS = 3; // of what a card says
 const LEAST = 3; // rows of a page that is written
 const SPACE = "\xa0"; // it keeps the name of a link in one row
@@ -32,6 +30,12 @@ function itemLines({ id, title, text, actions, header, news }, width, { chosen, 
     rowOf({ text: paint(90, fit(` ${clean(text)}`, Math.max(1, room))), ...does }, ...others.flatMap((one) => ["  ", one])),
   ] };
 }
+
+const profileLines = ({ name, role, about }, width, { colorOf, leave }) => [{ rows: [
+  rowOf({ text: paint(4, " ‹ Back"), run: leave }), "",
+  ` ${face(name, colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
+  ...about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${row}`),
+] }];
 
 /** A change, with what there was before it below when it is open. */
 function changeLines({ id, title, open, versions, restores }, width, { chosen, run }) {
@@ -80,28 +84,6 @@ const listLines = (lists, width, on) => beside(lists, width, LIST, on.chosen, ({
   return { index: id, rows: [rowOf(" ", { text: paint(id === on.chosen ? 7 : "4;36", link), run: () => on.run(id) }, paint(90, `  ${short(clean(text), Math.max(1, size - 4 - Bun.stringWidth(link)))}`))] };
 }), { rows: [""] }]);
 
-/** The headings of the page that is open. */
-const outlineLines = ({ page }, width, { chosen, run }) => page?.outline.length ? [{ rows: ["", paint(90, " On this page")] }, ...page.outline.map(({ title, depth }, i) => {
-  const id = `heading ${i}`;
-  return { index: id, rows: [rowOf({ text: paint(id === chosen ? 7 : 90, fit(` ${"  ".repeat(depth)}${clean(title)}`, width - 1)), run: () => run(id) })] };
-})] : [];
-
-function treeLines({ pages, page }, width, { chosen, run, naming, small }) {
-  const fieldAt = (depth) => ({ index: "field", rows: [` ${"  ".repeat(depth)}${lineRow(small, width - 3 - 2 * depth, naming.hint)}`] });
-  return [
-    { index: "search", rows: [rowOf({ text: paint(chosen === "search" ? 7 : 90, `${fit(" Search the pages…", width - 4)}/ `), run: () => run("search") }), ""] },
-    { index: "new", rows: [rowOf(paint(90, fit(" Pages", width - 13)), { text: paint(chosen === "new" ? 7 : 90, " + New page "), run: () => run("new") })] },
-    ...pages.flatMap(({ title, channel, depth }) => {
-      if (naming?.renames === channel) return [fieldAt(depth)];
-      const id = `page ${channel}`;
-      const style = id === chosen ? 7 : channel === page?.channel ? 1 : 90;
-      const row = { index: id, rows: [rowOf({ text: paint(style, fit(` ${"  ".repeat(depth)}${clean(title)}`, width - 1)), run: () => run(id) })] };
-      return naming?.inside === channel ? [row, fieldAt(depth + 1)] : [row];
-    }),
-    ...(naming && !naming.inside && !naming.renames ? [fieldAt(0)] : []),
-  ];
-}
-
 /** The words of a link stay in one row. */
 const marked = (text) => clean(text).replace(/\[\[[^[\]\n]+\]\]/g, (link) => link.replaceAll(" ", SPACE));
 
@@ -115,7 +97,7 @@ function linkedRows(text, width, { chosen, run, pages }) {
 }
 
 /** How wide the text of a page is. */
-export const roomOf = (width) => (width < BESIDE ? width : width - TREE) - 2;
+export const roomOf = (width) => width - 2;
 
 /** The text of a page while it is written, in the place where it is read. */
 function writtenLines(writing, width) {
@@ -139,7 +121,7 @@ function bodyLines({ body }, width, on) {
 }
 
 function pageLines(view, width, on) {
-  const { title, body, changed, tasks = [], lists = [] } = view.page ?? {};
+  const { title, body, changed, chats = [], lists = [] } = view.page ?? {};
   const { writing } = on;
   const isChosen = on.chosen === "text" && !writing;
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
@@ -147,11 +129,12 @@ function pageLines(view, width, on) {
   const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Save"), run: writing.save }] : ["        ", does("Edit", "e")]; // in the same columns
   return [
     ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 16))), "  ", ...acts), rowOf(...(about ? [about] : [])), ""] }] : []),
+    ...(view.page?.archived ? [{ index: "restore", rows: [rowOf(paint(90, " This page is archived.  "), { text: paint(on.chosen === "restore" ? 7 : 4, "Bring it back"), run: () => on.run("restore") }), ""] }] : []),
     ...(writing ? writtenLines(writing, width - 2) : body?.text ? bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
     ...(writing || body?.text ? [{ rows: [""] }] : []),
     ...(writing && !view.failed ? [] : said(view, width)),
-    ...tasks.map(({ id, name, task }) => ({ index: `task ${id}`, rows: [rowOf({ text: ` ${face(task.agent, on.colorOf(task.agent))}${paint(`task ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`task ${id}`) })] })),
-    ...(tasks.length ? [{ rows: [""] }] : []),
+    ...chats.map(({ id, name, progress }) => ({ index: `chat ${id}`, rows: [rowOf({ text: ` ${face(progress.agent, on.colorOf(progress.agent))}${paint(`chat ${id}` === on.chosen ? 7 : 1, ` ${clean(name.split("/").at(-1))} `)}`, run: () => on.run(`chat ${id}`) })] })),
+    ...(chats.length ? [{ rows: [""] }] : []),
     ...(on.extra.length ? [{ rows: [...on.extra, ""] }] : []),
     ...listLines(lists, width, on),
   ];
@@ -166,20 +149,16 @@ function pageLines(view, width, on) {
  * @returns {import("./hits.js").Row[]}
  */
 export function centerRows(view, width, height, on) {
-  const isWide = view.kind === "pages" && width >= BESIDE;
-  const at = on.naming ? "field" : on.writing ? "cursor" : on.chosen;
+  const at = on.writing ? "cursor" : on.chosen;
   const followed = { index: at, id: on.writing ? `cursor ${on.writing.at}` : at };
   if (String(on.place.id).startsWith("cursor ") !== Boolean(on.writing)) on.place.id = followed.id; // to open and to close the text leaves the page where it is
   const lines = {
     list: () => [...said(view, width), ...view.rows.map((row) => itemLines(row, width, on))],
     log: () => [...said(view, width), ...view.rows.map((row) => changeLines(row, width, on))],
+    profile: () => profileLines(view, width, on),
     board: () => view.note ? said(view, width) : boardLines(view.columns, width, on),
-    pages: () => [...(isWide ? [] : [...treeLines(view, width, on), { rows: [""] }]), ...pageLines(view, isWide ? width - TREE : width, on)],
+    pages: () => pageLines(view, width, on),
   }[view.kind]();
   const rows = scrolled(lines, height, followed, on.place);
-  const all = [...rows, ...Array(Math.max(0, height - rows.length)).fill("")];
-  if (!isWide) return all;
-  on.place.tree ??= {};
-  const tree = scrolled([...treeLines(view, TREE, on), ...outlineLines(view, TREE, on)], height, followed, on.place.tree);
-  return all.map((row, i) => rowOf(filled(tree[i] ?? "", TREE - 1), paint(90, "│"), row));
+  return [...rows, ...Array(Math.max(0, height - rows.length)).fill("")];
 }

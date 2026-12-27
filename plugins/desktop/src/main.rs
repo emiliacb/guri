@@ -9,23 +9,32 @@ mod ui;
 
 use std::io::BufRead;
 
-use rune::rune_json::json;
-use rune::{App, AppHandle, AppSpec, ImageCache, KeyEvent, Titlebar, Tx};
+use rune::rune_json::{Value, json};
+use rune::{App, AppHandle, AppSpec, ImageCache, Key, KeyEvent, Titlebar, Tx};
 
 use chord::chord;
 use ui::{Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 2;
+pub const SPEAKS: u64 = 4;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     ui.by_keys = true;
+    let selected = if tx.text_focused() { None } else { tx.text_selection() };
     if event.is_command('v') {
-        // A field takes the text of the clipboard, and nobody takes its image.
-        tx.read_clipboard(|_: &mut Ui, clipboard, _| if let (Some(image), true) = (clipboard.image(), clipboard.text().is_empty()) {
-            say(json!({ "act": ["paste"], "data": base64::encode(image.png()) }));
+        // A field takes the text of the clipboard, and nobody takes its image. With something selected in the conversation no field has the keys.
+        let writes = selected.is_some();
+        tx.read_clipboard(move |_: &mut Ui, clipboard, _| match clipboard.image() {
+            Some(image) if clipboard.text().is_empty() => say(json!({ "act": ["paste"], "data": base64::encode(image.png()) })),
+            _ if writes => say(json!({ "act": ["write", clipboard.text()] })),
+            _ => {}
         });
-        return false;
+        return writes;
+    }
+    if let (Some(selection), true) = (&selected, event.is_command('c')) {
+        let texts: Vec<Value> = selection.texts().iter().filter(|one| one.is_selected()).map(|one| json!({ "path": one.path(), "text": one.text(), "whole": one.is_whole() })).collect();
+        say(json!({ "act": ["copy"], "text": selection.text(), "texts": Value::Array(texts) }));
+        return true;
     }
     let Some(name) = chord(event, tx.key_base()) else { return false };
     if let Some(mut what) = ui.keys.get("any").cloned() {
@@ -36,9 +45,17 @@ fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
         return true;
     }
     let free = if tx.text_focused() { None } else { ui.keys.get(&format!("free {name}")) };
-    let Some(what) = ui.keys.get(&name).or(free) else { return false };
-    act(what);
-    true
+    if let Some(what) = ui.keys.get(&name).or(free) {
+        act(what);
+        return true;
+    }
+    // A key that is for the text goes on being for it.
+    let is_typed = !event.mods.cmd && !event.mods.ctrl && !matches!(event.key, Key::Command(_));
+    let writes = selected.is_some() && is_typed;
+    if writes {
+        say(json!({ "act": ["write", if let Key::Text(text) = &event.key { text.as_str() } else { "" }] }));
+    }
+    writes
 }
 
 /// The window closes with the plugin that started it.

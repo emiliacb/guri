@@ -1,11 +1,11 @@
 /** The page on a phone, with a finger and with the keyboard over it. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addPlugin, addTasks, createGateway, until } from "../setup.js";
+import { addPlugin, addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, clickOn, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
-const tasks = {};
+const chats = {};
 const seen = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
 const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(${seen(selector)}.getBoundingClientRect())`);
 const size = (width, height) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
@@ -32,7 +32,7 @@ async function visit(name) {
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const name of ["sales", ...Array.from({ length: 12 }, (_, i) => `place-${i}`)]) guri.create(name, "emilia");
-  addTasks(guri, tasks);
+  addChats(guri, chats);
   addPlugin(guri.dir, "dates", `export const read = () => ({ title: "Dates", rows: [{ id: 1, title: "check the mail", text: "1d · next 2026-12-25 09:00 UTC (2026-12-25 06:00 here)", actions: [] }] });`, { "GET /dates": { function: "read", by: "person", help: "the dates", view: "Dates", place: "center", channel: "dates" } });
   await open();
 }, 30_000);
@@ -49,16 +49,14 @@ test("the button to log in can be reached on a phone that is on its side, with t
   await gone("#left");
 });
 
-test("the search of the sidebar stays when the drawer leaves", async () => {
-  for (const from of [".find", '[aria-label="Go to or create a channel"]']) {
-    await openSide("left");
-    await tap(`#left ${from}`);
-    await gone("#left");
-    await Bun.sleep(300); // it closed a moment after the drawer
-    await has(".places .option", "sales");
-    await tap("#header h1");
-    await gone(".places");
-  }
+test("the field of a new channel stays when the drawer leaves", async () => {
+  await openSide("left");
+  await tap('#left [aria-label="Go to or create a channel"]');
+  await gone("#left");
+  await Bun.sleep(300); // it closed a moment after the drawer
+  await has(".places .option", "sales");
+  await tap("#header h1");
+  await gone(".places");
 });
 
 test("with the keyboard open the lists fit above it, with what is written in sight", async () => {
@@ -80,7 +78,7 @@ test("with the keyboard open the lists fit above it, with what is written in sig
 
 test("a question leaves the field on the screen, and its options are read whole", async () => {
   const path = "guri/emilia/prices";
-  tasks[path] = { agent: "guri", by: "guri", from: null, state: "needs", step: "", since: Date.now(), result: "", needs: { id: 7, failed: false, text: "Which price goes first?", questions: [
+  chats[path] = { agent: "guri", by: "guri", from: null, state: "needs", step: "", since: Date.now(), result: "", needs: { id: 7, failed: false, text: "Which price goes first?", questions: [
     { text: "Which price do people see first, the one of each month or the one of the whole year?", why: "It changes the order of the page.", many: false, options: [{ title: "Month", note: "What most pages like this one do, because it looks cheaper to who sees it for the first time" }, { title: "Year, with the discount for who pays the whole of it when it begins" }, { title: "Both" }] },
   ] } };
   guri.channelId(path);
@@ -168,7 +166,7 @@ test("a phone does not change the names that are written, or make the page bigge
 
 test("what goes to another place is big enough for a finger, also in the header", async () => {
   const path = "guri/emilia/prices";
-  tasks[path].from = guri.channelId("sales");
+  chats[path].from = guri.channelId("sales");
   guri.onChange();
   await openSide("right");
   await tap("#right .job .open", "prices");
@@ -338,7 +336,7 @@ test("a narrow window with a mouse is not a phone", async () => {
   await has("#left");
   await until(async () => (await boxOf("#left")).left === 0, "it is a drawer too");
   await has("#left .view-link", "Dates");
-  expect(await value('[...document.querySelectorAll("#left :is(.links, .find, .list, .me)")].map((one) => one.className).join()')).toBe("links,list,find,me");
+  expect(await value('[...document.querySelectorAll("#left :is(.links, .list, .me)")].map((one) => one.className).join()')).toBe("links,list,me");
   expect(await value('getComputedStyle(document.querySelector("#left .hide")).opacity')).toBe("1");
   await value('document.querySelector("#left .list").scrollTop = 0');
   await clickOn("#left .channel .open", "place-0", "right");
@@ -368,21 +366,21 @@ test("the menus of a phone have an icon in each row, and grow up from a button t
   const [menu, row] = [await boxOf(".menu"), await boxOf("#left .channel:has([title^='place-9'])")];
   expect(menu.bottom).toBeLessThanOrEqual(row.bottom);
   expect(menu.top).toBeGreaterThanOrEqual(0);
-  expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(5).fill(true));
+  expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(6).fill(true));
   await tap(".menu .item", "Open");
   await opens("#place-9");
   await gone("#left");
 });
 
-test("the views, the search and the person are at the bottom of the left sidebar, and the last row can leave them free", async () => {
+test("the views and the person are at the bottom of the left sidebar, and the last row can leave them free", async () => {
   await visit("sales");
   await openSide("left");
   await has("#left .here", "Channels");
   await value('document.querySelector("#left").scrollTop = 9999');
   const last = await value('[...document.querySelectorAll("#left .list .row")].at(-1).getBoundingClientRect().bottom');
-  for (const selector of ["#left .here", "#left .find", "#left .me"]) expect((await boxOf(selector)).top).toBeGreaterThanOrEqual(last);
-  const order = () => value('[...document.querySelectorAll("#left :is(.links, .find, .list, .here, .me)")].map((one) => one.className).join()');
-  expect(await order()).toBe("links,list,here,find,me"); // the links are not seen
+  for (const selector of ["#left .here", "#left .me"]) expect((await boxOf(selector)).top).toBeGreaterThanOrEqual(last);
+  const order = () => value('[...document.querySelectorAll("#left :is(.links, .list, .here, .me)")].map((one) => one.className).join()');
+  expect(await order()).toBe("links,list,here,me"); // the links are not seen
 
   expect(await value('document.querySelector("#left .here").ariaLabel')).toBe("Channels, go to a view");
   guri.create("dates", "emilia");
@@ -405,7 +403,7 @@ test("the views, the search and the person are at the bottom of the left sidebar
   await tap("#left .hide");
   await gone("#left");
   await size(1300, 760);
-  await until(async () => await order() === "links,list,find,me", "a wide page has them where they were");
+  await until(async () => await order() === "links,list,me", "a wide page has them where they were");
   await has("#left .view-link", "Dates");
   await size(390, 760);
   await gone("#left");
@@ -419,7 +417,7 @@ test("a name that is written in the sidebar stays over the keyboard", async () =
   await tap(".menu .item", "Rename…");
   await has("#left .naming .small");
   await size(390, 420);
-  await until(async () => (await boxOf("#left .naming .small")).bottom <= (await boxOf("#left .find")).top, "the field is in sight");
+  await until(async () => (await boxOf("#left .naming .small")).bottom <= (await boxOf("#left .me")).top, "the field is in sight");
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await gone("#left .naming");
   await size(390, 760);
@@ -428,7 +426,7 @@ test("a name that is written in the sidebar stays over the keyboard", async () =
 });
 
 test("the archived are at the foot of the right sidebar, open or not", async () => {
-  tasks["guri/emilia/old"] = { agent: "guri", by: "guri", from: null, state: "archived", step: "", since: Date.now(), result: "it is there", needs: null };
+  chats["guri/emilia/old"] = { agent: "guri", by: "guri", from: null, state: "archived", step: "", since: Date.now(), result: "it is there", needs: null };
   guri.channelId("guri/emilia/old");
   guri.onChange();
   await openSide("right");
@@ -484,7 +482,7 @@ test("whose work it is can be chosen in a row of avatars, below the name of the 
 
 test("a board has the same row below its header, which goes back to it on a wide page", async () => {
   await value("location.hash = '#/board'");
-  await has(".board .task-card");
+  await has(".board .goal-card");
   const [header, row, board] = [await boxOf("#header"), await boxOf("#conversation > .agents"), await boxOf("#center")];
   expect(row.top).toBe(header.bottom);
   expect(board.top).toBe(row.bottom);
@@ -494,7 +492,7 @@ test("a board has the same row below its header, which goes back to it on a wide
   await has('#conversation > .agents .agent[aria-pressed="true"]', "G");
   await tap("#conversation > .agents .agent");
   await size(1300, 760);
-  await has("#header .agent", "All");
+  await has("#right .agent", "All");
   await size(390, 760);
   await visit("sales");
 });

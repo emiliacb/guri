@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS statuses (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE,
   -- One character. Pressing it on a row of a sidebar gives this status to that channel or agent, and pressing it again takes it
-  -- away. NULL if it has none. It cannot be the master_key of config.json, which is the one that moves the rows, "m" if it says nothing.
+  -- away. NULL if it has none. It cannot be shortcuts.move_key of config.json, the one that moves the rows, "m" if it says nothing.
   key TEXT UNIQUE,
   -- 1 to have it above everything. Below the pinned ones go the rows without a status, and then the other statuses.
   pinned INTEGER NOT NULL DEFAULT 0,
@@ -30,10 +30,10 @@ CREATE TABLE IF NOT EXISTS statuses (
 INSERT OR IGNORE INTO statuses (name, pinned, position) VALUES ('working', 1, 0);
 
 -- Where people and bots talk. There are two kinds, and only the path tells which one it is:
---   terminal, terminal/trip        a channel. A bot only gets the messages that name it with an @.
+--   terminal, terminal/trip        a channel. A bot only gets the messages that name it with an @, or all of them if its level in the table seen says so.
 --   guri/emilia, guri/emilia/trip  a private conversation, because the first two names are agents. The bot answers everything.
 --                                  On the screen of emilia they are @guri and @guri/trip.
--- A channel is also a task: that is what the status, the goal and the deadline are for.
+-- A channel can also be work with a goal: that is what the status, the goal and the deadline are for.
 CREATE TABLE IF NOT EXISTS channels (
   -- What the messages, the agents and the screens keep.
   id INTEGER PRIMARY KEY,
@@ -42,8 +42,8 @@ CREATE TABLE IF NOT EXISTS channels (
   -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
   path TEXT NOT NULL UNIQUE,
   -- Where it is in the sidebar on the left. Deleting a status leaves its channels without one. The first level of a private
-  -- conversation does not use this one, but the status of the agent it is with. In a task it is the column of the board where somebody
-  -- put it: to do, in progress, blocked or done. Something new in the task empties it.
+  -- conversation does not use this one, but the status of the agent it is with. In a chat it is the column of the board where somebody
+  -- put it: to do, in progress, blocked or done. Something new in the chat empties it.
   status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What has to be true for it to be done. The bots get this and the rest of the row each time that they answer in the channel.
   goal TEXT,
@@ -122,14 +122,14 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"text": "@helper look for it", "sent": true, "asked": 8}  what a bot wrote in another channel, with the id of the message that made it do it
   --   {"text": "and the dates?", "quote": 7}                    what a person answered to the message 7. If that one is in another channel, this one starts a thread of it
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
-  --   {"text": "opened a task", "child": 31}                    the same for a task, which is a channel with a goal where one agent works
+  --   {"text": "opened a chat", "child": 31}                    the same for a chat, which is a channel with a goal where one agent works
   --   {"text": "Write the page", "sent": true, "asked": 8, "task": {"from": 4, "waits": [30]}}
-  --                                                             the first message of a task: what to do, the channel where it was asked, and the
-  --                                                             tasks that have to be done before. With "archived" when it was put away,
+  --                                                             the first message of a chat: what to do, the channel where it was asked, and the
+  --                                                             chats that have to be done before. With "archived" when it was put away,
   --                                                             and in its "as" if it was done, or skipped so what waits for it goes on
-  --   {"text": "...", "end": {"done": "..."}}                   how the agent of a task said that it ended: done, failed, the questions that it asks, or
+  --   {"text": "...", "end": {"done": "..."}}                   how the agent of a chat said that it ended: done, failed, the questions that it asks, or
   --                                                             "until" when it waits, in milliseconds since 1970
-  --   {"text": "...", "sent": true, "asked": 40, "from": 31}    what the bot of a task, in the channel 31, sent to the one that opened it, or the other way
+  --   {"text": "...", "sent": true, "asked": 40, "from": 31}    what the bot of a chat, in the channel 31, sent to the one that opened it, or the other way
   --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z"}
   --                                                             for later, so nobody answers it: a plugin, like routines, writes it again when
   --                                                             its time comes. The other fields that it has are of the plugin
@@ -152,7 +152,7 @@ CREATE TABLE IF NOT EXISTS messages (
   read INTEGER REFERENCES messages(id)
 );
 
--- What each person has in each channel, or in 0, which is for all the ones where they have nothing seen: what was already there when they
+-- What each person or bot has in each channel, or in 0, which is for all the ones where they have nothing seen: what was already there when they
 -- arrived is not new for them. The private conversations have no row of who is in them, because their path says it.
 CREATE TABLE IF NOT EXISTS seen (
   agent TEXT NOT NULL REFERENCES agents(name) ON UPDATE CASCADE,
@@ -163,6 +163,9 @@ CREATE TABLE IF NOT EXISTS seen (
   -- What they want to be notified of there and in the ones inside, except for the ones with a level of their own: all, every new message;
   -- mentions, only when somebody names them, or when a bot answers what they asked or could not do it; or nothing, which still counts
   -- what is new. With none above either it is all in a private conversation and mentions in a channel.
+  -- For a bot, which messages it gets, and message is the last one when that was chosen: with all it gets every one after it, with mentions
+  -- only the ones that name it, and with nothing none. Without one it is mentions if it is in the bots of config.json for that channel. A
+  -- private channel does not take the one of the channel above, and in a private conversation a bot has none, because it gets everything.
   level TEXT,
   -- 1 if they joined it. Being in one is being in the ones inside, except for the private ones.
   joined INTEGER NOT NULL DEFAULT 0,

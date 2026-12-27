@@ -1,13 +1,13 @@
 {
   "about": { "title": "Wiki", "help": "Pages that people and agents write together" },
   "GET /wiki": { "function": "read", "by": "person", "params": ["channel?"], "help": "the pages of the wiki, and the one of a channel, or the first one", "view": "Wiki", "kind": "pages", "icon": "book", "place": "center", "order": 1, "channel": "wiki" },
-  "GET /wiki/search": { "function": "search", "by": "person", "params": ["q"], "help": "the pages of the wiki that have some words, with what is around them" },
+  "GET /wiki/search": { "function": "search", "by": "person", "params": ["q"], "finds": "Pages", "help": "the pages of the wiki that have some words, with what is around them" },
   "wiki/read": {
     "function": "look",
     "by": "bot",
     "params": ["channel?", "q?"],
     "help": "read a page of the wiki, or find the ones that have some words",
-    "call": "{q}: the pages of the wiki that have those words, with what is around them. {channel}: the text of a page, by its path, like wiki/lisbon trip, with the from to save it. {}: all the pages."
+    "call": "{q}: the pages of the wiki that have those words, with what is around them. {channel}: the text of a page, by its path, like wiki/lisbon trip, with the from to save it. {}: all the pages. To archive a page, or to bring one back, call PATCH /channels/:channel with its channel and status \"archived\", or \"\"."
   },
   "POST /wiki/pages": {
     "function": "create",

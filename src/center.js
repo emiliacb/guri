@@ -16,7 +16,6 @@ const EMPTY = {
 };
 const TABS = "tabs"; // the stop over the columns of a board
 const TEXT = "text"; // the stop of what a page says
-const SEARCH = "search"; // the stop that finds words in the pages
 const LINK = /\[\[([^[\]\n]+)\]\]/g;
 const CODE = /(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g;
 
@@ -34,12 +33,11 @@ export const linksIn = (text) => [...text.replace(CODE, " ").matchAll(LINK)].map
  * @param {(message: any) => void} options.change writes a message or a page again
  * @param {(message: any, thread?: boolean) => void} options.quote answers a message, there or in a thread
  * @param {(quoted: { id: number, channel?: number }) => void} options.find goes to the message that another one quotes
- * @param {(list: (text: string) => any[], how: { heading: string, hint: string }) => void} options.pickFrom
  * @param {(text: string) => void} options.copy
  * @param {any} options.changes what createChanges() has
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, pickFrom, copy, redraw }) {
+export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, copy, redraw }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -68,6 +66,19 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     at = undefined;
     changes.ask(place);
     Object.assign(state, { center: { log: place }, notice: "" });
+  }
+
+  /** Who somebody is, in the place of the conversation. Nothing for a name that nobody has, like the one of guri. */
+  function openProfile(name) {
+    if (!app.agents().some((one) => one.name === name)) return;
+    at = by = undefined;
+    Object.assign(state, { center: { profile: name }, notice: "" });
+  }
+
+  function profileShown(name) {
+    const { model, profile } = app.agents().find((one) => one.name === name) ?? {};
+    const empty = model ? `Nothing is said about ${name} yet. Ask an agent to write it.` : name === state.person ? "Nothing is said about you yet. Write it in your settings, in Profile." : `Nothing is said about ${name} yet.`;
+    return { kind: "profile", title: `Profile of ${name}`, name, role: model ? `Agent · ${model}` : "Person", about: profile || empty, note: "" };
   }
 
   /** The columns, with the card that goes to another one already there. */
@@ -112,14 +123,15 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     },
     pages({ path, pages, page }) {
       if (page?.channel !== state.channel) return [{ pages, page: undefined }]; // the one of another channel can be there until this one comes
-      const tasks = page.tasks.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.task));
-      return [{ pages, page: { ...page, text: textOf(path, page), tasks } }, page.body.text.length];
+      const chats = page.chats.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.progress));
+      return [{ pages, page: { ...page, text: textOf(path, page), chats } }, page.body.text.length];
     },
   };
 
   /** What to draw, or nothing for a conversation. `note` is what to say when there is nothing else, or what `failed`. */
   function shown() {
     if (state.center?.log) return logShown(state.center.log);
+    if (state.center?.profile) return profileShown(state.center.profile);
     const path = state.center?.path ?? keeper()?.path;
     if (!path) return;
     const { kind = "list", title, loaded, error, ...view } = app.view(path, true);
@@ -146,20 +158,10 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     create(name);
   }
 
-  /** Finds the pages that have some words, while they are written. */
-  function search() {
-    const path = `${shown().path}/search`;
-    let asked = "";
-    let found; // nothing until the first answer
-    pickFrom((text) => {
-      const q = text.trim();
-      if (q !== asked) {
-        asked = q;
-        app.call(path, { q }).then((pages) => { if (q === asked) found = pages; }, ({ message }) => { if (q === asked) state.notice = message; }).finally(redraw);
-      }
-      if (q && found && !found.length) return [{ title: "No page has that", help: "", header: true }];
-      return (found ?? []).map(({ title, text: help, link }) => ({ id: link, title, help, run: () => follow(link) }));
-    }, { heading: "Search the pages", hint: "words in the pages" });
+  /** To a page by its id, when its name can be the one of another. */
+  function open(channel) {
+    at = undefined;
+    go(channel);
   }
 
   /** What a page said before is its text again, as one more change of it. */
@@ -179,6 +181,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   async function create(name, inside) {
     const output = await edit(`${shown().path.replace("GET", "POST")}/pages`, { name, inside });
     if (output) go(output.join);
+    redraw(); // a page that was already there sends nothing, so nothing else draws it
     return output;
   }
 
@@ -192,6 +195,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     { title: "quotes it", name: "Quote", key: "q", run: () => quote(message) },
     { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
     message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },
+    !(message.content.system && !message.person) && { title: "shows who wrote it", key: "p", run: () => openProfile(message.author) },
     message.edited && { title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) },
   ].filter(Boolean) });
   const stop = (id, title, run, more) => ({ id, ...more, does: [{ title, run }] });
@@ -200,7 +204,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   }));
 
   /** What there is to choose in the page that is open. */
-  const stopsIn = ({ title, text, body, outline, tasks, lists }) => [
+  const stopsIn = ({ title, text, body, outline, chats, lists, archived }) => [
+    ...(archived ? [stop("restore", "brings it back", () => edit("PATCH /channels/:channel", { channel: archived, status: "" }))] : []),
     ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; })),
     { id: TEXT, message: text, does: [
       { title: "edits", key: "e", run: () => change(text) },
@@ -208,24 +213,20 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
       body.edited && { title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: body.id }, now: body.text, title: `Changes of ${title}`, restore: (before) => restore(text, before) }) },
     ].filter(Boolean) },
     ...[...new Set(linksIn(body.text))].map((name) => stop(`link ${name}`, `goes to ${name}`, () => follow(name))),
-    ...tasks.map(({ id }) => stop(`task ${id}`, "opens it", () => go(id))),
-    ...lists.flatMap(({ rows }, list) => rows.map(({ title: name, link }, i) => stop(`row ${list} ${i}`, `goes to ${name}`, () => follow(link)))),
+    ...chats.map(({ id }) => stop(`chat ${id}`, "opens it", () => go(id))),
+    ...lists.flatMap(({ rows }, list) => rows.map(({ title: name, link, channel }, i) => stop(`row ${list} ${i}`, `goes to ${name}`, () => channel ? open(channel) : follow(link)))),
   ];
 
   /** What there is to choose in each kind of view, in its order. */
   const STOPS = {
+    profile: () => [],
     log: ({ rows }) => rows.map(({ id, open, versions, before, restores }) => ({ id, does: [
       versions.length && { title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } },
       restores && { title: "restores what it said before", key: "r", run: () => state.center.log.restore(before) },
     ].filter(Boolean) })),
     list: ({ rows, path }) => stopsOf(rows, path),
     board: ({ columns, path }) => [{ id: TABS, does: [] }, ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
-    pages: ({ pages, page }) => [
-      stop(SEARCH, "searches the pages", search),
-      ...pages.map(({ channel, link }) => stop(`page ${channel}`, "opens it", () => follow(link), { channel })),
-      stop("new", "makes a new page", () => ask()),
-      ...(page ? stopsIn(page) : []),
-    ],
+    pages: ({ page }) => page ? stopsIn(page) : [],
   };
 
   /** @returns {Stop[]} */
@@ -282,8 +283,6 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     hasKeys,
     stops,
     chosen: () => chosen()?.id,
-    /** The channel of the page that is chosen in the list of pages. */
-    page: () => chosen()?.channel,
     open(path) {
       const view = app.views().find((one) => one.path === path);
       at = held = undefined;
@@ -291,6 +290,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
       else Object.assign(state, { center: { path }, notice: "" });
     },
     openLog,
+    openProfile,
     /** Gives the keys to what is on the page, or to the messages. */
     pick() {
       at = undefined;
@@ -342,7 +342,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
         at = (to ?? from)?.id;
       } else if (from && (key === "enter" || from.does.some((one) => one.key === key))) run(from.id, key === "enter" ? undefined : key);
       else if (!hasInput() && (key === "#" || key === "@")) seek(key);
-      else if (key === "/" && stops()[0]?.id === SEARCH) run(SEARCH);
+      else if (key === "/" && shown()?.kind === "pages") seek("");
       else if (hasInput() && key.length === 1 && key >= " ") {
         rest();
         return false;

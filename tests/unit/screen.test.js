@@ -40,7 +40,7 @@ test("a text that is only a place goes there, and creates it if there is none", 
   expect(guri.channels()).toHaveLength(count);
 });
 
-test("one inside the conversation with an agent is a task, so its goal is asked for and the agent starts", async () => {
+test("one inside the conversation with an agent is a chat, so its goal is asked for and the agent starts", async () => {
   const goal = () => navigation.small()?.heading;
   const ways = {
     "a place written by hand": () => submit("@guri/'my trip'"),
@@ -63,7 +63,7 @@ test("one inside the conversation with an agent is a task, so its goal is asked 
   navigation.finish();
   await here("@guri/my trip");
   await settle(guri);
-  expect(app.places().find(({ id }) => id === state.channel)).toMatchObject({ goal: "the hotel is booked", task: { by: "emilia", agent: "guri", state: "needs" } });
+  expect(app.places().find(({ id }) => id === state.channel)).toMatchObject({ goal: "the hotel is booked", progress: { by: "emilia", agent: "guri", state: "needs" } });
   submit("@guri/'my trip'/hotel");
   await until(() => goal() === "The goal of @guri/my trip/hotel");
   navigation.leave();
@@ -72,7 +72,7 @@ test("one inside the conversation with an agent is a task, so its goal is asked 
 test("what cannot be created says why, and nobody is created by writing a name", async () => {
   submit("#terminal");
   await here("#terminal");
-  const errors = { "@nobody": "there is nobody called nobody", "@nobody/x": "there is nobody called nobody", "#nothing/x": "there is no channel #nothing", "#hidden": "#hidden is private", "#hidden/x": "#hidden is private", "#public": "you are not in #public", "#public/x": "you are not in #public", "#Sales": "is not a valid channel" };
+  const errors = { "@nobody": "there is nobody called nobody", "@nobody/x": "there is nobody called nobody", "#nothing/x": "there is no channel #nothing", "#hidden": "#hidden is private", "#hidden/x": "#hidden is private", "#Sales": "is not a valid channel" };
   const before = guri.channels();
   for (const [text, error] of Object.entries(errors)) {
     submit(text);
@@ -80,6 +80,23 @@ test("what cannot be created says why, and nobody is created by writing a name",
   }
   expect(guri.channels()).toEqual(before);
   expect(app.placeName(state.channel)).toBe("#terminal");
+});
+
+test("who goes to a channel where they are not is asked before they subscribe to it", async () => {
+  const offered = () => navigation.drawer().items.map(({ title }) => title).join();
+  for (const text of ["#public/x", "#public"]) {
+    submit(text);
+    await until(() => offered() === "Subscribe to #public", offered);
+    expect(guri.isIn("emilia", "public")).toBe(false);
+    navigation.leave();
+  }
+  submit("#public");
+  await until(() => offered() === "Subscribe to #public", offered);
+  await navigation.finish("");
+  await here("#public");
+  expect(guri.isIn("emilia", "public")).toBe(true);
+  submit("#terminal");
+  await here("#terminal");
 });
 
 test("a screen whose session was closed can log in again", async () => {
@@ -92,7 +109,7 @@ test("a screen whose session was closed can log in again", async () => {
 
 test("a session without the password asks for it once, and then goes what waited for it", async () => {
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   await guri.connect("emilia", "mine", "token-SECRET");
   const lock = () => {

@@ -39,11 +39,10 @@ test("everything can be done with only the mouse", async () => {
   await click(".find");
   await has(".places .small");
   await still();
-  const far = () => value('document.querySelector(".places .seek .icon").getBoundingClientRect().y - document.querySelector("#left .find .icon").getBoundingClientRect().y');
-  expect(await far()).toBe(0);
+  expect(Math.abs(await value('document.querySelector(".places").getBoundingClientRect().top - document.querySelector(".find").getBoundingClientRect().top'))).toBeLessThan(1);
   await type("new place");
   await has(".places .option", "Create #new place");
-  expect(await far()).toBe(0);
+  expect(Math.abs(await value('document.querySelector(".places").getBoundingClientRect().top - document.querySelector(".find").getBoundingClientRect().top'))).toBeLessThan(1);
   await clickOn(".places .option", "Create #new place");
   await opens("#new place");
   await click("#left .channel .open", "terminal");
@@ -130,7 +129,7 @@ test("a letter after a click in a sidebar is for the text", async () => {
   await value('document.querySelector("#field").value = ""');
 });
 
-test("people go before the agents, in a circle, also the ones with nothing written, and a dot says that there is something new", async () => {
+test("without messages people go before the agents, in a circle, also the ones with nothing written, and a dot says that there is something new", async () => {
   guri.saveAgent({ name: "ana", model: null, password: "x" });
   await shows("direct", "ana,guri");
   expect(await value('[...document.querySelectorAll("#left .list .avatar")].map((one) => one.classList.contains("person")).join()')).toBe("true,false");
@@ -194,14 +193,14 @@ test("on a phone everything to press is big enough, and nothing is out of the pa
   expect(await value("document.documentElement.scrollWidth")).toBe(390);
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
   await cdp("Emulation.clearDeviceMetricsOverride");
-  await has("#right", "Nothing needs you.");
+  await has("#right", "No chats with a goal yet");
 });
 
-test("on a phone a button at the top opens the search, which a wide page has in its sidebar", async () => {
-  await gone('#header [aria-label="Go to or create…"]');
+test("on a phone a button at the top opens the search, which has more room in a wide page", async () => {
+  await gone('#header [aria-label="Search"]');
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
-  await tap('#header [aria-label="Go to or create…"]');
+  await tap('#header [aria-label="Search"]');
   await tap(".places .option", "from the title");
   await opens("#from the title");
   await gone(".places");

@@ -34,7 +34,7 @@ test("without a plugin of machines nothing is said of them", async () => {
 });
 
 test("each person gets what their machines do, in the row of the channel, and never the ones of another person", async () => {
-  guri.saveConfig(guri.config = { ...guri.config, machines: {} });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { machines: {} } });
   guri.readPaths();
   const [emilia, ana] = [await listen("emilia"), await listen("ana")];
   const one = { bot: "guri", channel: terminal, person: "emilia", state: "starting", at: 5 };
@@ -104,7 +104,7 @@ test("the words of what a machine does", () => {
 
   expect(texts({ bot: "claude", state: "on" })).toEqual([]);
   expect(texts({ bot: "claude", state: "on", text: "its files are gone" })).toEqual(["The computer of claude is new: its files are gone"]);
-  expect(texts({ bot: "claude", state: "asleep" })).toEqual(["The computer of claude is asleep. It wakes up when you write to @claude"]);
+  expect(texts({ bot: "claude", state: "asleep" })).toEqual(["The computer of claude is asleep. It wakes up when it has to run something"]);
   expect(machineLines([{ bot: "a", state: "asleep" }, { ...starting, bot: "b" }, { bot: "c", state: "asleep" }]).map(({ text, moves }) => [text, moves])).toEqual([
-    ["Starting the computer of b for this channel · 12s", true], ["The computers of a and c are asleep. Each one wakes up when you write to it", false]]);
+    ["Starting the computer of b for this channel · 12s", true], ["The computers of a and c are asleep. Each one wakes up when it has to run something", false]]);
 });

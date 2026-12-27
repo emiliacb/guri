@@ -12,13 +12,13 @@ Open the settings, in Agents, choose the agent and then Connect to GitHub. If th
 
 Then ask the agent in your own words: "open a pull request in website that fixes the typo". To choose other repositories later, open the address that is in the settings of the agent.
 
-GitHub never has to reach the gateway, only your browser does, so it works on your own computer with nothing open to the internet. The gateway needs an address for that browser: `listen` in `config.json`, and `url` if you open guri from another computer. The settings say it when it is missing.
+GitHub never has to reach the gateway, only your browser does, so it works on your own computer with nothing open to the internet. The gateway needs an address for that browser: `server.listen` in `config.json`, and `server.url` if you open guri from another computer. The settings say it when it is missing.
 
 `git` 2.31 or later, and `gh`, have to be where the commands of the agent run.
 
 ## Who can make an agent use it
 
-An agent in a channel does what anybody there asks. So **it only uses GitHub when the owner asks**, also with a routine of theirs. In the settings of each agent the owner can let other people do it too, one by one. While the commands run on the computer of the gateway only the owner can make an agent run them, so that is for when a plugin gives each one another machine. When a bot gives a task to another one, what counts is the person who began it.
+An agent in a channel does what anybody there asks. So **it only uses GitHub when the owner asks**, also with a routine of theirs. In the settings of each agent the owner can let other people do it too, one by one. While the commands run on the computer of the gateway only the owner can make an agent run them, so that is for when a plugin gives each one another machine. When a bot asks another one for something, what counts is the person who began it.
 
 It does not protect from what an agent reads: a text that somebody else wrote, in an issue or in the channel, can try to give it orders while it works for you. Give it only the repositories where that is acceptable, and protect their main branch in GitHub.
 

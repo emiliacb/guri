@@ -24,7 +24,7 @@ function isText({ clientX: x, clientY: y }) {
 }
 
 const boxOf = (event) => {
-  const found = event.target.closest?.(".moves .task-card") ? undefined : event.target.closest?.(SCROLLS); // carry.js has the cards
+  const found = event.target.closest?.(".moves .goal-card") ? undefined : event.target.closest?.(SCROLLS); // carry.js has the cards
   return found?.scrollWidth > found?.clientWidth && !(found.matches(READ) && isText(event)) ? found : undefined;
 };
 

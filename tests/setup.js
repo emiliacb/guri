@@ -8,17 +8,21 @@ import { SOCKET, serve } from "../src/server.js";
 export const ROOT = join(import.meta.dir, "..");
 const PORTS = 50; // that a process takes at once
 let port = 0;
-/** A port that nothing else uses, not even another run: who listens in the first one of some has all of them. */
+const listenIn = (one) => { try { return Bun.listen({ hostname: "127.0.0.1", port: one, socket: { data() {} } }); } catch {} }; // nothing if somebody has it
+/** A port that nothing else uses, not even another run: who listens in the first one of some has all of them, but for what a run that was killed left open. */
 export function newPort() {
-  for (let i = process.pid; port % PORTS === 0; i++) {
+  for (let i = process.pid; ; i++) {
+    for (; port % PORTS; port++) {
+      const found = listenIn(port);
+      found?.stop(true);
+      if (found) return port++;
+    }
     if (i - process.pid === 500) throw new Error("no port is free");
     const first = 20_000 + (i % 500) * PORTS;
-    try {
-      Bun.listen({ hostname: "127.0.0.1", port: first, socket: { data() {} } }).unref();
-      port = first + 1;
-    } catch {} // somebody has them
+    const mine = listenIn(first);
+    mine?.unref();
+    port = mine ? first + 1 : 0;
   }
-  return port++;
 }
 export const PASSWORD = "secret";
 
@@ -79,17 +83,20 @@ export function addViews(guri) {
   guri.onChange();
 }
 
-/** Channels that are tasks, with a goal as all of them have, as plain data: `tasks` has the `task` of each one by its path, and `answers` what the person answered or archived. */
-export function addTasks(guri, tasks) {
+/** What an agent writes to open a chat with another one, or with guri. */
+export const chatWith = ({ agent = "guri", name, ...more }) => ["call", { path: "POST /channels", input: JSON.stringify({ channel: `@${agent}${name ? `/${name}` : ""}`, ...more }) }];
+
+/** Channels that are chats, with a goal as all of them have, as plain data: `chats` has the `progress` of each one by its path, and `answers` what the person answered or archived. */
+export function addChats(guri, chats) {
   const { channelRows } = guri;
-  guri.channelRows = () => channelRows().map((row) => tasks[row.path] ? { ...row, goal: row.goal || "it is done" } : row);
-  const { rowOf } = guri.tasks;
-  guri.tasks.rowOf = (id) => {
-    const task = tasks[guri.channelPath(id)];
-    return task ? { waits: [], from: null, column: { working: "in progress", done: "done", archived: undefined, needs: "blocked", waiting: "blocked" }[task.state], ...task } : rowOf(id);
+  guri.channelRows = () => channelRows().map((row) => chats[row.path] ? { ...row, goal: row.goal || "it is done" } : row);
+  const { rowOf } = guri.chats;
+  guri.chats.rowOf = (id) => {
+    const chat = chats[guri.channelPath(id)];
+    return chat ? { waits: [], from: null, column: { working: "in progress", done: "done", archived: undefined, needs: "blocked", todo: "to do", waiting: "blocked", stopped: "blocked" }[chat.state], ...chat } : rowOf(id);
   };
   const answers = globalThis.answersForTests = [];
-  addPlugin(guri.dir, "tasks", "export const answer = ({ id, answers }) => { globalThis.answersForTests.push({ id, answers }); return { id }; }; export const archive = ({ channel }) => { globalThis.answersForTests.push({ channel: Number(channel) }); return {}; };", {
+  addPlugin(guri.dir, "chats", "export const answer = ({ id, answers }) => { globalThis.answersForTests.push({ id, answers }); return { id }; }; export const archive = ({ channel }) => { globalThis.answersForTests.push({ channel: Number(channel) }); return {}; };", {
     "POST /channels/:channel/answers": { function: "answer", by: "person", help: "for the tests" },
     "POST /channels/:channel/archive": { function: "archive", by: "person", help: "for the tests" },
   });
@@ -123,7 +130,7 @@ export function close(guri) {
 /** Opens the file and the port that the screens use: `guri.url` is the address of the port, and `guri.close()` ends both. */
 export function createGateway(dir, port = newPort()) {
   const guri = createGuri(dir);
-  guri.saveConfig(guri.config = { ...guri.config, listen: `127.0.0.1:${port}` });
+  guri.saveConfig(guri.config = { ...guri.config, server: { ...guri.config.server, listen: `127.0.0.1:${port}` } });
   guri.close = serve(guri);
   return guri;
 }

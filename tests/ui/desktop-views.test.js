@@ -89,7 +89,7 @@ test("a link goes to its page, and creates it if there is none", async () => {
   await sees("Food");
   guri.editChannel(guri.channelId("wiki/food"), { goal: "where to eat" }, "emilia");
   await sees("Goal: where to eat");
-  await press("lisbon trip");
+  await press("Lisbon trip");
   await sees("We go in ");
 });
 
@@ -97,7 +97,7 @@ test("Ctrl+X gives the arrows what is on the page", async () => {
   await key("down");
   await key("enter"); // the first link
   await sees("Nothing here yet.");
-  await press("lisbon trip");
+  await press("Lisbon trip");
   await sees("We go in ");
 });
 
@@ -115,15 +115,15 @@ test("a page goes back to what it said before", async () => {
 test("the headings of a page go to their place, and below it is who links to it", async () => {
   const channel = guri.channelId("wiki/food");
   await guri.call("PATCH /wiki/pages", { channel, text: "# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
-  await desktop.hear({ act: ["center", "follow", `page ${channel}`] });
+  await press("Food");
   await sees("On this page");
-  const bread = desktop.nodes().find(({ key: name }) => name === "to heading 1");
+  const bread = desktop.nodes().find(({ key: name }) => name === "row heading 1");
   for (const _ of [1, 2]) {
     desktop.sent.length = 0;
     await desktop.hear({ act: bread.do });
     await until(() => desktop.said("top") === "heading 1");
   }
-  await press("lisbon trip");
+  await press("Lisbon trip");
   await sees("Links to this page");
   await desktop.hear({ act: desktop.nodes().find(({ key: name }) => name === "row 0 0").do });
   await sees("Grilled");
@@ -133,20 +133,22 @@ test("the pages are found by what they say", async () => {
   await key("/");
   await write("grilled");
   await sees("Fish Grilled Bread");
+  await sees("Pages");
   await key("enter");
   await sees("On this page");
-  await press("lisbon trip");
+  await press("Lisbon trip");
   await sees("We go in ");
 });
 
 test("a page gets another name, and one inside it, from its options", async () => {
   const more = async (name, option) => {
-    await desktop.hear({ act: ["center", "inside", guri.channelId(name)] });
+    const id = guri.channelId(name);
+    await desktop.hear({ act: ["options", id, `row ${id}`, "left"] });
     await press(option);
     await until(() => focus() === "naming");
   };
   await more("wiki/food", "Rename…");
-  expect(desktop.text("naming")).toBe("food");
+  expect(desktop.text("naming")).toBe("Food");
   desktop.state.window.write("naming", "");
   await write("places to eat");
   await key("enter");
@@ -164,14 +166,14 @@ test("a page gets another name, and one inside it, from its options", async () =
 
 test("Ctrl+O has the options of the page that the arrows chose", async () => {
   await press("Wiki");
-  await key("up");
-  await key("up"); // over the one that makes a page
-  const chosen = desktop.nodes().find(({ key: name, ring }) => ring && /^page \d/.test(name)).key;
+  await key("left"); // to the pages, which are at the left
+  await key("down");
+  const chosen = desktop.nodes().find(({ key: name, ring }) => ring && /^row \d/.test(name)).key;
   await key("ctrl+o");
   await press("New page inside…");
   await write("notes");
   await key("enter");
-  await until(() => guri.exists(`${guri.channelPath(Number(chosen.slice("page ".length)))}/notes`));
+  await until(() => guri.exists(`${guri.channelPath(Number(chosen.slice("row ".length)))}/notes`));
 });
 
 test("[[ completes the name of a page, with the keys and with the mouse", async () => {

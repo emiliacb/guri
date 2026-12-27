@@ -6,7 +6,7 @@ const open = (channel) => [{ title: "open", path: "GET /channels/:channel", inpu
 const data = {
   "GET /list": { title: "Notes", rows: [{ id: 1, title: "later", status: "doing", actions: open(1) }, { id: 2, title: "now", actions: [...open(2), { title: "stop", key: "s", path: "x" }] }] },
   "GET /board": { kind: "board", columns: [{ title: "a", cards: [{ id: 1, title: "one", agent: "guri", actions: open(1) }, { id: 2, title: "two", agent: "claude", actions: open(2) }] }, { title: "b" }, { title: "c", cards: [{ id: 3, title: "three", agent: "claude", actions: open(3) }] }] },
-  "GET /wiki": { kind: "pages", pages: [{ name: "Home", title: "Wiki", channel: 5, link: "wiki" }, { name: "Trip", channel: 6 }], page: { channel: 5, title: "Wiki", body: { id: 1, text: "see [[trip]] and [[New one]]", from: "2.1", edited: true }, tasks: [] } },
+  "GET /wiki": { kind: "pages", pages: [{ name: "Home", title: "Wiki", channel: 5, link: "wiki" }, { name: "Trip", channel: 6 }], page: { channel: 5, title: "Wiki", body: { id: 1, text: "see [[trip]] and [[New one]]", from: "2.1", edited: true }, chats: [] } },
 };
 let did, app, center;
 beforeEach(() => {
@@ -83,12 +83,12 @@ test("a channel that a view of pages keeps is a page", () => {
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
 });
 
-test("a page has its tasks until they are over", () => {
+test("a page has its chats until they are over", () => {
   const { page } = data["GET /wiki"];
-  data["GET /wiki"].page = { ...page, tasks: [7, 8, 9] };
-  app.places = () => [{ id: 7, name: "one", task: { state: "working" } }, { id: 8, name: "two", task: { state: "done" } }, { id: 9, name: "three", task: { state: "archived" } }];
+  data["GET /wiki"].page = { ...page, chats: [7, 8, 9] };
+  app.places = () => [{ id: 7, name: "one", progress: { state: "working" } }, { id: 8, name: "two", progress: { state: "done" } }, { id: 9, name: "three", progress: { state: "archived" } }];
   app.state.channel = 5;
-  expect(center.shown().page.tasks.map(({ id }) => id)).toEqual([7]);
+  expect(center.shown().page.chats.map(({ id }) => id)).toEqual([7]);
   data["GET /wiki"].page = page;
 });
 
@@ -104,6 +104,14 @@ test("what a page said before is restored only when it is seen, and not over wha
   press("enter", "r");
   await Bun.sleep(0);
   expect([saved, center.covers(), app.state.notice]).toEqual([["one"], false, expect.stringContaining("ana changed it before you")]);
+});
+
+test("the profile of whoever wrote a message covers the conversation, and the one of nobody does not open", () => {
+  center.openProfile("system");
+  expect(center.shown()).toBeUndefined();
+  center.openProfile("guri");
+  expect(center.shown()).toMatchObject({ kind: "profile", name: "guri", role: "Agent · one", about: expect.stringContaining("Ask an agent") });
+  expect([center.covers(), center.leave(), center.covers()]).toEqual([true, true, false]);
 });
 
 test("a link has its name without the spaces around it, and a code has none", () => {

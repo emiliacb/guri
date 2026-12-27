@@ -1,8 +1,8 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, threadOf, when, withTasks, workTexts, writtenBy } from "guri/ui";
+import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, threadOf, when, withChats, workTexts, writtenBy } from "guri/ui";
 import { around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
-import { tasksNode } from "./tasks.js";
+import { chatsNode } from "./chats.js";
 
 export const WIDE = 760;
 export const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one
@@ -10,6 +10,9 @@ export const PAGE = 150; // how many messages are drawn, and how many more when 
 const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 const line = (words, key) => row({ key, wide: true, gap: 12, pt: 20 }, col({ grow: 1, h: 1, fill: "line" }), text(words, { size: 12, weight: 500, color: "quiet" }), col({ grow: 1, h: 1, fill: "line" }));
+
+/** The picture or the name of who wrote, which opens their profile. */
+const faceNode = (key, name, node) => row({ key, role: "button", label: `Profile of ${name}`, radius: 8, do: ["center", "profile", name] }, node);
 
 /** The place of who writes, and what goes at its right. */
 const block = (key, chosen, side, ...body) => row({ key, middle: false, gap: 12, wide: true, group: true, chosen, role: "article" }, col({ w: 34 }, side), col({ grow: 1, basis: 0, shrink: true }, body));
@@ -36,7 +39,7 @@ function pinnedNode(app, { id, author, content: { text: said } }) {
     row({ maxw: WIDE, wide: true, gap: 10 }, avatar(app, author), text(said.replace(/\s+/g, " "), { size: 13, color: "quiet", lit: "text", cut: true, shrink: true })));
 }
 
-function messageNode(app, message, again, { picked, chosen, edits, peek, tasks, passed, top }) {
+function messageNode(app, message, again, { picked, chosen, edits, peek, chats, passed, top }) {
   const { id, person, author, at, thread, content: { system, child, text: said, images, sticker, quote } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
@@ -45,13 +48,13 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, tasks, 
   const change = canEdit(message) && iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { help: null, size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` });
   const keeps = canKeep(app, message) && iconButton("plus", "Save this sticker", ["center", "follow", key, "s"], { size: 16, w: 26, h: 26, fill: "back", key: `keep ${id}` });
   const acts = row({ pin: [-4, 0, null, null], hovered: true }, iconButton("reply", "Quote", ["answer", id, "q"], { size: 14, w: 26, h: 26, fill: "back", key: `quote ${id}` }), iconButton("message", "Thread", ["answer", id, "t"], { size: 14, w: 26, h: 26, fill: "back", key: `thread ${id}` }), change, keeps);
-  const words = tasks ? [tasks] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
+  const words = chats ? [chats] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
     quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), acts,
   ];
   const passes = isAsked(message) && { passed: ["passed", id], above: passed.has(id), top: top - 4 };
   if (again) return col({ pt: 10, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, text(clock(at), { size: 11, line: 23, tabular: true, color: "quiet", hovered: true, help: new Date(at).toLocaleString("en-GB") }), ring, words));
-  return col({ pt: 14, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, alone ? undefined : avatar(app, author, 34), ring,
-    row({ gap: 8, baseline: true, middle: false }, text(alone ? "guri" : author, alone ? { size: 14, line: 18.9, weight: 500, color: "quiet" } : { size: 15, line: 20.25, weight: 600 }), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" })), words));
+  return col({ pt: 14, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, alone ? undefined : faceNode(`face ${id}`, author, avatar(app, author, 34)), ring,
+    row({ gap: 8, baseline: true, middle: false }, alone ? text("guri", { size: 14, line: 18.9, weight: 500, color: "quiet" }) : faceNode(`name ${id}`, author, text(author, { size: 15, line: 20.25, weight: 600 })), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" })), words));
 }
 
 /** What the agent does now, which changes each second, apart from the conversation. */
@@ -72,10 +75,10 @@ function emptyNode(app) {
   const { state } = app;
   const name = app.placeName(state.channel);
   const who = name.startsWith("@") && name.slice(1).split("/")[0];
-  const { task } = app.places().find(({ id }) => id === state.channel) ?? {};
+  const { progress } = app.places().find(({ id }) => id === state.channel) ?? {};
   const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), choices.length > 0 && row({ gap: 8, pt: 14, flow: true, center: true }, choices));
   const say = (words) => button(words, ["say", words]);
-  if (task) return page(avatar(app, task.agent, 34), name.split("/").at(-1), `Here you see how ${task.agent} does this\ntask. What you write below, it reads.`);
+  if (progress) return page(avatar(app, progress.agent, 34), name.split("/").at(-1), `Here you see how ${progress.agent} works on this goal.\nWhat you write below, it reads.`);
   if (who) return page(avatar(app, who, 34), name.slice(1), isAgent(app, who) ? "This conversation is private.\nWrite below and it answers here." : "Only the two of you read this conversation.", ...(isAgent(app, who) && !name.includes("/") ? [say("What can you do?"), say("What did you do today?")] : []));
   return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.");
 }
@@ -83,23 +86,23 @@ function emptyNode(app) {
 /**
  * @param {any} app
  * @param {any[]} messages the ones to draw
- * @param {{ picked?: number, chosen?: string, size: number, far: boolean, passed: Set<number>, top: number, edits: any, open: (key: string) => boolean, peek: (child: any) => any }} how the subchannel and the message that the arrows chose, how many are drawn, whether the end is far, the messages above the screen, where it begins, what createEdits() gives, whether a group of tasks is open, and what createPeeks() gives
+ * @param {{ picked?: number, chosen?: string, size: number, far: boolean, passed: Set<number>, top: number, edits: any, open: (key: string) => boolean, peek: (child: any) => any }} how the subchannel and the message that the arrows chose, how many are drawn, whether the end is far, the messages above the screen, where it begins, what createEdits() gives, whether a group of chats is open, and what createPeeks() gives
  */
 export function threadTree(app, messages, { picked, chosen, size, far, passed, top, edits, open, peek }) {
   const work = app.work(app.state.channel);
-  const items = withTasks(threadOf(messages, Boolean(work)));
-  const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, tasks, at }) => {
+  const items = withChats(threadOf(messages, Boolean(work)));
+  const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, chats, at }) => {
     if (type === "day") return line(dayName(at), key);
     if (type === "cleared") return line("Agents start fresh from here", key);
-    if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", false, avatar(app, work.bot, 34), text(work.bot, { size: 15, line: 20.25, weight: 600 }), part("work")));
-    const cards = tasks && tasksNode(app, tasks.map((one) => one.content.child), { key: `tasks ${message.id}`, open: open(`tasks ${message.id}`), picked: tasks.find((one) => one.id === picked)?.content.child.id });
-    return messageNode(app, message, again, { picked, chosen, edits, peek, tasks: cards, passed, top });
+    if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", false, faceNode("face now", work.bot, avatar(app, work.bot, 34)), faceNode("name now", work.bot, text(work.bot, { size: 15, line: 20.25, weight: 600 })), part("work")));
+    const cards = chats && chatsNode(app, chats.map((one) => one.content.child), { key: `chats ${message.id}`, open: open(`chats ${message.id}`), picked: chats.find((one) => one.id === picked)?.content.child.id });
+    return messageNode(app, message, again, { picked, chosen, edits, peek, chats: cards, passed, top });
   });
   const isEmpty = !messages.length && !work;
   const machines = quietOf(app).length > 0 && part("machines");
   const pinned = messages.slice(-size).findLast((one) => isAsked(one) && passed.has(one.id));
   return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], far, ...(items.length > size && { early: ["before"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
-      isEmpty ? [emptyNode(app), machines] : col({ maxw: WIDE, wide: true, together: true, selected: ["selected"], key: "messages" },
+      isEmpty ? [emptyNode(app), machines] : col({ maxw: WIDE, wide: true, together: true, key: "messages" },
         nodes, machines))), pinned && pinnedNode(app, pinned));
 }

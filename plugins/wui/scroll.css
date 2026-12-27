@@ -12,7 +12,7 @@
 
 @supports (animation-timeline: scroll()) {
   :root { --fade: 24px; }
-  :where(#scroll, #recent, .page, .list, .options, #door, #field, ui-toast-title, [data-phone] .views) {
+  :where(#scroll, #recent, .page, .list, .tree, .options, #door, #field, ui-toast-title, [data-phone] .views) {
     --down: linear-gradient(transparent var(--covered, 0px), #000 calc(var(--covered, 0px) + var(--fade-start)), #000 calc(100% - var(--fade-end)), transparent);
     mask: var(--down);
     animation: fade-start linear both, fade-end linear both;
@@ -65,11 +65,12 @@
     animation-range: calc(100% - var(--fade)) 100%;
   }
   :where(.menu, .dialog, #waiting, .archive, #question) { scroll-padding-block: var(--fade); }
+  #right .archive { --ground: var(--side); }
   .menu { --above: 5px; --beside: 5px; --below: 5px; }
   .dialog { --above: 20px; --beside: 20px; --below: 20px; }
   #question { --above: 14px; --beside: 14px; --below: 14px; }
   #waiting { --ground: var(--side); --above: 0px; --beside: 0px; --below: 0px; }
-  .archive { --ground: var(--side); --above: 6px; --beside: 10px; --below: 8px; }
+  .archive { --above: 6px; --beside: 10px; --below: 8px; }
   .keys::before, .keys::after, [data-phone] .views::before, [data-phone] .views::after { content: none; }
 
   [data-phone] {
@@ -81,7 +82,7 @@
       animation-timeline: scroll(self y);
       animation-range: 0px var(--fade);
     }
-    .drawer .list { mask: none; }
+    .drawer :is(.list, .tree) { mask: none; }
     .foot::before, .drawer .archive:not(:empty) {
       animation: fade-end linear both;
       animation-timeline: scroll(nearest y);

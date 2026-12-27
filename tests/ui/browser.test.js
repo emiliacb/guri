@@ -9,7 +9,7 @@ const { boxOf, cdp, click, clickOn, close, errors, has, isHome, login, mouse, op
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   await open();
 }, 30_000);
@@ -363,12 +363,20 @@ test("it draws the Markdown of a message, with no HTML in it and without a wider
   await value('document.querySelector("#field").value = ""');
 });
 
-test("a whole message is copied as it was written, and a part of one as it is seen", async () => {
+test("what is selected is only copied when somebody asks, a whole message as it was written and a part of one as it is seen", async () => {
+  const has = () => value("navigator.clipboard.readText()");
+  await value('navigator.clipboard.writeText("from before")');
+  let before = "from before";
   const ends = (index) => value(`((text) => { const range = document.createRange(); range.selectNodeContents(text); const boxes = [...range.getClientRects()].filter(({ width }) => width); const [first, last] = [boxes[0], boxes.at(-1)]; return [{ x: first.left + 1, y: first.top + 5 }, { x: last.right - 1, y: last.bottom - 5 }]; })([...document.querySelectorAll("#thread .text")].at(${index}))`);
   const copies = async (from, to, text) => {
+    await value("getSelection().removeAllRanges()"); // or the mouse would take the text that is selected
     await mouse("mousePressed", from);
     await mouse("mouseMoved", to);
     await mouse("mouseReleased", to);
+    await settled();
+    expect(await has()).toBe(before);
+    before = text;
+    await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "c", code: "KeyC", windowsVirtualKeyCode: 67, modifiers: process.platform === "darwin" ? 4 : 2, commands: ["copy"] });
     await until(() => value(`navigator.clipboard.readText().then((copied) => copied === ${JSON.stringify(text)})`), text);
   };
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1300, height: 1000, deviceScaleFactor: 1, mobile: false });
@@ -377,6 +385,10 @@ test("a whole message is copied as it was written, and a part of one as it is se
   await copies(start, end, MARKDOWN);
   await copies(asked, end, `@guri draw\nguri\n${MARKDOWN}`);
   await copies(start, { x: start.x + 300, y: start.y }, "The plan");
+  expect(await value("String(getSelection())")).toBe("The plan");
+  await press("x", "x");
+  expect(await value('[document.activeElement.id, document.querySelector("#field").value].join()')).toBe("field,x");
+  await value('document.querySelector("#field").value = ""');
 });
 
 const pasteImage = () => value(`(async () => { const canvas = new OffscreenCanvas(9, 9); canvas.getContext("2d").fillRect(0, 0, 9, 9); const files = new DataTransfer(); files.items.add(new File([await canvas.convertToBlob()], "a.png", { type: "image/png" })); const field = document.querySelector("#field"); field.focus(); field.dispatchEvent(new ClipboardEvent("paste", { clipboardData: files, bubbles: true, cancelable: true })); })()`);

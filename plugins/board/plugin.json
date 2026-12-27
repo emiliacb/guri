@@ -1,6 +1,6 @@
 {
-  "about": { "title": "Board", "help": "What the agents do for you, in columns" },
-  "GET /board": { "function": "board", "by": "person", "help": "your tasks, in the columns To do, In progress, Blocked and Done", "view": "Board", "kind": "board", "icon": "board", "place": "center", "order": 0, "tasks": true },
-  "GET /board/settings": { "function": "settings", "by": "owner", "settings": "plugins", "help": "which model writes the summaries of the tasks" },
-  "PATCH /board/settings": { "function": "saveSettings", "by": "owner", "params": ["summaries"], "help": "choose the model that writes the summaries of the tasks, or off" }
+  "about": { "title": "Board", "help": "What the agents do for you, in columns", "fields": ["summaries"] },
+  "GET /board": { "function": "board", "by": "person", "help": "your chats with agents, in the columns To do, In progress, Blocked and Done", "view": "Board", "kind": "board", "icon": "board", "place": "center", "order": 0, "chats": true },
+  "GET /board/settings": { "function": "settings", "by": "owner", "settings": "plugins", "help": "which model writes the summaries of the chats" },
+  "PATCH /board/settings": { "function": "saveSettings", "by": "owner", "params": ["summaries"], "help": "choose the model that writes the summaries of the chats, or off" }
 }

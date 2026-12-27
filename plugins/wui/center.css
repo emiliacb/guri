@@ -26,22 +26,25 @@
 .board section { min-width: 0; }
 .board section > p { padding: 0 4px; font-size: 13px; }
 .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.task-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
-.task-card b { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.task-card :is(.goal, .says) { overflow-wrap: anywhere; text-wrap: pretty; }
-.task-card .goal { color: var(--quiet); }
-.task-card .says { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.task-card .goes { overflow: hidden; color: var(--quiet); text-overflow: ellipsis; white-space: nowrap; }
+.goal-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
+.goal-card b { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.goal-card :is(.goal, .says) { overflow-wrap: anywhere; text-wrap: pretty; }
+.goal-card .goal { color: var(--quiet); }
+.goal-card .says { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.goal-card .goes { overflow: hidden; color: var(--quiet); text-overflow: ellipsis; white-space: nowrap; }
 .board section:last-child .avatar { opacity: 0.55; }
+.profile { display: flex; gap: 12px; align-items: center; margin: 14px 0; }
+.profile h1 { overflow-wrap: anywhere; }
+.of-profile .about { font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .board section:last-child b { color: var(--quiet); }
 .since { flex: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
-[data-by="keys"] .task-card.chosen { border-color: transparent; outline: 2px solid var(--accent); outline-offset: -2px; }
-[data-by="keys"] .task-card.held { box-shadow: 0 6px 18px #0000002e; }
-@media (hover: hover) and (pointer: fine) { .task-card:hover { border-color: var(--strong); } }
+[data-by="keys"] .goal-card.chosen { border-color: transparent; outline: 2px solid var(--accent); outline-offset: -2px; }
+[data-by="keys"] .goal-card.held { box-shadow: 0 6px 18px #0000002e; }
+@media (hover: hover) and (pointer: fine) { .goal-card:hover { border-color: var(--strong); } }
 .board section { border-radius: 14px; transition: background-color 120ms ease-out; }
 .board section.over { background: var(--hover); box-shadow: 0 0 0 5px var(--hover); }
-.task-card.taken { opacity: 0.35; }
-.task-card.carried { position: fixed; z-index: 50; pointer-events: none; box-shadow: 0 10px 28px #00000038; will-change: transform; }
+.goal-card.taken { opacity: 0.35; }
+.goal-card.carried { position: fixed; z-index: 50; pointer-events: none; box-shadow: 0 10px 28px #00000038; will-change: transform; }
 .of-board.carrying .board { align-items: stretch; }
 .of-board.carrying { cursor: grabbing; scroll-snap-type: none; user-select: none; -webkit-user-select: none; }
 @media (max-width: 759.98px) {
@@ -56,11 +59,11 @@
 /* ─── Whose work it is ─── */
 
 .agents { position: relative; display: flex; flex: none; gap: 2px; max-width: 50%; overflow-x: auto; scrollbar-width: none; }
-.agent { position: relative; display: grid; flex: none; place-items: center; min-width: 38px; height: 34px; padding: 0 7px; border-radius: 9px; color: var(--quiet); font-size: 13px; font-weight: 500; }
+.agent { position: relative; display: grid; flex: none; place-items: center; min-width: 46px; height: 46px; border-radius: 12px; color: var(--quiet); font-size: 13px; font-weight: 500; }
 .agent[aria-pressed="true"] { background: var(--selected); color: var(--text); }
-.agent .news { position: absolute; top: 6px; right: 6px; box-shadow: 0 0 0 2px var(--back); }
+.agent .avatar { width: 32px; height: 32px; border-radius: 9px; }
+.agent .news { position: absolute; top: 5px; right: 5px; box-shadow: 0 0 0 2px var(--back); }
 @media (hover: hover) and (pointer: fine) { .agent:hover:not([aria-pressed="true"]) { background: var(--hover); } }
-@media (max-width: 759.98px), (pointer: coarse) { .agent { min-width: 40px; height: 40px; } }
 [data-phone] {
   .agents { gap: 16px; max-width: none; padding: 14px 18px 8px; overscroll-behavior-x: contain; }
   .agent { width: 52px; height: 52px; padding: 0; border-radius: 16px; background: var(--selected); }
@@ -73,19 +76,14 @@
 /* ─── A page of the wiki ─── */
 
 .of-pages { --over: 28px; --under: 40px; padding: var(--over) max(20px, (100% - 900px) / 2) var(--under); } /* what sticks to a side counts from them */
-.wiki { display: grid; grid-template: "find text" auto "pages text" 1fr / 190px minmax(0, 1fr); gap: 10px 44px; align-items: start; }
-.wiki > article { grid-area: text; }
-.wiki > .find { position: sticky; top: 0; margin: 0; font-size: 13.5px; text-align: left; }
-.wiki > .find kbd { color: var(--faint); font: inherit; }
-.pages { grid-area: pages; position: sticky; top: 42px; height: auto; max-height: calc(var(--height) - 141px); overflow: hidden auto; background: none; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
-.pages .plain { margin-top: 0; }
-.pages .nested .open { padding-left: 8px; }
+.wiki { max-width: 760px; margin-inline: auto; } /* or the lines are too long to read */
 .wiki h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
 .wiki :is(.text, .writes textarea, .note-center:not(.problem)) { font-size: 15px; line-height: 1.6; }
 @media (pointer: coarse) { .wiki :is(.text, .writes textarea, .note-center:not(.problem)) { font-size: 16px; } } /* or a phone makes the page bigger to write in it */
 .wiki .text h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .wiki header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .wiki header h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
 .page-acts { display: flex; justify-content: end; min-width: 122px; } /* as wide as Cancel and Save, so the title keeps its lines */
 .page-acts:has(.saves) .part-edit { display: none; }
 .wiki header:has(~ .writing), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
@@ -103,9 +101,6 @@
 .page-link.missing { color: var(--quiet); text-decoration: none; }
 .page-link.missing span { padding-bottom: 3px; background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px) 0 calc(100% - 2.5px) / 100% 1px no-repeat; box-decoration-break: clone; }
 [data-by="keys"] .page-link.chosen { outline: 2px solid var(--accent); outline-offset: 1px; }
-.pages .outline { margin-top: 20px; }
-.pages .outline .row, .pages .outline .open { height: 28px; font-size: 13.5px; }
-.pages .outline h2 { padding: 6px 8px; color: var(--quiet); font-size: 12px; font-weight: 600; }
 article .outline { display: none; }
 .wiki .text > :is(h1, h2, h3, h4, h5, h6):not(:first-child) { margin-top: 12px; }
 .wiki .text .stop { scroll-margin-top: 16px; }
@@ -123,10 +118,6 @@ article .outline { display: none; }
 .wiki article > .note-center:not(.problem) { margin-top: 0; }
 @media (max-width: 759.98px) {
   .of-pages { --over: 20px; --under: 20px; padding-inline: 14px; }
-  .wiki { grid-template: "find" "text" "pages" / minmax(0, 1fr); gap: 24px; }
-  .wiki > .find { position: static; }
-  .wiki > .find kbd { display: none; }
-  .pages .outline { display: none; }
   article .outline:not([hidden]) { display: block; }
   .outline summary { padding: 10px 0; color: var(--quiet); }
   .linked { align-items: center; min-height: 44px; }
@@ -134,7 +125,6 @@ article .outline { display: none; }
   .page-acts { justify-content: start; margin: 10px 0 6px; }
   .part .writes { grid-template-rows: auto 40px; }
   .part .changed { margin-bottom: 4px; }
-  .pages { position: static; max-height: none; padding-top: 14px; border-top: 1px solid var(--line); }
 }
 
 /* ─── What was changed ─── */

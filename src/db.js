@@ -11,6 +11,11 @@ export const FIELDS = ["status", "goal", "description", "deadline"];
 /** The status of the channels where a bot is answering. */
 export const WORKING = "working";
 
+/** The name that what a chat is opened with has in its first message, in chat.db. */
+export const SAVED = "task";
+/** What the first message of a chat has: `from` which channel it was opened, the chats that it `waits` for, and if a person started it `anyway`. The others have nothing. */
+export const opens = (message) => message?.content[SAVED];
+
 /** How a row of each table is named here. */
 const KEYS = { messages: "id", channels: "id", agents: "name", statuses: "name" };
 
@@ -135,16 +140,15 @@ export class Db {
   /** Changes the path of a channel, and of the ones inside. */
   moveChannel = (from, to) => this.sql("UPDATE channels SET path = $to || substr(path, length($from) + 1) WHERE path = $from OR substr(path, 1, length($from) + 1) = $from || '/'", { from, to });
 
-  /** @returns {{ id: number, path: string, status?: string, goal?: string, description?: string, deadline?: string }[]} in their order, with what each one has */
+  /** @returns {{ id: number, path: string, status?: string, goal?: string, description?: string, deadline?: string, position?: number }[]} in their order, with what each one has */
   channelRows = () => this.sql(`
-    SELECT id, path, status, goal, description, deadline FROM channels ORDER BY position IS NULL, position, path`).map((row) => Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null)));
+    SELECT id, path, status, goal, description, deadline, position FROM channels ORDER BY position IS NULL, position, path`).map((row) => Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null)));
   channels = () => this.sql("SELECT path FROM channels ORDER BY path").map(({ path }) => path);
   /** @returns {{ name: string, key: string | null, pinned: number, collapsed: number }[]} in their order */
   statuses = () => this.sql("SELECT name, key, pinned, collapsed FROM statuses ORDER BY pinned DESC, position");
 
   /** Puts one before another, or at the end, and numbers them all again. */
-  place(table, key, before) {
-    const rows = { channels: this.channelRows, agents: this.agents, statuses: this.statuses }[table]();
+  place(table, key, before, rows = { channels: this.channelRows, agents: this.agents, statuses: this.statuses }[table]()) {
     const others = rows.map((row) => row[KEYS[table]]).filter((other) => other !== key);
     const at = others.indexOf(before);
     others.splice(at < 0 ? others.length : at, 0, key);

@@ -181,7 +181,7 @@ function openChat(app) {
       rename: ({ run }) => own.rename ? { run: own.rename } : { key: "⌃R", run },
     };
     const channel = app.places().find((one) => one.id === id);
-    const options = own.where ? navigation.options(own.where, id) : optionsHere(navigation.options(undefined, id), { name: app.placeName(id), views: app.views(), ...own, create: Boolean(own.create) });
+    const options = own.where ? navigation.options(own.where, id) : optionsHere(navigation.options(undefined, id), { name: app.placeName(id), views: app.views(), ...own });
     const groups = options.map((group) => group.filter(({ is }) => is !== "inside").map((option) => ({ ...option, ...ways[option.is]?.(option) }))).filter((group) => group.length);
     const menu = openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
     const changes = (all) => all.flat().find(({ is }) => is === "changes");
@@ -256,17 +256,23 @@ function openChat(app) {
   });
 
   const address = createAddress(redraw);
-  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { add, redraw, close: focusField, menu: (one, from, own) => showMenu(one.title, one.channel, from, from, own) } });
+  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { redraw, close: focusField } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave, copy: copied } }) };
   const work = followWork(app, redraw);
   const waiting = createWaiting(document.getElementById("waiting"), app, work, takeBack);
   const question = createQuestionCard({ node: document.getElementById("question"), app, navigation, redraw });
   const quoting = createQuotingBar(document.getElementById("quoting"), navigation, redraw);
-  const sides = createSides({ chat, nodes, on: { byKeys: keys.are, close: release, redraw } });
+  const sides = createSides({ chat, nodes, on: {
+    byKeys: keys.are, redraw,
+    close() {
+      if (navigation.sidebar("left").asks) navigation.leave(); // or it would be out again
+      release();
+    },
+  } });
   const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
     where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
-    on: { menu: (row, place, from) => showMenu(row.title, row.id, place, from, { where, create: () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
+    on: { menu: (row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
   })]));
   const top = createHeader({
     header, goal, app, navigation,
@@ -289,7 +295,7 @@ function openChat(app) {
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
     on: { place: (from) => goTo(from), host: (from) => openMenu("Run it in", [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop },
   });
-  const places = createPlaces({ app, navigation, anchor: () => composer.place.offsetWidth ? composer.place : header, close: focusField });
+  const places = createPlaces({ app, navigation, anchor: ({ start, stays }) => (!start && !stays && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
@@ -299,15 +305,12 @@ function openChat(app) {
     const home = button("start", "start", element("b", "", "guri"));
     home.addEventListener("click", goHome);
     nodes.left.querySelector(".top").append(withHint(home, "Go to the start screen", signs(navigation.shortcuts.hintsOf("Anywhere", "home")[0].text.split(" ")[0])));
-    const find = button("find", "find", icon("search", { size: 15 }), element("span", "", "Go to or create…"));
-    find.ariaLabel = "Go to or create…"; // a phone only shows the icons
     const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), icon("chevrons-up-down", { size: 15 }));
     for (const [where, text] of [["left", "Hide the left sidebar"], ["right", "Hide the right sidebar"]]) { // a drawer is over the header, with the button that is there
       const hide = button("hide", "icon-button hide", icon(`panel-${where}`, { size: 17 }));
       hide.addEventListener("click", () => sides.toggle(where));
       nodes[where].querySelector(".top").append(withHint(hide, text));
     }
-    find.addEventListener("click", () => goTo(find, ""));
     me.ariaLabel = state.person;
     me.setAttribute("aria-haspopup", "menu");
     me.addEventListener("click", () => openMenu(state.person, [
@@ -315,7 +318,7 @@ function openChat(app) {
       ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
       [{ title: "Log out", image: "log-out", run: app.quit }],
     ], me, { side: "top", from: me, look: "mine", close: focusField }));
-    nodes.left.append(find, me);
+    nodes.left.append(me);
   }
 
   const clearRead = showNotifications(app, (channel) => {
@@ -352,7 +355,7 @@ function openChat(app) {
     if (isHome) recent.update();
     over.update(view);
     work.follow();
-    for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()));
+    for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused() || sidebar.asks()));
     const { left, right } = sidebars;
     top.update(sides.update({ left, right }), covers ? view : undefined);
     waiting.update();
@@ -384,13 +387,26 @@ function openChat(app) {
     if (!target.closest("input, textarea, #thread, .part, #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
   thread.addEventListener("pointerdown", ({ target, pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed && !target.closest("form"); });
-  addEventListener("pointerup", async () => {
+  addEventListener("pointerup", () => {
     if (!selecting) return;
-    const text = selectedText(getSelection(), conversation.messages());
     selecting = false;
-    await navigation.copy(text, copy);
-    if (!navigation.small()) focusField();
+    if (!navigation.small() && getSelection().isCollapsed) focusField();
     redraw();
+  });
+  addEventListener("copy", (event) => {
+    const selection = getSelection();
+    if (selection.isCollapsed || event.target.closest?.("input, textarea") || !selection.getRangeAt(0).intersectsNode(thread)) return;
+    const range = selection.getRangeAt(0).cloneRange();
+    event.clipboardData.setData("text/plain", selectedText(selection, conversation.messages()));
+    selection.removeAllRanges();
+    selection.addRange(range);
+    event.preventDefault();
+  });
+  addEventListener("keydown", (event) => { // what is selected has no keys, and they are for the field: it gets this one too
+    const { key, target } = event;
+    if (target.closest("input, textarea, button, a") || getSelection().isCollapsed || !page.hidden || ["Shift", "Control", "Alt", "Meta"].includes(key) || ((event.metaKey || event.ctrlKey) && ["a", "c", "insert"].includes(key.toLowerCase()))) return;
+    focusField();
+    if (!field.dispatchEvent(new KeyboardEvent("keydown", event))) event.preventDefault();
   });
   for (const event of ["resize", "focus", "blur"]) addEventListener(event, redraw);
   visualViewport.addEventListener("resize", redraw);

@@ -45,7 +45,7 @@ test("a bot reads the message that is answered whole, also an old one, and as it
 test("in a channel, who quotes an agent is answered by it, unless they name another one", async () => {
   const guri = createGuri();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, bots: ["guri", "helper"] } });
   await say(guri, "@guri hello");
   const answer = last(guri);
   await quote(guri, "why?", answer.id, "terminal");
@@ -89,7 +89,7 @@ test("a screen gets who wrote it and the start of what it says now, and again wh
   emilia.stop();
 });
 
-test("a thread in the conversation with an agent is a task, whose goal is the answer, and the second one goes to the same", async () => {
+test("a thread in the conversation with an agent is a chat, whose goal is the answer, and the second one goes to the same", async () => {
   const guri = createGuri();
   provider.answers = ["the plan"];
   await say(guri, "a plan", "guri/emilia");
@@ -102,7 +102,7 @@ test("a thread in the conversation with an agent is a task, whose goal is the an
   const { join } = await answer("Make it shorter, please, for all of us");
   expect(guri.channelPath(join)).toBe("guri/emilia/make it shorter please for");
   expect(last(guri, `c.id = ${plan.channel} AND m.author = 'guri'`).id).toBe(plan.id); // it answers only in the thread
-  expect(guri.tasks.rowOf(join)).toMatchObject({ agent: "guri", by: "emilia", from: plan.channel });
+  expect(guri.chats.rowOf(join)).toMatchObject({ agent: "guri", by: "emilia", from: plan.channel });
   expect(guri.channelRows().find(({ id }) => id === join).goal).toBe("Make it shorter, please, for all of us");
   expect(lastRead()).toContain("Make it shorter, please, for all of us\\n[It answers this message of guri in guri/emilia");
   expect(lastRead()).toContain("> the plan");
@@ -112,7 +112,7 @@ test("a thread in the conversation with an agent is a task, whose goal is the an
 
   const other = last(guri, `c.id = ${join}`);
   const inside = await answer("[image 0123456789abcdef.jpg]", { channel: join, quote: other.id });
-  expect(guri.channelPath(inside.join)).toBe("guri/emilia/task");
+  expect(guri.channelPath(inside.join)).toBe("guri/emilia/chat");
   expect(() => guri.quotes.thread("", { channel: plan.channel, author: "emilia", quote: 999 })).toThrow("there is no message");
   close(guri);
 });
@@ -125,7 +125,7 @@ test("in a channel a thread is a channel inside it, and its bot does not repeat 
   const thread = guri.quotes.thread("@guri is it?", { channel: secret, author: "emilia", quote: id });
   await settle(guri);
   expect(guri.channelPath(thread)).toBe("secret/guri is it");
-  expect(guri.tasks.has(thread)).toBe(false);
+  expect(guri.chats.has(thread)).toBe(false);
   expect(lastRead()).toContain("> the price is 10");
   guri.addMember("secret/guri is it", "ana");
   guri.send("@guri and now?", { channel: thread, author: "ana" });

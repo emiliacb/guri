@@ -136,7 +136,7 @@ test("an invitation asks for a yes, and gives a link to copy", async () => {
 
 test("a short one is always a field, with a way to save it once it changes", async () => {
   await press("section advanced");
-  await sees("The most that an agent can do for one answer");
+  await sees("The most that an agent does for one answer");
   const steps = () => desktop.nodes().find(({ t, label }) => t === "field" && label === "Steps");
   const canSave = () => desktop.nodes().some(({ key: name }) => name?.startsWith("save "));
   expect(canSave()).toBe(false);

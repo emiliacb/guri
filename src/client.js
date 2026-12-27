@@ -19,8 +19,8 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
   /** Throws what the gateway says that went wrong, with its `status`. */
   async function checked(response) {
     if (response.ok) return response;
-    const { error, account, needs } = await response.json().catch(() => ({ error: `the gateway answered ${response.status}` }));
-    throw Object.assign(new Error(error), { status: response.status, account, needs });
+    const { error, account, needs, join } = await response.json().catch(() => ({ error: `the gateway answered ${response.status}` }));
+    throw Object.assign(new Error(error), { status: response.status, account, needs, join });
   }
 
   const gateway = {

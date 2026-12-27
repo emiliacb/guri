@@ -11,7 +11,7 @@ const { key, press, sees, shown, said, text, write } = desktop;
 beforeAll(async () => {
   for (const path of ["terminal/trip", "sales"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   provider.answers = [MARKDOWN];
   await say(guri, "@guri show me the plan");
@@ -158,7 +158,7 @@ test("the arrows go to the channels, and Enter opens the chosen one", async () =
 test("the field over everything finds a channel, and creates one", async () => {
   await press("search");
   expect(desktop.focus()).toBe("find");
-  expect(desktop.nodes().find(({ key: name }) => name === "finder").over).toMatchObject({ key: "search", side: "top", gap: -32 });
+  expect(desktop.nodes().find(({ key: name }) => name === "finder").over).toMatchObject({ key: "search", side: "bottom", align: "end" });
   await write("termi");
   await key("enter");
   await until(() => said("title") === "#terminal");

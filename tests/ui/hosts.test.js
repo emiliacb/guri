@@ -1,7 +1,7 @@
 /** Choosing where what a person asks for runs, next to where they write, in the page, on a phone and in the terminal. What runs is in tests/unit/hosts.test.js. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addPlugin, createData, createGateway, provider, until } from "../setup.js";
+import { addPlugin, chatWith, createData, createGateway, provider, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
 const dir = createData();
@@ -15,7 +15,7 @@ const browser = createBrowser(guri);
 const { cdp, click, errors, has, login, open, opens, press, value, write } = browser;
 
 function setFar(far) {
-  guri.saveConfig(guri.config = { ...guri.config, far });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, far } });
   guri.readPaths();
   guri.onChange();
 }
@@ -81,7 +81,7 @@ test("the keys choose it too, and one that cannot be used says why", async () =>
 }, 30_000);
 
 test("without choosing one it is sent also if the usual one cannot be used, because it can be for a person", async () => {
-  const usual = (host) => { guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "/": { ...guri.config.channels["/"], host } } }); guri.onChange(); };
+  const usual = (host) => { guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, host } }); guri.onChange(); };
   usual("shut");
   await write("#sales");
   await opens("#sales");
@@ -92,17 +92,17 @@ test("without choosing one it is sent also if the usual one cannot be used, beca
   await has("#tools .place", "Far server");
 }, 30_000);
 
-test("a task says where it runs", async () => {
+test("a chat says where it runs", async () => {
   const end = Promise.withResolvers();
   provider.at = { "guri/emilia/prices": [end.promise] };
-  provider.answers = [[["call", { path: "POST /tasks", input: JSON.stringify({ goal: "the prices are in a list", text: "do it", name: "prices" }) }]], "I will do it."];
+  provider.answers = [[chatWith({ goal: "the prices are in a list", text: "do it", name: "prices" })], "I will do it."];
   await write("@guri find the prices");
-  await has("#thread .task-line", "Working now · Far server");
+  await has("#thread .goal-line", "Working now · Far server");
   await has("#right .row", "Thinking · Far server");
-  await shot("web-task-message");
-  await click("#thread .task-line");
+  await shot("web-chat-message");
+  await click("#thread .goal-line");
   await until(() => value('document.body.innerText.includes("Goal: the prices are in a list · Runs in Far server")'), "it over the conversation");
-  await shot("web-task");
+  await shot("web-chat");
   end.resolve("done");
   await write("#terminal");
   await opens("#terminal");
@@ -138,7 +138,7 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await sees("Gateway computer ▾");
   await type("\r");
   await wrote("from the start", "here");
-  await type("@guri/later\r"); // a new task, with its goal, runs in the place that is seen
+  await type("@guri/later\r"); // a new chat, with its goal, runs in the place that is seen
   await sees("The goal of @guri/later");
   await type("it is done\r");
   await wrote("it is done", "here");

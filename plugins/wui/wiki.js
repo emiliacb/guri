@@ -1,13 +1,10 @@
-/** A page of the wiki: the pages at its side, and its text, which anybody can change in its place. What a click does is in createCenter(). */
+/** A page of the wiki: its text, which anybody can change in its place. What a click does is in createCenter(). */
 import { linksIn, pageOf, when } from "/ui.js";
 import { createEdits } from "./edits.js";
 import { button, element } from "./element.js";
-import { attend, createNaming, smallField } from "./field.js";
-import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { messageNodes } from "./markdown.js";
-import { drawTasks } from "./tasks.js";
-import { withHint } from "./tooltip.js";
+import { drawChats } from "./chats.js";
 
 /** Puts a button in the place of each [[name]], but not in a code. */
 function linkPages(node, pages) {
@@ -25,50 +22,12 @@ function linkPages(node, pages) {
 /**
  * @param {any} app
  * @param {any} navigation
- * @param {{ menu: (page: any, from: Element, own: any) => void, add: (name: string, above: any) => Promise<boolean>, redraw: () => void, close: () => void }} on `menu` shows the options of a page, and `close` gives the keys back
+ * @param {{ redraw: () => void, close: () => void }} on `close` gives the keys back
  */
 export function createWiki(app, navigation, on) {
-  const { center } = navigation;
   const clickEdits = createEdits({ app, navigation, redraw: on.redraw, close: on.close });
-  const naming = createNaming(on.redraw); // a page that gets another name, or that gets one inside
-  let attended; // the field that already has the keys
 
-  /** The pages, with the field where a name is written. */
-  function treeOf(pages) {
-    const asked = naming.small();
-    const rows = pages.map((page) => asked?.renames === page.channel ? { asked, depth: page.depth } : page);
-    const above = pages.findIndex(({ channel }) => channel === asked?.inside);
-    if (above >= 0) rows.splice(above + 1, 0, { asked, depth: pages[above].depth + 1 });
-    const made = center.naming();
-    return made ? [...rows, { asked: made, depth: 0 }] : rows;
-  }
-
-  function drawTree(list, { pages, page }) {
-    keep(list, treeOf(pages), {
-      key: ({ asked, channel }) => asked ?? channel,
-      make({ asked }) {
-        if (asked) return element("div", "row naming", smallField(asked, asked === naming.small() ? naming : navigation));
-        const options = button("options", "act extra", icon("more", { size: 15 }));
-        return element("div", "row channel stop", button("run", "open", element("span", "name")), element("span", "acts", withHint(options, "What to do with this page")));
-      },
-      update(node, row) {
-        node.style.setProperty("--depth", row.depth);
-        if (row.asked) return;
-        const isOpen = row.channel === page?.channel;
-        Object.assign(node, { stop: `page ${row.channel}`, page: row });
-        node.classList.toggle("nested", row.depth > 0);
-        node.classList.toggle("current", isOpen);
-        node.firstChild.ariaCurrent = isOpen ? "page" : null;
-        node.firstChild.firstChild.textContent = row.depth || row.link !== "wiki" ? row.title : "Home";
-        node.lastChild.hidden = row.channel === null;
-      },
-    });
-    const input = list.querySelector(".small");
-    if (input && input !== attended) attend(input);
-    attended = input;
-  }
-
-  /** The headings of the page. They are at its side, and a phone has them over the text, because there the pages go below it. */
+  /** The headings of the page, which a phone has over the text. On a wide screen they are below the pages, in the left bar. */
   const outlineNodes = (outline) => outline.map(({ title, depth }, i) => {
     const node = Object.assign(element("div", "row channel stop", button("run", "open", element("span", "name", title))), { stop: `heading ${i}` });
     node.classList.toggle("nested", depth > 0);
@@ -83,11 +42,14 @@ export function createWiki(app, navigation, on) {
     const acts = element("div", "page-acts stop", button("edit", "button small-button part-edit", "Edit"));
     const body = element("section", "stop part body", Object.assign(button("run", "changed"), { key: "h", title: "What it said before" }), element("div", "text"));
     acts.stop = body.stop = "text";
-    return element("div", "", element("header", "", element("h1"), acts), element("details", "outline", element("summary", "", "On this page")), body);
+    const archived = element("p", "archived stop quiet", element("span", "", "This page is archived."), button("run", "button small-button", "Bring it back"));
+    archived.stop = "restore";
+    return element("div", "", element("header", "", element("h1"), acts), archived, element("details", "outline", element("summary", "", "On this page")), body);
   }
 
-  function drawPage(node, { text: message, title, body: { edited }, changed, outline }, pages) {
-    const [top, short, body] = node.children;
+  function drawPage(node, { text: message, title, body: { edited }, changed, outline, archived: gone }, pages) {
+    const [top, archived, short, body] = node.children;
+    archived.hidden = !gone;
     const [about, text] = body.children;
     const { content } = message;
     top.firstChild.textContent = title;
@@ -108,42 +70,25 @@ export function createWiki(app, navigation, on) {
     /** @param {any} view what createCenter() has in shown(). The `note` goes after the text */
     draw(node, view, note) {
       if (!node.wiki) {
-        const add = Object.assign(button("run", "icon-button stop", icon("plus", { size: 15 })), { stop: "new" });
-        const tree = element("nav", "pages", element("div", "row plain", element("h2", "", "Pages"), withHint(add, "New page")), element("div", "page-rows"), element("div", "outline"));
-        tree.ariaLabel = "Pages";
-        const find = Object.assign(button("run", "find stop", icon("search", { size: 15 }), element("span", "", "Search the pages…"), element("kbd", "", "/")), { stop: "search" });
-        node.wiki = element("div", "wiki", find, tree, element("article", "", element("div"), element("div", "task-lines"), element("p", "quiet"), element("div", "lists")));
+        node.wiki = element("div", "wiki", element("article", "", element("div"), element("div", "goal-lines"), element("p", "quiet"), element("div", "lists")));
         node.replaceChildren(node.wiki);
       }
-      const [, tree, article] = node.wiki.children;
+      const [article] = node.wiki.children;
       if (note.parentNode !== article) article.firstChild.after(note);
-      const [open, , tasks, doing, lists] = article.children;
+      const [open, , chats, doing, lists] = article.children;
       const { page, pages } = view;
       const work = app.work(app.state.channel);
-      const [, rows, outline] = tree.children;
-      const headings = page?.outline ?? [];
-      drawTree(rows, view);
-      outline.hidden = !headings.length;
-      if (isNew(outline, "rows", headings)) outline.replaceChildren(element("h2", "", "On this page"), ...outlineNodes(headings));
       if (isNew(lists, "rows", page?.lists)) lists.replaceChildren(...(page?.lists ?? []).map(listNode));
       keep(open, page ? [page] : [], { key: ({ channel }) => channel, make: pageNode, update: (one) => drawPage(one, page, pages) });
-      drawTasks(tasks, page?.tasks ?? [], app);
+      drawChats(chats, page?.chats ?? [], app);
       doing.hidden = !work;
       if (work && isNew(doing, "work", work.bot)) doing.replaceChildren(element("span", "pulse"), `${work.bot} is working on this page`);
     },
     /** @returns {boolean} whether the button was of a page */
     click(pressed) {
-      const { page } = pressed.closest(".row") ?? {};
-      if (pressed.act === "edit") {
-        const body = pressed.closest("header").parentNode.lastChild;
-        return clickEdits({ act: "edit", closest: () => body }, body.message);
-      }
-      if (pressed.act !== "options") return false;
-      on.menu(page, pressed, {
-        create: () => naming.ask({ inside: page.channel, start: "", hint: "name of the page", save: (name) => on.add(name, { name: app.placeName(page.channel) }) }),
-        rename: () => naming.ask({ renames: page.channel, start: page.name, hint: "name of the page", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: page.channel, name }) }),
-      });
-      return true;
+      if (pressed.act !== "edit") return false;
+      const body = pressed.closest("header").parentNode.lastChild;
+      return clickEdits({ act: "edit", closest: () => body }, body.message);
     },
   };
 }

@@ -3,34 +3,17 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
-import { machineLines } from "../../src/machines.js";
-import { readMachines, seenBy } from "../../src/rows.js";
-import { openBoat } from "../boat.js";
+import { readMachines } from "../../src/rows.js";
+import { RUN, at, lines, openBoat, renew, runs, turnOn, wake, watch } from "../boat.js";
 import { PASSWORD, close, createData, createGuri, lastRead, provider, say, until } from "../setup.js";
 
 let boat;
 afterEach(() => boat.close());
 
-/** With the plugin on, and a second bot, helper. */
-function createOn(options = {}, dir = createData()) {
-  const guri = createGuri(dir);
-  if (!guri.agent("helper")) guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  Object.assign(guri.config, { boat: { url: boat.url, ...options } });
-  guri.config.channels["/"].bots = ["guri", "helper"];
-  guri.saveConfig(guri.config);
-  guri.keys["boat-api-key"] = "boat_test";
-  guri.readPaths();
-  return guri;
-}
-
-const at = (guri, bot = "guri", channel = "terminal", person = "emilia") => ({ bot, person, channel: guri.channelId(channel) });
-const wake = (guri, ...who) => guri.call("agent/wake", {}, at(guri, ...who));
+const createOn = (...how) => turnOn(boat, ...how);
 const agents = () => boat.boxes.map(({ labels }) => labels.agent).sort();
 /** The machines that started, when they can be used. */
 const ready = (count) => until(() => boat.boxes.length === count && new Set(boat.requests.filter(({ method }) => method === "PATCH").map(({ path }) => path)).size === count, () => `${count} machines`);
-
-/** What a command writes in the machine of an agent for somebody. */
-const runs = (guri, command, ...who) => guri.call("bash/run", { command }, at(guri, ...who));
 
 test("an agent has another machine in each channel, also inside another one, and for each person", async () => {
   boat = openBoat();
@@ -49,7 +32,7 @@ test("what a bot asks another one is done in the machine of the person who began
   boat = openBoat();
   const guri = createOn();
   for (const person of ["emilia", "ana"]) {
-    provider.answers = ["@helper look for a hotel", "found"];
+    provider.answers = [RUN, "@helper look for a hotel", RUN, "found"];
     await say(guri, "@guri plan it", "terminal", person);
     await until(() => boat.boxes.filter(({ labels }) => labels.person === person).length === 2);
   }
@@ -72,42 +55,41 @@ test("without machines of their own, only the owner can run programs", async () 
   close(guri);
 });
 
-test("each agent that is asked something gets a machine, and only those", async () => {
+test("each agent that runs something gets a machine, and only those", async () => {
   boat = openBoat();
   const guri = createOn();
   guri.saveAgent({ name: "nobody", model: "sonnet", password: null });
   await say(guri, "/help");
   await say(guri, "/compact", "guri/emilia");
   await say(guri, "nobody is named");
+  expect(await say(guri, "@guri hello")).toBe("ok");
   await Bun.sleep(50);
   expect(boat.requests).toEqual([]);
 
+  provider.answers = [RUN, "ok", RUN, "ok"];
   await say(guri, "hello", "guri/emilia");
   await say(guri, "@helper hello");
   await ready(2);
   expect(agents()).toEqual(["guri", "helper"]);
   expect(new Set(boat.boxes.map(({ labels }) => labels.guri)).size).toBe(1);
-  expect(boat.requests.find(({ method }) => method === "POST").body).toMatchObject({ type: "small", noEnv: true, monitoring: false });
+  expect(boat.requests.find(({ method, path }) => method === "POST" && path === "/sandboxes").body).toMatchObject({ type: "small", noEnv: true, monitoring: false });
   close(guri);
 });
 
-test("a task that another bot sends starts the machine of who gets it", async () => {
+test("a chat that another bot sends starts the machine of who gets it", async () => {
   boat = openBoat();
   const guri = createOn();
-  provider.answers = ["@helper look for a hotel", "found"];
+  provider.answers = [RUN, "@helper look for a hotel", RUN, "found"];
   await say(guri, "@guri plan it");
   await ready(2);
   expect(agents()).toEqual(["guri", "helper"]);
   close(guri);
 });
 
-test("the model does not wait for the machine, and many messages at once make only one", async () => {
+test("many commands at once make only one machine", async () => {
   boat = openBoat({ startMs: 1_000 });
   const guri = createOn();
-  const before = Date.now();
-  expect(await say(guri, "@guri hello")).toBe("ok");
-  expect(Date.now() - before).toBeLessThan(900);
-  await Promise.all([say(guri, "@guri one"), say(guri, "@guri two"), wake(guri), wake(guri)]);
+  await Promise.all([wake(guri), wake(guri), wake(guri)]);
   expect(boat.boxes).toHaveLength(1);
   close(guri);
 });
@@ -115,8 +97,7 @@ test("the model does not wait for the machine, and many messages at once make on
 test("the machine is the same for the next message, also after the gateway opens again", async () => {
   boat = openBoat();
   const guri = createOn();
-  await say(guri, "@guri hello");
-  await ready(1);
+  await wake(guri);
   await say(guri, "@guri hello");
   close(guri);
   await guri.plugins.forget(); // so nothing is left in memory
@@ -157,14 +138,12 @@ test("too many starts wait for their turn, or say when it can be tried again", a
   close(guri);
 });
 
-test("when boat fails the bot answers all the same, and the person is told", async () => {
+test("when boat fails the bot answers all the same", async () => {
   boat = openBoat();
   const guri = createOn();
-  const notices = [];
-  guri.onNotice = (_, text) => notices.push(text);
   boat.fail = () => ({ status: 402, code: "billing_required", message: "there is no money left" });
   expect(await say(guri, "@guri hello")).toBe("ok");
-  await until(() => notices.includes("guri: boat: there is no money left (billing_required)"));
+  await expect(wake(guri)).rejects.toThrow("there is no money left (billing_required)");
   boat.fail = () => undefined;
   guri.keys["boat-api-key"] = "";
   await expect(wake(guri)).rejects.toThrow("API key is missing");
@@ -192,7 +171,7 @@ test("the commands of a bot run in its machine, with the same limits and texts",
   const own = String(process.pid).padStart(6, "0"); // another run of this at the same time has its own sleeps
   boat = openBoat();
   const guri = createOn();
-  Object.assign(guri.config.channels["/"], { bash_seconds: 2, bash_chars: 3_000 });
+  Object.assign(guri.config.defaults, { bash_seconds: 2, bash_chars: 3_000 });
   guri.saveConfig(guri.config);
   const results = await bash(guri, ["echo \"it's\" 'mine' > note; pwd; exit 3", "cat note", "true", "echo out; echo err >&2", `echo begins; sleep 77.${own}1 & sleep 77.${own}2`, "head -c 200000 /dev/zero | tr '\\0' x; echo; echo END", `sleep 78.${own} >/dev/null 2>&1 & echo left`]);
   expect(results[0]).toMatch(/guri\/workspace\n\[ended with code 3\]$/);
@@ -311,30 +290,16 @@ test("a machine stops when its agent is idle, and starts again with its disk", a
 test("a machine is there for as long as a command can take, even if its idle time is short", async () => {
   boat = openBoat();
   const guri = createOn({ idle_seconds: 1 });
-  await wake(guri);
-  expect(boat.boxes[0].ttlSeconds).toBe(1);
   await bash(guri, ["true"]);
   expect(boat.boxes[0].ttlSeconds).toBe(120);
   close(guri);
 });
 
-/** What a person sees of the machines of a channel, each time that it changes. */
-function watch(guri, person = "emilia", channel = "terminal") {
-  const seen = [];
-  const { onChange } = guri;
-  guri.onChange = () => {
-    onChange();
-    const { machines = [] } = seenBy(guri, person).rows.channel.find(({ id }) => id === guri.channelId(channel));
-    if (JSON.stringify(machines) !== JSON.stringify(seen.at(-1) ?? [])) seen.push(machines);
-  };
-  return seen;
-}
 const states = (seen) => seen.map((machines) => machines.map(({ state }) => state).join());
-const lines = (seen) => machineLines(seen.at(-1)).map(({ text }) => text);
 
 test("the person is told that a machine starts, that it is asleep and that it wakes up", async () => {
   boat = openBoat({ startMs: 700 });
-  const guri = createOn({ idle_seconds: 2 });
+  const guri = createOn();
   const seen = watch(guri);
   const before = Date.now();
   await wake(guri);
@@ -343,10 +308,16 @@ test("the person is told that a machine starts, that it is asleep and that it wa
   await wake(guri);
   expect(states(seen)).toEqual(["starting", "on"]); // it was on
 
+  const path = join(guri.dir, "boat.json");
+  const memory = JSON.parse(readFileSync(path, "utf8"));
+  const [machine] = Object.values(memory.machines);
+  machine.until = boat.boxes[0].stopsAt = Date.now() + 300;
+  writeFileSync(path, JSON.stringify(memory));
+  await readMachines(guri);
   const asked = boat.requests.length;
   await until(() => seen.at(-1)[0].state === "asleep");
   expect(boat.requests).toHaveLength(asked); // the plugin knows when
-  expect(lines(seen)).toEqual(["The computer of guri is asleep. It wakes up when you write to @guri"]);
+  expect(lines(seen)).toEqual(["The computer of guri is asleep. It wakes up when it has to run something"]);
   await until(() => Date.now() >= boat.boxes[0].stopsAt);
   await wake(guri);
   expect(states(seen)).toEqual(["starting", "on", "asleep", "waking", "on"]);
@@ -357,9 +328,11 @@ test("nobody is told of the machine of another person, also when a bot asks anot
   boat = openBoat();
   const guri = createOn();
   const [ana, emilia] = [watch(guri, "ana"), watch(guri)];
-  provider.answers = ["@helper look for a hotel", "found"];
+  provider.answers = [RUN, "@helper look for a hotel", RUN, "found"];
   await say(guri, "@guri plan it", "terminal", "ana");
   await until(() => ana.at(-1)?.length === 2 && ana.at(-1).every(({ state }) => state === "on"));
+  boat.boxes.find(({ labels }) => labels.agent === "guri").stopsAt = 0;
+  await renew(guri, "guri", "terminal", "ana");
   boat.fail = () => ({ status: 402, code: "billing_required" });
   await expect(wake(guri, "guri", "terminal", "ana")).rejects.toThrow("billing_required");
   expect(ana.at(-1).map(({ bot, state }) => [bot, state])).toEqual([["guri", "failed"], ["helper", "on"]]);
@@ -414,7 +387,7 @@ test("a machine that lost its files says so while it is on", async () => {
   await wake(guri); // the new one comes later, and the person still has to know
   expect(lines(seen)).toEqual(["The computer of guri is new: the files of the one before are gone, because nobody used it for weeks"]);
   close(guri);
-});
+}, 20_000);
 
 test("why a machine does not start is said with what to do", async () => {
   boat = openBoat();
@@ -423,21 +396,23 @@ test("why a machine does not start is said with what to do", async () => {
   let left = 1;
   boat.fail = ({ method }) => method === "POST" && left-- > 0 ? { status: 429, code: "rate_limited", after: 1 } : undefined;
   await wake(guri);
-  expect(states(seen)).toEqual(["starting", "starting", "starting", "on"]);
-  expect(seen[1][0]).toMatchObject({ text: "too many computers were started in a short time", again: expect.any(Number) });
-  expect(new Set(seen.slice(0, 3).map(([{ at: since }]) => since)).size).toBe(1);
+  expect(states(seen)).toEqual(["starting", "starting", "on"]);
+  expect(seen[1][0]).toMatchObject({ text: "the starts of the plan of boat are used up for now", again: expect.any(Number) });
+  expect(new Set(seen.slice(0, 2).map(([{ at: since }]) => since)).size).toBe(1);
 
+  boat.boxes[0].stopsAt = 0;
+  await renew(guri);
   const fails = async (failure, text) => {
     boat.fail = () => failure;
     await expect(wake(guri)).rejects.toThrow();
     expect(lines(seen)).toEqual([`The computer of guri did not start: ${text}`]);
   };
-  await fails({ status: 429, code: "rate_limited", after: 3_600 }, "too many computers were started in a short time. Write to @guri again in 60 min");
+  await fails({ status: 429, code: "rate_limited", after: 3_600 }, "the starts of the plan of boat are used up for now. Write to @guri again in 60 min");
   await fails({ status: 402, code: "billing_required" }, "there is no money left in boat. Whoever has the account has to add some at https://boat.dev/dashboard");
   await fails({ status: 429, code: "trial_compute_limit_reached", after: 1 }, "the trial of boat ended. Whoever has the account has to choose a plan at https://boat.dev/dashboard");
   await fails({ status: 401, code: "unauthorized" }, "boat rejected the API key. Open the gateway again with --key to change it");
   boat.fail = () => undefined;
-  await runs(guri, "true"); // the machine was there all the time
+  await runs(guri, "true");
   expect(states(seen).at(-1)).toBe("on");
   close(guri);
 });

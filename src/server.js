@@ -64,7 +64,7 @@ export function createScreens(guri) {
         const texts = new Map(rows.map((row) => [row.id, JSON.stringify(row)]));
         const news = rows.filter(({ id }) => sent.get(id) !== texts.get(id));
         for (const { id } of news) send(stream, event, texts.get(id));
-        if (event === "channel" && sent.size && news.some(({ task }) => task)) for (const { path, tasks } of guri.paths.values()) if (tasks) send(stream, "refresh", { path });
+        if (event === "channel" && sent.size && news.some(({ progress }) => progress)) for (const { path, chats } of guri.paths.values()) if (chats) send(stream, "refresh", { path });
         for (const id of sent.keys()) if (!texts.has(id)) send(stream, event, { id, gone: true });
         stream.sent[event] = texts;
       }
@@ -175,7 +175,7 @@ export function serve(guri) {
       if (output instanceof Response) return output;
       return output instanceof Blob ? new Response(output) : json(typeof output === "string" ? { text: output } : output ?? {});
     } catch (error) {
-      return json({ error: error.message, account: error.account, needs: error.needs }, error.status ?? 400);
+      return json({ error: error.message, account: error.account, needs: error.needs, join: error.join }, error.status ?? 400);
     }
   }
 
@@ -183,17 +183,17 @@ export function serve(guri) {
   rmSync(socket, { force: true });
   const mask = process.umask(0o177); // the file is created already closed to everybody else
   const file = listen({ unix: socket }, answer);
-  const proxies = () => guri.config.proxies ?? [];
+  const proxies = () => guri.config.server?.proxies ?? [];
   // Behind a proxy that config.json does not name, everybody comes from its address, and a stranger could make them all wait.
   const fromPort = (request, address) => answer(request, process.env.GURI_PROXIED && !proxies().length ? undefined : address);
   process.umask(mask);
   const stops = [() => clearInterval(beat), () => file.stop(true)];
 
-  const page = guri.config.web === false ? undefined : [...guri.paths.values()].find(({ browser }) => browser);
-  const address = process.env.GURI_LISTEN ?? guri.config.listen ?? (page && `127.0.0.1:${PORT}`);
+  const page = guri.config.server?.web === false ? undefined : [...guri.paths.values()].find(({ browser }) => browser);
+  const address = process.env.GURI_LISTEN ?? guri.config.server?.listen ?? (page && `127.0.0.1:${PORT}`);
   try {
     if (address) {
-      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.url, plugins: guri.plugins, page, api: fromPort, proxies });
+      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: fromPort, proxies });
       Object.assign(guri, { url: web.url, origins: web.origins });
       stops.push(web.stop);
     }

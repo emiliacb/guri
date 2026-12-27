@@ -104,8 +104,8 @@ test("a gateway without an address for a browser says what is missing", async ()
   const alone = createGuri();
   const who = { person: "emilia" };
   const [option] = (await alone.call("GET /github/apps/:agent", { agent: "guri" }, who)).options;
-  expect(option).toMatchObject({ type: "text", title: "Connect to GitHub", help: expect.stringContaining('Put "listen"') });
-  await expect(alone.call("POST /github/apps/:agent", { agent: "guri" }, who)).rejects.toThrow('Put "listen"');
+  expect(option).toMatchObject({ type: "text", title: "Connect to GitHub", help: expect.stringContaining('Put "server"') });
+  await expect(alone.call("POST /github/apps/:agent", { agent: "guri" }, who)).rejects.toThrow('Put "server"');
   alone.db.close();
   alone.lock.close();
 });
@@ -121,7 +121,7 @@ const call = (path, input = {}) => ["call", { path, input: JSON.stringify(input)
 const needs = (...repositories) => call("PUT /github/repositories", { repositories });
 
 test("without repositories, or before it says which ones it needs, git fails with the reason and never uses the login of the computer", async () => {
-  guri.config.channels["/"].bots = ["guri", "helper", "other"];
+  guri.config.defaults.bots = ["guri", "helper", "other"];
   guri.saveConfig(guri.config);
   github.repository("emilia-gh", "site");
   const [first, status, clone] = await uses([needs("site"), call("GET /github"), bash(`git clone ${github.url}/emilia-gh/site.git first`)]);
@@ -196,13 +196,13 @@ test("what an agent asks for has to be of its app", async () => {
 /** The same data, with a machine for each agent. */
 async function withMachines(work) {
   const boat = openBoat();
-  guri.saveConfig(guri.config = { ...guri.config, boat: { url: boat.url } });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { boat: { url: boat.url } } });
   guri.keys["boat-api-key"] = "boat_test";
   guri.readPaths();
   await guri.call("PATCH /config", { host: "boat" }, { person: "emilia" });
   try { await work(boat); } finally {
     await settle(guri);
-    const { boat: _, ...config } = guri.config;
+    const { plugins: _, ...config } = guri.config;
     guri.saveConfig(guri.config = config);
     guri.readPaths();
     await guri.call("PATCH /config", { host: "here" }, { person: "emilia" }); // without choosing it nothing would run there
@@ -210,7 +210,7 @@ async function withMachines(work) {
   }
 }
 
-test("in a machine of its own it is the same, only for the owner, also when another agent gives the task", async () => {
+test("in a machine of its own it is the same, only for the owner, also when another agent gives the chat", async () => {
   await withMachines(async (boat) => {
     const print = bash('git config --get-all credential.$0.helper; echo "$GH_TOKEN" | cut -c1-5; echo "$GITHUB_PROBLEM"'.replace("$0", github.url));
     const [, mine] = await uses([needs("site"), print]);

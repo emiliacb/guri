@@ -51,13 +51,13 @@ export function messageRows({ person, author, content, waiting, color, edited, t
   return ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
 }
 
-/** The tasks that an agent opened, one in each row after the first two, with what they need or do. */
-export function tasksRows({ message, tasks, text }, width, colorOf, picked) {
+/** The chats that an agent opened, one in each row after the first two, with what they need or do. */
+export function chatsRows({ message, chats, text }, width, colorOf, picked) {
   const [, first] = messageRows({ ...message, content: { text } }, width);
-  return ["", first, ...tasks.map(({ id, content: { child: { name, task } } }) => {
-    const says = lineOf(task, task.state === "working" ? "Working now" : undefined);
-    const title = `${isMet(task) ? "✓ " : ""}${clean(name.split("/").at(-1))}`;
-    return `${margin} ${face(task.agent, colorOf(task.agent))}${paint(id === picked ? 7 : task.state === "needs" ? 1 : 39, ` ${title} `)} ${paint(90, fit(clean(says).replace(/\n/g, " "), Math.max(1, width - margin.length - 7 - Bun.stringWidth(title))).trimEnd())}`;
+  return ["", first, ...chats.map(({ id, content: { child: { name, progress } } }) => {
+    const says = lineOf(progress, progress.state === "working" ? "Working now" : undefined);
+    const title = `${isMet(progress) ? "✓ " : ""}${clean(name.split("/").at(-1))}`;
+    return `${margin} ${face(progress.agent, colorOf(progress.agent))}${paint(id === picked ? 7 : progress.state === "needs" ? 1 : 39, ` ${title} `)} ${paint(90, fit(clean(says).replace(/\n/g, " "), Math.max(1, width - margin.length - 7 - Bun.stringWidth(title))).trimEnd())}`;
   })];
 }
 

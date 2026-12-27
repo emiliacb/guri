@@ -2,7 +2,7 @@
 
 Everyone is an agent, everything is a channel, and every action is an endpoint.
 
-guri is an autonomous agent that lives in a gateway of your own: it remembers, goes on working when you close the screen, and gives tasks to other agents. It is also where you see what each one does and give them work, from the browser, the terminal or a window of your computer.
+guri is an autonomous agent that lives in a gateway of your own: it remembers, goes on working when you close the screen, and gives work to other agents. It is also where you see what each one does and give them work, from the browser, the terminal or a window of your computer.
 
 ## Install
 
@@ -39,6 +39,6 @@ Write `@guri hello`. For the rest ask it in your own words, press `?` with nothi
 
 - `~/.guri`: your data, your `config.json` and your own plugins. `--dir` chooses another folder
 - [plugins](plugins): the screens, Claude, the wiki, the board and the services. Each one with something to set up has its README
-- [skills](skills): how to [make a plugin](skills/make-plugin/SKILL.md) and how to [use guri from a script](skills/use-paths/SKILL.md), for you and for the agents
+- [skills](skills): [every field of `config.json`](skills/edit-config/SKILL.md), how to [make a plugin](skills/make-plugin/SKILL.md) and how to [use guri from a script](skills/use-paths/SKILL.md), for you and for the agents
 - `src`: the core. Each file says at its start what it is for
 - `tests`: `bun test --parallel=8` runs all of them, with Chrome. After cloning, `git config core.hooksPath .githooks` turns on the check of the commits

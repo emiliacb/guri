@@ -17,7 +17,7 @@ const call = (path, input, channel = "guri/emilia") => guri.call(path, input, { 
 const write = async (channel, text) => (await emilia.ask("POST /messages", { channel, text })).id;
 
 test("without a wiki there is one empty page, and the first one creates it", async () => {
-  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, outline: [], lists: [], tasks: [] } });
+  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, outline: [], lists: [], chats: [] } });
   const trip = await create("Lisbon trip");
   const inside = await create("museums", trip);
   const { pages, page } = await read(inside);
@@ -40,6 +40,28 @@ test("a page is one text, which is saved whole over the version that was read", 
   await expect(save(page, "Eat meat", from)).rejects.toMatchObject({ status: 409 });
   await expect(save(page, " ")).rejects.toMatchObject({ status: 400 });
   expect((await emilia.ask(`GET /messages/${(await bodyOf(page)).id}/log`)).map(({ was }) => was)).toEqual([{ text: "Eat fish" }]);
+});
+
+test("an archived page, and the ones inside it, are only in the list of archived ones until it is brought back", async () => {
+  const old = await create("old plans");
+  const inside = await create("notes", old);
+  await save(inside, "the secret word is walrus");
+  await emilia.ask(`PATCH /channels/${old}`, { status: "archived" });
+  const home = await read();
+  expect(home.pages.map(({ name }) => name)).not.toContain("old plans");
+  expect(home.page.lists.find(({ title }) => title === "Archived").rows).toEqual([{ title: "Old plans", link: "old plans", channel: old }]);
+  expect(await emilia.ask("GET /wiki/search?q=walrus")).toEqual([]);
+  expect((await read(inside)).page).toMatchObject({ archived: old, body: { text: "the secret word is walrus" } });
+  expect(await create("old plans")).toBe(old); // a link to it opens it, and makes no other one
+  await expect(call("PATCH /wiki/pages", { channel: "wiki/old plans/notes", text: "over it" })).rejects.toThrow("the page wiki/old plans is archived. Bring it back first");
+  await expect(call("POST /wiki/pages", { name: "more", inside: "wiki/old plans/notes" })).rejects.toThrow("the page wiki/old plans is archived");
+  expect(await call("POST /wiki/pages", { name: "notes" })).toBe("The page wiki/notes is made."); // the archived one with that name is inside another
+  expect(await call("wiki/read", {})).toContain("Archived: wiki/old plans");
+  expect(await call("wiki/read", { channel: "wiki/old plans/notes" })).toStartWith("It is archived.");
+  await expect(call("POST /wiki/pages", { name: "old plans" })).rejects.toThrow("Bring it back first");
+  await call("PATCH /channels/:channel", { channel: "wiki/old plans", status: "" });
+  expect((await read(inside)).page.archived).toBeUndefined();
+  expect((await read()).pages.map(({ name }) => name)).toContain("old plans");
 });
 
 test("a command is not a part of a page", async () => {
@@ -107,7 +129,7 @@ test("words are found in the pages that the person sees, whatever their accents 
   await save(await create("breakfast"), `${"Far away. ".repeat(20)}The **Café** is [[near]] the river`);
   await save(await create("river cafe"), "Closed");
   const find = async (q, who = emilia) => who.ask(`GET /wiki/search?q=${encodeURIComponent(q)}`);
-  expect(await find("cafe river")).toMatchObject([{ title: "River cafe", text: "Closed" }, { title: "Breakfast", link: "breakfast", text: expect.stringMatching(/^….*The Café is near the river$/) }]);
+  expect(await find("cafe river")).toMatchObject([{ title: "River cafe", text: "Closed" }, { title: "Breakfast", where: "Wiki", text: expect.stringMatching(/^….*The Café is near the river$/) }]);
   expect(await find("CAFÉ IS")).toHaveLength(1);
   expect([await find(" "), await find("nowhere at all")]).toEqual([[], []]);
   expect(await find("river", await client(guri).login("ana"))).toEqual([]);

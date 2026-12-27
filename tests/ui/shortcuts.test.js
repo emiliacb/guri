@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { setKeys } from "../../src/config.js";
-import { addTasks, createGateway, until } from "../setup.js";
+import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, still, value, write } = createBrowser(guri);
@@ -11,7 +11,7 @@ const MAIN = process.platform === "darwin" ? 4 : 2; // Cmd or Ctrl
 const CODES = { ArrowUp: 38, ArrowDown: 40, k: 75, b: 66 };
 const type = (text) => cdp("Input.insertText", { text });
 const draft = () => value('document.querySelector("#field").value');
-const tasks = {};
+const chats = {};
 
 async function hold(modifiers, key) {
   for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: key.length > 1 ? key : `Key${key.toUpperCase()}`, windowsVirtualKeyCode: CODES[key], modifiers });
@@ -21,7 +21,7 @@ async function hold(modifiers, key) {
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const path of ["sales", "trips"]) guri.create(path, "emilia");
-  addTasks(guri, tasks);
+  addChats(guri, chats);
   await open();
   await login();
   await write("#sales");
@@ -52,7 +52,7 @@ test("Alt with an arrow goes to the conversation above or below with what is bei
   await opens("#trips");
   await hold(ALT, "ArrowUp");
   await opens("#terminal");
-  tasks["guri/emilia/prices"] = { by: "guri", agent: "guri", from: guri.channelId("sales"), state: "needs", step: "", since: Date.now(), waits: [], result: "" };
+  chats["guri/emilia/prices"] = { by: "guri", agent: "guri", from: guri.channelId("sales"), state: "needs", step: "", since: Date.now(), waits: [], result: "" };
   guri.channelId("guri/emilia/prices");
   guri.onChange();
   await has("#right .job", "prices");
@@ -92,7 +92,7 @@ test("The main key and B hide and show the left sidebar", async () => {
 });
 
 test("Escape goes back to the text from a button", async () => {
-  await value('document.querySelector("#left .find").focus()');
+  await value('document.querySelector(".find").focus()');
   await press("Escape");
   expect(await value("document.activeElement.id")).toBe("field");
 });

@@ -33,7 +33,7 @@ const STATES = {
   "a place that is found": [async (page) => { await page.press("Backspace"); await page.click("button.place"); await page.still(); await Bun.sleep(100); await type(page, "wi"); }, async (window) => { await window.key("backspace"); await window.press("place"); await window.write("wi"); }],
   "a new channel": [(page) => page.click("#left .plain button"), (window) => window.press("new channels")],
   "a text that is picked": [async (page) => { for (const [type, x, y] of [["mousePressed", 400, 379], ["mouseMoved", 700, 402], ["mouseReleased", 700, 402]]) await page.mouse(type, { x, y }); }, (window) => window.ask({ do: "drag", x: 400, y: 379, tox: 700, toy: 402 })],
-  "a card of tasks": [(page) => page.click(LEFT, "website"), (window) => window.press("#website")],
+  "a card of chats": [(page) => page.click(LEFT, "website"), (window) => window.press("#website")],
   "the menu of a row": options,
   "what a menu has inside": [async (page) => { await options[0](page); await page.click(".menu .item", "Notify"); }, async (window) => { await options[1](window); await window.press("Notify me of"); }],
   "a name that is changed": [async (page) => { await options[0](page); await page.click(".menu .item", "Rename"); }, async (window) => { await options[1](window); await window.press("Rename…"); }],
@@ -54,8 +54,8 @@ const STATES = {
   "the board": [(page) => page.click("#left .view-link", "Board"), (window) => window.press("row link GET /board")],
   "the routines": [(page) => page.click("#left .view-link", "Routines"), (window) => window.press("row link GET /routines")],
   "what is archived": [(page) => page.click("#right .archive button"), (window) => window.press("work archived")],
-  "what a task asks": [(page) => page.click("#right .job", "prices page"), (window) => go(window, "@claude/prices page")],
-  "the menu of a task": [(page) => page.click('#header button[aria-label^="What to do"]'), (window) => window.press("channel options")],
+  "what a chat asks": [(page) => page.click("#right .job", "prices page"), (window) => go(window, "@claude/prices page")],
+  "the menu of a chat": [(page) => page.click('#header button[aria-label^="What to do"]'), (window) => window.press("channel options")],
   "a message that waits": [(page) => page.click("#right .job", "test on phones"), (window) => go(window, "@helper/test on phones")],
   "what went wrong": [async (page) => { await options[0](page); await page.click(".menu .item", "Rename"); await page.still(); await type(page, "WRONG!"); await page.press("Enter", "\r"); }, async (window) => { await options[1](window); await window.press("Rename…"); await window.write("WRONG!"); await window.key("enter"); }],
   "what a routine asked": [(page) => page.click(LEFT, "terminal"), (window) => window.press("#terminal")],
@@ -67,7 +67,7 @@ const STATES = {
 
 /** Where the right sidebar does not fit beside the conversation. */
 const NARROW = {
-  ...Object.fromEntries(["a conversation", "a card of tasks", "the board", "a page of the wiki"].map((name) => [name, STATES[name]])),
+  ...Object.fromEntries(["a conversation", "a card of chats", "the board", "a page of the wiki"].map((name) => [name, STATES[name]])),
   "what the agents do": [async (page) => { await page.click(LEFT, "ideas"); await Bun.sleep(500); await page.click('#header button[aria-label$="right sidebar"]'); }, async (window) => { await window.press("#ideas"); await window.press("Show the right sidebar"); }],
 };
 
