@@ -336,7 +336,7 @@ export function createChats(guri) {
   }
 
   return {
-    next, rowOf, put, start, isInside, open, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
+    next, startOf, rowOf, put, start, isInside, open, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
     has: (channel) => known.has(channel),
     /** Where it runs now. Nothing if the channel is not a chat. */
     hostOf: (channel) => known.has(channel) ? guri.hosts.ofMessage(lastAsk(known.get(channel))) : undefined,
