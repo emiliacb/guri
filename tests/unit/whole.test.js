@@ -1,6 +1,6 @@
 /** A turn of an agent that is a program and does all of it in its machine, with a Claude Code that is not the real one. */
 import { afterEach, expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { RELEASE } from "../../src/nono.js";
 import { openBoat, turnOn } from "../boat.js";
@@ -148,7 +148,8 @@ if (!process.env.GURI_WRAPPED) end("ran without nono");
 else { use("Bash", { command: "pkill claude" }); await new Promise((done) => setTimeout(done, 500)); process.exit(1); }`);
     guri.onNotice = () => {};
     const waiting = say(guri, "go", "claude/emilia");
-    const saved = () => Object.values(JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8")).machines);
+    const file = join(guri.dir, "boat.json");
+    const saved = () => existsSync(file) ? Object.values(JSON.parse(readFileSync(file, "utf8")).machines) : [];
     await until(() => saved().some((machine) => machine.nono));
     await Bun.sleep(1_000);
     await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
