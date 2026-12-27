@@ -62,7 +62,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   const center = createCenter({ app, navigation, menu, form, edits, redraw });
-  const unfolded = new Set(); // the groups of tasks whose tasks are seen
+  const unfolded = new Set(); // the groups of chats whose chats are seen
   const isOpen = (key) => unfolded.has(key);
   let focused = true;
   let queued = false;
@@ -163,9 +163,9 @@ export function createChat({ app, window, image, address, saved, save }) {
     const drawer = navigation.drawer();
     const sidebar = navigation.sidebar("left", seen);
     images.want([...shown.flatMap(({ content }) => [...Object.keys(content.images ?? {}), content.sticker]), ...drawer.items.map(({ sticker }) => sticker), ...stickers.files(), ...(shownView?.view.columns ?? []).flatMap(({ cards }) => cards.map(({ image }) => image?.name))].filter(Boolean));
-    const tasks = navigation.sidebar("right");
-    const lists = JSON.stringify([channel, shownView?.path, sidebar.rows.length > 0, tasks.tabs.find(({ current }) => current)?.path]);
-    const order = JSON.stringify([sidebar.rows.map(({ id, naming }) => naming ? "" : id), tasks.rows.map(({ id, part }) => [id, part]), shownView?.view.columns?.map(({ cards }) => cards.map(({ id }) => id))]);
+    const chats = navigation.sidebar("right");
+    const lists = JSON.stringify([channel, shownView?.path, sidebar.rows.length > 0, chats.tabs.find(({ current }) => current)?.path]);
+    const order = JSON.stringify([sidebar.rows.map(({ id, naming }) => naming ? "" : id), chats.rows.map(({ id, part }) => [id, part]), shownView?.view.columns?.map(({ cards }) => cards.map(({ id }) => id))]);
     if (shownView?.path !== board) [board, opened] = [shownView?.path, performance.now()];
     if (order !== lines) [lines, changed] = [order, lists === list && (!board || performance.now() > opened + ASKED_MS) ? performance.now() : 0];
     list = lists;

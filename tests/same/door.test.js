@@ -2,14 +2,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { URL as PAGE } from "../browser.js";
 import { SECRET, createGoogle, dataWith } from "../google.js";
-import { PASSWORD, addTasks, createGateway } from "../setup.js";
+import { PASSWORD, addChats, createGateway } from "../setup.js";
 import { LEFT, RUNS, all, click, openBoth, press, section, write } from "./both.js";
 
 const INVITATION = `${PAGE}/#invite=${"x".repeat(43)}`;
 
 let both;
 let google;
-let tasks; // what the agents do, which is nothing until the last state
+let chats; // what the agents do, which is nothing until the last state
 let answers; // what the gateway says to who logs in, when it is held
 
 const visit = (url, button) => (page) => page.cdp("Page.navigate", { url: "about:blank" }).then(() => page.cdp("Page.navigate", { url })).then(() => page.has("#door button", button));
@@ -36,8 +36,8 @@ const STATES = {
   "nothing needs the person": [press("Escape"), press("Escape"), () => {
     const { guri } = both;
     for (const name of ["draws", "waits"]) {
-      tasks[`guri/emilia/${name}`] = { agent: "guri", by: "guri", from: guri.channelId("sales"), state: name === "draws" ? "working" : "waiting", step: "", since: Date.now(), waits: [], result: "" };
-      guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a task", child: guri.channelId(`guri/emilia/${name}`) } });
+      chats[`guri/emilia/${name}`] = { agent: "guri", by: "guri", from: guri.channelId("sales"), state: name === "draws" ? "working" : "waiting", step: "", since: Date.now(), waits: [], result: "" };
+      guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a chat", child: guri.channelId(`guri/emilia/${name}`) } });
     }
   }, click(LEFT, "sales")],
 };
@@ -49,7 +49,7 @@ describe.skipIf(!RUNS).each([["light"], ["dark"]])("in %s", (mode) => {
     guri.keys = { "google-client-secret": SECRET };
     guri.sessions.waits.set = () => {}; // both have the same wrong password at the same time
     guri.create("sales", "emilia");
-    addTasks(guri, tasks = {}); // before the page opens: when there is another plugin it loads again
+    addChats(guri, chats = {}); // before the page opens: when there is another plugin it loads again
     both = await openBoth(mode, 1440, false, guri);
   }, 30_000);
   afterAll(async () => {

@@ -40,7 +40,7 @@ test("a text that is only a place goes there, and creates it if there is none", 
   expect(guri.channels()).toHaveLength(count);
 });
 
-test("one inside the conversation with an agent is a task, so its goal is asked for and the agent starts", async () => {
+test("one inside the conversation with an agent is a chat, so its goal is asked for and the agent starts", async () => {
   const goal = () => navigation.small()?.heading;
   const ways = {
     "a place written by hand": () => submit("@guri/'my trip'"),
@@ -63,7 +63,7 @@ test("one inside the conversation with an agent is a task, so its goal is asked 
   navigation.finish();
   await here("@guri/my trip");
   await settle(guri);
-  expect(app.places().find(({ id }) => id === state.channel)).toMatchObject({ goal: "the hotel is booked", task: { by: "emilia", agent: "guri", state: "needs" } });
+  expect(app.places().find(({ id }) => id === state.channel)).toMatchObject({ goal: "the hotel is booked", progress: { by: "emilia", agent: "guri", state: "needs" } });
   submit("@guri/'my trip'/hotel");
   await until(() => goal() === "The goal of @guri/my trip/hotel");
   navigation.leave();

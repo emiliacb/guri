@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { canPin, createApp, createNavigation, machineLines, threadOf, widthsOf, withTasks, withoutSpaces } from "guri/ui";
+import { canPin, createApp, createNavigation, machineLines, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { centerRows, columnsAt, roomOf } from "./center.js";
 import { createDrag } from "./drag.js";
@@ -15,7 +15,7 @@ import { attachImages, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
-import { labelOf, loading, messageRows, pinnedRows, quoteRow, tasksRows } from "./message.js";
+import { labelOf, loading, messageRows, pinnedRows, quoteRow, chatsRows } from "./message.js";
 import { createMouse } from "./mouse.js";
 import { nameOf } from "./pressed.js";
 import { recentRows } from "./recent.js";
@@ -274,13 +274,13 @@ function openScreen(app, attach, { saved, save }) {
       const opened = []; // where the ones of the subchannels are
       const written = []; // where the ones with a text are
       let split = 0; // where the reply on its way goes
-      for (const item of withTasks(threadOf(app.messages(state.channel), Boolean(work)))) {
+      for (const item of withChats(threadOf(app.messages(state.channel), Boolean(work)))) {
         const { type, message, again } = item;
         if (type === "reply") split = rows.length;
         else if (type === "cleared") rows.push("", paint(90, "~".repeat(width)));
-        else if (type === "tasks") {
-          rows.push(...tasksRows(item, width, app.colorOf, navigation.picked()));
-          item.tasks.forEach(({ id, content: { child } }, i, { length }) => opened.push({ id, channel: child.id, start: rows.length - length + i, end: rows.length - length + i + 1 }));
+        else if (type === "chats") {
+          rows.push(...chatsRows(item, width, app.colorOf, navigation.picked()));
+          item.chats.forEach(({ id, content: { child } }, i, { length }) => opened.push({ id, channel: child.id, start: rows.length - length + i, end: rows.length - length + i + 1 }));
         } else {
           const { id, person, content: { child, quote } } = message;
           if (person && !child) asked.push({ start: rows.length + 1, rows: messageRows({ ...message, thread: undefined, content: { ...message.content, quote: undefined } }, width).slice(1) }); // always with the name

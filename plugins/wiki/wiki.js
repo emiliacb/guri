@@ -136,7 +136,7 @@ export async function read({ channel }, { call, ...who }) {
     page: {
       channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
       body: { id: message?.id ?? null, ...body }, changed, outline: outlineOf(body.text), lists: lists.filter(({ rows }) => rows.length),
-      tasks: children.length ? (await call("GET /channels")).filter(({ id, task }) => task && children.includes(id)).map(({ id }) => id) : [],
+      chats: children.length ? (await call("GET /channels")).filter(({ id, progress }) => progress && children.includes(id)).map(({ id }) => id) : [],
     },
   };
 }
