@@ -3,7 +3,7 @@
  * who can read it. What quotes a message of another channel is the start of a thread: the subchannel where that message is answered.
  */
 import { Fatal } from "./db.js";
-import { pathFrom } from "./tasks.js";
+import { pathFrom } from "./chats.js";
 
 const SHOWN = 300; // characters of it that a screen gets
 
@@ -42,7 +42,7 @@ export function createQuotes(guri) {
     /** The messages that quote any of those. */
     of: (messages) => messages.length ? guri.sql("SELECT id, channel FROM messages WHERE content ->> '$.quote' IN (SELECT value FROM json_each(?))", JSON.stringify(messages.map(({ id }) => id))) : [],
     sourceOf: (channel) => sources.get(channel),
-    /** Writes in the thread of a message of a channel, which is made with its first answer. In the conversation with an agent it is a task, and that answer is its goal. @returns {number} its channel */
+    /** Writes in the thread of a message of a channel, which is made with its first answer. In the conversation with an agent it is a chat, and that answer is its goal. @returns {number} its channel */
     thread(text, { channel, author, quote, host }) {
       const id = check(quote, channel);
       const [known] = [...sources].find(([thread, source]) => source === id && guri.isIn(author, guri.channelPath(thread))) ?? [];
@@ -55,11 +55,11 @@ export function createQuotes(guri) {
       const bots = guri.pair(above) ? guri.botsIn(above) : [];
       if (bots.length) {
         guri.needAccounts(author, bots);
-        return guri.tasks.start(pathFrom(guri, above.split("/").slice(0, 2).join("/"), words), author, words || "Look at the image", { text: said, from: channel, quote: id, host: chosen });
+        return guri.chats.start(pathFrom(guri, above.split("/").slice(0, 2).join("/"), words), author, words || "Look at the image", { text: said, from: channel, quote: id, host: chosen });
       }
       const path = pathFrom(guri, above, words, "thread");
       guri.needAccounts(author, guri.wakes(said, path, author, id));
-      const made = guri.db.transaction(() => guri.dispatch({ channel: guri.create(path, author), author, content: { text: said, quote: id, host: chosen } }).channel)();
+      const made = guri.db.transaction(() => guri.dispatch({ channel: guri.create(path, author, author, guri.pair(path) ? words || "Look at the image" : ""), author, content: { text: said, quote: id, host: chosen } }).channel)();
       guri.pump();
       return made;
     },

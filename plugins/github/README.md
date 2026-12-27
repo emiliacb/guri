@@ -18,7 +18,7 @@ GitHub never has to reach the gateway, only your browser does, so it works on yo
 
 ## Who can make an agent use it
 
-An agent in a channel does what anybody there asks. So **it only uses GitHub when the owner asks**, also with a routine of theirs. In the settings of each agent the owner can let other people do it too, one by one. While the commands run on the computer of the gateway only the owner can make an agent run them, so that is for when a plugin gives each one another machine. When a bot gives a task to another one, what counts is the person who began it.
+An agent in a channel does what anybody there asks. So **it only uses GitHub when the owner asks**, also with a routine of theirs. In the settings of each agent the owner can let other people do it too, one by one. While the commands run on the computer of the gateway only the owner can make an agent run them, so that is for when a plugin gives each one another machine. When a bot asks another one for something, what counts is the person who began it.
 
 It does not protect from what an agent reads: a text that somebody else wrote, in an issue or in the channel, can try to give it orders while it works for you. Give it only the repositories where that is acceptable, and protect their main branch in GitHub.
 

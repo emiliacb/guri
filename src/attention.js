@@ -7,7 +7,7 @@ import { createAway } from "./away.js";
 import { Fatal } from "./db.js";
 import { ACK, mentionsOf } from "./guri.js";
 
-export const MAX_CHAIN = 20; // times that agents wake each other, by a task, a message or an @, before they ask the person
+export const MAX_CHAIN = 20; // times that agents wake each other, by a chat, a message or an @, before they ask the person
 
 /** @param {import("./guri.js").Guri} guri */
 export function createAttention(guri) {
@@ -77,7 +77,7 @@ export function createAttention(guri) {
     }
   }
   /** Whether a bot wrote it for another one, or for itself in another channel. */
-  const isTask = (message) => !message.person && !message.content.system && guri.botsIn(message.path).some((bot) => (bot !== message.author || message.content.sent) && guri.asks(bot, message, true));
+  const isAsked = (message) => !message.person && !message.content.system && guri.botsIn(message.path).some((bot) => (bot !== message.author || message.content.sent) && guri.asks(bot, message, true));
   /** Whether a bot wrote it only because it gets all that the others say, so it answers no person. */
   function isAside(message) {
     const [cause] = message.person ? [] : causesOf(message);
@@ -96,7 +96,7 @@ export function createAttention(guri) {
     if (!text.trim() || text.trim() === ACK || child || first || (message.person && asked)) return undefined;
     const level = levelOf(person, path);
     const named = !system && mentionsOf(text).includes(person);
-    if (level === "nothing" || (isTask(message) && !named) || guri.bridges.takes(message, person)) return undefined;
+    if (level === "nothing" || (isAsked(message) && !named) || guri.bridges.takes(message, person)) return undefined;
     if (!message.person && (failed || (!sent && !isAside(message))) && askedBy(message) === person) return failed ? "failed" : "answer";
     if (named) return "mention";
     return level === "all" && !system ? "new" : undefined;

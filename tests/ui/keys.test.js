@@ -1,6 +1,6 @@
 /** The keys that go from one part of the terminal to another, and that never lose what is being written. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { addTasks, createGateway, until } from "../setup.js";
+import { addChats, createGateway, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -10,23 +10,23 @@ const place = () => seen().split("\n").at(-1);
 const goes = (name, draft = "") => until(() => place().includes(`${name} `) && place().includes(draft), () => `${name} and ${draft} in the input:\n${seen()}`);
 const listed = () => seen().split("╭")[1] ?? "";
 const [ALT_UP, ALT_DOWN, NEXT_THAT_WAITS, BEFORE_THAT_WAITS] = ["\x1b[1;3A", "\x1b[1;3B", "\x1b[1;4B", "\x1b[1;4A"];
-const tasks = {};
+const chats = {};
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const path of ["sales", "terminal/rome"]) guri.create(path, "emilia");
   guri.join("terminal/rome", "ana");
-  addTasks(guri, tasks);
+  addChats(guri, chats);
   await terminal.open();
   await press("#sales\r");
   await goes("#sales");
 });
 afterAll(() => terminal.screen.kill());
 
-/** A task of guri, with where it is. */
-function work(name, task) {
+/** A chat of guri, with where it is. */
+function work(name, chat) {
   const path = `guri/emilia/${name}`;
-  tasks[path] = { by: "guri", agent: "guri", from: guri.channelId("sales"), step: "", since: Date.now(), waits: [], result: "", ...task };
+  chats[path] = { by: "guri", agent: "guri", from: guri.channelId("sales"), step: "", since: Date.now(), waits: [], result: "", ...chat };
   guri.channelId(path);
   guri.onChange();
 }

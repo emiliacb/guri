@@ -1,4 +1,4 @@
-/** The tasks of the agents at the right: what each one needs, does or waits for. */
+/** The chats of the agents at the right: what each one needs, does or waits for. */
 import { PARTS, isOver, plainText } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
@@ -29,11 +29,11 @@ export function updateTalk(node, { title, text, unseen }) {
 
 export const jobNode = () => element("div", "row job", button("open", "open"), element("span", "acts"));
 
-export function updateJob(node, { title, text, part, agent, task, task: { since } = {} }, app) {
+export function updateJob(node, { title, text, part, agent, progress, progress: { since } = {} }, app) {
   const isWorking = part === "working";
   if (!isNew(node, "job", [title, text, part, agent, agent && app.colorOf(agent), isWorking && since])) return;
   const [open, acts] = node.children;
-  node.classList.toggle("old", isOver(task));
+  node.classList.toggle("old", isOver(progress));
   open.title = [title, plainText(text)].filter(Boolean).join(" · ");
   open.replaceChildren(agent ? avatar(app, agent) : icon("hash", { size: 15 }), element("span", "about-job", element("b", "", title), element("small", "", plainText(text))), isWorking ? sinceNode(since) : part === "needs" ? newsDot() : "");
   acts.replaceChildren(

@@ -1,7 +1,7 @@
 /** What says that there is more, and the mouse that drags what scrolls to the side. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addPlugin, addTasks, addViews, createGateway, until } from "../setup.js";
+import { addPlugin, addChats, addViews, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, still, value } = createBrowser(guri);
@@ -31,7 +31,7 @@ beforeAll(async () => {
   addPlugin(guri.dir, "board", `export const read = () => ({ kind: "board", title: "Board", columns: [{ title: "Needs attention", cards: [{ id: 1, title: "prices", text: "a page", agent: "guri", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "sales" } }] }] }, { title: "Working now" }, { title: "Waiting" }, { title: "Archived" }] });`, { "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
   addViews(guri);
   addPlugin(guri.dir, "more", "export const read = () => ({ title: \"More notes\", rows: [] });", { "GET /more": { function: "read", by: "person", help: "for the tests", view: "More notes" } });
-  addTasks(guri, { "guri/emilia/header": { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" } });
+  addChats(guri, { "guri/emilia/header": { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" } });
   guri.channelId("guri/emilia/header");
   await open();
   await login();
@@ -184,18 +184,18 @@ test("what is let go while it moves goes on a little, but not with less motion",
 
 test("the board goes with the mouse without opening a card, and says so only when there is more", async () => {
   await click("#left .view-link .open", "Board");
-  await has(".task-card");
-  await mouse("mouseMoved", await middle(".task-card"), "none");
+  await has(".goal-card");
+  await mouse("mouseMoved", await middle(".goal-card"), "none");
   expect(await value('document.querySelector("#center").classList.contains("draggable")')).toBe(false);
   await size(800, 760);
   await gone("#right");
   await mouse("mouseMoved", await middle(".board"), "none");
-  const at = await middle(".task-card");
+  const at = await middle(".goal-card");
   await drag(at, -120);
   expect(await left("#center")).toBe(120);
   expect(await value('document.querySelector("#center").checkVisibility()')).toBe(true);
   await scrollTo("#center", { left: 0 });
-  await click(".task-card");
+  await click(".goal-card");
   await gone("#center");
   expect(errors).toEqual([]);
 });
