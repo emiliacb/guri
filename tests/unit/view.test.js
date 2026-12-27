@@ -12,6 +12,11 @@ test("the rows of a view go in one list, with a key for each action, and what is
   expect(() => readView({ rows: [{ title: "no id" }] })).toThrow("needs an id and a title");
 });
 
+test("an action opens only an address of the web", () => {
+  const { items } = readView({ rows: [{ id: 1, title: "one", actions: ["https://a.test/x", "file:///etc/passwd", "javascript:alert(1)"].map((open) => ({ title: "open", open })) }] });
+  expect(items[0].actions.map(({ open }) => open)).toEqual(["https://a.test/x", undefined, undefined]);
+});
+
 test("a board has its cards in columns, and an empty column stays", () => {
   const { kind, items, columns } = readView({ kind: "board", columns: [
     { title: "Needs\nattention", cards: [{ id: 31, title: "prices", text: "the\nplans", agent: "claude", mark: true, since: 5, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: 31 } }] }] },

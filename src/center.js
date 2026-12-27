@@ -54,7 +54,7 @@ function aboutOf({ changed, verified }) {
  * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles = false }) {
+export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, opens, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles = false }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -116,6 +116,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
 
   /** Does an action of a view, after asking for its fields. */
   function perform(path, action, stays = true) {
+    if (action.open) return opens(action.open);
     if (!action.fields) return act(path, action, stays);
     const save = (values) => app.call(action.path, givenBy(action, values)).then(() => app.refresh(path), ({ message }) => message);
     if (form) return void form({ title: action.title, fields: action.fields, save });
