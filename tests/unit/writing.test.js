@@ -3,8 +3,8 @@ import { expect, test } from "bun:test";
 import { createCenter } from "../../src/center.js";
 import { createWriting } from "../../src/writing.js";
 
-/** A page in a field, and a gateway that answers what `answer` says. */
-function open(text, answer = () => {}) {
+/** A page in a field, and a gateway that answers what `answer` says and keeps what `kept` makes of a text. */
+function open(text, answer = () => {}, kept = (written) => written) {
   const pages = ["Lisbon trip", "Prices"].map((title) => ({ title, link: title.toLowerCase(), where: "Wiki", also: [] }));
   const page = { mode: "preview" };
   const field = { is: false, keys: false, value: "", marks: undefined, open(given, marks) { Object.assign(field, { is: true, value: given, marks }); }, close() { field.is = field.keys = false; }, show(marks) { field.marks = marks; }, start() { field.keys = true; }, isReady: () => field.is, hasKeys: () => field.keys, text: () => field.value, before: () => field.value, complete(typed, word) { field.value = field.value.slice(0, -typed.length) + word; } };
@@ -15,7 +15,7 @@ function open(text, answer = () => {}) {
     sent.push([written, from]);
     await answer();
     if (from !== now.versions) throw Object.assign(new Error("no"), { status: 409 });
-    now = { text: written, versions: from + 1, author: "emilia" };
+    now = { text: kept(written), versions: from + 1, author: "emilia" };
   }, last: async () => message() });
   const gone = [];
   const { canVerify, follows } = createCenter({ app: { state }, showsHalf: true });
@@ -61,6 +61,15 @@ test("what is saved goes over the version that was read, and is not lost if some
   write("thirteen");
   cancel();
   expect([draw().text, field.value]).toEqual(["twelve", "twelve"]);
+});
+
+test("what was saved with the id that somebody else gave to a block is not half written any more", async () => {
+  const { draw, mode, save, write } = open("ten", undefined, (written) => `${written} ^t1`);
+  mode("live");
+  write("twelve");
+  await save();
+  expect(draw()).toMatchObject({ isHalf: false, problem: "" });
+  expect(mode("preview").text).toBe("twelve ^t1");
 });
 
 test("what is written while it is being saved stays, and goes over what was saved", async () => {
