@@ -1,5 +1,5 @@
 /** Pages that people and agents write together: the one that is open. */
-import { MODES } from "guri/ui";
+import { MODES, embedsOf } from "guri/ui";
 import { around, button, col, dot, icon, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { linesOf } from "./chats.js";
@@ -19,7 +19,7 @@ function markLines(nodes, text) {
   const lines = text.split("\n");
   let at = 0;
   const mark = (node) => {
-    if (["table", "col"].includes(node.t) && node.scroll) return; // a table or a code, which the field does not draw line by line
+    if (["table", "col"].includes(node.t) && node.scroll || node.embeds) return; // a table, a code or another page, which the field does not draw line by line
     const start = node.t === "text" && node.select && node.runs?.[0]?.s.trim().split("\n")[0].slice(0, 40);
     const line = start ? lines.findIndex((one, i) => i >= at && one.includes(start)) : -1;
     if (line >= 0) {
@@ -69,7 +69,7 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   const key = pageKey(here?.channel);
   const top = here && row({ key: "page title", gap: 12, wide: true }, text(page?.title ?? here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" }), page && row({ gap: 8 }, row({ minw: 122, end: true }, written.isHalf && saveButtons([NOTE, "save"], [NOTE, "cancel"], [])), modeButton(page.mode))); // Cancel and Save have their room from the start, so the title keeps its lines
   const restore = page?.archived && row({ gap: 10, pt: 10, wide: true, flow: true }, text("This page is archived.", { color: "quiet" }), button("Bring it back", ["center", "follow", "restore"], "", { small: true, key: "restore", ...ring("restore") }));
-  const words = page && textNodes({ ...app, chosen, isPage: true, pages: () => pages, previews }, page, { written, chosen });
+  const words = page && textNodes({ ...app, chosen, isPage: true, pages: () => pages, previews, embeds: embedsOf(app, { inPage: true }) }, page, { written, chosen });
   const below = [
     (!written?.isOpen || view.failed) && said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11.5 }),
     chats.length > 0 && col({ pt: 4, wide: true }, linesOf(app, chats, chats.find(({ id }) => `chat ${id}` === chosen)?.id)),

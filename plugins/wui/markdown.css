@@ -39,6 +39,11 @@
 .text ol > li { --indent: 1.6em; }
 .mark { display: inline-block; min-width: var(--indent); margin-left: calc(-1 * var(--indent)); color: var(--quiet); font-variant-numeric: tabular-nums; }
 .text blockquote { padding-left: 12px; border-left: 2px solid var(--line); }
+.embed { display: inline-block; width: 100%; margin: 4px 0; padding-left: 12px; border-left: 2px solid var(--line); vertical-align: top; } /* the line breaks around it do not leave empty lines */
+.embed.quiet { display: inline; margin: 0; padding: 0; border: 0; }
+.embed > .open { position: relative; z-index: 1; float: right; margin-left: 8px; } /* over the first line, which is as wide as the rest */
+.embed-title { display: block; font-weight: 650; }
+.embed-title + .text:not(:empty) { margin-top: 4px; }
 .text hr { border: 0; border-top: 1px solid var(--line); }
 
 .text table { border-collapse: collapse; }
