@@ -137,15 +137,17 @@ export function draftsPaths(guri) {
       },
     },
     "GET /drafts/:name/files": {
-      by: "bot", params: ["name", "path?"], help: "read a plugin: the names of its files, or one of them with path. It is the draft with that name, and without one, the plugin that guri uses",
-      run({ name, path }, who) {
+      by: "bot", params: ["name", "path?", "from?"], help: "read a plugin: the names of its files, or one of them with path, and from which character if it is long. It is the draft with that name, and without one, the plugin that guri uses",
+      run({ name, path, from = 0 }, who) {
         const draft = folderOf(name, who);
         const folder = existsSync(draft) ? draft : plugins.folderOf(name);
         if (!folder) throw new Fatal(`there is no plugin called ${name}`, 404);
         const files = filesOf(folder).map((file) => relative(folder, file));
         if (path === undefined) return { is: folder === draft ? "a draft" : "the one that guri uses", files };
         if (!files.includes(path)) throw new Fatal(`${name} has no ${path}`, 404);
-        return readFileSync(join(folder, path), "utf8");
+        const whole = readFileSync(join(folder, path), "utf8");
+        const end = Number(from) + guri.setting("bash_chars", guri.channelPath(who.channel));
+        return `${whole.slice(Number(from), end)}${end < whole.length ? `\n[it goes on: ask for it from ${end} of ${whole.length}]` : ""}`;
       },
     },
     "PATCH /drafts/:name/files": {

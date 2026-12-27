@@ -68,7 +68,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PUT /plugins/:name | owner | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | PUT /drafts/:name | owner | version, the one that its option in `GET /settings` has. It is the yes to a plugin of the folder drafts, which goes to plugins and runs. If its files changed since then, or it does not load, it is a 409 and nothing changes |
 | GET /guides/:name | bot | The text of one of these guides, for a bot that runs in another machine |
-| GET /drafts/:name/files | bot | path. The names of the files of a draft, or of the plugin with that name if there is no draft, or the text of one. Only when the owner asks |
+| GET /drafts/:name/files | bot | path, and from, a character, for one that is long. The names of the files of a draft, or of the plugin with that name if there is no draft, or the text of one. Only when the owner asks |
 | PATCH /drafts/:name/files | bot | files, by their path, each one with its text or `{ old, new }`, and copy, to start from the plugin that is used. Only when the owner asks. It never runs what it writes |
 | DELETE /plugins/:name | owner | Stops using a plugin of the folder of the data, which goes back to drafts |
 | config/save | code | name, values. What config.json has for a plugin under that name, for its own settings. An empty value is taken away |

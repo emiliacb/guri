@@ -122,6 +122,9 @@ test("an agent in another machine writes a draft with the paths, only for the ow
 
   expect(await does(files, { name: "wui", copy: true, files: { "sidebar.js": { old: '"Direct messages"', new: '"People"' } } })).toContain("Saved");
   expect(await does("GET /drafts/:name/files", { name: "wui" })).toContain("a draft");
+  const long = await does("GET /drafts/:name/files", { name: "wui", path: "sdk.js" });
+  expect(long).toContain("[it goes on: ask for it from 25000 of ");
+  expect(long.length).toBeLessThan(26_000);
   expect(guri.plugins.folderOf("wui")).toBe(join(ROOT, "plugins", "wui"));
 
   for (const path of ["../out.js", "/out.js", "a/../../out.js", ".hidden"]) expect(await does(files, { name: "clock", files: { [path]: "x" } }), path).toContain("cannot be the path");
