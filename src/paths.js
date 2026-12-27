@@ -11,6 +11,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { commandOf } from "./bash.js";
 import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { keep } from "./gateway.js";
@@ -19,10 +20,12 @@ import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { laterPaths } from "./later.js";
-import { keyModels, readingPaths } from "./reading.js";
+import { modelPaths } from "./models.js";
+import { readingPaths } from "./reading.js";
 import { isKept, keptPaths, save } from "./kept.js";
 import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
+import { textOf } from "./loop.js";
 import { seenBy } from "./rows.js";
 import { search } from "./search.js";
 import { withoutSpaces } from "./secrets.js";
@@ -522,35 +525,14 @@ export function createPaths(guri) {
     "bash/run": {
       by: "bot", as: "bash", params: ["command"], help: "Runs a bash command on the machine and returns its output. Each call starts from scratch in the same folder: a cd does not last until the next one. It is stopped after the seconds that bash_seconds says in the settings; what has to go on running goes in the background, with its output to a file.",
       async run({ command }, who) {
-        const path = guri.channelPath(who.channel);
-        const maxChars = guri.setting("bash_chars", path);
-        const { env, secrets } = await guri.call("bash/env", {}, who);
-        const { output, code, stopped } = await guri.call("program/run", { command: ["/bin/bash", "-c", `exec 2>&1\n${command}`], env, seconds: guri.setting("bash_seconds", path), maxChars }, who);
-        const ending = stopped ? `[stopped after ${stopped} s]` : code ? `[ended with code ${code}]` : "";
-        const said = secrets.reduce((rest, secret) => rest.replaceAll(secret, "[a secret]"), output); // the messages keep it, and the provider reads it
-        const text = output.length === maxChars ? `[long output: this is only the end]\n${said}` : said;
-        return [text.trimEnd(), ending].filter(Boolean).join("\n") || "(no output)";
+        const { hide, ...program } = await commandOf(guri, command, who);
+        return textOf(await guri.call("program/run", program, who), { ...program, hide });
       },
     },
 
     /** A plugin that replaces it adds its own to what `before` gives. The other programs of a bot, which can have the account of a person, do not get it. */
     "bash/env": { help: "what the commands of a bot get in their environment, in env, and in secrets which of its values must not be in what they print", run: () => ({ env: {}, secrets: [] }) },
 
-    "model/ask": {
-      by: "plugin", params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds"], help: "asking a model that spends your key, as often and with whatever it wants",
-      /** With the key or the account that its path says it needs. */
-      async run({ model, ...request }, who) {
-        const payer = who.starter ?? who.person;
-        if (who.plugin && !keyModels(guri).includes(model)) throw new Fatal(`a plugin can only ask the models that spend a key of guri, and not ${model}`, 403);
-        const { path, account } = guri.models.find(({ name }) => name === model) ?? {};
-        if (!path) throw new Fatal(`no provider offers the model ${model}`);
-        const { key } = guri.paths.get(path);
-        return guri.call(path, { ...request, model, key: key && guri.keys[key.name], account: account && await guri.accountOf(payer, model, who.bot) }, who).catch((error) => {
-          if (error.badAccount) delete guri.unlocked.get(payer)?.accounts[model]; // so the next message asks for another one
-          if (error.badAccount) guri.onSettings();
-          throw error;
-        });
-      },
-    },
+    ...modelPaths(guri),
   };
 }
