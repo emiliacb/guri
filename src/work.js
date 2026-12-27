@@ -8,7 +8,8 @@ import { stateKey, label } from "./guri.js";
 import { askedIn, callsOf } from "./turns.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
-const TURN_CHARS = 400_000; // of what the tools of a turn say: more could fill the model, and the next turn gets all of it again if this one is cut
+const TURN_CHARS = 400_000; // of what the tools of a turn say: with more it is cut, because it could fill the model
+const CUT_CHARS = 200_000; // of a turn that was cut, for the next one, which has to fit too
 const RETRY_MS = [5_000, 30_000, 120_000];
 
 /** @typedef {import("./guri.js").Work} Work */
@@ -254,8 +255,14 @@ export function createWork(guri) {
     return request;
   }
 
+  /** A turn that was cut, with its last steps only if all of them are too much. */
+  function endOf(turn) {
+    let size = 0;
+    return turn.toReversed().filter((row) => !row.content.blocks || (size += JSON.stringify([row.content.blocks, callsOf(row, turn).map((one) => one.row.content.result)]).length) <= CUT_CHARS).reverse();
+  }
+
   /**
-   * The summary, the previous turns that fit, which only a private conversation has, and what the channel has. The last one always goes if it was stopped or had no more steps: it is what has to go on.
+   * The summary, the previous turns that fit, which only a private conversation has, and what the channel has. The last one always goes if it was stopped or cut: it is what has to go on.
    * @param {string} bot
    * @param {number} channel
    * @param {Seen[]} rows the current turn
@@ -269,9 +276,10 @@ export function createWork(guri) {
     let size = 0;
 
     for (const turn of past.toReversed()) {
-      const messages = toChat(turn.map((row) => wholeAt(row, began)), true, guri.images);
+      const isCut = turn === past.at(-1) && turn.at(-1).content.cut;
+      const messages = toChat((isCut ? endOf(turn) : turn).map((row) => wholeAt(row, began)), true, guri.images);
       size += JSON.stringify(messages, (_, value) => value?.type === "image" ? "x".repeat(IMAGE_CHARS) : value).length;
-      if (size > guri.setting("history_chars", guri.channelPath(channel)) && !(turn === past.at(-1) && (turn.at(-1).content.by || turn.at(-1).content.cut))) break;
+      if (size > guri.setting("history_chars", guri.channelPath(channel)) && !isCut && !(turn === past.at(-1) && turn.at(-1).content.by)) break;
       turns.unshift(messages);
     }
     if (summary) turns.unshift([{ role: "user", content: `[Summary of what came before, added by guri]\n${summary}` }]);

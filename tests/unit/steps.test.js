@@ -35,13 +35,21 @@ test("a task that has no more steps says what is left, and goes on from there wi
   close(guri);
 });
 
-test("large outputs end a turn before its steps", async () => {
+test("large outputs end a turn before its steps, and the next one gets the last of them", async () => {
   const guri = create({ bash_chars: 1_000_000 });
-  provider.at = { [PAGE]: [[["bash", { command: "head -c 250000 /dev/zero | tr '\\0' a" }]], [["bash", { command: "head -c 250000 /dev/zero | tr '\\0' b" }]], "half is there"] };
+  const print = (letter) => [["bash", { command: `head -c 150000 /dev/zero | tr '\\0' ${letter}` }]];
+  provider.at = { [PAGE]: [print("a"), print("b"), print("c"), "half is there", "all is there"] };
   await start(guri);
-  expect(provider.requests.length).toBe(3);
+  expect(provider.requests.length).toBe(4);
   expect(lastRead()).toContain("as many steps as one answer can have");
   expect([last(guri).text, needsOf(guri).questions[0].options[0].title]).toEqual(["half is there", "Go on"]);
+
+  await say(guri, "go on", PAGE);
+  expect(last(guri).text).toBe("all is there");
+  for (const [text, isThere] of [["do the page", true], ["aaaa", false], ["bbbb", false], ["cccc", true], ["half is there", true]]) expect([text, lastRead().includes(text)]).toEqual([text, isThere]);
+  const { messages } = provider.requests.at(-1);
+  const idsOf = (kind, field) => messages.flatMap(({ content }) => Array.isArray(content) ? content : []).filter(({ type }) => type === kind).map((block) => block[field]);
+  expect(idsOf("tool_result", "tool_use_id")).toEqual(idsOf("tool_use", "id")); // or no provider takes it
   close(guri);
 });
 
