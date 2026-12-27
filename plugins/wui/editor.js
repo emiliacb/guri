@@ -44,12 +44,12 @@ export function createEditor(field, state, on) {
   }
 
   async function submit() {
-    const { channel, editing } = state;
+    const { channel, to, editing } = state;
     const asking = on.asking();
     const before = failed;
     await attaching; // an image that is on its way goes too
     if (failed !== before) return;
-    if (state.channel !== channel || state.editing !== editing || on.asking() !== asking) return; // what is written was for something else
+    if (state.channel !== channel || state.to !== to || state.editing !== editing || on.asking() !== asking) return; // what is written was for something else
     const text = field.value.trim();
     if (text && text !== state.history[0]) state.history = [text, ...state.history].slice(0, HISTORY);
     at = -1;
@@ -124,11 +124,6 @@ export function createEditor(field, state, on) {
       attach(files);
     },
     before: () => field.value.slice(0, field.selectionStart),
-    /** Starts the name of somebody, to choose it from the list. */
-    mention() {
-      field.focus();
-      insert(/\S$/.test(field.value.slice(0, field.selectionStart)) ? " @" : "@");
-    },
     replace(typed, word) {
       field.focus();
       field.setSelectionRange(field.selectionStart - typed.length, field.selectionStart);

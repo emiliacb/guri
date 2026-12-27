@@ -25,16 +25,25 @@
 .board h2 small { margin-left: 6px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .board section { min-width: 0; }
 .board section > p { padding: 0 4px; font-size: 13px; }
-.cards { display: grid; gap: 8px; }
-.task-card { display: grid; gap: 6px; padding: 10px 12px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
+.cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.task-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
 .task-card b { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .task-card :is(.goal, .says) { overflow-wrap: anywhere; text-wrap: pretty; }
 .task-card .goal { color: var(--quiet); }
+.task-card .says { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.task-card .goes { overflow: hidden; color: var(--quiet); text-overflow: ellipsis; white-space: nowrap; }
 .board section:last-child .avatar { opacity: 0.55; }
 .board section:last-child b { color: var(--quiet); }
 .since { flex: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
 [data-by="keys"] .task-card.chosen { border-color: transparent; outline: 2px solid var(--accent); outline-offset: -2px; }
+[data-by="keys"] .task-card.held { box-shadow: 0 6px 18px #0000002e; }
 @media (hover: hover) and (pointer: fine) { .task-card:hover { border-color: var(--strong); } }
+.board section { border-radius: 14px; transition: background-color 120ms ease-out; }
+.board section.over { background: var(--hover); box-shadow: 0 0 0 5px var(--hover); }
+.task-card.taken { opacity: 0.35; }
+.task-card.carried { position: fixed; z-index: 50; pointer-events: none; box-shadow: 0 10px 28px #00000038; will-change: transform; }
+.of-board.carrying .board { align-items: stretch; }
+.of-board.carrying { cursor: grabbing; scroll-snap-type: none; user-select: none; -webkit-user-select: none; }
 @media (max-width: 759.98px) {
   .of-board { padding: 14px; scroll-padding-inline: 14px; }
   .board { grid-template-columns: repeat(4, 78vw); }
@@ -63,7 +72,7 @@
 
 /* ─── A page of the wiki ─── */
 
-.of-pages { padding: 28px max(20px, (100% - 900px) / 2) 40px; }
+.of-pages { --over: 28px; --under: 40px; padding: var(--over) max(20px, (100% - 900px) / 2) var(--under); } /* what sticks to a side counts from them */
 .wiki { display: grid; grid-template: "find text" auto "pages text" 1fr / 190px minmax(0, 1fr); gap: 10px 44px; align-items: start; }
 .wiki > article { grid-area: text; }
 .wiki > .find { position: sticky; top: 0; margin: 0; font-size: 13.5px; text-align: left; }
@@ -72,17 +81,24 @@
 .pages .plain { margin-top: 0; }
 .pages .nested .open { padding-left: 8px; }
 .wiki h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
-.wiki .text { font-size: 15px; line-height: 1.6; }
+.wiki :is(.text, .writes textarea, .note-center:not(.problem)) { font-size: 15px; line-height: 1.6; }
+@media (pointer: coarse) { .wiki :is(.text, .writes textarea, .note-center:not(.problem)) { font-size: 16px; } } /* or a phone makes the page bigger to write in it */
 .wiki .text h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .wiki header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .wiki header h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.page-acts { display: flex; gap: 6px; }
-.wiki header:has(~ .writing) .page-acts { visibility: hidden; }
+.page-acts { display: flex; justify-content: end; min-width: 122px; } /* as wide as Cancel and Save, so the title keeps its lines */
+.page-acts:has(.saves) .part-edit { display: none; }
+.wiki header:has(~ .writing), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
+.of-pages:has(.writing) { mask: none; scroll-padding-block: 64px; }
 .part .changed { margin: 0 0 16px; font-size: 12.5px; }
 .part .changed:disabled { cursor: default; text-decoration: none; }
-.part .writes { margin: 0; }
-.part .writes textarea { --most: calc(24lh + 20px); min-height: calc(max(var(--rows), 12) * 1lh + 20px); font-size: 15px; line-height: 1.5; }
-[data-by="keys"] .part.chosen { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 2px; }
+.part .writes { grid-template-rows: auto 26px; }
+.part .writes textarea { grid-area: 1 / 1; max-width: 600px; min-height: 3lh; }
+@supports not (field-sizing: content) { .part .writes textarea { min-height: calc(max(var(--rows), 3) * 1lh); } }
+.part .writes > :not(textarea) { grid-area: 1 / 1 / 3; position: sticky; bottom: calc(8px - var(--under)); align-self: end; min-height: 26px; background: var(--back); box-shadow: 0 8px var(--back), 0 -8px var(--back); } /* what comes late has its room, and moves nothing */
+.part .writes > .buttons:not(:has(.fits > *)) { visibility: hidden; }
+.wiki article:has(.writing) > .note-center:not(.problem) { display: none; }
+[data-by="keys"] .part.chosen:not(.writing) { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 2px; }
 .page-link { display: inline; border-radius: 3px; color: var(--accent); text-decoration: underline 1px; text-underline-offset: 3px; }
 .page-link.missing { color: var(--quiet); text-decoration: none; }
 .page-link.missing span { padding-bottom: 3px; background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px) 0 calc(100% - 2.5px) / 100% 1px no-repeat; box-decoration-break: clone; }
@@ -104,8 +120,9 @@ article .outline { display: none; }
 [data-by="keys"] .linked.chosen { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) { .linked:hover b { text-decoration: underline; text-underline-offset: 3px; } }
 .wiki article > .quiet { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.wiki article > .note-center:not(.problem) { margin-top: 0; }
 @media (max-width: 759.98px) {
-  .of-pages { padding: 20px 14px; }
+  .of-pages { --over: 20px; --under: 20px; padding-inline: 14px; }
   .wiki { grid-template: "find" "text" "pages" / minmax(0, 1fr); gap: 24px; }
   .wiki > .find { position: static; }
   .wiki > .find kbd { display: none; }
@@ -113,6 +130,9 @@ article .outline { display: none; }
   article .outline:not([hidden]) { display: block; }
   .outline summary { padding: 10px 0; color: var(--quiet); }
   .linked { align-items: center; min-height: 44px; }
+  .wiki header { display: contents; } /* so its buttons stay at the top, and a long title does not */
+  .page-acts { justify-content: start; margin: 10px 0 6px; }
+  .part .writes { grid-template-rows: auto 40px; }
   .part .changed { margin-bottom: 4px; }
   .pages { position: static; max-height: none; padding-top: 14px; border-top: 1px solid var(--line); }
 }

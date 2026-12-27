@@ -11,19 +11,20 @@ import { startWindow } from "./window.js";
 /**
  * @param {object} host what openUi() gives, and what the tests change: the keychain, the window and what to do when it closes
  */
-export async function open({ url, unix, image, goOut, state: kept, secrets = Bun.secrets, start = startWindow, leave = () => process.exit(0) }) {
+export async function open({ url, unix, image, goOut, saved, save, state: kept, secrets = Bun.secrets, start = startWindow, leave = () => process.exit(0) }) {
   const window = kept.window ??= start();
   const session = createSession(secrets, unix ?? url);
   let chat;
   let door = {};
   let ways = [];
   let code; // of an invitation
+  let empty; // there is no owner yet
   let trying = new AbortController(); // the last login, which another one takes the place of while it waits for the browser
 
   function showDoor(how = {}) {
     door = how;
     window.show("over");
-    window.show("root", doorTree({ ways, code, ...door }));
+    window.show("root", doorTree({ ways, code, empty, ...door }));
     window.send({ keys: code ? { escape: ["invited"] } : {} });
     window.send({ focus: how.problem === undefined ? "name" : "password" });
   }
@@ -36,6 +37,7 @@ export async function open({ url, unix, image, goOut, state: kept, secrets = Bun
     kept.createApp = createApp;
     kept.app = ready(createApp({ url, unix }, { state: kept.state, quit: () => kept.quit() }));
     ways = await kept.app.call("GET /paths").then(({ paths }) => waysOf(paths), () => []); // without an answer there is only the password
+    ({ empty } = await kept.app.call("GET /health").catch(() => ({})));
   }
 
   /** Who logs out goes back to the door. To close the window is not to log out. */
@@ -50,7 +52,7 @@ export async function open({ url, unix, image, goOut, state: kept, secrets = Bun
 
   function enter() {
     window.forget("name", "password");
-    chat = createChat({ app: kept.app, window, image, address: { url, unix } });
+    chat = createChat({ app: kept.app, window, image, address: { url, unix }, saved, save });
   }
 
   /** With an invitation the door asks for a new password. Without one, it is the door of always. */

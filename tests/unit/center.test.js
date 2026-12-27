@@ -13,7 +13,7 @@ beforeEach(() => {
   did = [];
   const views = [{ path: "GET /list", title: "Notes" }, { path: "GET /board", title: "Board", kind: "board" }, { path: "GET /wiki", title: "Wiki", kind: "pages", channel: "wiki" }];
   const names = { 4: "#sales", 5: "#wiki", 6: "#wiki/trip" };
-  app = { state: { channel: 4 }, views: () => views, view: (path) => ({ loaded: true, ...readView(data[path]) }), unseen: (id) => id === 1 ? 2 : 0, places: () => [], agents: () => [{ name: "guri", model: "one" }, { name: "claude", model: "two" }], placeName: (id) => names[id] ?? "" };
+  app = { state: { channel: 4 }, views: () => views, view: (path) => ({ loaded: true, ...readView(data[path]) }), unseen: (id) => id === 1 ? 2 : 0, places: () => [], agents: () => [{ name: "guri", model: "one" }, { name: "claude", model: "two" }], placeName: (id) => names[id] ?? "", master: () => "m", refresh: (path) => did.push(`refresh ${path}`) };
   center = createCenter({ app, act: (path, action, stays) => did.push(`${action.title} ${stays}`), edit: async (path, input) => { did.push(`${path} ${JSON.stringify(input)}`); return { join: 9 }; }, go: (channel) => did.push(`go ${channel}`), seek: (start) => did.push(`seek ${start}`), change: ({ content }) => did.push(`change ${content.text}`), pickFrom: () => {}, redraw() {} });
 });
 const press = (...keys) => keys.map((key) => center.press(key)).at(-1);
@@ -40,6 +40,30 @@ test("a board has the cards of one agent or of all, and the arrows go over an em
   expect(center.shown().columns.map(({ cards }) => cards.map(({ id }) => id))).toEqual([[2], [], [3]]);
 });
 
+test("the master key takes a card to another column, also an empty one, and only leaving it there says so", async () => {
+  const drop = (status) => ({ path: "PATCH /channels/:channel", input: { status }, as: "channel" });
+  const card = (id, since) => ({ id, title: `card ${id}`, since, actions: open(id) });
+  const { columns } = data["GET /board"];
+  data["GET /board"].columns = [{ title: "a", drop: drop("a"), cards: [card(1, 30), card(2, 10)] }, { title: "b", drop: drop("b") }, { title: "c", drop: drop("c"), cards: [card(3, 40), card(4, 20)] }];
+  const all = () => center.shown().columns.map(({ cards }) => cards.map(({ id }) => id));
+  const hints = () => center.ways().map(({ text }) => text).join(" · ");
+  center.open("GET /board");
+  expect(hints()).toBe("Enter open · m takes it · Escape goes back");
+  press("m", "left", "right");
+  expect([all(), center.chosen(), hints()]).toEqual([[[2], [1], [3, 4]], 1, "← → move it · Enter leaves it there · Escape puts it back"]);
+  press("down", "right", "right");
+  expect(all()).toEqual([[2], [], [3, 1, 4]]); // the newest first
+  expect([center.leave(), all(), center.covers(), did]).toEqual([true, [[1, 2], [], [3, 4]], true, []]);
+  press("m", "right", "enter");
+  expect([all()[1], did]).toEqual([[1], ['PATCH /channels/:channel {"status":"b","channel":1}']]);
+  await Bun.sleep(0);
+  expect(did.at(-1)).toBe("refresh GET /board");
+  await center.move(3, 2); // it is there already
+  expect(did).toHaveLength(2);
+  data["GET /board"].columns = columns;
+  expect([press("m"), center.holds()]).toEqual([true, false]);
+});
+
 test("a channel that a view of pages keeps is a page", () => {
   center.open("GET /wiki");
   expect(did).toEqual(["go #wiki"]);
@@ -59,10 +83,10 @@ test("a channel that a view of pages keeps is a page", () => {
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
 });
 
-test("a page has its tasks until they are done", () => {
+test("a page has its tasks until they are over", () => {
   const { page } = data["GET /wiki"];
   data["GET /wiki"].page = { ...page, tasks: [7, 8, 9] };
-  app.places = () => [{ id: 7, name: "one", task: { state: "working" } }, { id: 8, name: "two", task: { state: "done" } }];
+  app.places = () => [{ id: 7, name: "one", task: { state: "working" } }, { id: 8, name: "two", task: { state: "done" } }, { id: 9, name: "three", task: { state: "archived" } }];
   app.state.channel = 5;
   expect(center.shown().page.tasks.map(({ id }) => id)).toEqual([7]);
   data["GET /wiki"].page = page;

@@ -159,7 +159,7 @@ test("what it writes in a task starts nothing, and does not count as an agent th
   for (let i = 0; i < 12; i++) await say("emilia", "@helper go");
   await Bun.sleep(100);
   expect(state()).toEqual(before);
-  expect(guri.tooManyReplies({ id: guri.lastId(), channel: two, person: false })).toBe(false);
+  expect(guri.attention.isTooLong(guri.find("m.id = ?", guri.lastId())[0])).toBe(false);
   provider.at = {};
   wait.resolve("done");
   await settle(guri);

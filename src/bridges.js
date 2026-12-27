@@ -17,7 +17,8 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { isPath, readPlace } from "./places.js";
-import { placeName } from "./rows.js";
+import { placeTitle } from "./rows.js";
+import { nameOf } from "./stickers.js";
 
 const CODE_MS = 10 * 60_000;
 const CODE_TRIES = 5; // wrong ones, from anybody
@@ -35,6 +36,7 @@ export const STEADY_MS = 60_000; // one that lasted this long was working
  * @property {string} [name] of who wrote it, only to show it
  * @property {string} [text] only what they wrote: not what they quote or forward, because others can have written that
  * @property {string[]} [images] the id of each one, that its path bridge/<name>/image turns into base64. It is only asked for somebody who is linked
+ * @property {{ name?: string, id: string }} [sticker] instead of the text and the images: what it is called, and its id, as the one of an image
  * @property {any} [to] where the answer goes, as `send` takes it, if it is not `from`. Only that person can be there
  * @property {string} [refuse] instead of the rest, why it cannot be read. Only somebody who is linked is told
  */
@@ -114,7 +116,7 @@ export class Bridges {
    * @param {AbortSignal} [signal] of who gives it
    * @returns {Promise<void>} once it is saved, so the service can forget it. It throws if it has to be sent again
    */
-  async receive(bridge, { id, from: sender, name = "", text = "", images = [], to = sender, refuse }, signal) {
+  async receive(bridge, { id, from: sender, name = "", text = "", images = [], sticker, to = sender, refuse }, signal) {
     const { guri } = this;
     const from = String(sender);
     const said = text.trim();
@@ -125,6 +127,7 @@ export class Bridges {
     const link = this.linkOf(bridge, from);
     if (!link) return;
     if (refuse) return tell(refuse);
+    if (sticker) return this.receiveSticker(bridge, { id, from, to }, sticker, tell, signal);
     if (!images.length && /^\/unlink$/i.test(said)) return tell(this.unlink(bridge, link)); // there are no settings there, and who lost their screens has to be able to end it
     if (!images.length) {
       let place;
@@ -135,7 +138,7 @@ export class Bridges {
     const marks = [];
     for (const image of images) {
       try {
-        marks.push(await guri.call("POST /images", { data: await guri.call(`bridge/${bridge}/image`, { id: image }) }, { person: link.person }));
+        marks.push(await guri.call("POST /images", { data: await this.picture(bridge, image) }, { person: link.person }));
       } catch (error) {
         if (error.stopped) throw error;
         if (!said) return tell(`I could not read the image, so nobody got this message: ${error.message}`);
@@ -144,11 +147,29 @@ export class Bridges {
     }
     signal?.throwIfAborted(); // the program that gave it is over, and the next one gives it again, with all its images
     const whole = [said, ...marks].filter(Boolean).join("\n");
+    if (whole) this.write(whole, bridge, { id, from, to }, tell);
+  }
+
+  picture = (bridge, id) => this.guri.call(`bridge/${bridge}/image`, { id });
+
+  async receiveSticker(bridge, from, { name, id }, tell, signal) {
+    let sticker;
+    try { sticker = await this.guri.stickers.keep(await this.picture(bridge, id)); } catch (error) {
+      if (error.stopped) throw error;
+      return tell(`I could not read the sticker, so nobody got it: ${error.message}`);
+    }
+    signal?.throwIfAborted();
+    this.write(`:${nameOf(name)}:`, bridge, from, tell, sticker);
+  }
+
+  /** Writes what arrived in the channel of who sent it. */
+  write(text, bridge, { id, from, to }, tell, sticker) {
+    const { guri } = this;
     const { person, channel } = this.linkOf(bridge, from) ?? {}; // again, because it may have changed while the images arrived
-    if (!whole || !person || this.isSaved(bridge, id)) return;
+    if (!person || this.isSaved(bridge, id)) return;
     this.relink({ bridge, from }, { to, at: Date.now() });
     try {
-      this.showTyping(guri.send(whole, { channel, author: person, via: { bridge, from, to, id: id && String(id) } }));
+      this.showTyping(guri.send(text, { channel, author: person, sticker, via: { bridge, from, to, id: id && String(id) } }));
     } catch (error) {
       if (!(error instanceof Fatal)) throw error;
       return tell(withoutScreen(error));
@@ -215,7 +236,7 @@ export class Bridges {
       .map(({ bridge, to, at }) => ({ bridge, to, until: at + (this.guri.paths.get(`bridge/${bridge}/send`).hours ?? Infinity) * 3_600_000 }));
   }
 
-  nameOf = ({ channel, person }) => placeName(this.guri, this.guri.channelPath(channel), person);
+  nameOf = ({ channel, person }) => placeTitle(this.guri, this.guri.channelPath(channel), person);
 
   forgetCodes(which) {
     for (const [code, one] of this.codes) if (which(one)) this.codes.delete(code);
@@ -280,7 +301,7 @@ export class Bridges {
         if (!answer) return;
         const { from, to } = asked.content.via;
         try {
-          if (this.linkOf(bridge, from)?.person === asked.author) await guri.call(path, { to, text: answer.content.text, id: String(answer.id) }, { signal: this.signal });
+          if (this.linkOf(bridge, from)?.person === asked.author) await guri.call(path, { to, text: answer.content.text, id: String(answer.id), sticker: answer.content.sticker && (await Bun.file(join(guri.images, answer.content.sticker)).bytes()).toBase64() }, { signal: this.signal });
         } catch (error) {
           const wait = waitOf(tries++, error);
           if (guri.stopped) return;

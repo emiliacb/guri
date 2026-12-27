@@ -10,7 +10,7 @@ import { createTerminal, plain } from "../terminal.js";
 const google = createGoogle();
 const guri = createGateway(dataWith(google, { url: PAGE }));
 const browser = createBrowser(guri);
-const { cdp, login, opens, place, value, write } = browser;
+const { cdp, isHome, login, opens, place, value, write } = browser;
 const terminals = [];
 
 guri.keys = { "google-client-secret": SECRET };
@@ -25,6 +25,12 @@ async function choose() {
 async function answer(text) {
   await cdp("Input.insertText", { text });
   await value('document.activeElement.closest("form").requestSubmit()');
+}
+/** As if nobody had come in yet. */
+async function withoutOwner(work) {
+  const { owner } = guri;
+  guri.owner = () => undefined;
+  try { await work(); } finally { guri.owner = owner; }
 }
 const linked = (person) => guri.logins.of(person, "google")?.name ?? "";
 
@@ -83,13 +89,13 @@ test("in the page an account that nobody linked says so, and one is linked in th
 test("then it logs in, and the accounts of the person ask for the password only once", async () => {
   await guri.connect("emilia", "mine", "token-SECRET");
   await value('location.hash = ""');
-  await until(async () => (await place())?.includes("no channel"), "the chat");
+  await until(isHome, "the chat");
   await value('document.querySelector("#field").focus()');
   await write("/quit");
   await has("#door button", "Log in with Google");
   await click("Log in with Google");
   await choose();
-  await until(async () => (await place())?.includes("no channel"), "the chat");
+  await until(isHome, "the chat");
   guri.unlocked.clear(); // as when the gateway opens again
   await write("#terminal");
   await opens("#terminal");
@@ -111,7 +117,7 @@ test("then it logs in, and the accounts of the person ask for the password only 
   await has("ui-dialog-title", "Write your password");
   await answer(PASSWORD);
   await until(async () => await guri.accountOf("emilia", "mine", "helper").catch(() => "") === "token-OTHER", "the account changed");
-  await value('location.hash = ""');
+  await value("history.back()");
   await until(async () => (await place())?.includes("#terminal"), "the chat again");
   await value('document.querySelector("#field").focus()');
 }, 20_000);
@@ -121,6 +127,11 @@ test("who opens an invitation chooses a password and links their account in one 
   const { code } = guri.sessions.invite("bea");
   await write("/quit");
   await has("#door button", "Log in with Google");
+  await withoutOwner(async () => {
+    await cdp("Page.navigate", { url: "about:blank" });
+    await cdp("Page.navigate", { url: `${PAGE}/#invite=${code}` });
+    await has("#door p", "You are the first one here");
+  });
   await cdp("Page.navigate", { url: "about:blank" });
   await cdp("Page.navigate", { url: `${PAGE}/#invite=${code}` });
   await has("#door button", "Choose it and link Google");
@@ -223,7 +234,7 @@ test("who has an invitation links their account in the terminal too", async () =
   }
   await cdp("Page.navigate", { url: await terminal.address() });
   await choose();
-  await terminal.sees("No channel is open");
+  await terminal.sees("Message…");
   expect(linked("leo")).toBe("leo@example.com");
   expect(terminal.output).not.toContain("a password of leo");
 }, 30_000);
@@ -245,6 +256,14 @@ test("an invitation is not taken as a username in the terminal", async () => {
   await terminal.says("To log in with your account of Google too");
   expect(plain(terminal.output)).not.toMatch(/Password:|Invitation:/);
 });
+
+test("the desktop says to the first person that they choose their username", () => withoutOwner(async () => {
+  const desktop = createDesktop(guri);
+  await desktop.open();
+  await desktop.hear({ act: ["focus", "name"] });
+  await desktop.write(`${PAGE}/#invite=${"x".repeat(43)}`);
+  await desktop.sees("You are the first one here");
+}));
 
 test("who has an invitation pastes it in the desktop, chooses a password and links their account", async () => {
   google.account = { sub: "5005", email: "ada@example.com" };

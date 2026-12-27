@@ -27,7 +27,7 @@ afterAll(() => terminal.screen.kill());
 function work(name, task) {
   const path = `guri/emilia/${name}`;
   tasks[path] = { by: "guri", agent: "guri", from: guri.channelId("sales"), step: "", since: Date.now(), waits: [], result: "", ...task };
-  guri.create(path, "emilia", "guri");
+  guri.channelId(path);
   guri.onChange();
 }
 
@@ -84,7 +84,7 @@ test("Ctrl+K searches from any part, and what needs the person goes first, and t
   await chooses("@guri/header");
   await press(ESCAPE);
   await click("Board");
-  await sees("Needs attention");
+  await sees("Blocked");
   await press("\x0b");
   await sees("channel or @agent");
   await press("sales\r");
@@ -125,20 +125,20 @@ test("Tab goes through the parts and Escape goes back to the text, which keeps w
   await press("\x05\x15");
   await click("Wiki");
   await goes("Wiki");
-  await sees("Enter writes the page"); // it has no text to go back to
+  await sees("Enter edits"); // it has no text to go back to
   await press(TAB);
   await chooses("prices");
   await press(TAB);
   await sees("Enter opens it");
   await press(TAB);
-  await sees("Enter writes the page");
+  await sees("Enter edits");
   await press("#sales\r", "it is mine");
   await goes("#sales", "it is mine");
   await click("Board");
   await press(BACK);
   await chooses("Board");
   await press(TAB);
-  await chooses("prices"); // the board has no text, and has the place of the other sidebar
+  await chooses("header"); // the board has no text, and the other sidebar is before it
   await press("\x0f", LEFT, ESCAPE);
   await press(ESCAPE);
   await goes("#sales", "it is mine");
@@ -165,10 +165,10 @@ test("a shortcut is changed in the settings with the combination that is pressed
   await sees("Press the new combination. Now it is Ctrl+K");
   await press("\x02");
   await sees("of the one that shows or hides the left sidebar");
-  await press("\x07");
-  await until(() => terminal.chosen().includes("Ctrl+G"));
+  await press("\x19");
+  await until(() => terminal.chosen().includes("Ctrl+Y"));
   await press(ESCAPE, ESCAPE);
-  await sees("Ctrl+G searches");
+  await sees("Ctrl+Y searches");
   await press("\x0b"); // the one before does nothing
   await Bun.sleep(300);
   expect(seen()).not.toContain("Enter goes");
@@ -178,7 +178,7 @@ test("a shortcut is changed in the settings with the combination that is pressed
   await Bun.sleep(300);
   expect(seen()).toContain("Channels · ");
   await press(ESCAPE);
-  await press("\x07");
+  await press("\x19");
   await sees("Enter goes");
   await press(ESCAPE, "/settings shortcuts\r");
   await click("Searches");

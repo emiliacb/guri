@@ -9,10 +9,9 @@ import { newsDot } from "./sidebar.js";
 /**
  * @param {object} options
  * @param {HTMLElement} options.nav
- * @param {HTMLElement} options.tabs
  * @param {(id: string) => void} options.go opens a view
  */
-export function createFoot({ nav, tabs, go }) {
+export function createFoot({ nav, go }) {
   const news = newsDot();
   const here = button("here", "here", element("span", "lead"), element("span", "name"), news, icon("chevrons-up-down"));
   const foot = element("div", "foot", here);
@@ -28,8 +27,7 @@ export function createFoot({ nav, tabs, go }) {
       foot.append(find, me);
       nav.append(foot);
     } else {
-      tabs.before(find);
-      nav.append(me);
+      nav.append(find, me);
       foot.remove();
     }
   }

@@ -9,6 +9,7 @@ import { changed, warningOf } from "./keys.js";
 
 /** What the channels have in "/" and can be changed from the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
+  host: { title: "Where it runs", help: "The place where the agents run their commands when nobody chooses another one", choices: (guri) => guri.hosts.of(guri.owner()).map(({ name }) => name) },
   effort: { first: "medium", title: "Effort", help: "How much the agents think before they answer", choices: ["low", "medium", "high", "xhigh", "max"] },
   max_steps: { first: 25, title: "Steps", help: "The most that an agent can do for one answer", min: 1, max: 1_000 },
   max_tokens: { first: 16_000, title: "Tokens of a step", help: "The most that an agent can write in one step, with what it thinks", min: 1_000, max: 128_000 },
@@ -47,8 +48,9 @@ function changeConfig(guri, change) {
   guri.onSettings();
 }
 
-function checked(name, value) {
-  const { choices, min, max } = Object.hasOwn(DEFAULTS, name) ? DEFAULTS[name] : {};
+function checked(guri, name, value) {
+  const { choices: given, min, max } = Object.hasOwn(DEFAULTS, name) ? DEFAULTS[name] : {};
+  const choices = typeof given === "function" ? given(guri) : given;
   if (choices?.includes(value)) return value;
   if (choices) throw new Fatal(`${name} can be ${choices.join(", ")}`, 400);
   if (min === undefined) throw new Fatal(`${name} cannot be changed here. It can be ${Object.keys(DEFAULTS).join(", ")}`, 400);
@@ -59,7 +61,7 @@ function checked(name, value) {
 
 /** Changes what every channel has if it does not say another thing. All of the values, or none if one is wrong. */
 export function setDefaults(guri, values) {
-  const given = Object.entries(values).filter(([, value]) => value !== undefined).map(([name, value]) => [name, checked(name, value)]);
+  const given = Object.entries(values).filter(([, value]) => value !== undefined).map(([name, value]) => [name, checked(guri, name, value)]);
   if (!given.length) throw new Fatal("say what to change", 400);
   changeConfig(guri, (config) => Object.assign((config.channels ??= {})["/"] ??= {}, Object.fromEntries(given)));
   return given.map(([name, value]) => `${name}: ${value}`).join("\n");
@@ -87,6 +89,13 @@ export function setKeys(guri, person, name, keys) {
   guri.onChange();
   return warningOf(mine, name);
 }
+
+/**
+ * The private conversations that a person pinned or moved, by the id of the channel: whether it is `pinned`, and when it was put `at` its place, in milliseconds. They are here because the other person of one has their own.
+ * @returns {Record<string, { pinned?: boolean, at?: number }>}
+ */
+export const talksOf = ({ talks }, person) => talks?.[person] ?? {};
+export const setTalks = (guri, person, talks) => changeConfig(guri, (config) => { config.talks = { ...config.talks, [person]: { ...talksOf(config, person), ...talks } }; });
 
 // ─── The plugins ─────────────────────────────────────────────────────────────────────────────────
 
