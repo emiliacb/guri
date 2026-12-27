@@ -41,7 +41,7 @@ export function createFormat({ window, menu, focus }) {
         row({ key: KIND, h: 28, minw: 100, pl: 9, pr: 7, gap: 4, between: true, radius: 7, hover: "hover", role: "button", label: `What this line is: ${title}`, do: ["format", "kind"], ...(menu.isAt(KIND) && { fill: "selected" }) }, text(title, { size: 13, weight: 500 }), icon("chevron-down", { size: 12 })),
         FORMATS.slice(1).map((group) => [line(), group.map(tool)]));
     },
-    shortBar: () => now.draft && (now.selected || menu.isAt(MORE)) && row({ key: "short formats", pad: 4, gap: 1, radius: 11, border: "strong", fill: "raised", shadow: FLOATING, enter: "menu", over: { key: "selection", side: "top", align: "center", gap: 8 } },
+    shortBar: () => now.draft && (now.selected || menu.isAt(MORE)) && row({ key: "short formats", pad: 4, gap: 1, radius: 11, border: "strong", fill: "raised", shadow: FLOATING, enter: "menu", over: { key: "selection", side: "top", gap: 8 } },
       SHORT.map(tool), line(), iconButton("more", "All the formats", ["format", "more"], { key: MORE, ...(menu.isAt(MORE) && { fill: "selected" }) })),
   };
 }

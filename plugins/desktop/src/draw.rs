@@ -343,7 +343,7 @@ impl Drawing<'_> {
         }
         if let Some(over) = node.get("over") {
             let (key, side, align, gap) = (string(over, "key"), side(string(over, "side")), align(string(over, "align")), number(over.get("gap")).unwrap_or(6.0));
-            made = if key == "selection" { made.anchored_rect(self.ui.field().cursor, side, align, gap) } else { made.anchored(key.to_string(), side, align, gap) };
+            made = if key == "selection" { made.anchored_rect(self.ui.selected.get(), side, align, gap) } else { made.anchored(key.to_string(), side, align, gap) };
             made = made.on_press(|_: &mut Ui| {}).focusable(false).preserve_focus_on_press(true); // or a click where it has nothing would be of what is behind
         }
         let (made, fade) = match string(node, "scroll") {

@@ -1,4 +1,4 @@
-// Rubric e24e8e32f18cc239eb8e8bd502a92da3e4a631a9, MIT (LICENSE). Made by build.js
+// Rubric 2e368ffcf218096e9fb0dc2dfccfde61a05bdab8, MIT (LICENSE). Made by build.js
 //! What the plugins complete: it asks them for what is being written, and shows what they answer in a list beside the cursor.
 use rune::rune_json::{Value, parse_owned};
 use rune::{Align, Cx, El, Key, KeyEvent, ScrollSpec, Side, TextStyle, Tx};

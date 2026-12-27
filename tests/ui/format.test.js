@@ -150,7 +150,7 @@ test("on a phone all of them are over the keyboard, and the keys stay in the fie
   await mode("Live preview").catch(() => {});
   await value('document.querySelector(".writer > .rubric").focus()');
   await has(".page-bar");
-  expect((await boxOf(".page-bar")).bottom).toBe(500);
+  await until(async () => (await boxOf(".page-bar")).bottom === 500, "it is over the keyboard");
   const reach = async (bar) => {
     for (const name of ["Italic", "Link"]) expect((await boxOf(`${bar} [aria-label=${name}]`)).right).toBeLessThanOrEqual(390);
     await click(`${bar} [aria-label="Preview of a link"]`);
@@ -188,8 +188,17 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await says("draft", "water the ***~~pots~~***");
   await key("cmd+z");
   await says("draft", "water the ***pots***");
+  await key("cmd+b");
+  await says("draft", "water the *pots*");
+  const taken = () => desktop.said("menu").some(({ keys }) => keys === "cmd+b"); // the menu bar takes a key before the field
+  await until(() => !taken(), "the menu bar leaves the key");
   await key("right");
   await until(() => !bar("short formats"), "the short bar is gone");
+  await until(taken, "the menu bar has the key again");
+  await key("cmd+b");
+  await until(() => !desktop.shown().includes("Direct messages"), "without a selection the key is the one of the sidebar");
+  await key("cmd+b");
+  await sees("Direct messages");
   await push("Wiki");
   await push("mode");
   await push("Live preview");
@@ -203,6 +212,22 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await until(() => typed.note !== before && bar("format list").checked, "it is a list");
   await ask({ do: "write", text: "!" }); // a click on the bar leaves the keys where they were
   await until(() => typed.note.includes("- ") && typed.note.includes("!"), () => typed.note);
+  await push("format kind");
+  await push("Small title");
+  await until(() => typed.note.includes("## "), () => typed.note);
+  await ask({ do: "write", text: "?" }); // and the menu gives them back
+  await until(() => typed.note.includes("?"), () => typed.note);
+  await push("mode");
+  await push("Source");
+  const signs = typed.note.split("**").length;
+  await key("ctrl+x");
+  await key("enter");
+  await key("alt+shift+left");
+  await key("cmd+b");
+  await until(() => typed.note.split("**").length > signs, () => typed.note);
+  await push("mode");
+  await push("Preview");
+  await until(() => !bar("formats"), "no bar where it is only read");
   desktop.close();
   await desktop.stop();
 });

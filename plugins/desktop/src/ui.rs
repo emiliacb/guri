@@ -72,6 +72,8 @@ pub struct Ui {
     pub headless: bool,
     /// What the plugin was told the last time of the formats.
     formats: RefCell<String>,
+    /// Where the last thing selected in the field of Rubric started.
+    pub selected: Cell<[f32; 4]>,
     /// How wide the window was the last time that the plugin was told.
     pub width: Cell<f32>,
     /// Where what scrolls begins to be seen, and how tall it is.
@@ -145,7 +147,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), width: Cell::new(0.0), seen: [0.0; 2] }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2] }
     }
 }
 
@@ -242,8 +244,12 @@ impl Ui {
             return;
         }
         let field = self.field();
+        let place = field.selected_at();
+        if let Some(place) = place {
+            self.selected.set(place);
+        }
         let on: Vec<Value> = field.now().map(Value::from).collect();
-        let now = json!({ "on": Value::Array(on), "draft": self.shows_draft, "selected": field.has_selected() });
+        let now = json!({ "on": Value::Array(on), "draft": self.shows_draft, "selected": place.is_some() });
         let text = now.to_string();
         if self.formats.replace(text.clone()) != text {
             say(json!({ "format": now }));
