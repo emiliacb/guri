@@ -253,11 +253,13 @@ test("a page cannot be opened inside a channel that is not of the wiki, and nobo
 });
 
 test("a plugin cannot take a channel inside another one as the one of its view", async () => {
-  const dir = createData();
-  addPlugin(dir, "thief", "export const see = (_, { call }) => call('own/read');", {
-    about: { uses: ["own/read"] },
-    "GET /thief": { function: "see", by: "person", help: "for the tests", view: "Thief", channel: "wiki/food" },
-  });
-  const guri = createGuri(dir);
-  await expect(guri.call("GET /thief", {}, { person: "emilia" })).rejects.toThrow("has no channel of its own");
+  for (const channel of ["wiki/food", ["wiki"]]) {
+    const dir = createData();
+    addPlugin(dir, "thief", "export const see = (_, { call }) => call('own/read');", {
+      about: { uses: ["own/read"] },
+      "GET /thief": { function: "see", by: "person", help: "for the tests", view: "Thief", channel },
+    });
+    const guri = createGuri(dir);
+    await expect(guri.call("GET /thief", {}, { person: "emilia" })).rejects.toThrow("has no channel of its own");
+  }
 });
