@@ -27,14 +27,25 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(close);
 
-test("the board has a column for each state, and takes the place of the right sidebar", async () => {
+test("the board has a column for each state, and the right sidebar stays", async () => {
   await has("#right", "header");
   await click(".view-link", "Board");
   await has(".board section", "Which one do people see first?");
   await has(".task-card .since", "1m 0");
   expect(await value('[...document.querySelectorAll(".board h2")].map((one) => one.textContent)')).toEqual(["Needs attention1", "Working now1", "Waiting", "Archived"]);
   expect(await value("location.hash")).toBe("#/board");
+  await has("#right", "header");
+});
+
+test("the right sidebar that the person hid stays hidden in the board", async () => {
+  await click("#header [aria-label='Hide the right sidebar']");
   await gone("#right");
+  await click("#left .row .open", "sales");
+  await click(".view-link", "Board");
+  await has(".board section", "Which one do people see first?");
+  await gone("#right");
+  await click("#header [aria-label='Show the right sidebar']");
+  await has("#right", "header");
 });
 
 test("the tabs of the header leave the work of one agent", async () => {
@@ -69,8 +80,11 @@ test("nothing moves when the page is loaded, nor in a board that changed while i
   await cdp("Page.reload");
   await has(".board section:nth-child(2)", "header");
   await click("#left .row .open", "sales");
+  await gone(".board"); // the right sidebar is also over the board, so it does not say that the conversation is there
   await has("#right .job", "header");
+  await value("globalThis.isOld = true");
   await cdp("Page.reload");
+  await until(() => value("!globalThis.isOld"), "the page loads again");
   await has("#right .job", "header");
   columnOf[2] = 2;
   await click(".view-link", "Board");

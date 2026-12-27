@@ -287,7 +287,7 @@ function openChat(app) {
   const recent = createRecent(document.getElementById("recent"), app, navigation);
   const composer = createComposer({
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
-    on: { place: (from) => goTo(from), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop },
+    on: { place: (from) => goTo(from), host: (from) => openMenu("Run it in", [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop },
   });
   const places = createPlaces({ app, navigation, anchor: () => composer.place.offsetWidth ? composer.place : header, close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
@@ -354,8 +354,7 @@ function openChat(app) {
     work.follow();
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()));
     const { left, right } = sidebars;
-    const isDouble = view?.kind === "board" && !right.focused(); // the right one has the same as a board
-    top.update(sides.update({ left, right }, isDouble), covers ? view : undefined);
+    top.update(sides.update({ left, right }), covers ? view : undefined);
     waiting.update();
     question.update();
     quoting.update();

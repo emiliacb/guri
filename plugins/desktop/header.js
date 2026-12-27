@@ -38,10 +38,10 @@ function sideButton(where, isSeen, isNew, keys) {
 
 /**
  * @param {any} app
- * @param {{ left: boolean, right: boolean, hasRight: boolean, news: { left: boolean, right: boolean }, center?: any, naming?: any, tabs: any[], onTabs: boolean, keys: string, room: number }} how whether each sidebar is seen, if there is one at the right, and has something
+ * @param {{ left: boolean, right: boolean, news: { left: boolean, right: boolean }, center?: any, naming?: any, tabs: any[], onTabs: boolean, keys: string, room: number }} how whether each sidebar is seen, has something
  *   new, the view that is in the center, the field of another name, the agents, whether the arrows are on them, the keys of the left sidebar, and how wide it is
  */
-export function headerTree(app, { left, right, hasRight, news, center, naming, tabs, onTabs, keys, room }) {
+export function headerTree(app, { left, right, news, center, naming, tabs, onTabs, keys, room }) {
   const isBoard = center?.view.kind === "board";
   const isPage = center?.kind === "pages";
   const channel = !center || isPage ? app.places().find(({ id }) => id === app.state.channel) : undefined;
@@ -54,5 +54,5 @@ export function headerTree(app, { left, right, hasRight, news, center, naming, t
     (!about || naming) && space(),
     isBoard && !right && agentTabs(app, tabs, onTabs, (room - (left ? 12 : LIGHTS) - 12) / 2),
     channel && iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", helpkeys: ["⌃O"] }),
-    hasRight && sideButton("right", right, news.right, "⌃⌘R"));
+    sideButton("right", right, news.right, "⌃⌘R"));
 }

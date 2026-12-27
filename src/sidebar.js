@@ -315,10 +315,11 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
       enter(where, id);
     } };
     const away = awayOptions(app.me(), (bridge) => edit("PUT /agents/:name/away", { name: app.me().name, bridge }));
+    const places = app.hosts(id);
     const groups = () => [
       [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside],
       [task?.state === "working" && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, task && task.state !== "archived" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
-      [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }],
+      [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, places.length > 0 && { title: "Run it in", is: "host", inside: places }],
       row.agents && !isPage ? agentOptions(row.agents, app.agents(), (agent, level) => ask("PUT /channels/:channel/subscription", { agent, level })()) : [],
       [
         !task && { title: `New ${isPage ? "page" : "channel"} inside…`, is: "create", run: () => isPage ? askPage({ inside: id }) : seek(`${name}/`) },
@@ -331,8 +332,14 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     return inGroups(all).map((group) => group.map(drawn));
   }
 
-  /** The options of a row, to choose one. Whether it has changes is asked now, and that option comes later, at the end. */
-  function choicesOf(where, id) {
+  /** The options of a row, to choose one, or only what is inside the one that `is` that. Whether it has changes is asked now, and that option comes later, at the end. */
+  function choicesOf(where, id, is) {
+    if (is === "host" || !options(where, id).length) { // a channel that nobody wrote in yet has no other options
+      const inside = app.hosts(id).map((one) => ({ ...one, run() { one.run(); redraw(); } }));
+      return inside.length ? [{ items: inside, chosen: Math.max(0, inside.findIndex(({ checked }) => checked)) }] : undefined;
+    }
+    const { inside } = options(where, id).flat().find((one) => is && one.is === is) ?? {};
+    if (inside) return [{ items: inside, chosen: Math.max(0, inside.findIndex(({ checked }) => checked)) }];
     const row = byId(app.places(), id);
     if (row) changes?.ask(changes.placeOf(row));
     const items = () => options(where, id).flat();
@@ -432,8 +439,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     options,
     near,
     /** Opens the options of a row, or of a channel without a side, for the mouse: then the keys go back to the text. */
-    menu(where, id) {
-      const choosing = choicesOf(where, id);
+    menu(where, id, is) {
+      const choosing = choicesOf(where, id, is);
       side = choosing && { where, id, clicked: true, choosing };
     },
     act,

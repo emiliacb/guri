@@ -237,7 +237,7 @@ function openScreen(app, attach, { saved, save }) {
   const { center, editing } = navigation;
   const writesPage = () => center.shown()?.kind === "pages" && !center.covers() && Boolean(editing.now());
   const hasInput = () => center.hasInput() || Boolean(navigation.asking());
-  const fits = (where) => (stdout.columns || 80) >= WIDE[where] && !(where === "right" && center.shown()?.kind === "board"); // a board has all of it
+  const fits = (where) => (stdout.columns || 80) >= WIDE[where];
   /** Whether a side is always there, next to the conversation. */
   const isBeside = (where) => fits(where) && !state.hidden[where];
   /** One that is over the conversation leaves nothing to it. */
@@ -383,6 +383,8 @@ function openScreen(app, attach, { saved, save }) {
       ...(state.scroll && !view ? [{ text: paint(2, "↓ more below"), run: () => { state.scroll = 0; } }, "  "] : []),
       ...(navigation.done() ? [paint(32, clean(navigation.done())), "  "] : []),
     ];
+    const host = app.host(state.channel ?? state.to);
+    if (host && !view) status.push({ text: paint(90, `${short(clean(host.title), 24)} ▾`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
     status.push(state.notice ? notice(state.notice) : hintsRow(navigation.hints(), width - Bun.stringWidth(status.map(textOf).join("")), press));
     const covered = 1 + room - visible.length + pinned.length;
     const texts = (view ? [] : thread.written).map((one) => {

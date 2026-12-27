@@ -157,13 +157,13 @@ test("a task and a routine use the servers of their person, and do not add or re
   await check();
 });
 
-test("when the bots work in another computer no bot adds a program to this one, and the owner does", async () => {
+test("a bot that works in another computer does not add a program to this one, and the owner does", async () => {
   const dir = createData();
-  addPlugin(dir, "far", "export const run = () => ({ output: '', errors: '', code: 0 });", { "program/run": "run" });
+  addPlugin(dir, "far", "export const run = () => ({ output: '', errors: '', code: 0 }); export const place = () => ({ text: '', commands: '' });", { "host/far/run": { function: "run", help: "far" }, "host/far/place": { function: "place", help: "far" } });
   const far = createGateway(dir);
   provider.answers = [[call("POST /mcp/servers", { name: "x", command: command("good") })], "done"];
   await say(far, "@guri add it");
-  expect(JSON.stringify(provider.requests.at(-1).messages)).toContain("no bot can add it");
+  expect(JSON.stringify(provider.requests.at(-1).messages)).toContain("you cannot add it");
   const me = await client(far).login("emilia");
   expect((await me.ask("POST /mcp/servers", { name: "x", command: command("good") })).text).toContain("Added x");
   expect((await me.ask("POST /mcp/servers/x/tools/echo", { input: { said: "hi" } })).text).toContain("you said hi");
