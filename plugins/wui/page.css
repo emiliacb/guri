@@ -173,7 +173,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   #header { --gap: 4px; padding: 0 8px; }
   #header h1 > .up { min-width: 28px; }
   #header h1 { margin: 0 -2px; }
-  :root:not([data-phone]) #header .more .icon-button { width: 28px; } /* without a circle, its dots would be farther than the slash */
+  :root:not([data-phone]) #header .more.icon-button { width: 28px; } /* without a circle, its dots would be farther than the slash */
   #header h1 > .up:first-child { flex-shrink: 0; max-width: 6em; } /* the one above all is the last to be cut */
   #header p { visibility: hidden; } /* it still keeps what is after it at the end */
   #goal { padding: 0 14px; }
