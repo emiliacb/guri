@@ -2,14 +2,13 @@
 import { channelText, headOf, titleOf } from "/ui.js";
 import { createAgents } from "./agents.js";
 import { avatar } from "./avatar.js";
-import { button, element } from "./element.js";
+import { button, element, named } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 import { phone } from "./phone.js";
 import { signs } from "./shortcuts.js";
 import { newsDot } from "./sidebar.js";
-import { withHint } from "./tooltip.js";
 
 /**
  * @param {object} options
@@ -23,20 +22,19 @@ export function createHeader({ header, goal, app, navigation, on }) {
   const { state } = app;
   const title = element("h1");
   const about = element("p");
-  const sides = Object.entries({ left: ["the left sidebar", "←"], right: ["the right sidebar", "→"] }).map(([where, [text, key]]) => {
+  const sides = Object.entries({ left: "the left sidebar", right: "the right sidebar" }).map(([where, text]) => {
     const press = Object.assign(button("side", "icon-button side", icon(`panel-${where}`, { size: 17 }), newsDot()), { where });
-    const show = withHint(press, `Show ${text}`, key);
-    return { where, press, show, text, key };
+    return { where, press, text };
   });
-  const more = withHint(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with it", "⌃O");
+  const more = named(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with it");
   more.classList.add("more");
-  const find = withHint(button("search", "icon-button", icon("search", { size: 22 })), "Search"); // where there is no room for the field
+  const find = named(button("search", "icon-button", icon("search", { size: 22 })), "Search"); // where there is no room for the field
   find.classList.add("short");
   const field = button("search", "find", icon("search", { size: 15 }), element("span", "", "Search…"), element("kbd"));
   const agents = createAgents(app, on.only);
   const naming = createNaming(on.redraw);
 
-  header.append(sides[0].show, title, about, agents.node, field, element("div", "joined", find, more, sides[1].show));
+  header.append(sides[0].press, title, about, agents.node, field, element("div", "joined", find, more, sides[1].press));
 
   /** Each part of the name goes to its channel, and the last one is the one on the screen. */
   function names(name) {
@@ -49,7 +47,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
       const sign = i ? element("span", "slash", "/") : isPage ? "" : name.startsWith("@") ? avatar(app, part) : element("span", "sign", name[0]);
       if (i === parts.length - 1) return [sign, Object.assign(element("span", "last", text), { title: said })];
       const place = app.places().find((one) => one.name === path);
-      return [sign, place ? Object.assign(button("up", "up", text), { title: `Go to ${said}`, channel: place.id }) : element("span", "", text)];
+      return [sign, place ? Object.assign(button("up", "up", text), { channel: place.id }) : element("span", "", text)];
     });
   }
 
@@ -68,7 +66,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
 
   return {
     /** The one of the search that is seen, if there is one. */
-    find: () => [field, find.firstElementChild].find((one) => one.offsetWidth),
+    find: () => [field, find].find((one) => one.offsetWidth),
     rename(id) {
       naming.ask({ id, start: app.placeName(id).split("/").at(-1).replace(/^[@#]/, ""), hint: "new name", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: id, name }) });
     },
@@ -87,13 +85,11 @@ export function createHeader({ header, goal, app, navigation, on }) {
       field.lastElementChild.textContent = signs(navigation.shortcuts.hintsOf("Anywhere", "search")[0].text.split(" ")[0]);
       more.hidden = !channel;
       const news = navigation.news();
-      for (const { where, press, show, text, key } of sides) {
+      for (const { where, press, text } of sides) {
         const hint = `${visible[where] ? "Hide" : "Show"} ${text}`;
         press.querySelector(".news").hidden = visible[where] || !news[where];
         press.ariaExpanded = String(visible[where]);
-        if (press.ariaLabel === hint) continue;
         press.ariaLabel = hint;
-        show.payload = { text: hint, key: visible[where] ? undefined : key };
       }
       if (isNew(title, "name", [name, said, page !== undefined, Boolean(renaming)])) {
         const small = renaming && smallField(renaming, naming);

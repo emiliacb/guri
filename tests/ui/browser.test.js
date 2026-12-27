@@ -139,21 +139,19 @@ test("the work of a bot moves nothing in the sidebars", async () => {
   await shows("left", "terminal,sales");
 });
 
-test("the buttons of the sidebars say what they do, and go on saying it when somebody writes", async () => {
+test("only a button whose sign does not say it has a hint, which goes on while somebody writes", async () => {
   const hint = () => value('document.querySelector(".tooltip[data-open]")?.textContent');
-  const over = async (act) => mouse("mouseMoved", await until(() => value(`(() => { const row = [...document.querySelectorAll("#left .row")].find((row) => row.innerText.includes("terminal")); const { x, y, width, height } = [...row.querySelectorAll(".act")].find((one) => one.act === "${act}").getBoundingClientRect(); return width && { x: x + width / 2, y: y + height / 2 }; })()`), act), "none");
-  await mouse("mouseMoved", await boxOf("terminal"), "none");
-  await over("unfold"); // UI SDK misses the first one after a button that went away when it was pressed
-  await over("menu");
-  await until(async () => await hint() === "What to do with it⌃O", "the hint of the first one");
+  const over = async (name) => mouse("mouseMoved", await value(`(() => { const { x, y, width, height } = document.querySelector('[aria-label="${name}"]').getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`), "none");
+  await over("Stickers");
+  await until(async () => await hint() === "Stickers", "the hint of the first one");
   guri.send("hello", { channel: guri.enter("terminal", "emilia"), author: "emilia" });
   await Bun.sleep(150);
-  expect(await hint()).toBe("What to do with it⌃O");
-  await over("unfold");
-  await until(async () => await hint() === "What is inside→", "the hint of the next one");
-  expect(await value('document.querySelector("#left .turn").getAttribute("aria-label")')).toBe("What is inside");
-  await mouse("mouseMoved", { x: 650, y: 300 }, "none");
-  await until(async () => !await hint(), "no hint");
+  expect(await hint()).toBe("Stickers");
+  await over("Attach images");
+  await until(async () => await hint() === "Attach images", "the hint of the next one");
+  await over("What to do with it"); // the three dots say it
+  await Bun.sleep(700); // longer than the hint waits
+  expect(await hint()).toBeFalsy();
 });
 
 test("a bot that needs an account asks for it in a pop-up, and the message goes after", async () => {

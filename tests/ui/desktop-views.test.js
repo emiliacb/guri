@@ -253,7 +253,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await until(() => guri.exists("wiki/places to eat/breakfast"));
   await sees("Breakfast");
   expect(shown()).not.toContain("wiki/");
-  await desktop.hear({ act: desktop.nodes().find(({ help }) => help === "Go to Places to eat").do });
+  await desktop.hear({ act: desktop.nodes().find(({ label, do: action }) => label === "Places to eat" && action?.[0] === "go").do });
   await until(() => desktop.state.state.channel === guri.channelId("wiki/places to eat"));
 });
 

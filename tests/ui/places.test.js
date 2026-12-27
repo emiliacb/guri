@@ -308,7 +308,7 @@ test("in a narrow page a long name leaves room for where it is, and nothing goes
     const [isInside, isWhole, least] = await browser.value(`(() => {
       const all = [...document.querySelectorAll("#header h1 > *")];
       const [first] = all.filter((one) => one.matches(".up"));
-      const end = document.querySelector("#header .more button").getBoundingClientRect().left;
+      const end = document.querySelector("#header .more").getBoundingClientRect().left;
       return [all.every((one) => one.getBoundingClientRect().right <= end), first.scrollWidth <= first.clientWidth, Math.min(...all.filter((one) => one.matches(".up, .last")).map((one) => one.offsetWidth))];
     })()`);
     expect([place, isInside, isWhole]).toEqual([place, true, true]);

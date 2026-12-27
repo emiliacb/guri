@@ -51,7 +51,7 @@ test("the right sidebar that the person hid stays hidden in the board", async ()
 
 test("the agents at the right leave the work of one, and are over the board only without that sidebar", async () => {
   await gone("#header .agent", "All");
-  await click("#right .agent[title='The work of guri']");
+  await click("#right .agent[title='guri']");
   await gone(".goal-card", "prices");
   await click("#right .agent", "All");
   await has(".goal-card", "prices");

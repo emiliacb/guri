@@ -7,7 +7,6 @@ import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
-import { withHint } from "./tooltip.js";
 import { createWriter } from "./writer.js";
 
 /** Puts a button in the place of each [[name]], but not in a code. */
@@ -55,10 +54,10 @@ export function createWiki(app, navigation, on) {
     const saves = element("div", "saves", Object.assign(plain("button small-button", "Cancel"), { act: "cancel" }), wrapped("ui-button", Object.assign(plain("button small-button primary", "Save"), { act: "save" })));
     const mode = button("mode", "button small-button mode", element("span"), icon("chevron-down", { size: 12 }));
     mode.setAttribute("aria-haspopup", "menu");
-    const acts = element("div", "page-acts stop", saves, withHint(mode, "How you see this page"));
+    const acts = element("div", "page-acts stop", saves, mode);
     const late = element("div", "late", Object.assign(element("p", "problem"), { role: "alert" }), Object.assign(element("div", "fits"), { role: "listbox", ariaLabel: "Pages that fit" }));
     late.addEventListener("mousedown", (event) => event.preventDefault()); // the keys stay in the field, or its names would go away before the click
-    const body = element("section", "stop part body", element("div", "text"), element("div", "writer"), element("div", "about", Object.assign(button("run", "changed"), { key: "h", title: "What it said before" }), Object.assign(button("run", "changed verify", "Verify"), { key: "v", title: "Say that all of it is still right" })), late);
+    const body = element("section", "stop part body", element("div", "text"), element("div", "writer"), element("div", "about", Object.assign(button("run", "changed"), { key: "h" }), Object.assign(button("run", "changed verify", "Verify"), { key: "v" })), late);
     body.write = writing.start;
     acts.stop = body.stop = "text";
     const archived = element("p", "archived stop quiet", element("span", "", "This page is archived."), button("run", "button small-button", "Bring it back"));

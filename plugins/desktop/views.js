@@ -49,7 +49,7 @@ export function boardTree(app, { columns, ...view }, chosen, room, moves) {
 
 export function profileTree(app, { name, role, about }) {
   return col({ key: "profile", ...PAGE }, col({ maxw: WIDTH, wide: true, gap: 14 },
-    row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back", help: "Go back to the conversation", helpkeys: ["Esc"] })),
+    row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back" })),
     row({ gap: 12 }, avatar(app, name, 34), col({ shrink: true }, text(name, { size: 20, line: 27, weight: 600, role: "heading", wrap: true, anywhere: true }), text(role, { color: "quiet" }))),
     text(about, { size: 15, line: 22.5, wrap: true, anywhere: true, pretty: true })));
 }
@@ -57,7 +57,7 @@ export function profileTree(app, { name, role, about }) {
 /** One line for each change, which opens to what there was before. */
 export function logTree(app, { rows, ...view }, chosen) {
   return col({ key: "log", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, pad: 20 }, col({ maxw: 720, wide: true },
-    row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back", help: "Go back to the conversation", helpkeys: ["Esc"] })), col({ h: 14 }), said(view),
+    row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back" })), col({ h: 14 }), said(view),
     rows.map(({ id, title: line, open, versions, restores }) => col({ key: `change ${id}`, wide: true },
       row({ key: `changed ${id}`, minh: 36, px: versions.length ? 8 : 30, gap: 8, radius: 8, wide: true, label: line, ...(id === chosen && { ring: true }), ...(versions.length && { hover: "hover", role: "button", expanded: open, do: ["center", "fold", id] }) }, versions.length > 0 && icon("chevron-right", { size: 14, turn: open ? 90 : 0 }), text(line, { wrap: true, grow: 1, basis: 0, shrink: true })),
       open && col({ wide: true, gap: 10, pt: 4, pb: 12, pl: 30 }, versions.map((one, i) => row({ key: `had ${i}`, middle: false, gap: 12, wide: true }, col({ w: 2, fill: "strong" }), col({ grow: 1, basis: 0, shrink: true }, text(one.title, { size: 12, color: "quiet" }), col({ wide: true, gap: 8 }, markdownNodes(app, one, `had ${id} ${i}`))))), restores && row({}, button("Restore what it said before", ["center", "follow", id, "r"], "", { small: true, key: `restore ${id}` })))))));

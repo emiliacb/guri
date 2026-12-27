@@ -7,7 +7,7 @@ import { createComposer } from "./composer.js";
 import { createDialogs } from "./dialog.js";
 import "./drag.js";
 import { createEditor } from "./editor.js";
-import { button, element } from "./element.js";
+import { button, element, named } from "./element.js";
 import { createHeader } from "./header.js";
 import { icon } from "./icon.js";
 import { attachImages } from "./images.js";
@@ -23,11 +23,11 @@ import { createRecent } from "./recent.js";
 import { createSettings } from "./settings.js";
 import { createSidebar } from "./sidebar.js";
 import { createStickers } from "./stickers.js";
-import { MAIN, followShortcuts, signs } from "./shortcuts.js";
+import { MAIN, followShortcuts } from "./shortcuts.js";
 import { createSides } from "./sides.js";
 import { createThread } from "./thread.js";
 import { createToasts } from "./toasts.js";
-import { addTooltip, withHint } from "./tooltip.js";
+import { addTooltip } from "./tooltip.js";
 import { createWaiting } from "./waiting.js";
 import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
@@ -132,7 +132,7 @@ function openChat(app) {
   /** After the next draw, because a dialog that closes gives the keys to the field. */
   function showOptions() {
     redraw();
-    setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden]) button"))?.click());
+    setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden])"))?.click());
   }
 
   const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined) });
@@ -306,12 +306,12 @@ function openChat(app) {
   function fillSidebars() {
     const home = button("start", "start", element("b", "", "guri"));
     home.addEventListener("click", goHome);
-    nodes.left.querySelector(".top").append(withHint(home, "Go to the start screen", signs(navigation.shortcuts.hintsOf("Anywhere", "home")[0].text.split(" ")[0])));
+    nodes.left.querySelector(".top").append(home);
     const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), icon("chevrons-up-down", { size: 15 }));
     for (const [where, text] of [["left", "Hide the left sidebar"], ["right", "Hide the right sidebar"]]) { // a drawer is over the header, with the button that is there
       const hide = button("hide", "icon-button hide", icon(`panel-${where}`, { size: 17 }));
       hide.addEventListener("click", () => sides.toggle(where));
-      nodes[where].querySelector(".top").append(withHint(hide, text));
+      nodes[where].querySelector(".top").append(named(hide, text));
     }
     me.ariaLabel = state.person;
     me.setAttribute("aria-haspopup", "menu");
