@@ -3,7 +3,7 @@ import { createBrowser } from "../browser.js";
 import { addViews, createGateway, until, views } from "../setup.js";
 
 const guri = createGateway();
-const { boxOf, cdp, clickOn, close, errors, login, mouse, open: openPage, opens, place, press, shows, value, write } = createBrowser(guri);
+const { boxOf, cdp, clickOn, close, errors, login, mouse, open: openPage, opens, place, press, shows, still, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip"]) guri.create(path, "emilia");
@@ -112,8 +112,9 @@ test("each thing of the menu does what it says", async () => {
 }, 20_000);
 
 test("a row of a view has its actions in the menu, and one that asks still asks", async () => {
+  await value("window.before = true");
   addViews(guri);
-  await Bun.sleep(1_500); // the page is loaded again, because there is another plugin
+  await until(() => value('!window.before && document.readyState === "complete"'), "the page is loaded again, because there is another plugin");
   await until(() => value('document.querySelectorAll("#left .tab").length === 4'), "the tabs");
   await clickOn("#left .tab", "Notes");
   await until(() => value('document.querySelector("#left .channel")?.textContent.startsWith("milk")'), "the view");
@@ -136,6 +137,7 @@ test("on a phone what is inside an option is inside the window", async () => {
   await press("Escape");
   await press("ArrowLeft");
   await until(() => value('document.querySelector("#left").offsetWidth > 0'), "the left one");
+  await still();
   const box = await boxOf("sales");
   for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, "right");
   await until(() => value('Boolean(document.querySelector(".menu .item"))'), "the menu");

@@ -27,17 +27,17 @@ export function listTree({ title, rows, ...view }, chosen) {
 }
 
 function cardNode(app, { id, title, text: about, note, agent, mark, since, live, actions }, isChosen, isDone) {
-  return col({ key: `card ${id}`, wide: true, px: 13, pt: 11, pb: 12, gap: 6, radius: 12, fill: "raised", border: "line", edge: "strong", ring: isChosen, shadow: LOW, role: "button", label: title, ...(actions.length && { do: ["center", "run", id, 0] }) },
+  return col({ key: `card ${id}`, enter: "card", wide: true, px: 13, pt: 11, pb: 12, gap: 6, radius: 12, fill: "raised", border: "line", edge: "strong", ring: isChosen, shadow: LOW, role: "button", label: title, ...(actions.length && { do: ["center", "run", id, 0] }) },
     row({ gap: 8, wide: true }, agent && avatar(app, agent, 20, isDone && { opacity: 0.55 }), text(title, { line: 19.6, weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(isDone && { color: "quiet" }) }), live && since ? text(lasted(Date.now() - since), { size: 12, line: 16.8, tabular: true, color: "quiet" }) : mark && dot("accent", { label: "It needs you", role: "status" })),
     about && text(about, { size: 13, line: 18.2, color: "quiet", wrap: true, pretty: true }),
     note && text(plainText(note), { size: 13, line: 18.2, wrap: true, pretty: true }));
 }
 
-/** @param {number} room how wide the place where it goes is */
-export function boardTree(app, { columns, ...view }, chosen, room) {
+/** @param {number} room how wide the place where it goes is @param {boolean} moves whether it is the same board as before */
+export function boardTree(app, { columns, ...view }, chosen, room, moves) {
   if (view.note) return col({ grow: 1, wide: true, px: 20, py: 18 }, said(view));
   const fits = room >= columns.length * (COLUMN + 14) + 26;
-  return row({ key: "board", middle: false, gap: 14, px: 20, pt: 18, pb: 18, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, columns.map(({ title, cards }, i) => col({ key: `column ${title}`, ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: COLUMN, minw: COLUMN }), gap: 8 },
+  return row({ key: "board", moves, middle: false, gap: 14, px: 20, pt: 18, pb: 18, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, columns.map(({ title, cards }, i) => col({ key: `column ${title}`, ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: COLUMN, minw: COLUMN }), gap: 8 },
     row({ gap: 6, px: 4, baseline: true, middle: false }, text(title, { size: 13, weight: 600, color: "quiet", role: "heading" }), cards.length > 0 && text(cards.length, { size: 10.8333, tabular: true, color: "quiet" })),
     col({ key: `cards ${title}`, wide: true, gap: 8 }, cards.length ? cards.map((card) => cardNode(app, card, card.id === chosen, i === columns.length - 1)) : text("Nothing", { size: 13, color: "quiet", px: 4 })))));
 }

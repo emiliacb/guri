@@ -46,11 +46,11 @@ export class Sessions {
   /**
    * Throws if that is not the password of that person, and opens their accounts if it is. Each wrong one makes that name, from
    * anywhere, and that address, with any name, wait twice as long for the next try. A name waits from before the answer is known,
-   * so many tries at once are one. An address does not: several people can be behind one.
+   * so many tries at once are one. An address does not: several people can be behind one. Without an address only the name waits.
    */
   async verify(name, password, address) {
     const now = Date.now();
-    const keys = [`name ${name}`, `address ${address}`];
+    const keys = [`name ${name.slice(0, 80)}`, ...(address ? [`address ${address}`] : [])];
     const fail = (key) => {
       const times = (this.waits.get(key)?.times ?? 0) + 1;
       this.waits.set(key, { times, until: Date.now() + Math.min(MAX_WAIT_MS, 500 * 2 ** times) });
@@ -58,16 +58,17 @@ export class Sessions {
     for (const [key, { until }] of this.waits) if (now - until > FORGET_MS) this.waits.delete(key);
     const until = Math.max(...keys.map((key) => this.waits.get(key)?.until ?? 0));
     if (until > now) throw new Fatal(`too many tries. Wait ${Math.ceil((until - now) / 1_000)} s and try again`, 429);
-    fail(keys[0]);
-    const right = await this.alone(async () => {
+    const checked = this.alone(async () => {
       // Somebody who is not there takes as long as somebody who is, so the time does not say which names exist.
       const hash = this.guri.agent(name)?.password ?? (this.nobody ??= await Bun.password.hash(newSecret()));
       if (!password || !await Bun.password.verify(String(password), hash)) return false;
       await this.guri.unlock(name, String(password));
       return true;
     });
+    fail(keys[0]); // only once it is in line, or a stranger could fill the memory with names
+    const right = await checked;
     if (!right) {
-      fail(keys[1]);
+      keys.slice(1).forEach(fail);
       throw new Fatal("Wrong username or password.", 401);
     }
     for (const key of keys) this.waits.delete(key);

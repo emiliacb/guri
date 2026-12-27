@@ -19,6 +19,9 @@ import { RIGHT, rightTree } from "./right.js";
 import { createSettings } from "./settings.js";
 import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
 
+const SLIDES_MS = 200; // what motion.rs says that a sidebar takes
+const MOVES_MS = 200; // and the slowest line of a list
+const ASKED_MS = 1000; // a board that opens shows what it had, until it has what it asked for
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
@@ -68,6 +71,12 @@ export function createChat({ app, window, image, address }) {
   let reached; // what the arrows chose the last time
   let only = "all"; // the agent whose work is seen
   let attaching = Promise.resolve();
+  let slides = 0; // until when a sidebar comes or goes because the person asked for it. Two drawings can be one for the program, so the next ones say it too
+  let list = ""; // which lists the sidebars and the board have
+  let lines = ""; // what is in them, in its order
+  let changed = 0; // when that changed in the same lists. Only then their lines go to their place, and not because the window or a text is different
+  let board; // the view in the center
+  let opened = 0; // since when
   let over = false; // whether the right sidebar is over the conversation, when it does not fit beside it
 
   state.hidden ??= {}; // the sidebars that are not seen
@@ -113,6 +122,8 @@ export function createChat({ app, window, image, address }) {
   /** The one that has the keys is always seen. */
   const isSeen = (where) => (where === "left" || hasRight()) && (navigation.sidebar(where).focused || (where === "right" && isNarrow() ? over : !state.hidden[where]));
 
+  const moves = () => performance.now() < changed + MOVES_MS;
+
   function draw() {
     const shownView = center.now();
     app.look(focused && !settings.isOpen() && !center.isAlone());
@@ -136,22 +147,28 @@ export function createChat({ app, window, image, address }) {
     const queue = work.queued(channel).filter((one) => !edits.isOn(one)); // the one that is being changed is where it is written
     const seen = isSeen("left");
     const isRight = isSeen("right");
+    const there = performance.now() > slides;
     const right = isRight && !isNarrow();
     const asked = center.isAlone() ? undefined : navigation.question.shown();
     const drawer = navigation.drawer();
     const sidebar = navigation.sidebar("left", seen);
     images.want(shown.flatMap(({ content }) => Object.keys(content.images ?? {})));
+    const tasks = navigation.sidebar("right");
+    const lists = JSON.stringify([channel, shownView?.path, sidebar.rows.length > 0, tasks.tabs.find(({ current }) => current)?.path]);
+    const order = JSON.stringify([sidebar.rows.map(({ id, naming }) => naming ? "" : id), tasks.rows.map(({ id, part }) => [id, part]), shownView?.view.columns?.map(({ cards }) => cards.map(({ id }) => id))]);
+    if (shownView?.path !== board) [board, opened] = [shownView?.path, performance.now()];
+    if (order !== lines) [lines, changed] = [order, lists === list && (!board || performance.now() > opened + ASKED_MS) ? performance.now() : 0];
+    list = lists;
     drawClocks();
     const room = window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0);
     const goal = !center.isAlone() && goalTree(app);
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
-      seen && leftTree(app, sidebar),
-      col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
+      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, moves()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
         goal,
-        shownView ? center.tree(shownView, room) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek }),
+        shownView ? center.tree(shownView, room, moves()) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek }),
         navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused })),
-      right && part("right"),
+      right && col({ key: "right", w: RIGHT, tall: true, enter: "right", there }, part("right"))),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
     drawOver();
@@ -179,7 +196,7 @@ export function createChat({ app, window, image, address }) {
   function drawClocks() {
     window.show("work", workTree(app.work(channel), work.lasts(channel)));
     window.show("machines", machinesTree(app));
-    window.show("right", rightTree(app, navigation.sidebar("right"), isNarrow()));
+    window.show("right", rightTree(app, navigation.sidebar("right"), isNarrow(), moves()));
   }
 
   function redraw() {
@@ -282,6 +299,7 @@ export function createChat({ app, window, image, address }) {
     },
     side(where) {
       const was = isSeen(where);
+      slides = performance.now() + SLIDES_MS;
       if (where === "right" && isNarrow()) over = !was;
       else state.hidden[where] = was;
       if (was) navigation.close();
