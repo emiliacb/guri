@@ -91,6 +91,7 @@ function create(app) {
         hasLinks: true,
         node(address, words) {
           const node = newLink(address, words);
+          node.dataset.words = words; // what turns.js says of it, once the link is a card or a picture
           if (previews.known(address) !== undefined) {
             show(node, words, address);
             return node;

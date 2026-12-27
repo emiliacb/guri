@@ -81,7 +81,7 @@ function followKeyboard() {
 function openChat(app) {
   const { state } = app;
   const keys = followKeys();
-  const [scroll, thread, pinned, latest, header, goal, box] = ["scroll", "thread", "pinned", "latest", "header", "goal", "box"].map((id) => document.getElementById(id));
+  const [scroll, thread, latest, header, goal, box] = ["scroll", "thread", "latest", "header", "goal", "box"].map((id) => document.getElementById(id));
   const nodes = { left: document.getElementById("left"), right: document.getElementById("right") };
   let selecting = false; // while the mouse drags over the messages, and then they stay still
   let queued = false;
@@ -293,7 +293,7 @@ function openChat(app) {
       redraw,
     },
   });
-  const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: navigation.peek, on: { stop, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
+  const conversation = createThread({ scroll, thread, latest, app, navigation, work, peek: navigation.peek, on: { stop, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const recent = createRecent(document.getElementById("recent"), app, navigation);
   const composer = createComposer({
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
