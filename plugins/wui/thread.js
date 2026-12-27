@@ -168,6 +168,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   function showFound(node) {
     found = navigation.center.found();
     node?.scrollIntoView({ block: "center" });
+    state.scroll = Math.max(0, scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop); // when it comes from home the thread gets its height after this, and goes where this says
     node?.querySelector(".body").animate([{ background: "var(--selected)" }, { background: "var(--selected)", offset: 0.4 }, { background: "transparent" }], 1_400);
   }
 

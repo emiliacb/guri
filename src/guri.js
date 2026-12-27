@@ -888,4 +888,5 @@ export class Guri extends Db {
 }
 
 export { sizesIn } from "./gateway.js";
+export { excerptOf, hasAll, wordsIn } from "./search.js";
 export { Fatal };
