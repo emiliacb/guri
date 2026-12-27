@@ -5,7 +5,7 @@ import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { Locks } from "./locks.js";
-import { closed, hide, placeOf, show } from "./sealed.js";
+import { CLOSED, WORDS, closed, hide, hideWords, placeOf, show, showWords } from "./sealed.js";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
 /** What a channel has besides its messages. */
@@ -83,7 +83,7 @@ export class Db {
     this.sealed = this.sql("PRAGMA user_version")[0].user_version === 1;
     try {
       // Whoever can write the file could say that it is in clear, and everything new would be written so.
-      if (!this.sealed && (key || this.sql("SELECT 1 FROM messages WHERE content ->> '$.sealed' IS NOT NULL LIMIT 1").length)) throw new Fatal(`${dir} says that its messages are in clear, and they were encrypted. If you put back the copy from before, take their key away first: it is in the keychain, as "messages of ${dir}", or in GURI_KEY`);
+      if (!this.sealed && (key || this.sql("SELECT 1 FROM messages WHERE content ->> '$.sealed' IS NOT NULL LIMIT 1").length)) throw new Fatal(`${dir} says that its messages are in clear, and they were encrypted. If you turned the encryption off or put back the copy from before, take their key away first: it is in the keychain, as "messages of ${dir}", or in GURI_KEY`);
       if (this.sealed && !key) throw new Fatal(`the messages of ${dir} are encrypted, and their key is not in the keychain of this computer, as "messages of ${dir}". If you moved the folder, it has the name of before. Open the gateway with it in GURI_KEY, or with the recovery code of the owner in GURI_CODE`);
       this.locks = new Locks(this, key);
     } catch (error) {
@@ -189,6 +189,7 @@ export class Db {
   /** @returns {{ at: number, by: string, was: Record<string, any> }[]} oldest first */
   logOf(table, id) {
     const log = JSON.parse(this.sql(`SELECT json(log) AS log FROM ${table} WHERE ${KEYS[table]} = ?`, id)[0]?.log ?? "[]");
+    if (table === "channels") return log.map((entry) => ({ ...entry, was: this.wordsOf(id, this.channelPath(id), entry.was, entry.at) }));
     if (table !== "messages" || !this.sealed || !log.length) return log;
     const [{ path, ...row }] = this.sql("SELECT m.id, m.channel, m.at, a.id AS writer, c.path FROM messages m JOIN channels c ON c.id = m.channel JOIN agents a ON a.name = m.author WHERE m.id = ?", id);
     return log.map((entry) => ({ ...entry, was: show(this.locks.keyOf(path), placeOf(row, entry.at), entry.was) }));
@@ -253,7 +254,19 @@ export class Db {
 
   /** @returns {{ id: number, path: string, status?: string, goal?: string, description?: string, deadline?: string }[]} in their order, with what each one has */
   channelRows = () => this.sql(`
-    SELECT id, path, status, goal, description, deadline FROM channels ORDER BY position IS NULL, position, path`).map((row) => Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null)));
+    SELECT id, path, status, goal, description, deadline FROM channels ORDER BY position IS NULL, position, path`).map((row) => Object.fromEntries(Object.entries(this.wordsOf(row.id, row.path, row)).filter(([, value]) => value !== null)));
+
+  /** The fields of a channel with its goal and its description opened. The ones that are not open here say so, and nobody can change them. */
+  wordsOf(id, path, fields, when) {
+    if (!this.sealed || !WORDS.some((field) => fields[field])) return fields;
+    try { return showWords(this.locks.open.get(this.locks.rootOf(path)), id, fields, when); } catch { return { ...fields, ...Object.fromEntries(WORDS.filter((field) => fields[field]).map((field) => [field, CLOSED])) }; }
+  }
+
+  /** The goal that a channel is born with, which is not a change. */
+  startGoal(id, goal) {
+    const { goal: kept } = this.sealed ? hideWords(this.locks.keyOf(this.channelPath(id)), id, { goal }) : { goal };
+    this.sql("UPDATE channels SET goal = ? WHERE id = ?", kept, id);
+  }
   channels = () => this.sql("SELECT path FROM channels ORDER BY path").map(({ path }) => path);
   /** @returns {{ name: string, key: string | null, pinned: number, collapsed: number }[]} in their order */
   statuses = () => this.sql("SELECT name, key, pinned, collapsed FROM statuses ORDER BY pinned DESC, position");
@@ -277,9 +290,11 @@ export class Db {
     if (after.status === WORKING) throw new Fatal(`a channel is ${WORKING} only while a bot answers in it`);
     if (after.status && !this.statuses().some(({ name }) => name === after.status)) throw new Fatal(`there is no status called ${after.status}. Create it first`);
     const old = table === "agents" ? this.agent(key) : this.channelRows().find((row) => row.id === key);
+    const sealing = this.sealed && table === "channels" && WORDS.some((field) => field in after) && this.locks.keyOf(old.path); // it throws if it is closed, or what it says would be lost
+    const kept = sealing ? hideWords(sealing, key, after) : after;
     this.change(table, key, by, old, after, () => {
-      for (const [field, value] of Object.entries(after)) this.sql(`UPDATE ${table} SET ${field} = ? WHERE ${KEYS[table]} = ?`, value, key);
-    });
+      for (const [field, value] of Object.entries(kept)) this.sql(`UPDATE ${table} SET ${field} = ? WHERE ${KEYS[table]} = ?`, value, key);
+    }, (entry) => sealing ? { ...entry, was: hideWords(sealing, key, entry.was, entry.at) } : entry);
     if (before !== undefined) this.place(table, key, before);
   }
 

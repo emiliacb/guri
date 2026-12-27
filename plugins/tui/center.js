@@ -152,6 +152,7 @@ function pageLines(view, width, on) {
   const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Save"), run: writing.save }] : ["        ", does("Edit", "e")]; // in the same columns
   return [
     ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 16))), "  ", ...acts), rowOf(...(about ? [about] : [])), ""] }] : []),
+    ...(view.page?.archived ? [{ index: "restore", rows: [rowOf(paint(90, " This page is archived.  "), { text: paint(on.chosen === "restore" ? 7 : 4, "Bring it back"), run: () => on.run("restore") }), ""] }] : []),
     ...(writing ? writtenLines(writing, width - 2) : body?.text ? bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
     ...(writing || body?.text ? [{ rows: [""] }] : []),
     ...(writing && !view.failed ? [] : said(view, width)),

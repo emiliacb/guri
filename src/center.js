@@ -158,6 +158,12 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     create(name);
   }
 
+  /** To a page by its id, when its name can be the one of another. */
+  function open(channel) {
+    at = undefined;
+    go(channel);
+  }
+
   /** What a page said before is its text again, as one more change of it. */
   const restore = (page, text) => saveText(app, page, text, page.edited.versions).then((theirs) => {
     if (theirs) state.notice = `${theirs.edited.author} changed it before you. Look at the page, and open its changes again`;
@@ -175,6 +181,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   async function create(name, inside) {
     const output = await edit(`${shown().path.replace("GET", "POST")}/pages`, { name, inside });
     if (output) go(output.join);
+    redraw(); // a page that was already there sends nothing, so nothing else draws it
     return output;
   }
 
@@ -197,7 +204,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   }));
 
   /** What there is to choose in the page that is open. */
-  const stopsIn = ({ title, text, body, outline, chats, lists }) => [
+  const stopsIn = ({ title, text, body, outline, chats, lists, archived }) => [
+    ...(archived ? [stop("restore", "brings it back", () => edit("PATCH /channels/:channel", { channel: archived, status: "" }))] : []),
     ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; })),
     { id: TEXT, message: text, does: [
       { title: "edits", key: "e", run: () => change(text) },
@@ -206,7 +214,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     ].filter(Boolean) },
     ...[...new Set(linksIn(body.text))].map((name) => stop(`link ${name}`, `goes to ${name}`, () => follow(name))),
     ...chats.map(({ id }) => stop(`chat ${id}`, "opens it", () => go(id))),
-    ...lists.flatMap(({ rows }, list) => rows.map(({ title: name, link }, i) => stop(`row ${list} ${i}`, `goes to ${name}`, () => follow(link)))),
+    ...lists.flatMap(({ rows }, list) => rows.map(({ title: name, link, channel }, i) => stop(`row ${list} ${i}`, `goes to ${name}`, () => channel ? open(channel) : follow(link)))),
   ];
 
   /** What there is to choose in each kind of view, in its order. */
