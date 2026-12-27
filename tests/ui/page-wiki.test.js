@@ -49,7 +49,7 @@ test("a page is written in its place, and is read with its links", async () => {
   await has(".wiki .quiet", "Nothing here yet.");
   expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
   await type("lost"); // there is nowhere to write
-  expect(await value('document.querySelector("footer textarea").value')).toBe("");
+  expect(await value('document.querySelector("#field").value')).toBe("");
   await has(".mode", "Preview");
   await adds("We go to [[Lisbon trip]] in `[[code]]`");
   await has(".part", "We go to Lisbon trip in [[code]]");
@@ -218,12 +218,12 @@ test("the keys are in the page", async () => {
   await press("c", "c");
   await Bun.sleep(100);
   await has(".mode", "Preview");
-  expect(await value('document.activeElement.matches(".rubric")')).toBe(false);
+  expect(await value('document.activeElement.matches(".writer > .rubric")')).toBe(false);
   await mode("Source");
   await click(".wiki h1");
   await press("ArrowDown");
   await press("Enter", "\r");
-  await until(() => value('document.activeElement.matches(".rubric")'), "the field has the keys");
+  await until(() => value('document.activeElement.matches(".writer > .rubric")'), "the field has the keys");
   await type("to write");
   await press("m", "m");
   expect(await written()).toStartWith("to writem");
@@ -238,7 +238,7 @@ test("a letter does nothing on a page, and neither a click nor a letter draws a 
   await click("#left .links .row .open", "Prices");
   await title("Prices");
   await click(".wiki h1");
-  const seen = () => value('[document.querySelectorAll(".wiki .chosen").length, document.querySelector(".mode").textContent, document.activeElement.matches(".rubric"), document.body.innerText.includes("copied")]');
+  const seen = () => value('[document.querySelectorAll(".wiki .chosen").length, document.querySelector(".mode").textContent, document.activeElement.matches(".writer > .rubric"), document.body.innerText.includes("copied")]');
   const before = await seen();
   expect(before[0]).toBe(0);
   for (const letter of "abcdefghijklmnopqrstuvwxyz") await press(letter, letter);
@@ -415,7 +415,7 @@ test("a press on a link in live preview goes to its page or opens its address, a
   await mode("Live preview");
   await value("window.open = (...given) => { (window.opened ??= []).push(given); }");
   for (const [i, text] of [[1, "run"], [3, "data"], [5, "there"]]) await click(`.writer > .rubric > div > div:nth-child(${i}) *`, text);
-  expect(await value("[window.ran, window.opened, document.activeElement.matches('.rubric')]")).toEqual([null, [["https://there.example/", "_blank", "noopener"]], false]);
+  expect(await value("[window.ran, window.opened, document.activeElement.matches('.writer > .rubric')]")).toEqual([null, [["https://there.example/", "_blank", "noopener"]], false]);
   await click(".writer > .rubric > div > div:nth-child(7) *", "Prices");
   await title("Prices");
   await click("#left .links .row .open", "Lisbon trip");
