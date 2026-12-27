@@ -1,6 +1,6 @@
 /** The small field of the place: a channel or a private conversation is found while its name is written, or it is created. The browser loads this file too. */
 import { PARTS } from "./jobs.js";
-import { bare, whole } from "./places.js";
+import { bare, byLevel, whole } from "./places.js";
 import { titleOf, viewOf } from "./view.js";
 
 const firstOf = (items) => Math.max(0, items.findIndex(({ header }) => !header));
@@ -44,7 +44,7 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
     const word = bare(name);
     const full = /^[@#]/.test(name) ? name : `#${name}`;
     const rank = (title) => title === full || title === `@${name}` ? 0 : bare(title).startsWith(word) || bare(title).slice(1).startsWith(word) ? 1 : 2;
-    const found = places.filter((one) => bare(one.name).includes(word)).sort((a, b) => rank(a.name) - rank(b.name));
+    const found = places.filter((one) => bare(one.name).includes(word)).sort((a, b) => rank(a.name) - rank(b.name) || byLevel(a.name, b.name));
     const isNew = !known().some((one) => !rank(one.name)) && !/^(#|@[^/]*|.*\/)$/.test(full); // nobody is created by writing @name
     return [...found.map(itemOf), ...(isNew ? [{ place: full, title: `Create ${full}`, help: "" }] : [])];
   }
