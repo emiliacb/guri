@@ -115,4 +115,10 @@ test("in the terminal a click on the name writes another one there", async () =>
   await terminal.sees("Enter renames it");
   await terminal.press("coast\r");
   await exists("trips/coast");
+  await terminal.sees("coast …");
+  await terminal.click("coast", { after: "◧" });
+  await terminal.sees("Enter renames it");
+  await terminal.press("bay");
+  await terminal.click("No chats");
+  await exists("trips/bay");
 });

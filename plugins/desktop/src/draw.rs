@@ -203,6 +203,9 @@ impl Drawing<'_> {
         if name == NOTE {
             made = made.on_focus_change(|_: &mut Ui, is_focused, _: &mut Tx| say(json!({ "within": is_focused })));
         }
+        if let Some(what) = node.get("blur").cloned() {
+            made = made.on_focus_change(move |_: &mut Ui, is_focused, _: &mut Tx| if !is_focused { act(&what) });
+        }
         if let Some(what) = node.get("submit").cloned() {
             made = made.on_submit(move |_: &mut Ui, _| act(&what));
         }
