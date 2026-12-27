@@ -2,7 +2,7 @@
 import { element } from "./element.js";
 import { icon } from "./icon.js";
 import { phone } from "./phone.js";
-import { newsDot } from "./sidebar.js";
+import { newsDot } from "./news.js";
 import "./sdk.js";
 
 /** A part that calls `run` with what `event` says. */
@@ -12,8 +12,9 @@ function part(tag, className, children, event, run) {
   return node;
 }
 
-const IMAGES = { open: "arrow-right", stop: "stop", archive: "archive", alerts: "bell", away: "at-sign", host: "computer", agent: "bot", subscribe: "plus", create: "plus", rename: "edit", changes: "clock", pin: "pin" }; // what an option `is`, in the menus of a phone
-function imageOf({ is, image = phone.matches ? IMAGES[is] : undefined }) { return image ? [icon(image, { size: phone.matches ? 20 : 16 })] : []; }
+const IMAGES = { open: "arrow-right", stop: "stop", archive: "archive", alerts: "bell", away: "at-sign", host: "computer", agent: "bot", subscribe: "plus", create: "plus", rename: "edit", changes: "clock", favorite: "star", up: "arrow-up", down: "arrow-down", together: "link", alone: "arrow-right", left: "panel-left", right: "panel-right", hide: "hide", show: "plus", fit: "chevrons-up-down", reset: "reply" };
+export const imageFor = ({ is }) => IMAGES[is]; // what an option `is`, in the menus of a phone
+function imageOf({ is, image = phone.matches ? imageFor({ is }) : undefined }) { return image ? [icon(image, { size: phone.matches ? 20 : 16 })] : []; }
 
 const mark = () => part("item-indicator", "", [icon("check")]);
 

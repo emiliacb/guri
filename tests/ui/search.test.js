@@ -32,6 +32,7 @@ test("an operator becomes a piece that can be removed, and the wiki is searched 
   await gone(".places input");
 
   await click("#left .view-link", "Wiki");
+  await click("#left .row .open", "Wiki");
   await still();
   await click("#header .find");
   await has(".places .piece");

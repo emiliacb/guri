@@ -1,12 +1,13 @@
 //! Makes the elements of the trees that the plugin sends. The names that a node can have are in elements.js.
+mod sides;
+mod table;
+
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
 use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
 use rubric_window::{HAS_CORE, cards, field::{self, HasField}, options};
-
-mod table;
 
 use crate::chord::chord;
 use crate::drag;
@@ -44,6 +45,8 @@ struct Drawing<'a> {
 pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     let dark = cx.system_dark();
     let width = cx.window_width();
+    ui.places.size.set([width, cx.window_size().1]);
+    ui.places.calm.set(cx.system_reduced_motion());
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
@@ -210,6 +213,10 @@ impl Drawing<'_> {
         let size = number(node.get("size")).unwrap_or(14.0);
         let made = match string(node, "t") {
             "part" => self.part(string(node, "name")),
+            "sides" => return self.sides(node),
+            "places" => return self.places(node),
+            "start" => return self.start(node),
+            "tools" => return self.tools(node),
             "row" => rune::row(),
             "text" => match node.get("runs").and_then(Value::as_array) {
                 Some(runs) => self.runs(runs, size).font(self.font(node)),
@@ -227,7 +234,8 @@ impl Drawing<'_> {
                 None => rune::el().size(size, size),
             },
             "image" => {
-                let image = self.ui.images.get(string(node, "name"));
+                let still = self.held(node).then(|| self.ui.images.get(&format!("still {}", string(node, "name")))).flatten();
+                let image = still.or_else(|| self.ui.images.get(string(node, "name")));
                 if let (Some(_), Some(name)) = (image.and_then(Image::error), node.get("instead")) {
                     return self.node(name);
                 }
@@ -403,6 +411,12 @@ impl Drawing<'_> {
         if is(node, "drag") { made.window_drag() } else if is(node, "drags") { made.hit() } else { made }
     }
 
+    /// A picture that moves, still until it is pressed for who asked for less motion.
+    fn held(&self, node: &Value) -> bool {
+        let name = string(node, "name");
+        self.less && string(node, "t") == "image" && !self.ui.played.contains(name) && self.ui.images.contains_key(&format!("still {name}"))
+    }
+
     fn press(&self, node: &Value, mut made: El) -> El {
         if let Some(role) = node.get("role").and_then(Value::as_str) {
             // Rune keeps the role for as long as the app runs, and these are all of them.
@@ -424,9 +438,13 @@ impl Drawing<'_> {
             return made.disabled(true);
         }
         if let Some(what) = node.get("do").cloned() {
+            let held = self.held(node).then(|| string(node, "name").to_string()); // the first press plays it
             made = made.on_press(move |ui: &mut Ui| {
                 ui.by_keys = false;
-                act(&what);
+                match &held {
+                    Some(name) => { ui.played.insert(name.clone()); }
+                    None => act(&what),
+                }
             }).cursor(Cursor::Pointer).press_on_return();
             // The keys stay in the field, as in any app of the system, but where there is none that is always there. With Tab they get here.
             made = made.focusable(true).keyboard_focus_only().preserve_focus_on_press(!self.clicks);

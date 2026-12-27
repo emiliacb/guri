@@ -4,7 +4,7 @@ import { avatar } from "./avatar.js";
 import { button, element, named } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
-import { newsDot } from "./sidebar.js";
+import { newsDot } from "./news.js";
 import { sinceNode } from "./since.js";
 
 /** The rows with the title of each part. */

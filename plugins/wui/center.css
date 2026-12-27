@@ -90,7 +90,7 @@
 .badge { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on); font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; text-align: center; }
 [data-by="keys"] .filter-bar .chosen { background: var(--selected); box-shadow: inset 0 0 0 1.5px var(--quiet); color: var(--text); }
 
-#conversation { overflow-x: clip; } /* the panel comes from its edge */
+#conversation:has(> .filters:not([hidden])) { overflow-x: clip; } /* the panel comes from its edge. Without it nothing is cut, because the header is out of here while a sidebar moves */
 .filters { position: absolute; z-index: 2; top: 52px; bottom: 0; left: 0; width: 248px; overflow: hidden auto; padding: 10px 10px 20px; border-right: 1px solid var(--line); background: var(--back); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; user-select: none; }
 .filtering #center { margin-left: 248px; }
 .filters section + section { margin-top: 12px; }
@@ -150,9 +150,13 @@
 .agent[aria-pressed="true"] { background: var(--selected); color: var(--text); }
 .agent .avatar { width: 32px; height: 32px; border-radius: 9px; }
 .agent .news { position: absolute; top: 5px; right: 5px; box-shadow: 0 0 0 2px var(--back); }
-@media (hover: hover) and (pointer: fine) { .agent:hover:not([aria-pressed="true"]) { background: var(--hover); } }
+@media (hover: hover) and (pointer: fine) {
+  .whose .agent { min-width: 36px; height: 36px; border-radius: 9px; }
+  .whose .agent .avatar { width: 30px; height: 30px; }
+  .agent:hover:not([aria-pressed="true"]) { background: var(--hover); }
+}
 [data-phone] {
-  .agents { gap: 16px; padding: 14px 18px 8px; overscroll-behavior-x: contain; }
+  .agents { gap: 16px; padding: 8px 10px; overscroll-behavior-x: contain; }
   .agent { width: 52px; height: 52px; padding: 0; border-radius: 16px; background: var(--selected); }
   .agent[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
   &[data-by="keys"] .agent.chosen { outline-color: var(--accent); }
@@ -207,30 +211,27 @@
 .page-link.missing { color: var(--quiet); text-decoration: none; }
 .page-link.missing span { padding-bottom: 3px; background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px) 0 calc(100% - 2.5px) / 100% 1px no-repeat; box-decoration-break: clone; }
 [data-by="keys"] .page-link.chosen { outline: 2px solid var(--accent); outline-offset: 1px; }
-.outline { position: sticky; bottom: calc(12px - var(--under)); display: flex; justify-content: flex-end; pointer-events: none; }
-.outline[hidden] { display: none; }
-.outline ui-tooltip-trigger { pointer-events: auto; }
-.outline-button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--quiet); box-shadow: var(--shadow); }
-.outline h2, .outline-list { display: none; }
-@container (max-width: 839.98px) {
-  .of-pages .view-body { display: flex; flex-direction: column; min-height: 100%; } /* so the button is at the bottom also with little text */
-  .of-pages .wiki { display: flex; flex: 1 0 auto; flex-direction: column; width: 100%; }
-  .outline { margin: auto 0 calc(12px - var(--under)); }
-}
+.outline { display: none; }
+.turns { display: flex; gap: 8px; }
+.outline-button[aria-pressed="true"] { background: var(--selected); }
+.outline-button[aria-pressed="false"] { color: var(--quiet); }
 @container (min-width: 840px) {
   .of-pages .wiki { display: grid; grid-template-columns: minmax(0, 1fr) 190px; column-gap: 28px; max-width: 900px; } /* the column is there also with no titles, so the text stays in its place */
-  .outline { top: 0; bottom: auto; flex-direction: column; justify-content: flex-start; align-self: start; max-height: calc(100vh - 160px); pointer-events: auto; }
-  .outline ui-tooltip-trigger { display: none; }
+  .outline { --beside: 1; position: sticky; top: 0; display: flex; flex-direction: column; align-self: start; max-height: calc(100vh - 160px); transition: opacity 150ms ease-out, visibility 150ms; }
+  .outline[hidden] { display: none; }
+  .outline.closed { visibility: hidden; opacity: 0; }
   .outline h2 { display: block; margin: 0 0 6px 12px; color: var(--quiet); font-size: 12px; font-weight: 600; }
   .outline-list { display: block; position: relative; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
-  [data-by="keys"] .wiki:has(.outline:not([hidden])) .text > .stop.chosen { outline: none; } /* the list has the ring */
+  [data-by="keys"] .wiki:has(.outline:not([hidden], .closed)) .text > .stop.chosen { outline: none; } /* the list has the ring */
 }
 .outline-title { display: block; width: 100%; height: auto; padding: 4px 8px 4px calc(10px + var(--depth, 0) * 12px); border-left: 2px solid var(--line); border-radius: 0 6px 6px 0; color: var(--quiet); font-size: 13px; line-height: 1.4; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+[data-by="keys"] .outline { transition: none; }
+@media (prefers-reduced-motion: reduce) { .outline { transition: none !important; } }
 .outline .reading .outline-title { border-left-color: var(--text); color: var(--text); }
 /* The column of the titles moves the text to the left when it is there, from 880px on, and the bar with it. */
 #chat:not(.home, .paged):has(.of-pages:not([hidden])) #header { padding-left: min((100% - var(--column)) / 2, max(20px, (100% - 900px) / 2, (880px - 100%) * 1000)); }
 [data-by="keys"] .outline .chosen .outline-title { outline: 2px solid var(--accent); outline-offset: -2px; }
-@media (hover: hover) and (pointer: fine) { .outline-title:hover, .outline-button:hover { color: var(--text); } }
+@media (hover: hover) and (pointer: fine) { .outline-title:hover { color: var(--text); } }
 .wiki .text > :is(h1, h2, h3, h4, h5, h6):not(:first-child) { margin-top: 12px; }
 .wiki .text .stop { scroll-margin-top: 16px; }
 [data-by="keys"] .text .stop.chosen:not(.page-link) { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 2px; }

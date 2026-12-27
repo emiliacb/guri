@@ -9,8 +9,9 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { arranged, sidePartsOf, spotOf } from "./arrangement.js";
 import { arrangingPaths } from "./arranging.js";
-import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, unknownIn, waitingOf } from "./config.js";
+import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, sidebarsOf, unknownIn, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
@@ -189,6 +190,17 @@ function shortcuts(guri, { person }) {
   ];
 }
 
+function sidebars(guri, { person }) {
+  const parts = sidePartsOf(guri.views());
+  const { places } = sidebarsOf(guri.config, person);
+  const now = arranged(places, parts);
+  const choices = Object.entries({ left: "Left", right: "Right", hidden: "Hidden" }).map(([value, title]) => ({ value, title }));
+  return [
+    { options: parts.map(({ id, title }) => choice(`sidebars.${id}`, title, undefined, { value: spotOf(now, id).side, choices, change: change("PATCH /sidebars", { part: id }, "side") })) },
+    { options: [places && ending("sidebars.first", "Put all as at first", undefined, "Put back", "Every part goes to its first place. Your favorites stay", change("PUT /sidebars"))] },
+  ];
+}
+
 async function agents(guri, who) {
   const models = guri.models.map(({ name }) => ({ value: name, title: name }));
   const bots = guri.agents().filter(({ model }) => model);
@@ -274,6 +286,7 @@ const SECTIONS = [
   { name: "accounts", title: "Accounts", help: "What you connect to guri. Nobody else sees it", part: "You", groups: accounts },
   { name: "notifications", title: "Notifications", help: "What each channel notifies you of is in the options of that channel", part: "You", groups: notifications },
   { name: "shortcuts", title: "Shortcuts", help: "The keys that do something, the same in all your screens", part: "You", groups: shortcuts },
+  { name: "sidebars", title: "Sidebars", help: "Where each part is, the same in all your screens", part: "You", groups: sidebars },
   { name: "agents", title: "Agents", help: "Who answers, and how", part: "This guri", groups: agents },
   { name: "people", title: "People", help: "Who can log in", part: "This guri", owner: true, groups: people },
   { name: "plugins", title: "Plugins", help: "What guri has besides its core", part: "This guri", owner: true, groups: plugins },

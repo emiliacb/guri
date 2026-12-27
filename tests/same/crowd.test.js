@@ -2,9 +2,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { keep } from "../../src/gateway.js";
 import { addChats } from "../setup.js";
-import { LEFT, RUNS, clear, click, drag, go, openBoth, press, wheel, write } from "./both.js";
+import { LEFT, RUNS, clear, click, drag, go, openBoth, press, view, wheel, write } from "./both.js";
 
-const board = click("#left .view-link", "Board");
+const board = view("Board");
 
 /** A JPEG that the browser draws, with flat colors, because each one makes smaller a photo in its own way. */
 const jpegOf = (page, width, height) => page.value(`(async () => {

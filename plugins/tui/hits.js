@@ -1,8 +1,8 @@
 /** Where the mouse can press. What is drawn says it: a row can have parts that do something, and a whole area can take the wheel. */
 
 /**
- * What a place does: `run` with a click, `edge` the sidebar that a drag makes wider, `menu` with the other button `wheel` with a step up or down, and `pins` a row that is held there. One that `keeps` the small field that is open does not close it.
- * @typedef {{ run?: () => void, edge?: "left" | "right", menu?: () => void, wheel?: (step: number) => void, keeps?: boolean, pins?: boolean }} Does
+ * What a place does: `run` with a click, `edge` the sidebar that a drag makes wider, `menu` with the other button `wheel` with a step up or down, `drag` what it takes, `over` the place of a sidebar for a part that is dragged, and `tall` the end of a part, which makes it taller. One that `keeps` the small field that is open does not close it.
+ * @typedef {{ run?: () => void, edge?: "left" | "right", menu?: () => void, wheel?: (step: number) => void, keeps?: boolean, drag?: any, over?: import("./titles.js").Over, tall?: { part: string, rows: number, all: number } }} Does
  * @typedef {Does & { top: number, bottom: number, from: number, to: number }} Hit from a row and a column to the ones after the last
  * @typedef {string | { text: string, hits: (Does & { from: number, to: number })[] }} Row
  */
@@ -26,6 +26,9 @@ export function rowOf(...parts) {
 }
 
 export const textOf = (row) => typeof row === "string" ? row : row.text;
+
+/** A row where all of it does something, below what its parts do. @returns {Row} */
+export const under = (row, width, does) => ({ text: textOf(row), hits: [{ ...does, from: 0, to: width }, ...(typeof row === "string" ? [] : row.hits)] });
 
 /** Where the parts of some rows are on the screen. @returns {Hit[]} */
 export const hitsOf = (rows, top = 0, left = 0) => rows.flatMap((row, i) => typeof row === "string" ? [] : row.hits.map((hit) => ({ ...hit, top: top + i, bottom: top + i + 1, from: hit.from + left, to: hit.to + left })));

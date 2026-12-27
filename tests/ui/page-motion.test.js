@@ -55,6 +55,26 @@ test("a sidebar slides with its button, turns around halfway and leaves what is 
   expect(await at("#left")).toBe(0);
 });
 
+test("what is between the sidebars goes along with them, without being laid out again while it moves", async () => {
+  await still();
+  const seen = () => value('["#header h1", "#thread", "#box"].map((one) => document.querySelector(one).getBoundingClientRect().left)');
+  const width = () => value('document.querySelector("#thread").offsetWidth');
+  const before = await seen();
+  await slowly(0.001);
+  await clickNow(button("left"));
+  await until(() => value('document.querySelector("#left").inert'), "it leaves");
+  const wide = await width();
+  for (const [i, left] of (await seen()).entries()) expect(left).toBeCloseTo(before[i], 0); // nothing jumped
+  await slowly(1);
+  await still();
+  const after = await seen();
+  expect(after[0]).toBeLessThan(before[0]);
+  expect(await width()).toBe(wide);
+  await click(button("left"));
+  await still();
+  expect(await seen()).toEqual(before);
+});
+
 test("a sidebar is there at once with the keys, and when the page is loaded", async () => {
   await watch();
   for (const isSeen of [false, true]) {
@@ -69,23 +89,23 @@ test("a sidebar is there at once with the keys, and when the page is loaded", as
   expect(await value("early")).toBe(0);
 });
 
-const TITLE = '.rows .plain:nth-child(n + 2)'; // what is below the channels
-const top = () => value(`(async () => { const node = document.querySelector("${TITLE}"); const [moving] = node.getAnimations(); moving?.pause(); await moving?.ready; return node.getBoundingClientRect().top; })()`);
-
-test("what a channel has inside pushes the rest, which turns around halfway", async () => {
-  const folded = await top();
-  await slowly(0.05);
-  await clickNow("#left .turn");
-  await has("#left .row", "trip");
-  await until(() => value(`document.querySelector("${TITLE}").getBoundingClientRect().top > ${folded + 5}`), "it goes down");
-  const halfway = await top();
-  expect(halfway).toBeLessThan(folded + 56);
-  await clickNow("#left .turn");
-  await gone("#left .row", "trip");
-  expect(await value(`new DOMMatrix(document.querySelector("${TITLE}").getAnimations()[0].effect.getKeyframes()[0].transform).f`)).toBeCloseTo(halfway - folded, 0);
-  await slowly(1);
+test("what a channel has inside pushes the parts below it, which turn around halfway", async () => {
   await still();
-  expect(await top()).toBe(folded);
+  const tops = await value(`new Promise((done) => {
+    const below = document.querySelector(".part-of:has([aria-label='Direct messages'])"), seen = [];
+    const press = () => document.querySelector("#left .turn").click();
+    press();
+    (function look() {
+      seen.push(below.getBoundingClientRect().top);
+      if (seen.at(-1) > seen[0] + 20 && !seen.turned) seen.turned = press() ?? true;
+      if (seen.length < 120) requestAnimationFrame(look);
+      else done(seen);
+    })();
+  })`);
+  const steps = tops.slice(1).map((top, i) => Math.abs(top - tops[i]));
+  expect(Math.max(...tops)).toBeLessThan(tops[0] + 60); // it never got to the end
+  expect(Math.max(...steps)).toBeLessThan(25); // and nothing jumped
+  expect(tops.at(-1)).toBeCloseTo(tops[0], 0);
 });
 
 test("a new channel moves the ones below it, and not what is only drawn again", async () => {
@@ -99,6 +119,18 @@ test("a new channel moves the ones below it, and not what is only drawn again", 
   await has("#left .row", "launch");
   expect(await moved()).toContain("launch");
   expect(await moved()).not.toContain("ideas");
+});
+
+test("with less motion a sidebar only comes and goes", async () => {
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await still();
+  await watch();
+  for (const isSeen of [false, true]) {
+    await click(button("left"));
+    await (isSeen ? has : gone)("#left");
+  }
+  expect(await moved()).toEqual([]);
+  await cdp("Emulation.setEmulatedMedia", { features: [] });
 });
 
 test("with less motion a new channel only fades, and with the keys it is there at once", async () => {

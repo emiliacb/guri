@@ -56,7 +56,7 @@ async function createDemo() {
   return guri;
 }
 
-export const LEFT = "#left .row:not(.plain)";
+export const LEFT = "#left .channel";
 
 /** The middle of what the page shows, once nothing is over it: a click in another thing would be the same in both, and nobody would know. */
 export const placeOf = (page, selector, text) => until(() => page.value(`(() => {
@@ -92,6 +92,19 @@ export const drag = (selector, by) => async (page, window) => {
   await both("mouseReleased", "up", at.x + by);
 };
 export const click = (selector, text = "") => mouse(selector, text, "move", "down", "up");
+/** Opens what a view has: the title of a wiki only shows its pages, and the first one is the wiki. */
+export const view = (name) => async (page, window) => {
+  if (name !== "Wiki") return click("#left .part-top", name)(page, window);
+  if (await page.value('![...document.querySelectorAll("#left .channel .name")].some((one) => one.textContent === "Wiki")')) {
+    await click("#left .part-top", name)(page, window);
+    await page.has(LEFT, name);
+    await page.still();
+    await window.ask({});
+  }
+  await click(LEFT, name)(page, window);
+};
+/** Chooses an option of a part of the left sidebar. */
+export const ofPart = (title, option) => (page, window) => Promise.all([page.ofPart(title, option), window.press(`More of ${title}`).then(() => window.press(option))]);
 export const press = (...keys) => async (page, window) => { for (const key of keys) await Promise.all([page.press(key, key === "Enter" ? "\r" : undefined), window.key(key.toLowerCase().replace("arrow", ""))]); };
 /** The first letter is a key, which is what the page looks at to show again what Escape hid. */
 export const write = (text) => (page, window) => Promise.all([page.press(text[0], text[0]).then(() => text.length > 1 && page.cdp("Input.insertText", { text: text.slice(1) })), window.write(text)]);
@@ -99,7 +112,7 @@ export const write = (text) => (page, window) => Promise.all([page.press(text[0]
 export const all = (page, window) => Promise.all([page.value("document.activeElement.select()"), window.key("cmd+a")]);
 /** What is written and was not sent goes from a channel to another. */
 export const clear = async (page, window) => {
-  if (await page.value('(() => { const field = document.querySelector("#field"); field.focus(); field.select(); return Boolean(field.value); })()')) await page.press("Backspace");
+  if (await page.value('(() => { const field = document.querySelector("#field"); field.focus(); field.setSelectionRange(0, field.value.length); return Boolean(field.value); })()')) await page.press("Backspace");
   const { field, write } = window.state.window;
   if (!field("draft").text) return;
   write("draft", "");
@@ -108,7 +121,7 @@ export const clear = async (page, window) => {
 export const section = (name) => (page, window) => Promise.all([page.value('location.hash = "/settings"').then(() => page.click('[aria-label="Settings"] button', name)), window.hear({ act: ["settings"] }).then(() => window.press(`section ${name.toLowerCase()}`))]);
 /** Goes to a channel, once both have the same links above it: the one of a plugin that was turned off goes away a moment later, and the channels go up. */
 export const go = (name) => async (page, window) => {
-  await until(async () => await page.value('document.querySelectorAll("#left .view-link").length') === window.nodes().filter(({ key }) => key?.startsWith("row link ")).length, "both have the same links");
+  await until(async () => await page.value('document.querySelectorAll("#left .view-link").length') === window.nodes().filter(({ t, titled }) => t === "group" && !titled).length, "both have the same links");
   await click(LEFT, name)(page, window);
 };
 export const options = click('#header button[aria-label^="What to do"]');
