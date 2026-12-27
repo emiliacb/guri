@@ -38,7 +38,7 @@ export function linkAndEmbed(app, node, previews, where) {
 }
 
 /** What else changes a text, for isNew(). */
-export const shownIn = (app, text) => text?.includes("![[") ? embedsVersion(app) : 0;
+export const shownIn = (app, text) => text?.includes("![[") ? [embedsVersion(app), pagesOf(app)?.map(({ link }) => link)] : 0;
 
 let sheet; // the styles of the page, for what is in the shadow of a field
 

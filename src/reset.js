@@ -64,7 +64,7 @@ function wipe(guri, owner, copy) {
     guri.sql("DELETE FROM agents WHERE name NOT IN (?, ?)", owner, BOT);
     guri.sql("UPDATE agents SET status = NULL, position = NULL, keys = '{}', key = json_remove(key, '$.was', '$.held'), told = ? WHERE name = ?", message, owner);
     // The row stays, or the channel below would take its name from it.
-    guri.sql("UPDATE agents SET model = ?, profile = NULL, color = NULL, status = NULL, position = NULL, log = NULL, key = NULL, keys = '{}' WHERE name = ?", guri.models[0].name, BOT);
+    guri.sql("UPDATE agents SET model = ?, profile = NULL, color = NULL, picture = NULL, creator = NULL, status = NULL, position = NULL, log = NULL, key = NULL, keys = '{}' WHERE name = ?", guri.models[0].name, BOT);
     guri.sql("INSERT INTO channels (id, path) VALUES (?, ?)", channel, `${BOT}/${owner}`);
     guri.sql("INSERT INTO seen (agent, channel, message) VALUES (?, 0, ?)", owner, last.message);
 
@@ -95,6 +95,11 @@ function wipe(guri, owner, copy) {
   }
   // Only once the database changed: with the old channels back, a config without them would make the private ones public.
   writeConfig(path, config, before);
+  const { picture } = guri.agent(owner);
+  if (picture && existsSync(join(copy, "images", picture))) {
+    mkdirSync(guri.images, { recursive: true });
+    copyFileSync(join(copy, "images", picture), join(guri.images, picture));
+  }
   if (links) writeWhole(guri.bridges.path, JSON.stringify({ links, sent: {} }, null, 2), 0o600);
 }
 

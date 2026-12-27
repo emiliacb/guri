@@ -67,9 +67,9 @@ test("a video whose address does not say it has the same player once it is known
 test("a video of a page of the wiki has its player too, where it is read and where it is written", async () => {
   await guri.call("POST /wiki/pages", { name: "films", text: `![clip](${at("/file/clip.webm?page")})\n\nthe end` }, { person: "emilia" });
   await click(".view-link", "Wiki");
-  await click("#left .links .row .open", "Films");
+  await click("#left .row .open", "Films");
   for (const how of ["Preview", "Live preview"]) {
-    await click(".mode");
+    await click("#header .more");
     await click(".menu .item", how);
     await shows(`[...document.querySelectorAll(".part a.preview, .part .rubric-card")].filter((one) => one.checkVisibility()).flatMap((one) => [...(one.shadowRoot ?? one).querySelectorAll("video")]).map((video) => [video.controls, video.preload, video.readyState, Math.round(video.getBoundingClientRect().height) > 150, Boolean(video.closest("a[href]"))])`, [[true, "none", 0, true, false]]);
   }

@@ -50,6 +50,9 @@ test.each([["in clear"], ["encrypted"]])("what goes and what stays, %s", async (
   await emilia.ask("PUT /keys", { name: "main", keys: "ctrl" });
   mkdirSync(join(guri.dir, "workspace"), { recursive: true });
   writeFileSync(join(guri.dir, "workspace", "notes.txt"), "of an agent");
+  mkdirSync(guri.images, { recursive: true });
+  writeFileSync(join(guri.images, "0123456789abcdef.webp"), "the picture of the owner");
+  guri.sql("UPDATE agents SET picture = '0123456789abcdef.webp' WHERE name = 'emilia'");
   writeFileSync(join(guri.dir, "board.json"), JSON.stringify({ emilia: { sort: "hand", hand: [1] }, ana: { sort: "name" } }));
   writeFileSync(join(guri.dir, "wiki.json"), JSON.stringify({ emilia: { mode: "source", opened: [1] }, ana: { mode: "preview" } }));
   guri.saveConfig(guri.config = { ...guri.config, plugins: { boat: {} } });
@@ -72,7 +75,7 @@ test.each([["in clear"], ["encrypted"]])("what goes and what stays, %s", async (
 
   // A turn that is running.
   provider.at.terminal = [new Promise(() => {})];
-  await emilia.ask("POST /messages", { channel: terminal, text: "@guri go" });
+  await emilia.ask("POST /messages", { channel: terminal, text: "@guri go", host: "here" });
   await until(() => guri.turns.size);
 
   const { text } = await emilia.ask("POST /reset", { name: "emilia" });
@@ -100,6 +103,7 @@ test.each([["in clear"], ["encrypted"]])("what goes and what stays, %s", async (
   expect(readFileSync(join(copy, "workspace", "notes.txt"), "utf8")).toBe("of an agent");
   expect(existsSync(join(copy, "chat.db"))).toBe(true);
   expect(read(copy, "mcp.json").map(({ name }) => name)).toEqual(["mine", "hers"]);
+  expect(readFileSync(join(guri.images, "0123456789abcdef.webp"), "utf8")).toBe("the picture of the owner");
   expect(read(guri.dir, "board.json")).toEqual({ emilia: { sort: "hand" } });
   expect(read(guri.dir, "wiki.json")).toEqual({ emilia: { mode: "source" } });
   expect(read(guri.dir, "boat.json")).toMatchObject({ machines: {}, starts: [] });
@@ -115,7 +119,7 @@ test.each([["in clear"], ["encrypted"]])("what goes and what stays, %s", async (
   const again = client(guri, emilia.token);
   const chat = guri.channelId("guri/emilia");
   provider.answers = ["hi again"];
-  await again.ask("POST /messages", { channel: chat, text: "hello again" });
+  await again.ask("POST /messages", { channel: chat, text: "hello again", host: "here" });
   await until(() => guri.find("m.content ->> '$.text' IS NOT NULL").length === 3);
   expect((await again.ask(`GET /messages?channel=${chat}`)).map((message) => message.content.text).slice(1)).toEqual(["hello again", "hi again"]);
   guri.close();

@@ -80,6 +80,10 @@ CREATE TABLE IF NOT EXISTS agents (
   profile TEXT,
   -- Of the name on the screen, as #rrggbb. NULL for the usual one.
   color TEXT,
+  -- The file of the folder of the images with the picture that was chosen, as pictures.js writes it. NULL for the little animal.
+  picture TEXT,
+  -- The name of who created it, which can change its picture if it is another bot. NULL if nobody did, or if nobody wrote it down.
+  creator TEXT,
   -- JSON, like {"<model>": "..."}: the accounts that a person connected, by the model of the bots that use each one. A provider
   -- or an agent that has a path `account` next to its `ask` spends the account of who asks and not the key of this guri, so its bots
   -- only answer to the people who have theirs here. guri never uses the

@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::rc::Rc;
 
+use crate::places::Places;
 use crate::{base64, draw};
 use rune::rune_json::{Value, json, parse_owned};
 use rubric_window::field::{self, HasField};
@@ -59,9 +60,13 @@ pub struct Ui {
     pub gone: HashMap<String, Field>,
     pub icons: HashMap<String, IconSource>,
     pub images: HashMap<String, Image>,
+    /// The pictures that were pressed to move.
+    pub played: HashSet<String>,
     /// The ones of the previews, which the field draws too.
     previews: Rc<RefCell<HashMap<String, Image>>>,
     pub cache: Option<ImageCache>,
+    /// Where the parts of the sidebars are.
+    pub places: Places,
     pub light: HashMap<String, Color>,
     pub dark: HashMap<String, Color>,
     /// Whether the last thing that the person did was with a key: only then what the arrows chose has a ring.
@@ -172,7 +177,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
     }
 }
 
@@ -329,6 +334,10 @@ impl Ui {
                 "part" => {
                     let tree = message.get("tree").cloned().unwrap_or_default();
                     self.find_fields(&tree);
+                    if value.as_str() == Some("root") {
+                        self.places.hear(&tree, self.by_keys);
+                        tx.request_poll();
+                    }
                     self.parts.insert(value.as_str().unwrap_or("").to_string(), tree);
                     self.show_draft(HAS_CORE && self.parts.values().any(|tree| has_field(tree, DRAFT)));
                     self.gone.retain(|name, _| self.parts.values().any(|tree| has_field(tree, name)));
@@ -344,7 +353,7 @@ impl Ui {
                         let [back, text, quiet, accent, fill, line] = ["back", "text", "faint", "accent", "code", "line"].map(|name| self.color(name, dark));
                         Colors { selection: Some(self.color("picked", dark)), ..Colors { back, text, quiet, accent, fill, line, selection: None, card: None } }
                     };
-                    self.note.theme = Theme { size: 15.0, height: 1.6, padding: 0.0, widest: 600.0, light: of(false), dark: of(true), ..Theme::default() };
+                    self.note.theme = Theme { size: 15.0, height: 1.6, padding: 0.0, widest: 600.0, radius: 12.0, light: of(false), dark: of(true), ..Theme::default() };
                     let raised = |dark| Colors { back: self.color("raised", dark), quiet: self.color("quiet", dark), ..if dark { self.note.theme.dark } else { self.note.theme.light } };
                     self.draft.theme = Theme { height: 1.5, widest: f32::INFINITY, light: raised(false), dark: raised(true), ..self.note.theme };
                 }
@@ -354,7 +363,7 @@ impl Ui {
                         Err(error) => eprintln!("the icon {name}: {error:?}"),
                     }
                 },
-                "image" => self.image(value.as_str().unwrap_or(""), string(&message, "data")),
+                "image" => self.image(value.as_str().unwrap_or(""), string(&message, "data"), string(&message, "still")),
                 "keys" => self.keys = value.clone(),
                 "menu" => if let Some(handle) = &self.handle {
                     if let Err(error) = handle.set_menu(bar_of(value)) {
@@ -435,11 +444,16 @@ impl Ui {
         }
     }
 
-    fn image(&mut self, name: &str, data: &str) {
+    /// One that moves has a `still` too, which is drawn for less motion and in the fields.
+    fn image(&mut self, name: &str, data: &str, still: &str) {
         if let Some(cache) = &self.cache {
             let image = cache.load(base64::decode(data));
+            let still = (!still.is_empty()).then(|| cache.load(base64::decode(still)));
             if name.starts_with("preview ") {
-                self.previews.borrow_mut().insert(name.to_string(), image.clone());
+                self.previews.borrow_mut().insert(name.to_string(), still.clone().unwrap_or_else(|| image.clone()));
+            }
+            if let Some(still) = still {
+                self.images.insert(format!("still {name}"), still);
             }
             self.images.insert(name.to_string(), image);
         }

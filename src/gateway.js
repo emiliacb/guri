@@ -26,7 +26,7 @@ import { serveWeb } from "./web.js";
 const RELOAD_MS = 300; // without more changes in the code of the screens
 const CHECK_MS = 5_000;
 const ROOMS_MS = 2_000;
-const MAX_IMAGE = 4 * 1024 * 1024; // bytes of one that is already reduced
+export const MAX_IMAGE = 4 * 1024 * 1024; // bytes of one that is already reduced
 const IMAGE_MARK = /\[image ([0-9a-f]{16}\.jpg)\]/g; // how the text of a message names an image of the images folder
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 const KILL_MS = 20;

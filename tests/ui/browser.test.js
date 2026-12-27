@@ -4,7 +4,7 @@ import { MARKDOWN, WORDS } from "../markdown.js";
 import { PASSWORD, addRoutine, addViews, createGateway, provider, until, views } from "../setup.js";
 
 const guri = createGateway();
-const { boxOf, cdp, click, clickOn, close, errors, has, isHome, login, mouse, open, opens, place, press, rows, settled, shows, still, value, write } = createBrowser(guri);
+const { boxOf, cdp, click, clickOn, close, errors, has, isHome, login, mouse, open, opens, place, press, rows, settled, shows, still, unfold, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
@@ -58,6 +58,7 @@ test("the arrows open what a row has inside, and close it", async () => {
   await press("ArrowRight");
   await press("Escape");
   await press("ArrowRight");
+  await press("ArrowDown"); // the title of the part is before them
   await until(() => value('document.querySelector("#right .agent.chosen")?.innerText === "All"'), "the agents at the right");
   await press("Escape");
   await cdp("Input.insertText", { text: "x" });
@@ -67,11 +68,10 @@ test("the arrows open what a row has inside, and close it", async () => {
 
 test("the private conversations are under the channels, and Space opens one and stays, without the arrows opening others", async () => {
   await press("ArrowLeft");
-  await press("ArrowDown");
-  await press("ArrowDown");
+  for (let i = 0; i < 3; i++) await press("ArrowDown"); // one is the title
   await shows("direct", ">ana,guri,helper");
-  expect(await value('[...document.querySelectorAll("#left .row")].map((one) => one.querySelector("h2, .name").textContent).join()')).toBe("Channels,sales,terminal,trip,Direct messages,ana,guri,helper");
-  for (let i = 0; i < 3; i++) await press("ArrowUp");
+  expect(await value('[...document.querySelectorAll("#left :is(.titled, .row)")].map((one) => one.querySelector(".name").textContent).join()')).toBe("Favorites,Channels,sales,terminal,trip,Direct messages,ana,guri,helper");
+  for (let i = 0; i < 4; i++) await press("ArrowUp");
   await shows("left", ">sales,terminal,·trip");
   await press(" ", " ");
   await opens("#sales");
@@ -231,24 +231,26 @@ test("the private conversations have what is inside below them too", async () =>
   await shows("direct", "ana,guri,helper");
 });
 
-test("the views of the plugins are tabs of the left sidebar, with the mouse and with the keys", async () => {
+test("the views of the plugins are parts of the left sidebar, with the mouse and with the keys", async () => {
   const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
-  const tabs = () => value('[...document.querySelectorAll("#left .tab")].map((tab) => (tab.classList.contains("current") ? ">" : "") + tab.textContent).join()');
+  const titles = () => value('[...document.querySelectorAll("#left .view-link")].map((one) => one.textContent).join()');
   await write("#sales");
-  expect(await tabs()).toBe("");
+  expect(await titles()).not.toContain("Notes");
+  const { places } = guri.config.sidebars?.emilia ?? {};
+  for (const part of ["channels", "direct"]) await guri.call("PATCH /sidebars", { part, side: "hidden" }, { person: "emilia" });
   await value("window.before = true");
   addViews(guri);
   await until(() => value('!window.before && document.readyState === "complete"'), "the page is loaded again, because there is another plugin");
-  await until(async () => await tabs() === ">Channels,Notes,Empty,A title that does not fit in any sidebar", "the tabs");
+  await until(async () => (await titles()).endsWith("Notes,Empty,A title that does not fit in any sidebar"), "their titles");
   expect(views.asked).toEqual([]);
 
-  await clickOn("#left .tab", "Notes");
+  await unfold("Notes");
   await shows("left", "▾ doing,milk <b>now</b>\x1b[2J,▾ errands,go to sales");
   expect(await value('document.querySelector("#left .name b")')).toBeNull();
   expect(views.asked).toEqual(["emilia"]);
   await shot("tab");
   await press("ArrowLeft");
-  await until(async () => (await rows("left")).includes(">milk"), "the keys are in the view");
+  while (!(await rows("left")).includes(">milk")) await press("ArrowDown");
   await shot("notes");
   await mouse("mouseMoved", await value('(() => { const { x, y } = document.querySelector("#left .chosen .extra").getBoundingClientRect(); return { x: x + 4, y: y + 4 }; })()'), "none");
   await until(() => value('document.querySelector(".tooltip[data-open]")?.textContent === "throw awayx"'), "what the button does");
@@ -271,20 +273,19 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
   expect(await value("document.activeElement.id")).toBe("field");
 
   await press("ArrowLeft");
+  while (!(await rows("left")).includes(">milk")) await press("ArrowDown");
   await press("ArrowRight");
   await shows("left", "▾ doing,>milk <b>now</b>\x1b[2J,·the brand,▾ errands,go to sales");
   await press("ArrowLeft");
   await shows("left", "▾ doing,>milk <b>now</b>\x1b[2J,▾ errands,go to sales");
-  await press("ArrowLeft");
-  await press("ArrowRight");
-  await until(() => value('document.querySelector("#left .note").textContent === "Nothing here yet"'), "it is empty");
-  await press("ArrowRight");
-  await until(() => value('document.querySelector("#left .note.failed").textContent.startsWith("no notes")'), "what failed");
+  await press("Escape");
+  await unfold("Empty");
+  await has("#left .note", "Nothing here yet");
+  await unfold("A title that does not fit");
+  await has("#left .note.failed", "no notes");
   await shot("failed");
   await press("Escape");
-  await value('document.querySelector("#left .tab").scrollIntoView()');
-  await clickOn("#left .tab", "Channels");
-  await press("Escape");
+  await guri.call("PUT /sidebars", places ? { places } : {}, { person: "emilia" });
   await until(async () => (await rows("left")).includes("terminal,sales"), "the channels");
 }, 15_000);
 
@@ -344,7 +345,7 @@ test("a narrow page hides the sidebars", async () => {
 test("it draws the Markdown of a message, with no HTML in it and without a wider page", async () => {
   const last = (what) => value(`((text) => ${what})([...document.querySelectorAll("#thread .text")].at(-1))`);
   const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
-  provider.answers = [MARKDOWN];
+  provider.at = { terminal: [MARKDOWN] }; // the routine of before can still ask
   await press("Escape");
   await write("#terminal");
   await write("@guri draw");
