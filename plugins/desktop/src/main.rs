@@ -29,6 +29,9 @@ fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
         return event.key != Key::Escape; // the hand has the window until it leaves the part
     }
     ui.by_keys = true;
+    if matches!(event.key, Key::Up | Key::Down) && tx.focused().is_some_and(|key| key.starts_with(hand::SIZE)) {
+        return false; // a border has its own
+    }
     let is_writing = tx.text_focused() || tx.focus_within(NOTE) || tx.focus_within(DRAFT);
     let selected = if is_writing { None } else { tx.text_selection() };
     if event.is_command('v') {

@@ -1,9 +1,9 @@
 //! Draws the two sidebars, with their parts, what goes from one place to another, and what is between them.
 use rune::rune_json::{Value, json};
-use rune::{Align, Color, Cursor, El, ScrollFade, ScrollSpec, Shadow, TextStyle, Tx};
+use rune::{Align, Color, Cursor, El, Orientation, ScrollFade, ScrollSpec, Shadow, TextStyle, Tx};
 
 use super::{Drawing, children, is};
-use crate::hand::{catches, grabs, pulls};
+use crate::hand::{LEAST_ROWS, SIZE, catches, grabs, pulls, steps};
 use crate::fly::Fly;
 use crate::motion::at_once;
 use crate::places::{AIR, LIGHTS, PAD, Part, ROW, SPACE, Side, Tab, side_name, title_font};
@@ -91,7 +91,10 @@ impl Drawing<'_> {
                 .box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 5.0, color: self.color("strong"), inset: false }).shadow(8.0, 24.0, Color::srgb(0).alpha(if self.dark { 0.55 } else { 0.16 }));
         }
         if part.shown > 0.0 {
-            let mut body = at_once(rune::col()).key(format!("rows {}", part.group.front)).w_full().h(part.shown).clip_y().live_opacity(&part.seen.body);
+            let mut body = at_once(rune::col()).key(format!("rows {}", part.group.front)).w_full().h(part.shown).live_opacity(&part.seen.body);
+            if !part.group.lifts {
+                body = body.clip_y(); // or the shadow of the row that the mouse has would be cut
+            }
             if let Some(tree) = ui.parts.get(&format!("body {}", part.group.front)) {
                 body = body.child(self.node(tree));
             }
@@ -107,7 +110,7 @@ impl Drawing<'_> {
             inside = inside.child(at_once(rune::el()).h(SPACE).w_full()).child(body);
         }
         let made = made.fill(side).live_opacity(&part.seen.alpha).child(at_once(rune::el()).fill(side).live_rect(&part.seen.cap).pin(Some(0.0), Some(0.0), None, None).w(1.0).h(1.0).inert()).child(inside);
-        if is_gone { made.inert() } else if is_held || held.is_some() { made.paint_order(1) } else { made }
+        if is_gone { made.inert() } else if is_held || held.is_some() || part.group.lifts { made.paint_order(1) } else { made }
     }
 
     /// The titles of a part: one that is alone and has no list is a row like the ones of the views.
@@ -226,10 +229,14 @@ impl Drawing<'_> {
 
     fn border(&self, part: &Part) -> El {
         let is_on = self.ui.places.pull.as_ref().is_some_and(|pull| pull.key == part.key);
-        let line = rune::el().pin(Some(PAD), Some(AIR / 2.0 - 2.0), Some(PAD), None).h(2.0).radius(1.0).fill(self.color("strong"));
-        let line = if is_on { line } else { line.group_opacity(0.0, 1.0) };
-        at_once(rune::row()).key(format!("size {}", part.group.front)).pin(Some(0.0), Some(0.0), Some(0.0), None).h(AIR - SPACE).live_offset(&part.seen.border).hover_group_pointer().cursor(Cursor::ResizeNs).child(line)
-            .on_drag(pulls(part.group.front.clone())).focusable(false).preserve_focus_on_press(true)
+        let line = at_once(rune::el()).pin(Some(PAD), Some(AIR / 2.0 - 2.0), Some(PAD), None).h(2.0).radius(1.0).fill(self.color("strong"));
+        let key = format!("{SIZE}{}", part.group.front);
+        let line = if is_on { line } else { line.group_opacity(0.0, 1.0).group_focus_within(key.clone()) };
+        let group = &part.group;
+        let title = group.heads.iter().find(|head| string(head, "id") == group.front).map_or("", |head| string(head, "label"));
+        at_once(rune::row()).key(key).pin(Some(0.0), Some(0.0), Some(0.0), None).h(AIR - SPACE).live_offset(&part.seen.border).hover_group_pointer().cursor(Cursor::ResizeNs).child(line)
+            .role("separator").label(format!("Height of {title}")).orientation(Orientation::Horizontal).range_value(f64::from(group.seen()), f64::from(LEAST_ROWS.min(group.count())), f64::from(group.count()))
+            .on_drag(pulls(group.front.clone())).on_key(steps(group.front.clone())).focusable(true).tab_always(true).keyboard_focus_only().focus_ring(0.0, 0.0, self.color("strong")).preserve_focus_on_press(true)
     }
 
     fn fly(&self, fly: &Fly) -> El {

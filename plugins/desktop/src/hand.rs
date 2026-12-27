@@ -1,9 +1,9 @@
 //! What the mouse does with a part: it carries it from where it took it, leaves it or throws it, catches it on its way, and pulls the border under it.
 use rune::rune_json::{Value, json};
-use rune::{Drag, Phase, Tx};
+use rune::{Drag, Key, KeyEvent, Phase, Tx};
 
 use crate::fly::Fly;
-use crate::places::{AIR, Group, Places, ROW, SPACE, TOP, side_name};
+use crate::places::{AIR, Places, ROW, SPACE, TOP, side_name};
 use crate::spring::{FADE, How, MOVE, THROWN, project, rubber};
 use crate::ui::{Ui, say, string};
 
@@ -21,7 +21,9 @@ const REST: f32 = 0.11;
 const THROW: f32 = 500.0;
 /// How many points it has to go past a limit to change its mind.
 const KEEP: f32 = 5.0;
-const LEAST_ROWS: f32 = 2.0;
+/// How the key of a border starts.
+pub const SIZE: &str = "size ";
+pub const LEAST_ROWS: f32 = 2.0;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Spot {
@@ -381,14 +383,26 @@ impl Places {
         let Some(pull) = self.pull.take() else { return };
         let speed = pull.past.speed(clock)[1];
         let Some(part) = self.parts.iter_mut().find(|part| part.key == pull.key) else { return };
-        let (id, live, full) = (part.group.front.clone(), part.live.take().unwrap_or(part.group.tall()), part.group.full);
-        let rows = LEAST_ROWS.max(((live + project(speed) + SPACE) / (ROW + SPACE)).round());
-        let most = (!fits && rows < ((full + SPACE) / (ROW + SPACE)).ceil()).then_some(rows);
-        for group in self.groups.iter_mut().filter(|group: &&mut Group| group.has(&id)) {
-            group.most = most;
-        }
-        self.tell(json!(["rows", id, most.map_or(Value::Null, |rows| Value::from(rows as i64))]));
+        let (id, live) = (part.group.front.clone(), part.live.take().unwrap_or(part.group.tall()));
+        let rows = if fits { f32::MAX } else { ((live + project(speed) + SPACE) / (ROW + SPACE)).round() };
+        self.show(&id, rows);
         self.lay(false, Some(speed));
+    }
+
+    /// So many rows of a part, or all of them if it has no more.
+    fn show(&mut self, id: &str, rows: f32) {
+        let Some(group) = self.groups.iter_mut().find(|group| group.has(id)) else { return };
+        let rows = LEAST_ROWS.max(rows);
+        group.most = (rows < group.count()).then_some(rows);
+        let told = group.most.map_or(Value::Null, |rows| Value::from(rows as i64));
+        self.tell(json!(["rows", id, told]));
+    }
+
+    fn step(&mut self, id: &str, by: f32) {
+        let Some(group) = self.groups.iter().find(|group| group.has(id)) else { return };
+        let rows = group.seen() + by;
+        self.show(id, rows);
+        self.lay(true, None);
     }
 }
 
@@ -441,6 +455,20 @@ fn carries(ui: &mut Ui, drag: &Drag, tx: &mut Tx, at: [f32; 2], clock: f64) {
         say(json!({ "act": ["part", id.as_str()] }));
     }
     places.rest();
+}
+
+/// The keys of the border that has them.
+pub fn steps(id: String) -> impl Fn(&mut Ui, &KeyEvent, &mut Tx) -> bool {
+    move |ui, event, tx| {
+        let by = match event.key {
+            Key::Up => -1.0,
+            Key::Down => 1.0,
+            _ => return false,
+        };
+        ui.places.step(&id, by);
+        tx.request_poll();
+        true
+    }
 }
 
 /// The border under a part, that sets how many of its rows are seen.

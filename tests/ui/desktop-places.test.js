@@ -135,6 +135,25 @@ if (findProgram()) {
     await key("escape");
   });
 
+  test("the border under a part has its own keys, which show more or less rows at once", async () => {
+    const border = async () => all((await ask({ tree: true })).tree).find(({ name }) => name === "Height of Channels");
+    const kept = () => guri.config.sidebars.emilia.places?.rows.channels;
+    const count = nodes().find(({ t, front }) => t === "group" && front === "channels").rows.length;
+    for (let i = 0; !(await border()).states?.includes("focused"); i++) {
+      expect(i).toBeLessThan(80);
+      await key("tab");
+    }
+    await settle();
+    if (process.env.SHOTS) await ask({ picture: `${process.env.SHOTS}/border.png` });
+    for (const [arrow, rows] of [["up", count - 1], ["down", undefined], ["down", undefined], ...Array(count).fill(["up"])]) {
+      await key(arrow);
+      expect([arrow, kept(), (await ask({ frames: 1 })).moves]).toEqual([arrow, kept(), false]);
+      if (arrow === "down" || rows) await until(() => kept() === rows, () => `${kept()} and not ${rows}`);
+    }
+    await until(() => kept() === 2, kept);
+    expect((await border()).states).toContain("focused");
+  });
+
   test("a sidebar without parts has a door in the header, which brings back what is hidden", async () => {
     await hear({ act: ["options", "part agents", undefined, "right"], x: 1000, y: 60 });
     await press("Hide");
