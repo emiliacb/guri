@@ -149,6 +149,33 @@ export class Locks {
     return code;
   }
 
+  /**
+   * For when somebody else can know the password of a person: another pair, another key for each channel that they hold, and another
+   * code. A copy of the file from before still opens with that password, and nothing of what the file has from now on.
+   * @param {Buffer} pass
+   * @returns {string} the code
+   */
+  fresh(person, pass) {
+    if (this.needsCode(person)) throw new Fatal("use your recovery code first, or say that you lost it: what only it opens would be lost", 409);
+    const [open, mine] = [new Map(this.open), this.people.get(person)];
+    try {
+      return this.db.db.transaction(() => {
+        const row = this.rowOf(person);
+        const { priv } = newPair();
+        this.savePair(row, priv, pass);
+        this.people.set(person, { id: row.id, priv });
+        for (const root of Object.keys(row.keys).map(Number)) {
+          try { this.renew(root); } catch (error) { throw new Fatal(`nothing changed, because something in #${this.db.channelPath(root)} does not open with its key: ${error.message}`, 409); }
+        }
+        return this.code(person);
+      })();
+    } catch (error) {
+      this.open = open;
+      this.people.set(person, mine);
+      throw error;
+    }
+  }
+
   /** Whether something that a person held before another password opens only with their code. */
   needsCode(person) {
     const { rec, was = [], keys } = this.rowOf(person);

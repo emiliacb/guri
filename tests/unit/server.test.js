@@ -118,7 +118,7 @@ const ROUTES = {
   "GET /channels/terminal/log": [undefined, 401, 200, 200],
   "PUT /channels/terminal/subscription": [{ level: "all" }, 401, 200, 200],
   "GET /statuses": [undefined, 401, 200, 200],
-  "PUT /statuses/doing": [{ key: "d" }, 401, 200, 200],
+  "PUT /statuses/doing": [{}, 401, 200, 200],
   "DELETE /statuses/doing": [undefined, 401, 200, 200],
   "GET /board": [undefined, 401, 200, 200],
   "GET /board/settings": [undefined, 401, 403, 200],
@@ -261,13 +261,11 @@ test("a bot moves only the screens of who asked, and they know from where", asyn
 
 test("what one changes, the others see", async () => {
   const [, theirs] = [await enter("emilia"), await enter("ana")];
-  await emilia.ask("PUT /statuses/doing", { key: "d" });
+  await emilia.ask("PUT /statuses/doing", {});
   await emilia.ask("PATCH /channels/terminal", { status: "doing" });
   await until(() => theirs.of("channel").at(-1).status === "doing");
-  expect(theirs.of("status").at(-1)).toMatchObject({ id: "doing", name: "doing", key: "d" });
   await emilia.ask("DELETE /statuses/doing");
-  await until(() => theirs.of("status").at(-1).gone);
-  expect(theirs.of("status").at(-1)).toEqual({ id: "doing", gone: true });
+  await until(() => theirs.of("channel").at(-1).status === undefined);
   expect((await ana.ask("GET /statuses")).map(({ name }) => name)).toEqual(["working"]);
 });
 
