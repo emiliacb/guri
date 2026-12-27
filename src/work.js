@@ -50,7 +50,7 @@ export function createWork(guri) {
       const now = seated();
       const left = turns.filter((turn) => !working.has(turn.key));
       const heldUntil = guri.hosts.holds(left, now);
-      const hasRoom = ({ host }) => now.filter((turn) => turn.host === host).length < (guri.hosts.rooms[host]?.turns ?? Infinity);
+      const hasRoom = ({ host, wrote }) => wrote || now.filter((turn) => turn.host === host).length < (guri.hosts.rooms[host]?.turns ?? Infinity);
       until = Math.min(...left.map(heldUntil).filter((time) => time > Date.now()));
       return inOrder(left.filter((turn) => hasRoom(turn) && !(heldUntil(turn) > Date.now())), now)[0];
     };
@@ -136,16 +136,23 @@ export function createWork(guri) {
   function meet(bot, channel, by) {
     const turn = guri.turns.get(stateKey(bot, channel));
     if (turn) return void Object.assign(turn, { met: true }).stop.abort(by);
+    const work = guri.chats.next(guri.stateOf(bot, channel));
+    if (work) closeCalls(bot, work, by);
     say(bot, { channel, read: guri.lastId() }, met(by));
     pump();
   }
 
-  /** Ends a turn that a person, or the agent that opened the chat, stopped. Every tool that it asked for needs a result, or no provider takes the conversation again. */
-  function cutShort(bot, work, by) {
+  /** Every tool that a turn asked for needs a result, or no provider takes the conversation again. */
+  function closeCalls(bot, work, by) {
     const { turn } = guri.stateOf(bot, work.channel);
     for (const { call, row } of turn.filter((one) => one.content.blocks).flatMap((step) => callsOf(step, turn))) {
       if (row?.content.result === undefined) say(bot, work, { call: call.id, result: `Error: ${by} stopped it${row ? " halfway, and it may have been done" : " before it started"}`, failed: true }, row);
     }
+  }
+
+  /** Ends a turn that a person, or the agent that opened the chat, stopped. */
+  function cutShort(bot, work, by) {
+    closeCalls(bot, work, by);
     if (guri.turns.get(stateKey(bot, work.channel))?.met) say(bot, { ...work, read: guri.lastId() }, met(by));
     else say(bot, work, { text: `${by} stopped ${bot}.`, system: true, failed: true, by });
   }

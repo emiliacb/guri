@@ -54,6 +54,10 @@ test("a tenth of the starts of a day is only for what a person just wrote, and t
   const { turns, starts, again, next } = guri.hosts.rooms.boat;
   expect([turns, starts]).toEqual([100, 9]);
   expect([(again - Date.now()) / 60_000, (next - Date.now()) / 60_000].map(Math.round)).toEqual([1_440, 7]);
+  boat.limits = { starts: { day: { limit: 200, used: 180, remaining: 20 } } };
+  await expect(guri.call("program/run", { command: ["true"], seconds: 5 }, { ...at(guri, "helper"), wrote: false })).rejects.toThrow("for people (kept). It can be tried again in 86");
+  await wake(guri, "helper");
+  expect(boat.boxes.map(({ labels }) => labels.agent)).toEqual(["guri", "helper"]);
   close(guri);
 });
 
