@@ -2,6 +2,7 @@
  * The work of the agents, as the right sidebar shows it: the subchannels with a goal. One with an agent has its `progress`, which the gateway
  * computes: here it is only put in its part, and the others with a goal have one of their own. The browser loads this file too.
  */
+import { queueText } from "./machines.js";
 import { when } from "./thread.js";
 import { byId, line, titleOf } from "./view.js";
 
@@ -19,7 +20,7 @@ export const isMet = (progress) => isOver(progress) && progress.result !== undef
 const endOf = (progress) => progress.state === "done" ? "Goal met" : [isMet(progress) ? "Goal met, archived" : "Archived", progress.step].filter(Boolean).join(" ");
 
 /** The second line of a chat: what it asks, how it ended, or what is being done and where. A screen can say the `step` its own way. */
-export function lineOf(progress, said = progress.until ? `${progress.step} ${when(progress.until)}` : progress.step || (progress.state === "todo" ? "Not started" : "")) {
+export function lineOf(progress, said = progress.until ? `${progress.step} ${when(progress.until)}` : progress.queued ? queueText(progress.queued) : progress.step || (progress.state === "todo" ? "Not started" : "")) {
   if (isOver(progress)) return endOf(progress);
   return progress.state === "needs" ? progress.needs?.text ?? "" : [said, progress.host].filter(Boolean).join(" · ");
 }

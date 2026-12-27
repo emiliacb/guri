@@ -9,8 +9,8 @@ import { askedIn, wroteIn } from "./turns.js";
 const REST_MS = 10 * 60_000; // how much later what no person just wrote counts
 
 /**
- * A turn that waits or works. `root` is what started it all, `wrote` the last message that the person just wrote in it, and `since` when it began to wait. A command is `free`: it asks no model, so it waits for nobody.
- * @typedef {{ key: string, bot: string, channel: number, person: string, root: string | number, wrote?: number, at: number, since: number, host: string, free: boolean }} Turn
+ * A turn that waits or works. `root` is what started it all, `wrote` the last message that the person just wrote in it, and `since` when it began to wait. A command is `free`: it asks no model, so it waits for nobody. `began` is when it began to work.
+ * @typedef {{ key: string, bot: string, channel: number, person: string, root: string | number, wrote?: number, at: number, since: number, host: string, free: boolean, began?: number }} Turn
  */
 
 const byWhatTheyWrote = (a, b) => (b.wrote ?? 0) - (a.wrote ?? 0) || a.at - b.at;
