@@ -125,3 +125,16 @@ test("a finished one is removed, and its channel is not one of yours anymore", a
   await guri.call(remove.path, remove.input, { person: "emilia" });
   expect(summaryOf(await view(guri))).toEqual([["call-the-bank", "Others", "No routine of yours writes here"]]);
 });
+
+test("one that runs once from now on still does its next time", async () => {
+  const guri = createGuri();
+  await routine(guri, "09:00 1d x");
+  const [{ id }] = ofPath(guri, "routines");
+  await attend(guri, "2030-01-01T09:00");
+  const ran = inside(guri).map((path) => contents(guri, path).length);
+  await change(guri, { id, every: "once" });
+  await attend(guri, "2030-01-01T09:01");
+  expect(inside(guri).map((path) => contents(guri, path).length)).toEqual(ran);
+  expect(contents(guri)[0].first).toBe("2030-01-02T09:00:00.000Z");
+  expect((await view(guri))[0].status).toBe("Active");
+});
