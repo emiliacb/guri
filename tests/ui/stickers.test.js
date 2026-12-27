@@ -87,6 +87,19 @@ test("on a phone the picker fits and a finger can press each one", async () => {
   expect(await value('Math.min(...[...document.querySelectorAll(".tile")].map((one) => one.getBoundingClientRect().width))')).toBeGreaterThanOrEqual(44);
   await click('.tile[aria-label="Send sun"]');
   await gone(".picker");
+
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "hover", value: "none" }] });
+  guri.stickers.add("ana", "rose", await guri.stickers.keep(discOf(70, 70, [210, 90, 130]).toString("base64")));
+  guri.send(":rose:", { channel: sales, author: "ana" });
+  const place = await until(() => value(`(() => {
+    const save = document.querySelector('#thread .message:last-child [aria-label="Save this sticker"]:not([hidden])');
+    const { x, y, width, height } = save?.getBoundingClientRect() ?? {};
+    const at = { x: x + width / 2, y: y + height / 2 };
+    return save && save.contains(document.elementFromPoint(at.x, at.y)) ? at : undefined;
+  })()`), "it can be saved without a mouse");
+  await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [place] });
+  await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await until(() => namesOf("emilia").includes("rose"), "it is one of hers");
 });
 
 test("in the window one is made, sent and saved", async () => {
@@ -94,7 +107,7 @@ test("in the window one is made, sent and saved", async () => {
   await desktop.login();
   await desktop.press("#sales");
   const drawn = () => desktop.nodes().filter(({ t, maxw }) => t === "image" && maxw === 160);
-  await until(() => drawn().length === 4, "the ones of the conversation");
+  await until(() => drawn().length === 5, "the ones of the conversation");
   await until(() => desktop.sent.some(({ image, data }) => image === drawn()[0].name && data), "their pictures");
   const path = join(folder, "Moon.png");
   writeFileSync(path, discOf(60, 60, [90, 90, 160]));
@@ -106,7 +119,7 @@ test("in the window one is made, sent and saved", async () => {
   await desktop.press("save");
   await desktop.press("Send moon");
   await until(() => last().text === ":moon:", "it was sent");
-  await until(() => drawn().length === 5, "it is drawn");
+  await until(() => drawn().length === 6, "it is drawn");
 
   guri.stickers.add("ana", "leaf", await guri.stickers.keep(discOf(50, 50, [40, 150, 80]).toString("base64")));
   guri.send(":leaf:", { channel: sales, author: "ana" });

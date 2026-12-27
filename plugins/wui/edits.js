@@ -5,7 +5,7 @@ import { icon } from "./icon.js";
 import { textForm } from "./text.js";
 
 /** What goes below a text: who changed it, which opens its changes, and the button to change it, or to save its sticker. */
-export const editsNode = () => element("div", "edits", button("changes", "changed"), button("edit", "icon-button edit", icon("edit", { size: 14 })), button("keep", "icon-button edit", icon("plus", { size: 16 })));
+export const editsNode = () => element("div", "edits", button("changes", "changed"), button("edit", "icon-button edit", icon("edit", { size: 14 })), button("keep", "icon-button edit keep", icon("plus", { size: 16 })));
 
 export function updateEdits(node, message, app) {
   const { author, edited } = message;
