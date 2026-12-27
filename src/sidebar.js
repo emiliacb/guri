@@ -159,7 +159,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     };
   }
 
-  const centerOpen = () => state.center?.path ?? viewOf(app.views().filter(isCenter), app.placeName(state.channel))?.path;
+  const centerOpen = () => state.center?.path ?? state.beside?.path ?? viewOf(app.views().filter(isCenter), app.placeName(state.channel))?.path;
 
   /** The link of a view that opens in the center. While a wiki is open, its pages go below it. */
   function linkRows({ path, title, icon, kind }) {

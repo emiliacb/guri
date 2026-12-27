@@ -11,6 +11,7 @@ mod table;
 use crate::chord::chord;
 use crate::drag;
 use crate::motion;
+use crate::reading;
 use crate::tooltip::tooltip;
 use crate::ui::{DRAFT, NOTE, Ui, act, files, number, say, string};
 
@@ -466,6 +467,7 @@ impl Drawing<'_> {
                 tx.live_only();
             });
         }
+        made = reading::spied(made, node);
         if let Some(what) = node.get("nears").cloned() {
             let was = Cell::new(false);
             made = made.on_drawn_layout_tx(move |ui: &mut Ui, [_, y, _, high], tx| {

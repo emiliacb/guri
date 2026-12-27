@@ -40,7 +40,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => void} [options.menu] shows the options of the channel on the screen, in a UI that has menus
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, adds }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -83,7 +83,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     return channel === id && body.text ? () => copy(body.text, copier) : undefined;
   }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal" });
+  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: keys === "terminal" });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
@@ -106,7 +106,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (editing.now() && channel !== state.channel) editing.leave(); // it is of the conversation that is left
     if (channel !== state.channel) titled = undefined;
     if (typeof channel === "string") return void app.visit(channel).catch(warn).finally(redraw);
-    Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined, to: undefined });
+    Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined, beside: undefined, to: undefined });
   }
 
   /** To the message that another one quotes, also if it is older than the ones that are here. */
@@ -293,7 +293,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
    */
   function turn(step) {
     const now = sides.where() ?? (center.hasKeys() ? "center" : "text");
-    const has = { text: center.hasInput(), left: true, center: !center.hasInput() || center.shown()?.kind === "pages", right: true };
+    const has = { text: center.hasInput(), left: true, center: !center.hasInput() || center.shown()?.kind === "pages" || Boolean(center.beside()), right: true };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
     const next = parts.at((parts.indexOf(now) + step) % parts.length);
     release();
@@ -363,6 +363,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (titled) return { part: "Another name", ways: hints({ enter: "renames it", escape: "cancels" }) };
     if (seeker.asked()) return { part: seeker.asked().heading ?? "Search", ways: hints({ enter: "goes", "up down": "choose", escape: "cancels" }) };
     if (sides.isOpen()) return sides.hints();
+    if (center.naming()?.fields) return { part: center.naming().hint, ways: hints({ enter: "goes on", escape: "cancels" }) };
     if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: hints({ enter: center.naming().renames ? "renames it" : "creates it", escape: "cancels" }) };
     const [first, ...others] = ways() ?? [];
     if (editing.now() && first) return { part: first.text, ways: others };

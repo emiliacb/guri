@@ -171,6 +171,41 @@ test("the headings of a page go to their place, and below it is who links to it"
   await title("Where to eat");
 });
 
+test("the titles of a page are at its side, or behind a button, and the read one is marked", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await click("#left .links .row .open", "Prices");
+  await has(".outline h2", "On this page");
+  const reading = (name) => until(async () => await value('document.querySelector(".outline .reading")?.textContent') === name, `${name} is marked`);
+  await reading("Flights");
+  await value('document.querySelector(".wiki").closest(".page").scrollTop = 1e6');
+  await reading("Hotel");
+  await click(".outline-title", "Flights");
+  await reading("Flights");
+  for (const how of ["Live preview", "Source"]) {
+    await mode(how);
+    await click(".outline-title", "Hotel");
+    await reading("Hotel");
+    await click(".outline-title", "Flights");
+    await reading("Flights");
+  }
+  await writes();
+  await type("\n\n# Salt");
+  await has(".outline-title", "Salt"); // before it is saved
+  await click(".page-acts button", "Cancel");
+  await gone(".outline-title", "Salt");
+  await mode("Preview");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 900, height: 700, deviceScaleFactor: 1, mobile: false });
+  await click(".outline-button");
+  await has(".menu .item", "Hotel");
+  await press("Escape");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await click("#left .links .row .open", "Lisbon trip");
+  await title("Lisbon trip");
+  expect(await value('document.querySelector(".outline").hidden')).toBe(true);
+  await click("#left .links .row .open", "Where to eat");
+  await title("Where to eat");
+});
+
 test("the pages are found by what they say", async () => {
   await press("/");
   await has(".places .small");
