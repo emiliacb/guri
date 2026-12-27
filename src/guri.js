@@ -32,7 +32,7 @@
  *   - Every person who can log in can write to a bot, so the owner invites only who could have this computer. What each one reads is
  *     decided in each path, with the channels they are in, and never by a screen.
  *   - A provider or an agent that has a path `account` spends the account of a person, so it only answers who connected theirs. It is saved encrypted, but while the bot thinks, a command of any bot could see it. Its tools are the ones of any bot.
- *   - Whoever has the folder can read every message. It is not encrypted, and the password only says who you are.
+ *   - Whoever has the folder can read every message, until the owner encrypts them in the settings. Then locks.js says who opens each channel, and sealed.js what stays in clear.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -323,14 +323,28 @@ export class Guri extends Db {
   stopping = Promise.withResolvers();
   /** the API keys, by the name that the path that needs each one gives it */
   keys = {};
+  /** Keeps the key of the messages outside the folder, in the keychain. False if it cannot, and then the owner has to. */
+  keepKey = async (_key) => false;
+  /** Takes it away from there. */
+  dropKey = async () => false;
+  /** @type {string | undefined} the recovery code that the owner got to encrypt the messages, until they write it again */
+  sealing;
+  /** @type {string | undefined} what config.json said of the channels when their keys were last put where they have to be */
+  settled;
 
-  /** @param {string} dir */
-  constructor(dir) {
-    super(dir);
+  /**
+   * @param {string} dir
+   * @param {Buffer} [key] the one that opens the messages, if they are encrypted
+   */
+  constructor(dir, key) {
+    super(dir, key);
     this.plugins = new Plugins(dir);
     this.skills = this.plugins.skills(); // once, because the prompt cannot change during a turn
     this.dir = dir;
     this.images = join(dir, "images");
+    if (existsSync(join(dir, "config.json"))) renameConfig(dir);
+    else this.saveConfig({ defaults: SETTINGS, channels: {} });
+    this.readConfig(); // before any message is read: it says which channels are private
     this.core = createPaths(this);
     this.sessions = new Sessions(this);
     this.logins = new Logins(this);
@@ -342,9 +356,6 @@ export class Guri extends Db {
     this.stickers = createStickers(this);
     this.bridges = new Bridges(this);
     Object.assign(this, createWork(this));
-    if (existsSync(join(dir, "config.json"))) renameConfig(dir);
-    else this.saveConfig({ defaults: SETTINGS, channels: {} });
-    this.readConfig();
     this.readPaths();
     const [model] = this.models;
     if (!this.agent(BOT) && model) this.saveAgent({ name: BOT, model: model.name, password: null });
@@ -354,7 +365,8 @@ export class Guri extends Db {
       this.sql("UPDATE agents SET color = ? WHERE name = ?", this.paths.get(path).color ?? null, agent);
       this.saveConfig(this.config = { ...this.config, defaults: { ...this.config.defaults, bots: [...this.setting("bots", "/"), agent] } });
     }
-    for (const { name, model } of this.agents()) if (model && !this.bots.has(name)) this.load(name);
+    this.load(...this.agents().filter(({ model }) => model).map(({ name }) => name));
+    if (this.sealed) this.locks.settle(); // config.json can have changed while it was closed
   }
 
   // The paths
@@ -426,7 +438,7 @@ export class Guri extends Db {
     this.checkModel(model);
     this.sql("INSERT INTO agents (name, model, password) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password);
     this.attention.start(name);
-    if (model && !this.bots.has(name)) this.load(name);
+    if (model) this.load(name);
     this.onSettings();
   }
 
@@ -446,6 +458,7 @@ export class Guri extends Db {
     for (const [model, sealed] of Object.entries(this.agent(person).subscriptions)) {
       try { accounts[model] = unseal(key, `${person}/${model}`, sealed); } catch {} // of another password: it has to be connected again
     }
+    if (this.sealed) this.locks.unlock(person, key);
     this.unlocked.set(person, { key, accounts });
   }
 
@@ -457,6 +470,8 @@ export class Guri extends Db {
     const names = Object.keys(this.agent(person).subscriptions).filter((name) => name in accounts || name.includes("/"));
     const sealed = Object.fromEntries(names.map((name) => [name, accounts[name] ? seal(key, `${person}/${name}`, accounts[name]) : ""]));
     this.sql("UPDATE agents SET salt = ?, subscriptions = ? WHERE name = ?", salt, JSON.stringify(sealed), person);
+    if (this.sealed && this.unlocked.has(person)) this.locks.repass(person, key);
+    else if (this.sealed) this.locks.unlock(person, key);
     this.unlocked.set(person, { key, accounts });
   }
 
@@ -514,6 +529,9 @@ export class Guri extends Db {
       this.config = { ...config, channels: config.channels ?? {} };
     } catch (error) { throw new Fatal(`could not read config.json: ${error.message}`); }
     this.config.channels &&= Object.fromEntries(Object.entries(this.config.channels).map(([path, settings]) => [whole(path), settings])); // or one written by hand with other characters would not be private
+    const channels = JSON.stringify(this.config.channels);
+    if (this.sealed && this.settled && this.settled !== channels) this.locks.settle();
+    this.settled = channels;
   }
 
   /** The character that takes a channel or a status of the sidebars, to move it with the arrows. */
@@ -663,6 +681,9 @@ export class Guri extends Db {
 
   /** The bots that read a channel. */
   botsIn = (channel) => this.pair(channel)?.filter(({ model }) => model).map(({ name }) => name) ?? [...new Set([...this.setting("bots", channel), ...this.attention.subscribed()])].filter((bot) => this.attention.gets(bot, channel));
+  /** A private channel has a key of its own, as locks.js says. */
+  fenced = (path) => Boolean(this.config.channels[path]?.private);
+  byItself = (path) => this.botsIn(path).length > 0;
   isPrivate = (path) => Boolean(this.agent(path.split("/")[0]) || this.setting("private", path));
   /** The terminal and the private conversations are always there, even with nothing in them. */
   exists = (path) => Boolean(this.pair(path) && !this.pair(parentOf(path))) || this.channels().includes(path);
@@ -721,6 +742,7 @@ export class Guri extends Db {
   addMember(path, name) {
     this.attention.join(name, path);
     this.sql("INSERT INTO seen (agent, channel, joined) VALUES (?, ?, 1) ON CONFLICT (agent, channel) DO UPDATE SET joined = 1", name, this.channelId(path));
+    if (this.sealed) this.locks.settle();
     this.onChange();
   }
 
@@ -743,7 +765,7 @@ export class Guri extends Db {
     }
     this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
-    if (goal.trim()) this.sql("UPDATE channels SET goal = ? WHERE id = ?", goal.trim(), id);
+    if (goal.trim()) this.startGoal(id, goal.trim());
     if (inside) this.dispatch({ channel: this.channelId(parentOf(path)), author: by, content: { text: "opened a subchannel", child: id } });
     return id;
   }
@@ -760,10 +782,11 @@ export class Guri extends Db {
 
   // The messages
 
-  /** @param {string} bot */
-  load(bot) {
-    this.bots.add(bot);
-    this.find("TRUE").forEach((message) => this.show(bot, message));
+  /** Reads every message once, for the bots that have not read them. */
+  load(...bots) {
+    const fresh = bots.filter((bot) => !this.bots.has(bot));
+    for (const bot of fresh) this.bots.add(bot);
+    if (fresh.length) for (const message of this.each("TRUE")) for (const bot of fresh) this.show(bot, message);
   }
 
   /** Adds a message to what a bot knows, if it is one it can see. The steps of the other bots are not. */
@@ -893,7 +916,8 @@ export class Guri extends Db {
     if (opens(message)) throw new Fatal("a chat needs what was asked first. Archive it to end it", 409);
     const bots = [...this.states].filter(([, { bot, channel }]) => message?.author === person && message.channel === channel && message.content.text && this.asks(bot, message));
     if (!bots.length || !bots.every(([key, { waiting }]) => id > (this.reading.get(key) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
-    this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text', '$.host'), log = NULL WHERE id = ?", id);
+    this.alter(id, { text: null, host: null });
+    this.sql("UPDATE messages SET log = NULL WHERE id = ?", id);
     this.attention.forget();
     for (const [key, state] of bots) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
     this.refreshViewOf(message.path);

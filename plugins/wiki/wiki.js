@@ -87,7 +87,7 @@ function outlineOf(text) {
 
 /** Only the pages that can have a link: to read what each one says takes a while. */
 function linking(guri, pages) {
-  const linked = new Set(guri.find(`(c.path = '${ROOT}' OR c.path LIKE '${ROOT}/%') AND m.content ->> '$.text' LIKE '%[[%'`).map(({ channel }) => channel));
+  const linked = new Set(guri.find(`(c.path = '${ROOT}' OR c.path LIKE '${ROOT}/%') AND m.content ->> '$.text' <> ''`).filter(({ content }) => content.text.includes("[[")).map(({ channel }) => channel));
   return pages.filter(({ id }) => linked.has(id));
 }
 
@@ -181,8 +181,8 @@ export function save({ channel, text, from = "0.0" }, who) {
   if (message) {
     const seen = parts.filter(({ id }) => id === message.id || id <= upto);
     const whole = guri.edit(message, { text: seen.map(({ content }) => content.text).join("\n\n"), from: versions, by: seen.at(-1).author }); // so what was in more than one message is in its versions too
-    guri.edit(whole, { text: String(text), from: whole.edited?.versions ?? 1, by });
-    guri.sql("UPDATE messages SET content = jsonb_set(content, '$.upto', ?, '$.quiet', jsonb('true')) WHERE id = ?", Math.max(message.id, upto || 0), message.id);
+    const saved = guri.edit(whole, { text: String(text), from: whole.edited?.versions ?? 1, by });
+    guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, upto || 0), quiet: true } });
   } else {
     guri.dispatch({ channel: page.id, author: by, content: { text: String(text), upto: 0, quiet: true, ...(tool && { sent: true }) } });
   }

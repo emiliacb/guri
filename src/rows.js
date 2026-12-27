@@ -5,6 +5,7 @@
 import { keysOf } from "./config.js";
 import { SAVED, WORKING } from "./db.js";
 import { sizesIn } from "./gateway.js";
+import { CLOSED } from "./sealed.js";
 import { titleOf } from "./view.js";
 
 /**
@@ -26,6 +27,7 @@ export const placeTitle = (guri, path, person) => titleOf(guri.views(), placeNam
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
 const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "cut", "open", SAVED, "archived", "end", "from", "host"];
 function shownOf(guri, content, reads) {
+  if (content.closed) return { text: CLOSED, system: true };
   const images = sizesIn(content.text, guri.images);
   return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(Object.keys(images).length && { images }) };
 }
@@ -88,6 +90,8 @@ export function seenBy(guri, person) {
   }
   const accounts = guri.accountsFor(person);
   const reads = (id) => mine.has(id);
+  const shown = (messages) => messages.filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
+    .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content, reads) }));
 
   return {
     rows: {
@@ -98,8 +102,8 @@ export function seenBy(guri, person) {
       view: guri.views().map((view, order) => ({ id: view.path, ...view, order })),
     },
     reads,
-    messages: (where, ...values) => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)
-      .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
-      .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content, reads) })),
+    messages: (where, ...values) => shown(guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)),
+    /** The ones that have some words, in a channel or in all of them: the search looks only where the person reads. */
+    search: (words, { channel, ...which }) => shown(guri.search(words, channel ? [channel] : [...mine], which)),
   };
 }
