@@ -1,5 +1,6 @@
 /** The port of the gateway, with the page that it gives, and the web on a server apart, in another process, that passes everything on. */
 import { afterAll, expect, test } from "bun:test";
+import { cpSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "../../src/server.js";
 import { ROOT, client, createGateway, createGuri, newPort, say, until } from "../setup.js";
@@ -18,9 +19,11 @@ function gatewayWith(settings, plugins) {
   closing.push(() => other.close());
   return other;
 }
-/** The web of a gateway on a server apart, in another process. */
+/** The web of a gateway on a server apart, in another process. Its code is a copy, because it opens again, and cuts its streams, when something changes in the plugins, and other tests change them. */
 async function webOf(far, port) {
-  const server = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(ROOT, "src", "main.js"), "wui", "--dir", far.dir, "--url", `http://${far.config.server.listen}`], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } });
+  const code = join(far.dir, "code");
+  for (const folder of ["src", "plugins"]) cpSync(join(ROOT, folder), join(code, folder), { recursive: true });
+  const server = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(code, "src", "main.js"), "wui", "--dir", far.dir, "--url", `http://${far.config.server.listen}`], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } });
   closing.push(() => server.kill());
   await until(() => fetch(`http://127.0.0.1:${port}`).then(({ ok }) => ok, () => false), "the page is served", 10_000);
   return server;

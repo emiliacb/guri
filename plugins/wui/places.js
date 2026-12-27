@@ -18,7 +18,7 @@ export function createPlaces({ app, navigation, anchor, close }) {
     placeholder: "Search or create…", label: "Search or create",
     make({ title, place, header, icon: own }) {
       if (header) return element("h2", "", title);
-      const mark = place ? icon("plus", { size: 15 }) : !own && title.startsWith("@") ? avatar(app, title.split("/")[0]) : icon(own ?? "hash", { size: 15 });
+      const mark = place ? icon("plus", { size: 15 }) : !own && title.startsWith("@") ? avatar(app, title) : icon(own ?? "hash", { size: 15 });
       return element("ui-command-item", `option${own === "message" ? " said" : ""}`, mark, element("span", "", place || own ? title : title.replace(/^[@#]/, "")), element("small"));
     },
     update(node, { help, header }) { if (!header) node.lastElementChild.textContent = help; },
