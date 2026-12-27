@@ -1,4 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
+import { linkSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { chatWith, client, close, createGateway, createGuri, provider, settle, until } from "../setup.js";
 
 const guri = createGateway();
@@ -58,7 +60,10 @@ test("what a person chooses to see is kept, and nobody else has it", async () =>
   const chosen = async (who) => (await who.ask("GET /board")).filters.chosen;
   const before = await chosen(ana);
   await emilia.ask("PUT /board/filters", { agents: ["guri"], active: { from: "2027-01-31" } });
+  linkSync(join(guri.dir, "board.json"), join(guri.dir, "before.json"));
+  const whole = readFileSync(join(guri.dir, "board.json"), "utf8");
   await emilia.ask("PUT /board/filters", { needs: true, sort: "hand", hand: [3, 1] });
+  expect(readFileSync(join(guri.dir, "before.json"), "utf8")).toBe(whole); // another file takes its place, so none is ever half written
   expect(await chosen(emilia)).toEqual({ agents: ["guri"], active: { from: "2027-01-31" }, needs: true, sort: "hand", hand: [3, 1] });
   expect(await chosen(ana)).toEqual(before);
   expect(await emilia.status("PUT /board/filters", { active: "2027" })).toBe(400);

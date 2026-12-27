@@ -74,10 +74,11 @@ export function createFiltering({ state, edit, redraw }) {
     change,
     toggle,
     clear: () => change(cleared()),
-    /** What a screen draws: how many are `on` and a `key` that is another one when they are, how many cards are `seen` of `all`, and the `groups` of the panel while it is `open`, where a row can have a `calendar`. */
+    /** What a screen draws: how many are `on` and a `key` that is another one when they are, how many cards are `seen` of `all`, and the `groups` of the panel while it is `open`, where a row can have the `calendar`. */
     shown(cards, seen) {
+      const dates = state.filtering && isBetween() ? calendar() : undefined;
       const groups = state.filtering ? groupsOf(chosen, cards).map((group) => ({ ...group, rows: group.rows.map(({ changes, days, ...row }) => ({
-        ...row, id: `${group.name} ${row.id}`, ...(days && isBetween() && { calendar: calendar() }),
+        ...row, id: `${group.name} ${row.id}`, ...(days && dates && { calendar: dates }),
         run(byKeys = false) {
           isPicking = Boolean(days) && byKeys;
           if (days && isBetween()) return redraw();
@@ -86,7 +87,7 @@ export function createFiltering({ state, edit, redraw }) {
         },
       })) })) : [];
       const { sort, hand, ...hides } = chosen;
-      return { open: Boolean(state.filtering), key: JSON.stringify(hides), on: countOn(chosen), all: cards.length, seen, sort, groups };
+      return { open: Boolean(state.filtering), key: JSON.stringify(hides), on: countOn(chosen), all: cards.length, seen, sort, groups, calendar: dates };
     },
     isPicking: () => isPicking,
     /** Whether the calendar had the keys, which it leaves. */

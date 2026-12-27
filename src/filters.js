@@ -11,6 +11,8 @@ import { byId } from "./view.js";
 export const FIRST = { agents: [], active: "any", needs: false, sort: "last", hand: [] };
 const SPANS = { any: "Any time", today: "Today", week: "Last 7 days", month: "This month" };
 const SORTS = { last: "Last activity", name: "Name", hand: "By hand" };
+/** The days of a calendar, in its order. */
+export const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const DAY = /^\d{4}-\d\d-\d\d$/;
 
 // ─── The days, in the clock of who looks ─────────────────────────────────────────────────────────
@@ -31,12 +33,12 @@ function spanOf(active, today = dayOf(new Date())) {
   return [from ? startOf(from).getTime() : -Infinity, to ? startOf(to, 1).getTime() : Infinity];
 }
 
-/** The weeks that a calendar shows of the month of a day, from Monday, each day with whether it is `out` of that month and `inside` what is chosen. */
+/** The weeks that a calendar shows of the month of a day, from Monday, each day with the `label` that is said of it and whether it is `out` of that month and `inside` what is chosen. */
 export function weeksOf(day, { from, to } = {}) {
   const [first, today] = [`${day.slice(0, 8)}01`, dayOf(new Date())];
   const start = moved(first, -((startOf(first).getDay() + 6) % 7));
   const [low, high] = [from ?? to, to ?? from];
-  const days = Array.from({ length: 42 }, (_, i) => moved(start, i)).map((one) => ({ day: one, n: Number(one.slice(8)), out: one.slice(0, 7) !== day.slice(0, 7), today: one === today, edge: one === low || one === high, inside: one >= low && one <= high }));
+  const days = Array.from({ length: 42 }, (_, i) => moved(start, i)).map((one) => ({ day: one, n: Number(one.slice(8)), label: startOf(one).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), out: one.slice(0, 7) !== day.slice(0, 7), today: one === today, edge: one === low || one === high, inside: one >= low && one <= high }));
   return Array.from({ length: 6 }, (_, i) => days.slice(i * 7, i * 7 + 7)).filter((week) => week.some(({ out }) => !out));
 }
 

@@ -1,4 +1,5 @@
 /** The filters of a board: a button over it, and a panel beside its columns, or in a sheet where there is no room. What there is to choose is in createCenter(). */
+import { WEEK } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
@@ -8,7 +9,6 @@ import { ON_ITS_SIDE, phone } from "./phone.js";
 import "./sdk.js";
 
 const NARROW = matchMedia(`(max-width: 759.98px), ${ON_ITS_SIDE}`);
-const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 function calendarNode() {
   const turn = (by, name, text) => Object.assign(button("turn", "icon-button", icon(name, { size: 15 })), { by, ariaLabel: text });
@@ -19,12 +19,15 @@ function drawCalendar(node, calendar) {
   if (!isNew(node, "calendar", calendar)) return;
   const [{ firstChild: title }, days] = node.children;
   title.textContent = calendar.title;
-  days.replaceChildren(...WEEK.map((day) => Object.assign(element("span", "", day[0]), { title: day, ariaHidden: "true" })), ...calendar.weeks.flat().map(({ day, n, out, today, edge, inside }) => {
-    const one = Object.assign(button("day", "date", String(n)), { day, ariaLabel: new Date(`${day}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), ariaPressed: String(edge) });
-    if (today) one.ariaCurrent = "date";
-    for (const [name, is] of Object.entries({ out, limit: edge, within: inside, at: day === calendar.at })) one.classList.toggle(name, is);
-    return one;
-  }));
+  keep(days, [...WEEK, ...calendar.weeks.flat()], {
+    key: (one) => one.day ?? one,
+    make: (one) => one.day ? Object.assign(button("day", "date", String(one.n)), { day: one.day }) : Object.assign(element("span", "", one[0]), { title: one, ariaHidden: "true" }),
+    update(node, { day, label, out, today, edge, inside }) {
+      if (!day) return;
+      Object.assign(node, { ariaLabel: label, ariaPressed: String(edge), ariaCurrent: today ? "date" : null });
+      for (const [name, is] of Object.entries({ out, limit: edge, within: inside, at: day === calendar.at })) node.classList.toggle(name, is);
+    },
+  });
 }
 
 function drawRow(node, { id, title, text = "", agent, count, checked, calendar }, many, app) {
@@ -92,11 +95,10 @@ export function createFilters({ board, app, center, on }) {
   function attend({ target }) {
     const pressed = target.closest("button");
     if (!pressed) return;
-    const calendar = view.groups.flatMap(({ rows }) => rows).find((row) => row.calendar)?.calendar;
     center.forget();
     if (pressed.act === "run") center.run(pressed.stop);
-    else if (pressed.act === "day") calendar.pick(pressed.day);
-    else if (pressed.act === "turn") calendar.turn(pressed.by);
+    else if (pressed.act === "day") view.calendar.pick(pressed.day);
+    else if (pressed.act === "turn") view.calendar.turn(pressed.by);
     on.redraw();
   }
   bar.addEventListener("click", attend);
@@ -119,7 +121,7 @@ export function createFilters({ board, app, center, on }) {
   }
 
   function drawPanel(chosen) {
-    const isPicking = view.groups.some(({ rows }) => rows.some(({ calendar }) => calendar));
+    const isPicking = Boolean(view.calendar);
     const go = isNew(panel, "calendar", isPicking) && panel.kept ? glide(panel.kept, 180) : undefined;
     keep(panel, view.groups, {
       key: ({ name }) => name,
