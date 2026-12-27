@@ -215,18 +215,20 @@ export function createPaths(guri) {
     },
     "POST /messages": {
       by: "person bot", params: ["channel", "text"], help: "write in a channel. From a person, what starts with / is a command",
-      call: "{channel, text}: writes in another channel. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
+      call: "{channel, text}: writes in another channel, also in the one where your task was asked, or in a task that you opened: the agent there gets it, and answers you only with another message. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
       run({ channel, text }, who) {
         if (!who.tool) {
           guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person));
           return { id: guri.send(String(text), { channel, author: who.person }).id };
         }
-        const id = channelOf(channel, who);
-        const { author, person } = askedIn(who.work.rows);
+        const isNear = guri.tasks.isNear(guri.pathOf(channel, personOf(who)), who);
+        const id = isNear ? guri.enter(channel, personOf(who)) : channelOf(channel, who);
+        const { id: asked, author, person } = askedIn(who.work.rows);
         if (!String(text ?? "").trim()) throw new Error("text is missing");
         if (id === who.channel) throw new Error("to write in this channel just answer");
-        if (!person && author === who.bot) throw new Error("a task cannot send another one");
-        guri.dispatch({ channel: id, author: who.bot, content: { text: String(text), sent: true, asked: askedIn(who.work.rows).id } });
+        if (!isNear && !person && author === who.bot) throw new Error("a task cannot send another one");
+        guri.tasks.checkChain(asked);
+        guri.dispatch({ channel: id, author: who.bot, content: { text: String(text), sent: true, asked, from: isNear ? who.channel : undefined } });
         guri.pump();
         return `Sent to ${guri.channelPath(id)}.`;
       },
@@ -445,7 +447,7 @@ export function createPaths(guri) {
       run({ words: wanted }, { channel, bot, work }) {
         const visible = guri.visible(bot, guri.channelPath(channel));
         const words = wanted.toLowerCase().split(/\s+/).filter(Boolean);
-        const found = guri.find("m.id < ? AND m.content ->> '$.text' <> '' AND m.content ->> '$.ended' IS NULL", work.rows[0].id)
+        const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
           .filter((row) => visible.includes(row.path))
           .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
 

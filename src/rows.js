@@ -20,7 +20,7 @@ export function placeName(guri, path, person) {
 }
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
-const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "open", "task", "archived", "end"];
+const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "open", "task", "archived", "end", "from"];
 function shownOf(guri, content) {
   const images = sizesIn(content.text, guri.images);
   return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(Object.keys(images).length && { images }) };
@@ -89,7 +89,7 @@ export function seenBy(guri, person) {
     },
     reads: (id) => mine.has(id),
     messages: (where, ...values) => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)
-      .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)) && (!content.ended || mine.has(content.ended)))
+      .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
       .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content) })),
   };
 }
