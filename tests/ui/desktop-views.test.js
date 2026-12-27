@@ -227,7 +227,7 @@ test("the pages are found by what they say", async () => {
   await sees("Fish Grilled Bread");
   await sees("Pages");
   await key("enter");
-  await sees("Grilled");
+  await until(() => desktop.nodes().some(({ key: name }) => name === "heading 0"));
   await press("Lisbon trip");
   await sees("We go in ");
 });

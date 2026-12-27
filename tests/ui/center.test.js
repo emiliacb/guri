@@ -269,7 +269,7 @@ test("the pages are found by what they say", async () => {
   await sees("Lisbon trip");
   await sees("Pages");
   await press("\r");
-  await sees("hotel ");
+  await reads("Lisbon trip");
   await click("⌕ Search");
   await press("nowhere at all");
   await sees("Create #nowhere at all");
