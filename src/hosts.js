@@ -103,10 +103,10 @@ export function createHosts(guri) {
       api.rooms = Object.fromEntries(await Promise.all([...guri.paths.values()].filter(({ path }) => ROOM.test(path)).map(async ({ path, run }) => [path.match(ROOM)[1], await run({})])));
     },
 
-    /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. */
+    /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. One with no machine yet may never use it, so its host says no when it asks for it. */
     holds(waiting, working) {
-      const isOn = (turn) => guri.machines.some((one) => one.state === "on" && one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
-      const needy = (turns) => new Set(turns.filter((turn) => !turn.wrote && !turn.free && api.rooms[turn.host]?.starts !== undefined && !isOn(turn)));
+      const wakes = (turn) => guri.machines.some((one) => one.state !== "on" && one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
+      const needy = (turns) => new Set(turns.filter((turn) => !turn.wrote && !turn.free && api.rooms[turn.host]?.starts !== undefined && wakes(turn)));
       const [need, starting] = [needy(waiting), needy(working)];
       const count = (turns, host) => [...turns].filter((turn) => turn.host === host).length;
       const until = Object.fromEntries(Object.entries(api.rooms).map(([host, { starts, again, next } = {}]) => [host, starts <= 0 ? again : count(need, host) + count(starting, host) <= starts ? 0 : count(starting, host) ? Infinity : next]));

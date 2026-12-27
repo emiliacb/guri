@@ -24,6 +24,7 @@ const POLL_MS = 500;
 const REFUSED_MS = 15_000; // before boat is asked for a start again, if it does not say when
 const RESUMING_MS = 30_000; // that boat can say that a machine is archived after it was told to start it
 const DAY_MS = 86_400_000;
+const OTHERS = 0.9; // of the starts of a day, what can go to what no person just wrote
 const LATE_MS = 1_000; // what the news of the start of a command can take
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 const KILLED = 137; // how a program ends when it is stopped by force
@@ -38,6 +39,7 @@ const REASONS = {
   trial_compute_limit_reached: `the trial of boat ended. Whoever has the account has to choose a plan at ${DASHBOARD}`,
   limit_reached: "too many computers are on at the same time for the plan of boat",
   rate_limited: "the starts of the plan of boat are used up for now",
+  kept: "the last starts of the day in boat are only for what a person just wrote",
 };
 const EXPIRED = "the files of the one before are gone, because nobody used it for weeks";
 const DELETED = "the one before was deleted in boat, with its files";
@@ -216,6 +218,13 @@ function refuse({ queue, refused: { error, until } }, one) {
   one.reject(Object.assign(new Error(error.message), error, { wait: until - Date.now() }));
 }
 
+/** The turns with a machine that sleeps are held before they begin, and this is for the ones that never had one. */
+function keepStarts(who, day) {
+  if (!day || day.used < Math.floor(day.limit * OTHERS)) return;
+  const first = memoryOf(who.dir).starts?.find(({ at }) => at > Date.now() - DAY_MS);
+  throw Object.assign(new Error("boat: the last starts of the day are for people (kept)"), { passing: true, reason: REASONS.kept, wait: first ? first.at + DAY_MS - Date.now() : 600_000 });
+}
+
 async function startAll(account) {
   const { queue } = account;
   if (account.going) return;
@@ -238,6 +247,7 @@ async function startAll(account) {
       });
       account.room = limits.maxActiveSandboxes;
       checkStarts(limits);
+      if (!one.who.wrote) keepStarts(one.who, limits.starts?.day);
       if (limits.activeSandboxes >= limits.maxActiveSandboxes) throw Object.assign(new Error("boat: too many machines at once (limit_reached)"), { code: "limit_reached", passing: true, reason: REASONS.limit_reached });
       const made = await one.act();
       countStart(one, limits.starts?.day);
@@ -422,7 +432,7 @@ export function room(_, who) {
   const own = starts.filter(({ at }) => at > Date.now() - DAY_MS);
   const { room: turns } = accountOf(who);
   if (!day || !own.length) return { turns };
-  return { turns, starts: Math.floor(day.limit * 0.9) - day.others - own.length, again: own[0].at + DAY_MS, next: own.at(-1).at + DAY_MS / day.limit };
+  return { turns, starts: Math.floor(day.limit * OTHERS) - day.others - own.length, again: own[0].at + DAY_MS, next: own.at(-1).at + DAY_MS / day.limit };
 }
 
 /** host/boat/wake. It starts no machine: one that is on stays for longer, because its agent is asked something. */
