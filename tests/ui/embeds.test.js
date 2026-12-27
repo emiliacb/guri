@@ -28,6 +28,7 @@ beforeAll(async () => {
     guri.create(path, "emilia");
     guri.dispatch({ channel: guri.channelId(path), author: "emilia", content: { text } });
   }
+  guri.dispatch({ channel: guri.channelId("wiki"), author: "emilia", content: { text: "The home of the kitchen" } });
   guri.create("sales", "emilia");
   await open();
   await login();
@@ -137,6 +138,14 @@ test("the titles of a page that is shown inside another one are not titles of th
   await cdp("Emulation.clearDeviceMetricsOverride");
 });
 
+test("one click on Wiki opens it, with its pages, also after they were seen", async () => {
+  await click("#left .open", "sales");
+  await gone(".wiki .text");
+  await click(".view-link", "Wiki");
+  await has(".wiki .text", "The home of the kitchen");
+  await has("#left .open", "Menu");
+});
+
 test("nothing failed in the page", () => expect(errors).toEqual([]));
 
 test.skipIf(!findProgram())("in the window", async () => {
@@ -145,6 +154,7 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.login();
   await desktop.sees("sales");
   await desktop.press("Wiki");
+  await desktop.sees("The home of the kitchen"); // one click, although its pages were unfolded before
   await desktop.press("Menu");
   for (const words of ["Milk and ", "Of wheat", "“Recipes#Cake” was not found"]) await desktop.sees(words);
   expect(desktop.shown()).not.toContain("![[");
