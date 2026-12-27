@@ -33,30 +33,50 @@ test("a plugin adds its own kind, one that fails takes nothing away, and a page 
   expect(found.Notes).toEqual([{ channel: 1, title: "river near of emilia" }]);
 });
 
-test("what is chosen is the first one also when it comes late, and Enter waits for it", async () => {
+test("an Enter that waits for the answer does only what was seen, and what is chosen is never a title", async () => {
   const went = [];
   const answers = [];
+  const visited = [];
   const places = [{ id: 1, name: "#river" }, { id: 2, name: "@guri" }];
-  const app = { state: {}, places: () => places, agents: () => [{ name: "guri", model: "one" }], views: () => [], work() {}, titleOf: () => "#river", placeName: () => "", call: () => new Promise((done) => answers.push(done)) };
+  const app = { state: {}, places: () => places, agents: () => [{ name: "guri", model: "one" }], views: () => [], work() {}, titleOf: () => "#river", placeName: () => "", visit: async (place) => visited.push(place), call: () => new Promise((done) => answers.push(done)) };
   const seeker = createSeeker({ app, go: (id) => went.push(id), find: ({ id }) => went.push(`message ${id}`), redraw() {} });
   const titles = () => seeker.drawer().items.map(({ title }) => title);
   seeker.open("");
   seeker.type("r");
   seeker.type("the end");
   expect(titles()).toEqual(["Create #the end"]);
+  const message = [{ title: "Messages", items: [{ channel: 1, message: 9, title: "it is the end", where: "ana" }] }];
   const enter = seeker.finish();
   answers.shift()([]);
   await until(() => answers.length);
-  answers.shift()([{ title: "Messages", items: [{ channel: 1, message: 9, title: "it is the end", where: "ana" }] }]);
+  answers.shift()(message);
   await enter;
+  expect([went, titles()]).toEqual([[], ["Messages", "it is the end", "Create #the end"]]);
+  await seeker.finish();
   expect(went).toEqual(["message 9"]);
+
+  seeker.open("");
+  seeker.type("nothing");
+  const creates = seeker.finish();
+  answers.shift()([]);
+  await creates;
+  expect([visited, titles()]).toEqual([[], ["Create #nothing"]]);
+  await seeker.finish();
+  expect(visited).toEqual(["#nothing"]);
 
   seeker.open("");
   seeker.type("r");
   expect(titles()).toEqual(["Channels", "#river", "Agents", "@guri", "Create #r"]);
   for (let i = 0; i < 2; i++) seeker.type("r", 1);
-  answers.shift()([{ title: "Messages", items: [{ channel: 1, message: 9, title: "it is the end", where: "ana" }] }]);
+  answers.shift()(message);
   await until(() => titles().includes("Messages"));
   const { items, chosen } = seeker.drawer();
   expect([items[chosen].title, items.at(-2).help]).toEqual(["Create #r", "#river · ana"]);
+  seeker.type("r", -1);
+  seeker.type("ri");
+  for (let i = 0; i < 2; i++) seeker.type("ri", 1);
+  expect(seeker.drawer().items[seeker.drawer().chosen].title).toBe("it is the end");
+  answers.shift()([]);
+  await until(() => !titles().includes("Messages"));
+  expect(seeker.drawer().items[seeker.drawer().chosen].title).toBe("#river");
 });

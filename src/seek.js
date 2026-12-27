@@ -54,7 +54,8 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       const isFirst = mine.chosen === firstOf(before);
       mine.found = found ?? [];
       if (seeking !== mine || !q) continue;
-      mine.chosen = isFirst ? firstOf(items()) : Math.max(0, items().findIndex((one) => one.id === id && one.title === title));
+      const again = isFirst ? -1 : items().findIndex((one) => one.id === id && one.title === title);
+      mine.chosen = again < 0 ? firstOf(items()) : again;
       redraw();
     }
     mine.asking = undefined;
@@ -114,11 +115,13 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     /** Goes to the one that is chosen. With an error the field stays as it is. */
     async finish(index = seeking?.chosen) {
       const mine = seeking;
-      const { run: isFound, place: isNew } = (mine && items()[index]) ?? {};
-      if (mine?.asking && index === mine.chosen && (isFound || isNew || mine.chosen < 0)) { // the first one can be another when the answer comes
+      const seen = (mine && items()[index]) ?? {};
+      if (mine?.asking && index === mine.chosen && (seen.run || seen.place || index < 0)) { // the answer can put another one there, which nobody saw yet
         await mine.asking;
         if (seeking !== mine) return;
         index = mine.chosen;
+        const now = items()[index];
+        if (!seen.run || now?.id !== seen.id || now.title !== seen.title) return redraw();
       }
       const { id, run, header, place = mine?.stays && typeof id === "string" ? id : undefined } = (mine && items()[index]) ?? {};
       if (header || mine?.sent || (!run && id === undefined && !place)) return;
