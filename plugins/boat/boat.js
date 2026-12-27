@@ -1,7 +1,7 @@
 /**
  * One Linux machine of boat.dev for each agent in each channel and for each person, where its programs run instead of on the machine of the
- * gateway. It starts when somebody asks the agent something there, and boat stops it by itself when it has been idle for idle_seconds. Its
- * disk stays for the next time. An agent that is asked in another channel, or by another person, starts clean: nothing of one machine gets to another.
+ * gateway. It starts with the first command that the agent runs there, and boat stops it by itself when it has been idle for idle_seconds. Its
+ * disk stays for the next time. To start one again counts as much as a new one, and a plan of boat has few starts: ignite() looks after them. An agent that is asked in another channel, or by another person, starts clean: nothing of one machine gets to another.
  *
  * Two users of the machine keep the secrets apart: the commands of the bot run as guri, which cannot become another one, and a program
  * that has a secret runs as user, the one of boat, which has sudo. A secret only travels in `env` and `stdin`, which boat does not save.
@@ -21,6 +21,10 @@ const MAX_INPUT = 5_000_000; // bytes that boat takes for a program
 const START_MS = 180_000;
 const REQUEST_MS = 60_000;
 const POLL_MS = 500;
+const NO_LIMITS = "the API key of boat cannot read how many starts are left. Make one that has account.read too, and open the gateway again with --key";
+const REFUSED_MS = 15_000; // before boat is asked for a start again, if it does not say when
+const RESUMING_MS = 30_000; // that boat can say that a machine is archived after it was told to start it
+const DAY_MS = 86_400_000;
 const LATE_MS = 1_000; // what the news of the start of a command can take
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 const KILLED = 137; // how a program ends when it is stopped by force
@@ -33,7 +37,7 @@ const REASONS = {
   billing_required: `there is no money left in boat. Whoever has the account has to add some at ${DASHBOARD}`,
   trial_compute_limit_reached: `the trial of boat ended. Whoever has the account has to choose a plan at ${DASHBOARD}`,
   limit_reached: "too many computers are on at the same time for the plan of boat",
-  rate_limited: "too many computers were started in a short time",
+  rate_limited: "the starts of the plan of boat are used up for now",
 };
 const EXPIRED = "the files of the one before are gone, because nobody used it for weeks";
 const DELETED = "the one before was deleted in boat, with its files";
@@ -41,10 +45,16 @@ const DELETED = "the one before was deleted in boat, with its files";
 /**
  * What this process knows of each machine, by the folder of the data and its place. `last` ends when nothing is starting
  * it, so two messages at once do not make two. `until` is when boat stops it, `now` what was said last of it, and `gone` what
- * happened to its files, which is said until it goes to sleep.
- * @type {Map<string, { last: Promise<any>, id?: string, prepared?: boolean, until: number, expired?: string, gone?: string, now?: { state: string, at: number, text?: string, again?: number } }>}
+ * happened to its files, which is said until it goes to sleep. `running` counts its programs, `used` is when the last one ended, and `resumed`
+ * when boat was told to start it, while it has not.
+ * @type {Map<string, { last: Promise<any>, running: number, used?: number, resumed?: number, id?: string, prepared?: boolean, until: number, expired?: string, gone?: string, now?: { state: string, at: number, text?: string, again?: number } }>}
  */
 const machines = new Map();
+/**
+ * The starts that wait for each account of boat. They go one after another, and when it has none left all of them wait `until` it has.
+ * @type {Map<string, { queue: any[], going?: boolean, refused?: { error: Error & { code: string }, until: number } }>}
+ */
+const accounts = new Map();
 const timers = new Map(); // by the folder of the data, the one of the next machine that goes to sleep
 const settingsOf = ({ settings }) => ({ ...SETTINGS, ...settings });
 
@@ -59,11 +69,17 @@ function keyOf({ bot, channel, starter, person }) {
 
 function machineOf(who) {
   const name = `${who.dir} ${keyOf(who)}`;
-  if (!machines.has(name)) machines.set(name, { last: Promise.resolve(), until: 0 });
+  if (!machines.has(name)) machines.set(name, { last: Promise.resolve(), running: 0, until: 0 });
   return machines.get(name);
 }
 
-/** What is saved in the folder of the data: the id of this guri, which tells its machines from the ones of others with the same key, and the id of each machine with when boat stops it. */
+function accountOf(who) {
+  const name = `${settingsOf(who).url} ${who.key}`;
+  if (!accounts.has(name)) accounts.set(name, { queue: [] });
+  return accounts.get(name);
+}
+
+/** What is saved in the folder of the data: the id of this guri, which tells its machines from the ones of others with the same key, the id of each machine with when boat stops it, and the starts of the last day with why each one was. */
 function memoryOf(dir) {
   const path = join(dir, "boat.json");
   if (!existsSync(path)) writeFileSync(path, JSON.stringify({ guri: crypto.randomUUID(), machines: {} }));
@@ -93,7 +109,7 @@ function problem({ status, code, message, retryable, after }) {
   if (status === 401) return new Fatal("boat rejected the API key. Open the gateway again with --key to change it");
   const passing = Boolean(retryable) || (status === 429 && code !== "trial_compute_limit_reached") || PASSING.includes(code); // 429: too many machines, or too many starts for the plan
   const text = `boat: ${cut(String(message ?? "something I do not understand"), 300)} (${code ?? status})`;
-  return Object.assign(new (passing || status >= 500 ? Error : Fatal)(text), { code, passing, reason: REASONS[code], wait: after ? after * 1_000 : undefined });
+  return Object.assign(new (passing || status >= 500 ? Error : Fatal)(text), { status, code, passing, reason: REASONS[code], wait: after ? after * 1_000 : undefined });
 }
 
 /** @returns {Promise<Response>} one that is not an error */
@@ -144,6 +160,109 @@ async function kill(who, id, user, mark) {
   await execute(who, id, { command: `for group in $(${groups}); do kill -KILL -- "-$group"; done`, user, seconds: SPARE_SECONDS });
 }
 
+// ─── The starts ──────────────────────────────────────────────────────────────────────────────────
+
+/** Whether something runs in a machine, or its agent is in a turn. */
+function isBusy({ dir, guri }, key) {
+  const [bot, channel] = key.split("/");
+  return machines.get(`${dir} ${key}`)?.running > 0 || [...guri.turns.values()].some((turn) => turn.bot === bot && turn.work.channel === Number(channel));
+}
+
+/** Stops the machine that was used least recently of the ones that do nothing, and its disk stays. @returns {Promise<boolean>} whether there was one */
+async function takePlace(who) {
+  const usedAt = ([key, { until }]) => machines.get(`${who.dir} ${key}`)?.used ?? until - settingsOf(who).idle_seconds * 1_000;
+  const [oldest] = Object.entries(memoryOf(who.dir).machines).filter(([key, { until }]) => key !== keyOf(who) && until > Date.now() && !isBusy(who, key)).sort((a, b) => usedAt(a) - usedAt(b));
+  if (!oldest) return false;
+  const [key, { id }] = oldest;
+  const [bot, channel, person] = key.split("/");
+  const its = { ...who, bot, channel: Number(channel), person, starter: undefined };
+  const machine = machineOf(its);
+  const stop = async () => {
+    if (isBusy(who, key)) return false;
+    await send(its, "POST", `/sandboxes/${id}/stop`); // never with `force`, which loses the files
+    remember(its, id, Date.now());
+    Object.assign(machine, { prepared: false, until: 0, now: undefined, gone: undefined });
+    await who.call("agent/machines/refresh");
+    return true;
+  };
+  machine.last = machine.last.then(stop, stop);
+  return machine.last.catch(() => false);
+}
+
+/** Fails if boat has no start left that the plan includes. One that is paid apart is never made here. */
+function checkStarts({ nextStartDollars, startWindowFull: full, starts }) {
+  const window = ["day", "hour", "minute"].find((name) => starts?.[name]?.remaining <= 0);
+  if (!(nextStartDollars > 0) && !full && !window) return;
+  const wait = Date.parse(full?.freesAt) - Date.now() || (window === "minute" ? 60_000 : 600_000);
+  throw Object.assign(new Error("boat: the plan has no start left (rate_limited)"), { code: "rate_limited", passing: true, reason: REASONS.rate_limited, wait: Math.max(wait, 1_000) });
+}
+
+function countStart({ who, cause }, day) {
+  const at = Date.now();
+  const memory = memoryOf(who.dir);
+  const starts = [...(memory.starts ?? []).filter((one) => one.at > at - DAY_MS), { at, cause, machine: keyOf(who) }];
+  writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, starts }));
+  console.log(`boat: start ${day ? `${day.used + 1} of ${day.limit}` : starts.length} of the last day, ${cause}: ${who.bot} in ${who.guri.channelPath(who.channel)}`);
+}
+
+/** Tells one that waits why, and it does not wait more than it can. */
+function refuse({ queue, refused: { error, until } }, one) {
+  one.said(error, until);
+  if (until <= one.end) return;
+  queue.splice(queue.indexOf(one), 1);
+  one.reject(Object.assign(new Error(error.message), error, { wait: until - Date.now() }));
+}
+
+async function startAll(account) {
+  const { queue } = account;
+  if (account.going) return;
+  account.going = true;
+  while (queue.length) {
+    const wait = (account.refused?.until ?? 0) - Date.now();
+    if (wait > 0) {
+      await Bun.sleep(wait);
+      continue;
+    }
+    const one = queue.find(({ who }) => !who.starter || who.starter === who.person) ?? queue[0]; // what a person wrote goes before what a bot asked for
+    try {
+      const limits = await ask(one.who, "GET", "/limits").catch((error) => {
+        throw error.status === 403 ? Object.assign(new Fatal(NO_LIMITS), { reason: NO_LIMITS }) : error;
+      });
+      checkStarts(limits);
+      if (limits.activeSandboxes >= limits.maxActiveSandboxes) throw Object.assign(new Error("boat: too many machines at once (limit_reached)"), { code: "limit_reached", passing: true, reason: REASONS.limit_reached });
+      const made = await one.act();
+      countStart(one, limits.starts?.day);
+      queue.splice(queue.indexOf(one), 1);
+      one.resolve(made);
+    } catch (error) {
+      if (error.code === "limit_reached" && !one.took && (one.took = await takePlace(one.who))) continue;
+      if (Object.hasOwn(error, "code") && ["limit_reached", "rate_limited"].includes(error.code)) {
+        one.took = false;
+        account.refused = { error, until: Date.now() + (error.wait ?? REFUSED_MS) };
+        for (const each of [...queue]) refuse(account, each);
+      } else {
+        queue.splice(queue.indexOf(one), 1);
+        one.reject(error);
+      }
+    }
+  }
+  account.going = false;
+}
+
+/**
+ * Starts a machine when boat can. Only one of all the gateway asks it at a time, and nobody does before it said that there is a start.
+ * @param {{ cause: "new" | "woken" | "tried again", end: number, said: (error: any, until: number) => void }} how `end` is until when it can wait, and `said` hears why it does
+ */
+function ignite(who, how, act) {
+  const account = accountOf(who);
+  const { promise, resolve, reject } = Promise.withResolvers();
+  const one = { who, ...how, act, resolve, reject };
+  account.queue.push(one);
+  if (account.refused?.until > Date.now()) refuse(account, one);
+  startAll(account);
+  return promise;
+}
+
 // ─── The machines ────────────────────────────────────────────────────────────────────────────────
 
 /** The machine of an agent in a channel as boat has it, or nothing if there is none. */
@@ -192,6 +311,14 @@ async function start(who, machine, ttlSeconds) {
   let state;
   let reason;
   let lost = 0;
+  let tried = false;
+  const begin = (cause, act) => {
+    const how = { cause: tried ? "tried again" : cause, end, said: (error, until) => void tell(who, machine, doing, { text: error.reason, again: until }).catch(() => {}) };
+    return ignite(who, how, () => {
+      tried = true;
+      return act();
+    });
+  };
 
   for (let resumes = 0, wait = POLL_MS; ; wait = POLL_MS) {
     try {
@@ -203,7 +330,7 @@ async function start(who, machine, ttlSeconds) {
         const until = stopAt();
         remember(who, box.id, until);
         if (!machine.prepared) await prepare(who, box.id);
-        Object.assign(machine, { id: box.id, prepared: true, until });
+        Object.assign(machine, { id: box.id, prepared: true, until, resumed: undefined });
         await tell(who, machine, "on", { text: machine.gone });
         return box.id;
       }
@@ -215,11 +342,17 @@ async function start(who, machine, ttlSeconds) {
       if (!box) {
         machine.prepared = false;
         const wanted = { name: `guri ${who.bot} ${who.channel}`, type: settingsOf(who).type, labels: labelsOf(who), ttlSeconds, noEnv: true, monitoring: false }; // nothing of the account goes in, and boat keeps no commands
-        remember(who, (await ask(who, "POST", "/sandboxes", wanted, once)).sandbox.id, stopAt());
-      } else if (state === "archived" || state === "error") {
+        remember(who, (await begin("new", () => ask(who, "POST", "/sandboxes", wanted, once))).sandbox.id, stopAt());
+      } else if ((state === "archived" && !(machine.resumed > Date.now() - RESUMING_MS)) || state === "error") {
         if (++resumes > 3) throw new Fatal(`the machine of ${who.bot} does not start: ${box.error ?? state}`);
         machine.prepared = false;
-        await send(who, "POST", `/sandboxes/${box.id}/resume`, { ttlSeconds });
+        await begin("woken", () => {
+          machine.resumed = Date.now(); // boat goes on saying for a while that it is archived, and each time that it is told is a start
+          return send(who, "POST", `/sandboxes/${box.id}/resume`, { ttlSeconds }).catch((error) => {
+            if (!error.lost) machine.resumed = undefined;
+            throw error;
+          });
+        });
         remember(who, box.id, stopAt());
       } else if (state === "cancelled") {
         remember(who, undefined);
@@ -253,7 +386,7 @@ function up(who, seconds, again) {
   const machine = machineOf(who);
   const { idle_seconds: idle } = settingsOf(who);
   const next = async () => {
-    const enough = Date.now() + Math.max(seconds, idle / 2) * 1_000; // so each command does not have to ask for more time
+    const enough = Date.now() + Math.max(seconds, idle * 0.9) * 1_000; // so each command does not have to ask for more time
     if (!again && machine.prepared && machine.until > enough) {
       await tell(who, machine, "on", { text: machine.gone }); // the last time that it was looked at can have failed
       return machine.id;
@@ -271,9 +404,20 @@ function up(who, seconds, again) {
 
 // ─── The paths ───────────────────────────────────────────────────────────────────────────────────
 
-/** host/boat/wake */
+/** host/boat/wake. It starts no machine: one that is on stays for longer, because its agent is asked something. */
 export async function wake(_, who) {
-  await up(who, 0, true);
+  const machine = machineOf(who);
+  const next = async () => {
+    const saved = memoryOf(who.dir).machines[keyOf(who)];
+    const left = (saved?.until - Date.now()) / 1_000;
+    if (!(left > 0)) return;
+    const ttlSeconds = Math.ceil(Math.max(settingsOf(who).idle_seconds, left));
+    const box = await ask(who, "PATCH", `/sandboxes/${saved.id}`, { ttlSeconds }).then(({ sandbox }) => sandbox, () => undefined);
+    machine.until = UP.includes(box?.state) ? Date.now() + ttlSeconds * 1_000 : 0; // with 0 the next command looks at what happened to it
+    if (machine.until) remember(who, saved.id, machine.until);
+  };
+  machine.last = machine.last.then(next, next);
+  await machine.last;
 }
 
 /** host/boat/list. It asks nothing to boat: what is not starting is on until boat stops it. */
@@ -296,7 +440,16 @@ export function list(_, { dir, call }) {
 const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
 
 /** host/boat/run. `Program` in src/gateway.js says what it takes and returns. */
-export async function run({ command, env, input, seconds, maxChars, home }, who) {
+export async function run(program, who) {
+  const machine = machineOf(who);
+  machine.running++;
+  try { return await runThere(program, who); } finally {
+    machine.running--;
+    machine.used = Date.now();
+  }
+}
+
+async function runThere({ command, env, input, seconds, maxChars, home }, who) {
   if (Buffer.byteLength(input ?? "") > MAX_INPUT) throw new Fatal("boat takes 5 MB for a program, and this conversation with its images is bigger");
   const limit = Math.min(seconds, MAX_SECONDS);
   const [user, place] = home
@@ -317,7 +470,7 @@ export async function run({ command, env, input, seconds, maxChars, home }, who)
       return await execute(who, id, { command: script, user, env, input, seconds: limit, maxChars });
     } catch (error) {
       if (error.lost) throw new Error(`${error.message}. The command may have been done: check it before you do it again`);
-      if (!error.passing || tries === 3) throw error;
+      if (!(error.passing || error.code === "not_found") || tries === 3) throw error; // somebody can have deleted it in boat
       await Bun.sleep(error.wait ?? POLL_MS);
     } finally {
       ended = true;
@@ -329,7 +482,7 @@ export async function run({ command, env, input, seconds, maxChars, home }, who)
 /** host/boat/place */
 export const place = (_, { bot }) => ({
   text: [
-    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, as the user guri and in ${HOME}/workspace: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. You have no sudo, so install what you need in your home. The machine starts when somebody writes to you and stops when you have been idle for a while: your home stays, and the programs that you left running end. A command is stopped after ${MAX_SECONDS} seconds at most. If nobody writes to you for weeks, you can get an empty one.`,
+    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, as the user guri and in ${HOME}/workspace: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. You have no sudo, so install what you need in your home. The machine starts with your first command and stops when you have been idle for a while: your home stays, and the programs that you left running end. A command is stopped after ${MAX_SECONDS} seconds at most. If nobody writes to you for weeks, you can get an empty one.`,
     "guri itself runs in another machine that you cannot reach: its code, its settings, its messages, its plugins and the images that they attach are not in yours. To see messages use read and recall, and to see the settings use config. You cannot change them with bash: if something of guri has to change, tell the person what and where.",
   ].join("\n\n"),
   commands: `as guri, in ${HOME}/workspace, in the machine that ${bot} has in boat for this channel and person`,

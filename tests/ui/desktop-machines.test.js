@@ -26,7 +26,7 @@ afterAll(() => desktop.stop());
 
 test("the computer of an agent is a quiet line, and the work while it starts", async () => {
   await does("asleep");
-  await sees("The computer of guri is asleep. It wakes up when you write to @guri");
+  await sees("The computer of guri is asleep. It wakes up when it has to run something");
   const answer = Promise.withResolvers();
   provider.answers = [answer.promise];
   await does("starting");
