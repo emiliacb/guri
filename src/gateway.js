@@ -9,7 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { STEADY_MS, waitOf } from "./bridges.js";
-import { connect } from "./client.js";
+import { UNSAFE, connect, isSafe } from "./client.js";
 import { isOff, ownOf, readJson, unknownIn, writeWhole } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { renamed } from "./old-config.js";
@@ -157,8 +157,7 @@ async function signUp(guri, ask, given) {
   const name = given?.name ?? (await ask("Username: ")).trim();
   const password = given ? given.password ?? "" : await ask("Password: ", true);
 
-  if (!password) throw new Fatal("the password cannot be empty");
-  if (given && password.length < MIN_PASSWORD) throw new Fatal(`the password needs ${MIN_PASSWORD} characters or more`);
+  if (password.length < MIN_PASSWORD) throw new Fatal(`the password needs ${MIN_PASSWORD} characters or more`);
   if (!given && password !== await ask("Again: ", true)) throw new Fatal("the passwords do not match");
   guri.saveAgent({ name, model: null, password: await Bun.password.hash(password) });
   return name;
@@ -417,9 +416,10 @@ function savedIn(path) {
  * Opens a UI, and again each time that a plugin or what the screens share changes.
  * @param {string} name the one of the path <name>/ui/open, which a plugin does
  * @param {string} dir
- * @param {string} [url] of a gateway on another computer, like http://server:4821. Without it, the one of this folder, by its file
+ * @param {string} [url] of a gateway on another computer, like https://guri.example.com. Without it, the one of this folder, by its file
  */
 export async function openUi(name, dir, url) {
+  if (url && !isSafe(url)) throw new Fatal(`${url} ${UNSAFE}, and use that address`);
   const plugins = new Plugins(dir);
   const config = renamed(readJson(join(dir, "config.json"))); // the gateway is who writes it
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
