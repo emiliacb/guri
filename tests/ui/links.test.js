@@ -7,15 +7,14 @@ import { createGateway, until } from "../setup.js";
 const TEXT = ["## About [[Prices]]", "", "See [[Prices]], [[Nowhere]] and [the web](https://example.com).", "", "- in a list [[Prices]]", "", "> quoted [[Prices]]", "", "**bold [[Prices]]**"].join("\n");
 
 const guri = createGateway();
-const { cdp, click, close, login, open, opens, unfold, value } = createBrowser(guri);
+const { cdp, click, close, login, open, opens, unfold, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   await guri.call("POST /wiki/pages", { name: "prices", text: "Cheap." }, { person: "emilia" });
   await guri.call("POST /wiki/pages", { name: "links", text: TEXT }, { person: "emilia" });
   await open();
   await login();
-  await unfold("Wiki"); // its pages are known before the one with the links is drawn
-  await click("#left .row .open", "Links");
+  await write("#wiki/links");
   await opens("Links");
 }, 30_000);
 
@@ -53,9 +52,9 @@ test("the mouse over a link puts a line under it", async () => {
 });
 
 test("while the page is written, its links look the same", async () => {
-  await click(".wiki .mode");
+  await click(".mode");
   const written = () => value(`[...document.querySelectorAll(".writer .rubric-link")].map((link) => getComputedStyle(link).color)`);
   await until(async () => (await written())?.length > 0, "the links of the writer");
   expect(new Set(await written())).toEqual(new Set([await value('getComputedStyle(document.querySelector(".wiki h1")).color')]));
-  await click(".wiki .mode");
+  await click(".mode");
 });
