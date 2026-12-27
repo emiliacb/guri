@@ -63,17 +63,12 @@ nav:not(.drawer > nav) .hide { display: none; }
 .root .back .news { position: absolute; top: calc(50% - 11px); right: calc(50% - 11px); margin: 0; box-shadow: 0 0 0 2px var(--side); }
 .nested .lead { width: auto; }
 .nested .lead:empty { display: none; }
-.turn .icon { transition: transform 150ms var(--ease-out); }
-.turn[aria-expanded="true"] .icon { transform: rotate(90deg); }
-[data-by="keys"] .turn .icon { transition: none; }
-@media (prefers-reduced-motion: reduce) { .turn .icon { transition: none; } }
 
 .status { margin-top: 12px; font-size: 12px; font-weight: 600; }
 .part-rows > .status:first-child { margin-top: 0; }
 .status .open { gap: 4px; }
 .status .total { padding-left: 4px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .status .icon { transition: transform 150ms var(--ease-out); }
-.folded .open .icon { transform: rotate(-90deg); }
 [data-by="keys"] .status .icon { transition: none; }
 @media (prefers-reduced-motion: reduce) { .status .icon { transition: none; } }
 

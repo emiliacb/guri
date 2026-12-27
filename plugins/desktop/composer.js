@@ -1,5 +1,5 @@
 /** Where the person writes: the place that it goes to, the field with its buttons, and the row under it. */
-import { CORNER, FLOATING, button, choiceNode, col, icon, iconButton, quoteNode, row, text } from "./elements.js";
+import { CORNER, FLOATING, arrow, button, choiceNode, col, icon, iconButton, quoteNode, row, text } from "./elements.js";
 import { WORDS } from "./thread.js";
 
 /** The corners of a box, clockwise from the top left one. The one at the bottom left is as the one at the bottom right. */
@@ -15,7 +15,7 @@ function wordsNode(app, { items, chosen }) {
  * @param {any} app
  * @param {{ written: string, words?: any, waiting: any[], far: boolean, hint?: string, quoted?: any, over?: any, ways?: { text: string }[], away: boolean, wide: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when a sidebar has them, and how `wide` it can be
  */
-export function composerTree(app, { written, words, waiting, far, hint, quoted, over, ways = [], away, wide }) {
+export function composerTree(app, { choosing, written, words, waiting, far, hint, quoted, over, ways = [], away, wide }) {
   const { state } = app;
   const name = app.titleOf(state.channel ?? state.to);
   const host = app.host(state.channel ?? state.to);
@@ -36,7 +36,7 @@ export function composerTree(app, { written, words, waiting, far, hint, quoted, 
     col({ maxw: wide, wide: true },
       over && col({ wide: true, pb: 6 }, over),
       col({ h: 24, wide: true },
-        row({ pin: [0, 8, null, 8], h: 24 }, row({ key: "place", h: 24, gap: 4, radius: CORNERS(CORNER.small, CORNER.small, 0), px: 8, hover: "hover", role: "button", label: "Go to another place, or create one", do: ["seek", undefined, "place"] }, text(name || "#", { size: 13, ...(name ? { weight: 500 } : { color: "quiet" }) }), icon("chevron-down", { size: 13 })))),
+        row({ pin: [0, 8, null, 8], h: 24 }, row({ key: "place", h: 24, gap: 4, radius: CORNERS(CORNER.small, CORNER.small, 0), px: 8, hover: "hover", role: "button", label: "Go to another place, or create one", do: ["seek", undefined, "place"] }, text(name || "#", { size: 13, ...(name ? { weight: 500 } : { color: "quiet" }) }), arrow(choosing, { size: 13 })))),
       col({ wide: true }, col({ key: "box", wide: true, radius: CORNERS(0, CORNER.large, CORNER.large), border: "strong", focused: "focus", except: "draft", fill: "raised", shadow: [1, 3, 0.06, 0.06], pad: 1 }, col({ pin: [0, 0, 0, 0], radius: CORNERS(0, CORNER.large, CORNER.large), border: "focus", with: "draft" }),
         quoted && row({ wide: true, gap: 4, pl: WORDS - 1, pr: 8, pt: 8 }, quoteNode(quoted, { grow: 1, basis: 0 }), iconButton("x", "Do not quote it", ["unquote"], { size: 14, w: 26, h: 26 })),
         row({ wide: true, middle: false },

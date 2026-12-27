@@ -45,12 +45,12 @@ pub fn change(node: &Value, mut made: El, ui: &Ui, less: bool) -> El {
     let curve = |to: Anim| if ui.by_keys { Anim::INSTANT } else { to };
     let slow = Curve::tween(0.15, Easing::EASE).preserve_reduced_easing();
     match string(node, "enter") {
-        "line" => made = made.frame_motion(curve(out(0.15).into())),
+        "line" => made = made.frame_motion(curve(out(0.12).into())), // as long as what folds takes to close
         "card" => made = made.frame_motion(curve(out(0.2).into())).matched(string(node, "key")).matched_motion(curve(out(0.2).into())),
         _ => {}
     }
     if let Some(turn) = number(node.get("turn")) {
-        made = made.animated_changes().rotate(turn.to_radians()).rotate_motion(curve(out(0.15).into())); // also in a list that is there at once
+        made = made.animated_changes().rotate(turn.to_radians()).rotate_motion(if less { Anim::INSTANT } else { curve(out(0.15).into()) }); // also in a list that is there at once
     }
     if let Some(x) = number(node.get("x")) {
         made = made.offset(x, 0.0).offset_motion(curve(out(number(node.get("lasts")).unwrap_or(180.0) / 1000.0).into()));

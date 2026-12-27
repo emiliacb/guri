@@ -1,6 +1,6 @@
 /** Where the person writes: the place that it goes to, the field with what can be added to it, and the row under it. */
 import { button, element } from "./element.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import { isNew } from "./keep.js";
 import { openMenu } from "./menu.js";
 import { withHint } from "./tooltip.js";
@@ -81,7 +81,7 @@ export function createComposer({ where, box, under, field, app, work, on }) {
       const waits = stops && app.messages(state.channel).some(({ waiting }) => waiting);
 
       if (isNew(place, "name", name)) {
-        place.replaceChildren(element("span", "", name || "#"), icon("chevron-down", { size: 13 }));
+        place.replaceChildren(element("span", "", name || "#"), arrow(13));
         place.classList.toggle("none", !name);
         place.ariaLabel = name ? null : "Choose a channel, a person or an agent";
       }

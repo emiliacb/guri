@@ -14,7 +14,7 @@ import { button, capital, element, named } from "./element.js";
 import { createFilters } from "./filters.js";
 import { formDialog } from "./form.js";
 import { createHeader } from "./header.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import { attachImages } from "./images.js";
 import { login } from "./login.js";
 import { selectedText } from "./markdown.js";
@@ -374,7 +374,7 @@ function openChat(app) {
     const home = button("start", "start", element("b", "", "guri"));
     home.addEventListener("click", goHome);
     nodes.left.querySelector(".top").append(home);
-    const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), icon("chevrons-up-down", { size: 15 }));
+    const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), arrow(15));
     for (const [where, text] of [["left", "Hide the left sidebar"], ["right", "Hide the right sidebar"]]) { // a drawer is over the header, with the button that is there
       const hide = button("hide", "icon-button hide", icon(`panel-${where}`, { size: 17 }));
       hide.addEventListener("click", () => sides.toggle(where));

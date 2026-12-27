@@ -56,9 +56,7 @@ a.value { text-decoration-color: var(--strong); text-underline-offset: 3px; }
 /* One of a list, with its options below. */
 .item-box + :is(.item-box, .setting), .setting + .item-box { border-top: 1px solid var(--line); }
 .item-box > button.setting { width: 100%; gap: 12px; border-radius: var(--corner-large); }
-button.setting > .icon { color: var(--quiet); transition: transform 150ms var(--ease-out); }
-button.setting[aria-expanded="true"] > .icon { transform: rotate(90deg); }
-[data-by="keys"] button.setting > .icon { transition: none; }
+button.setting > .icon { color: var(--quiet); }
 .inside-item { margin: 0 12px 12px; border: 1px solid var(--line); border-radius: var(--corner); background: var(--back); }
 @media (hover: hover) and (pointer: fine) { button.setting:hover { background: var(--hover); } }
 

@@ -47,7 +47,7 @@ test("the right sidebar says that nothing needs the person, and then has each ch
     days: { agent: "guri", state: "archived" },
   });
   await sees("Needs attention");
-  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "▸ To do", "▸ Done", "▸ Archived"]) await sees(text);
+  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "▾ To do", "▾ Done", "▾ Archived"]) await sees(text);
   expect(terminal.listed().join()).not.toContain("prices"); // they are not with the conversations
 });
 
@@ -115,7 +115,7 @@ test("one that failed says it and how to go on, and one that is done says how to
 
 test("one that waits for a time says it", async () => {
   work({ mail: { agent: "guri", state: "waiting", step: "Waiting until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
-  await sees("▸ Waiting");
+  await sees("▾ Waiting");
   await click("Waiting");
   await until(() => /Waiting until 31 Jan/.test(seen()), () => seen());
   await click("Waiting");

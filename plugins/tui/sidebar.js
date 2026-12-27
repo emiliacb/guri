@@ -1,5 +1,5 @@
 /** How the sidebars are drawn. What there is in them, and what the keys and the mouse do, is in createSidebars(). */
-import { PARTS, lasted } from "guri/ui";
+import { PARTS, arrowOf, lasted } from "guri/ui";
 import { rowOf, textOf, under } from "./hits.js";
 import { lineRow } from "./line.js";
 import { paint, wrap } from "./markdown.js";
@@ -32,13 +32,13 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
     ...(hasNews ? [{ text: NEWS }] : []),
     ...((header ? folded && count : shows && apart !== "favorite" && count) ? [{ text: String(count) }] : []),
     ...((!shows || apart === "favorite") && !header && !row.empty && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
-    ...(more ? [{ text: unfolded ? "▾" : "▸", run: on.unfold }] : []),
-    ...(apart === "me" ? [{ text: "▴" }] : []),
+    ...(more ? [{ text: arrowOf(unfolded), run: on.unfold }] : []),
+    ...(apart === "me" ? [{ text: arrowOf(false) }] : []),
     ...(row.adds ? [{ text: "+", run: row.adds }] : []),
   ];
   const lines = ` ${"  ".repeat(depth)}`;
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
-  const name = fit(`${lines}${header ? `${folded ? "▸" : "▾"} ` : ""}${clean(title)}`, Math.max(1, width - 2 - size));
+  const name = fit(`${lines}${header ? `${arrowOf(!folded)} ` : ""}${clean(title)}`, Math.max(1, width - 2 - size));
   const does = { run: on.open, menu: on.menu, drag: on.drag };
   return rowOf(
     { text: over ? paint(4, name) : chosen ? paint(7, name) : paint(90, name.slice(0, lines.length)) + painted(style, name.slice(lines.length), color), ...does },
@@ -111,10 +111,10 @@ function fewRows(lines, most, follow, place, inner) {
   const flat = lines.flatMap(({ rows, index }) => rows.map((row) => ({ rows: [row], index })));
   if (flat.length <= most) return lines;
   const more = (text) => ({ rows: [rowOf({ text: paint(90, fit(`  ${text}`, inner)), run: () => { place.all = !place.all; } })] });
-  if (place.all) return [...flat, more("▴ fewer")];
+  if (place.all) return [...flat, more(`${arrowOf(true)} fewer`)];
   scrolled(flat, most, follow, place);
   const wheel = (step) => { place.top += step; };
-  return [...flat.slice(place.top, place.top + most).map(({ rows: [row], index }) => ({ index, rows: [under(row, inner, { wheel })] })), more(`▾ ${flat.length - most} more`)];
+  return [...flat.slice(place.top, place.top + most).map(({ rows: [row], index }) => ({ index, rows: [under(row, inner, { wheel })] })), more(`${arrowOf(false)} ${flat.length - most} more`)];
 }
 
 /**

@@ -3,7 +3,7 @@ import { marked } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createCommand } from "./command.js";
 import { element } from "./element.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import "./sdk.js";
 
 /**
@@ -35,10 +35,13 @@ export function createPlaces({ app, navigation, anchor, close }) {
   const content = element("ui-popover-content", "popup places", command.node);
   const input = command.node.querySelector("input");
   const { ariaLabel: label, placeholder } = input;
-  command.node.querySelector(".seek").append(icon("chevron-down", { size: 13 }));
+  const seek = command.node.querySelector(".seek"); // its arrow is only seen while the list is open
+  seek.dataset.open = "";
+  seek.append(arrow(13));
   const popover = element("ui-popover", "", content);
   let asked; // what createNavigation() asks for, while this is open
   let from;
+  let opened; // the place of the field, while the list that it opened is there
 
   content.setAttribute("initial-focus", "none");
   content.setAttribute("final-focus", "none");
@@ -67,8 +70,11 @@ export function createPlaces({ app, navigation, anchor, close }) {
         input.placeholder = stays ? "#" : placeholder;
         asked = now;
         popover.api.open({ anchor: place });
+        opened = place.matches(".place") ? place : undefined;
+        opened?.setAttribute("aria-expanded", "true");
       } else if (!now && asked) {
-        asked = undefined;
+        opened?.removeAttribute("aria-expanded");
+        asked = opened = undefined;
         from = undefined;
         popover.api.close();
         close();

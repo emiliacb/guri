@@ -64,7 +64,7 @@ export function createHand({ stage, parts, sides, on }) {
     const top = body.getBoundingClientRect().top;
     const rows = isOpen ? [...content.querySelectorAll(".part-rows > *, .note")].map((one) => ({ node: one, top: one.getBoundingClientRect().top - top, tall: one.offsetHeight })).filter((one) => one.tall && one.top + one.tall > 0 && one.top < seen) : [];
     if (turn) {
-      turn.style.transform = isOpen ? "" : "rotate(-90deg)";
+      turn.toggleAttribute("data-open", isOpen);
       total.style.opacity = isOpen ? 0 : 1;
     }
     const last = rows[Math.min(FEW, rows.length) - 1];

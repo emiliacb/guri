@@ -2,7 +2,7 @@
 import { isOver, lasted, plainText } from "guri/ui";
 import { smallField } from "./naming.js";
 import { hasPlace } from "./shift.js";
-import { CORNER, FLOATING, ROW, act, avatar, badge, col, icon, row, text } from "./elements.js";
+import { CORNER, FLOATING, ROW, arrow, act, avatar, badge, col, icon, row, text } from "./elements.js";
 
 const STEP = 16; // of each level
 const LEAD = 20; // where the icon of a row is
@@ -27,7 +27,7 @@ const namingRow = ({ naming, depth = 0 }) => row({ key: "naming row", h: ROW, pl
 
 /** The icon of a row, or what folds it where it has others inside. */
 function leadOf(app, item, sign) {
-  if (item.more) return row({ key: `turn ${item.id}`, w: LEAD, h: 24, center: true, radius: CORNER.small, role: "button", label: "What is inside", expanded: Boolean(item.unfolded), do: ["unfold", item.id] }, icon("chevron-right", { size: 14, turn: item.unfolded ? 90 : 0 }));
+  if (item.more) return row({ key: `turn ${item.id}`, w: LEAD, h: 24, center: true, radius: CORNER.small, role: "button", label: "What is inside", expanded: Boolean(item.unfolded), do: ["unfold", item.id] }, arrow(item.unfolded, { size: 14 }));
   if (item.name?.startsWith("@") && !item.depth) return avatar(app, item.name);
   return row({ w: LEAD, center: true }, icon(item.private ? "lock" : sign, { size: 15, color: "faint" }));
 }
@@ -50,7 +50,7 @@ function placeRow(app, item, how, side, sign) {
 
 /** What shows more: all of what a channel has, what is archived in it, or the rows of a state. */
 const moreRow = (item, how, side) => row({ key: keyOf(item), h: ROW, pl: item.header ? SIDE + (item.depth ?? 0) * STEP : SIDE + LEAD + 8 + (item.depth ?? 0) * STEP, pr: 8, gap: 6, radius: CORNER.medium, wide: true, hover: "hover", role: "button", label: item.title, ...(item.header && { expanded: !item.folded }), ...ringed(how), do: ["row", item.id, side], group: true },
-  item.header && row({ w: LEAD, center: true }, icon("chevron-right", { size: 13, turn: item.folded ? 0 : 90 })), text(item.title, { size: 12, color: "faint", lit: "text", ...(item.header && { weight: 600 }) }), (!item.header || item.folded) && text(item.count, { size: 12, color: "faint", tabular: true }));
+  item.header && row({ w: LEAD, center: true }, arrow(!item.folded, { size: 13 })), text(item.title, { size: 12, color: "faint", lit: "text", ...(item.header && { weight: 600 }) }), (!item.header || item.folded) && text(item.count, { size: 12, color: "faint", tabular: true }));
 
 /** The channel that has all the list. */
 const rootRow = ({ id, name, title, alert, unseen }, how, side) => row({ key: `root ${id}`, h: ROW, pl: 2, pr: 4, radius: CORNER.medium, wide: true, ...(how.current && { fill: "selected" }), ...ringed(how) },

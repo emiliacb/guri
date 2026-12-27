@@ -1,5 +1,5 @@
 /** The two sidebars, with the parts that the person puts in each one, and what is between them. How the parts move is in the program. */
-import { CORNER, FLOATING, ROW, SPACE, avatar, act, col, edge, icon, iconButton, part, row, text } from "./elements.js";
+import { CORNER, FLOATING, ROW, SPACE, arrow, avatar, act, col, edge, icon, iconButton, part, row, text } from "./elements.js";
 import { rowsOf } from "./rows.js";
 
 export const LIGHTS = 80; // what the buttons of the window take
@@ -26,7 +26,7 @@ function groupNode(app, shift, group, list, side, isList) {
     here: list.rows.indexOf(head) === list.current, ring: list.rows.indexOf(head) === list.chosen, do: ["part", head.of], alt: ["options", head.id, undefined, side],
   }));
   const tail = row({ hovered: true }, act("more", `More of ${heads.find(({ front: isFront }) => isFront).title}`, ["options", `part ${front}`, `more ${front}`, side], { key: `more ${front}`, size: 16 }));
-  return { body: rows, node: { t: "group", key: `group ${ids[0]}`, front, titled, open: !folded, ...(most && { most }), ...(rows.some(({ y }) => y !== undefined) && { lifts: true }), rows: rows.map(({ h }) => h), tail, in: [...nodes, ...(folded ? [] : [part(bodyName(front))])] } };
+  return { body: rows, node: { t: "group", key: `group ${ids[0]}`, front, titled, open: !folded, opened: group.rows.filter((one) => one.unfolded || (one.header && !one.folded)).length, ...(most && { most }), ...(rows.some(({ y }) => y !== undefined) && { lifts: true }), rows: rows.map(({ h }) => h), tail, in: [...nodes, ...(folded ? [] : [part(bodyName(front))])] } };
 }
 
 /**
@@ -35,7 +35,7 @@ function groupNode(app, shift, group, list, side, isList) {
  * @param {any} list what navigation.sidebar() says
  * @param {{ width: number, moves: boolean, over: boolean, show: (name: string, tree: any) => void, isList: (id: string) => boolean, shift: any }} how `moves` whether its rows are the ones of before, in another place. The right one can be `over` the conversation
  */
-export function sideTree(app, side, list, { width, moves, over, show, isList, shift }) {
+export function sideTree(app, side, list, { width, moves, over, show, isList, shift, isMenu }) {
   const { groups, rows, chosen } = list;
   const isLeft = side === "left";
   const made = groups.map((group) => groupNode(app, shift, group, list, side, isList));
@@ -44,6 +44,6 @@ export function sideTree(app, side, list, { width, moves, over, show, isList, sh
     row({ h: 52, pl: isLeft ? LIGHTS - 8 : 8, pr: 10, wide: true, drag: true }, isLeft && row({ key: "home", h: 28, px: 8, radius: CORNER.medium, hover: "hover", role: "button", label: "guri", do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 })), over && [col({ grow: 1 }), iconButton("panel-right", "Hide the right sidebar", ["side", "right"])]),
     { t: "places", side, in: made.map(({ node }) => node) },
     isLeft && row({ px: 8, py: 8, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: CORNER.medium, wide: true, hover: "glance", role: "button", label: app.state.person, do: ["me"], ...(rows[chosen]?.apart === "me" && { ring: true }) },
-      avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, weight: 500 }), icon("chevrons-up-down", { size: 15 }))),
+      avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, weight: 500 }), arrow(isMenu, { size: 15 }))),
     !over && edge(side));
 }

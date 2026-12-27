@@ -11,7 +11,7 @@
  * An image has its `name`, what is seen `instead` if it cannot be read, and in `maxw` and `maxh` how large it is, or smaller where it does not fit.
  * A text has `s`, or `runs` of texts, each one with its weight, italic, mono, strike, color, fill, do, help, and the color of the line `under` it, which can be `dashed`. `select` lets the mouse take it, and `together` all the ones inside.
  */
-import { answeredIn, colorOf, critterOf, isAgent, pictureOf, quotedText } from "guri/ui";
+import { answeredIn, colorOf, critterOf, isAgent, pictureOf, quotedText, turnOf } from "guri/ui";
 
 /** The radii of the corners, which are the ones of page.css. What is inside of another thing has its radius less the space between them. */
 export const CORNER = { mark: 4, small: 6, medium: 8, large: 12, huge: 16, avatar: 0.25 };
@@ -31,6 +31,9 @@ export const icon = (name, props) => ({ t: "icon", name, size: 16, color: "quiet
 export const part = (name, props) => ({ t: "part", name, ...props });
 export const space = (props) => ({ t: "col", grow: 1, ...props });
 export const dot = (color = "accent", props) => ({ t: "col", w: 7, h: 7, radius: 4, round: true, fill: color, ...props });
+
+/** The arrow of what opens in place or a menu: down, and up while that is open. */
+export const arrow = (isOpen, props) => icon("chevron-down", { ...props, turn: turnOf(isOpen) });
 
 /** There is something new in what it is over, apart from it by a line of the back. */
 export const badge = (top, right, props) => row({ pin: [top - 2, right - 2, null, null], pad: 2, radius: 6, round: true, fill: "back" }, dot("accent", props));

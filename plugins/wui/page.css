@@ -71,6 +71,12 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   pointer-events: none;
 }
 
+/* The one rule of the arrows, of src/arrows.js: what is down is up while it is open. */
+.arrow { transition: transform 150ms var(--ease-out); }
+[aria-expanded="true"] > .arrow, [data-open] > .arrow { transform: rotate(180deg); }
+.select:has(> select:open) > .arrow { transform: rotate(180deg); } /* alone, for a browser without :open drops the whole rule */
+[data-by="keys"] .arrow { transition: none; }
+@media (prefers-reduced-motion: reduce) { .arrow { transition: none; } }
 .icon-button { display: inline-grid; flex: none; place-items: center; width: var(--icon-button); height: var(--icon-button); border-radius: var(--corner-small); color: var(--quiet); }
 
 .button {

@@ -93,7 +93,7 @@ impl Drawing<'_> {
                 .box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 5.0, color: self.color("strong"), inset: false }).shadow(8.0, 24.0, Color::srgb(0).alpha(if self.dark { 0.55 } else { 0.16 }));
         }
         if part.shown > 0.0 {
-            let mut body = at_once(rune::col()).key(format!("rows {}", part.group.front)).w_full().h(part.shown).live_opacity(&part.seen.body);
+            let mut body = at_once(rune::col()).key(format!("rows {}", part.group.front)).w_full().h(part.shown);
             if !part.group.lifts {
                 body = body.clip_y(); // or the shadow of the row that the mouse has would be cut
             }

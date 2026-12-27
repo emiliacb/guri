@@ -1,6 +1,6 @@
 /** The fields over everything that say what fits below: the one that goes to a place or creates it, and the one that finds a key. */
 import { marked, operatorText } from "guri/ui";
-import { CORNER, FLOATING, away, choiceNode, col, dialog, icon, row, text } from "./elements.js";
+import { CORNER, FLOATING, arrow, away, choiceNode, col, dialog, icon, row, text } from "./elements.js";
 import { signs } from "./keys.js";
 
 const KEYS = { up: ["step", -1], down: ["step", 1], tab: ["complete"], escape: ["leave"] };
@@ -45,7 +45,7 @@ export function finderTree(app, { items, chosen }, seeking, from, notice, writte
   const finder = (side, gap, props, ...inside) => [away(from, ["leave"]), col({ key: "finder", over: { key: from, side, align: isWide ? "end" : "start", gap }, enter: "menu", role: "dialog", label: "Search", ...props }, inside)];
   if (stays) return finder("bottom", -24, { w: 230, gap: 6 }, // its field is where the place was
     row({}, col({ radius: CORNER.small, ...(missing && { glow: "bad/18" }) }, row({ w: 150, h: 24, px: 8, gap: 4, radius: CORNER.small, border: missing ? "bad" : "focus", fill: missing ? MISSING : "raised" },
-      findField(seeking, "#", { label: missing ? heading : hint, size: 13, ...(missing && { color: "bad" }) }), icon("chevron-down", { size: 13, ...(missing && { color: "bad" }) })))),
+      findField(seeking, "#", { label: missing ? heading : hint, size: 13, ...(missing && { color: "bad" }) }), arrow(true, { size: 13, ...(missing && { color: "bad" }) })))),
     problem && col({ ...BOX, wide: true }, problem), col({ ...BOX, wide: true, shrink: true }, list));
   return isWide ? finder("bottom", -32, { w: 520, ...BOX }, seekRow(seeking, hint, written), problem, list) // over what opened it
     : finder(from === "place" && app.state.channel !== null ? "top" : "bottom", 4, { w: 400, ...BOX }, seekRow(seeking, hint, written), problem, list);
