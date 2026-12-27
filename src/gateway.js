@@ -180,6 +180,9 @@ export const keyNameOf = (dir) => ({ service: "guri", name: `messages of ${resol
 /** Keeps the key of the messages of a folder in the keychain. @returns {Promise<boolean>} false if there is none here */
 const keepKey = (dir, key) => Bun.secrets.set({ ...keyNameOf(dir), value: key.toString("base64") }).then(() => true, () => false);
 
+/** Takes the key of a folder away from the keychain. @returns {Promise<boolean>} false if it was not there */
+const dropKey = (dir) => Bun.secrets.delete(keyNameOf(dir)).catch(() => false);
+
 /**
  * The key that opens the messages, if the owner encrypted them: the one in the keychain, or the one in GURI_KEY on a server that has
  * none. It is never in the folder, and the commands of the bots do not get it. When both are lost, GURI_CODE with the recovery code of
@@ -221,6 +224,7 @@ export async function openGateway(guri, changeKey) {
   for (const { key } of guri.paths.values()) if (key) guri.keys[key.name] ??= await findKey(key, terminal.ask, changeKey);
   terminal.close();
   guri.keepKey = (key) => keepKey(guri.dir, key);
+  guri.dropKey = () => dropKey(guri.dir);
   if (!guri.sealed) console.log("The messages are not encrypted. The owner can do it in the settings, under Encryption.");
   guri.opened = guri.config;
   serve(guri);

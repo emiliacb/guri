@@ -313,6 +313,8 @@ export class Guri extends Db {
   keys = {};
   /** Keeps the key of the messages outside the folder, in the keychain. False if it cannot, and then the owner has to. */
   keepKey = async (_key) => false;
+  /** Takes it away from there. */
+  dropKey = async () => false;
   /** @type {string | undefined} the recovery code that the owner got to encrypt the messages, until they write it again */
   sealing;
   /** @type {string | undefined} what config.json said of the channels when their keys were last put where they have to be */
