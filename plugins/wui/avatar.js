@@ -1,5 +1,5 @@
-/** The little animal of who writes, in a circle for a person and in a square for an agent. */
-import { colorOf, critterOf, isAgent } from "/ui.js";
+/** The little animal of who writes, in the same rounded square for a person and for an agent. */
+import { colorOf, critterOf } from "/ui.js";
 import { element } from "./element.js";
 
 /** @type {Map<string, string>} by drawing: the page only allows images of its own, so each one is a blob: */
@@ -15,7 +15,7 @@ export function avatar(app, name, size = "") {
   const color = colorOf(app, known);
   const svg = critterOf(known, color);
   if (!addresses.has(svg)) addresses.set(svg, URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
-  const node = element("span", `avatar ${isAgent(app, known) ? "" : "person"} ${size}`);
+  const node = element("span", `avatar ${size}`);
   node.style.setProperty("--color", color);
   node.style.backgroundImage = `url("${addresses.get(svg)}")`;
   node.ariaHidden = "true";

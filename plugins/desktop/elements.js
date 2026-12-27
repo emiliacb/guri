@@ -11,7 +11,7 @@
  * An image has its `name`, what is seen `instead` if it cannot be read, and in `maxw` and `maxh` how large it is, or smaller where it does not fit.
  * A text has `s`, or `runs` of texts, each one with its weight, italic, mono, strike, color, fill, do, help, and the color of the line `under` it, which can be `dashed`. `select` lets the mouse take it, and `together` all the ones inside.
  */
-import { answeredIn, colorOf, critterOf, isAgent, quotedText } from "guri/ui";
+import { answeredIn, colorOf, critterOf, quotedText } from "guri/ui";
 
 /** Shadows: how low, how blurred, and how dark by day and by night. */
 export const LOW = [1, 2, 0.05, 0.05];
@@ -100,11 +100,11 @@ const mixed = (color, other, much) => `#${[1, 3, 5].map((at) => Math.round([colo
 
 const AVATARS = { 16: 5, 18: 6, 20: 6, 26: 8, 31: 9, 32: 9, 34: 9 }; // the radius of each size
 
-/** The little animal of somebody: in a circle for a person and in a square for an agent. `svg` goes to the window apart, in the pixels that it has on the screen: the window would shrink a bigger one, and the eyes lose their black. */
+/** The little animal of somebody: in the same rounded square for a person and for an agent. `svg` goes to the window apart, in the pixels that it has on the screen: the window would shrink a bigger one, and the eyes lose their black. */
 export function avatar(app, name, size = 20, props) {
   const known = name.replace(/^@/, "").split("/")[0];
   const color = colorOf(app, known);
-  const radius = isAgent(app, known) ? AVATARS[size] : size / 2;
+  const radius = AVATARS[size];
   return row({ w: size, h: size, radius, fill: `${mixed(color, "#ffffff", 0.16)}|${mixed(color, "#191816", 0.4)}`, ...props },
     { t: "image", name: `critter ${color} ${known} ${size}`, svg: critterOf(known, color).replace('width="136" height="136"', `width="${2 * size}" height="${2 * size}"`), w: size, h: size, maxw: size, maxh: size, radius });
 }

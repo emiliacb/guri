@@ -25,7 +25,7 @@ function cardNode(app, { id, name, status, count, last }, { who, opened, author,
   const below = work ? `${work.bot} is working` : author ? `${author}: ${words}` : !said && "Nobody wrote yet";
   return col({ h: 46.25, wide: true }, row({ key: `card ${id}`, pin: [-5, null, null, 0], h: 56.25, maxw: 540, gap: 10, pr: 10, radius: 10, ring: picked, hover: "hover", role: "button", label: name, do: ["go", id] },
     col({ tall: true, pt: 7, pl: 4 }, icon("elbow", { color: "strong" })),
-    col({ gap: 1, shrink: true }, row({ gap: 8 }, text(name.split("/").at(-1), { weight: 650, cut: true, shrink: true }), who.length > 0 && col({ w: 4 + 14 * who.length, h: 18 }, who.map((one, i) => row({ pin: [-2, null, null, 14 * i - 2], pad: 2, radius: isAgent(app, one) ? 8 : 11, fill: "back" }, avatar(app, one, 18)))),
+    col({ gap: 1, shrink: true }, row({ gap: 8 }, text(name.split("/").at(-1), { weight: 650, cut: true, shrink: true }), who.length > 0 && col({ w: 4 + 14 * who.length, h: 18 }, who.map((one, i) => row({ pin: [-2, null, null, 14 * i - 2], pad: 2, radius: 8, fill: "back" }, avatar(app, one, 18)))),
       said > 0 && text(`${said} message${said === 1 ? "" : "s"} · ${when(last)}`, { size: 12, tabular: true, color: "quiet", cut: true, shrink: true }), status && row({ px: 6, radius: 5, fill: "hover" }, text(status, { size: 12, color: "quiet" }))),
       below && row({ gap: 7 }, work && dot("good", { pulse: true }), text(below, { size: 13.5, color: "quiet", cut: true, shrink: true }))),
     row({ pl: 8 }, icon("chevron-right", { size: 15 }))));
