@@ -23,13 +23,17 @@ bun src/main.js desktop   # a window of its own, which says how to build it the 
 
 Write `@guri hello`. For the rest ask it in your own words, press `?` with nothing written to see the keys, or write `/help`.
 
+**On a server**, with one click and an account there. $7.25 a month: $7 for the smallest server and $0.25 for the disk that keeps your data. The logs give a link that makes you the owner, and [deploy](deploy/README.md) says that, how to bring a new version and take a copy of the data, and another platform.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/emiliacb/guri)
+
 `bun build.js` makes `dist/guri-full`, one file that does the same without Bun, and `dist/guri-core`, without plugins.
 
 ## Before you invite somebody
 
 - **Whoever can write to a bot can make it run commands on the computer of the gateway as you.** People, in the settings, has the links that invite and takes the access away
 - It is plain HTTP and only answers on your computer. To open it to others, put TLS in front or keep it in a private network: [plugins/wui](plugins/wui/README.md) says how
-- On a server without a terminal, the first person is the one in `GURI_NAME` and `GURI_PASSWORD`
+- Without a terminal, the first person is who opens the link that the gateway prints, or the one in `GURI_NAME` and `GURI_PASSWORD`
 
 ## Where things are
 
