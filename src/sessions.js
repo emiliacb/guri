@@ -12,7 +12,6 @@ const USED_MS = 60_000; // how often a session that is being used says so in the
 const MAX_WAIT_MS = 30_000; // after many wrong passwords
 const FORGET_MS = 15 * 60_000; // without another wrong one, and the wait starts short again
 const MAX_IN_LINE = 20; // checks of a password that wait for their turn
-const BUSY = "too many people are logging in. Try again in a moment";
 export const MIN_PASSWORD = 8;
 
 const hashOf = (secret) => new Bun.CryptoHasher("sha256").update(String(secret)).digest("hex");
@@ -37,7 +36,7 @@ export class Sessions {
 
   /** One at a time: hashing a password takes 64 MB, and so does making the key of the accounts. */
   alone(work) {
-    if (this.inLine >= MAX_IN_LINE) throw new Fatal(BUSY, 429);
+    if (this.inLine >= MAX_IN_LINE) throw new Fatal("too many people are logging in. Try again in a moment", 429);
     this.inLine++;
     const result = this.turn.then(work).finally(() => { this.inLine--; });
     this.turn = result.catch(() => {});
@@ -59,15 +58,15 @@ export class Sessions {
     for (const [key, { until }] of this.waits) if (now - until > FORGET_MS) this.waits.delete(key);
     const until = Math.max(...keys.map((key) => this.waits.get(key)?.until ?? 0));
     if (until > now) throw new Fatal(`too many tries. Wait ${Math.ceil((until - now) / 1_000)} s and try again`, 429);
-    if (this.inLine >= MAX_IN_LINE) throw new Fatal(BUSY, 429); // before its name is kept, or a stranger could fill the memory with names
-    fail(keys[0]);
-    const right = await this.alone(async () => {
+    const checked = this.alone(async () => {
       // Somebody who is not there takes as long as somebody who is, so the time does not say which names exist.
       const hash = this.guri.agent(name)?.password ?? (this.nobody ??= await Bun.password.hash(newSecret()));
       if (!password || !await Bun.password.verify(String(password), hash)) return false;
       await this.guri.unlock(name, String(password));
       return true;
     });
+    fail(keys[0]); // only once it is in line, or a stranger could fill the memory with names
+    const right = await checked;
     if (!right) {
       keys.slice(1).forEach(fail);
       throw new Fatal("Wrong username or password.", 401);
