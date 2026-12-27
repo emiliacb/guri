@@ -33,7 +33,7 @@ const STATES = {
   "a place that is found": [async (page) => { await page.press("Backspace"); await page.click("button.place"); await page.still(); await Bun.sleep(100); await type(page, "wi"); }, async (window) => { await window.key("backspace"); await window.press("place"); await window.write("wi"); }],
   "a new channel": ofPart("Channels", "New channel…"),
   "a text that is picked": [async (page) => { for (const [type, x, y] of [["mousePressed", 400, 379], ["mouseMoved", 700, 402], ["mouseReleased", 700, 402]]) await page.mouse(type, { x, y }); }, (window) => window.ask({ do: "drag", x: 400, y: 379, tox: 700, toy: 402 })],
-  "a card of chats": [(page) => page.click(LEFT, "website"), (window) => window.press("#website")],
+  "a line of chats": [(page) => page.click(LEFT, "website"), (window) => window.press("#website")],
   "the menu of a row": options,
   "what a menu has inside": [async (page) => { await options[0](page); await page.click(".menu .item", "Notify"); }, async (window) => { await options[1](window); await window.press("Notify me of"); }],
   "a name that is changed": [async (page) => { await options[0](page); await page.click(".menu .item", "Rename"); }, async (window) => { await options[1](window); await window.press("Rename…"); }],
@@ -66,7 +66,7 @@ const STATES = {
 
 /** Where the right sidebar does not fit beside the conversation. */
 const NARROW = {
-  ...Object.fromEntries(["a conversation", "a card of chats", "the board", "a page of the wiki"].map((name) => [name, STATES[name]])),
+  ...Object.fromEntries(["a conversation", "a line of chats", "the board", "a page of the wiki"].map((name) => [name, STATES[name]])),
   "what the agents do": [async (page) => { await page.click(LEFT, "ideas"); await Bun.sleep(500); await page.click('#header button[aria-label$="right sidebar"]'); }, async (window) => { await window.press("#ideas"); await window.press("Show the right sidebar"); }],
 };
 
