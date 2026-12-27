@@ -67,6 +67,12 @@ export function createHeader({ header, goal, app, navigation, filters, on }) {
 
   /** What is the same stays, so a click on it is not lost when the field closes under it. */
   function redrawTitle(nodes) {
+    const open = title.querySelector(".renaming");
+    const at = nodes.findIndex((node) => node.matches(".renaming"));
+    if (open && at >= 0) { // the open field is never moved nor replaced: what is typed would be lost, and its blur would save a half of it
+      for (let more = at - [...title.children].indexOf(open); more; more -= Math.sign(more)) if (more > 0) title.prepend(element("span")); else title.firstChild.remove();
+      nodes[at] = open;
+    }
     nodes.forEach((node, i) => {
       const old = title.children[i];
       if (!old) title.append(node);
@@ -119,7 +125,8 @@ export function createHeader({ header, goal, app, navigation, filters, on }) {
       const renames = Boolean(channel) && renamesHere(channel.name, app.views());
       if (isNew(title, "name", [name, said, page !== undefined, Boolean(renaming), renames])) {
         redrawTitle(page ? [element("span", "part last", name)] : name ? names(name, renames, renaming) : [element("span", "nowhere", "guri")]);
-        if (renaming) attend(title.querySelector("input"));
+        const input = renaming && title.querySelector("input");
+        if (input && input !== document.activeElement) attend(input);
       }
       about.textContent = about.title = renaming ? "" : description ?? "";
       const { goal: wanted, asked } = channel ? headOf(app.places(), state.channel, app.views()) : {};

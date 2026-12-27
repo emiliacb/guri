@@ -71,6 +71,21 @@ test("in the browser the name is written in its place: Enter and a click outside
   expect([guri.exists("trips/never"), errors]).toEqual([false, []]);
 });
 
+test("in the browser the open field stays as it is while somebody else changes the name", async () => {
+  await write("#sales");
+  await reads("sales");
+  await retype("half");
+  await value('window.field = document.activeElement');
+  await guri.call("PATCH /channels/:channel", { channel: "sales", name: "shop" }, { person: "emilia" });
+  await until(() => value('document.title === "#shop · guri"'), "the header has the other name");
+  expect(await value('[document.activeElement === window.field, window.field.isConnected, window.field.value]')).toEqual([true, true, "half"]);
+  expect([guri.exists("shop"), guri.exists("half")]).toEqual([true, false]);
+  await press("Escape");
+  await reads("shop");
+  await guri.call("PATCH /channels/:channel", { channel: "shop", name: "sales" }, { person: "emilia" });
+  await reads("sales");
+});
+
 test("in the browser the name of a person or an agent is not a button", async () => {
   await write("@guri");
   await reads("guri");
