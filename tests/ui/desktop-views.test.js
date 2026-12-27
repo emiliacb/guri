@@ -215,8 +215,9 @@ test("a letter does nothing on a page, and nothing is framed until an arrow choo
   await key("down");
   expect(framed()).toContain("heading 1"); // where the click went
   expect(letters()).toEqual([]);
-  await press("channel options");
+  await press("channel options"); // a click somewhere else
   await sees("Copy the page");
+  expect(framed()).not.toContain("heading 1");
   await key("escape");
   await press("Lisbon trip");
 });

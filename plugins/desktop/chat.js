@@ -420,7 +420,10 @@ export function createChat({ app, window, image, address, saved, save }) {
       navigation.press("typed");
     }
     const [name, ...given] = said.act ?? [];
-    if (name && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) actions[name](...given);
+    if (name && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) {
+      if (!["press", "center", "near", "early"].includes(name)) navigation.center.forget(); // the rest are clicks
+      actions[name](...given);
+    }
     redraw();
   }
 
