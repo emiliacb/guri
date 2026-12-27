@@ -49,6 +49,7 @@ import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath } from "./places.js";
 import { createGrants } from "./grants.js";
+import { createLater } from "./later.js";
 import { createTasks } from "./tasks.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
@@ -99,6 +100,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {boolean} [sent]
  * @property {number} [child]
  * @property {string} [first]
+ * @property {string} [every]
+ * @property {boolean} [stopped]
  * @property {boolean} [quiet]
  * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
  * @property {Block[]} [blocks]
@@ -304,6 +307,7 @@ export class Guri extends Db {
     this.tasks = createTasks(this);
     this.bridges = new Bridges(this);
     this.grants = createGrants(this);
+    this.later = createLater(this);
     Object.assign(this, createWork(this));
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ channels: { "/": SETTINGS } });
     this.readConfig();
@@ -537,7 +541,7 @@ export class Guri extends Db {
     const to = from.includes("/") ? `${parentOf(from)}/${name}` : name;
 
     if (!isPath(name) || name.includes("/")) throw new Fatal(`a name can only have ${NAMES}`);
-    if (this.agentIn(from)) throw new Fatal(`${from} cannot have another name`);
+    if (this.agentIn(from) || this.views().some(({ channel }) => channel === from)) throw new Fatal(`${from} cannot have another name`);
     if (this.exists(to) || this.agent(to)) throw new Fatal(`there is already something called ${to}`, 409);
     const channels = Object.entries(before.channels).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]);
     this.saveConfig(this.config = { ...before, channels: Object.fromEntries(channels) });

@@ -6,7 +6,7 @@ import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
 import { createDesktop, createSecrets } from "../desktop.js";
 import { KNOWN, compare, failing } from "./same.js";
-import { createGateway, provider, routinesOf, until } from "../setup.js";
+import { addRoutine, createGateway, provider, until } from "../setup.js";
 
 const HEIGHT = 900;
 const SILENT_MS = 45_000; // after these client.js says that the gateway stopped, and the page loads again, so its timer is never held
@@ -51,7 +51,7 @@ async function createDemo() {
   put("ideas", "ana", "The first plan was to send it each Monday, but nobody reads anything on a Monday, so it is better to send it when there is something to tell, and to make it short enough to be read while the coffee is made.");
   put("ideas", "guri", "Like this:\n\n1. write it\n2. read it aloud\n\n> short is better\n\n### Then\n\n```js\nsend(days);\n```\n\n| Day | Who |\n| --- | --- |\n| Friday | ana |");
   put("terminal/first letter", "ana", "I have a **draft**, tell me what you think of it");
-  routinesOf(guri).create({ first: "09:00", every: "1d", text: "@guri read the news and say what is new" }, { person: "emilia" });
+  await addRoutine(guri, { first: "09:00", text: "@guri read the news and say what is new" });
   guri.dispatch({ channel: guri.channelId("terminal"), author: "emilia", content: { text: "@guri read the news and say what is new", asked: true } });
   guri.dispatch({ channel: guri.channelId("terminal"), author: "emilia", content: { text: "@guri read the news each day", first: "2027-01-01T09:00:00.000Z", every: "1d" } });
   return guri;

@@ -1,7 +1,7 @@
 /** Where the agents can use the account of a person, and whose it is when they give each other the work. */
 import { afterAll, afterEach, expect, setSystemTime, test } from "bun:test";
 import { connect, mailOf, use, useGoogle } from "../gmail.js";
-import { client, createGateway, provider, routinesOf, say, settle } from "../setup.js";
+import { attendRoutines, client, createGateway, provider, say, settle } from "../setup.js";
 
 const guri = createGateway();
 const fake = useGoogle(guri);
@@ -88,7 +88,7 @@ test("a routine uses it only if its person said so", async () => {
     provider.requests = [];
     provider.answers = [search, "done"];
     setSystemTime(new Date(`2030-01-0${day}T09:00Z`));
-    routinesOf(guri).attend();
+    await attendRoutines(guri);
     await settle(guri);
     expect(got()).toContain(expected);
   }

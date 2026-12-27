@@ -323,6 +323,13 @@ export function createPaths(guri) {
     },
     "plugin/channels": { by: "plugin", help: "the channels that people gave it", run: (_, { plugin }) => guri.grants.of(plugin) },
     "plugin/write": { by: "plugin", params: ["person", "text"], help: "writing in the channel that a person gave it, signed as the plugin", run: ({ person, text }, { plugin }) => ({ id: guri.grants.write(plugin, person, String(text)) }) },
+    "later/list": { by: "plugin", help: "what people left for later in the channel of its view", run: (_, who) => guri.later.list(who.plugin, who) },
+    "later/save": {
+      by: "plugin", params: ["text?", "first", "every"], help: "leaving a text for later in the channel of its view, in the name of the person who asks",
+      run: ({ text = "", ...times }, who) => guri.later.save(who.plugin, { text: String(text), ...times }, who),
+    },
+    "later/stop": { by: "plugin", params: ["id"], help: "stopping what the person who asks left for later", run: ({ id }, who) => guri.later.stop(who.plugin, id, who) },
+    "later/again": { by: "plugin", params: ["id", "name", "since"], help: "writing what somebody left for later when its time comes, in their name and in a new channel", run: (input, { plugin }) => ({ done: guri.later.again(plugin, input) }) },
     "PUT /plugins/:name/channel": {
       by: "person", params: ["name", "channel"], help: "let a plugin write in a channel, signed as itself, until you end it. It also reads the secrets that you gave it",
       run({ name, channel }, { person }) {

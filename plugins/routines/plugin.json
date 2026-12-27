@@ -1,6 +1,6 @@
 {
-  "about": { "title": "Routines", "help": "Asks an agent for the same thing again and again, or once at a time that you choose" },
-  "service/routines/open": { "function": "attend", "help": "writes the routines whose time came, and waits for the next one" },
+  "about": { "title": "Routines", "help": "Asks an agent for the same thing again and again, or once at a time that you choose", "uses": ["later/list", "later/save", "later/stop", "later/again", "GET /channels"] },
+  "service/routines/open": { "function": "open", "help": "writes the routines whose time came, and waits for the next one" },
   "GET /routines": { "function": "list", "by": "person", "help": "your routines, and the channels that they opened", "view": "Routines", "icon": "clock", "place": "center", "order": 2, "channel": "routines" },
   "POST /routines": {
     "function": "write",
