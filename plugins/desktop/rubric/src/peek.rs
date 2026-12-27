@@ -1,4 +1,4 @@
-// Rubric 64f0dc7d68b712de97329493969184aeb2e8ebd9, MIT (LICENSE). Made by build.js
+// Rubric 20ff48b313c5aa7bc7f2fda1c29a559f323ee0a1, MIT (LICENSE). Made by build.js
 //! The card of a link that is among other words, seen while the mouse rests on the link.
 use std::time::Duration;
 

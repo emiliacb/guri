@@ -4,8 +4,8 @@ const VECTOR = 1024 * 1024;
 
 /** One in SVG stays as it is: a screen only draws it as a picture, where no script runs and nothing else is loaded. */
 function vectorOf(body) {
-  const [root] = body.toString("utf8").match(/<svg\b[^>]*>/i) ?? [];
-  if (!root || body.length > VECTOR) throw new Error("it is not a picture");
+  const [root] = body.length > VECTOR ? [] : body.toString("utf8").match(/<svg\b[^<>]*>/i) ?? []; // without < in it, or many that never end would take minutes
+  if (!root) throw new Error("it is not a picture");
   const number = (name) => Number(root.match(new RegExp(`\\s${name}=["']\\s*([\\d.]+)(?:px)?\\s*["']`))?.[1]);
   const [, , wide, high] = root.match(/\sviewBox=["']([^"']+)["']/)?.[1].trim().split(/[\s,]+/).map(Number) ?? [];
   const [width, height] = [number("width") || wide, number("height") || high];

@@ -2,6 +2,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import { isPublic } from "../../plugins/previews/open.js";
+import { pictureOf } from "../../plugins/previews/picture.js";
 import { createReader } from "../../plugins/previews/previews.js";
 import { saidBy } from "../../plugins/previews/tags.js";
 import { createPreviews, partsOf } from "../../src/previews.js";
@@ -18,9 +19,28 @@ const PUBLIC = "93.184.215.14";
 const reader = () => createReader(network);
 
 test("the addresses of this computer and of a private network are not on the internet, however they are written", () => {
-  for (const address of ["127.0.0.1", "127.9.9.9", "0.0.0.0", "10.0.0.7", "100.64.0.1", "172.16.0.7", "172.31.255.255", "192.168.0.7", "169.254.169.254", "198.18.0.1", "224.0.0.1", "255.255.255.255",
+  for (const address of ["127.0.0.1", "127.9.9.9", "0.0.0.0", "10.0.0.7", "100.64.0.1", "172.16.0.7", "172.31.255.255", "192.168.0.7", "169.254.169.254", "168.63.129.16", "198.18.0.1", "224.0.0.1", "255.255.255.255",
     "::1", "::", "fd00::7", "fe80::1", "ff02::1", "::ffff:127.0.0.1", "::ffff:7f00:1", "::ffff:8.8.8.8", "64:ff9b::7f00:1", "2002:7f00:1::", "2001:db8::1", "localhost", ""]) expect([address, isPublic(address)]).toEqual([address, false]);
   for (const address of [PUBLIC, "8.8.8.8", "172.32.0.1", "2606:4700::1111"]) expect([address, isPublic(address)]).toEqual([address, true]);
+});
+
+test("the neighbours of this computer are not on the internet, also with addresses that are", () => {
+  const interfaces = { en0: [{ address: "93.184.215.20", cidr: "93.184.215.20/24", family: "IPv4" }, { address: "2606:4700:1:2::5", cidr: "2606:4700:1:2::5/64", family: "IPv6" }], tun0: [{ address: "8.8.4.4", cidr: null, family: "IPv4" }] };
+  expect([PUBLIC, "93.184.216.14", "2606:4700:1:2::9", "2606:4700:1:3::9", "8.8.4.4", "8.8.8.8"].map((address) => isPublic(address, interfaces))).toEqual([false, true, false, true, false, true]);
+});
+
+test("a site that sends the worst that it can does not stop the gateway", async () => {
+  const PAGE = 512 * 1024;
+  const soon = async (does) => {
+    const start = performance.now();
+    await does();
+    expect(performance.now() - start).toBeLessThan(500);
+  };
+  for (const size of [200_000, 1_000_000, 10_000_000]) await soon(() => expect(pictureOf("image/svg+xml", Buffer.from("<svg ".repeat(size / 5)), 100)).rejects.toThrow("not a picture"));
+  for (const root of [' width="', " viewBox='1 ", " width=\"1".padEnd(1_000), " ".repeat(1_000)]) await soon(() => pictureOf("image/svg+xml", Buffer.from(`<svg${root.repeat(1_000_000 / root.length)}>`), 100));
+  for (const part of ["<meta ", "<meta charset=", "<title>&amp;", "&amp;", "<!--", "<meta property=og:title content='&#65;", "<meta name=a content='&amp;&lt;'>", " ".repeat(100), "<title>"]) {
+    for (const start of ["", "<title>", "<meta property=og:title content='"]) await soon(() => saidBy({ address: "https://a.example/", type: "text/html", body: Buffer.from((start + part.repeat(PAGE / part.length)).slice(0, PAGE)) }));
+  }
 });
 
 test("what is inside is never asked: by its number, by its name, after a redirect, or for the picture of a card", async () => {
