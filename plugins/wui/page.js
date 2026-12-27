@@ -70,6 +70,14 @@ function quit() {
   location.reload();
 }
 
+/** The gateway started from zero: the page starts again with only the session. */
+function startOver() {
+  leaving = true;
+  sessionStorage.setItem("guri", JSON.stringify({ token: saved.token }));
+  history.replaceState(null, "", location.pathname);
+  location.reload();
+}
+
 /** Whether the person uses the keys or the mouse now: the keys do not animate anything, and only they need to see what is chosen. */
 function followKeys() {
   const set = (by) => { document.documentElement.dataset.by = by; };
@@ -497,6 +505,7 @@ const code = () => fetch("/").then(({ headers }) => headers.get("etag"), () => n
 const loaded = code(); // of what was loaded, and not of what is there after a long login
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
+app.onStartOver = startOver;
 const back = comeBack(app.call);
 const known = saved.token && await app.login({ token: saved.token }).then(() => true, ({ status }) => {
   if (status === 401) for (const key in saved) delete saved[key]; // who logs in now can be another person

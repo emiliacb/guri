@@ -525,6 +525,12 @@ export async function wake(_, who) {
   await sayStop(who);
 }
 
+/** boat/reset: the machines stay in boat, and with another id of this guri none is used again. The starts count for the account all the same. */
+export function reset(_, { dir }) {
+  const { starts, day } = memoryOf(dir);
+  writeFileSync(join(dir, "boat.json"), JSON.stringify({ guri: crypto.randomUUID(), machines: {}, starts, day }));
+}
+
 /** host/boat/list. It asks nothing to boat: what is not starting is on until boat stops it. */
 export function list(_, { dir }) {
   const saved = memoryOf(dir).machines;

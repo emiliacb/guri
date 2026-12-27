@@ -178,10 +178,20 @@ export function createApp(where, { state, quit }) {
     changed();
   }
 
+  /** The gateway started from zero: nothing that this screen has is there anymore. */
+  function startOver() {
+    for (const kept of [threads, lists, taken]) kept.clear();
+    Object.assign(state, { channel: null, to: undefined, beside: undefined, center: undefined, scroll: 0, hosts: {}, draft: "", quoting: undefined, history: [], half: undefined, only: undefined, notice: "" });
+    for (const one of [state.tabs, state.folded, state.unfolded].filter(Boolean)) for (const name of Object.keys(one)) delete one[name]; // the sidebars hold them
+    looking = undefined;
+    app.onStartOver();
+  }
+
   function onEvent(event, data, id) {
     if (id) last = id;
     if (event === "hello") {
       hello = data;
+      if (data.first > last) startOver(); // every message that was here is gone
       if (data.last !== last) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, so each channel is asked for again
       for (const list of lists.values()) list.stale = true;
       last = data.last;
@@ -303,6 +313,7 @@ export function createApp(where, { state, quit }) {
     },
     onChange: () => {},
     onReconnect: () => {},
+    onStartOver: () => {}, // a UI leaves what it has open, and what is written in it
     onSettings: () => {}, // what GET /settings gives changed
     /** Gets the `channel`, `title` and `text` of a notification. A UI shows it as it can, and only that: what notifies is decided already. */
     onNotify: () => {},

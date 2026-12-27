@@ -1,0 +1,109 @@
+/**
+ * Start from zero: what was said, and who else was there, goes. The owner stays, with their settings. The gateway opens again right
+ * after, so nothing of before stays in memory. A screen knows that it happened by `first` in the hello of its stream.
+ */
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync } from "node:fs";
+import { join } from "node:path";
+import { writeConfig, writeWhole } from "./config.js";
+import { Fatal } from "./db.js";
+import { BOT } from "./guri.js";
+
+const RESET = /^[^/ ]+\/reset$/; // what a plugin has to take away what it keeps of channels, and of people and agents that are gone
+const FOLDERS = ["images", "workspace"];
+const ANSWER_MS = 500; // for the answer to leave before the gateway closes
+
+/** The folder of the next copy. None is written over. */
+function copyOf(dir) {
+  let path = join(dir, "before-reset");
+  for (let i = 2; existsSync(path); i++) path = join(dir, `before-reset-${i}`);
+  return path;
+}
+
+/** The ones that other services keep, which only their owner can delete. */
+function machinesOf(guri) {
+  const counts = Object.entries(Object.groupBy(guri.machines, ({ host }) => host)).map(([host, all]) => `${all.length} in ${guri.hosts.titleOf(host)}`);
+  return counts.length ? ` Machines that stay, for you to delete there: ${counts.join(", ")}.` : "";
+}
+
+/** The option of the settings. */
+export function resetOption(guri) {
+  const owner = guri.owner();
+  return {
+    name: "reset", type: "action", title: "Start from zero", label: "Start from zero", danger: true,
+    help: "Goes: channels, messages, wiki pages, routines, private conversations, stickers, the other people, and the agents that somebody made. Stays: you, with your password and accounts, the settings, the statuses, the plugins with their keys, and the agents that come with guri",
+    confirm: `A copy of the database, the pictures and the files of the agents stays in ${copyOf(guri.dir)}. What is in other services is not deleted.${machinesOf(guri)}`,
+    fields: [{ name: "name", title: `Write ${owner} to confirm`, type: "write" }],
+    change: { path: "POST /reset", input: {} },
+  };
+}
+
+/** Copies the database and the files that are rewritten, then changes the ones of the core. The database, all or none. */
+function wipe(guri, owner, copy) {
+  const { dir } = guri;
+  mkdirSync(copy, { mode: 0o700 });
+  guri.sql("VACUUM INTO ?", join(copy, "chat.db"));
+  for (const file of readdirSync(dir)) if (file.endsWith(".json")) copyFileSync(join(dir, file), join(copy, file)); // the core's, and what plugins keep
+  const [last] = guri.sql("SELECT (SELECT coalesce(max(id), 0) FROM messages) AS message, (SELECT coalesce(max(id), 0) FROM channels) AS channel");
+  // No id is used again: machines, copies and files of the plugins are named by the one of their channel.
+  const [channel, message] = [last.channel + 1, last.message + 1];
+
+  const path = join(dir, "config.json");
+  const before = readFileSync(path, "utf8");
+  const config = JSON.parse(before);
+  let links;
+
+  guri.db.transaction(() => {
+    for (const table of ["seen", "messages", "channels", "invites"]) guri.sql(`DELETE FROM ${table}`);
+    guri.sql("DELETE FROM sessions WHERE agent <> ?", owner);
+    guri.sql("DELETE FROM agents WHERE name NOT IN (?, ?)", owner, BOT);
+    guri.sql("UPDATE agents SET status = NULL, position = NULL, keys = '{}', key = json_remove(key, '$.was', '$.held'), told = ? WHERE name = ?", message, owner);
+    // The row stays, or the channel below would take its name from it.
+    guri.sql("UPDATE agents SET model = ?, profile = NULL, color = NULL, status = NULL, position = NULL, log = NULL, key = NULL, keys = '{}' WHERE name = ?", guri.models[0].name, BOT);
+    guri.sql("INSERT INTO channels (id, path) VALUES (?, ?)", channel, `${BOT}/${owner}`);
+    guri.sql("INSERT INTO seen (agent, channel, message) VALUES (?, 0, ?)", owner, last.message);
+
+    const places = config.sidebars?.[owner]?.places;
+    const keys = config.shortcuts?.people?.[owner];
+    Object.assign(config, { channels: {}, talks: undefined, sidebars: places && { [owner]: { places } } });
+    if (config.shortcuts) config.shortcuts.people = keys && { [owner]: keys };
+    if (config.defaults?.bots) config.defaults.bots = [BOT]; // the ones of the plugins are added again when it opens
+    guri.config = config;
+    guri.save({ id: message, channel, author: BOT, content: { text: `This guri started from zero. A copy of what was here before is in ${copy}.${machinesOf(guri)}`, system: true } });
+    links = existsSync(guri.bridges.path) && guri.bridges.read().links.filter((link) => link.person === owner).map((link) => ({ ...link, channel }));
+  })();
+  // Only once the database changed: with the old channels back, a config without them would make the private ones public.
+  writeConfig(path, config, before);
+  if (links) writeWhole(guri.bridges.path, JSON.stringify({ links, sent: {} }, null, 2), 0o600);
+}
+
+async function reset(guri, name, person) {
+  const owner = guri.owner();
+  if (name !== owner) throw new Fatal(`nothing changed. To start from zero, write ${owner}`, 400);
+  if (guri.stopped) throw new Fatal("the gateway is closing", 409);
+  if (!guri.models.length) throw new Fatal("nothing changed. Turn on a plugin with models first", 409);
+
+  const stopped = guri.stop();
+  for (const { stop } of guri.turns.values()) stop.abort(person);
+  try {
+    await stopped;
+    const copy = copyOf(guri.dir);
+    wipe(guri, owner, copy);
+    for (const folder of FOLDERS) if (existsSync(join(guri.dir, folder))) renameSync(join(guri.dir, folder), join(copy, folder));
+
+    const agents = [owner, BOT, ...guri.models.flatMap(({ agent }) => agent ?? [])];
+    const failed = [];
+    for (const path of [...guri.paths.keys()].filter((one) => RESET.test(one))) {
+      await guri.call(path, { owner, agents }, { person }).catch((error) => failed.push(`${path}: ${error.message}`));
+    }
+    if (failed.length) console.error(`start from zero: ${failed.join(". ")}`);
+    return { text: `Started from zero. The copy is in ${copy}.${machinesOf(guri)}${failed.length ? ` A plugin kept what it had: ${failed.join(". ")}` : ""}` };
+  } finally { setTimeout(guri.restart, ANSWER_MS); } // also after a failure: the gateway has stopped
+}
+
+/** @param {import("./guri.js").Guri} guri */
+export const resetPaths = (guri) => ({
+  "POST /reset": {
+    by: "owner", params: ["name"], help: "start from zero: delete the channels, the messages, the other people and the agents that somebody made. name is the one of the owner, to confirm",
+    run: ({ name }, { person }) => reset(guri, name, person),
+  },
+});

@@ -340,6 +340,8 @@ export class Guri extends Db {
   keepKey = async (_key) => false;
   /** Takes it away from there. */
   dropKey = async () => false;
+  /** Ends this process, so the gateway opens again in another one. */
+  restart = () => {};
   /** @type {string | undefined} the recovery code that the owner got to encrypt the messages, until they write it again */
   sealing;
   /** @type {string | undefined} what config.json said of the channels when their keys were last put where they have to be */

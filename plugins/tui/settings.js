@@ -379,8 +379,9 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
 
   return {
     isOpen: () => Boolean(state.settings),
-    /** @returns {boolean} false while something is being written there */
-    close() {
+    /** @returns {boolean} false while something is being written there, unless it closes `anyway` */
+    close(anyway) {
+      if (anyway) dialog = undefined;
       if (!dialog) state.settings = undefined;
       return !dialog;
     },

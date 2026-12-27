@@ -7,6 +7,7 @@
   "host/boat/stay": { "function": "stay", "help": "keep the machine of a bot on for longer", "when": "boat", "key": { "name": "boat-api-key", "title": "Boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
   "GET /boat/settings": { "function": "settings", "by": "owner", "settings": "plugins", "help": "how long the computers of the agents wait before they stop", "when": "boat" },
   "PATCH /boat/settings": { "function": "saveSettings", "by": "owner", "params": ["idle_seconds"], "help": "choose how many seconds the computers of the agents wait before they stop", "when": "boat" },
+  "boat/reset": { "function": "reset", "when": "boat", "help": "forget the machines of the agents, when guri starts from zero" },
   "host/boat/list": { "function": "list", "help": "what the machine of each bot does", "when": "boat" },
   "host/boat/place": { "function": "place", "help": "what a bot has to know of its machine", "when": "boat" }
 }

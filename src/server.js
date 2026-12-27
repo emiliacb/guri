@@ -85,7 +85,7 @@ export function createScreens(guri) {
     const body = new ReadableStream({
       start(controller) {
         stream.controller = controller;
-        send(stream, "hello", { person, owner: person === guri.owner(), master: guri.master(), screen: stream.id, last: stream.last });
+        send(stream, "hello", { person, owner: person === guri.owner(), master: guri.master(), screen: stream.id, last: stream.last, first: guri.sql("SELECT coalesce(min(id), 0) AS id FROM messages")[0].id });
         flush([stream], missed);
         send(stream, "ready", {});
         streams.add(stream);

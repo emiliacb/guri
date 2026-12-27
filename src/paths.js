@@ -23,6 +23,7 @@ import { keyModels, readingPaths } from "./reading.js";
 import { isKept, keptPaths, save } from "./kept.js";
 import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
+import { resetPaths } from "./reset.js";
 import { seenBy } from "./rows.js";
 import { search } from "./search.js";
 import { withoutSpaces } from "./secrets.js";
@@ -397,6 +398,7 @@ export function createPaths(guri) {
     },
 
     ...settingsPaths(guri),
+    ...resetPaths(guri),
     ...draftsPaths(guri),
     ...chatsPaths(guri),
     ...hostsPaths(guri),

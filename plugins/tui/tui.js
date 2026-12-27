@@ -525,6 +525,12 @@ function openScreen(app, attach, { saved, save }) {
   console.error = (...parts) => { state.notice = parts.join(" "); redraw(); };
   app.onNotify = (one) => stdout.write(alertOf(one));
   app.onChange = refresh;
+  app.onStartOver = () => {
+    settings.close(true);
+    navigation.leave();
+    keys.write("\x05\x15"); // to the end, and everything before out
+    editor.history.length = 0;
+  };
   const timer = setInterval(() => { if (since || moves || center.shown()?.kind === "board" || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null && !center.covers())) draw(); }, 100);
 
   return () => {

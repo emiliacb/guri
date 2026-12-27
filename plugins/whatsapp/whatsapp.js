@@ -72,6 +72,11 @@ function withStore({ dir }, run) {
   } finally { db.close(); }
 }
 
+/** whatsapp/reset: nothing that was waiting arrives, either way. The ids stay, so what Meta sends again is not taken twice. */
+export function reset(_, who) {
+  withStore(who, (db) => db.exec("DELETE FROM held; UPDATE messages SET event = NULL"));
+}
+
 /** In the same time whatever they are. */
 const same = (one, other) => timingSafeEqual(...[one, other].map((text) => createHash("sha256").update(text).digest()));
 
