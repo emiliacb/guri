@@ -37,7 +37,7 @@ export const inGroups = (groups) => groups.map((group) => group.filter(Boolean))
 /**
  * The ones of the channel on the screen. A page and a chat get another name only there.
  * @param {Option[][]} groups all the ones that it has
- * @param {{ name: string, views: any[], rename: () => void, create?: boolean }} on `rename` opens the field of its name, and a page gets one inside from its own row
+ * @param {{ name: string, views: any[], rename?: () => void }} on `rename` opens the field of its name, for who can change it, and a page gets one inside from its own row
  * @returns {Option[][]}
  */
 export function optionsHere(groups, { name, views, rename }) {
@@ -45,6 +45,6 @@ export function optionsHere(groups, { name, views, rename }) {
   const here = groups.map((group) => group.filter(({ is }) => !taken.includes(is)));
   const last = here.at(-1);
   const at = last?.findIndex(({ is }) => is === "changes" || is === "archive") ?? -1;
-  if (renamesHere(name, views)) last?.splice(at < 0 ? last.length : at, 0, { title: "Rename…", is: "rename", run: rename });
+  if (rename && renamesHere(name, views)) last?.splice(at < 0 ? last.length : at, 0, { title: "Rename…", is: "rename", run: rename });
   return inGroups(here);
 }

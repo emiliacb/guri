@@ -2,8 +2,8 @@
  * Changing a message that is already written, in the input. What was written there comes back after. The browser loads this file too.
  */
 
-/** The same that edit() of guri.js lets: it looks at what a message said first, and a command that a person wrote was never changed. */
-export const canEdit = ({ person, edited, content: { text, system, child, first, quiet, sticker } }) => Boolean(text) && !sticker && !system && !child && !first && !quiet && !(person && !edited && text.startsWith("/"));
+/** The same that edit() of guri.js lets: it looks at what a message said first, and a command that a person wrote was never changed. One that is `locked` is of somebody else, for a guest. */
+export const canEdit = ({ person, edited, locked, content: { text, system, child, first, quiet, sticker } }) => Boolean(text) && !locked && !sticker && !system && !child && !first && !quiet && !(person && !edited && text.startsWith("/"));
 
 /** Whether a message has a sticker that the person does not have. */
 export const canKeep = (app, { content: { sticker } }) => Boolean(sticker) && !app.me().stickers?.some((one) => one.sticker === sticker);

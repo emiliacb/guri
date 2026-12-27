@@ -426,15 +426,15 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
       [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside, canPin(row) && { title: row.pinned ? "Unpin" : "Pin", is: "pin", run: () => pin(row, !row.pinned) }],
       [progress?.state === "working" && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, progress && progress.state !== "archived" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
       [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, places.length > 0 && { title: "Run it in", is: "host", inside: places }],
-      row.agents && !isPage ? agentOptions(row.agents, app.agents(), (agent, level) => ask("PUT /channels/:channel/subscription", { agent, level })()) : [],
+      row.agents && !isPage && app.can("member") ? agentOptions(row.agents, app.agents(), (agent, level) => ask("PUT /channels/:channel/subscription", { agent, level })()) : [],
       [
         (row.more || row.back) && !isPage && { title: "Search inside…", is: "find", run: () => seek({ inside: id }) },
-        !progress && { title: `New ${isPage ? "page" : "channel"} inside…`, is: "create", run: () => isPage ? askPage({ inside: id }) : seek(`${name}/`) },
-        canRename({ ...row, listed: isPage ? name !== `#${keeper.channel}` : row.listed }) && { title: "Rename…", is: "rename", run: () => retitled(id) || (isPage ? askPage({ renames: id, start: title }) : askName(where, id)) },
+        !progress && app.can("member") && { title: `New ${isPage ? "page" : "channel"} inside…`, is: "create", run: () => isPage ? askPage({ inside: id }) : seek(`${name}/`) },
+        app.can("member") && canRename({ ...row, listed: isPage ? name !== `#${keeper.channel}` : row.listed }) && { title: "Rename…", is: "rename", run: () => retitled(id) || (isPage ? askPage({ renames: id, start: title }) : askName(where, id)) },
         isPage && name !== `#${keeper.channel}` && { title: row.status === "archived" ? "Bring it back" : "Archive it", is: "archive", run: ask("PATCH /channels/:channel", { status: row.status === "archived" ? "" : "archived" }) },
         ...[isPage && copies?.(id)].filter(Boolean).map((run) => ({ title: "Copy the page", is: "copy", run })),
         changes?.has(row) && { title: "Changes", is: "changes", run: () => log({ ...changes.placeOf(row), title: `Changes of ${titleOf(app.views(), name)}` }) },
-        !shown && !isPage && adds && { title: "Add…", is: "add", inside: adds() },
+        !shown && !isPage && adds && app.can("member") && { title: "Add…", is: "add", inside: adds() },
       ],
     ];
     const ofView = () => [row.actions.map((action, i) => ({ title: action.title, key: i ? action.key : "", run: () => click(where, id, { action: i }) })), [inside]];
@@ -490,7 +490,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     side.id = onBar ? BAR : row?.id; // it can change place now
     if (!key || key.startsWith("ctrl+")) { // an empty one is a shortcut that the person left
       if (key === "ctrl+o" && row) side.choosing = choicesOf(where, row.id);
-      else if (key === "ctrl+r" && row && canRename(row)) retitled(row.id) || askName(where, row.id);
+      else if (key === "ctrl+r" && row && app.can("member") && canRename(row)) retitled(row.id) || askName(where, row.id);
     } else if (key === "tab") enter(where === "left" ? "right" : "left");
     else if (!onBar && !row) return leave();
     else if (held) {
@@ -522,7 +522,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     if (row.does) return hints({ enter: row.says });
     if (row.header) return hints({ enter: row.folded ? "unfolds it" : "folds it" });
     const [opens, stays, menu, rename] = shortcuts.hintsOf("Sidebars", "enter", "space", "options", "rename");
-    return [...(row.view ? hintsOfActions(row.actions) : [opens, stays]), options(side.where, row.id).length > 0 && menu, canRename(row) && rename].filter(Boolean);
+    return [...(row.view ? hintsOfActions(row.actions) : [opens, stays]), options(side.where, row.id).length > 0 && menu, app.can("member") && canRename(row) && rename].filter(Boolean);
   }
 
   return {

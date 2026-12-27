@@ -59,7 +59,7 @@ export function headerTree(app, { left, right, news, center, naming, filters, se
   return row({ key: "header", h: 52, pl: start, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
     row({ gap: 2, shrink: true }, isTalk ? row({ w: Math.max(28, insetOf(room) + WORDS - 8 - start) }, toggle) : toggle, // closer than the rest, so the text of the name stays where the box around it is not seen
       channel && row({ shrink: true }, // the dots are as far from the box of the name as the slash is, at its other side
-        row({ shrink: true }, crumbs(app, channel.name, renamesHere(channel.name, app.views()) ? channel.id : undefined, naming)),
+        row({ shrink: true }, crumbs(app, channel.name, app.can("member") && renamesHere(channel.name, app.views()) ? channel.id : undefined, naming)),
         iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options" }))),
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),
