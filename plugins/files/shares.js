@@ -3,11 +3,11 @@
  * person who asked. It is read with a link that lasts an hour, and whoever has the link can read it.
  */
 import { createHmac, randomBytes } from "node:crypto";
-import { Fatal } from "guri";
 import { bucketOf, inMachine, listed } from "./files.js";
 
 const LINK_S = 3_600;
 const MOST = 100 * 2 ** 20;
+const refused = (text, status = 400) => Object.assign(new Error(text), { status });
 const WARNING = "Anyone who has a link can read the file, and a link lasts 1 hour. .env files and logins are not shared";
 
 function sharesOf(who) {
@@ -19,10 +19,10 @@ function sharesOf(who) {
 /** file/share */
 export async function share({ path }, who) {
   // The computer of the gateway has the keys of guri, and is the one of its owner.
-  if (!who.host || who.host === "here") throw new Fatal("only a file of a computer of your own can be shared, not one of the computer of the gateway", 400);
+  if (!who.host || who.host === "here") throw refused("only a file of a computer of your own can be shared, not one of the computer of the gateway");
   const shares = sharesOf(who);
   const name = String(path).split("/").filter(Boolean).at(-1)?.replace(/\p{C}/gu, "");
-  if (!name) throw new Fatal("say which file to share", 400);
+  if (!name) throw refused("say which file to share");
   const key = `${shares.folder}${randomBytes(8).toString("hex")}/${who.bot}/${name}`;
   const run = (program) => who.call("program/run", program);
   await run({ command: ["true"], seconds: 60 }); // a new computer gets its files first
@@ -50,7 +50,7 @@ export async function list(_, who) {
 
 /** DELETE /files/:id */
 export async function unshare({ id }, who) {
-  if (!/^[0-9a-f]{16}$/.test(id)) throw new Fatal("there is no file with that id", 404);
+  if (!/^[0-9a-f]{16}$/.test(id)) throw refused("there is no file with that id", 404);
   const shares = sharesOf(who);
   for (const { key } of await listed(shares, `${shares.folder}${id}/`)) await shares.soon(shares.s3.delete(key));
   return {};
