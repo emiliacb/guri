@@ -1,6 +1,6 @@
 /** What happens each minute with nobody asking: the screens that show the errors ask for them again, and each new one is said in the channel that a person chose. */
-import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readJson, writeWhole } from "guri";
 import { NAME, parsed } from "./sentry.js";
 import { list, withoutPrivate, wrong } from "./client.js";
 import { wasLooked } from "./view.js";
@@ -19,9 +19,9 @@ const MAX_TITLE = 120;
 const pathOf = (dir) => join(dir, "sentry.json");
 /** @returns {Record<string, Mark>} */
 function marksOf(dir) {
-  try { return JSON.parse(readFileSync(pathOf(dir), "utf8")); } catch { return {}; }
+  return readJson(pathOf(dir));
 }
-const keep = (dir, marks) => writeFileSync(pathOf(dir), JSON.stringify(marks));
+const keep = (dir, marks) => writeWhole(pathOf(dir), JSON.stringify(marks));
 
 export const chosenOf = ({ dir }, person) => marksOf(dir)[person]?.channel;
 
