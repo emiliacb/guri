@@ -19,7 +19,7 @@ export { KEYS } from "./keys.js";
 export { isAddress, parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
 export { PICTURE, PREVIEWS, addressIn, createPreviews, leadsToPicture, partsOf, previewPath } from "./previews.js";
-export { answeredIn, quotedText } from "./quoting.js";
+export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
