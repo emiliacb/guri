@@ -58,7 +58,7 @@ function createRoutines(guri) {
   /** Where a routine writes: where it was asked for, where it wrote last, or in private with its bot if that one is not in the channel routines. Nothing if it needs a channel. */
   function placeOf({ id, author, content: { to, text } }) {
     const doers = doersOf(text);
-    const before = guri.sql("SELECT channel FROM messages WHERE content ->> '$.routine' = ? GROUP BY channel ORDER BY max(id) DESC", id).map(({ channel }) => channel);
+    const before = guri.sql("SELECT channel FROM messages WHERE id > ? AND content ->> '$.routine' = ? GROUP BY channel ORDER BY max(id) DESC", id, id).map(({ channel }) => channel);
     const isThere = (bots) => !doers.length || doers.some((name) => bots.includes(name));
     const place = [to, ...before].find((channel) => channel && !guri.chats.has(channel) && botsFor(channel, author).length && isThere(botsFor(channel, author)));
     return place ?? (isThere(guri.botsIn(CHANNEL)) ? undefined : guri.channelId(guri.pathOf(`@${doers[0]}`, author)));
@@ -150,7 +150,8 @@ function createRoutines(guri) {
       const routine = guri.dispatch({ channel, author: person, content });
       attend();
       const where = !to ? `in a channel of its own inside #${CHANNEL}` : to === from ? "in this conversation" : `in the private conversation with ${doers[0]}`;
-      return `${describe(routine)}\nIt writes ${where} each time, and whoever is in #${CHANNEL} can read what it asks.`;
+      const alone = to && guri.pair(guri.channelPath(to)) ? "" : " There it gets only what it asked and answered before, and not what others write.";
+      return `${describe(routine)}\nIt writes ${where} each time, and whoever is in #${CHANNEL} can read what it asks.${alone}`;
     },
   };
 }

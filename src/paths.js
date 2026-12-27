@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { keep } from "./gateway.js";
-import { heardAlone } from "./alone.js";
+import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
@@ -500,12 +500,12 @@ export function createPaths(guri) {
       run({ words: wanted }, { channel, bot, work }) {
         const visible = guri.visible(bot, guri.channelPath(channel));
         const words = wanted.toLowerCase().split(/\s+/).filter(Boolean);
-        const isHeard = heardAlone(guri, { bot, channel }, work.rows) ?? (() => true);
+        const isHeard = heardAlone(guri, { bot, channel }, work.rows);
         const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
-          .filter((row) => visible.includes(row.path) && isHeard(row))
+          .filter((row) => visible.includes(row.path) && (!isHeard || isHeard(row)))
           .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
 
-        return found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.";
+        return (isHeard ? ALONE : "") + (found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.");
       },
     },
     "message/read": {
@@ -514,7 +514,8 @@ export function createPaths(guri) {
         const path = reach(channel, who);
         if (!guri.visible(who.bot, guri.channelPath(who.channel)).includes(path)) throw new Error(`you cannot use ${path} here`);
         const from = guri.channelId(path);
-        return guri.recent(from, who.work.rows[0].id, from === who.channel ? heardAlone(guri, who, who.work.rows) : undefined) || "Nothing.";
+        const isHeard = from === who.channel ? heardAlone(guri, who, who.work.rows) : undefined;
+        return (isHeard ? ALONE : "") + (guri.recent(from, who.work.rows[0].id, isHeard) || "Nothing.");
       },
     },
     "bash/run": {
