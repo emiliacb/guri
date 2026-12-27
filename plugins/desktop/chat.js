@@ -146,7 +146,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     turn = now?.turn;
     if (now && now === small) return void window.write("find", now.start);
     window.forget("find", "naming");
-    isWhole = Boolean(now) && !now.start && !now.stays;
+    isWhole = Boolean(now) && !now.start && !now.over;
     if (now) window.write(now.place ? "find" : "naming", now.start);
     focus = now ? now.place ? "find" : "naming" : focus ?? "draft"; // what closed it can have opened a menu
     small = now;
@@ -219,7 +219,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     const wide = Math.max(LEAST, Math.min(WIDE, window.width - AROUND - (isNarrow() ? 0 : widthOf("right")) - widthOf("left"))); // as with both sidebars, so its lines stay while one comes or goes
     const goal = !center.isAlone() && goalTree(app, wide);
     const isHome = !shownView && channel === null;
-    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: left.focused || chats.focused, wide: isHome ? HOME : wide });
+    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: left.focused || chats.focused, wide: isHome ? HOME : wide, tall: isHome });
     window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, goal, isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : withAbout([shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, top: goal ? 84 : 52, edits, opened: navigation.opened }), composer], !shownView && center.beside(isNarrow()), isNarrow()))); // apart, so what moves in the sidebars does not send the conversation again
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       { t: "sides", ...places.now(), ...(shownView?.view.kind === "pages" ? { column: headColumn(room, center.listed(shownView.view, room)), words: 0 } : !shownView && !isHome && { column: wide }), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },

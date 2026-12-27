@@ -424,7 +424,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     if (app.link && text) return void (field.set(text), redraw()); // it waits in the field for the gateway
     try {
       const place = readPlace(text);
-      const { title, missing } = (state.hosts[state.channel ?? state.to] && app.host(state.channel ?? state.to)) || {};
+      const { title, missing } = (state.hosts[state.channel ?? state.to ?? ""] && app.host(state.channel ?? state.to)) || {};
       if (missing && text && !place && !text.startsWith("/")) throw new Error(`${title} cannot be used now: ${missing}. Choose another place to run it`);
       const quoted = text && !place && !text.startsWith("/") ? quoting.take() : undefined;
       if (state.channel === null && text && !place) {
