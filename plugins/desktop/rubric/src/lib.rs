@@ -8,3 +8,9 @@ pub mod note;
 pub mod options;
 pub mod peek;
 pub mod style;
+#[cfg(not(has_core))]
+#[path = "../without.rs"]
+mod without;
+
+/// Whether there is an editor for this computer.
+pub const HAS_CORE: bool = cfg!(has_core);

@@ -12,6 +12,8 @@ pub struct Theme {
     pub height: f32,
     /// The space around the text.
     pub padding: f32,
+    /// The widest that a line can be, if it is not of a code or of a table.
+    pub widest: f32,
     /// The highest that a picture can be.
     pub picture_height: f32,
     /// How high the card of a link is, and the widest that it can be.
@@ -31,7 +33,7 @@ pub struct Theme {
 
 impl Default for Theme {
     fn default() -> Self {
-        Self { font: Family::Sans, size: 18.0, height: 1.5, padding: 20.0, picture_height: 480.0, card_height: 112.0, card_width: 612.0, time_picture: 0.2, time_peek: 0.15, time_press: 0.12, radius: 8.0, light: Colors::new(false), dark: Colors::new(true) }
+        Self { font: Family::Sans, size: 18.0, height: 1.5, padding: 20.0, widest: f32::INFINITY, picture_height: 480.0, card_height: 112.0, card_width: 612.0, time_picture: 0.2, time_peek: 0.15, time_press: 0.12, radius: 8.0, light: Colors::new(false), dark: Colors::new(true) }
     }
 }
 
