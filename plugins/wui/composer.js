@@ -65,9 +65,11 @@ export function createComposer({ where, tools, field, app, work, on }) {
       }
       const runs = app.host(state.channel ?? state.to);
       aside.hidden = !runs;
-      if (runs && isNew(host, "host", runs.title)) {
-        aside.payload = { text: `Runs in ${runs.title}` };
-        host.setAttribute("aria-label", `Runs in ${runs.title}`);
+      if (runs && isNew(host, "host", [runs.title, runs.missing])) {
+        const said = runs.missing ? `${runs.title} cannot be used now` : `Runs in ${runs.title}`;
+        aside.payload = { text: said };
+        host.setAttribute("aria-label", said);
+        host.classList.toggle("missing", Boolean(runs.missing));
       }
       field.placeholder = asks || `Message ${name}`;
       note.hidden = !written || !working || !(name.startsWith("@") || field.value.includes(`@${working.bot}`)); // another agent does not wait

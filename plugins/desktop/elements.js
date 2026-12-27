@@ -48,7 +48,7 @@ export const dialog = (props, leave, ...children) => [
 export const quietLink = (label, action, size, props = {}) => row({ group: true, role: "button", label, do: action, radius: 4, ...props }, text(label, { size, color: "quiet", lit: "text", ...(props.shrink && { wrap: true, shrink: true }) }), col({ pin: [null, 0, size > 12 ? 1 : 0, 0], h: 1, fill: "text", hovered: true }));
 
 /** A square with an icon. */
-export const iconButton = (name, label, action, { size = 17, help = label, turn, ...props } = {}) => row({ w: 28, h: 28, radius: 7, center: true, group: true, hover: "hover", sinks: true, role: "button", label, help, do: action, ...props }, icon(name, { size, turn, lit: "text" }));
+export const iconButton = (name, label, action, { size = 17, help = label, turn, color, ...props } = {}) => row({ w: 28, h: 28, radius: 7, center: true, group: true, hover: "hover", sinks: true, role: "button", label, help, do: action, ...props }, icon(name, { size, turn, lit: color ?? "text", ...(color && { color }) }));
 
 export const ROW = 32; // how high each row and title of a sidebar is
 export const SPACE = 2; // between two of them

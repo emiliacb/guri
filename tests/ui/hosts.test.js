@@ -26,7 +26,8 @@ async function shot(name) {
   await browser.still();
   await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
 }
-const runsIn = (place) => until(() => value(`document.querySelector("#tools .host").getAttribute("aria-label") === "Runs in ${place}"`), `it runs in ${place}`);
+const named = (name) => until(() => value(`document.querySelector("#tools .host").getAttribute("aria-label") === "${name}"`), name);
+const runsIn = (place) => named(`Runs in ${place}`);
 const shotOfTerminal = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.txt`, terminal.seen()); };
 
 beforeAll(async () => {
@@ -86,8 +87,9 @@ test("without choosing one it is sent also if the usual one cannot be used, beca
   usual("shut");
   await write("#sales");
   await opens("#sales");
-  await runsIn("Shut server");
-  await write("good morning");
+  await named("Shut server cannot be used now");
+  const colorOf = (button) => value(`getComputedStyle(document.querySelector("#tools ${button}")).color`);
+  expect(await colorOf(".host")).not.toBe(await colorOf(".icon-button:not(.host)"));  await write("good morning");
   await wrote("good morning", "shut");
   usual("far");
   await runsIn("Far server");
