@@ -8,7 +8,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, LOAD, WORKSPACE, cut, loadOf, quote, ranOf, readJson, runProgram, scriptOf, writeWhole } from "guri";
+import { Fatal, LOAD, LOAD_MS, WORKSPACE, cut, loadOf, quote, ranOf, readJson, runProgram, scriptOf, writeWhole } from "guri";
 
 /** What "plugins.containers" can change in config.json. */
 const SETTINGS = { program: "docker", image: "node:24", idle_seconds: 1_800 };
@@ -221,7 +221,7 @@ export async function status({ load }, who) {
   const places = [{ missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
   if (!load || missing) return { places };
   const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
-    const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, `${bot}/${channel}/${person}`), "/bin/bash", "-c", LOAD], { seconds: SPARE_SECONDS }).catch(() => ({}));
+    const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, `${bot}/${channel}/${person}`), "/bin/bash", "-c", LOAD], { seconds: LOAD_MS / 1_000 }).catch(() => ({}));
     return { bot, channel, person, ...loadOf(ran.output) };
   }));
   return { places, loads };
@@ -248,8 +248,9 @@ export function settings(_, who) {
 export async function saveSettings({ program, image, idle_seconds: chosen }, who) {
   const seconds = Number(chosen);
   if (chosen !== undefined && seconds !== settingsOf(who).idle_seconds && !WAITS.includes(seconds)) throw new Fatal(`the waiting time can be ${WAITS.join(", ")} seconds`, 400);
-  const values = { program, image, idle_seconds: chosen === undefined ? undefined : seconds };
-  await who.call("config/save", { values: Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) });
+  const values = Object.entries({ program, image, idle_seconds: chosen === undefined ? undefined : seconds }).filter(([, value]) => value !== undefined);
+  // An empty one would be taken away, and without any the plugin is off.
+  await who.call("config/save", { values: Object.fromEntries(values.map(([name, value]) => [name, value === "" ? SETTINGS[name] : value])) });
   return {};
 }
 

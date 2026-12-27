@@ -1,5 +1,7 @@
 /** The section of the settings with the computers of the agents. */
 import { expect, test } from "bun:test";
+import { chmodSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { loadOf } from "../../src/load.js";
 import { readMachines } from "../../src/rows.js";
 import { openBoat, runs, turnOn as boatOn } from "../boat.js";
@@ -60,5 +62,39 @@ test("the program of the containers is chosen in the settings, and one that is n
   const read = async (section) => JSON.stringify((await guri.call("GET /settings", { section }, who)).sections);
   expect(await read("machines")).toContain("nothing-like-this is not installed in the gateway computer");
   expect(await read("plugins")).toContain("PATCH /containers/settings");
+  await guri.call("PATCH /containers/settings", { program: "" }, who);
+  expect(guri.config.plugins.containers.program).toBe("docker");
   close(guri);
 });
+
+test("a computer that hangs has a row with no meters, and the others keep theirs", async () => {
+  const there = openContainers();
+  const guri = turnOn(there);
+  await runs(guri, "true");
+  await runs(guri, "true", { bot: "helper" });
+  const program = join(there.root, "bin", "hangs-once");
+  writeFileSync(program, `#!/bin/bash\nif mkdir "${there.root}/hung" 2>/dev/null; then exec sleep 30; fi\necho "cpu 0.5"\n`);
+  chmodSync(program, 0o755);
+  guri.config.plugins.containers.program = program;
+  await readMachines(guri);
+  const [section] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
+  const rows = section.groups.flatMap(({ options }) => options).filter(({ type }) => type === "meters");
+  expect(rows.map(({ meters }) => meters.length).sort()).toEqual([0, 1]);
+  close(guri);
+}, 10_000);
+
+test("a host that fails or does not answer says so, with why, and is not ready", async () => {
+  const guri = createGuri();
+  const add = (name, status) => {
+    guri.paths.set(`host/${name}/run`, { path: `host/${name}/run`, run: () => {}, title: name });
+    guri.paths.set(`host/${name}/list`, { path: `host/${name}/list`, run: () => [] });
+    guri.paths.set(`host/${name}/status`, { path: `host/${name}/status`, run: status });
+  };
+  add("broken", () => { throw new Error("its key was refused\nat line 3"); });
+  add("silent", () => new Promise(() => {}));
+  const [section] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
+  const rowOf = (name) => section.groups.find(({ title }) => title === name).options[0];
+  expect(rowOf("broken")).toMatchObject({ title: "Does not answer", help: "its key was refused" });
+  expect(rowOf("silent")).toMatchObject({ title: "Does not answer", help: "it did not answer" });
+  close(guri);
+}, 10_000);

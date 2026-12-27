@@ -11,7 +11,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, LOAD, WORKSPACE, loadOf, quote, scriptOf } from "guri";
+import { Fatal, LOAD, LOAD_MS, WORKSPACE, loadOf, quote, scriptOf } from "guri";
 import { DASHBOARD, KILLED, REASONS, SPARE_SECONDS, ask, execute, linesOf, send, settingsOf } from "./api.js";
 
 const HOME = "/home/user"; // boat saves all of /home when a machine stops
@@ -476,8 +476,9 @@ export async function status({ load }, who) {
   if (!load) return { places };
   const saved = memoryOf(who.dir).machines;
   const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
-    const ran = await execute(who, saved[`${bot}/${channel}/${person}`].id, { command: `/bin/bash -c ${quote(LOAD)}`, seconds: SPARE_SECONDS }).catch(() => ({}));
-    return { bot, channel, person, ...loadOf(ran.output) };
+    const measured = execute(who, saved[`${bot}/${channel}/${person}`].id, { command: `/bin/bash -c ${quote(LOAD)}`, seconds: SPARE_SECONDS }).catch(() => ({}));
+    const ran = await Promise.race([measured, Bun.sleep(LOAD_MS)]);
+    return { bot, channel, person, ...loadOf(ran?.output) };
   }));
   return { places, loads };
 }

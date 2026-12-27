@@ -18,7 +18,7 @@ async function statusOf(guri, name, load) {
     return await Promise.race([guri.call(path, { load }), Bun.sleep(load ? STATUS_MS : 1_000).then(() => { throw new Error("it did not answer"); })]);
   } catch (error) {
     console.error(`${path}: ${error.message}`);
-    return load ? statusOf(guri, name, false) : { places: [{ facts: [error.message] }] };
+    return { places: [{ error: error.message.split("\n")[0] }] };
   }
 }
 
@@ -61,10 +61,10 @@ export async function overview(guri, { person }, wanted) {
     const runs = host.name === HERE ? "commands run as who opened guri, only for its owner" : whole && guri.setting("in_machine", "/") === "agent" ? "all of an agent runs in its computer" : "only the commands of an agent run in its computer";
     return places.map((place) => {
       for (const one of all) titleOf.set(idOf(one), host.title);
-      const missing = host.missing ?? place.missing;
+      const missing = host.missing ?? place.missing ?? (place.error && "Does not answer");
       const facts = [runs, ...(place.facts ?? [])].join(" · ");
       return { title: host.title, options: [
-        { name: `machines.place.${host.name}`, type: "text", title: missing ?? "Ready", help: missing ? undefined : facts[0].toUpperCase() + facts.slice(1), value: "", to: isOwner ? place.to : undefined },
+        { name: `machines.place.${host.name}`, type: "text", title: missing ?? "Ready", help: place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1)), value: "", to: isOwner ? place.to : undefined },
         ...all.filter(({ state }) => state !== "asleep").map((one) => ({
           name: `machines.${host.name}.${keyOf(one)}`, type: "meters", title: `@${one.bot} in ${channelOf(one)}`,
           help: [one.person !== person && `for @${one.person}`, stateWord(one), doing(guri, one) ?? (one.state === "on" && stops(one.until))].filter(Boolean).join(" · "),

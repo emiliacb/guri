@@ -1,5 +1,8 @@
 /** How loaded a Linux machine or container is, read from inside it, so every host that has one can say it the same way. */
 
+/** The limit of each measure, so a computer that hangs leaves the others theirs: src/overview.js gives all of a host 4 s. */
+export const LOAD_MS = 3_000;
+
 /** A bash script. In a container the files of cgroup are its own ones, and /proc has the ones of the whole computer. Its disk is only said if it is its own. */
 export const LOAD = `
 group=/sys/fs/cgroup
