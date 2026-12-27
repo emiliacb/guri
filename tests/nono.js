@@ -1,0 +1,34 @@
+/** A release of nono that is a script, from a server on this computer. It writes down how it was run, and runs what it is asked without a sandbox. */
+import { createHash } from "node:crypto";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { newFolder } from "./folders.js";
+
+export function openNono({ broken = false } = {}) {
+  const folder = newFolder();
+  const log = join(folder, "log");
+  writeFileSync(log, "");
+  writeFileSync(join(folder, "nono"), `#!/bin/sh
+[ "$1" = -s ] && shift
+if [ "$1" = wrap ]; then
+  echo "$*" >> "${log}"
+  ${broken ? 'echo "no Landlock here" >&2; exit 1' : ":"}
+  while [ "$1" != -- ]; do shift; done; shift
+  GURI_WRAPPED=1 exec "$@"
+fi
+echo "$* key=$GURI_MODEL_KEY pass=$NONO_PROXY_PASS" >> "${log}"
+exec "${process.execPath}" -e "require('net').createServer().listen($5, '127.0.0.1')"
+`);
+  chmodSync(join(folder, "nono"), 0o755);
+  Bun.spawnSync(["tar", "-czf", "nono.tar.gz", "nono"], { cwd: folder });
+  const archive = readFileSync(join(folder, "nono.tar.gz"));
+  const downloads = [];
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: ({ url }) => (downloads.push(url), new Response(archive)) });
+  const file = ["nono.tar.gz", createHash("sha256").update(archive).digest("hex")];
+  return {
+    release: { url: `http://127.0.0.1:${server.port}/`, dir: join(folder, "kept"), files: { [`${process.platform}-${process.arch}`]: file } },
+    downloads,
+    ran: () => readFileSync(log, "utf8"),
+    close: () => server.stop(true),
+  };
+}

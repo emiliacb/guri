@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
+import { RELEASE } from "./nono.js";
 
 const listening = new Map(); // by the id of each turn, what takes the lines that its program writes
 
@@ -9,7 +10,7 @@ const listening = new Map(); // by the id of each turn, what takes the lines tha
 export const heardPath = { by: "plugin", params: ["listener", "line"], help: "give guri a line that the program of a turn wrote in its machine", run: ({ listener, line }) => listening.get(listener)?.(line) };
 
 /** The files of src that go into the machine, which build.js puts in the binaries. */
-export const SENT = ["follow.js", "in-machine.js", "loop.js"];
+export const SENT = ["follow.js", "in-machine.js", "loop.js", "nono.js"];
 const sh = (script) => ["/bin/sh", "-c", script];
 
 /**
@@ -21,7 +22,7 @@ const sh = (script) => ["/bin/sh", "-c", script];
  * @param {any} who
  */
 export async function turnInside(guri, path, id, open, who) {
-  const folder = `/tmp/guri-${Bun.hash(guri.dir).toString(36)}-${id}`;
+  const folder = `/var/tmp/guri-${Bun.hash(guri.dir).toString(36)}-${id}`;
   const over = new AbortController();
   const inside = { ...who, signal: AbortSignal.any([who.signal, over.signal]) };
   const answers = new Map(); // by the number of what was asked
@@ -35,6 +36,9 @@ export async function turnInside(guri, path, id, open, who) {
     const { n, done, ...news } = JSON.parse(line);
     if (news.began) began = true;
     if (news.over) ended = true;
+    // It is said in the state of the machine, if its host has where.
+    const note = path.replace(/turn$/, "note");
+    if (news.note !== undefined && guri.paths.has(note)) await guri.call(note, { text: news.note }, inside).catch(() => {});
     if (!n) return;
     if (answers.has(n) && Bun.peek.status(answers.get(n)) === "pending") return; // it asks again while it waits
     // A request to the API does not wait for the step that is being asked. One that comes again to a gateway that opened in the middle may have been done.
@@ -49,7 +53,8 @@ export async function turnInside(guri, path, id, open, who) {
   }
 
   const files = SENT.map((name) => `echo ${Buffer.from(readFileSync(join(guri.plugins.root, "src", name))).toString("base64")} | base64 -d > ${folder}/${name}`);
-  const command = sh([`mkdir -p ${folder}`, ...files, `exec node ${folder}/${SENT[0]}`].join(" && "));
+  files.push(`echo ${Buffer.from(JSON.stringify(RELEASE)).toString("base64")} | base64 -d > ${folder}/nono.json`);
+  const command = sh([`mkdir -p ${folder}`, `chmod 700 ${folder}`, ...files, `exec node ${folder}/${SENT[0]}`].join(" && "));
   const closing = guri.stopping.promise.then(async () => {
     await Promise.allSettled(answers.values()); // a step that is on its way is saved
     throw new Error("the gateway is closing");

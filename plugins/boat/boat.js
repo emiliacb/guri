@@ -41,7 +41,7 @@ const DELETED = "the one before was deleted in Boat, with its files";
  * it, so two messages at once do not make two. `until` is when boat stops it, `now` what was said last of it, and `gone` what
  * happened to its files, which is said until it goes to sleep. `running` counts its programs, `used` is when the last one ended, and `resumed`
  * when boat was told to start it, while it has not.
- * @type {Map<string, { last: Promise<any>, running: number, used?: number, resumed?: number, id?: string, known?: boolean, until: number, expired?: string, gone?: string, now?: { state: string, at: number, text?: string, again?: number } }>}
+ * @type {Map<string, { last: Promise<any>, running: number, used?: number, resumed?: number, id?: string, known?: boolean, until: number, expired?: string, gone?: string, note?: string, now?: { state: string, at: number, text?: string, again?: number } }>}
  */
 const machines = new Map();
 /**
@@ -318,14 +318,14 @@ async function start(who, machine, ttlSeconds) {
         const until = stopAt();
         remember(who, box.id, until);
         Object.assign(machine, { id: box.id, known: true, until, resumed: undefined });
-        await tell(who, machine, "on", { text: machine.gone });
+        await tell(who, machine, "on", { text: machine.gone ?? machine.note });
         return box.id;
       }
       if (!box) doing = "starting";
       else if (state === "archived") doing = "waking";
       if (!box && had) machine.gone = DELETED;
       if (state === "archived" && machine.now?.state === "on") machine.gone = undefined;
-      await tell(who, machine, doing, { text: machine.gone });
+      await tell(who, machine, doing, { text: machine.gone ?? machine.note });
       if (!box) {
         machine.known = false;
         const wanted = { name: `guri ${who.bot} ${who.channel}`, type: settingsOf(who).type, labels: labelsOf(who), ttlSeconds, noEnv: true, monitoring: false }; // nothing of the account goes in, and boat keeps no commands
@@ -377,7 +377,7 @@ async function up(asker, seconds, again) {
   const next = async () => {
     const enough = Date.now() + Math.max(seconds, idle * 0.9) * 1_000; // so each command does not have to ask for more time
     if (!again && machine.known && machine.until > enough) {
-      await tell(who, machine, "on", { text: machine.gone }); // the last time that it was looked at can have failed
+      await tell(who, machine, "on", { text: machine.gone ?? machine.note }); // the last time that it was looked at can have failed
       return machine.id;
     }
     try {
@@ -443,6 +443,13 @@ export async function wake(_, who) {
   machine.last = machine.last.then(next, next);
   await machine.last;
   await sayStop(who);
+}
+
+/** host/boat/note: what a turn says of its machine, which is shown while it is on. */
+export async function note({ text }, who) {
+  const machine = machineOf(who);
+  machine.note = text || undefined;
+  if (machine.now?.state === "on") await tell(who, machine, "on", { text: machine.gone ?? machine.note });
 }
 
 /** host/boat/list. It asks nothing to boat: what is not starting is on until boat stops it. */
@@ -561,7 +568,7 @@ export async function turn({ command, listener }, who) {
 /** host/boat/place */
 export const place = (_, { bot }) => ({
   text: [
-    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, as a user with sudo and in ${HOME}/workspace: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. Only your home stays when it stops, so install what you need there. The machine starts when you need it and stops when you have been idle for a while, and the programs that you left running end. If nobody writes to you for weeks, you can get an empty one.`,
+    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, in ${HOME}/workspace: leave your files there. Do not count on sudo: where it can, the machine takes it from you to hide keys. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. Only your home stays when it stops, so install what you need there. The machine starts when you need it and stops when you have been idle for a while, and the programs that you left running end. If nobody writes to you for weeks, you can get an empty one.`,
     "guri itself runs in another machine that you cannot reach: its code, its settings, its messages, its plugins and the images that they attach are not in yours. Ask guri for its messages and settings, not the files here. You cannot change them with bash: if something of guri has to change, tell the person what and where. You can make a plugin for it, or a copy of a screen with changes, which waits for the yes of its owner: read GET /guides/:name of guri first, with make-plugin.",
   ].join("\n\n"),
   commands: `in ${HOME}/workspace, in the machine that ${bot} has in Boat for this channel and person`,

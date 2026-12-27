@@ -2,7 +2,9 @@
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { RELEASE } from "../../src/nono.js";
 import { openBoat, turnOn } from "../boat.js";
+import { openNono } from "../nono.js";
 import { PASSWORD, close, createData, say, settle, until } from "../setup.js";
 
 const TOKEN = `sk-ant-oat01-${"t".repeat(40)}`;
@@ -72,6 +74,22 @@ end(String(args.includes("--mcp-config")));`);
   expect(JSON.stringify([logs, guri.find("TRUE"), boat.boxes])).not.toContain(TOKEN);
   expect(readFileSync(join(boat.root, "input"), "utf8")).toContain("what do you have?");
   close(guri);
+}, 20_000);
+
+test("where the machine can, the program gets a substitute of the account, and only the proxy has the real one", async () => {
+  const nono = openNono();
+  const included = { ...RELEASE };
+  Object.assign(RELEASE, nono.release);
+  try {
+    const guri = await openWith(`
+end([process.env.CLAUDE_CODE_OAUTH_TOKEN.slice(0, 5), /^http:.*model$/.test(process.env.ANTHROPIC_BASE_URL), process.env.GURI_WRAPPED].join());`);
+    expect(await say(guri, "who am I", "claude/emilia")).toBe("guri-,true,1");
+    expect(nono.ran()).toContain(`key=${TOKEN}`);
+    close(guri);
+  } finally {
+    Object.assign(RELEASE, included);
+    nono.close();
+  }
 }, 20_000);
 
 test("its own tools count in the steps that one answer can have", async () => {

@@ -39,7 +39,8 @@ A plan also limits how many machines start: 12 per minute, 60 per hour and 200 p
 
 ## Who can read what
 
-- An agent can read all that is in its machine, where it has sudo: also a secret that a program gets there, like the token of an account that its person connected. So the token that each person connects is given to boat, and to the agents that they use.
+- The turns that run whole in a machine run their commands, and the program of a model that is one, under [nono](https://github.com/nolabs-ai/nono), of one release with its hash in `src/nono.js`: they can only use the home and `/tmp`, so they cannot read the key of the model, and `sudo` does not work, so no `apt`. Where nono cannot run, the turn goes on without it and the state of the machine says why.
+- Without that, and in the other turns, an agent can read all that is in its machine, where it has sudo: also a secret that a program gets there, like the token of an account that its person connected. So the token that each person connects is given to boat, and to the agents that they use.
 - No machine is shared: the account of one person is never in the machine of another one, also with the same agent in the same channel.
 - A secret goes through the API of boat to the machine, never in the text of a command, which others could see. The keys of guri stay in the gateway, but for the one of the model in a machine of the owner, as said above: it goes in the input of the program that makes each request, never in a file.
 - The machines are created with `noEnv`, so nothing of the boat account is inside, and with `monitoring` off, so boat does not keep the commands or what they print.

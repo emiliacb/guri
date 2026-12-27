@@ -184,7 +184,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * in `line` the ones whose `type` is in `only`, and returns the `blocks` of a step, the `results` of its tools, or the `end`, which is its answer. What it has to
  * remember for the next line it returns in `said`, and gets it back there.
  * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) =>
- *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[] } }} Whole
+ *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[],
+ *     credential?: { env: string, base: string, upstream: string, header: string, format: string } } }} Whole
  */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */
 /** @typedef {{ call: ToolCall, row?: Seen }} OpenCall `row` exists once the call has started */

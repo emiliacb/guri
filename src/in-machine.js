@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
 import { loop } from "./loop.js";
+import { protect } from "./nono.js";
 
 const AGAIN_MS = 30_000; // what is not answered is asked again: the gateway can have closed in the middle
 const LOOK_MS = 50;
@@ -45,11 +46,31 @@ async function stop(program) {
 
 const kill = ({ pid }) => { try { process.kill(-pid, "SIGKILL"); } catch {} }; // the minus sign includes its children, and they can have ended
 
+const proxies = new Set(); // what stops each one
+
+/** nono if this machine can have it, which is told once: without it the turn goes on as without it. */
+async function protection() {
+  try {
+    const guard = await protect(JSON.parse(readFileSync(join(folder, "..", "nono.json"), "utf8")));
+    tellNote();
+    return guard;
+  } catch (error) {
+    tellNote(error.message);
+  }
+}
+
+/** Says in the state of the machine whether the keys are hidden from the agent, or why not. */
+function tellNote(why) {
+  process.stdout.write(`${JSON.stringify({ note: why ? `The keys are not hidden from this agent here: ${why}` : "" })}\n`);
+}
+
 /** The same as runProgram() in gateway.js. */
-function run({ command: [name, ...args], env, seconds, maxChars }) {
+function run({ command, env, seconds, maxChars }) {
+  const inside = { command, env: { ...process.env, ...env } };
+  const { command: [name, ...args], env: given } = guard?.wrap(command, inside.env) ?? inside;
   return new Promise((done, fail) => {
     const ran = { output: "", errors: "" };
-    const program = spawn(name, args, { env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    const program = spawn(name, args, { env: given, stdio: ["ignore", "pipe", "pipe"], detached: true });
     running.add(program);
     const late = setTimeout(() => {
       kill(program);
@@ -94,8 +115,21 @@ async function serveApi() {
 }
 
 /** Runs the program of an agent that does the whole turn, and tells the gateway each line of the ones that it reads. */
-async function runWhole({ command: [name, ...args], env, input, only, hide, maxChars }) {
-  const program = spawn(name, args, { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"], detached: true });
+async function runWhole({ command, env, input, only, hide, maxChars, credential }) {
+  const own = { ...process.env, ...env };
+  let wrapper = guard;
+  if (guard && credential) {
+    try {
+      const { url, substitute, stop } = await guard.proxy(credential, own[credential.env]);
+      proxies.add(stop);
+      Object.assign(own, { [credential.env]: substitute, [credential.base]: url });
+    } catch (error) {
+      wrapper = undefined; // it runs as where there is no nono
+      tellNote(error.message);
+    }
+  }
+  const { command: [name, ...args], env: given } = wrapper?.wrap(command, own) ?? { command, env: own };
+  const program = spawn(name, args, { env: given, stdio: ["pipe", "pipe", "pipe"], detached: true });
   const ended = new Promise((done, fail) => program.on("error", fail).on("close", (code) => done(code ?? 137)));
   ended.catch(() => {}); // it can fail while a line is told
   running.add(program);
@@ -116,6 +150,7 @@ async function runWhole({ command: [name, ...args], env, input, only, hide, maxC
 
 /** What the gateway answered and nobody read can have a token of the environment of a command. */
 function end(code) {
+  for (const stop of proxies) stop();
   rmSync(folder, { recursive: true, force: true });
   process.exit(code);
 }
@@ -124,6 +159,7 @@ process.on("SIGTERM", async () => {
   await Promise.all([...running].map((program) => program.stdin ? stop(program) : kill(program)));
   end(143);
 });
+const guard = await protection();
 const withApi = await serveApi();
 await loop(ask, (program) => program.only ? runWhole(withApi(program)) : run(withApi(program)));
 process.stdout.write('{"over":true}\n');
