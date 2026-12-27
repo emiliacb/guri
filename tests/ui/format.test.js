@@ -65,7 +65,7 @@ test("the short bar is only where something is seen selected, and next to the fi
   expect([await value("document.activeElement.ariaLabel"), await isSeen()]).toEqual(["Bold", true]);
   await press("Tab");
   await gone(".selected-bar");
-  expect(await value('Boolean(document.activeElement.closest("#tools"))')).toBe(true);
+  expect(await value('Boolean(document.activeElement.closest("#box .send"))')).toBe(true);
 });
 
 test("the rest is in a menu, which gives the keys and the selection back, and is undone at once", async () => {

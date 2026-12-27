@@ -49,9 +49,8 @@ export function createLists({ app, parts, channels, tree, work, isNew, go, view,
   }
 
   function pagesOf(part, visible) {
-    const { pages: all = [], page, loaded, error } = app.view(part.view, visible);
-    const outline = page?.channel === state.channel && !state.center?.log ? page.outline : [];
-    const rows = pageRows(app, { top: headOf(part.id), pages: [undefined, ...all], outline, naming: pages.naming(), run: pages.run })
+    const { pages: all = [], loaded, error } = app.view(part.view, visible);
+    const rows = pageRows(app, { top: headOf(part.id), pages: [undefined, ...all], naming: pages.naming() })
       .map((row) => row.id === null ? { ...row, id: `home ${part.id}`, empty: true, says: "opens it", does: () => view(part.view) } : row); // the first page, before somebody opens the wiki
     return { rows, count: all.length, note: error || (loaded ? "" : "…"), failed: Boolean(error) };
   }

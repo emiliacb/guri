@@ -1,6 +1,7 @@
 /** What the addresses of a page and of a message show, drawn by Rubric where the page is written and where it is read. */
-import { addressIn, createPreviews, leadsToPicture, previewPath } from "/ui.js";
+import { addressIn, completeLink, createPreviews, embedAsked, leadsToPicture, previewPath, wordsAsked } from "/ui.js";
 import { element } from "./element.js";
+import { createDrawn } from "./embeds.js";
 
 const NEAR = 1_000; // pixels out of the screen
 
@@ -24,8 +25,16 @@ function create(app) {
       return { ...card, picture: address, width, height };
     },
   });
-  /** What createEditor() needs to show them. */
-  const options = { request: (_, path) => previews.ask(addressIn(path)), picture: (address) => pictures.has(address) ? address : null };
+  /** What createEditor() needs to show them, and to complete the links. */
+  const options = {
+    request(_, path) {
+      const [words, embed] = [wordsAsked(path), embedAsked(path)];
+      if (embed !== undefined) return Promise.resolve({ title: embed, isDrawn: true });
+      return words === undefined ? previews.ask(addressIn(path)) : completeLink(app, words);
+    },
+    picture: (address) => pictures.has(address) ? address : null,
+    drawn: (path) => drawn.node(path),
+  };
   let cards;
 
   function link(node, words) {
@@ -54,8 +63,13 @@ function create(app) {
     if (!card || card.isPicture || node.classList.contains("frame")) change(() => draw(node, words, address));
   }
 
-  return {
+  const all = {
     options,
+    /** Of the field of a page. */
+    inPage: { ...options, drawn: (path) => drawn.node(path, { inPage: true }) },
+    /** Goes to a page, from what is shown of another one. */
+    follow: (_link) => {},
+    update: () => drawn.update(),
     /** Of a page that is read: a link, until there is something to show. */
     node(address, words) {
       const node = newLink(address, words);
@@ -88,6 +102,7 @@ function create(app) {
       }
 
       return {
+        all,
         hasLinks: true,
         node(address, words) {
           const node = newLink(address, words);
@@ -105,4 +120,6 @@ function create(app) {
       };
     },
   };
+  const drawn = createDrawn(app, all);
+  return all;
 }

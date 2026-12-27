@@ -1,9 +1,8 @@
 /** The title of a part of the sidebars: the name of a view that opens in the center, the one of a list that folds, or the tabs of the ones that are together. */
-import { button, element } from "./element.js";
+import { button, element, named } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { newsDot } from "./news.js";
-import { withHint } from "./tooltip.js";
 
 const LETTER = 6.7; // pixels, more or less, of a name
 const AROUND = 18; // of a tab
@@ -17,7 +16,7 @@ function tabNode({ of, title, icon: image }, isIcon) {
   return tab;
 }
 
-const moreNode = () => withHint(button("menu", "act part-more", icon("more", { size: 16 })), "What to do with it", "⌃O");
+const moreNode = () => named(button("menu", "act part-more", icon("more", { size: 16 })), "What to do with it");
 
 /** Leaves in the `head` of a part what never changes while it is titled, or while it is not. */
 function build(part, { titled, heads: [first] }) {

@@ -165,6 +165,29 @@ test("a field that is open keeps the keys when something before it goes away", a
   await still();
 });
 
+test("an answer that is changed keeps the keys and what was selected when the message over it goes away", async () => {
+  guri.create("answers", "emilia");
+  const channel = guri.channelId("answers");
+  guri.send("an earlier question", { channel, author: "emilia" });
+  const { id } = guri.send("the question over it", { channel, author: "emilia" });
+  guri.dispatch({ channel, author: "guri", content: { text: "its answer" } });
+  await write("#answers");
+  await opens("#answers");
+  await has(".message .text", "its answer");
+  await click(".message .text", "its answer");
+  await click(".message:hover .edit");
+  await has(".message textarea");
+  await value('document.activeElement.setSelectionRange(4, 10)');
+  guri.sql("DELETE FROM messages WHERE id = $id", { id });
+  guri.onChange({ id, channel });
+  await gone(".message .text", "the question over it");
+  expect(await value("((field) => [field.tagName, field.value.slice(field.selectionStart, field.selectionEnd)])(document.activeElement)")).toEqual(["TEXTAREA", "answer"]);
+  await press("Escape");
+  await write("#sales");
+  await opens("#sales");
+  await still();
+});
+
 test("the keys do not choose a reply under the one that is stuck", async () => {
   guri.create("keys", "emilia");
   const talk = (author, text) => guri.dispatch({ channel: guri.channelId("keys"), author, content: { text } });

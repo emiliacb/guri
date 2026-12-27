@@ -2,13 +2,14 @@
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
+use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
-use rubric_window::{HAS_CORE, cards, field::{self, HasField}};
+use rubric_window::{HAS_CORE, cards, field::{self, HasField}, options};
 
 use crate::chord::chord;
 use crate::drag;
 use crate::motion;
+use crate::tooltip::tooltip;
 use crate::ui::{DRAFT, NOTE, Ui, act, files, number, say, string};
 
 /// To 0.35 and back with "ease-in-out", because between two stops it goes straight.
@@ -44,14 +45,20 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     ui.tell_formats();
     ui.draft.hides_cursor.set(ui.is_away && ui.by_keys);
     let note = Cell::new(Some(field::view(ui, cx)));
+    let list = if options::is_seen(ui.field()) { options::options(ui, cx) } else { None };
     let drawing = Drawing { ui, note: &note, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
-    cx.help_look(drawing.tooltip());
+    cx.help_look(tooltip(ui, dark, drawing.less));
     cx.focus_ring(2.0, 1.0, drawing.color("accent"));
     if drawing.clicks {
         cx.web_focus();
     }
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
-    motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+    motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(list).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+}
+
+/// What a field of Rubric shows of another page.
+pub fn embed(ui: &Ui, tree: &Value, dark: bool) -> El {
+    Drawing { ui, note: &Cell::new(None), dark, chosen: false, group: "", less: true, clicks: false }.node(tree)
 }
 
 fn children(node: &Value) -> &[Value] {
@@ -94,25 +101,6 @@ fn align(name: &str) -> Align {
 impl Drawing<'_> {
     fn color(&self, name: &str) -> Color {
         self.ui.color(name, self.dark)
-    }
-
-    fn tooltip(&self) -> HelpLook {
-        HelpLook::system(self.dark)
-            .fill(self.color("raised"))
-            .ink(self.color("text"))
-            .ring(1.0, self.color("line"))
-            .radius(7.0)
-            .padding(10.0, 5.0)
-            .font(TextStyle::new(12.5, 400.0).lh(18.0))
-            .max_width(Some(320.0))
-            .keycaps(Color::srgb(0).alpha(0.0), self.color("quiet"), TextStyle::new(11.5, 400.0).lh(18.0), false)
-            .keycap_shape(18.0, 0.0, 0.0, 0.0, 7.0)
-            .shadows([Shadow { x: 0.0, y: 4.0, blur: 14.0, spread: 0.0, color: Color::srgb(0).alpha(0.14), inset: false }])
-            .margin(8.0)
-            .delay(0.6)
-            .on_focus(true)
-            .skip_delay(0.4)
-            .fade(0.125, 0.125, if self.less { 1.0 } else { 0.97 })
     }
 
     fn part(&self, name: &str) -> El {
@@ -528,8 +516,8 @@ impl Drawing<'_> {
             });
         }
         if let Some(keys) = node.get("keys").cloned() {
-            made = made.on_key_preview(move |_: &mut Ui, event: &KeyEvent, _: &mut Tx| {
-                let Some(what) = chord(event, None).and_then(|name| keys.get(&name).cloned()) else { return false };
+            made = made.on_key_preview(move |ui: &mut Ui, event: &KeyEvent, _: &mut Tx| {
+                let Some(what) = chord(event, None).filter(|name| !ui.is_choosing(name)).and_then(|name| keys.get(&name).cloned()) else { return false };
                 act(&what);
                 true
             });

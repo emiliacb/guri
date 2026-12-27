@@ -53,7 +53,7 @@ test("the right sidebar says that nothing needs the person, and then has each ch
 });
 
 test("a tab leaves the chats of an agent, and the archived ones are opened", async () => {
-  await click("#right .agent[title='The work of helper']");
+  await click("#right .agent[title='helper']");
   await gone("#right .job", "header");
   await click("#right .agent", "All");
   await click("#right .status .open", "Archived");
@@ -64,7 +64,7 @@ test("a tab leaves the chats of an agent, and the archived ones are opened", asy
 
 test("the chat of an agent is over its chats, which stay when it is open", async () => {
   guri.dispatch({ channel: guri.channelId("helper/emilia"), author: "helper", content: { text: "the prices are in the page" } });
-  await click("#right .agent[title='The work of helper']");
+  await click("#right .agent[title='helper']");
   await has("#right .chat-line b", "helper");
   await has("#right .chat-line small", "the prices are in the page");
   expect(await value('[...document.querySelectorAll("#right .chat-line :is(b, small)")].every((one) => one.clientWidth > 30)')).toBe(true);

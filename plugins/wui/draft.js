@@ -62,6 +62,8 @@ function asField(root, editor) {
 /** @param {HTMLTextAreaElement} area */
 export function createDraft(area) {
   const heard = []; // what listens, for the element that comes after
+  let pages; // the plugins that know them, and what they need
+  let editor;
   let now = Object.assign(area, {
     insert: (text) => document.execCommand(text ? "insertText" : "delete", false, text), // the only way that undo knows about
     addLine: () => area.insert("\n"),
@@ -77,13 +79,15 @@ export function createDraft(area) {
     const root = element("div");
     const hasKeys = document.activeElement === area;
     const { value, selectionStart, selectionEnd } = area;
-    const editor = await createEditor(root, { core, text: value, onChange: () => { for (const [type, does] of heard) if (type === "input") does(); }, onEnter: () => !root.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true })) });
-    asField(root, editor);
+    const made = await createEditor(root, { core, text: value, request: (_, path) => pages.options.request(_, path), drawn: (path) => pages.options.drawn(path), onChange: () => { for (const [type, does] of heard) if (type === "input") does(); }, onEnter: () => !root.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true })) });
+    asField(root, made);
     for (const { name, value: text } of area.attributes) if (!["rows", "style"].includes(name)) root.setAttribute(name, text);
     root.placeholder = area.placeholder;
     root.readOnly = area.readOnly;
     root.setSelectionRange(selectionStart, selectionEnd);
     now = root;
+    editor = made;
+    for (const plugin of pages?.plugins ?? []) editor.addPlugin(plugin);
     for (const [type, does] of heard) listen(type, does);
     area.replaceWith(root);
     if (hasKeys) root.focus({ preventScroll: true });
@@ -100,6 +104,13 @@ export function createDraft(area) {
       heard.push([type, does]);
       listen(type, does);
     },
+    /** Completes the links with these plugins of Rubric and shows what they say, from then on. */
+    completeWith(plugins, options) {
+      if (pages) return;
+      pages = { plugins, options };
+      for (const plugin of plugins) editor?.addPlugin(plugin);
+    },
+    completes: () => Boolean(editor && pages),
     insert: (text) => now.insert(text),
     addLine: () => now.addLine(),
     canFormat: () => now.canFormat(),
