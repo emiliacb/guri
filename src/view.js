@@ -17,10 +17,20 @@ const written = (part) => typeof part === "object" ? Object.entries(part).map(([
 /** The texts go in one line. One can come in parts, where `{ at }`, `{ time }` and `{ day }` are times. */
 export const line = (value) => String((Array.isArray(value) ? value.map(written).join("") : value) ?? "").replace(/\s+/g, " ").trim();
 
+/** A time as it is written here. An hour alone is the next one that there is. */
+function timeOf(written) {
+  const [, hour, minute] = written.match(/^(\d\d?):(\d\d)$/) ?? [];
+  if (!(hour < 24 && minute < 60)) return Date.parse(written.replace(" ", "T"));
+  const at = new Date();
+  if (at.setHours(hour, minute, 0, 0) <= Date.now()) at.setDate(at.getDate() + 1);
+  return at.getTime();
+}
+
 /** What the form of an action gives to its path: what was changed, with the times in UTC. */
-export const givenBy = ({ input, fields }, values) => ({ ...input, ...Object.fromEntries(fields.flatMap(({ name, value, time }) => {
-  if (values[name] === undefined || line(values[name]) === line(value)) return [];
-  const at = time === undefined ? NaN : Date.parse(values[name].trim().replace(" ", "T"));
+export const givenBy = ({ input, fields }, values) => ({ ...input, ...Object.fromEntries(fields.flatMap(({ name, value, time, kind }) => {
+  const said = kind === "long" ? (text) => String(text ?? "").trim() : line; // of a long one, its lines are part of it
+  if (values[name] === undefined || said(values[name]) === said(value)) return [];
+  const at = time === undefined ? NaN : timeOf(values[name].trim());
   return [[name, Number.isNaN(at) ? values[name] : new Date(at).toISOString().slice(0, 16)]];
 })) });
 

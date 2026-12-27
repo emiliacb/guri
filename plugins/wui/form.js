@@ -42,13 +42,21 @@ export const answerDialog = (title, text, shown, copy) => new Promise((done) => 
 });
 
 /** A field, as Field in src/settings.js says it. */
-function fieldNode({ name, title, help, type, value, choices, optional, same }) {
+function fieldNode({ name, title, help, type, value, choices, optional, same, kind, time }) {
+  const [long, timed] = [kind === "long", time !== undefined]; // a time is chosen in the picker, so it needs no help
   const input = type === "choice" ? element("select", "", ...choices.map((one) => element("option", "", one.title)))
-    : Object.assign(element("input"), { type: type === "secret" ? "password" : "text", autocomplete: type === "secret" ? "new-password" : "off", spellcheck: false, value: type === "secret" ? "" : value ?? "" });
+    : long ? Object.assign(element("textarea"), { rows: 4, spellcheck: false, value: value ?? "" })
+      : Object.assign(element("input"), { type: timed ? "datetime-local" : type === "secret" ? "password" : "text", autocomplete: type === "secret" ? "new-password" : "off", spellcheck: false, value: type === "secret" ? "" : timed ? value.replace(" ", "T") : value ?? "" });
   if (type === "choice") input.selectedIndex = Math.max(0, choices.findIndex((one) => one.value === value));
   input.required = !optional;
-  const node = element("ui-field", "", element("ui-field-label", "", title), type === "choice" ? element("span", "select", input, icon("chevron-down", { size: 13 })) : wrapped("ui-input", input), ...(help ? [element("small", "", help)] : []));
-  return { name, same, input, node, read: () => type === "choice" ? choices[input.selectedIndex].value : input.value };
+  if (long) {
+    input.style.setProperty("--rows", "4");
+    input.onkeydown = (event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) input.form.requestSubmit(); };
+  }
+  const box = type === "choice" ? element("span", "select", input, icon("chevron-down", { size: 13 })) : long ? element("span", "writes", input) : wrapped("ui-input", input);
+  const node = element("ui-field", "", element("ui-field-label", "", title), box, ...(help && !timed ? [element("small", "", help)] : []));
+  const read = () => type === "choice" ? choices[input.selectedIndex].value : timed ? input.value.replace("T", " ") : input.value;
+  return { name, same, input, node, read };
 }
 
 /**
