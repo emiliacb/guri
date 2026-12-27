@@ -37,5 +37,5 @@ export function avatar(app, name, size = "") {
   return node;
 }
 
-/** The ones that are on the page, when somebody changed theirs. */
-export const paintAvatars = (app) => { for (const node of document.querySelectorAll(".avatar")) paint(app, node); };
+/** The ones that are on the page, when somebody changed theirs. The copy of a card that is carried has no `who`, and stays as it is. */
+export const paintAvatars = (app) => { for (const node of document.querySelectorAll(".avatar")) if (node.who) paint(app, node); };

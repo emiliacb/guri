@@ -64,8 +64,12 @@ export function createCenterPage({ node, app, navigation, on }) {
 
   files.addEventListener("change", async () => {
     const [file] = files.files;
-    if (file) center.setPicture(files.who, await imageData(file));
     files.value = ""; // the same file again is a change too
+    if (!file) return;
+    try { await center.setPicture(files.who, await imageData(file)); } catch ({ message }) {
+      app.state.notice = message;
+      on.redraw();
+    }
   });
   node.append(log, body, note, files);
   node.addEventListener("scroll", wiki.mark, { passive: true });
