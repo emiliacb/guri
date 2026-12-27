@@ -584,15 +584,12 @@ export class Guri extends Db {
     this.editRow("channels", id, clean, by);
     if (other) this.editRow("agents", other.name, { status }, by);
     if (favorite !== undefined) setFavorite(this, person, id, favorite === true);
-    if (pinned !== undefined) this.pin(id, pinned === true, person);
+    if (pinned !== undefined) setFavorite(this, person, id, pinned === true, sidebarsOf(this.config, person).favorites.find((one) => one !== id)); // for a screen without Favorites: they are its pinned conversations, and the last one goes first
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
     else if (before !== undefined) this.place("channels", id, before, this.channelsOf(person).filter((row) => !this.pair(row.path) && parentOf(row.path) === parentOf(path)));
     this.refreshViewOf(path);
     this.onChange();
   }
-
-  /** For a screen without Favorites: they are its pinned conversations, and the last one goes first. */
-  pin(id, pinned, person) { setFavorite(this, person, id, pinned, sidebarsOf(this.config, person).favorites.find((one) => one !== id)); }
 
   /** Puts a private conversation before another one of its level, or at the end, among the ones that are pinned or among the ones that are not. */
   placeTalk(id, before, person) {
@@ -953,5 +950,6 @@ export class Guri extends Db {
 export { runProgram, sizesIn } from "./gateway.js";
 export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
+export { LOAD, LOAD_MS, loadOf } from "./load.js";
 export { WORKSPACE, linesTo, quote, ranOf, scriptOf } from "./shell.js";
 export { Fatal, readJson, writeWhole };
