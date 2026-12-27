@@ -9,6 +9,9 @@ const SIDE = 6; // before it
 const JOB = 48;
 const ONLY = 40; // how high what chooses the agent is
 
+/** The key of what draws a row. */
+export const keyOf = ({ id, part, header }) => id === "me" ? id : `${part ? "work" : "row"} ${part && header ? part : id}`;
+
 const ringed = ({ chosen }) => chosen && { ring: true };
 const optionsOf = ({ id }, where, side) => ["options", id, where, side];
 
@@ -42,7 +45,7 @@ function placeRow(app, item, how, side, sign) {
 }
 
 /** What shows more: all of what a channel has, what is archived in it, or the rows of a state. */
-const moreRow = (item, how, side) => row({ key: `row ${item.id}`, h: ROW, pl: item.header ? SIDE + (item.depth ?? 0) * STEP : SIDE + LEAD + 8 + (item.depth ?? 0) * STEP, pr: 8, gap: 6, radius: 8, wide: true, hover: "hover", role: "button", label: item.title, ...(item.header && { expanded: !item.folded }), ...ringed(how), do: ["row", item.id, side], group: true },
+const moreRow = (item, how, side) => row({ key: keyOf(item), h: ROW, pl: item.header ? SIDE + (item.depth ?? 0) * STEP : SIDE + LEAD + 8 + (item.depth ?? 0) * STEP, pr: 8, gap: 6, radius: 8, wide: true, hover: "hover", role: "button", label: item.title, ...(item.header && { expanded: !item.folded }), ...ringed(how), do: ["row", item.id, side], group: true },
   item.header && row({ w: LEAD, center: true }, icon("chevron-right", { size: 13, turn: item.folded ? 0 : 90 })), text(item.title, { size: 12, color: "faint", lit: "text", ...(item.header && { weight: 600 }) }), (!item.header || item.folded) && text(item.count, { size: 12, color: "faint", tabular: true }));
 
 /** The channel that has all the list. */
@@ -71,9 +74,6 @@ function jobRow(app, { id, title, text: said, part, news, agent = title, unseen,
       (news || unseen > 0) && col({ unhovered: true, key: `yours ${id}`, w: 7, h: 7, radius: 4, fill: "accent", label: "Something new", role: "status" }),
       row({ pin: [0, 0, 0, null], hovered: true }, live && act("stop", `Stop ${agent}`, ["halt", id], { size: 14, help: "Stop it", key: `stop ${id}` }), act("more", "What to do with it", optionsOf({ id }, `more ${id}`, side), { key: `more ${id}`, helpkeys: ["⌃O"] }))));
 }
-
-/** The key of what draws a row. */
-export const keyOf = ({ id, part }) => id === "me" ? id : `${part ? "work" : "row"} ${id}`;
 
 /**
  * What draws a row of a part. All of them say how high they are, because the program puts the next part below without waiting to see this one.

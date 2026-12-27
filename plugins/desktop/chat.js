@@ -21,7 +21,7 @@ import { questionKeys, questionTree } from "./questions.js";
 import { HOME, recentTree, underTop } from "./recent.js";
 import { keyOf } from "./rows.js";
 import { createSettings } from "./settings.js";
-import { sideTree } from "./sides.js";
+import { DRAWER, sideTree } from "./sides.js";
 import { pageKey } from "./pages.js";
 import { createStickers } from "./stickers.js";
 import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
@@ -148,12 +148,13 @@ export function createChat({ app, window, image, address, saved, save }) {
   const moves = () => performance.now() < changed + MOVES_MS;
 
   const SIDES = ["left", "right"];
+  const widthOf = (where) => where === "right" && isNarrow() ? DRAWER : edges.width(where);
   /** Both sidebars, also the ones that are not seen while the mouse has a part that can go there. */
   function drawSides() {
     const drawn = { asked: Object.fromEntries(SIDES.map((where) => [where, isSeen(where) || Boolean(places.hand())])) };
     for (const where of SIDES) drawn[where] = navigation.sidebar(where, drawn.asked[where]);
     drawn.open = Object.fromEntries(SIDES.map((where) => [where, isSeen(where) && drawn[where].groups.length > 0]));
-    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && sideTree(app, where, drawn[where], { width: edges.width(where), home: keysOf("home"), moves: moves(), show: window.show, isList: (id) => navigation.parts.all().some((one) => one.id === id && one.list) }));
+    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), home: keysOf("home"), moves: moves(), show: window.show, isList: (id) => navigation.parts.all().some((one) => one.id === id && one.list) }));
     return drawn;
   }
 
@@ -201,7 +202,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     const isHome = !shownView && channel === null;
     const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: left.focused, ...(isHome && { wide: HOME }) });
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
-      { t: "sides", ...places.now(), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: edges.width("right"), over: isNarrow() }, in: [col({ key: "centre" },
+      { t: "sides", ...places.now(), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },
         headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), keys: keysOf("sidebar"), search: keysOf("search"), room }),
         col({ key: "said", grow: 1, basis: 0, wide: true }, goal, isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree({ ...app, previews: previews.inMessages }, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer])),
       open.right && !right && col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", do: ["side", "right"] }), // not a modal, which would take the keys from the field

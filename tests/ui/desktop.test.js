@@ -162,7 +162,8 @@ test("the field over everything finds a channel, and creates one", async () => {
   await write("termi");
   await key("enter");
   await until(() => said("title") === "#terminal");
-  await press("new channels");
+  await press("more channels");
+  await press("New channel…");
   await write("garden");
   await sees("Create #garden");
   await key("enter");

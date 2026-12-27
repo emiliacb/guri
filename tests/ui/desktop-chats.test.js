@@ -36,7 +36,7 @@ test("each chat is in its part, and not at the left", async () => {
   put("@guri/texts", { state: "working", step: "Reading the notes" });
   put("@guri/photos", { state: "archived", result: "six" });
   await sees("Reading the notes");
-  for (const title of ["Needs attention", "Which price?", "Working now", "Archived"]) expect(shown()).toContain(title);
+  for (const title of ["Agents", "Which price?", "Archived"]) expect(shown()).toContain(title);
   expect(shown()).not.toContain("photos");
   await press("work archived");
   await sees("Goal met, archived");
@@ -48,7 +48,7 @@ test("each chat is in its part, and not at the left", async () => {
 });
 
 test("the buttons of the sidebars are the first and the last of the header, also when they are hidden", async () => {
-  const labels = () => { const { in: all } = desktop.nodes().find((node) => node.key === "header"); return [all[0].label, all.at(-1).label]; };
+  const labels = () => { const { in: all } = desktop.nodes().find((node) => node.key === "header"); return [all[0].in.at(-1).label, all.at(-1).label]; };
   for (const [now, next] of [["Hide", "Show"], ["Show", "Hide"]]) {
     expect(labels()).toEqual([`${now} the left sidebar`, `${now} the right sidebar`]);
     for (const where of ["left", "right"]) await press(`${now} the ${where} sidebar`);
@@ -69,7 +69,7 @@ test("in a narrow window the right sidebar is over the conversation until Escape
 });
 
 test("a sidebar that is hidden is seen while it has the keys", async () => {
-  const label = () => desktop.nodes().find(({ key: name }) => name === "header").in[0].label;
+  const label = () => desktop.nodes().find(({ key: name }) => name === "header").in[0].in.at(-1).label;
   await press("Hide the left sidebar");
   await desktop.hear({ act: ["enter", "left"] });
   await until(() => label() === "Hide the left sidebar");
@@ -98,6 +98,8 @@ test("a chat at the right cannot get another name there, and the keys go on", as
 
 test("the options that the keys open are beside the chat", async () => {
   await desktop.hear({ act: ["enter", "right"] });
+  await key("down"); // who the work is of
+  await key("down");
   await desktop.hear({ act: ["press", "ctrl+o"] });
   await sees("Notify me of");
   const { over } = desktop.nodes().find((node) => node.key === "menu");
@@ -163,13 +165,11 @@ test("a channel inside the conversation with an agent asks for its goal", async 
   expect(guri.chats.has(guri.channelId("guri/emilia/menu"))).toBe(true);
 });
 
-test("the agents at the right have the same air above and below, and no line is over the folded chats", async () => {
+test("every row of a part says how high it is, which is how the program knows where the next part goes", async () => {
   await desktop.hear({ width: 1440 });
-  const all = () => desktop.nodes();
-  await until(() => all().some((node) => node.key === "folded"));
-  const agent = all().find((node) => node.key === "agent all");
-  const holder = all().find((node) => node.in?.some((one) => one.key === "agents"));
-  expect([holder.h, holder.py, holder.sides, agent.h]).toEqual([52, 7, [0, 0, 1, 0], 37]);
-  expect((holder.h - agent.h - holder.sides[2]) / 2).toBe(holder.py);
-  expect(all().find((node) => node.key === "folded").sides).toBeUndefined();
+  const parts = Object.entries(desktop.parts).filter(([name]) => name.startsWith("body "));
+  expect(parts.map(([name]) => name)).toContain("body agents");
+  for (const [name, { in: rows }] of parts) for (const row of rows) expect(row.h, `${name}: ${row.key}`).toBeGreaterThan(0);
+  const groups = desktop.nodes().filter(({ t, open }) => t === "group" && open);
+  for (const { front, rows } of groups) expect(rows).toEqual(desktop.parts[`body ${front}`].in.map(({ h }) => h));
 });

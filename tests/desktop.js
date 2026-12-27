@@ -33,7 +33,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
   let focus;
   let selected; // the field whose text goes away with what is written next
 
-  const nodesOf = (node) => [node, ...(node.t === "part" ? [parts[node.name] ?? {}] : node.in ?? []).flatMap(nodesOf)];
+  const nodesOf = (node) => [node, ...(node.t === "part" ? [parts[node.name] ?? {}] : [...(node.in ?? []), ...(node.tail ? [node.tail] : [])]).flatMap(nodesOf)];
   const nodes = () => ["over", "root"].flatMap((name) => nodesOf(parts[name] ?? {}));
   const textOf = ({ t, s, runs, label }) => t === "head" ? label : s ?? runs?.map((run) => run.s).join("");
   const shown = () => nodes().map(textOf).filter(Boolean).join("\n");

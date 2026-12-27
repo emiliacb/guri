@@ -1,8 +1,9 @@
 /** The two sidebars, with the parts that the person puts in each one, and what is between them. How the parts move is in the program. */
-import { ROW, SPACE, avatar, act, col, edge, icon, part, row, text } from "./elements.js";
+import { FLOATING, ROW, SPACE, avatar, act, col, edge, icon, iconButton, part, row, text } from "./elements.js";
 import { rowsOf } from "./rows.js";
 
 export const LIGHTS = 80; // what the buttons of the window take
+export const DRAWER = 300; // how wide the right sidebar is over the conversation
 
 const NAMES = { left: "The left sidebar", right: "The right sidebar" };
 const bodyName = (id) => `body ${id}`;
@@ -32,17 +33,17 @@ function groupNode(app, group, list, side, isList) {
  * @param {any} app
  * @param {"left" | "right"} side
  * @param {any} list what navigation.sidebar() says
- * @param {{ width: number, home: string, moves: boolean, show: (name: string, tree: any) => void, isList: (id: string) => boolean }} how `home` is the keys that go to the start screen, and `moves` whether its rows are the ones of before, in another place
+ * @param {{ width: number, home: string, moves: boolean, over: boolean, show: (name: string, tree: any) => void, isList: (id: string) => boolean }} how `home` is the keys that go to the start screen, and `moves` whether its rows are the ones of before, in another place. The right one can be `over` the conversation
  */
-export function sideTree(app, side, list, { width, home, moves, show, isList }) {
+export function sideTree(app, side, list, { width, home, moves, over, show, isList }) {
   const { groups, rows, chosen } = list;
   const isLeft = side === "left";
   const made = groups.map((group) => groupNode(app, group, list, side, isList));
   for (const { body, node: { front, open } } of made) if (open) show(bodyName(front), col({ moves, gap: SPACE, wide: true }, body));
-  return col({ key: side, w: width, tall: true, fill: "side", sides: isLeft ? [0, 1, 0, 0] : [0, 0, 0, 1], ...(isLeft ? { pr: 1 } : { pl: 1 }), role: isLeft ? "navigation" : "complementary", label: NAMES[side] },
-    row({ h: 52, pl: isLeft ? LIGHTS - 8 : 8, pr: 10, wide: true, drag: true }, isLeft && row({ key: "home", h: 28, px: 8, radius: 8, hover: "hover", role: "button", label: "guri", help: "Go to the start screen", helpkeys: [home], do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 }))),
+  return col({ key: side, w: width, tall: true, fill: "side", sides: isLeft ? [0, 1, 0, 0] : [0, 0, 0, 1], ...(isLeft ? { pr: 1 } : { pl: 1 }), ...(over && { shadow: FLOATING }), role: isLeft ? "navigation" : "complementary", label: NAMES[side] },
+    row({ h: 52, pl: isLeft ? LIGHTS - 8 : 8, pr: 10, wide: true, drag: true }, isLeft && row({ key: "home", h: 28, px: 8, radius: 8, hover: "hover", role: "button", label: "guri", help: "Go to the start screen", helpkeys: [home], do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 })), over && [col({ grow: 1 }), iconButton("panel-right", "Hide the right sidebar", ["side", "right"])]),
     { t: "places", side, in: made.map(({ node }) => node) },
     isLeft && row({ px: 8, py: 8, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: 9, wide: true, hover: "glance", role: "button", label: app.state.person, do: ["me"], ...(rows[chosen]?.apart === "me" && { ring: true }) },
       avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, weight: 500 }), icon("chevrons-up-down", { size: 15 }))),
-    edge(side));
+    !over && edge(side));
 }

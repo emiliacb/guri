@@ -118,7 +118,7 @@ impl Drawing<'_> {
             if is(front, "ring") && self.ui.by_keys {
                 made = made.border(2.0, self.color("accent"));
             }
-            return self.named(front, made).child(self.tail(&inside, group.tail.clone()));
+            return self.named(front, made.key(key.to_string())).child(self.tail(&inside, group.tail.clone()));
         }
         for tab in &part.tabs {
             if let Some(head) = group.heads.iter().find(|head| string(head, "id") == tab.id) {
