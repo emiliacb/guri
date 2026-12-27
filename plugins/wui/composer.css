@@ -92,7 +92,7 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; 
 [data-by="keys"] nav:has(.chosen) ~ #conversation #field { caret-color: transparent; }
 
 #tools { display: flex; align-items: center; gap: 2px; padding: 4px 8px 8px; }
-#tools .place { height: 32px; font-size: 13px; }
+#tools .host.missing { color: var(--bad); }
 .space { flex: 1; }
 .later { margin-right: 8px; color: var(--quiet); font-size: 12px; }
 .send { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: var(--on); }
@@ -108,7 +108,6 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; 
   footer { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 4px 0 max(0px, 10px - var(--low)); }
   footer > :not(#question) { flex: none; }
   #where, .place { height: 40px; }
-  #tools .place { height: 40px; }
   #where { margin-bottom: 0; }
   .send { width: 40px; height: 40px; border-radius: 11px; }
   #field { font-size: 16px; }

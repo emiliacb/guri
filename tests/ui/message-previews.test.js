@@ -40,6 +40,30 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(close);
 
+test("of a message that stays and starts with ![words](address), the words are what stays", async () => {
+  guri.create("asking", "emilia");
+  guri.join("asking", "guri");
+  holdAll();
+  say(`![the plan of the trip](${at("/card/1-1.png")})\n\nand what I think of it`, "asking", "emilia");
+  say(Array.from({ length: 40 }, (_, i) => `answer ${i}`).join("\n\n"), "asking", "guri");
+  await write("#asking");
+  await opens("#asking");
+  const scrollTo = (top) => value(`document.querySelector("#scroll").scrollTop = ${top}, true`);
+  await scrollTo(0); // it is near the screen, so it is asked for
+  await until(() => value('document.querySelectorAll(".message .waits").length === 1'), "its space is there");
+  await scrollTo(600);
+  await until(() => value('Boolean(document.querySelector("#thread .stuck"))'), "it stays");
+  await Bun.sleep(100);
+  const before = await topOf("answer 20");
+  letGo();
+  await until(() => value('Boolean(document.querySelector(".message .preview .rubric-card"))'), "its card arrived");
+  await Bun.sleep(200);
+  expect(await topOf("answer 20")).toBe(before);
+  expect(await value('((body) => [body.closest(".message").classList.contains("stuck"), getComputedStyle(body, "::after").content, getComputedStyle(body, "::after").opacity])(document.querySelector("#thread .stuck .body"))')).toEqual([true, '"the plan of the trip …"', "1"]);
+  await write("#sales");
+  await opens("#sales");
+});
+
 test("an address alone and one with words are links, and ![words](address) shows its card or its picture", async () => {
   say(`${at("/card/wide.png")} and [words](${at("/card/wide.png")})`);
   say(`Look ![the pot](${at("/card/16-9.png")}) here`);
@@ -76,7 +100,7 @@ test("it is asked once, also when the conversation is drawn again", async () => 
 });
 
 test("a quote, a search and what is over the conversation have only the words", async () => {
-  const [x, y] = await value('(() => { const one = [...document.querySelectorAll(".message .text")].find((one) => one.textContent.startsWith("Look")); one.scrollIntoView({ block: "center" }); const { left, top } = one.getBoundingClientRect(); return [left + 5, top + 5]; })()');
+  const [x, y] = await value('(() => { const one = [...document.querySelectorAll(".message .text")].find((one) => one.textContent.startsWith("Look")); one.closest(".exchange").scrollIntoView(); const { left, top } = one.getBoundingClientRect(); return [left + 5, top + 5]; })()');
   await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   await click(".message:hover .quote");
   await has("#quoting", "ana Look the pot here");
