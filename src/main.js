@@ -37,8 +37,8 @@ const dir = resolve(folder);
 
 /** The gateway, in the process that has all of guri. */
 async function runGateway() {
-  const [{ Guri }, { openGateway }] = await Promise.all([import("./guri.js"), import("./gateway.js")]);
-  const guri = new Guri(dir);
+  const [{ Guri }, { openGateway, messagesKey }] = await Promise.all([import("./guri.js"), import("./gateway.js")]);
+  const guri = new Guri(dir, await messagesKey(dir));
 
   process.on("disconnect", () => process.exit(0)); // the one that watches is not there anymore
   await openGateway(guri, Boolean(key));
@@ -112,9 +112,9 @@ async function main() {
 
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(0)); // so what a bot was running ends too
   if (command === "gateway" || command === "run-gateway") return runGateway();
-  const { openUi, tryOut } = await import("./gateway.js");
+  const { openUi, tryOut, messagesKey } = await import("./gateway.js");
   if (command !== "check") return openUi(command, dir, url);
-  await tryOut(dir);
+  await tryOut(dir, await messagesKey(dir));
   console.log("This code works.");
   process.exit(0);
 }

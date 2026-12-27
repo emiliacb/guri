@@ -5,7 +5,7 @@
 import { Database } from "bun:sqlite";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { connect } from "./client.js";
@@ -16,6 +16,8 @@ import { Plugins, SHARED } from "./plugins.js";
 import { SOCKET, serve } from "./server.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { callsOf } from "./turns.js";
+import { codeKey } from "./sealed.js";
+import { unseal } from "./vault.js";
 import { serveWeb } from "./web.js";
 
 const RELOAD_MS = 300; // without more changes in the code of the screens
@@ -172,6 +174,35 @@ export async function findKey({ name, title, url, env = "" }, ask, change) {
   return key;
 }
 
+/** Where the keychain has the key of the messages. Each folder has its own, or a second guri in this computer would not open. */
+export const keyNameOf = (dir) => ({ service: "guri", name: `messages of ${resolve(dir)}` });
+
+/** Keeps the key of the messages of a folder in the keychain. @returns {Promise<boolean>} false if there is none here */
+const keepKey = (dir, key) => Bun.secrets.set({ ...keyNameOf(dir), value: key.toString("base64") }).then(() => true, () => false);
+
+/**
+ * The key that opens the messages, if the owner encrypted them: the one in the keychain, or the one in GURI_KEY on a server that has
+ * none. It is never in the folder, and the commands of the bots do not get it. When both are lost, GURI_CODE with the recovery code of
+ * the owner opens the copy of it that their row has.
+ * @param {string} dir
+ * @returns {Promise<Buffer | undefined>}
+ */
+export async function messagesKey(dir) {
+  const { GURI_KEY: given, GURI_CODE: code } = process.env;
+  for (const name of ["GURI_KEY", "GURI_CODE"]) delete process.env[name];
+  const saved = given ?? (code ? keyByCode(dir, code) : await Bun.secrets.get(keyNameOf(dir)).catch(() => null));
+  if (code && !given) await keepKey(dir, Buffer.from(saved, "base64"));
+  return saved ? Buffer.from(saved, "base64") : undefined;
+}
+
+/** @returns {string} the key of the messages, from the copy that the recovery code of the owner opens */
+export function keyByCode(dir, code) {
+  const file = new Database(join(dir, "chat.db"), { readonly: true });
+  const [{ gate } = {}] = file.query("SELECT key ->> '$.gate' AS gate FROM agents WHERE key ->> '$.gate' IS NOT NULL").all();
+  file.close();
+  try { return unseal(codeKey(code), "gateway", gate); } catch { throw new Fatal("GURI_CODE is not the recovery code of the owner"); }
+}
+
 /** Runs what the plugins do on their own, without waiting for it. */
 export function openServices(guri) {
   for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) Promise.resolve().then(() => guri.call(path)).catch(({ message }) => console.error(`${path}: ${message}`));
@@ -189,6 +220,8 @@ export async function openGateway(guri, changeKey) {
   if (!guri.owner() && (name || process.stdin.isTTY)) await signUp(guri, terminal.ask, name && { name, password });
   for (const { key } of guri.paths.values()) if (key) guri.keys[key.name] ??= await findKey(key, terminal.ask, changeKey);
   terminal.close();
+  guri.keepKey = (key) => keepKey(guri.dir, key);
+  if (!guri.sealed) console.log("The messages are not encrypted. The owner can do it in the settings, under Encryption.");
   guri.opened = guri.config;
   serve(guri);
   guri.pump();
@@ -207,8 +240,9 @@ export async function openGateway(guri, changeKey) {
 /**
  * Checks that this code works, with a copy of the data and without asking anything to a provider. It throws if it does not.
  * @param {string} dir
+ * @param {Buffer} [key] the one of its messages, if they are encrypted
  */
-export async function tryOut(dir) {
+export async function tryOut(dir, key) {
   const copy = mkdtempSync(join(tmpdir(), "guri-check-"));
   try {
     for (const name of ["config.json", "plugins"]) if (existsSync(join(dir, name))) cpSync(join(dir, name), join(copy, name), { recursive: true });
@@ -217,7 +251,7 @@ export async function tryOut(dir) {
       real.query("VACUUM INTO ?").run(join(copy, "chat.db"));
       real.close();
     }
-    const guri = new Guri(copy);
+    const guri = new Guri(copy, key);
     const person = `check-${Date.now()}`;
     for (const { plugin, function: run } of new Set(guri.models.map(({ path }) => guri.paths.get(path)))) {
       if (typeof (await guri.plugins.load(plugin))[run] !== "function") throw new Error(`the plugin ${plugin} does not export ${run}`);
