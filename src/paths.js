@@ -268,10 +268,11 @@ export function createPaths(guri) {
       run({ channel }, who) {
         if (who.tool) return guri.chats.stop(channel, who);
         const id = channelOf(channel, who);
-        const here = [...guri.turns.values()].filter(({ work }) => work.channel === id).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
+        const here = guri.turnsIn(id).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
         const mine = here.filter(({ author, person }) => !person || [author, guri.owner()].includes(who.person));
         if (here.length && !mine.length) throw new Fatal(`only ${here[0].author} can stop it`, 403);
-        for (const { stop } of mine) stop.abort(who.person);
+        for (const { stop } of mine) stop(who.person);
+        guri.pump();
       },
     },
     "POST /images": { by: "person", params: ["data"], help: "save an image, in base64, and get the mark that names it in a message. It is reduced here if it was not where it was attached", run: ({ data }) => keep(guri.images, data) },

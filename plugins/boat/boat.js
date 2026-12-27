@@ -51,8 +51,8 @@ const DELETED = "the one before was deleted in boat, with its files";
  */
 const machines = new Map();
 /**
- * The starts that wait for each account of boat. They go one after another, and when it has none left all of them wait `until` it has. `blind` if its key cannot read how many are left.
- * @type {Map<string, { queue: any[], going?: boolean, blind?: boolean, refused?: { error: Error & { code: string }, until: number } }>}
+ * The starts that wait for each account of boat. They go one after another, and when it has none left all of them wait `until` it has. `blind` if its key cannot read how many are left, and `room` is how many machines can be on at once.
+ * @type {Map<string, { queue: any[], going?: boolean, blind?: boolean, room?: number, refused?: { error: Error & { code: string }, until: number } }>}
  */
 const accounts = new Map();
 const timers = new Map(); // by the folder of the data, the one of the next machine that goes to sleep
@@ -236,6 +236,7 @@ async function startAll(account) {
         one.who.guri.onNotice(undefined, NO_LIMITS, one.who.guri.owner());
         return {};
       });
+      account.room = limits.maxActiveSandboxes;
       checkStarts(limits);
       if (limits.activeSandboxes >= limits.maxActiveSandboxes) throw Object.assign(new Error("boat: too many machines at once (limit_reached)"), { code: "limit_reached", passing: true, reason: REASONS.limit_reached });
       const made = await one.act();
@@ -414,6 +415,9 @@ function up(who, seconds, again) {
 }
 
 // ─── The paths ───────────────────────────────────────────────────────────────────────────────────
+
+/** host/boat/room: what boat said last, and nothing before the first start. */
+export const room = (_, who) => accountOf(who).room;
 
 /** host/boat/wake. It starts no machine: one that is on stays for longer, because its agent is asked something. */
 export async function wake(_, who) {

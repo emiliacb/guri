@@ -1,5 +1,5 @@
 /** What a conversation shows, the same way in every screen. The browser loads this file too. */
-import { machineText } from "./machines.js";
+import { QUEUED, machineText } from "./machines.js";
 
 const TOGETHER_MS = 5 * 60_000; // two messages of the same author closer than this are one block
 
@@ -27,7 +27,7 @@ export const activityOf = ({ count, last }) => count ? `${count} message${count 
 export const answersOf = ({ count }) => `${count} answer${count === 1 ? "" : "s"}`;
 
 /** What a bot is doing, with a mark that moves. */
-export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.machine ? machineText(work.machine) : `${work.tool ? `using ${work.tool}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s`} · Esc stops it`;
+export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.queued ? QUEUED : work.machine ? machineText(work.machine) : `${work.tool ? `using ${work.tool}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s`} · Esc stops it`;
 
 /** Each reply goes after the last message it had read, and not after the ones that arrived while it was made. */
 function inOrder(messages) {
