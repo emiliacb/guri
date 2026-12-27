@@ -191,8 +191,8 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
 export function turnOn(boat, options = {}, dir = createData()) {
   const guri = createGuri(dir);
   if (!guri.agent("helper")) guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  Object.assign(guri.config, { boat: { url: boat.url, ...options } });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.plugins = { boat: { url: boat.url, ...options } };
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   guri.keys["boat-api-key"] = "boat_test";
   guri.readPaths();

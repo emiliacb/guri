@@ -1,11 +1,10 @@
 {
-  "about": { "title": "Containers", "help": "A container of its own for each agent, in the computer of the gateway or in yours", "loses": "The agents that run in one do not answer until each person chooses another place next to where they write. The computer of the gateway is only for you, and there they run as you." },
+  "about": { "title": "Containers", "help": "A container of its own for each agent, in the computer of the gateway or in yours", "loses": "The agents that run in one do not answer until each person chooses another place next to where they write. The computer of the gateway is only for you, and there they run as you.", "fields": ["program", "image", "idle_seconds"] },
   "host/containers/run": { "function": "run", "title": "Containers", "help": "run a program for a bot in its container", "when": "containers" },
   "host/containers/wake": { "function": "wake", "help": "leave the container of a bot on for longer", "when": "containers" },
   "host/containers/turn": { "function": "turn", "help": "run a turn of a bot in its container", "when": "containers" },
   "host/containers/list": { "function": "list", "help": "what the container of each bot does", "when": "containers" },
   "host/containers/place": { "function": "place", "help": "what a bot has to know of its container", "when": "containers" },
-  "host/containers/people": { "function": "people", "help": "nobody, if there is no program of containers here", "when": "containers" },
   "host/computer/run": { "function": "runFar", "title": "My computer", "help": "run a program for a bot in a computer of its person", "when": "computers" },
   "host/computer/turn": { "function": "turnFar", "help": "run a turn of a bot in a computer of its person", "when": "computers" },
   "host/computer/list": { "function": "listFar", "help": "what the container of each bot does in the computers", "when": "computers" },

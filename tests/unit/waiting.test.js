@@ -15,7 +15,7 @@ afterEach(() => { setSystemTime(); });
 function create(dir) {
   const guri = createGuri(dir);
   if (!guri.agent("helper")) guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, bots: ["guri", "helper"] } });
   return guri;
 }
 /** guri opens the chat of helper. */

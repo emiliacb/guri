@@ -29,8 +29,8 @@ export function openContainers() {
 export function turnOn({ program }, options = {}, dir = createData()) {
   const guri = createGuri(dir);
   if (!guri.agent("helper")) guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  Object.assign(guri.config, { containers: { program, ...options } });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.plugins = { containers: { program, ...options } };
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   guri.readPaths();
   return guri;

@@ -9,7 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal, WORKSPACE, cut, quote, ranOf, runProgram, scriptOf } from "guri";
 
-/** What "containers" can change in config.json. */
+/** What "plugins.containers" can change in config.json. */
 const SETTINGS = { program: "docker", image: "node:24", idle_seconds: 1_800 };
 const START_SECONDS = 600; // the first time the image has to come
 const SPARE_SECONDS = 10;
@@ -185,9 +185,6 @@ export function describe(where) {
 
 /** host/containers/place */
 export const place = (_, { bot, settings }) => ({ text: describe(`made from the image ${settingsOf({ settings }).image}`), commands: `in a container of ${bot}` });
-
-/** host/containers/people. A gateway can have the containers only in the computers of the people. */
-export const people = (_, { settings }) => Bun.which(settingsOf({ settings }).program) ? undefined : [];
 
 export { openComputer } from "./computer.js";
 export { addCode, joinComputer, listFar, options, peopleFar, placeFar, remove, results, runFar, stream, turnFar } from "./computers.js";

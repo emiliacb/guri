@@ -11,10 +11,10 @@ One Linux container for each agent in each channel and for each person, in the c
 Install docker, podman or [the container of Apple](https://github.com/apple/container), open it, and add this to `config.json`:
 
 ```json
-"containers": { "program": "docker", "image": "node:24", "idle_seconds": 1800 }
+"plugins": { "containers": { "program": "docker", "image": "node:24", "idle_seconds": 1800 } }
 ```
 
-All three are optional, so `"containers": {}` is enough. `program` is `docker`, `podman`, `container`, or the path of one. The first time it downloads the `image`, which can be any one with bash, the `timeout` of coreutils and node. The commands run as the user of the image. An agent that is a program, like a coding CLI, needs an image that has it.
+All three are optional, so `"plugins": { "containers": {} }` is enough. `program` is `docker`, `podman`, `container`, or the path of one. The first time it downloads the `image`, which can be any one with bash, the `timeout` of coreutils and node. The commands run as the user of the image. An agent that is a program, like a coding CLI, needs an image that has it.
 
 A new `image` is only for the containers that are made after it.
 

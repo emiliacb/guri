@@ -13,7 +13,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal, WORKSPACE, cut, linesTo, quote, ranOf, scriptOf } from "guri";
 
-/** What "boat" can change in config.json. */
+/** What "plugins.boat" can change in config.json. */
 const SETTINGS = { url: "https://boat.dev/api/v1", type: "small", idle_seconds: 1_800 };
 const HOME = "/home/user"; // boat saves all of /home when a machine stops
 const MAX_SECONDS = 590; // boat gives a command 600 at most, and the machine has to stop it before

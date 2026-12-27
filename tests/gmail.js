@@ -166,7 +166,7 @@ export function mailOf(id, { from = "Bo <bo@example.com>", subject = "Hello", te
 
 /** A gateway that has the client of the false Google. */
 export function useGoogle(guri) {
-  guri.saveConfig(guri.config = { ...guri.config, google: { client_id: CLIENT.id } });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { google: { client_id: CLIENT.id } } });
   guri.opened = guri.config;
   guri.keys["gmail-client-secret"] = CLIENT.secret;
   guri.readPaths();
