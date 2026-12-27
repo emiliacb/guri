@@ -209,7 +209,7 @@ export function createChats(guri) {
     // Together, so closing in the middle does not leave a channel without what has to be done in it.
     const channel = guri.db.transaction(() => {
       const id = guri.channelId(path);
-      guri.sql("UPDATE channels SET goal = ? WHERE id = ?", goal, id);
+      guri.startGoal(id, goal);
       guri.dispatch({ channel: from, author, content: { text: "opened a chat", child: id } });
       guri.dispatch({ channel: id, author, content: { text, ...sent, [SAVED]: { from, waits } } });
       return id;
@@ -292,7 +292,7 @@ export function createChats(guri) {
     const { opening } = known.get(channel);
     const as = column === "done" ? "done" : skips ? "skipped" : undefined;
     release(channel);
-    guri.change("channels", channel, by, ...(skips ? [{ skipped: false }, { skipped: true }] : [{ archived: false }, { archived: true }]), () => guri.sql("UPDATE messages SET content = jsonb_set(content, '$.archived', jsonb(?)) WHERE id = ?", JSON.stringify({ id: guri.lastId(), at: Date.now(), by, as }), opening.id));
+    guri.change("channels", channel, by, ...(skips ? [{ skipped: false }, { skipped: true }] : [{ archived: false }, { archived: true }]), () => guri.alter(opening.id, { archived: { id: guri.lastId(), at: Date.now(), by, as } }));
     read(channel);
     for (const { work, stop } of guri.turns.values()) if (work.channel === channel) stop.abort(person); // also when an agent does it for them, or it would be a failure to tell them of
     if (as !== "done") for (const one of openedIn(known.get(channel))) if (rowOf(one).column !== "done") putAway(one, person, by);
@@ -317,7 +317,8 @@ export function createChats(guri) {
 
   /** A person starts one without what it waited for. */
   function startAnyway(channel) {
-    guri.sql(`UPDATE messages SET content = jsonb_set(content, '$.${SAVED}.anyway', ?) WHERE id = ?`, Date.now(), known.get(channel).opening.id);
+    const { opening } = known.get(channel);
+    guri.alter(opening.id, { [SAVED]: { anyway: Date.now() } });
     read(channel);
     guri.pump();
     guri.onChange();
