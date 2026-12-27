@@ -14,6 +14,8 @@ const REQUEST_MS = 15_000; // Bun's client has no limit of time
 const ADDRESS_S = 3_600;
 const MACHINE = await Bun.file(new URL("machine.js", import.meta.url)).text();
 const newKey = () => randomBytes(32).toString("base64");
+const KEPT = 3; // the last copies of each computer
+const DAYS = 7; // and the last one of each of the last days that have copies
 const COPY_AFTER_S = 60;
 const COPY_AFTER_MOST_S = 600; // the pass of pass/keep ends after 15 minutes
 const NEW = "guri-files: this computer is new";
@@ -28,15 +30,41 @@ export function masterOf(dir) {
   return Buffer.from(readFileSync(keyFile(dir), "utf8").trim(), "base64");
 }
 
+/** The bucket as the settings say it, with the key that opens the records, and `soon`, which gives up on a request: Bun's client has no limit of time. */
+export function bucketOf({ settings, key, dir, wait = REQUEST_MS }) {
+  const { endpoint, bucket, access_key_id: accessKeyId, region } = settings;
+  const s3 = new Bun.S3Client({ endpoint, bucket, accessKeyId, secretAccessKey: key, region });
+  const soon = (promise) => Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error("the bucket does not answer")), wait).unref())]);
+  return { s3, soon, master: masterOf(dir) };
+}
+
+/** What is under a folder of the bucket, in the order of the names. */
+export async function listed({ s3, soon }, prefix) {
+  const found = [];
+  for (let startAfter; ;) {
+    const { contents = [], isTruncated } = await soon(s3.list({ prefix, startAfter }));
+    found.push(...contents);
+    if (!isTruncated) return found;
+    startAfter = found.at(-1).key;
+  }
+}
+
+/** Runs machine.js in the computer and reads its answer. */
+export async function inMachine(run, what, values) {
+  const { code, output, errors = "" } = await run({ command: ["node", "-e", MACHINE], input: JSON.stringify({ what, ...values }), seconds: SECONDS });
+  let answer;
+  try { answer = JSON.parse(output); } catch { throw new Error(`the program of the copy ended with code ${code}: ${errors.slice(-200)}`); }
+  if (answer.error) throw new Error(answer.error);
+  return answer;
+}
+
 /**
  * @param {{ settings: { endpoint: string, bucket: string, access_key_id: string, region?: string, pause?: boolean }, key: string, dir: string,
  *   part?: number, limit?: number, wait?: number, skel?: string, run: (program: { command: string[], input: string, seconds: number }) => Promise<{ code?: number, output: string, errors?: string }> }} options `run` runs a program in the computer
  */
 export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, wait = REQUEST_MS, skel = "/etc/skel" }) {
-  const { endpoint, bucket, access_key_id: accessKeyId, region, pause = true } = settings;
-  const s3 = new Bun.S3Client({ endpoint, bucket, accessKeyId, secretAccessKey: key, region });
-  const master = masterOf(dir);
-  const soon = (promise) => Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error("the bucket does not answer")), wait).unref())]);
+  const { pause = true } = settings;
+  const { s3, soon, master } = bucketOf({ settings, key, dir, wait });
   const folderOf = ({ bot, channel, starter, person }) => createHmac("sha256", master).update(`${bot}/${channel}/${starter ?? person}`).digest("hex").slice(0, 32);
 
   const cipher = () => crypto.subtle.importKey("raw", master, "AES-GCM", false, ["encrypt", "decrypt"]);
@@ -60,33 +88,44 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     await write("key", { guri: 1 });
   }
 
-  /** The name of the last record of a computer. */
-  async function lastOf(who) {
-    let last;
-    for (let startAfter; ;) {
-      const { contents = [], isTruncated } = await soon(s3.list({ prefix: `${folderOf(who)}/records/`, startAfter }));
-      last = contents.at(-1)?.key ?? last;
-      if (!isTruncated) return last;
-      startAfter = last;
+  const recordsOf = async (who) => (await listed({ s3, soon }, `${folderOf(who)}/records/`)).map(({ key }) => key);
+
+  /** Deletes the copies that are neither of the last ones nor the last of a day. A record goes before what it names, so none is left without its files. */
+  async function forget(who, made) {
+    const records = await recordsOf(who);
+    const idOf = (name) => name.split("/").at(-1);
+    const ofDay = [...new Map(records.map((name) => [idOf(name).slice(0, 10), name])).values()].slice(-DAYS);
+    const kept = new Set([...records.slice(-KEPT), ...ofDay, made]);
+    const old = records.filter((name) => !kept.has(name));
+    if (!old.length) return;
+    const needed = new Set();
+    for (const name of kept) {
+      const { index, packs } = await read(name);
+      for (const one of [index, ...Object.values(packs)]) needed.add(one.name);
+    }
+    for (const name of old) await soon(s3.delete(name));
+    const folder = folderOf(who);
+    const recent = idAt(Date.now() - 3_600_000); // what is newer can be of a copy that another gateway is still sending
+    for (const kind of ["index", "packs"]) {
+      for (const { key } of await listed({ s3, soon }, `${folder}/${kind}/`)) {
+        const id = key.split("/")[2];
+        if (id < recent && !needed.has(`${folder}/${kind}/${id}`)) await soon(s3.delete(key));
+      }
     }
   }
 
-  async function machine(what, values) {
-    const { code, output, errors = "" } = await run({ command: ["node", "-e", MACHINE], input: JSON.stringify({ what, ...values }), seconds: SECONDS });
-    let answer;
-    try { answer = JSON.parse(output); } catch { throw new Error(`the program of the copy ended with code ${code}: ${errors.slice(-200)}`); }
-    if (answer.error) throw new Error(answer.error);
-    return answer;
-  }
+  const machine = (what, values) => inMachine(run, what, values);
 
   const partsOf = (pack, count, method) => Array.from({ length: count }, (_, n) => s3.presign(`${pack.name}/${n}`, { method, expiresIn: ADDRESS_S }));
 
   /** @returns {Promise<object | undefined>} the record of the copy, or nothing if nothing changed */
   async function copy(who) {
     await check();
-    const last = await lastOf(who);
+    const last = (await recordsOf(who)).at(-1);
     const before = last ? await read(last) : undefined;
-    const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomBytes(4).toString("hex")}`;
+    // It sorts after the last one even if the clock that made that one was ahead of this one.
+    const then = last ? Date.parse(last.split("/").at(-1).slice(0, 24).replace(/-(\d\d)-(\d\d)-(\d+)Z/, ":$1:$2.$3Z")) : 0;
+    const id = `${idAt(Math.max(Date.now(), then + 1))}-${randomBytes(4).toString("hex")}`;
     const pack = { name: `${folderOf(who)}/packs/${id}`, key: newKey() };
     const index = `${folderOf(who)}/index/${id}`;
     const done = await machine("copy", {
@@ -102,13 +141,14 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     if (Object.values(packs).includes(undefined)) throw new Error("the computer names a copy that is not there");
     const record = { id, part, index: { name: index, key: pack.key }, packs };
     await write(`${folderOf(who)}/records/${id}`, record);
+    await forget(who, `${folderOf(who)}/records/${id}`).catch(() => {}); // the copy is made; the next one tries again
     return record;
   }
 
   /** Brings the last copy to a computer that does not have it yet. */
   async function back(who) {
     await check();
-    const last = await lastOf(who);
+    const last = (await recordsOf(who)).at(-1);
     if (!last) return machine("back", {});
     const { id, part, index, packs } = await read(last);
     return machine("back", {
@@ -119,8 +159,10 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     });
   }
 
-  return { copy, back };
+  return { check, copy, back };
 }
+
+const idAt = (time) => new Date(time).toISOString().replace(/[:.]/g, "-");
 
 function computerOf({ dir, bot, channel, starter, person }) {
   const name = `${dir} ${bot}/${channel}/${starter ?? person}`;
@@ -193,7 +235,9 @@ export async function run(program, who) {
   }
 }
 
-/** GET /files, in the settings of the owner. */
+export { list, open, share, unshare } from "./shares.js";
+
+/** GET /files/settings */
 export function settings(_, { dir }) {
   masterOf(dir);
   return { title: "Files", options: [{ name: "key", type: "text", title: "The key of the copies", value: keyFile(dir), help: "The copies of the computers open only with this file. Keep another copy of it apart: without it they do not open, and nobody can make it again" }] };

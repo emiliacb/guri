@@ -14,7 +14,7 @@ import { pageRows } from "./pages.js";
 import { createLists, headOf } from "./lists.js";
 import { createMoving } from "./moving.js";
 import { createParts } from "./parts.js";
-import { byId, channelIn, line, titleOf, viewOf } from "./view.js";
+import { addressOf, byId, channelIn, line, titleOf, viewOf } from "./view.js";
 
 const isDirect = ({ name }) => name.startsWith("@");
 const isFresh = ({ unseen, news }) => unseen > 0 || news;
@@ -66,7 +66,7 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(id: number) => boolean} [options.retitled] writes another name of a channel somewhere else than in its row, if it says so
  * @param {(part: string, step: 1 | -1) => void} [options.resize] shows a row more or fewer of a part, in a UI that has them for the keys
  */
-export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), whole = false, shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], mine = () => [], retitled = () => false, adds, told, resize }) {
+export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), whole = false, shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], mine = () => [], retitled = () => false, adds, told, resize, opens }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -345,7 +345,10 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     }
     if (!stays) side = undefined;
     state.notice = "";
+    if (typeof action.open === "string") return void opens()(action.open);
+    const show = action.open && opens(); // before the path answers: a browser opens a tab only while the press lasts
     edit(path, input).then((output) => {
+      show?.(addressOf(output?.open));
       if (Number.isInteger(output?.join)) go(output.join);
       if (view) app.refresh(view);
     });
@@ -387,8 +390,11 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     else {
       if (!stays && !row.stays) side = undefined;
       if (apart !== "favorite") state.favorite = undefined;
-      if (does) does(clicked);
-      else go(id);
+      if (does) return does(clicked);
+      const has = clicked && more && !apart && !row.back;
+      if (has && id === state.channel && !centerOpen()) return unfold(row, !opened(row)); // a click on the open one folds what is inside
+      if (has && state.unfolded[id]?.open === false) delete state.unfolded[id]; // and one that opens it shows that again
+      go(id);
     }
   }
 
