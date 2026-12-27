@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Db } from "../../src/db.js";
 import SCHEMA from "../../src/schema.sql" with { type: "text" };
 import { convert } from "../../src/locks.js";
-import { newKey, newPair, placeOf, sealTo, show } from "../../src/sealed.js";
+import { CLOSED, newKey, newPair, placeOf, sealTo, show } from "../../src/sealed.js";
 import { keyOf, newSalt } from "../../src/vault.js";
 import { newFolder } from "../folders.js";
 import { createGuri, close as closeGuri } from "../setup.js";
@@ -220,6 +220,32 @@ test("what a message said before is sealed too", () => {
   expect(db.find("m.content ->> '$.stopped' IS NOT NULL")).toHaveLength(1);
   close(db);
   for (const word of ["walruses", "narwhals", "belugas"]) expect(outside(db.dir)).not.toContain(word);
+});
+
+test("the goal and the description are sealed too, with what they were, and nobody changes them while they are closed", () => {
+  const db = create();
+  const { channel: id } = say(db, "home/trip", "we go");
+  db.startGoal(id, "find the walruses");
+  db.editRow("channels", id, { goal: "find the narwhals", description: "by the fjord", status: null, deadline: "2027-01-31" }, "ana");
+  const read = (from) => from.channelRows().find((row) => row.id === id);
+  expect(read(db)).toEqual({ id, path: "home/trip", goal: "find the narwhals", description: "by the fjord", deadline: "2027-01-31" });
+  expect(db.logOf("channels", id).map(({ was }) => was)).toEqual([{ goal: "find the walruses", description: null, deadline: null }]);
+  const had = db.sql("SELECT goal FROM channels WHERE id = ?", id)[0].goal;
+  db.locks.renew(db.channelId("home"));
+  expect(db.sql("SELECT goal FROM channels WHERE id = ?", id)[0].goal).not.toBe(had);
+  expect([read(db).goal, db.logOf("channels", id)[0].was.goal]).toEqual(["find the narwhals", "find the walruses"]);
+  close(db);
+  for (const word of ["walruses", "narwhals", "fjord"]) expect(outside(db.dir)).not.toContain(word);
+
+  const again = create(db.dir);
+  expect(read(again).goal).toBe("find the narwhals");
+  again.locks.open.clear();
+  expect(read(again)).toMatchObject({ goal: CLOSED, description: CLOSED, deadline: "2027-01-31" });
+  expect(again.logOf("channels", id)[0].was).toEqual({ goal: CLOSED, description: null, deadline: null });
+  expect(() => again.editRow("channels", id, { goal: "mine" }, "ana")).toThrow("is closed until");
+  again.editRow("channels", id, { deadline: null }, "ana");
+  expect(read(again).deadline).toBeUndefined();
+  close(again);
 });
 
 test("a field inside another one is taken away, as in a database in clear", () => {

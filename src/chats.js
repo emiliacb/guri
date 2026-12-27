@@ -207,7 +207,7 @@ export function createChats(guri) {
     // Together, so closing in the middle does not leave a channel without what has to be done in it.
     const channel = guri.db.transaction(() => {
       const id = guri.channelId(path);
-      guri.sql("UPDATE channels SET goal = ? WHERE id = ?", goal, id);
+      guri.startGoal(id, goal);
       guri.dispatch({ channel: from, author, content: { text: "opened a chat", child: id } });
       guri.dispatch({ channel: id, author, content: { text, ...sent, [SAVED]: { from, waits } } });
       return id;

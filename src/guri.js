@@ -746,7 +746,7 @@ export class Guri extends Db {
     }
     this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
-    if (goal.trim()) this.sql("UPDATE channels SET goal = ? WHERE id = ?", goal.trim(), id);
+    if (goal.trim()) this.startGoal(id, goal.trim());
     if (inside) this.dispatch({ channel: this.channelId(parentOf(path)), author: by, content: { text: "opened a subchannel", child: id } });
     return id;
   }

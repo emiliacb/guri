@@ -9,7 +9,7 @@
  * the gateway, and so has each public key: what somebody put in the file is not taken for them.
  */
 import { Fatal } from "./db.js";
-import { codeKey, hide, newCode, newKey, newPair, openWith, placeOf, pubOf, sealTo, show, stampOf } from "./sealed.js";
+import { codeKey, hide, hideWords, newCode, newKey, newPair, openWith, placeOf, pubOf, sealTo, show, showWords, stampOf } from "./sealed.js";
 import { seal, unseal } from "./vault.js";
 
 const PAGE = 1_000; // the messages that are sealed again at a time, so a long channel does not have to fit in memory
@@ -193,12 +193,18 @@ export class Locks {
   }
 
   /**
-   * Seals again the messages of some channels, and what each one had before, some at a time.
+   * Seals again the words and the messages of some channels, and what each one had before. The messages go some at a time.
    * @param {number[]} [channels] all of them without it
    * @param {Buffer} [from] the key that they have. Without it they are in clear
    * @param {(path: string) => Buffer} keyFor
    */
   reseal(channels, from, keyFor) {
+    for (const { id, path, log, ...words } of this.db.sql("SELECT id, path, goal, description, json(log) AS log FROM channels WHERE coalesce(goal, description, log) IS NOT NULL")) {
+      if (channels && !channels.includes(id)) continue;
+      const turn = (stored, when) => hideWords(keyFor(path), id, from ? showWords(from, id, stored, when) : stored, when);
+      const { goal, description } = turn(words);
+      this.db.sql("UPDATE channels SET goal = ?, description = ?, log = jsonb(?) WHERE id = ?", goal, description, log && JSON.stringify(JSON.parse(log).map((entry) => ({ ...entry, was: turn(entry.was, entry.at) }))), id);
+    }
     const page = (after) => this.db.sql(`${ROWS} WHERE m.id > $after AND ($channels IS NULL OR m.channel IN (SELECT value FROM json_each($channels))) ORDER BY m.id LIMIT ${PAGE}`, { after, channels: channels ? JSON.stringify(channels) : null });
     for (let rows = page(0); rows.length; rows = page(rows.at(-1).id)) {
       for (const { path, ...row } of rows) this.db.sql("UPDATE messages SET content = jsonb(?), log = jsonb(?) WHERE id = ?", ...resealed(row, from, keyFor(path)), row.id);

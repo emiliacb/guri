@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS channels (
   -- put it: to do, in progress, blocked or done. Something new in the chat empties it.
   status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What has to be true for it to be done. The bots get this and the rest of the row each time that they answer in the channel.
+  -- In a sealed database this, the description, and what the log has of both open only with the key of the channel.
   goal TEXT,
   -- Anything else that is good to know about it.
   description TEXT,

@@ -23,6 +23,28 @@ export const newKey = () => randomBytes(32);
  */
 export const placeOf = ({ channel, id, writer, at }, when) => `message ${channel} ${id} ${writer} ${at}${when ? ` ${when}` : ""}`;
 
+function sealJson(key, place, value) {
+  const text = JSON.stringify(value);
+  const size = Buffer.byteLength(text);
+  return seal(key, place, text + " ".repeat(Math.ceil(size / BLOCK) * BLOCK - size));
+}
+
+/** What a channel has that is sealed. Its path, its status and its dates are in clear. */
+export const WORDS = ["goal", "description"];
+const wordsAt = (id, field, when) => `channel ${id} ${field}${when ? ` ${when}` : ""}`;
+/** What a person reads in the place of what is not open. */
+export const CLOSED = "Closed until one of its people logs in with their password";
+
+/**
+ * Seals the words of a channel, or the ones that it had before the change of `when`. The other fields stay as they are.
+ * @param {Buffer} key of the channel
+ * @param {number} id
+ * @param {Record<string, any>} fields
+ */
+export const hideWords = (key, id, fields, when) => Object.fromEntries(Object.entries(fields).map(([field, value]) => [field, WORDS.includes(field) && value ? sealJson(key, wordsAt(id, field, when), value) : value]));
+/** It throws if one of them was not sealed there with that key. */
+export const showWords = (key, id, fields, when) => Object.fromEntries(Object.entries(fields).map(([field, value]) => [field, WORDS.includes(field) && value ? JSON.parse(unseal(key, wordsAt(id, field, when), value)) : value]));
+
 /**
  * @param {Buffer} key of the channel
  * @param {string} place
@@ -30,9 +52,7 @@ export const placeOf = ({ channel, id, writer, at }, when) => `message ${channel
  */
 export function hide(key, place, content) {
   const copy = Object.entries(content).filter(([, value]) => value !== undefined).map(([field, value]) => [field, isClear(field, value) ? value : HIDDEN]);
-  const text = JSON.stringify(content);
-  const size = Buffer.byteLength(text);
-  return { ...Object.fromEntries(copy), sealed: seal(key, place, text + " ".repeat(Math.ceil(size / BLOCK) * BLOCK - size)) };
+  return { ...Object.fromEntries(copy), sealed: sealJson(key, place, content) };
 }
 
 /** It throws if the key or the place is another one, and if there is nothing sealed: what was put there in clear is of nobody. */
