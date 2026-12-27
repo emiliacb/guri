@@ -27,7 +27,7 @@ export const moveField = (center, line, step) => moveIn(line, step, scrolls.get(
 /** The rows that fit, from where it is scrolled to, with the wheel and what is being written in sight. */
 function inSight(at, { rows, field }, height, width) {
   at.most = Math.max(0, rows.length - height);
-  if (field) at.top = Math.min(field[0] - 1, Math.max(at.top, field[1] + 1 - height));
+  if (field) at.top = Math.min(field[0] - 1, Math.max(at.top, field[1] + 2 - height));
   at.top = Math.max(0, Math.min(at.most, at.top));
   if (!at.most) return rows;
   const wheel = (step) => { at.top += step * WHEEL_ROWS; };
