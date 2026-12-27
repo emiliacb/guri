@@ -31,7 +31,7 @@ async function reopen(text, between) {
   await still();
   await value('sessionStorage.removeItem("emptied"), window.old = true');
   guri.close();
-  await until(() => value('document.body.textContent.includes("the gateway stopped")'), "it was seen");
+  await until(() => value('document.body.textContent.includes("Connecting again")'), "it was seen");
   between?.();
   guri.send(text, { channel: guri.channelId("sales"), author: "emilia" });
   guri.close = serve(guri);
@@ -56,7 +56,7 @@ test("what a view shows is asked for again, without loading the page", async () 
   await still();
   await value("window.old = true");
   guri.close();
-  await until(() => value('document.body.textContent.includes("the gateway stopped")'), "it was seen");
+  await until(() => value('document.body.textContent.includes("Connecting again")'), "it was seen");
   guri.create("opened while away", "emilia");
   guri.close = serve(guri);
   await until(() => value('document.body.textContent.includes("opened while away")'), "the view has it", 10_000);
@@ -77,10 +77,10 @@ test("an empty channel stays when what it has cannot be asked for again", async 
   await cutNext("/messages");
   await value("window.old = true");
   guri.close();
-  await until(() => value('document.body.textContent.includes("the gateway stopped")'), "it was seen");
+  await until(() => value('document.body.textContent.includes("Connecting again")'), "it was seen");
   for (let i = 0; i < 1_010; i++) guri.dispatch({ channel: guri.channelId("sales"), author: "emilia", content: { text: `more ${i}` } });
   guri.close = serve(guri);
-  await until(() => value('window.cut && !document.body.textContent.includes("the gateway stopped")'), "it is back", 10_000);
+  await until(() => value('window.cut && !document.body.textContent.includes("Connecting again")'), "it is back", 10_000);
   await still();
   guri.send("said in the quiet one", { channel: guri.channelId("quiet"), author: "emilia" });
   await until(() => value('document.querySelector("#thread").textContent.includes("said in the quiet one")'), "it is still there");
@@ -106,7 +106,7 @@ test("with another code of the page it is loaded again, and never shows the empt
   await reopen("after the new code");
   await value("window.old = true");
   guri.close();
-  await until(() => value('document.body.textContent.includes("the gateway stopped")'), "it was seen");
+  await until(() => value('document.body.textContent.includes("Connecting again")'), "it was seen");
   utimesSync(join(ROOT, "plugins", "wui", "page.js"), new Date(), new Date());
   await Bun.sleep(1_500); // the server of the page opens again when its code changes, and a page that it is loading then would lose a file
   guri.close = serve(guri);

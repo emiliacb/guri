@@ -21,7 +21,7 @@ test("what a terminal missed is one notification, without the channel that is in
   await terminal.press("#terminal\r", "\x1b[I");
   await until(() => guri.attention.isLooking("emilia", guri.channelId("terminal")));
   guri.close();
-  await terminal.sees("the gateway stopped");
+  await terminal.sees("Connecting again");
   terminal.output = "";
   for (const path of ["sales", "trips", "sales", "sales", "terminal"]) write(path);
   guri.close = serve(guri);
