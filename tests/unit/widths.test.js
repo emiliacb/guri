@@ -14,7 +14,7 @@ test("the sidebars have the width that the person asked for, between the least a
 
 test("on a small screen the conversation keeps its place, and the right sidebar is the first one to give it", () => {
   expect(now({ left: 400, right: 400 }, 1140, both)).toEqual([400, 300]);
-  expect(now({ left: 420, right: 480 }, 1100, both)).toEqual([420, 220]);
+  expect(now({ left: 420, right: 480 }, 1100, both)).toEqual([420, 240]);
   expect(now({ left: 420 }, 760, { left: true, right: false })).toEqual([320, 264]);
   expect(widthsOf(PIXELS, {}, 1100, both)).toMatchObject({ left: { most: 396 }, right: { most: 412 } });
 });
