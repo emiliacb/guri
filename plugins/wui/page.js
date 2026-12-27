@@ -103,7 +103,7 @@ function openChat(app) {
         redraw();
         return true;
       }
-      if (!side && ["enter", "e"].includes(key) && changeChosen()) return true;
+      if (!side && (key === "enter" || (key === "e" && navigation.center.takesLetters())) && changeChosen()) return true;
       if (key === "?" && (phone.matches || (!side && touch.matches))) { // it is only written
         if (side) release();
         return false;
@@ -417,6 +417,7 @@ function openChat(app) {
   document.addEventListener("visibilitychange", redraw);
   scroll.addEventListener("click", ({ target }) => {
     if (target.closest("button, a, form")) return;
+    navigation.center.forget();
     navigation.close();
     if (getSelection().isCollapsed) focusField();
   });

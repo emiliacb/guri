@@ -50,10 +50,11 @@ function aboutOf({ changed, verified }) {
  * @param {boolean} [options.showsHalf] whether a page has on the screen what is half written in it, and not what is saved
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false }) {
+export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
+  let marked; // where the arrows chose, when it is not the conversation and the screen is `pointed` at with a mouse: there nothing is chosen until they do
   let naming; // the field for the name of a new page
   let held; // the `id` of the card that the arrows move, and the column `to` where they took it
   let moving; // the same for one that was left there, until the board says it. With `was`, the columns from before
@@ -89,7 +90,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
 
   function openLog(place) {
     unfolded.clear();
-    at = undefined;
+    at = marked = undefined;
     changes.ask(place);
     Object.assign(state, { center: { log: place }, notice: "" });
   }
@@ -97,7 +98,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   /** Who somebody is, in the place of the conversation. Nothing for a name that nobody has, like the one of guri. */
   function openProfile(name) {
     if (!app.agents().some((one) => one.name === name)) return;
-    at = by = undefined;
+    at = by = marked = undefined;
     Object.assign(state, { center: { profile: name }, notice: "" });
   }
 
@@ -232,7 +233,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   /** What there is to choose in the page that is open. */
   const stopsIn = ({ channel, title, text, body, mode, outline, chats, lists, archived }, path) => [
     ...(archived ? [stop("restore", "brings it back", () => edit("PATCH /channels/:channel", { channel: archived, status: "" }))] : []),
-    ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; })),
+    ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; marked = undefined; })),
     { id: TEXT, message: text, does: [
       { title: "edits", key: "e", run: () => change(text) },
       ((next) => ({ title: `shows its ${next.title}`, key: "m", run: () => show(next.name) }))(modes[(modes.findIndex(({ name }) => name === mode) + 1) % modes.length]),
@@ -268,11 +269,19 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   /** Whether a stop is a card that can go to another column. */
   const canMove = (stop) => stop?.column !== undefined && Boolean(shown().columns?.some(({ drop }) => drop));
 
-  /** Without one chosen, a conversation starts at its last message, and a page at its text. */
+  /** A conversation starts at its last message, and a page at its text. */
+  const first = (all) => shown() ? byId(all, TEXT) ?? all.find(({ id }) => id !== TABS) ?? all[0] : all.at(-1);
+  const placeOf = (view) => [view.kind, view.path, view.page?.channel].join(" ");
+
   function chosen(all = stops()) {
     if (!hasKeys() && !by) return;
-    return byId(all, at) ?? (shown() ? byId(all, TEXT) ?? all.find(({ id }) => id !== TABS) ?? all[0] : all.at(-1));
+    const view = shown();
+    if (pointed && view) return marked === placeOf(view) ? byId(all, at) : undefined;
+    return byId(all, at) ?? first(all);
   }
+
+  /** Where a letter would be taken for something to write, it does nothing with the chosen one. */
+  const takesLetters = () => !(pointed && shown()?.kind === "pages");
 
   /** The one that an arrow goes to, or nothing out of the columns, which only a board has. On its tabs it goes to the board of another agent. */
   function next(all, from, key) {
@@ -311,9 +320,12 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     hasKeys,
     stops,
     chosen: () => chosen()?.id,
+    /** What has to be on the screen: the chosen one, or the heading that was asked for, which is not chosen by that. */
+    seen: () => chosen()?.id ?? (String(at).startsWith("heading ") ? at : undefined),
+    takesLetters,
     open(path) {
       const view = app.views().find((one) => one.path === path);
-      at = held = undefined;
+      at = held = marked = undefined;
       if (view?.kind === "pages") go(`#${view.channel}`);
       else Object.assign(state, { center: { path }, notice: "" });
     },
@@ -329,6 +341,9 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     pick() {
       at = undefined;
       by = hasInput() && stops().length > 0 ? "keys" : undefined;
+      if (!shown()) return;
+      at = first(stops())?.id;
+      marked = placeOf(shown());
     },
     /** A click on a message, to see what can be done with it. */
     choose(id) {
@@ -342,6 +357,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     },
     found: () => found,
     rest,
+    /** Somebody used the mouse: what the arrows chose outside the conversation is not chosen anymore. */
+    forget() { marked = undefined; },
     leave() {
       if (held) {
         held = undefined;
@@ -371,10 +388,12 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
         return true;
       }
       if (STEP[key] || ACROSS[key]) {
-        const to = from && next(all, from, key);
+        const base = from ?? byId(all, at) ?? first(all);
+        const to = !from && (STEP[key] || base?.column !== undefined) ? base : base && next(all, base, key);
         if (!to && !hasInput() && ACROSS[key]) return; // for the sidebars
-        at = (to ?? from)?.id;
-      } else if (from && (key === "enter" || from.does.some((one) => one.key === key))) run(from.id, key === "enter" ? undefined : key);
+        at = (to ?? base)?.id;
+        if (shown()) marked = placeOf(shown());
+      } else if (from && (key === "enter" || (takesLetters() && from.does.some((one) => one.key === key)))) run(from.id, key === "enter" ? undefined : key);
       else if (!hasInput() && (key === "#" || key === "@")) seek(key);
       else if (key === "/" && shown()?.kind === "pages") seek("");
       else if (hasInput() && key.length === 1 && key >= " ") {
@@ -386,7 +405,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     /** What can be done with the chosen one, or nothing if the keys are for the input. The mouse presses each one. */
     ways() {
       if (held) return hints({ "left right": "move it", enter: "leaves it there", escape: "puts it back" });
-      const { id, does = [], column } = chosen() ?? {};
+      const { id, does: all_ = [], column } = chosen() ?? {};
+      const does = takesLetters() ? all_ : all_.slice(0, 1);
       if (by === "mouse") return does.filter(({ name }) => name).map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
       const goes = id === TABS && { "left right": "change the agent", down: "goes in" };
       if (!hasKeys()) return undefined;

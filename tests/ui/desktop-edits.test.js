@@ -30,6 +30,7 @@ test("a message is changed in its place, and the one from before is kept", async
   await press(`versions ${id}`);
   await sees("Changes of what emilia wrote");
   await sees("emilia changed the text, ");
+  await key("down"); // the first one is chosen
   await key("enter");
   await until(() => shown().split("\n").includes("the first price"));
   await key("escape");
@@ -173,6 +174,7 @@ test("what changed in a channel or an agent is in its options, only when somethi
   await press("Changes");
   await sees("Changes of #sales");
   await sees("ana set the goal and set the deadline");
+  await key("down");
   await key("enter");
   await sees("sell ten");
   await press("go back");

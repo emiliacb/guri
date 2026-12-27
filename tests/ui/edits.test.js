@@ -64,6 +64,7 @@ test("the changes of a channel are in its options, only when there is one", asyn
   await click(".menu .item", "Changes");
   await has("#header h1", "Changes of #sales");
   await has(".change", "ana set the goal");
+  await press("ArrowDown");
   await press("Enter", "\r");
   await has(".change .version", "It had nothing");
   await press("Escape");

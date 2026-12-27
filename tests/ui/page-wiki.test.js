@@ -158,6 +158,8 @@ test("the headings of a page go to their place, and below it is who links to it"
   await click("#left .links .row .open", "Hotel");
   const top = 'Math.round(document.querySelector(".wiki .text h2").getBoundingClientRect().top - document.querySelector(".wiki").closest(".page").getBoundingClientRect().top)';
   await until(async () => { const at = await value(top); return at >= 0 && at < 60; }, "the heading is at the top");
+  await press("c", "c"); // a click went there, so nothing is chosen
+  await gone(".wiki .stop.chosen");
   await click("#left .links .row .open", "Lisbon trip");
   await click(".linked", "For the Lisbon trip");
   await title("Prices");
@@ -211,9 +213,16 @@ test("the keys are in the page", async () => {
   await press("Enter");
   await title("Lisbon trip");
   await until(async () => { await press("ArrowDown"); return value('Boolean(document.querySelector(".part.chosen"))'); }, "the text is chosen");
-  await press("m");
-  await has(".mode", "Source");
-  await press("e");
+  await press("m", "m");
+  await press("e", "e");
+  await press("c", "c");
+  await Bun.sleep(100);
+  await has(".mode", "Preview");
+  expect(await value('document.activeElement.matches(".writer > .rubric")')).toBe(false);
+  await mode("Source");
+  await click(".wiki h1");
+  await press("ArrowDown");
+  await press("Enter", "\r");
   await until(() => value('document.activeElement.matches(".writer > .rubric")'), "the field has the keys");
   await type("to write");
   await press("m", "m");
@@ -222,6 +231,32 @@ test("the keys are in the page", async () => {
   await has(".part.chosen");
   await click(".page-acts button", "Cancel");
   await mode("Preview");
+  expect(errors).toEqual([]);
+});
+
+test("a letter does nothing on a page, and neither a click nor a letter draws a frame", async () => {
+  await click("#left .links .row .open", "Prices");
+  await title("Prices");
+  await click(".wiki h1");
+  const seen = () => value('[document.querySelectorAll(".wiki .chosen").length, document.querySelector(".mode").textContent, document.activeElement.matches(".writer > .rubric"), document.body.innerText.includes("copied")]');
+  const before = await seen();
+  expect(before[0]).toBe(0);
+  for (const letter of "abcdefghijklmnopqrstuvwxyz") await press(letter, letter);
+  await Bun.sleep(100);
+  expect(await seen()).toEqual(before);
+  await press("ArrowDown");
+  await has(".part.chosen");
+  for (const letter of "cemhv") await press(letter, letter);
+  await Bun.sleep(100);
+  expect((await seen()).slice(1)).toEqual(before.slice(1));
+  await click(".wiki h1");
+  await press("c", "c");
+  await gone(".wiki .chosen");
+  await click("#header [aria-label='What to do with it']");
+  console.log("MENU", await value('document.querySelector(".menu")?.innerText'), JSON.stringify(await value('location.pathname')));
+  await has(".menu .item", "Copy the page");
+  await press("Escape");
+  await gone(".menu");
   expect(errors).toEqual([]);
 });
 
@@ -334,7 +369,10 @@ test("a page is verified where its text ends, with the mouse and with v, and it 
   const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/many lines") }, { person: "emilia" });
   await guri.call("POST /wiki/pages/verify", { channel: page.channel, from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
   await has(".about .changed", "· Verified by guri, ");
-  await press("v");
+  await press("v", "v");
+  await Bun.sleep(100);
+  await has(".about .changed", "· Verified by guri, ");
+  await click(".verify", "Verify");
   await has(".about .changed", "· Verified by emilia, ");
   await click(".about .changed");
   await has(".change", "guri verified it, ");
@@ -351,7 +389,7 @@ test("a page is verified where its text ends, with the mouse and with v, and it 
   expect([await verifiedAt(), (await written()).includes("more")]).toEqual([last, true]);
   await click(".page-acts button", "Cancel");
   await has(".about .verify");
-  await press("v");
+  await click(".verify", "Verify");
   await until(async () => await verifiedAt() !== last, "it is verified");
 });
 
