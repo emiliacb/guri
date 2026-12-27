@@ -74,13 +74,14 @@ test("the button stops the work, and what waits can be written again or removed"
   await write("@guri slow");
   await has("#thread .work", "bash");
   await write("@guri one more");
-  await has("#waiting", "one more");
-  await click("#waiting button", "Edit");
+  await has("#thread .message.waiting", "one more"); // below what the agent does, and gray
+  expect(await value('Boolean(document.querySelector("#thread .work").compareDocumentPosition(document.querySelector("#thread .message.waiting")) & 4)')).toBe(true);
+  await click("#thread .message.waiting .take");
   await until(() => value('document.querySelector("#field").value === "@guri one more"'), "it is in the field");
   await press("Enter", "\r");
-  await has("#waiting", "one more");
-  await click("#waiting button", "Remove");
-  await gone("#waiting button");
+  await has("#thread .message.waiting", "one more");
+  await click("#thread .message.waiting .remove");
+  await gone("#thread .message.waiting");
   await click("#tools .send");
   await gone("#thread .work");
 });

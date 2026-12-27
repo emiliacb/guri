@@ -114,8 +114,10 @@
 .body.writing > :is(.text, .edits) { display: none; }
 .message .writes { margin-top: 4px; }
 .message-acts { position: absolute; top: -4px; right: 0; display: flex; --icon-button: 26px; background: var(--back); }
-.body:has(.edit:not([hidden])) .message-acts { right: 26px; }
-.body.writing .message-acts, .message-acts .more { display: none; }
+.message:not(.waiting) .body:has(.edit:not([hidden])) .message-acts { right: 26px; }
+.body.writing .message-acts, .message-acts .more, .message.waiting .message-acts button:not(.take, .remove), .message:not(.waiting) .message-acts :is(.take, .remove), .message.waiting .body:has(.message-acts:not([hidden])) .edit { display: none; }
+.message :is(.side, .body > :not(.message-acts)) { transition: opacity 150ms ease; }
+.message.waiting :is(.side, .body > :not(.message-acts)) { opacity: 0.55; } /* gray until it is read */
 :is(.edit, .message-acts):not(.message:hover *, [data-by="keys"] .message.chosen *, :focus-visible, :has(:focus-visible)) { opacity: 0; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) {
   .changed:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
@@ -192,11 +194,12 @@
   .edit, .message-acts { --icon-button: 40px; top: -12px; }
   .message:not(.again) .message-acts { background: linear-gradient(var(--back) 0 0) no-repeat 0 0 / 100% 32px; } /* the line of the name, and not the text below it */
   .changed, .answers { min-height: 40px; }
+  .message.waiting .body:has(.message-acts:not([hidden])) .text { padding-right: 80px; } /* its two buttons are always there, and cover nothing */
   .quoted { -webkit-line-clamp: 2; }
 }
 @media (hover: none) { /* one button for all of it. The messages without a name show it once they are touched */
-  .message .edit, .message-acts button:not(.more) { display: none; }
-  .message-acts .more { display: inline-grid; }
+  .message .edit, .message:not(.waiting) .message-acts button:not(.more) { display: none; }
+  .message:not(.waiting) .message-acts .more { display: inline-grid; }
   .body:has(.edit:not([hidden])) .message-acts { right: 0; }
-  #thread .message:not(.again) .message-acts { opacity: 1; pointer-events: auto; }
+  #thread :is(.message:not(.again), .message.waiting) .message-acts { opacity: 1; pointer-events: auto; }
 }
