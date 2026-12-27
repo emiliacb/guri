@@ -1,0 +1,214 @@
+/** The messages encrypted in a whole guri: how the owner turns it on, and that everything goes on after, also when the gateway opens again. */
+import { afterAll, expect, setSystemTime, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { keyByCode, keyNameOf } from "../../src/gateway.js";
+import { PASSWORD, ask, client, close, createData, createGateway, lastRead, routinesOf, say, settle } from "../setup.js";
+
+const dir = createData();
+const copy = join(dir, "chat.before.db");
+let guri = createGateway(dir);
+let key;
+const keep = (to) => Object.assign(to, { keepKey: async (given) => Boolean(key = given), dropKey: async () => { key = undefined; return true; } });
+keep(guri);
+const guest = client(guri);
+const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).login("ana")];
+afterAll(() => guri.close());
+
+/** Every byte of the database as somebody finds it in the folder. */
+const outside = () => ["chat.db", "chat.db-wal"].filter((name) => existsSync(join(dir, name))).map((name) => readFileSync(join(dir, name)).toString("latin1")).join("");
+const options = async (who, section = "encryption") => (await who.ask(`GET /settings?section=${section}`)).sections.flatMap(({ groups }) => groups.flatMap((group) => group.options));
+const textsOf = (rows) => rows.map(({ content }) => content.text);
+const talk = () => guri.find("c.path = 'ana/emilia'");
+/** The gateway closes, and opens again with the key that the keychain had. */
+function reopen() {
+  guri.close();
+  close(guri);
+  guri = keep(createGateway(dir, undefined, key));
+}
+/** An invitation, and the password that who gets it chooses. */
+async function invite(name, password) {
+  const { code } = await emilia.ask("POST /invites", { name });
+  await guest.ask(`PUT /agents/${name}/password`, { password, code });
+  return client(guri).login(name, password);
+}
+
+test("nothing is encrypted until the owner reads what it does, gets the code and writes it again", async () => {
+  await say(guri, "@guri where is the compass");
+  guri.send("the anchor is only ours", { channel: "@ana", author: "emilia" });
+  expect(await options(ana)).toEqual([]);
+  await expect(ana.ask("POST /encryption", { password: PASSWORD })).rejects.toMatchObject({ status: 403 });
+  const before = await options(emilia);
+  expect(before.map(({ name, value }) => [name, value])).toEqual([["encryption.state", "Off"], ["encryption.protects", undefined], ["encryption.not", undefined], ["encryption.code", undefined]]);
+  for (const says of ["the names, which can have the first words of a goal", "only with the password or the recovery code", "what waits in the bridges", "this computer opens by itself every channel where an agent reads"]) expect(before[2].help).toContain(says);
+  expect(before.at(-1).help).toContain("Without this code and without your password, nobody can ever read again");
+  await expect(emilia.ask("PUT /encryption", { code: "0000" })).rejects.toMatchObject({ status: 400 });
+
+  const { text, copy: code } = await emilia.ask("POST /encryption", { password: PASSWORD });
+  expect(text).toContain(code);
+  expect((await options(emilia)).at(-1)).toMatchObject({ name: "encryption.start", confirm: expect.stringContaining("nobody can ever read again"), help: expect.stringContaining(`${copy}, in clear`) });
+  await expect(emilia.ask("PUT /encryption", { code: code.replace(/.$/, (last) => last === "0" ? "1" : "0") })).rejects.toMatchObject({ status: 400 });
+  expect([guri.sealed, existsSync(copy), outside().includes("compass")]).toEqual([false, false, true]);
+
+  const mine = guri.unlocked.get("emilia");
+  const [{ key: kept }] = guri.sql("SELECT key FROM sessions WHERE agent = 'emilia'");
+  guri.sql("UPDATE sessions SET key = '' WHERE agent = 'emilia'"); // a session that began without the password
+  guri.unlocked.delete("emilia");
+  await expect(emilia.ask("PUT /encryption", { code })).rejects.toThrow("password");
+  expect([guri.sealed, existsSync(copy)]).toEqual([false, false]);
+  guri.unlocked.set("emilia", mine);
+  guri.sql("UPDATE sessions SET key = ? WHERE agent = 'emilia'", kept);
+  const done = await emilia.ask("PUT /encryption", { code: code.toUpperCase() });
+  expect(done.text).toContain(`The copy from before is in clear, in ${copy}`);
+  expect(done.text).toContain("Its key is in the keychain of this computer");
+  expect([guri.sealed, key.length, outside().includes(key.toString("base64"))]).toEqual([true, 32, false]);
+  for (const word of ["compass", "anchor"]) expect([outside().includes(word), readFileSync(copy).toString("latin1").includes(word)]).toEqual([false, true]);
+  expect(await options(emilia)).toMatchObject([{ name: "encryption.state", value: "On", note: expect.stringContaining(copy) }, { name: "encryption.stop", danger: true, confirm: expect.stringContaining("reads all of the messages again") }]);
+  await expect(emilia.ask("POST /encryption", { password: PASSWORD })).rejects.toMatchObject({ status: 409 });
+  expect(keyByCode(dir, code)).toBe(key.toString("base64"));
+  expect(() => keyByCode(dir, "0000")).toThrow("not the recovery code");
+});
+
+test("what guri did before, it does with the messages encrypted", async () => {
+  expect(await say(guri, "@guri and the sextant")).toBe("ok");
+  await say(guri, "remember the barometer", "@guri");
+  const [found] = await emilia.ask("GET /messages?q=SEXTANT");
+  expect(found.content.text).toBe("@guri and the sextant");
+  await emilia.ask(`PATCH /messages/${found.id}`, { text: "@guri and the octant" });
+  expect((await emilia.ask(`GET /messages/${found.id}/log`)).map(({ was }) => was)).toEqual([{ text: "@guri and the sextant" }]);
+
+  const { id } = guri.send("@guri forget the astrolabe", { channel: "terminal", author: "emilia" });
+  expect(guri.take(id, "emilia")).toBe("@guri forget the astrolabe");
+  expect(guri.find("m.id = ?", id)[0].content).toEqual({});
+  await settle(guri);
+
+  const page = (await emilia.ask("POST /wiki/pages", { name: "boats", text: "The sloop has one mast, see [[harbour]]" })).join;
+  const { from } = (await emilia.ask(`GET /wiki?channel=${page}`)).page.body;
+  await emilia.ask("PATCH /wiki/pages", { channel: page, text: "The ketch has two masts, see [[harbour]]", from });
+  expect((await emilia.ask(`GET /wiki?channel=${page}`)).page.body.text).toBe("The ketch has two masts, see [[harbour]]");
+  expect(await emilia.ask("GET /wiki/search?q=ketch")).toHaveLength(1);
+
+  const plans = (await emilia.ask("POST /channels", { channel: "terminal/plans" })).join;
+  guri.send("the regatta is in May", { channel: plans, author: "emilia" });
+  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, "terminal/plans": { private: true } } });
+  guri.send("and nobody else knows", { channel: plans, author: "emilia" });
+  expect(guri.locks.rootOf("terminal/plans")).toBe(plans);
+  expect(textsOf(guri.find("c.id = ?", plans))).toEqual(["the regatta is in May", "and nobody else knows"]);
+  for (const word of ["sextant", "octant", "barometer", "astrolabe", "sloop", "ketch", "regatta"]) expect(outside()).not.toContain(word);
+});
+
+test("another person does not get what is in a channel that they are not in", async () => {
+  const bruno = await invite("bruno", "the password of bruno");
+  await bruno.listen();
+  const [plans, between] = [guri.channelId("terminal/plans"), guri.channelId("ana/emilia")];
+  guri.send("a second anchor", { channel: between, author: "ana" });
+  const { id } = guri.send("the regatta moved to June", { channel: plans, author: "emilia" });
+  for (const words of ["anchor", "regatta", "nobody"]) expect(await bruno.ask(`GET /messages?q=${words}`)).toEqual([]);
+  expect(textsOf(await emilia.ask("GET /messages?q=ANCHOR"))).toEqual(["the anchor is only ours", "a second anchor"]);
+  for (const route of [`GET /messages?channel=${plans}`, `GET /messages?channel=${between}`, `GET /messages/${id}/log`, `GET /channels/${plans}/log`]) await expect(bruno.ask(route)).rejects.toMatchObject({ status: expect.any(Number) });
+  await expect(bruno.ask(`PATCH /messages/${id}`, { text: "mine now" })).rejects.toThrow();
+  expect((await bruno.ask("GET /channels")).map(({ id: channel }) => channel).filter((channel) => [plans, between].includes(channel))).toEqual([]);
+  expect(await bruno.ask("GET /messages")).toEqual([]);
+  expect(bruno.events.filter(({ event, data }) => event === "message" || [plans, between].includes(data.id))).toEqual([]);
+  bruno.stop();
+});
+
+test("after the gateway opens again the bots go on alone, and a channel with no bot waits for one of its people", async () => {
+  const hour = 3_600_000;
+  await ask(guri, "POST /routines", { first: new Date(Date.now() + hour).toISOString().slice(0, 16), every: "1d", text: "check the tide" });
+  reopen();
+  expect(guri.locks.people.size).toBe(0);
+  expect(textsOf(guri.find("c.path = 'terminal' AND m.author = 'emilia'"))).toContain("@guri where is the compass");
+  setSystemTime(new Date(Date.now() + 2 * hour));
+  routinesOf(guri).attend();
+  await settle(guri);
+  setSystemTime();
+  expect(lastRead()).toContain("check the tide");
+  await say(guri, "what did I ask you to remember", "@guri");
+  expect(lastRead()).toContain("remember the barometer");
+  guri.send("@guri from another service", { channel: "terminal", author: "emilia", via: { bridge: "pigeon", from: "her", to: "here", id: "7" } });
+  expect([guri.bridges.isSaved("pigeon", "7"), guri.bridges.isSaved("pigeon", "8")]).toEqual([true, false]);
+  await settle(guri);
+
+  expect(talk().map(({ content }) => content)).toMatchObject([{ text: "", closed: true }, { text: "", closed: true }]);
+  expect(() => guri.send("are you there", { channel: "@emilia", author: "ana" })).toThrow("closed until one of its people logs in with their password");
+  expect(textsOf(await ana.ask(`GET /messages?channel=${guri.channelId("ana/emilia")}`))).toEqual(["the anchor is only ours", "a second anchor"]); // her session brings what her password gave
+  expect(textsOf(guri.find("c.path = 'terminal/plans'")).at(-1)).toBe("the regatta moved to June");
+});
+
+test("who loses their access holds nothing, and who comes back with another password is named in the channel", async () => {
+  const root = guri.channelId("ana/emilia");
+  const had = Buffer.from(guri.locks.open.get(root));
+  const hers = (await options(emilia, "people")).find(({ name }) => name === "people").items.find(({ name }) => name === "ana").options;
+  expect(hers.map(({ confirm }) => confirm)).toEqual([expect.stringContaining("without one it is lost"), expect.stringContaining("without one it is lost")]);
+  await emilia.ask("DELETE /agents/ana/password");
+  expect(guri.locks.rowOf("ana").keys).toEqual({});
+  expect(guri.locks.open.get(root)).not.toEqual(had);
+  await invite("ana", "another password");
+  expect(textsOf(talk())).toEqual(["the anchor is only ours", "a second anchor", "has a new key to read this: an invitation gave them another password"]);
+  await invite("ana", "a third password");
+  expect(talk().at(-1)).toMatchObject({ author: "ana", content: { text: "has a new key to read this: an invitation gave them another password", system: true } });
+});
+
+test("each folder has its own key in the keychain", () => {
+  expect(keyNameOf(dir)).toEqual({ service: "guri", name: `messages of ${dir}` });
+  expect(keyNameOf(join(dir, "other"))).not.toEqual(keyNameOf(dir));
+});
+
+test("a channel opens by itself after a bot is subscribed to it or to one inside, and not after it is taken out", async () => {
+  const hers = await client(guri).login("ana", "a third password");
+  const notes = (await hers.ask("POST /channels", { channel: "notes" })).join;
+  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, notes: { private: true, bots: [] } } });
+  const inside = (await hers.ask("POST /channels", { channel: "notes/trip" })).join;
+  guri.send("the lighthouse is closed", { channel: inside, author: "ana" });
+  const isKept = () => guri.sql("SELECT key FROM channels WHERE id = ?", notes)[0].key.includes(".");
+  expect(isKept()).toBe(false);
+  for (const channel of [notes, inside]) {
+    guri.attention.setLevel("guri", channel, "all");
+    expect(isKept()).toBe(true);
+    guri.attention.setLevel("guri", channel, "");
+    expect(isKept()).toBe(false);
+  }
+  expect(textsOf(guri.find("c.id = ?", inside))).toEqual(["the lighthouse is closed"]);
+});
+
+test("the recovery code brings back what only one person held", async () => {
+  const hers = await client(guri).login("ana", "a third password");
+  const diary = (await hers.ask("POST /channels", { channel: "diary" })).join;
+  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, diary: { private: true, bots: [] } } });
+  guri.send("dear diary, the tide was low", { channel: diary, author: "ana" });
+  expect(guri.sql("SELECT key FROM channels WHERE id = ?", diary)[0].key).not.toContain(".");
+  const { copy: code } = await hers.ask("POST /code", { password: "a third password" });
+  expect((await options(hers, "profile")).map(({ name }) => name)).toEqual(expect.arrayContaining(["security.code", "security.recover"]));
+
+  const back = await invite("ana", "a fourth password");
+  reopen();
+  expect(await back.ask(`GET /messages?channel=${diary}`)).toMatchObject([{ content: { text: "Closed until one of its people logs in with their password", system: true } }]);
+  await expect(back.ask("PUT /code", { code: "0000" })).rejects.toMatchObject({ status: 403 });
+  expect((await options(back, "profile")).find(({ name }) => name === "security.lost")).toMatchObject({ danger: true, change: { path: "POST /code", input: { giveUp: true } } });
+  await expect(back.ask("POST /code", { password: "a fourth password" })).rejects.toMatchObject({ status: 409 });
+  for (const input of [{}, { giveUp: true }]) await expect(back.ask("POST /code", input)).rejects.toMatchObject({ status: 400 });
+  await expect(back.ask("POST /code", { password: "a third password", giveUp: true })).rejects.toMatchObject({ status: 401 });
+  await Bun.sleep(1_050);
+  await back.ask("PUT /code", { code });
+  expect((await options(back, "profile")).some(({ name }) => name === "security.lost")).toBe(false);
+  expect(textsOf(await back.ask(`GET /messages?channel=${diary}`))).toEqual(["dear diary, the tide was low"]);
+  expect(outside()).not.toContain("diary, the tide");
+});
+
+test("the owner turns it off without losing anything, and the gateway opens without the key", async () => {
+  await expect(ana.ask("DELETE /encryption", { password: PASSWORD })).rejects.toThrow();
+  await expect(emilia.ask("DELETE /encryption", { password: "wrong" })).rejects.toMatchObject({ status: 401 });
+  await Bun.sleep(2_050);
+  const before = guri.find("TRUE");
+  expect(before.some(({ content }) => content.closed)).toBe(false);
+  const { text } = await emilia.ask("DELETE /encryption", { password: PASSWORD });
+  expect(text).toContain("in clear again");
+  expect(text).toContain(`is still in ${copy}: take it away before`);
+  expect([guri.sealed, key, guri.find("TRUE")]).toEqual([false, undefined, before]);
+  reopen();
+  expect(guri.find("TRUE")).toEqual(before);
+  expect(await options(emilia)).toContainEqual(expect.objectContaining({ name: "encryption.state", value: "Off" }));
+  guri.send("one more thing", { channel: "@ana", author: "emilia" });
+  expect(outside()).toContain("one more thing");
+});

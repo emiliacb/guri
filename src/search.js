@@ -25,10 +25,8 @@ export function excerptOf(words, text) {
 function messagesWith(guri, person, words) {
   const views = guri.views();
   const channels = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path) && viewOf(views, placeName(guri, path, person))?.kind !== "pages").map(({ id }) => id);
-  const rows = guri.db.query(`
-    SELECT id, channel, author, content ->> '$.text' AS text FROM messages
-    WHERE channel IN (SELECT value FROM json_each(?)) AND content ->> '$.text' <> '' AND content ->> '$.child' IS NULL ORDER BY id DESC`).iterate(JSON.stringify(channels));
-  return rows.filter(({ text }) => hasAll(words, text)).take(MOST).map(({ id, channel, author, text }) => ({ channel, message: id, title: excerptOf(words, plainText(text).replace(/\s+/g, " ")), where: author })).toArray();
+  return guri.search(({ text, child }) => !child && hasAll(words, text), channels, { most: MOST }).reverse()
+    .map(({ id, channel, author, content }) => ({ channel, message: id, title: excerptOf(words, plainText(content.text).replace(/\s+/g, " ")), where: author }));
 }
 
 /**
