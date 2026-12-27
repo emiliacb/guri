@@ -1,13 +1,14 @@
 /**
  * The routines: messages that are written later, once or every so often. Each one is a message in the channel routines, with its first
- * time in `first`, in UTC, so nobody answers it, how often in `every`, once or a number of m, h, d or w, and `stopped` when it was.
- * What it writes has its id in `routine`, in a channel inside that one: it is how the plugin knows that this time was done.
+ * time in `first`, in UTC, so nobody answers it, how often in `every`, once or a number of m, h, d or w, `stopped` when it was, and
+ * in `to` the conversation where it was asked for. It writes there each time, so its agent finds the files of the time before, or in a
+ * channel of its own inside routines. What it writes has its id in `routine`: it is how the plugin knows that this time was done.
  */
 import { Fatal, mentionsOf } from "guri";
 
 const CHANNEL = "routines";
 const UNITS = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 };
-const MIN_MS = 5 * UNITS.m; // each time leaves a channel
+const MIN_MS = 5 * UNITS.m;
 const WAIT_MS = UNITS.m; // the longest timer: one does not count while the computer sleeps, and above 24.8 days it ends at once
 
 const lengthOf = (every) => {
@@ -46,12 +47,28 @@ function createRoutines(guri) {
     return last && !busy && !guri.find("m.content ->> '$.routine' = ? AND m.at >= ?", id, last).length;
   }
 
-  function write({ id, path, author, content: { text, first, every, host } }, now) {
+  /** Whether a routine can write in a channel: its person and its bots are still in it, and it is not a chat, which has a goal of its own to end. */
+  function fits(channel, person, text) {
+    const path = channel && guri.channelPath(channel);
+    if (!path || path === CHANNEL || guri.chats.has(channel) || !guri.isIn(person, path)) return false;
+    const bots = guri.botsIn(path);
+    return mentionsOf(text).filter((name) => guri.agent(name)?.model).every((name) => bots.includes(name));
+  }
+
+  /** Where a routine writes: where it was asked for, or where it wrote last. Nothing if it needs a channel. */
+  function placeOf({ id, author, content: { to, text } }) {
+    const before = guri.sql("SELECT channel FROM messages WHERE content ->> '$.routine' = ? GROUP BY channel ORDER BY max(id) DESC", id);
+    return [to, ...before.map(({ channel }) => channel)].find((channel) => fits(channel, author, text));
+  }
+
+  function write(routine) {
+    const { id, path, author, content: { text, host } } = routine;
     guri.readConfig(); // it may have been edited by hand
     const words = text.normalize("NFD").replace(/@\S+|\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g) ?? ["routine"];
-    const name = `${path}/${words.slice(0, 4).join("-").slice(0, 40)}-${utc(timesOf({ first, every }, now).last).replace(/[-:]/g, "").replace(" ", "-")}`;
+    const name = `${path}/${words.slice(0, 4).join("-").slice(0, 40)}`;
+    const create = () => guri.create(guri.exists(name) ? `${name}-${id}` : name, author);
     // Together, so closing in the middle does not leave a channel without its message.
-    guri.db.transaction(() => guri.dispatch({ channel: guri.create(guri.exists(name) ? `${name}-${id}` : name, author), author, content: { text, asked: id, routine: id, host } }))();
+    guri.db.transaction(() => guri.dispatch({ channel: placeOf(routine) ?? create(), author, content: { text, asked: id, routine: id, host } }))();
     guri.pump();
   }
 
@@ -62,7 +79,7 @@ function createRoutines(guri) {
     for (const routine of routines) {
       try {
         if (!isLate(routine, now)) continue;
-        write(routine, now);
+        write(routine);
         guri.onChange(routine); // its next time is another one
       } catch (error) { guri.attention.fail(`the routine ${routine.id} failed: ${error.message}`, { channel: routine.channel, asked: routine.id, routine: routine.id }); } // with its id this time is done
     }
@@ -85,9 +102,9 @@ function createRoutines(guri) {
       const open = (channel) => ({ title: "open", path: "GET /channels/:channel", input: { channel } });
       const opened = guri.channelRows().filter(({ path }) => path.startsWith(`${CHANNEL}/`) && guri.isIn(person, path)).sort((a, b) => b.id - a.id);
       const left = listOf(person).filter(({ content }) => timesOf(content, Date.now()).next < Infinity);
-      const rows = left.map(({ id, channel, content }) => ({
-        id, title: content.text, text: stateOf(content),
-        actions: [open(channel), { title: "stop", key: "s", path: "DELETE /routines/:id", input: { id }, confirm: "It will not be written again" }],
+      const rows = left.map((routine) => ({
+        id: routine.id, title: routine.content.text, text: stateOf(routine.content),
+        actions: [open(placeOf(routine) ?? routine.channel), { title: "stop", key: "s", path: "DELETE /routines/:id", input: { id: routine.id }, confirm: "It will not be written again" }],
       }));
       return {
         text: left.map(describe).join("\n") || "You have no routines.",
@@ -107,7 +124,7 @@ function createRoutines(guri) {
     },
 
     /** The `bot` does it if the text names nobody. With `tool` it is the one that asks, and it cannot make work one that it could not write to. It runs in the `host` where it was asked for. */
-    create({ first, every = "", text = "" }, { person, bot, tool, host }) {
+    create({ first, every = "", text = "" }, { person, bot, tool, host, channel: from }) {
       const now = Date.now();
       const [, day, hour] = first.match(/^(?:(\d{4}-\d\d-\d\d)[T ])?(\d\d:\d\d)Z?$/) ?? [];
       const start = Date.parse(`${day ?? utc(now).slice(0, 10)}T${hour}Z`);
@@ -122,10 +139,12 @@ function createRoutines(guri) {
       const doers = named.length ? named : [bots.includes(bot) ? bot : bots[0]];
       const stranger = tool && doers.find((name) => name !== bot && !guri.canTalk(bot, name));
       if (stranger) throw new Fatal(`only a person can make a routine for ${stranger}`);
-      const content = { text: named.length ? text : `@${doers[0]} ${text}`, first: new Date(at).toISOString(), every, host };
+      const whole = named.length ? text : `@${doers[0]} ${text}`;
+      const to = fits(from, person, whole) ? from : undefined;
+      const content = { text: whole, first: new Date(at).toISOString(), every, host, to };
       const routine = guri.dispatch({ channel, author: person, content });
       attend();
-      return `${describe(routine)}\nWhoever is in #${CHANNEL} can read it, and its answers.`;
+      return `${describe(routine)}\nIt writes ${to ? "in this conversation each time" : `in a channel of its own inside #${CHANNEL}`}, and whoever is in #${CHANNEL} can read what it asks.`;
     },
   };
 }
