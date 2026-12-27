@@ -1,7 +1,7 @@
 /** A routine that is open in the terminal, only with the keys. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { addRoutine, createGateway, until } from "../setup.js";
-import { DOWN, ESCAPE, LEFT, UP, createTerminal } from "../terminal.js";
+import { ESCAPE, LEFT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
