@@ -45,7 +45,7 @@ export function boardTree(app, { columns, ...view }, chosen, room, moves) {
 }
 
 export function profileTree(app, { name, role, about }) {
-  return col({ key: "profile", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, pad: 20 }, col({ maxw: 720, wide: true, gap: 14 },
+  return col({ key: "profile", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 }, col({ maxw: 640, wide: true, gap: 14 },
     row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back", help: "Go back to the conversation", helpkeys: ["Esc"] })),
     row({ gap: 12 }, avatar(app, name, 34), col({ shrink: true }, text(name, { size: 20, line: 27, weight: 600, role: "heading", wrap: true, anywhere: true }), text(role, { color: "quiet" }))),
     text(about, { size: 15, line: 22.5, wrap: true, anywhere: true, pretty: true })));
