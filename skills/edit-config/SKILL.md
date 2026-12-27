@@ -60,7 +60,7 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 
 | Field | What it is |
 |---|---|
-| `plugins.board.summaries` | The model that writes the summaries of the tasks, or `off`. `"haiku"` |
+| `plugins.board.summaries` | The model that writes the summaries of the chats, or `off`. `"haiku"` |
 | `plugins.boat.type` | The size of the new machines, `"small"` |
 | `plugins.boat.idle_seconds` | How long an agent does nothing before its machine stops, 1800 |
 | `plugins.boat.url` | The address of the API of boat |
