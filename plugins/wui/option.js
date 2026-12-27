@@ -34,7 +34,7 @@ function dots({ title, choices, value, other }) {
     return dot;
   }));
   Object.assign(group, { role: "group", ariaLabel: title });
-  return [group, ...(other ? [press("other", "Another…")] : [])];
+  return [group, ...(other ? [press("other", "Another")] : [])];
 }
 
 function meterNode({ title, value, text }) {

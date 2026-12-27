@@ -44,7 +44,7 @@ test("a color is chosen with a dot, or with another that is written", async () =
   const dot = desktop.nodes().find(({ key: name }) => name?.startsWith("dot "));
   await press(dot.key);
   await until(() => guri.agent("emilia").color === dot.fill);
-  await press("Another…: Color");
+  await press("Another: Color");
   await write("#ff8800");
   await key("enter");
   await until(() => guri.agent("emilia").color === "#ff8800");
