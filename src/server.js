@@ -6,7 +6,7 @@
  * A request is the route of a path, with what it takes in the query of a GET or in a JSON body otherwise, and the token of the
  * session in Authorization. The answer is JSON, and an error is { error } with its status. GET /events is a stream of server-sent
  * events: first `hello`, then every row that the person sees and `ready`, and from then on a row each time that one changes, by the
- * name of its list (`channel`, `agent`, `status`, `work`) and with `gone` when it is not there anymore, the `message` rows with
+ * name of its list (`channel`, `agent`, `work`) and with `gone` when it is not there anymore, the `message` rows with
  * their id, and `notice`, `move` and `quit`. A screen that comes back says the last id that it got in Last-Event-ID, and gets what
  * it missed before `ready`. connect() in client.js is the other end.
  */
@@ -14,7 +14,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { need } from "./guri.js";
-import { readMachines, seenBy } from "./rows.js";
+import { seenBy } from "./rows.js";
 import { PORT, json, listen, serveWeb } from "./web.js";
 
 export const SOCKET = "guri.sock"; // in the folder of the data
@@ -176,7 +176,6 @@ export async function answer(guri, request, enter) {
  * @returns {() => void} closes it
  */
 export function serve(guri) {
-  readMachines(guri);
   const beat = setInterval(guri.beat, BEAT_MS);
 
   /** With the token of a session. A guest is nobody, and the owner is the first person. */
@@ -196,17 +195,17 @@ export function serve(guri) {
   rmSync(socket, { force: true });
   const mask = process.umask(0o177); // the file is created already closed to everybody else
   const file = listen({ unix: socket }, reply);
-  const proxies = () => guri.config.proxies ?? [];
+  const proxies = () => guri.config.server?.proxies ?? [];
   // Behind a proxy that config.json does not name, everybody comes from its address, and a stranger could make them all wait.
   const fromPort = (request, address) => reply(request, process.env.GURI_PROXIED && !proxies().length ? undefined : address);
   process.umask(mask);
   const stops = [() => clearInterval(beat), () => file.stop(true)];
 
-  const page = guri.config.web === false ? undefined : [...guri.paths.values()].find(({ browser }) => browser);
-  const address = process.env.GURI_LISTEN ?? guri.config.listen ?? (page && `127.0.0.1:${PORT}`);
+  const page = guri.config.server?.web === false ? undefined : [...guri.paths.values()].find(({ browser }) => browser);
+  const address = process.env.GURI_LISTEN ?? guri.config.server?.listen ?? (page && `127.0.0.1:${PORT}`);
   try {
     if (address) {
-      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.url, plugins: guri.plugins, page, api: fromPort, proxies });
+      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: fromPort, proxies });
       Object.assign(guri, { url: web.url, origins: web.origins });
       stops.push(web.stop);
     }

@@ -6,14 +6,14 @@
  * link and the `state`, which only the owner got: never something else in the address.
  */
 import { randomBytes } from "node:crypto";
-import { Fatal } from "guri";
+import { Fatal, page } from "guri";
 import { appOf, ask, installLink, placesOf, saveApp, saveKey, userOf } from "./apps.js";
 
 const LINK_MS = 60 * 60_000; // what GitHub gives for all of it
 const MAX_NAME = 34; // characters that GitHub takes for the name of an app
 const HOME = "https://github.com/emiliacb/guri"; // GitHub wants a page of the app, and shows it there
 export const PERMISSIONS = { contents: "write", issues: "write", pull_requests: "write", metadata: "read" };
-export const NO_ADDRESS = 'GitHub sends your browser back to the gateway, and this gateway has no address for a browser. Put "listen": "127.0.0.1:4821" in config.json, and also "url" if you open guri from another computer, and open the gateway again';
+export const NO_ADDRESS = 'GitHub sends your browser back to the gateway, and this gateway has no address for a browser. Put "server": { "listen": "127.0.0.1:4821" } in config.json, and also "url" there if you open guri from another computer, and open the gateway again';
 
 /** @type {Map<string, { dir: string, agent: string, organization?: string, state: string, until: number }>} by the id of the link, the ones that nobody has ended yet */
 const links = new Map();
@@ -37,22 +37,12 @@ export async function connect({ agent, organization }, { dir, url, call }) {
   const id = newId();
   links.set(id, { dir, agent, organization, state: newId(), until: Date.now() + LINK_MS });
   const link = `${url}/github/connect/${id}`;
-  const [where, more] = isHere(url) ? [" on the computer of the gateway", ' To open it from another one, config.json needs "url".'] : ["", ""];
+  const [where, more] = isHere(url) ? [" on the computer of the gateway", ' To open it from another one, config.json needs "server.url".'] : ["", ""];
   return { copy: link, text: `Open this link in your browser${where}:\n${link}\nIt is only for you, and it lasts an hour.${more}` };
 }
 
 // ─── The browser ─────────────────────────────────────────────────────────────────────────────────
 
-function page(title, body, { status = 200, action = "'none'" } = {}) {
-  const policy = `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action ${action}; frame-ancestors 'none'`;
-  return new Response(`<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>
-<style>:root { color-scheme: light dark } body { max-width: 34rem; margin: 20vh auto; padding: 0 1.5rem; font: 16px/1.5 system-ui } button { font: inherit; padding: .4rem 1rem }</style>
-<h1>${title}</h1>
-${body}
-</html>
-`, { status, headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": policy } });
-}
 const gone = () => page("This link is over", "<p>It was used already, or too much time passed. Get another one in the settings of guri, in Agents.</p>", { status: 410 });
 
 /** GET /github/connect/:id. GitHub only takes the app from a form. */

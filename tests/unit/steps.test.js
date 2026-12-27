@@ -11,7 +11,7 @@ const last = (guri) => seenBy(guri, "emilia").messages("c.path = ?", PAGE).at(-1
 const create = (settings) => {
   const guri = createGuri();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], ...settings } } });
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, ...settings } });
   return guri;
 };
 const start = (guri) => { guri.chats.start(PAGE, "emilia", "the page is there", { text: "do the page", from: guri.channelId("terminal") }); return settle(guri); };

@@ -74,7 +74,7 @@
 .stays .seek .small { width: 100%; height: 100%; font-size: 13px; }
 .missing .small { color: var(--bad); caret-color: var(--bad); }
 .missing .small::placeholder { color: var(--bad); }
-.stays .options { mask: none; } /* it would hide its border and its shadow */
+.stays .options { max-height: min(322px, var(--space) - 72px); mask: none; } /* it would hide its border and its shadow */
 .stays :is(.options, .problem) { border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--floating); }
 .stays .problem { padding: 8px 14px; }
 @media (max-width: 759.98px), (pointer: coarse) {

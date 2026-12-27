@@ -29,7 +29,7 @@ test("the profile of a bot can be changed by anybody, and the one of a person on
 test("a bot knows the profile of who asks and of the other bots of the channel, and of nobody else", async () => {
   const guri = createGuri();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   for (const [name, text] of [["emilia", "I like cats"], ["ana", "I like dogs"], ["helper", "I fix bugs"]]) await ask(guri, "PATCH /agents/:name", { name, profile: text }, `guri/${name === "ana" ? "ana" : "emilia"}`, name === "ana" ? "ana" : "emilia");
   await say(guri, "@guri hello");

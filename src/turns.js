@@ -9,6 +9,8 @@ export const saidIn = ({ said, content }) => said ?? content.text;
 export const isCommand = (message) => message.person && !message.content.quiet && saidIn(message).startsWith("/");
 /** Who started a turn, and with what. */
 export const askedIn = (rows) => rows.find((row) => row.asks);
+/** The last message of a turn that a person just wrote. What a routine sends is of a person too, but it says what `asked` it. */
+export const wroteIn = (rows) => rows.findLast((row) => row.asks && row.person && row.content.asked === undefined);
 
 /** @returns {State} the one of a bot that knows nothing of a channel yet */
 export const emptyState = (bot, channel) => ({ bot, channel, summary: "", past: [], turn: [], waiting: [] });
@@ -48,14 +50,16 @@ export const callsOf = (step, rows) => step.content.blocks.filter(({ type }) => 
   .map((call) => ({ call, row: rows.find((row) => row.content.call === call.id) }));
 
 /**
- * The messages to answer together: the ones of one person, or of any agents for the same one, up to the first of another, or to run in another place. A command goes alone.
+ * The messages to answer together: the ones of one person, or of any agents for the same one, up to the first of another, or to run in another place. A command goes alone, and so does what a plugin wrote
+ * in the name of a person, which has `asked`: like a routine, it is not what they ask now.
  * With a turn for each agent, a few that wake each other would be thousands before they stop.
  * @param {Seen[]} waiting
  * @returns {Seen[]}
  */
 function nextBatch(waiting) {
   const first = waiting.find((row) => row.asks);
-  const other = (row) => (row.author !== first.author && (row.person || first.person)) || row.starter !== first.starter || row.host !== first.host || isCommand(row) || isCommand(first);
+  const isAlone = (row) => isCommand(row) || (row.person && Boolean(row.content.asked));
+  const other = (row) => (row.author !== first.author && (row.person || first.person)) || row.starter !== first.starter || row.host !== first.host || isAlone(row) || isAlone(first);
   const end = waiting.find((row) => row.asks && row !== first && other(row));
 
   return first ? waiting.filter((row) => !end || row.id < end.id) : [];

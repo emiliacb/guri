@@ -9,7 +9,7 @@ const { boxOf, cdp, click, clickOn, close, errors, has, isHome, login, mouse, op
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   await open();
 }, 30_000);
@@ -111,7 +111,7 @@ test("two Backspaces with nothing written leave the channel, and holding it down
 });
 
 test("a channel is dragged to another place, without a status that is not seen there", async () => {
-  guri.editStatus("doing", { key: "d" });
+  guri.editStatus("doing", {});
   guri.editChannel(guri.channelId("terminal"), { status: "doing" });
   await shows("left", "sales,terminal,·trip");
   await press("ArrowLeft");

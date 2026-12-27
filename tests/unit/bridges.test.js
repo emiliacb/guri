@@ -4,7 +4,8 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
 import { Fatal } from "../../src/guri.js";
-import { PASSWORD, addPlugin, close, codeFor, createData, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
+import { newKey } from "../../src/sealed.js";
+import { PASSWORD, addPlugin, close, codeFor, client, createData, createGateway, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
 
 const CODE = `
   export const open = (_, who) => { pigeon.opened.push((message) => who.call("bridge/receive", { bridge: "pigeon", ...message })); return pigeon.open(who); };
@@ -23,7 +24,7 @@ function createOn(dir = createData(), create = createGuri) {
   const guri = create(dir);
   guri.notices = [];
   guri.onNotice = (_, text) => guri.notices.push(text);
-  guri.saveConfig(guri.config = { ...guri.config, pigeon: {} });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { pigeon: {} } });
   guri.readPaths();
   guris.push(guri);
   return guri;
@@ -144,7 +145,7 @@ test("an answer goes only where the question came from", async () => {
 test("what the bots say to each other after a question goes where it came from", async () => {
   const guri = await openOn();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   await arrive(guri, { text: await codeFor(guri, "pigeon", "terminal") });
   pigeon.sent.length = 0;
@@ -220,6 +221,28 @@ test("without the link nothing goes in or out", async () => {
   expect((await guri.call("DELETE /links/:bridge", { bridge: "pigeon" }, { person: "emilia" })).text).toContain("nothing linked");
 });
 
+test("when it is encrypted and nobody logged in since it opened, a bridge writes only where a bot reads", async () => {
+  const key = newKey();
+  const open = (dir) => createGuri(dir, key);
+  const first = await openOn(createData(), (dir) => { const guri = createGateway(dir); guri.seal(key); return guri; });
+  await client(first).login("emilia"); // who holds the key of what is only of people
+  await arrive(first, { text: await codeFor(first, "pigeon", "@ana") });
+  await arrive(first, { text: "the lighthouse" });
+  first.close();
+  await first.stop();
+  close(first);
+
+  const again = await openOn(first.dir, open);
+  pigeon.sent.length = 0;
+  const before = count(again);
+  await arrive(again, { text: "the telescope" });
+  expect([count(again), texts()]).toEqual([before, [expect.stringContaining("is closed until one of its people logs in")]]);
+  await arrive(again, { text: "#terminal" });
+  await arrive(again, { text: "@guri the compass" });
+  expect(texts().slice(1)).toEqual(["You write in #terminal now.", "ok"]);
+  expect(readFileSync(join(again.dir, "chat.db-wal")).toString("latin1")).not.toContain("compass");
+});
+
 test("/unlink ends it from the service, only for who is linked, and never as something that they forward", async () => {
   const guri = await linked();
   const before = count(guri);
@@ -293,5 +316,5 @@ test("the check of new code does not open the bridges", async () => {
   const guri = createOn();
   await tryOut(guri.dir);
   expect(pigeon.opened).toEqual([]);
-  expect(JSON.parse(readFileSync(join(guri.dir, "config.json"), "utf8")).pigeon).toEqual({});
+  expect(JSON.parse(readFileSync(join(guri.dir, "config.json"), "utf8")).plugins.pigeon).toEqual({});
 });

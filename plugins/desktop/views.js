@@ -6,7 +6,10 @@ import { imageNode, markdownNodes } from "./markdown.js";
 const COLUMN = 200; // of a board, at least. A narrower window goes through them
 const PICTURE = { width: 420, height: 150 }; // of a card, at most
 
-const titled = (words) => words.charAt(0).toUpperCase() + words.slice(1);
+export const titled = (words) => words.charAt(0).toUpperCase() + words.slice(1);
+
+export const WIDTH = 640; // as .page in the browser
+const PAGE = { scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 };
 
 /** The first action is a click, and the others have a button. All of them are in one box. */
 function rowNode({ id, title, text: about, actions, news, parent }, first, last, isChosen) {
@@ -22,7 +25,7 @@ export const said = ({ note, failed }, props) => note && text(note, { ...(failed
 export function listTree({ title, rows, ...view }, chosen) {
   const groups = [];
   for (const one of rows) if (one.header || !groups.length) groups.push({ name: one.header, rows: one.header ? [] : [one] }); else groups.at(-1).rows.push(one);
-  return col({ key: "list", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 }, col({ maxw: 640, wide: true },
+  return col({ key: "list", ...PAGE }, col({ maxw: WIDTH, wide: true },
     text(title, { size: 20, line: 27, weight: 600, track: -0.02, role: "heading" }), col({ h: 20 }), said(view),
     groups.map((group) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: 22, pb: 6 }), col({ key: `group ${group.name}`, wide: true, border: "line", radius: 12, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen)))])));
 }
@@ -39,9 +42,16 @@ function cardNode(app, { id, title, text: about, note, agent, mark, since, live,
 export function boardTree(app, { columns, ...view }, chosen, room, moves) {
   if (view.note) return col({ grow: 1, wide: true, px: 20, py: 18 }, said(view));
   const fits = room >= columns.length * (COLUMN + 14) + 26;
-  return row({ key: "board", moves, middle: false, gap: 14, px: 20, pt: 18, pb: 18, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, columns.map(({ title, cards, drop }, i) => col({ key: `column ${title}`, tall: true, radius: 14, ...(drop && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: COLUMN, minw: COLUMN }), gap: 8 },
+  return row({ key: "board", moves, middle: false, gap: 14, px: 20, pt: 18, pb: 18, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, columns.map(({ title, cards, drop }, i) => col({ key: `column ${title}`, whole: true, radius: 14, ...(drop && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: COLUMN, minw: COLUMN }), gap: 8 },
     row({ gap: 6, px: 4, baseline: true, middle: false }, text(title, { size: 13, weight: 600, color: "quiet", role: "heading" }), cards.length > 0 && text(cards.length, { size: 10.8333, tabular: true, color: "quiet" })),
     col({ key: `cards ${title}`, wide: true, gap: 8 }, cards.length ? cards.map((card) => cardNode(app, card, card.id === chosen, i === columns.length - 1, drop)) : text("Nothing", { size: 13, color: "quiet", px: 4 })))));
+}
+
+export function profileTree(app, { name, role, about }) {
+  return col({ key: "profile", ...PAGE }, col({ maxw: WIDTH, wide: true, gap: 14 },
+    row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back", help: "Go back to the conversation", helpkeys: ["Esc"] })),
+    row({ gap: 12 }, avatar(app, name, 34), col({ shrink: true }, text(name, { size: 20, line: 27, weight: 600, role: "heading", wrap: true, anywhere: true }), text(role, { color: "quiet" }))),
+    text(about, { size: 15, line: 22.5, wrap: true, anywhere: true, pretty: true })));
 }
 
 /** One line for each change, which opens to what there was before. */

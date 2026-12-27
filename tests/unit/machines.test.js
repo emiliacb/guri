@@ -1,5 +1,6 @@
 /** What the machines of the bots do, as a plugin says it and each person gets it. */
 import { afterAll, expect, test } from "bun:test";
+import { startWork } from "../../src/gateway.js";
 import { machineLines, machineText } from "../../src/machines.js";
 import { loadingText } from "../../src/ui.js";
 import { addPlugin, client, createData, createGateway, until } from "../setup.js";
@@ -34,7 +35,7 @@ test("without a plugin of machines nothing is said of them", async () => {
 });
 
 test("each person gets what their machines do, in the row of the channel, and never the ones of another person", async () => {
-  guri.saveConfig(guri.config = { ...guri.config, machines: {} });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { machines: {} } });
   guri.readPaths();
   const [emilia, ana] = [await listen("emilia"), await listen("ana")];
   const one = { bot: "guri", channel: terminal, person: "emilia", state: "starting", at: 5 };
@@ -76,6 +77,7 @@ test("a gateway that opens asks for them, and a plugin that fails does not stop 
   again.readPaths();
   const { serve } = await import("../../src/server.js");
   const stop = serve(again);
+  await startWork(again);
   const screen = await client(again).login("emilia");
   await until(async () => (await screen.ask("GET /channels")).some(({ machines }) => machines?.[0].state === "asleep"));
   const { error } = console;

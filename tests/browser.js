@@ -84,13 +84,13 @@ export function createBrowser(guri, more = []) {
 
   async function open() {
     if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
-    server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${PORT}` } });
+    server = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${PORT}` } });
     await until(() => fetch(URL).then(() => true, () => false), "the page is served");
 
     const profile = newFolder();
     mkdirSync(join(profile, "Default"));
     writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify(PREFERENCES));
-    chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, "about:blank"], { stdout: "ignore", stderr: "pipe" });
+    chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, "about:blank"], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
     let said = "";
     for await (const part of chrome.stderr) {
       said += new TextDecoder().decode(part);

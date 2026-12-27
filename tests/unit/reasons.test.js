@@ -7,7 +7,7 @@ import { addPlugin, addRoutine, client, createGateway, createGuri, provider, say
 const reasons = (guri, path, person = "emilia", after = 0) => guri.find("c.path = ? AND m.id > ? AND m.content ->> '$.text' IS NOT NULL", path, after).map((message) => guri.attention.reasonFor(person, message) ?? "-").join(" ");
 function withHelper(guri = createGuri()) {
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   return guri;
 }

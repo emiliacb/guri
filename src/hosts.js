@@ -1,6 +1,6 @@
 /**
  * Where the programs of the bots run. Each environment is a host: `host/<name>/run`, which any plugin can add, with its `title`, and next to it
- * `place`, what a bot has to know of it, and `wake` and `list` if it has machines that start and stop. The core has `here`, the computer of the gateway.
+ * `place`, what a bot has to know of it, `wake` and `list` if it has machines that start and stop, and `room` if only some agents can work there at once. The core has `here`, the computer of the gateway.
  *
  * What a message asks for runs in the host that it says, in `content.host`, and so does all that comes from it. If that host fails or is not there
  * anymore nothing runs: it never goes to another one by itself.
@@ -13,6 +13,7 @@ import { readMachines } from "./rows.js";
 
 const HERE = "here";
 const NAME = /^host\/([^/]+)\/run$/;
+const ROOM = /^host\/([^/]+)\/room$/;
 
 /** @typedef {{ name: string, title: string, owner?: boolean, missing?: string }} Host `owner` if only the owner can use it, and `missing` why it cannot be used now */
 
@@ -92,6 +93,26 @@ export function createHosts(guri) {
       return before ? api.ofMessage(before) : usual(starter, path);
     },
 
+    /**
+     * What each one with a limit said last: how many `turns` there can be at once, and if it starts only a few machines in a day, how many `starts` are left for what
+     * no person just wrote, `again` when there will be more, and `next` when one more can start if they have to last all the day.
+     * @type {Record<string, { turns?: number, starts?: number, again?: number, next?: number } | undefined>}
+     */
+    rooms: {},
+    async readRooms() {
+      api.rooms = Object.fromEntries(await Promise.all([...guri.paths.values()].filter(({ path }) => ROOM.test(path)).map(async ({ path, run }) => [path.match(ROOM)[1], await run({})])));
+    },
+
+    /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. One with no machine yet may never use it, so its host says no when it asks for it. */
+    holds(waiting, working) {
+      const wakes = (turn) => guri.machines.some((one) => one.state !== "on" && one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
+      const needy = (turns) => new Set(turns.filter((turn) => !turn.wrote && !turn.free && api.rooms[turn.host]?.starts !== undefined && wakes(turn)));
+      const [need, starting] = [needy(waiting), needy(working)];
+      const count = (turns, host) => [...turns].filter((turn) => turn.host === host).length;
+      const until = Object.fromEntries(Object.entries(api.rooms).map(([host, { starts, again, next } = {}]) => [host, starts <= 0 ? again : count(need, host) + count(starting, host) <= starts ? 0 : count(starting, host) ? Infinity : next]));
+      return (turn) => need.has(turn) ? until[turn.host] : 0;
+    },
+
     /** For a chat that a bot opens: without a name, where the bot is. */
     forChat(name, who) {
       if (!name || name === hostOf(who)) return hostOf(who);
@@ -151,7 +172,7 @@ export function hostsPaths(guri) {
       help: "what a bot has to know of the computer of the gateway",
       run: () => ({
         text: [
-          `You run on ${process.platform}-${process.arch}. ${guri.plugins.packed ? `You are a binary, ${process.execPath}: your code cannot change, your plugins can.` : `Your code is in ${import.meta.dir}, and there is no need to open you again: when it changes, guri tries the new version with a copy of the data and goes on with it after the step you are in. If it fails, the one before goes on, and you see the error with ${process.execPath} ${join(import.meta.dir, "main.js")} check.`} Your data is in ${guri.dir}: the messages in chat.db, with the tables that ${join(guri.plugins.root, "src", "schema.sql")} says, the images they attach in images and the settings in config.json, which is read with each message. Your commands run as the user who opened guri, in ${workspace}: leave your files there. Everything that you do is a path, and a plugin adds its own or replaces one: the interfaces, the providers and the agents are plugins, and yours go in ${guri.plugins.own}. To change an included one, copy its folder from ${guri.plugins.included} to yours with the same name and edit the copy: it replaces it. What you change in an interface applies on its own. No file can have more than 500 lines of code.`,
+          `You run on ${process.platform}-${process.arch}. ${guri.plugins.packed ? `You are a binary, ${process.execPath}: your code cannot change, your plugins can.` : `Your code is in ${import.meta.dir}, and there is no need to open you again: when it changes, guri tries the new version with a copy of the data and goes on with it after the step you are in. If it fails, the one before goes on, and you see the error with ${process.execPath} ${join(import.meta.dir, "main.js")} check.`} Your data is in ${guri.dir}: the messages in chat.db, with the tables that ${join(guri.plugins.root, "src", "schema.sql")} says, the images they attach in images and the settings in config.json, which is read with each message. Your commands run as the user who opened guri, in ${workspace}: leave your files there. Everything that you do is a path, and a plugin adds its own or replaces one: the interfaces, the providers and the agents are plugins. Make each one in a folder of its own in ${guri.plugins.drafts}, where nothing runs it until ${guri.owner()} says yes in the settings, in Plugins: tell them when it is ready. To change one, copy its whole folder there with the same name, from ${guri.plugins.own} if it is there or from ${guri.plugins.included}, and edit the copy: with the yes it replaces it. Never write in ${guri.plugins.own} yourself, not even to correct one. What you change in an interface applies on its own. No file can have more than 500 lines of code.`,
           `Before you do something of this list, read its guide with bash:\n${guri.skills}`,
         ].join("\n\n"),
         commands: `as ${userInfo().username}, in ${workspace}`,

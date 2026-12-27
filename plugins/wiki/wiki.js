@@ -2,9 +2,9 @@
  * The wiki: a page is the channel wiki, or one inside it, and its text is one of its messages, with every version that it had. So there is
  * nothing else to keep: who reads it and who changed it are the ones of the channels.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, excerptOf, hasAll, mentionsOf, wordsIn } from "guri";
+import { Fatal, excerptOf, hasAll, mentionsOf, readJson, wordsIn } from "guri";
 import { linksIn, pageOf, parseMarkdown, plainText } from "guri/ui";
 
 const ROOT = "wiki";
@@ -18,6 +18,7 @@ const oneLine = (text) => plainText(text).replace(/\[\[|\]\]/g, "");
 /**
  * The pages that who asks can read, as guri gives their channels. Two with the same name are told apart by where
  * they are. `also` has the other names that go to a page, so no link is lost: the ones that it had, and its own if it was the first one with it.
+ * A page whose channel is archived is, with all that is inside it, in `gone`: the id of the one that was archived.
  */
 async function pagesFor({ call }) {
   const pages = (await call("own/read")).map((one) => ({ ...one, title: titleOf(one.path) }));
@@ -35,10 +36,13 @@ async function pagesFor({ call }) {
   });
 }
 
-/** One that they can read, by its id or its path. */
+/** The ones that are not archived, which are the ones that the tree, the searches and the lists have. */
+const inUse = (pages) => pages.filter(({ gone }) => !gone);
+
+/** One that they can read, by its id or its path. An archived one is not found by its name. */
 async function pageFor(channel, who) {
   const pages = await pagesFor(who);
-  const page = pages.find(({ id, path }) => id === Number(channel) || path === channel) ?? pageOf(pages, String(channel));
+  const page = pages.find(({ id, path }) => id === Number(channel) || path === channel) ?? pageOf(inUse(pages), String(channel));
   if (!page) throw new Fatal("there is no page like that", 404);
   return page;
 }
@@ -84,7 +88,7 @@ function linksTo(read, pages, { id }) {
 export async function search({ q }, who) {
   const words = wordsIn(q);
   if (!words.length) return [];
-  return (await pagesFor(who)).flatMap((page) => {
+  return inUse(await pagesFor(who)).flatMap((page) => {
     const { id: channel, path, title } = page;
     const text = oneLine(bodyOf(page).text);
     if (!hasAll(words, `${path}\n${text}`)) return [];
@@ -95,7 +99,7 @@ export async function search({ q }, who) {
 /** The pages that each person opened, the last one first: {"emilia": [51, 40]}. */
 function openedBy(dir, person, id) {
   const path = join(dir, "wiki.json");
-  const all = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  const all = readJson(path);
   const mine = all[person] ?? [];
   if (id && mine[0] !== id) writeFileSync(path, JSON.stringify({ ...all, [person]: [id, ...mine.filter((one) => one !== id)].slice(0, KEPT) }));
   return mine;
@@ -113,19 +117,21 @@ function lately(who, pages) {
 
 export async function read({ channel }, who) {
   const { call } = who;
-  const pages = await pagesFor(who);
+  const all = await pagesFor(who);
+  const pages = inUse(all);
   const home = pages.find(({ path }) => path === ROOT);
-  const open = pages.find(({ id }) => id === Number(channel)) ?? home;
+  const open = all.find(({ id }) => id === Number(channel)) ?? home;
   const { message, parts, changed, ...body } = open ? bodyOf(open) : { text: "", images: {}, from: "0.0", edited: false };
   const isHome = open === home;
   if (!isHome) openedBy(who.dir, who.person, open.id);
-  const lists = isHome ? lately(who, pages.filter((page) => page !== home)) : [{ title: "Links to this page", rows: linksTo(linking(pages).map((page) => ({ page, ...bodyOf(page) })), pages, open) }];
+  const archived = all.filter((page) => page.gone === page.id).map(({ id, title, link }) => ({ title, link, channel: id })); // by its id: in use, another one can have its name
+  const lists = isHome ? [...lately(who, pages.filter((page) => page !== home)), { title: "Archived", rows: archived }] : [{ title: "Links to this page", rows: linksTo(linking(pages).map((page) => ({ page, ...bodyOf(page) })), pages, open) }];
   const children = open?.messages.flatMap(({ content }) => content.child ?? []) ?? [];
   return {
     kind: "pages", title: "Wiki",
     pages: [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, inside: [] }, ...treeOf(pages, ROOT)],
     page: {
-      channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
+      ...(open?.gone && { archived: open.gone }), channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
       body: { id: message?.id ?? null, ...body }, changed, outline: outlineOf(body.text), lists: lists.filter(({ rows }) => rows.length),
       chats: children.length ? (await call("GET /channels")).filter(({ id, progress }) => progress && children.includes(id)).map(({ id }) => id) : [],
     },
@@ -135,18 +141,25 @@ export async function read({ channel }, who) {
 /** For a bot, as a text: a page, or all of them, or the ones that have some words. */
 export async function look({ channel, q }, who) {
   if (channel) {
-    const { text, from } = bodyOf(await pageFor(channel, who));
-    return `from: ${from}\n\n${text}`;
+    const page = await pageFor(channel, who);
+    const { text, from } = bodyOf(page);
+    return `${page.gone ? "It is archived.\n" : ""}from: ${from}\n\n${text}`;
   }
-  const found = q ? (await search({ q }, who)).map(({ path, text }) => `${path}: ${text}`) : (await pagesFor(who)).map(({ path }) => path);
-  return found.join("\n") || "There is no page with that.";
+  if (q) return (await search({ q }, who)).map(({ path, text }) => `${path}: ${text}`).join("\n") || "There is no page with that.";
+  const all = await pagesFor(who);
+  const archived = all.filter((page) => page.gone === page.id).map(({ path }) => path);
+  return [...inUse(all).map(({ path }) => path), ...(archived.length ? [`Archived: ${archived.join(", ")}`] : [])].join("\n") || "There is no page with that.";
 }
+
+/** Why an agent cannot write in an archived page, or make one in it. */
+const refused = ({ goneAt }) => new Fatal(`the page ${goneAt} is archived. Bring it back first`, 409);
 
 /** Saves the whole text of a page, over the one that was read with `from`. */
 export async function save({ channel, text, from = "0.0" }, who) {
   const [versions, upto = 0] = String(from).split(".").map(Number);
   if (!channel) await who.call("own/open");
   const page = await pageFor(channel ?? ROOT, who);
+  if (page.gone && who.tool) throw refused(page);
   const { message, parts } = bodyOf(page);
   if (!String(text).trim()) throw new Fatal("text is missing", 400);
   const seen = message ? parts.filter(({ id }) => id === message.id || id <= upto) : [];
@@ -155,6 +168,16 @@ export async function save({ channel, text, from = "0.0" }, who) {
 }
 
 export async function create({ name, inside, text }, who) {
+  const all = await pagesFor(who);
+  const above = inside ? all.find(({ id, path }) => id === Number(inside) || path === inside)?.path : ROOT;
+  if (!above) throw new Fatal("a page is inside another one", 400);
+  const archived = all.filter(({ gone }) => gone);
+  const hidden = archived.find((page) => page.path === `${above}/${String(name).trim().toLowerCase()}`) ?? archived.find((page) => page.path === above);
+  if (hidden && who.tool) throw refused(hidden);
+  if (hidden) {
+    const parent = all.find(({ path }) => path === hidden.path.slice(0, hidden.path.lastIndexOf("/")));
+    return { join: (await who.call("own/open", { name: nameOf(hidden.path), inside: parent.path === ROOT ? undefined : parent.id })).id };
+  }
   const { id, path, made } = await who.call("own/open", { name, inside });
   if (text && made) await save({ channel: id, text }, who);
   return who.tool ? `The page ${path} ${made ? "is made" : "was already there"}.` : { join: id };

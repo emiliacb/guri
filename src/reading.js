@@ -1,4 +1,9 @@
-/** What a plugin that shows or sums up chats reads of them, and the models that it can ask to do it. */
+/**
+ * What a plugin reads and writes of the channels for who asks. In the channel of its view, the one that its plugin.json has, and in the ones
+ * inside it, each one can have one kept text: a message that is saved whole over what was read, with in `upto` the last message that it has.
+ * Of the chats of others, only their last messages, and it keeps in the one that opened each the sentence that says what it does.
+ */
+import { Fatal } from "./db.js";
 import { sizesIn } from "./gateway.js";
 
 const MOST = 50; // messages of each chat
@@ -6,9 +11,88 @@ const MOST = 50; // messages of each chat
 /** @param {import("./guri.js").Guri} guri @returns {string[]} the models that spend a key of this guri, and not the account of a person */
 export const keyModels = (guri) => guri.models.filter(({ agent, account }) => !agent && !account).map(({ name }) => name);
 
+/** @param {import("./guri.js").Guri} guri @returns {string} the one of a plugin, if no other one said it before */
+export function channelOf(guri, plugin) {
+  const paths = guri.plugins.paths().filter(({ channel }) => channel);
+  const mine = paths.find((one) => one.plugin === plugin)?.channel;
+  if (!mine || paths.find(({ channel }) => channel === mine).plugin !== plugin) throw new Fatal(`the plugin ${plugin} has no channel of its own`, 403);
+  return mine;
+}
+
 /** @param {import("./guri.js").Guri} guri */
 export function readingPaths(guri) {
+  const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
+  const textsOf = (...channels) => guri.find("c.id IN (SELECT value FROM json_each(?)) AND m.content ->> '$.text' <> ''", JSON.stringify(channels));
+
+  /** The paths that who asks can read: for a bot, only what everybody who reads its answer could read too. */
+  function readable(who) {
+    const paths = who.tool ? guri.visible(who.bot, guri.channelPath(who.channel)) : guri.channels();
+    const person = personOf(who);
+    return paths.filter((path) => person && guri.isIn(person, path));
+  }
+
+  /** The ones of them that are in the channel of its view. */
+  function seen(who) {
+    const root = channelOf(guri, who.plugin);
+    return readable(who).filter((path) => `${path}/`.startsWith(`${root}/`));
+  }
+
+  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto } }) =>
+    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto }, images: sizesIn(text, guri.images) });
+
+  /** The ones of those channels that who asks can read and are chats, with the message that opened each one. */
+  function chatsOf(channels, who) {
+    const ids = new Set(readable(who).map((path) => guri.channelId(path)));
+    return channels.map(Number).filter((id) => ids.has(id)).map((id) => ({ id, opening: guri.chats.openingOf(id)?.id })).filter(({ opening }) => opening);
+  }
+
   return {
+    "own/read": {
+      by: "plugin", help: "the channel of its view and the ones inside it, with their texts, that who asks can read",
+      run(_, who) {
+        const pages = seen(who).sort().map((path) => ({ id: guri.channelId(path), path }));
+        const texts = Map.groupBy(textsOf(...pages.map(({ id }) => id)), ({ channel }) => channel);
+        const archived = new Set(guri.channelRows().filter(({ status }) => status === "archived").map(({ path }) => path));
+        const goneOf = (path) => path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).slice(1).find((one) => archived.has(one)); // the root is never gone
+        return pages.map(({ id, path }) => ({
+          id, path, ...(goneOf(path) && { gone: guri.channelId(goneOf(path)), goneAt: goneOf(path) }), bots: guri.botsIn(path), was: guri.logOf("channels", id).flatMap((one) => one.was.name ?? []),
+          messages: (texts.get(id) ?? []).map(lineOf),
+        }));
+      },
+    },
+    "own/open": {
+      by: "plugin", params: ["name?", "inside?"], help: "get the person who asks in the channel of its view, or in a new or old one inside it",
+      run({ name, inside }, who) {
+        const root = channelOf(guri, who.plugin);
+        const person = personOf(who);
+        const home = guri.exists(root) ? guri.join(root, person) : guri.create(root, person);
+        if (name === undefined) return { id: home };
+        const above = guri.channelPath(inside ? guri.enter(inside, person) : home);
+        if (!`${above}/`.startsWith(`${root}/`)) throw new Fatal(`that is not inside #${root}`, 400);
+        const path = `${above}/${String(name).trim().toLowerCase()}`;
+        const made = !guri.exists(path);
+        return { id: made ? guri.create(path, person, who.tool ? who.bot : person) : guri.join(path, person), path, made };
+      },
+    },
+    "own/keep": {
+      by: "plugin", params: ["channel", "text", "parts", "versions", "upto"], help: "save the text of one of those channels, over the messages that had what was read",
+      run({ channel, text, parts, versions, upto }, who) {
+        const path = seen(who).find((one) => guri.channelId(one) === Number(channel));
+        if (!path) throw new Fatal("there is no channel like that", 404);
+        const by = who.tool ? who.bot : who.person;
+        const all = textsOf(Number(channel));
+        const read = all.filter(({ id }) => parts.includes(id)).sort((a, b) => parts.indexOf(a.id) - parts.indexOf(b.id));
+        const [message] = read;
+        const isNewer = !parts.length && all.some(({ content }) => content.upto !== undefined); // another one saved the first text meanwhile
+        if (isNewer || read.length !== parts.length) throw new Fatal("somebody changed it since you read it", 409);
+        if (!message) return { id: guri.dispatch({ channel: Number(channel), author: by, content: { text: String(text), upto: 0, quiet: true, ...(who.tool && { sent: true }) } }).id };
+        const whole = guri.edit(message, { text: read.map(({ content }) => content.text).join("\n\n"), from: versions, by: read.at(-1).author }); // so what was in more than one message is in its versions too
+        guri.edit(whole, { text: String(text), from: whole.edited?.versions ?? 1, by });
+        const [saved] = guri.find("m.id = ?", message.id);
+        guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, upto), quiet: true } });
+        return { id: message.id };
+      },
+    },
     "model/offered": {
       by: "plugin", help: "the models that it can ask with model/ask, each with whether guri has the key that it needs",
       run: () => keyModels(guri).map((name) => {
@@ -19,19 +103,22 @@ export function readingPaths(guri) {
     "chat/read": {
       by: "plugin", params: ["channels", "last"], help: "the last messages of those chats and the one that opened each, of the ones that who asks can read",
       run({ channels, last }, who) {
-        const person = who.tool ? who.starter ?? who.person : who.person;
-        const paths = who.tool ? guri.visible(who.bot, guri.channelPath(who.channel)) : guri.channels();
-        const readable = new Map(paths.filter((path) => person && guri.isIn(person, path)).map((path) => [guri.channelId(path), path]));
-        const chats = channels.map(Number).filter((id) => readable.has(id)).map((id) => ({ id, opening: guri.chats.openingOf(id)?.id })).filter(({ opening }) => opening);
+        const chats = chatsOf(channels, who);
         // What is not for everybody in a channel has a `child`, so whoever reads a summary can read all that it comes from.
         const found = guri.find(`m.id IN (SELECT id FROM (SELECT id, content, row_number() OVER (PARTITION BY channel ORDER BY id DESC) AS place FROM messages
           WHERE channel IN (SELECT value FROM json_each(?)) AND content ->> '$.text' IS NOT NULL AND content -> '$.child' IS NULL) WHERE place <= ? OR id IN (SELECT value FROM json_each(?)))`,
         JSON.stringify(chats.map(({ id }) => id)), Math.min(Number(last) || MOST, MOST), JSON.stringify(chats.map(({ opening }) => opening)));
         const messages = Map.groupBy(found, ({ channel }) => channel);
-        return chats.map(({ id, opening }) => ({
-          channel: id, opening,
-          messages: (messages.get(id) ?? []).map(({ id, person, author, content: { text } }) => ({ id, person, author, text, images: sizesIn(text, guri.images) })),
-        }));
+        return chats.map(({ id, opening }) => ({ channel: id, opening, summary: found.find((one) => one.id === opening)?.content.summary, messages: (messages.get(id) ?? []).map(lineOf) }));
+      },
+    },
+    "chat/summary": {
+      by: "plugin", params: ["opening", "key", "text"], help: "keeping in the message that opened a chat the sentence that says what it does",
+      run({ opening, key, text }, who) {
+        const [message] = guri.find("m.id = ?", Number(opening));
+        if (!message || !chatsOf([message.channel], who).some((chat) => chat.opening === message.id)) throw new Fatal("there is no chat like that", 404);
+        guri.alter(message.id, { summary: { key: String(key), text: String(text) } });
+        return {};
       },
     },
   };

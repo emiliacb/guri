@@ -28,3 +28,16 @@ export async function read(guri, person, name) {
     if (!guri.unlocked.has(person)) throw error;
   });
 }
+
+/** @param {import("./guri.js").Guri} guri */
+export function keptPaths(guri) {
+  /** Whose secret a plugin asks for: of who began the turn, also when another bot gave the task, or of the owner. Never the one of another plugin. */
+  function keeperOf({ name, owner }, { plugin, bot, starter, person }) {
+    if (plugin && !name.startsWith(`${plugin}/`)) throw new Fatal(`the secrets of the plugin ${plugin} start with ${plugin}/`, 403);
+    return owner ? guri.owner() : bot ? starter ?? person : person;
+  }
+  return {
+    "secret/read": { by: "plugin", params: ["name", "owner?"], help: "read a secret that it keeps for the person who asks, or for the owner", run: (input, who) => read(guri, keeperOf(input, who), input.name) },
+    "secret/save": { by: "plugin", params: ["name", "secret?", "owner?"], help: "keep a secret for the person who asks, or for the owner", run: ({ secret = "", ...input }, who) => save(guri, keeperOf(input, who), input.name, secret) },
+  };
+}

@@ -31,7 +31,7 @@ const resize = async (columns, height) => {
 beforeAll(async () => {
   guri.create("sales", "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.saveConfig(guri.config = { ...guri.config, pigeon: {} });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { pigeon: {} } });
   guri.opened = guri.config;
   guri.readPaths();
   await open();
@@ -48,10 +48,12 @@ test("/settings opens them in the place of the conversation, and the arrows go t
   await title("Settings › Profile");
   await chooses("Profile");
   expect(shown()).not.toContain("#sales");
-  for (const name of ["You", "This guri", "Accounts", "Agents", "People", "Plugins", "Advanced", "It cannot be changed yet"]) expect(shown()).toContain(name);
+  for (const name of ["You", "This guri", "Accounts", "Agents", "People", "Plugins", "Advanced", "Encryption", "It cannot be changed yet"]) expect(shown()).toContain(name);
   await press(DOWN);
   await title("Settings › Accounts");
   await press(UP, UP);
+  await title("Settings › Encryption");
+  await press(UP);
   await title("Settings › Advanced");
   await press(RIGHT);
   await chooses("Effort");
@@ -229,7 +231,7 @@ test("with the mouse: a section, an option, one of its choices and the way back"
 
 test("a plugin says what happens and what it waits for, and a number is checked", async () => {
   await go("plugins");
-  await chooses("Board");
+  await chooses("Blood Browser");
   while (!chosen().includes("Pigeon")) await press(DOWN);
   expect(chosen()).toContain("● on");
   await press("\r");
@@ -237,16 +239,16 @@ test("a plugin says what happens and what it waits for, and a number is checked"
   await press(UP, "\r");
   await chooses("◐ not off yet");
   await sees("It is still on. It is off when the gateway opens again");
-  expect(config().off).toEqual(["pigeon"]);
+  expect(config().plugins.pigeon).toEqual({ enabled: false });
   await press("\r");
-  await until(() => !config().off);
+  await until(() => config().plugins.pigeon.enabled === undefined);
   await chooses("● on");
 
   await go("advanced");
   await press(DOWN, "\r", "0\r");
   await sees("a whole number from 1 to 1000");
   await press("\x15", "40\r");
-  await until(() => config().channels["/"].max_steps === 40);
+  await until(() => config().defaults.max_steps === 40);
   await chooses("40");
 });
 

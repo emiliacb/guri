@@ -10,14 +10,14 @@ Talk with the bots by email. guri has an address, you write to it from yours, an
 4. Add this to `config.json`, and open the gateway again. It asks for the password, or reads it from `EMAIL_PASSWORD`, which is the way on a server without a keychain:
 
 ```json
-"email": { "address": "guri.of.ana@example.com", "imap": "imap.example.com", "smtp": "smtp.example.com", "authserv": "mx.example.com" }
+"plugins": { "email": { "address": "guri.of.ana@example.com", "imap": "imap.example.com", "smtp": "smtp.example.com", "authserv": "mx.example.com" } }
 ```
 
 5. On a screen of guri, in Accounts of the settings, ask for a code to write by email, and choose the channel where you want to talk. Send the code to the address of guri, from yours. The answer says that you are linked.
 
 It can also have `user`, if you do not log in with the address, `folder` ("INBOX"), `seconds` between one look and the next (20), `imap_port` (993), `smtp_port` (465), more than one `authserv` in a list, and `ca`, a file with the authority that signs the certificate of your own server.
 
-Without `"email"` in `config.json` the plugin does nothing and asks for nothing.
+Without `email` in the `plugins` of `config.json` the plugin does nothing and asks for nothing.
 
 ## Writing to it
 

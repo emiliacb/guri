@@ -4,15 +4,14 @@
  * The gateway asks for the mail, so nobody has to reach it. It only looks at one folder and changes nothing there: what it has read is
  * in email.json, in the folder of the data, and the core ignores an id that it already saved. proof.js says who wrote each one.
  */
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal } from "guri";
+import { Fatal, readJson, writeWhole } from "guri";
 import { openFolder } from "./imap.js";
 import { decodeHeader, headerOf, idsOf, ownText, readContent, split, writeEmail } from "./mime.js";
 import { check, isAddress } from "./proof.js";
 import { sendEmail } from "./smtp.js";
 
-/** What "email" can change in config.json, besides "address", "imap", "smtp" and "authserv", which it needs. "user" is the address if it does not say it. */
+/** What "plugins.email" can change in config.json, besides "address", "imap", "smtp" and "authserv", which it needs. "user" is the address if it does not say it. */
 const SETTINGS = { folder: "INBOX", seconds: 20, imap_port: 993, smtp_port: 465 };
 const MAX_REFERENCES = 20;
 const OWN = "<guri."; // how the ids of the answers start
@@ -21,7 +20,7 @@ const ALONE = /^(\/|guri-|[@#]\S+$)/i; // a command, a code or a place: guri rea
 
 function settingsOf(settings, key) {
   const missing = ["address", "imap", "smtp", "authserv"].filter((name) => !settings[name]?.length);
-  if (missing.length) throw new Fatal(`"email" in config.json needs ${missing.join(", ")}`);
+  if (missing.length) throw new Fatal(`"plugins.email" in config.json needs ${missing.join(", ")}`);
   if (!key) throw new Fatal("the password of the mailbox is missing. Open the gateway again with --key, or with it in EMAIL_PASSWORD");
   const address = settings.address.toLowerCase();
   if (!isAddress(address)) throw new Fatal(`"${address}" is not an address`);
@@ -61,11 +60,10 @@ export async function open(_, { key, settings, dir, call, signal }) {
   const wanted = settingsOf(settings, key);
   const path = join(dir, "email.json");
   const place = [wanted.user, wanted.imap, wanted.folder].join(" ");
-  let state = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  let state = readJson(path);
   const save = (changes) => {
     state = { ...state, ...changes };
-    writeFileSync(`${path}.new`, JSON.stringify(state), { mode: 0o600 });
-    renameSync(`${path}.new`, path);
+    writeWhole(path, JSON.stringify(state), 0o600);
   };
   const folder = await openFolder(wanted, key);
 

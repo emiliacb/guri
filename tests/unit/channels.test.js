@@ -33,21 +33,14 @@ test("a bot knows what its channel has, and can change it", async () => {
   expect(row(guri, "b").goal).toBe("START");
 });
 
-test("the statuses have an order, a key and a pin", async () => {
+test("the statuses have an order", async () => {
   const guri = createChannels();
-  for (const input of [{ name: "todo" }, { name: "doing", key: "d" }, { name: "done", collapsed: true }]) await ask(guri, "PUT /statuses/:name", input);
+  for (const input of [{ name: "todo" }, { name: "doing" }, { name: "done" }]) await ask(guri, "PUT /statuses/:name", input);
   guri.editStatus("done", { before: "todo" });
   expect(names(guri)).toBe("done,todo,doing");
-  await ask(guri, "PUT /statuses/:name", { name: "doing", pinned: true });
-  expect(names(guri)).toBe("doing,done,todo");
-  await ask(guri, "PUT /statuses/:name", { name: "todo", key: "d" });
-  expect(guri.statuses().map(({ key }) => key)).toEqual([null, null, null, "d"]);
-  await ask(guri, "PUT /statuses/:name", { name: "doing", key: null, pinned: null });
-  await ask(guri, "PUT /statuses/:name", { name: "todo", collapsed: true });
-  expect(guri.statuses().map(({ name, key, pinned }) => [name, key, pinned])).toEqual([["working", null, 1], ["done", null, 0], ["todo", "d", 0], ["doing", null, 0]]);
-  await ask(guri, "PUT /statuses/:name", { name: "todo", key: null });
-  expect(guri.statuses().every(({ key }) => key === null)).toBe(true);
-  expect(() => guri.editStatus("todo", { key: "m" })).toThrow("master key");
+  await ask(guri, "PUT /statuses/:name", { name: "doing", before: "todo" });
+  guri.sql("UPDATE statuses SET pinned = 1 WHERE name = 'todo'"); // as somebody could before
+  expect(guri.statuses().map(({ name }) => name)).toEqual(["working", "done", "doing", "todo"]);
 });
 
 test("deleting a status keeps its channels", async () => {
@@ -65,6 +58,30 @@ test("the channels can be moved", () => {
   expect(order()).toBe("cab");
   guri.editChannel(guri.channelId("c"), { before: null });
   expect(order()).toBe("abc");
+});
+
+test("the last subchannel where somebody wrote goes first, until somebody orders the ones of that channel", async () => {
+  const guri = createChannels();
+  const id = (name) => guri.channelId(name);
+  for (const path of ["a/one", "a/two", "a/three", "a/one/deep", "b/one", "b/two"]) guri.create(path, "emilia");
+  const says = async (path) => { await Bun.sleep(2); guri.dispatch({ channel: id(path), author: "emilia", content: { text: "hello" } }); };
+  const order = (above) => guri.channelsOf("emilia").map(({ path }) => path.split("/")).filter(([first, name, deep]) => first === above && name && !deep).map(([, name]) => name).join(" ");
+  for (const path of ["a/one", "a/two", "a/three", "b/one", "b/two"]) await says(path);
+  expect(order("a")).toBe("three two one");
+  await says("a/one/deep");
+  expect(order("a")).toBe("one three two");
+
+  guri.editChannel(id("a/two"), { before: id("a/three") }, "emilia");
+  expect(order("a")).toBe("one two three");
+  await says("a/three");
+  guri.create("a/new", "emilia");
+  await says("a/new");
+  expect([order("a"), order("b")]).toEqual(["one two three new", "two one"]);
+
+  ["a/one", "a/three", "a/two", "b/two", "b/one"].forEach((path, i) => guri.sql("UPDATE channels SET position = ? WHERE path = ?", 7 + i, path)); // all of them at once, as in older data
+  guri.sql("UPDATE channels SET position = NULL WHERE path = 'a/new'");
+  await says("b/one");
+  expect([order("a"), order("b")]).toEqual(["new three one two", "two one"]);
 });
 
 test("the agents have a status too, the same ones as the channels", async () => {

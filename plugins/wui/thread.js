@@ -17,6 +17,9 @@ const timeOf = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit
 
 const ACTS = { Edit: "edit", Copy: "copy", Quote: "reply", Thread: "message", Changes: "clock", Save: "plus" }; // the icon of what can be done with a message
 
+/** The picture or the name of who wrote, which opens their profile. */
+const faceNode = (name, ...children) => Object.assign(button("profile", "face", ...children), { who: name, title: `Profile of ${name}` });
+
 const actNode = (act, title, image, more = {}) => Object.assign(button(act, `icon-button ${act}`, icon(image, { size: 14 })), { ariaLabel: title, title, ...more });
 
 function messageNode() {
@@ -46,8 +49,8 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
   for (const [kind, is] of Object.entries({ person, again, system: alone, picked })) node.classList.toggle(kind, Boolean(is));
   if (isNew(node, "who", [author, at, color, again, alone])) {
     const time = Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
-    side.replaceChildren(again ? time : alone ? "" : avatar(app, author, "big"));
-    who.replaceChildren(...(again ? [] : [element("b", "", alone ? "guri" : author), time, ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])]));
+    side.replaceChildren(again ? time : alone ? "" : faceNode(author, avatar(app, author, "big")));
+    who.replaceChildren(...(again ? [] : [alone ? element("b", "", "guri") : faceNode(author, element("b", "", author)), time, ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])]));
     who.hidden = again;
   }
   acts.hidden = Boolean(child);
@@ -94,15 +97,15 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     empty.replaceChildren(...(progress ? [
       avatar(app, progress.agent, "big"),
       element("h2", "", name.split("/").at(-1)),
-      element("p", "", `Here you see how ${progress.agent} works on this goal. What you write below, it reads.`),
+      element("p", "", `Here you see how ${progress.agent} works on this goal.\nWhat you write below, it reads.`),
     ] : name.startsWith("@") ? [
       avatar(app, name, "big"),
       element("h2", "", name.slice(1)),
-      element("p", "", answers ? "This conversation is private. Write below and it answers here." : "Only the two of you read this conversation."),
+      element("p", "", answers ? "This conversation is private.\nWrite below and it answers here." : "Only the two of you read this conversation."),
       ...(answers ? [element("div", "choices", ...["What can you do?", "What did you do today?"].map((text) => button("say", "button", text)))] : []),
     ] : [
       element("h2", "", `This is the start of ${name}`),
-      element("p", "", "Everybody in the channel reads what is written here. Name an agent and it answers."),
+      element("p", "", "Everybody in the channel reads what is\nwritten here. Name an agent and it answers."),
     ]));
   }
 
@@ -150,8 +153,8 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
           updateEdits(node.querySelector(".edits"), message, app);
         }
         if (type !== "reply" || !isNew(node, "who", [doing.bot, doing.color])) return;
-        node.children[0].replaceChildren(avatar(app, doing.bot, "big"));
-        node.querySelector(".who").replaceChildren(element("b", "", doing.bot));
+        node.children[0].replaceChildren(faceNode(doing.bot, avatar(app, doing.bot, "big")));
+        node.querySelector(".who").replaceChildren(faceNode(doing.bot, element("b", "", doing.bot)));
       },
     });
     tick();
@@ -224,7 +227,10 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   thread.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     if (!pressed || clickEdits(pressed, pressed.closest(".message")?.message)) return;
-    if (pressed.act === "quote" || pressed.act === "thread") answer(pressed.closest(".message").message.id, pressed.act[0]);
+    if (pressed.act === "profile") {
+      navigation.center.openProfile(pressed.who);
+      on.redraw();
+    } else if (pressed.act === "quote" || pressed.act === "thread") answer(pressed.closest(".message").message.id, pressed.act[0]);
     else if (pressed.act === "find-quoted") navigation.find(pressed.closest(".message").message.content.quote);
     else if (pressed.act === "more") showActs(pressed, pressed.closest(".message"));
     else if (pressed.act === "card") navigation.open(pressed.closest(".message").message.content.child.id);

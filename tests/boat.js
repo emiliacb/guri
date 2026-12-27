@@ -9,7 +9,7 @@ import { seenBy } from "../src/rows.js";
 import { newFolder } from "./folders.js";
 import { createData, createGuri } from "./setup.js";
 
-const TIMEOUT = `#!/usr/bin/perl
+const TIMEOUT = `
 my (undef, undef, $seconds, @command) = @ARGV;
 my $pid = fork;
 if (!$pid) { setpgrp; exec @command or do { print STDERR "$command[0]: command not found\\n"; exit 127 } }
@@ -18,6 +18,10 @@ alarm $seconds;
 waitpid $pid, 0;
 exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
 `;
+/** Not a file in PATH: macOS takes a quarter of a second, or seconds with a loaded computer, to check each new program the first time that it runs. */
+const TOOLS = `timeout() { /usr/bin/perl -e '${TIMEOUT}' -- "$@"; }; export -f timeout\n`;
+const POLL_MS = 500; // of the plugin, between one look at a machine and the next
+const { sleep } = Bun;
 const QUERY = ["label", "limit", "cursor", "state"];
 
 export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
@@ -60,7 +64,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
         write({ type: "exit", exitCode: 0, success: true, timedOut: false });
         return writer.close();
       }
-      const proc = Bun.spawn(["/bin/bash", "-c", command.replaceAll("/home/guri", join(box.home, "guri"))], {
+      const proc = Bun.spawn(["/bin/bash", "-c", TOOLS + command.replaceAll("/home/guri", join(box.home, "guri"))], {
         cwd: box.home, env: { ...env, PATH: `${join(root, "bin")}:/usr/bin:/bin` }, stdin: stdin === undefined ? "ignore" : new Blob([stdin]), stdout: "pipe", stderr: "pipe", timeout: timeoutSeconds * 1_000,
       });
       const pass = async (type) => { for await (const chunk of proc[type].pipeThrough(new TextDecoderStream())) write({ type, data: chunk }); };
@@ -123,7 +127,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     writeFileSync(join(root, "bin", name), code);
     chmodSync(join(root, "bin", name), 0o755);
   };
-  server.program("timeout", TIMEOUT);
+  Bun.sleep = (ms) => sleep(ms === POLL_MS ? 20 : ms);
   const http = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -139,7 +143,10 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     },
   });
   server.url = `http://127.0.0.1:${http.port}/api/v1`;
-  server.close = () => http.stop(true);
+  server.close = () => {
+    Bun.sleep = sleep;
+    return http.stop(true);
+  };
   return server;
 }
 
@@ -149,15 +156,15 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
 export function turnOn(boat, options = {}, dir = createData()) {
   const guri = createGuri(dir);
   if (!guri.agent("helper")) guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  Object.assign(guri.config, { boat: { url: boat.url, ...options } });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.plugins = { boat: { url: boat.url, ...options } };
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   guri.keys["boat-api-key"] = "boat_test";
   guri.readPaths();
   return guri;
 }
 
-export const at = (guri, bot = "guri", channel = "terminal", person = "emilia") => ({ bot, person, channel: guri.channelId(channel) });
+export const at = (guri, bot = "guri", channel = "terminal", person = "emilia") => ({ bot, person, channel: guri.channelId(channel), wrote: true });
 /** What the core says when a turn starts. */
 export const renew = (guri, ...who) => guri.call("agent/wake", {}, at(guri, ...who));
 /** What a command writes in the machine of an agent for somebody. */

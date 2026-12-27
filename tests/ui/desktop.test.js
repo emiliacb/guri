@@ -11,7 +11,7 @@ const { key, press, sees, shown, said, text, write } = desktop;
 beforeAll(async () => {
   for (const path of ["terminal/trip", "sales"]) guri.create(path, "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   provider.answers = [MARKDOWN];
   await say(guri, "@guri show me the plan");
@@ -187,7 +187,7 @@ test("an image is attached to what is written", async () => {
   await key("enter");
   await until(() => said("image"));
   expect(said("data")).toBe(desktop.image);
-  expect(desktop.nodes().find(({ t }) => t === "image")).toMatchObject({ name: said("image"), maxw: 90, maxh: 30, radius: 10, fill: "hover" });
+  expect(desktop.nodes().find(({ t, name }) => t === "image" && name === said("image"))).toMatchObject({ maxw: 90, maxh: 30, radius: 10, fill: "hover" });
 });
 
 test("an image that the gateway does not give is drawn as one that cannot be read", async () => {

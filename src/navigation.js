@@ -50,11 +50,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** Without a `start` it is the place over the field. While no conversation is open that one only says who the next message goes to, and it can be `missing`. */
   const seek = (start, missing) => {
     release();
-    seeker.open(start, { stays: start === undefined && state.channel === null, missing });
+    if (start?.inside) seeker.openInside(start.inside);
+    else seeker.open(start, { stays: start === undefined && state.channel === null, missing });
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
+    app, go, edit, redraw, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming(), run: (id) => center.run(id) } }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const quoting = createQuoting({ app });
@@ -317,7 +318,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     } else if (key === "ctrl+x") center.pick();
     else if (key === "ctrl+o" && !covers) {
       if (menu) menu();
-      else sides.menu(undefined, center.page() ?? state.channel ?? state.to);
+      else sides.menu(undefined, state.channel ?? state.to);
     } else return pressText(key);
     return true;
   }
@@ -408,7 +409,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   /** What the mouse and the small fields do, and then everything is drawn again. */
   const drawn = Object.fromEntries(Object.entries({
-    click: sides.click, enter: sides.enter, unfold: sides.unfold, choose: sides.choose, menu: sides.menu, askName: sides.askName, finish, leave, home,
+    click: sides.click, enter: sides.enter, unfold: sides.unfold, grow: sides.grow, choose: sides.choose, menu: sides.menu, askName: sides.askName, finish, leave, home,
     /** A click on a subchannel. */
     open(channel) {
       release();

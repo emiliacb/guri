@@ -6,8 +6,11 @@ import { bundled } from "./bundle.js";
 const HERE = import.meta.dir;
 const TARGET = join(HERE, "..", "..", "dist", "desktop"); // out of the folder of the plugins, which is watched
 
-/** Where cargo left it, or nothing if nobody built it. */
-export const findProgram = () => ["release", "debug"].map((kind) => join(TARGET, kind, "guri-desktop")).find((path) => existsSync(path));
+/**
+ * Where cargo left it, or nothing if nobody built it.
+ * @param {string} [root] of guri: a copy of this plugin that has not built its own uses the program of there
+ */
+export const findProgram = (root = join(HERE, "..", "..")) => [TARGET, join(root, "dist", "desktop")].flatMap((target) => ["release", "debug"].map((kind) => join(target, kind, "guri-desktop"))).find((path) => existsSync(path));
 
 const SPEAKS = 4; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
 const HOW_TO_BUILD = `the desktop is not built. With Rust, build it once: cargo build --release --manifest-path '${join(HERE, "Cargo.toml")}' --target-dir '${TARGET}'`;
@@ -19,6 +22,14 @@ const HOW_TO_BUILD = `the desktop is not built. With Rust, build it once: cargo 
 export function createWindow(send) {
   const parts = new Map(); // what each one shows, to send only the ones that changed
   const fields = new Map(); // what is written in each one
+  const drawn = new Set(); // the images that were made here and the program has
+
+  /** What a node has in `svg` is sent once, before the first part that shows it. */
+  function apart(key, value) {
+    if (key !== "svg") return value;
+    if (!drawn.has(this.name)) send({ image: this.name, data: Buffer.from(value).toString("base64") });
+    drawn.add(this.name);
+  }
 
   const window = {
     /** What the person did. */
@@ -38,10 +49,10 @@ export function createWindow(send) {
     },
     /** @param {string} name @param {any} [tree] what is in it, or nothing to empty it */
     show(name, tree = {}) {
-      const text = JSON.stringify(tree);
+      const text = JSON.stringify(tree, apart);
       if (parts.get(name) === text) return;
       parts.set(name, text);
-      send({ part: name, tree });
+      send({ part: name, tree: JSON.parse(text) });
     },
     /** What a field has: its text, and how much of it is before the cursor. */
     field: (name) => fields.get(name) ?? { text: "", before: 0, n: 0 },
@@ -64,9 +75,9 @@ export function createWindow(send) {
 
 /**
  * Opens the program.
- * @param {{ program?: string, args?: string[] }} [options]
+ * @param {{ root?: string, program?: string, args?: string[] }} [options]
  */
-export function startWindow({ program = findProgram(), args = [] } = {}) {
+export function startWindow({ root, program = findProgram(root), args = [] } = {}) {
   if (!program) throw new Error(HOW_TO_BUILD);
   const child = Bun.spawn([args.length ? program : bundled(program), ...args], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
   let ended = false;

@@ -137,7 +137,7 @@ test("the script of the guide uses the paths from outside", async () => {
   expect(await new Response(run.stderr).text()).toBe("");
   expect(await run.exited).toBe(0);
   expect(guri.channelRows().find(({ path }) => path === "trip")).toMatchObject({ status: "doing", deadline: "2027-01-31" });
-  expect(guri.statuses().at(-1)).toMatchObject({ name: "doing", key: "d" });
+  expect(guri.statuses().at(-1)).toEqual({ name: "doing" });
 });
 
 test("the commands of the guide use the routes with curl", async () => {
@@ -208,11 +208,11 @@ test("a UI is a plugin that opens with how to reach the gateway, and a wrong one
   const manifest = { "board/ui/open": { function: "start", help: "opens it" } };
   addPlugin(dir, "board", "export function start({ url, unix, settings, page }) { console.log(JSON.stringify([url, unix, settings, page.path])); process.exit(0); }", manifest);
   const guri = createGateway(dir);
-  guri.saveConfig(guri.config = { ...guri.config, board: { wide: true } });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { board: { wide: true } } });
   expect(JSON.parse(await run("board"))).toEqual(["http://guri", join(dir, "guri.sock"), { wide: true }, "board/ui/open"]);
   expect(JSON.parse(await run("board", "--url", `${guri.url}/`)).slice(0, 2)).toEqual([guri.url, null]);
   addPlugin(dir, "board", "", manifest);
-  expect(await run("board")).toContain("the plugin board does not export start");
+  expect(await run("board")).toContain("board/ui/open needs start, and the plugin board does not export it");
   expect(await run("nothing")).toContain("there is no UI called nothing");
   guri.close();
   expect(await run("board")).toContain("the gateway is not running");
@@ -250,7 +250,7 @@ test("a plugin can run the programs of the bots somewhere else, and the limits a
   const dir = createData();
   addPlugin(dir, "far", "export const run = (program, { bot }) => ({ output: `${bot} ${JSON.stringify(program)}`.slice(-program.maxChars), errors: '', stopped: program.seconds });", { "program/run": "run" });
   const guri = createGuri(dir);
-  Object.assign(guri.config.channels["/"], { bash_seconds: 7, bash_chars: 5_000 });
+  Object.assign(guri.config.defaults, { bash_seconds: 7, bash_chars: 5_000 });
   guri.saveConfig(guri.config);
   provider.answers = [[["bash", { command: "echo HELLO" }]], "done"];
   await say(guri, "@guri run it");
@@ -306,11 +306,11 @@ test("a path with `when` is only there if config.json says so, and gets its sett
   const guri = createGuri(dir);
   guri.keys["far-key"] = "KEY";
   expect(guri.paths.has("far/show")).toBe(false);
-  guri.config.far = { size: "small" };
+  guri.config.plugins = { far: { size: "small" } };
   guri.saveConfig(guri.config);
   guri.readPaths();
   expect(JSON.parse(await say(guri, "/far"))).toEqual({ settings: { size: "small" }, key: "KEY", dir });
-  guri.config.far = false;
+  guri.config.plugins.far = false;
   guri.readPaths();
   expect(guri.paths.has("far/show")).toBe(false);
 });

@@ -1,5 +1,5 @@
 /** The programs of the plugins as they are, each in its own process. The provider is a plugin that does what the last message says. */
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect, test, spyOn } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
@@ -49,7 +49,7 @@ test("a provider gets what fits in JSON and the keys of nobody else, and an erro
   delete process.env.OTHER_KEY;
   expect(answers(guri)).toEqual(["guri could not finish: it is broken"]);
   const [{ who, env, pid, input }, ...more] = logOf(guri.dir, "asked");
-  expect(who).toEqual({ person: "emilia", starter: "emilia", bot: "guri", channel: guri.channelId("guri/emilia"), host: "here", dir: guri.dir, owner: "emilia" });
+  expect(who).toEqual({ person: "emilia", starter: "emilia", bot: "guri", channel: guri.channelId("guri/emilia"), host: "here", wrote: true, dir: guri.dir, owner: "emilia" });
   expect([more, env, input.model, pid === process.pid]).toEqual([[], undefined, "slow", false]);
 });
 
@@ -74,6 +74,22 @@ test("the included provider answers with the key of its path, and says when it i
     status = 500;
     expect(await ask().catch((error) => error)).not.toBeInstanceOf(Fatal);
   } finally { globalThis.fetch = fetch; }
+});
+
+test("a stop that comes while the plugin still loads is not lost", async () => {
+  const dir = createSlow();
+  addPlugin(dir, "late", `import { writeFileSync } from "node:fs";
+    writeFileSync(import.meta.dir + "/loading", "");
+    await Bun.sleep(500);
+    export const run = () => writeFileSync(import.meta.dir + "/ran", "");`, { about: { uses: ["program/run"] }, "late/run": { function: "run", help: "runs late" } });
+  const guri = new Guri(dir);
+  guris.push(guri);
+  const stop = new AbortController();
+  const asked = guri.call("late/run", {}, { person: "emilia", signal: stop.signal }).catch((error) => error.name);
+  await until(() => existsSync(join(dir, "plugins", "late", "loading")));
+  stop.abort();
+  expect(await asked).toBe("AbortError");
+  expect(existsSync(join(dir, "plugins", "late", "ran"))).toBe(false);
 });
 
 test("a stop reaches the provider, and when its program dies in the middle the bot asks again and answers once", async () => {
@@ -167,7 +183,7 @@ test("a plugin has only its own secrets, settings and login, and a pass that las
   for (const one of [read, save]) await expect(emilia.ask("POST /peek", one)).rejects.toMatchObject({ status: 403, message: "the secrets of the plugin peek start with peek/" });
   for (const path of ["login/open", "login/link"]) await expect(emilia.ask("POST /peek", { path, input: { way: "other", account: "7" } })).rejects.toMatchObject({ status: 403, message: "the plugin peek does not log in with other" });
   await emilia.ask("POST /peek", { path: "config/save", input: { name: "other", values: { a: "1" } } });
-  expect([guri.config.peek, guri.config.other]).toEqual([{ a: "1" }, undefined]);
+  expect([guri.config.plugins.peek, guri.config.plugins.other]).toEqual([{ a: "1" }, undefined]);
 
   await ana.ask("POST /other", { ...read, last: true });
   expect(await globalThis.keptOfPeek("secret/read", { name: "other/key" })).toEqual({});
@@ -236,18 +252,27 @@ test("a bridge gives each message once, whenever its program dies, and only for 
   guri.stopping.resolve();
 }, 25_000);
 
-test("what a plugin does on its own runs again when its program dies, and not when it fails", async () => {
+test("what a plugin does on its own runs again when its program dies or cannot open, and not when it fails", async () => {
   const dir = createData();
   const code = (what) => `import { appendFileSync, readFileSync } from "node:fs"; export function open(_, { dir }) { appendFileSync(dir + "/ran", "${what}"); if (readFileSync(dir + "/ran", "utf8").match(/${what}/g).length < 3) { ${what === "a" ? "process.kill(process.pid, 'SIGKILL')" : "throw new Error('no')"}; } }`;
   for (const [name, what] of [["dies", "a"], ["fails", "b"]]) addPlugin(dir, name, code(what), { about: { uses: [] }, [`service/${name}/open`]: { function: "open", help: "is for the tests" } });
   const guri = new Guri(dir);
   guris.push(guri);
-  openServices(guri);
   const ran = () => existsSync(join(dir, "ran")) ? [...readFileSync(join(dir, "ran"), "utf8")].sort().join("") : "";
-  await until(() => ran() === "aaab", "it ran", 10_000);
+  const spawn = Bun.spawn.bind(Bun);
+  let failed = false;
+  // The first program that opens again after one died does not get to start.
+  const spy = spyOn(Bun, "spawn").mockImplementation((command, options) => {
+    if (failed || !command.includes("run-plugins") || !ran().includes("a")) return spawn(command, options);
+    failed = true;
+    return spawn(["false"], options);
+  });
+  openServices(guri);
+  await until(() => ran() === "aaab", "it ran", 15_000);
   await Bun.sleep(1_500);
-  expect(ran()).toBe("aaab");
-}, 15_000);
+  spy.mockRestore();
+  expect([ran(), failed]).toEqual(["aaab", true]);
+}, 20_000);
 
 test("an answer that takes longer than Bun waits arrives", async () => {
   const guri = openSlow();

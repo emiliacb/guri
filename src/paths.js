@@ -11,16 +11,18 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { keep } from "./gateway.js";
+import { ALONE, heardAlone } from "./alone.js";
+import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { laterPaths } from "./later.js";
-import { ownPaths } from "./own.js";
 import { keyModels, readingPaths } from "./reading.js";
-import { isKept, read, save } from "./kept.js";
+import { isKept, keptPaths, save } from "./kept.js";
+import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
-import { grantsPaths } from "./grants.js";
 import { seenBy } from "./rows.js";
 import { search } from "./search.js";
 import { withoutSpaces } from "./secrets.js";
@@ -70,7 +72,7 @@ export function createPaths(guri) {
     const row = guri.channelsOf(person).find(({ id }) => id === channel);
     return FIELDS.map((field) => `${field}: ${row[field] ?? "-"}`).join("\n");
   };
-  const listStatuses = () => guri.statuses().map(({ name, key, pinned, collapsed }) => [name, key && `key ${key}`, pinned && "pinned", collapsed && "collapsed"].filter(Boolean).join(", ")).join("\n");
+  const listStatuses = () => guri.statuses().map(({ name }) => name).join("\n");
   /** What is of a person, like their accounts, only they change. */
   const own = (name, { person }) => {
     if (name !== person) throw new Fatal(`only ${name} can do that`, 403);
@@ -123,11 +125,6 @@ export function createPaths(guri) {
     } finally { save(guri, person, name, secret); }
   }
 
-  /** Whose secret a plugin asks for: of who began the turn, also when another bot gave the task, or of the owner. Never the one of another plugin. */
-  function keeperOf({ name, owner }, { plugin, bot, starter, person }) {
-    if (plugin && !name.startsWith(`${plugin}/`)) throw new Fatal(`the secrets of the plugin ${plugin} start with ${plugin}/`, 403);
-    return owner ? guri.owner() : bot ? starter ?? person : person;
-  }
   return {
     "GET /paths": {
       by: "guest person bot", slash: "help", as: "help", params: ["under?"], help: "this list, or only what has a word in its path, like channels",
@@ -219,8 +216,11 @@ export function createPaths(guri) {
     "GET /messages": {
       by: "person", params: ["channel?", "after?", "before?", "q?"], help: `the messages that you can read, of a channel or of all of them, oldest first: the last ${PAGE}, or the ones after or before an id, or the ones that have q in their text`,
       run({ channel, after, before, q }, { person }) {
-        const wanted = [["c.id = ?", channel && guri.enter(channel, person)], ["m.id > ?", after && Number(after)], ["m.id < ?", before && Number(before)], ["instr(lower(m.content ->> '$.text'), lower(?)) > 0", q]].filter(([, value]) => value !== undefined && value !== "");
-        const rows = seenBy(guri, person).messages(wanted.map(([where]) => where).join(" AND ") || "TRUE", ...wanted.map(([, value]) => value));
+        const id = channel && guri.enter(channel, person);
+        const seen = seenBy(guri, person);
+        if (q) return seen.search(q, { channel: id, after: Number(after) || undefined, before: Number(before) || undefined, most: PAGE });
+        const wanted = [["c.id = ?", id], ["m.id > ?", after && Number(after)], ["m.id < ?", before && Number(before)]].filter(([, value]) => value !== undefined && value !== "");
+        const rows = seen.messages(wanted.map(([where]) => where).join(" AND ") || "TRUE", ...wanted.map(([, value]) => value));
         return after ? rows.slice(0, PAGE) : rows.slice(-PAGE);
       },
     },
@@ -274,17 +274,18 @@ export function createPaths(guri) {
       run({ channel }, who) {
         if (who.tool) return guri.chats.stop(channel, who);
         const id = channelOf(channel, who);
-        const here = [...guri.turns.values()].filter(({ work }) => work.channel === id).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
+        const here = guri.turnsIn(id).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
         const mine = here.filter(({ author, person }) => !person || [author, guri.owner()].includes(who.person));
         if (here.length && !mine.length) throw new Fatal(`only ${here[0].author} can stop it`, 403);
-        for (const { stop } of mine) stop.abort(who.person);
+        for (const { stop } of mine) stop(who.person);
+        guri.pump();
       },
     },
     "POST /images": { by: "person", params: ["data"], help: "save an image, in base64, and get the mark that names it in a message. It is reduced here if it was not where it was attached", run: ({ data }) => keep(guri.images, data) },
     "GET /images/:name": {
       by: "person", params: ["name"], help: "an image that a message that you can read names, or a sticker that it has or that is yours",
       run({ name }, { person }) {
-        const seen = () => guri.stickers.has(person, name) || seenBy(guri, person).messages("instr(m.content ->> '$.text', ?) > 0 OR m.content ->> '$.sticker' = ?", `[image ${name}]`, name).length;
+        const seen = () => guri.stickers.has(person, name) || seenBy(guri, person).search(`[image ${name}]`, { most: 1 }).length || seenBy(guri, person).messages("m.content ->> '$.sticker' IS NOT NULL").some(({ content }) => content.sticker === name);
         if (!IMAGE.test(name) || !existsSync(join(guri.images, name)) || !seen()) throw new Fatal("there is no image with that name", 404);
         return Bun.file(join(guri.images, name));
       },
@@ -327,14 +328,9 @@ export function createPaths(guri) {
       },
     },
     "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, "") : guri.connect(name, model, null) },
-    "secret/read": {
-      by: "plugin", params: ["name", "owner?", "person?"], help: "read a secret that it keeps for the person who asks, for the owner, or for a person who gave it a channel",
-      run: ({ name, owner, person }, who) => read(guri, person ? keeperOf({ name }, { ...who, bot: undefined, ...guri.grants.need(who.plugin, person) }) : keeperOf({ name, owner }, who), name),
-    },
-    "secret/save": { by: "plugin", params: ["name", "secret?", "owner?"], help: "keep a secret for the person who asks, or for the owner", run: ({ secret = "", ...input }, who) => save(guri, keeperOf(input, who), input.name, secret) },
-    ...grantsPaths(guri),
+    ...keptPaths(guri),
+    ...bridgesPaths(guri),
     ...laterPaths(guri),
-    ...ownPaths(guri),
     ...readingPaths(guri),
     "PUT /agents/:name/away": {
       by: "person bot", params: ["name?", "bridge?"], help: "choose where you are told of what no screen of yours has seen: the name of a service that you linked in the settings, or empty for nowhere. It only says who wrote and where",
@@ -383,9 +379,13 @@ export function createPaths(guri) {
         const here = who.channel ?? (named && guri.enter(named, personOf(who)));
         const path = here && guri.channelPath(here);
         const visible = path ? guri.visible(who.bot ?? guri.botsIn(path)[0], path) : [];
-        const channels = Object.entries(guri.config.channels).filter(([one]) => one === "/" || visible.includes(one));
+        const channels = Object.entries(guri.config.channels).filter(([one]) => visible.includes(one));
+        const me = personOf(who), mine = (all) => all?.[me] && { [me]: all[me] }; // what a person set for themselves is nobody else's
+        const { talks, shortcuts } = guri.config;
+        const config = { ...guri.config, channels: Object.fromEntries(channels), talks: mine(talks), shortcuts: shortcuts && { ...shortcuts, people: mine(shortcuts.people) } };
         return [
-          JSON.stringify({ ...guri.config, channels: Object.fromEntries(channels) }, null, 2),
+          JSON.stringify(config, null, 2),
+          `names there that nothing uses now: ${unknownIn(config, guri).join(", ") || "none"}`,
           `channels: ${visible.join(", ")}`,
           `agents: ${guri.agents().map(({ name, model }) => `${name} (${model ?? "person"})`).join(", ")}`,
           `code: ${guri.plugins.packed ? process.execPath : import.meta.dir}, data: ${guri.dir}, plugins: ${guri.plugins.names().map(guri.plugins.folderOf, guri.plugins).join(", ")}`,
@@ -396,6 +396,7 @@ export function createPaths(guri) {
     },
 
     ...settingsPaths(guri),
+    ...draftsPaths(guri),
     ...chatsPaths(guri),
     ...hostsPaths(guri),
 
@@ -476,10 +477,10 @@ export function createPaths(guri) {
         return `@${name} in ${path}: ${guri.attention.agentsIn(path)[name]}`;
       },
     },
-    "GET /statuses": { by: "person", help: "the statuses that group the channels and the agents in the sidebars, in their order", run: (_, { person }) => seenBy(guri, person).rows.status },
+    "GET /statuses": { by: "person", help: "the statuses that a channel or an agent can have, in their order", run: () => guri.statuses() },
     "PUT /statuses/:name": {
-      by: "person bot", params: ["name", "pinned?", "collapsed?", "key?", "rename?", "before?"], help: "create a status for the channels and the agents, or change it",
-      call: "{name, pinned?, collapsed?, key?, rename?, remove?}: creates or changes a status.",
+      by: "person bot", params: ["name", "rename?", "before?"], help: "create a status for the channels and the agents, or change it",
+      call: "{name, rename?, remove?}: creates or changes a status.",
       run({ name, ...changes }) {
         guri.editStatus(name, changes);
         return listStatuses();
@@ -499,11 +500,12 @@ export function createPaths(guri) {
       run({ words: wanted }, { channel, bot, work }) {
         const visible = guri.visible(bot, guri.channelPath(channel));
         const words = wanted.toLowerCase().split(/\s+/).filter(Boolean);
+        const isHeard = heardAlone(guri, { bot, channel }, work.rows);
         const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
-          .filter((row) => visible.includes(row.path))
+          .filter((row) => visible.includes(row.path) && (!isHeard || isHeard(row)))
           .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
 
-        return found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.";
+        return (isHeard ? ALONE : "") + (found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.");
       },
     },
     "message/read": {
@@ -511,7 +513,9 @@ export function createPaths(guri) {
       run({ channel }, who) {
         const path = reach(channel, who);
         if (!guri.visible(who.bot, guri.channelPath(who.channel)).includes(path)) throw new Error(`you cannot use ${path} here`);
-        return guri.recent(guri.channelId(path), who.work.rows[0].id) || "Nothing.";
+        const from = guri.channelId(path);
+        const isHeard = from === who.channel ? heardAlone(guri, who, who.work.rows) : undefined;
+        return (isHeard ? ALONE : "") + (guri.recent(from, who.work.rows[0].id, isHeard) || "Nothing.");
       },
     },
     "bash/run": {
