@@ -4,7 +4,7 @@ All the tasks that you have with your agents, whoever opened them, in four colum
 
 - **To do**: no agent has worked in it yet.
 - **In progress**: an agent works in it, or did and it is not over.
-- **Blocked**: it waits for your answer or for another task, or it failed. The card says for what.
+- **Blocked**: it waits for your answer, for another task or for a time, or it failed. The card says for what.
 - **Done**: its goal was met. Its agent said so, or you moved it here.
 
 The archived ones, done or not, are in no column: they are in Archived, at the bottom of the right sidebar.

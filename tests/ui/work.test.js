@@ -113,6 +113,11 @@ test("one that failed says it and how to go on, and one that is done says how to
   await sees("Nothing needs you.");
 });
 
+test("one that waits for a time says it", async () => {
+  work({ mail: { agent: "guri", state: "waiting", step: "Waits until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
+  await until(() => /Waits until 31 Jan/.test(seen()), () => seen());
+});
+
 test("the one that works is stopped or archived in its row", async () => {
   await click("header", { button: 2 });
   await sees("Stop it");
