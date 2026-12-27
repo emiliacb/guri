@@ -207,8 +207,7 @@ test("only the last copies and the last of each day stay, with what they need of
   first.put("stays", "written once, in the first copy. ".repeat(100));
   for (let n = 0; n < 6; n++) {
     first.put("changes", `number ${n}`);
-    if (n < 2) setSystemTime(new Date(Date.now() - 2 * 86_400_000));
-    if (n === 5) setSystemTime(new Date(Date.now() + 2 * 3_600_000)); // what the others sent is not recent any more
+    if (n < 5) setSystemTime(new Date(Date.now() - (n < 2 ? 2 * 86_400_000 : 2 * 3_600_000))); // only what is not recent is deleted
     await first.copy(who);
     setSystemTime();
   }
@@ -249,7 +248,7 @@ test("what another gateway is still sending is not deleted", async () => {
 test("the last copy is the last one that was made, though the clock of the one before was ahead", async () => {
   const { first, next } = await start();
   first.put("changes", "made with the clock ahead");
-  setSystemTime(new Date(Date.now() + 2 * 86_400_000));
+  setSystemTime(new Date(Date.now() + 30 * 60_000)); // the bucket of the test refuses a link that is an hour away
   await first.copy(who);
   setSystemTime();
   first.put("changes", "made after");
