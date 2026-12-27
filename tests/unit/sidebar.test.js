@@ -20,8 +20,8 @@ beforeEach(() => {
 const titles = (where = "left") => sides.sidebar(where).rows.map(({ title }) => title);
 const chosen = () => { const { rows, chosen: at } = sides.sidebar("left"); return rows[at]?.title; };
 
-test("the views of the center are links over the channels, and the search and the person are below them", () => {
-  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "Go to or create…", "emilia"]);
+test("the views of the center are links over the channels, and the person is below them", () => {
+  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
   expect(sides.sidebar("left").tabs.map(({ title }) => title)).toEqual(["Channels", "Notes"]);
   const { rows, current } = sides.sidebar("left");
   expect(rows[current].title).toBe("#zoo");
@@ -47,7 +47,7 @@ test("the chats are at the right by their part, and not with the conversations",
   expect(sides.where()).toBe("right");
   sides.close();
   app.known.push(...withGoals({ id: 7, name: "@guri/publish it", usual: "all", progress: chat("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", progress: chat("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", progress: chat("guri", "archived", { result: "ready" }) }));
-  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "Go to or create…", "emilia"]);
+  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
   expect(titles("right")).toEqual(["prices", "Waiting", "Archived"]);
   app.fresh.add(7);
   expect(sides.news()).toEqual({ left: false, right: true });
@@ -93,17 +93,13 @@ test("a chat can be stopped while it works, and archived until it is", () => {
   expect(sides.options("right", "/archived").flat().map(({ title }) => title)).toEqual(["Fold"]);
 });
 
-test("the arrows go through the links, the search and the person, and Enter opens each one", () => {
+test("the arrows go through the links and the person, and Enter opens each one", () => {
   sides.enter("left");
   expect(chosen()).toBe("#zoo");
   for (const key of ["up", "up", "up"]) sides.press(key);
   expect(chosen()).toBe("Wiki");
   sides.press(" ");
   expect([did.join(), sides.isOpen()]).toEqual(["view GET /wiki", true]);
-  sides.enter("left", "me");
-  sides.press("up");
-  sides.press("enter");
-  expect([did.at(-1), sides.isOpen()]).toEqual(["seek ", false]);
   sides.enter("left", 1);
   sides.press("up");
   expect(sides.sidebar("left").onBar).toBe(true); // the tabs are between the links and the channels
@@ -126,8 +122,7 @@ test("a channel moves only among the ones of its level", () => {
 
 test("a click does the same, and the keys stay in the text", () => {
   sides.click("left", "link GET /board");
-  sides.click("left", "search");
-  expect(did).toEqual(["view GET /board", "seek "]);
+  expect(did).toEqual(["view GET /board"]);
   sides.click("left", "me");
   sides.pick(0);
   expect([did.at(-1), sides.isOpen()]).toEqual(["settings", false]);
@@ -163,4 +158,82 @@ test("over the chats of an agent is its conversation, the same one as at the lef
   app.state.channel = row().id;
   expect(sides.sidebar("right").current).toBe(0);
   expect(sides.sidebar("left").rows[sides.sidebar("left").current].title).toBe("@guri");
+});
+
+const inside = (count, above = "#sales", from = 100) => Array.from({ length: count }, (_, i) => ({ id: from + i, name: `${above}/s${i}`, usual: "all" }));
+const below = () => titles().slice(2, -1);
+const press = (...keys) => keys.forEach((key) => sides.press(key));
+
+test("a channel shows five of what it has inside, also the open one and all with something new, and how many there are", () => {
+  app.known.push(...inside(7));
+  app.state.channel = 1;
+  expect(below()).toEqual(["#sales", "may", "s0", "s1", "s2", "s3", "Show all", "#zoo", "@ana", "@guri"]);
+  expect(sides.sidebar("left").rows.find(({ title }) => title === "Show all").count).toBe(8);
+  app.state.channel = 106;
+  expect(below().slice(1, 7)).toEqual(["may", "s0", "s1", "s2", "s6", "Show all"]);
+  for (const id of [100, 101, 102, 103, 104, 105]) app.fresh.add(id);
+  expect(below().slice(1, 9)).toEqual(["s0", "s1", "s2", "s3", "s4", "s5", "s6", "Show all"]);
+  app.known.push(...inside(1, "#sales/may", 200));
+  app.fresh.add(200);
+  expect(below().slice(1, 3)).toEqual(["may", "s0"]); // what is new inside it is seen too
+});
+
+test("Show all gives the list to that channel, with the keys, and Left gives it back", () => {
+  app.known.push(...inside(60), ...inside(7, "#sales/s0", 200), { id: 300, name: "#sales/old", progress: chat("guri", "archived") }, { id: 301, name: "#sales/old/one" });
+  app.state.channel = 1;
+  sides.enter("left", "all 1");
+  press("enter");
+  expect(chosen()).toBe("#sales");
+  expect(below().slice(0, 3)).toEqual(["#sales", "may", "s0"]);
+  expect(below().at(-1)).toBe("Archived");
+  expect(below()).toHaveLength(52);
+  expect(sides.sidebar("left").isShort).toBe(true);
+  sides.enter("left", 148);
+  press("down");
+  expect(chosen()).toBe("s49");
+  expect(sides.sidebar("left").isShort).toBe(false);
+  sides.click("left", "/archive of a channel");
+  expect(below().slice(-3)).toEqual(["Archived", "old", "old/one"]);
+
+  app.fresh.add(6);
+  expect(sides.sidebar("left").rows.find(({ back }) => back).alert).toBe(true);
+  sides.click("left", 100);
+  sides.unfold("left", 100);
+  sides.click("left", "all 100");
+  expect(below()).toEqual(["#sales/s0", "s0", "s1", "s2", "s3", "s4", "s5", "s6"]);
+  sides.enter("left", 200);
+  press("left", "left");
+  expect(chosen()).toBe("s0");
+  expect(below()[0]).toBe("#sales");
+  app.state.channel = 5; // somebody went out of it
+  expect(below()).toEqual(["#sales", "#zoo", "@ana", "@guri"]);
+});
+
+test("what is archived is seen while it has something new, and one that has all the list is not in it", () => {
+  app.known.push(...inside(7), { id: 303, name: "#wiki/old page", status: "archived" }, { id: 300, name: "#sales/old", progress: chat("guri", "archived") }, { id: 301, name: "#sales/old/one" }, { id: 302, name: "#sales/old/two" });
+  app.state.channel = 1;
+  expect(below()).not.toContain("old");
+  app.fresh.add(301);
+  expect(below()).toContain("old");
+  app.fresh.clear();
+  sides.click("left", "all 1");
+  expect(below().at(-1)).toBe("Archived");
+  sides.click("left", 104);
+  app.known.find(({ id }) => id === 1).progress = chat("guri", "archived");
+  sides.click("left", "/archive of a channel");
+  expect(below().slice(0, 3)).toEqual(["#sales", "may", "s0"]);
+  expect(below().slice(-4)).toEqual(["Archived", "old", "old/one", "old/two"]);
+});
+
+test("a subchannel that is left below the last one that is seen goes before the first one that is not", () => {
+  app.known.push(...inside(7));
+  app.state.channel = 1;
+  sides.click("left", 100, { index: 8 });
+  expect(did).toEqual(['PATCH /channels/:channel {"channel":100,"before":104}']);
+});
+
+test("the options of a channel with others inside look for one of them", () => {
+  app.state.channel = 1;
+  sides.options("left", 1).flat().find(({ is }) => is === "find").run();
+  expect(did).toEqual(["seek [object Object]"]);
 });

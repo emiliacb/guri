@@ -11,13 +11,16 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { keep } from "./gateway.js";
+import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { isKept, read, save } from "./kept.js";
 import { loginPaths } from "./logins.js";
 import { seenBy } from "./rows.js";
+import { search } from "./search.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
 import { stickersPaths } from "./stickers.js";
@@ -212,6 +215,7 @@ export function createPaths(guri) {
         return after ? rows.slice(0, PAGE) : rows.slice(-PAGE);
       },
     },
+    "GET /search": { by: "person", params: ["q"], help: "what you can read that has some words, by kind: what each plugin finds, and the last messages. Each one says its channel", run: ({ q }, who) => search(guri, q, who) },
     "POST /messages": {
       by: "person bot", params: ["channel", "text", "quote?", "thread?", "host?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers. With thread true it goes to a channel inside that one, where that message is answered, and the screen goes there. host is where what it asks for runs, of the ones in their row of GET /agents",
       call: "{channel, text}: writes in another channel, also in the one where the chat that you are in was asked, or in a chat that you opened: the agent there gets it, and answers you only with another message. In a private conversation, and in the chats inside it, the bot there does what it says and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
@@ -363,9 +367,13 @@ export function createPaths(guri) {
         const here = who.channel ?? (named && guri.enter(named, personOf(who)));
         const path = here && guri.channelPath(here);
         const visible = path ? guri.visible(who.bot ?? guri.botsIn(path)[0], path) : [];
-        const channels = Object.entries(guri.config.channels).filter(([one]) => one === "/" || visible.includes(one));
+        const channels = Object.entries(guri.config.channels).filter(([one]) => visible.includes(one));
+        const me = personOf(who), mine = (all) => all?.[me] && { [me]: all[me] }; // what a person set for themselves is nobody else's
+        const { talks, shortcuts } = guri.config;
+        const config = { ...guri.config, channels: Object.fromEntries(channels), talks: mine(talks), shortcuts: shortcuts && { ...shortcuts, people: mine(shortcuts.people) } };
         return [
-          JSON.stringify({ ...guri.config, channels: Object.fromEntries(channels) }, null, 2),
+          JSON.stringify(config, null, 2),
+          `names there that nothing uses now: ${unknownIn(config, guri).join(", ") || "none"}`,
           `channels: ${visible.join(", ")}`,
           `agents: ${guri.agents().map(({ name, model }) => `${name} (${model ?? "person"})`).join(", ")}`,
           `code: ${guri.plugins.packed ? process.execPath : import.meta.dir}, data: ${guri.dir}, plugins: ${guri.plugins.names().map(guri.plugins.folderOf, guri.plugins).join(", ")}`,
@@ -376,6 +384,7 @@ export function createPaths(guri) {
     },
 
     ...settingsPaths(guri),
+    ...draftsPaths(guri),
     ...chatsPaths(guri),
     ...hostsPaths(guri),
 

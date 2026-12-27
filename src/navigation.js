@@ -50,7 +50,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** Without a `start` it is the place over the field. While no conversation is open that one only says who the next message goes to, and it can be `missing`. */
   const seek = (start, missing) => {
     release();
-    seeker.open(start, { stays: start === undefined && state.channel === null, missing });
+    if (start?.inside) seeker.openInside(start.inside);
+    else seeker.open(start, { stays: start === undefined && state.channel === null, missing });
     redraw();
   };
   const sides = createSidebars({
@@ -58,9 +59,9 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, pickFrom: (...what) => seeker.openList(...what), copy: (text) => copy(text, copier), redraw });
+  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
-  const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
+  const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
   /** A channel inside the conversation with an agent is a chat, and what is written is its goal. */
   app.onGoal = (place, stays) => {
@@ -408,7 +409,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   /** What the mouse and the small fields do, and then everything is drawn again. */
   const drawn = Object.fromEntries(Object.entries({
-    click: sides.click, enter: sides.enter, unfold: sides.unfold, choose: sides.choose, menu: sides.menu, askName: sides.askName, finish, leave, home,
+    click: sides.click, enter: sides.enter, unfold: sides.unfold, grow: sides.grow, choose: sides.choose, menu: sides.menu, askName: sides.askName, finish, leave, home,
     /** A click on a subchannel. */
     open(channel) {
       release();

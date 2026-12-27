@@ -84,10 +84,10 @@ test("a channel is private also if config.json has its name with other character
 
 test("a name is found with its accents and without them", () => {
   const places = ["#ano", "#reunión", "#terminal"].map((name, id) => ({ id, name }));
-  const app = { state: {}, places: () => places, commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "" };
+  const app = { state: {}, places: () => places, commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "", call: async () => [] };
   const seeker = createSeeker({ app, go() {}, redraw() {} });
   seeker.open("");
-  const found = (text) => { seeker.type(text); return seeker.drawer().items.map(({ title }) => title); };
+  const found = (text) => { seeker.type(text); return seeker.drawer().items.filter(({ header }) => !header).map(({ title }) => title); };
   expect([found("reunion"), found("REUNIÓN"), found(APART)]).toEqual([["#reunión", "Create #reunion"], ["#reunión", "Create #REUNIÓN"], ["#ano", `Create #${ONE}`]]);
   expect(wordsFor(app, { text: () => "#reunio", before: () => "#reunio" }).items.map(({ word }) => word)).toEqual(["#reunión"]);
 });
@@ -102,6 +102,16 @@ test("an agent goes before what is inside it, also while its name is half writte
     expect(seeker.drawer().items.map(({ title }) => title).filter((title) => title[0] === "@")).toEqual(["@guri", "@guri/a", "@guri/b/c"]);
     expect(wordsFor(app, { text: () => text, before: () => text }).items.map(({ word }) => word)).toEqual(["@guri", "@guri/a", "@guri/b/c"]);
   }
+});
+
+test("what is inside a channel is found with what is archived, and without the pages", () => {
+  const places = ["#sales", "#sales/may", "#sales/old", "#sales/notes", "#sales/notes/old page", "#zoo/old"].map((name, id) => ({ id, name, ...(name === "#sales/old" && { progress: { state: "archived" } }), ...(name.endsWith("page") && { status: "archived" }) }));
+  const app = { state: {}, places: () => places, commands: () => [], views: () => [{ path: "GET /wiki", title: "Wiki", kind: "pages", channel: "sales/notes" }], work: () => undefined, titleOf: () => "", placeName: (id) => places[id].name };
+  const seeker = createSeeker({ app, go() {}, redraw() {} });
+  seeker.openInside(0);
+  expect(seeker.drawer().items.map(({ title }) => title)).toEqual(["may", "old"]);
+  seeker.type("OLD");
+  expect(seeker.drawer().items.map(({ title }) => title)).toEqual(["old"]);
 });
 
 test("the routes and the bots use a name with spaces as it is", async () => {
