@@ -160,7 +160,7 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
     expect([response.status, (await response.json()).error]).toEqual([403, "only a plugin can ask here, while it does something"]);
   }
   const { sections } = await emilia.ask("GET /settings?section=plugins");
-  expect(sections[0].groups[0].options.find(({ name }) => name === "plugin.peek").help).toStartWith("Looks. It uses of guri: the channels that you are in");
+  expect(sections[0].groups[0].options.find(({ name }) => name === "plugin.peek").help).toBe("Looks");
 });
 
 test("a plugin has only its own secrets, settings and login, and a pass that lasts is of the same person", async () => {

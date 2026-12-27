@@ -76,9 +76,9 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     redraw();
   }
   /** A question if there is nothing to write. */
-  const ask = ({ title, help, confirm, command, fields, label = "Save", danger, ...option }) => {
+  const ask = ({ title, help, confirm, command, folder, fields, label = "Save", danger, ...option }) => {
     const leaving = new AbortController();
-    form.open({ title, label, danger, ...(fields?.length ? { help, confirm, command, fields } : { help: confirm }), cancel: () => leaving.abort(), save: (given) => send({ title, ...option }, option.change, given, leaving.signal) });
+    form.open({ title, label, danger, ...(fields?.length ? { help, confirm, command, fields } : { help: confirm, folder }), cancel: () => leaving.abort(), save: (given) => send({ title, ...option }, option.change, given, leaving.signal) });
   };
 
   /** What a person wrote in a short field and did not save. */

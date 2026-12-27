@@ -131,6 +131,11 @@ ui-dialog-title { display: block; font-size: 16px; font-weight: 600; letter-spac
 .buttons { display: flex; justify-content: end; gap: 8px; margin-top: 4px; }
 .question .buttons { margin-top: 20px; }
 .question p, .answer p { margin-top: 6px; }
+.question p + p:not(.listed) { margin-top: 10px; }
+.question p.listed { position: relative; margin-top: 3px; padding-left: 14px; }
+.question p.listed::before { content: "•"; position: absolute; top: 0; left: 2px; }
+.dialog p:has(~ .folder) { color: var(--text); }
+.question p.folder { margin-top: 14px; font-size: 13px; overflow-wrap: anywhere; }
 .answer .command, .answer .buttons { margin-top: 14px; }
 .answer code { overflow-wrap: anywhere; white-space: normal; }
 .said-whole { overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
