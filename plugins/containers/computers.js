@@ -25,7 +25,7 @@ const PROGRAM = ["command", "env", "input", "seconds", "maxChars", "home"];
 
 /** The codes that nobody has used yet. @type {Map<string, { dir: string, person: string, until: number, tries: number }>} */
 const codes = new Map();
-/** What this process knows of each computer, by its id. `send` is there while it is connected. @type {Map<string, { send?: (order: any) => void, cut?: () => void, silent?: any, jobs: Map<string, Job>, machines?: any[], arrived: PromiseWithResolvers<void> }>} */
+/** What this process knows of each computer, by its id. `send` is there while it is connected, and `stops` has the jobs that it has to end, until it says that they did. @type {Map<string, { send?: (order: any) => void, cut?: () => void, silent?: any, jobs: Map<string, Job>, stops: Set<string>, machines?: any[], arrived: PromiseWithResolvers<void> }>} */
 const links = new Map();
 
 const hashOf = (token) => new Bun.CryptoHasher("sha256").update(String(token)).digest("hex");
@@ -44,7 +44,7 @@ function save(dir, changes) {
 }
 
 function linkOf(id) {
-  if (!links.has(id)) links.set(id, { jobs: new Map(), arrived: Promise.withResolvers() });
+  if (!links.has(id)) links.set(id, { jobs: new Map(), stops: new Set(), arrived: Promise.withResolvers() });
   return links.get(id);
 }
 
@@ -74,7 +74,7 @@ export function addCode(_, { dir, person, url }) {
   const code = `${letters.slice(0, 5)}-${letters.slice(5)}`;
   codes.set(code, { dir, person, until: Date.now() + CODE_MS, tries: 0 });
   const command = `guri computer --url ${url ?? "<the address of this gateway>"}`;
-  return { code, copy: command, text: `On the other computer, with guri and docker, podman or the container of Apple, run: ${command}\nIt asks for this code, which works once, in ${CODE_MS / 60_000} minutes: ${code}` };
+  return { code, copy: command, text: `${code} is the code, which works once, in ${CODE_MS / 60_000} minutes. It is asked for when you run this on the other computer, which needs guri, and docker, podman or the container of Apple: ${command}` };
 }
 
 /** POST /computers */
@@ -153,7 +153,10 @@ export async function stream({ token, open, jobs, machines }, who) {
         clearTimeout(link.silent);
         Object.assign(link, { send: undefined, cut: undefined, arrived: Promise.withResolvers() });
         try { to.close(); } catch {}
-        for (const job of link.jobs.values()) job.late = setTimeout(() => job.fail(lostIn(who.dir, id)), job.patience).unref();
+        for (const job of link.jobs.values()) job.late = setTimeout(() => {
+          link.stops.add(job.id);
+          job.fail(new Fatal(lostIn(who.dir, id).message)); // trying again would wait as long again
+        }, job.patience).unref();
         if (who.guri.stopped) return;
         keep(who.dir, id, (link.machines ?? []).map((one) => ({ ...one, state: "asleep" }))); // what runs there does not run for guri
         update(who.dir, id, { at: Date.now() });
@@ -168,6 +171,7 @@ export async function stream({ token, open, jobs, machines }, who) {
         if (job.sent && job.sent !== open) job.fail(lostIn(who.dir, id)); // it closed in the middle, and doing it again could do it twice
         else sendTo(link, job, open);
       }
+      for (const stop of link.stops) jobs.includes(stop) ? send({ stop }) : link.stops.delete(stop);
       link.open = open;
     },
     cancel: () => cut(),
@@ -195,6 +199,7 @@ export async function results({ token, events, machines }, who) {
   const unknown = new Set();
   for (const { job: name, n, line, ran, error } of events) {
     const job = link.jobs.get(name);
+    if (line === undefined) link.stops.delete(name);
     if (!job) unknown.add(name);
     else if (n > job.n) {
       job.n = n;
@@ -249,6 +254,7 @@ async function giveTo(who, isTurn, program, { patience, heard }) {
   const order = { job: id, isTurn, program, bot, channel, person: starter ?? person };
   const job = { id, isTurn, order, n: 0, patience, heard, end: resolve, fail: reject };
   const stop = () => {
+    link.stops.add(id);
     link.send?.({ stop: id });
     setTimeout(() => reject(who.signal.reason), link.send ? STOP_MS : 0);
   };

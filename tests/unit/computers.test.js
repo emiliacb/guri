@@ -1,6 +1,6 @@
 /** A computer of a person, over the port of a gateway, with the program of tests/containers.js. It never runs a real container. */
 import { expect, test } from "bun:test";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { connect as dial, createServer } from "node:net";
 import { join } from "node:path";
 import { runs } from "../boat.js";
@@ -26,11 +26,11 @@ const mine = async (guri, person = "emilia") => (await guri.call("GET /computers
 const helps = async (guri) => (await mine(guri)).map(({ help }) => help).join();
 
 /** What `guri computer` does. `folder` is its ~/.guri, and `asked` counts the times that it asked for a code. */
-async function connect(guri, code, { there = openContainers(), folder = newFolder(), unix } = {}) {
+async function connect(guri, code, { there = openContainers(), folder = newFolder(), unix, idle_seconds } = {}) {
   const computer = { there, folder, asked: 0, said: [] };
   const { openComputer } = await guri.plugins.load("containers");
   computer.stop = await openComputer({
-    url: guri.url, unix, settings: { program: there.program }, plugins: { own: join(folder, "plugins") }, print: (text) => computer.said.push(text),
+    url: guri.url, unix, settings: { program: there.program, ...(idle_seconds && { idle_seconds }) }, plugins: { own: join(folder, "plugins") }, print: (text) => computer.said.push(text),
     openTerminal: () => ({ ask: async () => { computer.asked++; return code; }, close() {} }),
   });
   await until(async () => await helps(guri) === "Connected");
@@ -101,11 +101,13 @@ test("the commands and the whole turns of who added it run there, in the contain
   end(guri);
 }, 20_000);
 
-/** A socket between a computer and the gateway, with `cut()` for its connections. */
+/** A socket between a computer and the gateway, with `cut()` for its connections, and `hold(true)` until `hold(false)`. */
 async function openCable(guri) {
   const path = join(newFolder(), "cable");
   const ends = new Set();
+  let isCut = false;
   const server = createServer((near) => {
+    if (isCut) return near.destroy();
     const far = dial(Number(new URL(guri.url).port), "127.0.0.1");
     for (const [from, to] of [[near, far], [far, near]]) {
       ends.add(from);
@@ -113,7 +115,8 @@ async function openCable(guri) {
     }
   });
   await new Promise((done) => server.listen(path, done));
-  return { path, cut: () => ends.forEach((end) => end.destroy()), close: () => server.close() };
+  const cut = () => ends.forEach((end) => end.destroy());
+  return { path, cut, hold: (on) => { isCut = on; if (on) cut(); }, close: () => server.close() };
 }
 
 test("when the connection is cut a command goes on, runs once, and what it said arrives", async () => {
@@ -168,3 +171,50 @@ test("a turn goes on in the computer while the gateway is closed", async () => {
   computer.stop();
   end(other);
 }, 30_000);
+
+test("a turn that somebody stops while the computer is away ends there when it is back", async () => {
+  const guri = openGateway();
+  const cable = await openCable(guri);
+  const computer = await connect(guri, await codeOf(guri), { unix: cable.path, idle_seconds: 0.5 });
+  const late = `sleep 74.${process.pid}`;
+  const running = () => Bun.spawnSync(["pgrep", "-f", late]).stdout.toString();
+  provider.answers = [[["bash", { command: late }]]];
+  const wakes = runs(guri, "sleep 1");
+  await until(() => guri.machines.some(({ state }) => state === "on"));
+  const said = say(guri, "@guri run it");
+  await wakes;
+  await until(running);
+  cable.hold(true);
+  await until(async () => await helps(guri) === "Away");
+  await guri.call("DELETE /channels/:channel/turn", { channel: "terminal" }, { person: "emilia" });
+  expect(await said).toBe("emilia stopped guri.");
+  expect(running()).not.toBe("");
+  cable.hold(false);
+  await until(() => !running(), "it ended", 8_000);
+  await until(() => !computer.there.isOn(computer.there.boxes()[0]), "it sleeps", 8_000);
+  computer.stop();
+  cable.close();
+  end(guri);
+}, 30_000);
+
+test("guri computer asks for the code in the terminal, and uses its own config.json", async () => {
+  const guri = openGateway();
+  const there = openContainers();
+  const folder = newFolder();
+  writeFileSync(join(folder, "config.json"), JSON.stringify({ plugins: { computer: { program: there.program } } }));
+  const program = Bun.spawn([process.execPath, join(import.meta.dir, "../../src/main.js"), "computer", "--url", guri.url, "--dir", folder], { stdin: new Blob([`${await codeOf(guri)}\n`]), stdout: "pipe", stderr: "inherit" });
+  await until(async () => await helps(guri) === "Connected", "it is there", 8_000);
+  expect(await runs(guri, "echo hello")).toBe("hello");
+  expect(there.boxes()).toHaveLength(1);
+  program.kill();
+  await until(async () => await helps(guri) === "Away");
+  end(guri);
+}, 20_000);
+
+test("turning the plugin off and on brings back only what there was", async () => {
+  const guri = openGateway();
+  const own = () => JSON.parse(readFileSync(join(guri.dir, "config.json"), "utf8")).plugins;
+  for (const on of [false, true]) await guri.call("PUT /plugins/:name", { name: "containers", on }, { person: "emilia" });
+  expect(own()).toEqual({ computers: {} });
+  end(guri);
+});

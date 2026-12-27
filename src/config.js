@@ -175,7 +175,7 @@ export function setPlugin(guri, name, on) {
     if (!on) plugins[name] = { ...own, enabled: false };
     else if (enabled !== undefined) plugins[name] = own;
     if (!Object.keys(plugins[name] ?? {}).length) delete plugins[name]; // an empty one would turn on what has it in `when`
-    if (on) for (const when of plugin.whens) plugins[when] ||= {};
+    if (on && plugin.whens.length && !plugin.whens.some((when) => plugins[when])) plugins[plugin.whens[0]] = {}; // another one can do something that nobody asked for
   });
   const now = pluginsOf(guri).find((one) => one.name === name);
   return waitingOf(now) ?? `${name} is ${on ? "on" : "off"}.`;

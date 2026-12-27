@@ -33,8 +33,8 @@ function shownOf(guri, content, reads) {
 /** Asks the plugins that have the machines of the bots what each one does now, which is kept in `guri.machines`, and who can use them. */
 export async function readMachines(guri) {
   try {
-    guri.machines = await guri.call("agent/machines");
     await guri.hosts.readPeople();
+    guri.machines = await guri.call("agent/machines");
     guri.onChange();
   } catch (error) { if (!guri.stopped) console.error(`agent/machines: ${error.message}`); }
 }

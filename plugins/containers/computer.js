@@ -13,7 +13,7 @@ import { list, run, turn } from "./containers.js";
 const BEAT_MS = 15_000;
 const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
 const REQUEST_MS = 60_000;
-const MAX_EVENTS = 100; // in one request
+const MAX_CHARS = 2_000_000; // of what goes in one request, because the gateway takes 16 MB and a character can be 6 bytes
 const MAX_WAIT_MS = 60_000;
 const HERE = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -56,7 +56,9 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
   function send() {
     sending ??= (async () => {
       await Bun.sleep(0); // so what is said at once goes together
-      const now = events.slice(0, MAX_EVENTS);
+      let size = 0;
+      const last = events.findIndex((one, i) => (size += JSON.stringify(one).length) > MAX_CHARS && i);
+      const now = last < 0 ? events : events.slice(0, last);
       const { unknown } = await (await ask("/computers/results", { token, events: now, machines: machines() })).json();
       events = events.slice(now.length);
       for (const id of unknown) if (jobs.has(id)) jobs.get(id).muted = true; // of a gateway that closed: a turn goes on, and the next one finds it
@@ -67,14 +69,19 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
     });
     return sending;
   }
+
   async function work({ job: id, isTurn, program, ...whose }) {
     if (jobs.has(id)) return;
     const job = { stop: new AbortController(), n: 0 };
     jobs.set(id, job);
     const say = (what) => {
       if (job.muted) return;
-      events.push({ job: id, n: ++job.n, ...what });
+      const isLong = JSON.stringify(what).length > 4 * MAX_CHARS;
+      events.push({ job: id, n: ++job.n, ...(isLong ? { error: { message: "it said more at once than the gateway takes", fatal: true } } : what) });
       send();
+      if (!isLong) return;
+      job.muted = true;
+      job.stop.abort(new Error("it said too much"));
     };
     const who = whoOf(whose, job.stop.signal);
     try {
