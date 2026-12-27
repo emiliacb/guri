@@ -115,6 +115,7 @@ export function createEditor(field, state, on) {
       attach(files);
     },
     before: () => field.value.slice(0, field.selectionStart),
+    completes: () => field.completes?.(),
     replace(typed, word) {
       field.focus();
       field.setSelectionRange(field.selectionStart - typed.length, field.selectionStart);

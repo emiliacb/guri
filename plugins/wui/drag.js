@@ -1,6 +1,6 @@
 /** What scrolls to the side also goes with the mouse: it follows it, and goes on a little when it is let go. The mouse selects the text of a table or a code, so they only go from where they have none. */
 const READ = ".wide";
-const SCROLLS = `.agents, .of-board, .bar, .fits, .dialog code, ${READ}`;
+const SCROLLS = `.agents, .of-board, .bar, .dialog code, ${READ}`;
 const NEAR = { x: 6, y: 3 }; // px around a letter where a selection can begin
 const CLICK = 5; // px that a hand moves in a click
 const REST = 100; // ms still before it is let go, after which it does not go on

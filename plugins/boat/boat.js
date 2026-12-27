@@ -20,6 +20,8 @@ const MAX_SECONDS = 590; // boat gives a command 600 at most, and the machine ha
 const SPARE_SECONDS = 10;
 const MAX_INPUT = 5_000_000; // bytes that boat takes for a program
 const START_MS = 180_000;
+const STOP_LEAD_S = 120; // before boat stops a machine, what is done first begins
+const STOP_AGAIN_S = 300;
 const REQUEST_MS = 60_000;
 const POLL_MS = 500;
 const STREAM_MS = 660_000; // boat ends the stream of a program after 10 minutes, and it is opened again
@@ -178,16 +180,15 @@ async function isBusy({ dir, call, pass }, key) {
   return machines.get(`${dir} ${key}`)?.running > 0 || (await call("agent/working", {}, pass)).some((one) => one.bot === bot && one.channel === Number(channel));
 }
 
-/** Stops the machine that was used least recently of the ones that do nothing, and its disk stays. @returns {Promise<boolean>} whether there was one */
-async function takePlace(who) {
-  const usedAt = ([key, { until }]) => machines.get(`${who.dir} ${key}`)?.used ?? until - settingsOf(who).idle_seconds * 1_000;
-  const on = Object.entries(memoryOf(who.dir).machines).filter(([key, { until }]) => key !== keyOf(who) && until > Date.now()).sort((a, b) => usedAt(a) - usedAt(b));
-  let oldest;
-  for (const one of on) if (!oldest && !await isBusy(who, one[0])) oldest = one;
-  if (!oldest) return false;
-  const [key, { id }] = oldest;
+/** The one that asks as if it were for the machine of `key`. */
+const ofMachine = (who, key) => {
   const [bot, channel, person] = key.split("/");
-  const its = { ...who, bot, channel: Number(channel), person, starter: undefined };
+  return { ...who, bot, channel: Number(channel), person, starter: undefined };
+};
+
+/** Stops a machine that does nothing, and its disk stays. @returns {Promise<boolean>} whether it left a place */
+async function halt(who, key, id) {
+  const its = ofMachine(who, key);
   const machine = machineOf(its);
   const stop = async () => {
     if (await isBusy(who, key)) return false;
@@ -198,10 +199,57 @@ async function takePlace(who) {
     remember(its, id, Date.now());
     Object.assign(machine, { known: false, until: 0, now: undefined, gone: undefined });
     await who.call("agent/machines/refresh", {}, who.pass);
-    return gone ? takePlace(who) : true; // one that somebody deleted in boat leaves no place
+    return !gone; // one that somebody deleted in boat leaves no place
   };
   machine.last = machine.last.then(stop, stop);
   return machine.last.catch(() => false);
+}
+
+/** Whether what is done before a machine stops is done, or nothing has to be. A machine that is not on is not asked, which would start it. */
+async function isReady(who, key, id) {
+  const { sandbox } = await ask(who, "GET", `/sandboxes/${id}`).catch(() => ({}));
+  if (!UP.includes(sandbox?.state)) return true;
+  const [bot, channel, person] = key.split("/");
+  const { stop } = await who.call("agent/stops", { seconds: 0, bot, channel: Number(channel), person }, who.pass).catch(() => ({ stop: true }));
+  return stop;
+}
+
+/** Stops the machine that was used least recently of the ones that do nothing. @returns {Promise<boolean>} whether there was one */
+async function takePlace(who) {
+  const usedAt = ([key, { until }]) => machines.get(`${who.dir} ${key}`)?.used ?? until - settingsOf(who).idle_seconds * 1_000;
+  const on = Object.entries(memoryOf(who.dir).machines).filter(([key, { until }]) => key !== keyOf(who) && until > Date.now()).sort((a, b) => usedAt(a) - usedAt(b));
+  for (const [key, { id }] of on) {
+    if (await isBusy(who, key) || !await isReady(who, key, id)) continue;
+    if (await halt(who, key, id)) return true;
+  }
+  return false;
+}
+
+/** Says when boat stops the machine, a while before it, so what has to be done there first is done. */
+async function sayStop(who) {
+  const { until } = machineOf(who);
+  const { idle_seconds: idle } = settingsOf(who);
+  const lead = Math.min(STOP_LEAD_S, idle / 2);
+  const left = (until - Date.now()) / 1_000 - lead;
+  if (left > 0) await who.call("agent/stops", { seconds: left, again: Math.min(STOP_AGAIN_S, idle / 6) }).catch(() => {});
+}
+
+/** host/boat/stop, when guri did what it does before a machine stops. */
+export async function stop(_, who) {
+  const saved = memoryOf(who.dir).machines[keyOf(who)];
+  if (saved?.until > Date.now()) await halt(who, keyOf(who), saved.id);
+}
+
+/** host/boat/stay: a machine that was going to stop stays on for these seconds, and the while before. */
+export async function stay({ seconds }, who) {
+  const saved = memoryOf(who.dir).machines[keyOf(who)];
+  if (!saved?.id) return;
+  const ttlSeconds = Math.ceil(seconds + Math.min(STOP_LEAD_S, settingsOf(who).idle_seconds / 2));
+  const machine = machineOf(who);
+  await send(who, "PATCH", `/sandboxes/${saved.id}`, { ttlSeconds }).then(() => {
+    machine.until = Date.now() + ttlSeconds * 1_000;
+    remember(who, saved.id, machine.until);
+  }, () => {}); // if boat cannot be told, it stops when it was going to
 }
 
 /** Fails if boat has no start left that the plan includes. One that is paid apart is never made here. */
@@ -449,6 +497,7 @@ export async function wake(_, who) {
   };
   machine.last = machine.last.then(next, next);
   await machine.last;
+  await sayStop(who);
 }
 
 /** host/boat/list. It asks nothing to boat: what is not starting is on until boat stops it. */
@@ -477,6 +526,7 @@ export async function run(program, who) {
   try { return await runThere(program, who); } finally {
     machine.running--;
     machine.used = Date.now();
+    await sayStop(who);
   }
 }
 

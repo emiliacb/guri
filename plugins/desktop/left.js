@@ -52,10 +52,10 @@ const moreRow = (item, { chosen }, lead) => nested(item, row({ key: `row ${item.
 
 /** The channel that has all the list. */
 const rootRow = ({ id, name, title, alert, unseen }, { current, chosen }) => row({ key: `root ${id}`, h: ROW, pl: 6, pr: 4, radius: 8, wide: true, ...(current && { fill: "selected" }), ...(chosen && { ring: true }) },
-  row({}, act("chevron-left", "Back", ["unfold", id], { key: "back to the channels", helpkeys: ["←"] }), alert && row({ pin: [0, 0, null, null], pad: 2, radius: 6, fill: BLOCK }, dot("accent", { label: "Something new", role: "status", key: "new outside" }))),
+  row({}, act("chevron-left", "Back", ["unfold", id], { key: "back to the channels" }), alert && row({ pin: [0, 0, null, null], pad: 2, radius: 6, fill: BLOCK }, dot("accent", { label: "Something new", role: "status", key: "new outside" }))),
   row({ key: `row ${id}`, h: ROW, px: 6, radius: 8, grow: 1, basis: 0, shrink: true, hover: "glance", role: "button", label: title, do: ["row", id], alt: ["options", id, undefined, "left"] }, text(title, { size: 14, weight: 600, cut: true, shrink: true })),
   unseen > 0 && row({ px: 6 }, dot("accent", { label: "Something new", role: "status", key: `new in ${id}` })),
-  act("search", "Search inside", ["seek", { inside: id }, "inside"], { key: "search inside" }), act("plus", "New subchannel", ["seek", `${name}/`, "new inside"], { key: "new inside" }), act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}`, helpkeys: ["⌃O"] }));
+  act("search", "Search inside", ["seek", { inside: id }, "inside"], { key: "search inside" }), act("plus", "New subchannel", ["seek", `${name}/`, "new inside"], { key: "new inside" }), act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}` }));
 
 function channelRow(app, item, { current, chosen, carried, marked }) {
   const { id, name, title, depth = 0, more, unfolded, naming, unseen, news } = item;
@@ -66,7 +66,7 @@ function channelRow(app, item, { current, chosen, carried, marked }) {
   const look = current ? "selected" : "glance";
   const node = row({
     key: `row ${id}`, ...(!depth && { enter: "line" }), h: ROW, pl: depth ? INDENT + depth * STEP : 8, pr: fresh ? 8 : 4, radius: 8, wide: true, group: true, role: "button", label: title,
-    ...(!carried && { hover: look }), ...(current && { fill: look }), ...(chosen && { ring: true }), do: item.outline ? ["center", "follow", id] : ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"], ...(!item.apart && { shifts: ["shift", id] }) }),
+    ...(!carried && { hover: look }), ...(current && { fill: look }), ...(chosen && { ring: true }), do: ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"], ...(!item.apart && { shifts: ["shift", id] }) }),
     ...(carried && { y: carried.by, fill: "raised", shadow: FLOATING }),
   },
   marked && col({ pin: marked === "before" ? [-1, 6, null, 6] : [null, 6, -1, 6], h: 2, radius: 1, fill: "accent" }),
@@ -74,23 +74,23 @@ function channelRow(app, item, { current, chosen, carried, marked }) {
   text(depth ? title : title.replace(/^[@#]/, ""), { size: 14, pr: 4, cut: true, grow: 1, basis: 0, shrink: true, color: fresh || current ? "text" : "quiet", lit: "text", weight: current ? 500 : fresh ? 600 : 400 }),
   (item.pinned || carried?.timer) && row({ pr: 4 }, icon("pin", { size: 12, color: carried?.pins ? "accent" : "faint" })),
   // Their room is kept while the mouse is not there, so the name is cut at the same place.
-  !carried && row({ hovered: true }, !item.empty && act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}`, helpkeys: ["⌃O"] }), more && act("chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded), turn: unfolded ? 90 : 0, helpkeys: ["→"] })),
+  !carried && row({ hovered: true }, !item.empty && act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}` }), more && act("chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded), turn: unfolded ? 90 : 0 })),
   fresh && row({ pl: 4 }, dot("accent", { label: "Something new", role: "status", key: `new in ${id}` })));
   return inside(node);
 }
 
-/** The links of the views, and below the one of a wiki its pages and the headings of the one that is open. Only the pages scroll if they are many. */
+/** The links of the views, and below the one of a wiki its pages. Only the pages scroll if they are many. */
 function links(app, rows, how) {
   const items = rows.filter(({ apart }) => apart === "link" || apart === "page");
-  const draw = (item) => item.apart === "link" ? linkRow(item, how(item)) : [item.starts && row({ h: ROW, pl: INDENT + STEP, wide: true }, text(item.starts, { size: 12, weight: 600, color: "quiet" })), channelRow(app, item, how(item))];
+  const draw = (item) => item.apart === "link" ? linkRow(item, how(item)) : channelRow(app, item, how(item));
   const pages = items.filter(({ apart }) => apart === "page");
   const views = items.filter(({ apart }) => apart === "link").map(draw);
   if (pages.length) views.splice(items.findIndex(({ adds }) => adds) + 1, 0, col({ key: "tree", wide: true, scroll: "y", maxh: 360, gap: SPACE }, pages.map(draw)));
   return col({ key: "links", px: 10, pb: 10, gap: SPACE, wide: true }, views);
 }
 
-/** @param {any} app @param {any} list what navigation.sidebar() says @param {number} width @param {boolean} moves whether it is the same list as before @param {string} home the keys that go to the start screen @param {any} [carried] the row that the mouse has, as shift.js says */
-export function leftTree(app, { rows, current, chosen, isShort }, width, moves, home, carried) {
+/** @param {any} app @param {any} list what navigation.sidebar() says @param {number} width @param {boolean} moves whether it is the same list as before @param {any} [carried] the row that the mouse has, as shift.js says */
+export function leftTree(app, { rows, current, chosen, isShort }, width, moves, carried) {
   const places = placesOf(rows);
   const at = cutOf(places);
   const root = rows.find(({ back }) => back);
@@ -100,7 +100,7 @@ export function leftTree(app, { rows, current, chosen, isShort }, width, moves, 
   const list = (key, props, ...children) => col({ key, moves, scroll: "y", px: root ? 6 : 10, gap: SPACE, wide: true, ...props }, children);
   const bottom = rows.filter((one) => one.bottom);
   return col({ key: "left", w: width, tall: true, pr: 1, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Channels" },
-    row({ h: 52, pl: LIGHTS - 8, pr: 10, wide: true, drag: true }, row({ key: "home", h: 28, px: 8, radius: 8, hover: "hover", role: "button", label: "guri", help: "Go to the start screen", helpkeys: [home], do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 }))),
+    row({ h: 52, pl: LIGHTS - 8, pr: 10, wide: true, drag: true }, row({ key: "home", h: 28, px: 8, radius: 8, hover: "hover", role: "button", label: "guri", do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 }))),
     links(app, rows, how),
     root ? row({ grow: 1, basis: 0, px: 4, wide: true, middle: false }, col({ key: "block", grow: 1, basis: 0, tall: true, radius: 10, fill: BLOCK },
       col({ px: 6, pt: 4, wide: true }, rootRow(root, how(root))),

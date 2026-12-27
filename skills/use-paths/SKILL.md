@@ -120,8 +120,10 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | agent/machines | code | What the machine of each bot does |
 | agent/machines/refresh | plugin | That it changed |
 | agent/heard | plugin | listener, line. A line that the program of a turn wrote in its machine, for who runs that turn |
+| agent/stops | plugin | seconds, again?, bot?, channel?, person?. The computer of a bot stops in these seconds, or now with 0, after agent/closing. A host says it, and has `host/<name>/stop` and `host/<name>/stay` |
+| agent/closing | plugin | last?. A computer is going to stop. A plugin replaces it to do something first, and answers `done` or `failed` |
 | agent/working | plugin | The agents that are in a turn, each with its channel |
-| plugin/notice | plugin | text. Tells the owner of something that they have to know of |
+| plugin/notice | plugin | text, mine?. Tells the owner of something that they have to know of, or with mine, whoever it works for, in that channel |
 | model/ask | plugin | model, system, messages, tools, effort, maxTokens, seconds, whole. The next step, from the provider or the agent that has the model. A plugin can only ask the models that spend a key of guri |
 | model/offered | plugin | The models that spend a key of guri, each with whether guri has it |
 | chat/read, chat/summary | plugin | channels; opening, key, text. The last messages of those chats and the one that opened each, of the ones that who asks can read, and keeping there the sentence that says what the chat does |

@@ -139,6 +139,7 @@ export function createTurns(scroll, messages) {
     },
     /** @param {any[]} blocks @param {{ make: (block: any) => HTMLElement, update: (node: HTMLElement, block: any) => void }} how */
     draw(blocks, { make, update }) {
+      const focused = messages.contains(document.activeElement) ? document.activeElement : null;
       const next = new Map();
       const turns = [];
       const changed = [];
@@ -164,6 +165,8 @@ export function createTurns(scroll, messages) {
         return sections.get(key);
       });
       lay(messages, drawn);
+      // A field can change its section, when the message that heads it is deleted, and a node that moves loses the focus.
+      if (focused && document.activeElement !== focused && focused.isConnected) focused.focus({ preventScroll: true });
       measure(changed);
       for (const [key, section] of sections) if (!section.parentElement) sections.delete(key);
     },

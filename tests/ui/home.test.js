@@ -66,7 +66,7 @@ test("in the page a message without a place is kept, the place says that it is m
   await press("Escape");
   await gone(".missing");
   expect([await value("document.activeElement.id"), await field(), await place()]).toEqual(["field", "from the page", "#"]);
-  await click("#tools .send");
+  await click("#box .send");
   await has(".missing .option", "sales");
   await type("sal");
   await press("Enter", "\r");

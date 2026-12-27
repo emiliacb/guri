@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { MODES, canEdit, createNavigation, createWork, createWriting, isAddress, optionsHere } from "guri/ui";
+import { MODES, canEdit, createNavigation, createWork, createWriting, isAddress, optionsHere, pagesOf, pagesPath } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
 import { composerTree } from "./composer.js";
@@ -41,6 +41,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const field = {
     text: () => window.field("draft").text,
     before: () => window.field("draft").text.slice(0, window.field("draft").before),
+    completes: () => window.hasRubric,
     set: (words) => window.write("draft", words),
     /** Puts a word where there was the start of one, or where the cursor is. */
     replace(typed, word) {
@@ -56,6 +57,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const shift = createShift({ navigation, redraw });
   const work = createWork(app, redraw);
   const previews = createWindowPreviews({ app, window, redraw });
+  const inMessages = () => ({ ...app, previews: previews.inMessages, ...(pagesPath(app) && { pages: () => pagesOf(app) }) });
   const edges = createEdges({ window, saved, save });
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
@@ -172,6 +174,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     const right = isRight && !isNarrow();
     const asked = center.isAlone() ? undefined : navigation.question.shown();
     const drawer = navigation.drawer();
+    if (pagesPath(app)) previews.completeLinks();
     const sidebar = navigation.sidebar("left", seen);
     images.want([...shown.flatMap(({ content }) => [...Object.keys(content.images ?? {}), content.sticker]), ...drawer.items.map(({ sticker }) => sticker), ...stickers.files(), ...(shownView?.view.columns ?? []).flatMap(({ cards }) => cards.map(({ image }) => image?.name))].filter(Boolean));
     const chats = navigation.sidebar("right");
@@ -183,14 +186,14 @@ export function createChat({ app, window, image, address, saved, save }) {
     edges.follow({ left: seen, right });
     drawClocks();
     const room = window.width - (seen ? edges.width("left") : 0) - (right ? edges.width("right") : 0);
-    const goal = !center.isAlone() && goalTree(app);
+    const goal = !center.isAlone() && goalTree(app, room);
     const isHome = !shownView && channel === null;
     const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused, ...(isHome && { wide: HOME }) });
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
-      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves(), keysOf("home"), shift.now()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
-        headerTree(app, { left: seen, right, news: navigation.news(), center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), keys: keysOf("sidebar"), search: keysOf("search"), room }),
+      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves(), shift.now()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
+        headerTree(app, { left: seen, right, news: navigation.news(), center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: keysOf("search"), room }),
         goal,
-        isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree({ ...app, previews: previews.inMessages }, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer]),
+        isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree(inMessages(), messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer]),
       right && col({ key: "right", w: edges.width("right"), tall: true, enter: "right", there }, part("right"), edge("right"))),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
@@ -361,6 +364,10 @@ export function createChat({ app, window, image, address, saved, save }) {
     },
     send,
     stickers: (...what) => stickers.act(...what),
+    add: () => menu.open("", () => [[
+      { title: "Images", image: "image", key: "⇧⌘A", run: () => actions.images() },
+      { title: "Stickers", image: "sticker", run: () => stickers.act("toggle") },
+    ]], { key: "add", side: "top" }),
     images: () => window.send({ pick: { title: "Attach images", do: ["attach"] } }),
     "center message": (id) => window.send({ center: `around message ${id}` }),
     end: () => window.send({ end: `thread ${channel}` }),
@@ -395,12 +402,23 @@ export function createChat({ app, window, image, address, saved, save }) {
     quiet: () => { state.notice = ""; },
   };
 
+  /** A code of a message or a page, whose button says for a moment that it did it. */
+  async function copyCode(button, words) {
+    if (!await navigation.copy(words, copier)) return;
+    state.copied = button;
+    redraw();
+    setTimeout(() => {
+      if (state.copied === button) state.copied = undefined;
+      redraw();
+    }, 2_000);
+  }
+
   /** What brings more than its name. */
-  function takeMore({ act: [name, , , where], x, y, files, data, far: isFar, above, ...more }, id) {
+  function takeMore({ act: [name, , words, where], x, y, files, data, far: isFar, above, ...more }, id) {
     if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
     else if (name === "attach" && files?.length) attach(() => images.attach(files));
     else if (name === "sticker" && files?.length) stickers.make(files);
-    else if (name === "copy" && more.texts) navigation.copy(selectedText({ ...app, previews: previews.inMessages }, more, app.messages(channel)), copier);
+    else if (name === "copy" && more.texts) navigation.copy(selectedText(inMessages(), more, app.messages(channel)), copier);
     else if (name === "write") {
       navigation.center.rest();
       field.replace("", id);
@@ -409,6 +427,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     else if (name === "width") edges.pull(id, more);
     else if (name === "shift") shift.move(id, more);
     else if (name === "preview") previews.ask(id);
+    else if (name === "code") copyCode(id, words);
     else if (name === "scrolled") far = Boolean(isFar);
     else if (name === "passed") passed[above ? "add" : "delete"](id);
     else return false;

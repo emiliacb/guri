@@ -5,6 +5,9 @@ import { markdownNodes } from "./markdown.js";
 import { chatsNode } from "./chats.js";
 
 export const WIDE = 760;
+export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page
+/** That line, in what is this wide. */
+export const insetOf = (room) => Math.max(20, (room - WIDE) / 2);
 const PINNED = 66.75; // pixels, as high as one that stays is in the page: 14 over its name, its name, one line and 10 under it
 export const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one
 
@@ -49,9 +52,10 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, chats, 
   const alone = system && !person;
   const ring = key === chosen && !edits.isOn(message) && around(7, 11);
   const quoted = quote && row({ maxw: 600, pt: 2, pb: 3 }, quoteNode(quote, quote.channel ? { key: `quoted ${id}`, role: "button", label: `Go to what ${author} quotes`, do: ["find", quote.id, quote.channel] } : {}));
-  const change = canEdit(message) && iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { help: null, size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` });
-  const keeps = canKeep(app, message) && iconButton("plus", "Save this sticker", ["center", "follow", key, "s"], { size: 16, w: 26, h: 26, fill: "back", key: `keep ${id}` });
-  const acts = row({ pin: [-4, 0, null, null], hovered: true }, iconButton("reply", "Quote", ["answer", id, "q"], { size: 14, w: 26, h: 26, fill: "back", key: `quote ${id}` }), iconButton("message", "Thread", ["answer", id, "t"], { size: 14, w: 26, h: 26, fill: "back", key: `thread ${id}` }), change, keeps);
+  const change = canEdit(message) && iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` });
+  const keeps = canKeep(app, message) && iconButton("plus", "Save this sticker", ["center", "follow", key, "s"], { size: 16, w: 26, h: 26, fill: "back", key: `keep ${id}`, help: "Save sticker" });
+  const startsWithCode = again && said?.trimStart().startsWith("```"); // its button to copy would be below these
+  const acts = row({ pin: [startsWithCode ? -22 : -4, 0, null, null], hovered: true }, iconButton("reply", "Quote", ["answer", id, "q"], { size: 14, w: 26, h: 26, fill: "back", key: `quote ${id}`, help: "Quote" }), iconButton("message", "Thread", ["answer", id, "t"], { size: 14, w: 26, h: 26, fill: "back", key: `thread ${id}`, help: "Thread" }), change, keeps);
   const words = chats ? [chats] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
     quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), acts,
   ];
@@ -66,13 +70,13 @@ export function workTree(work, ms) {
   if (!work) return undefined;
   const [doing, long] = workTexts(work, ms);
   return row({ gap: 8, h: 28, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(doing), long && text(long, { tabular: true, color: "quiet" }),
-    button("Stop", ["stop"], "", { small: true, ink: "quiet", icon: "stop", help: "Stop what it is doing", helpkeys: ["Esc"], key: "stop the work" }));
+    button("Stop", ["stop"], "", { small: true, ink: "quiet", icon: "stop", key: "stop the work" }));
 }
 
 const quietOf = (app) => app.work(app.state.channel) ? [] : machineLines(app.machines(app.state.channel));
 
 /** What the computers of the agents do while nobody works, apart as well: some lines count the seconds. */
-export const machinesTree = (app) => col({ gap: 4, wide: true, pt: 14, pl: 46, role: "status" }, quietOf(app).map(({ text: said }) => text(said, { size: 13, color: "quiet", wrap: true })));
+export const machinesTree = (app) => col({ gap: 4, wide: true, pt: 14, pl: WORDS, role: "status" }, quietOf(app).map(({ text: said }) => text(said, { size: 13, color: "quiet", wrap: true })));
 
 /** What to do where there is nothing to read. */
 function emptyNode(app) {
@@ -102,7 +106,7 @@ export function threadTree(app, messages, { picked, chosen, size, far, passed, t
     const cards = chats && chatsNode(app, chats.map((one) => one.content.child), { key: `chats ${message.id}`, open: open(`chats ${message.id}`), picked: chats.find((one) => one.id === picked)?.content.child.id });
     return messageNode(app, message, again, { picked, chosen, edits, peek, chats: cards, passed, top });
   });
-  const isEmpty = !messages.length && !work;
+  const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
   const machines = quietOf(app).length > 0 && part("machines");
   const pinned = messages.slice(-size).findLast((one) => isAsked(one) && passed.has(one.id));
   return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], far, ...(items.length > size && { early: ["before"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
