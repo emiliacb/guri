@@ -6,7 +6,7 @@ import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 import { signs } from "./shortcuts.js";
-import { newsDot } from "./sidebar.js";
+import { newsDot } from "./news.js";
 import { withHint } from "./tooltip.js";
 
 /**
@@ -16,7 +16,7 @@ import { withHint } from "./tooltip.js";
  * @param {any} options.app
  * @param {any} options.navigation
  * @param {HTMLElement} options.filters the ones of what is in the center
- * @param {{ side: (where: string) => void, menu: (id: number, from: Element) => void, search: (from: Element) => void, redraw: () => void }} options.on
+ * @param {{ side: (where: string, from: Element) => void, menu: (id: number, from: Element) => void, search: (from: Element) => void, redraw: () => void }} options.on
  */
 export function createHeader({ header, goal, app, navigation, filters, on }) {
   const { state } = app;
@@ -53,7 +53,7 @@ export function createHeader({ header, goal, app, navigation, filters, on }) {
 
   header.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
-    if (pressed?.act === "side") on.side(pressed.where);
+    if (pressed?.act === "side") on.side(pressed.where, pressed);
     else if (pressed?.act === "up") navigation.open(pressed.channel);
     else if (pressed?.act === "search") on.search(pressed);
     else if (pressed?.act === "menu") on.menu(state.channel, pressed);
@@ -73,8 +73,9 @@ export function createHeader({ header, goal, app, navigation, filters, on }) {
     /**
      * @param {{ left: boolean, right: boolean }} visible which sidebars are on the screen
      * @param {{ title: string }} [page] what is over the conversation
+     * @param {{ left?: boolean, right?: boolean }} [empty] the ones without any part
      */
-    update(visible, page) {
+    update(visible, page, empty = {}) {
       const channel = page ? undefined : app.places().find(({ id }) => id === state.channel);
       const name = page?.title ?? app.placeName(state.channel);
       const said = page?.title ?? app.titleOf(state.channel);
@@ -86,12 +87,14 @@ export function createHeader({ header, goal, app, navigation, filters, on }) {
       more.hidden = !channel;
       const news = navigation.news();
       for (const { where, press, show, text, key } of sides) {
-        const hint = `${visible[where] ? "Hide" : "Show"} ${text}`;
+        const hint = empty[where] ? `The ${where} sidebar is empty` : `${visible[where] ? "Hide" : "Show"} ${text}`;
+        if (empty[where]) press.setAttribute("aria-haspopup", "menu");
+        else press.removeAttribute("aria-haspopup");
         press.querySelector(".news").hidden = visible[where] || !news[where];
         press.ariaExpanded = String(visible[where]);
         if (press.ariaLabel === hint) continue;
         press.ariaLabel = hint;
-        show.payload = { text: hint, key: visible[where] ? undefined : key };
+        show.payload = { text: hint, key: visible[where] || empty[where] ? undefined : key };
       }
       if (isNew(title, "name", [name, said, page !== undefined, Boolean(renaming)])) {
         const small = renaming && smallField(renaming, naming);

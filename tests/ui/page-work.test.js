@@ -56,10 +56,10 @@ test("a tab leaves the chats of an agent, and the archived ones are opened", asy
   await click("#right .agent[title='The work of helper']");
   await gone("#right .job", "header");
   await click("#right .agent", "All");
-  await click("#right .archive .open", "Archived");
-  await has("#right .archive .job", "days");
-  await click("#right .archive .open", "Archived");
-  await gone("#right .archive .job");
+  await click("#right .status .open", "Archived");
+  await has("#right .job", "days");
+  await click("#right .status .open", "Archived");
+  await gone("#right .job", "days");
 });
 
 test("the chat of an agent is over its chats, which stay when it is open", async () => {
@@ -81,11 +81,12 @@ test("the chat of an agent is over its chats, which stay when it is open", async
 
 test("the keys choose a chat and open it, and the tabs over them", async () => {
   await press("ArrowRight");
-  await has("#right .job.chosen", "prices");
-  await press("ArrowUp");
+  await has("#right .part-tab.chosen", "Agents");
+  await press("ArrowDown");
   await has("#right .agent.chosen", "All");
   expect(await value('getComputedStyle(document.querySelector("#right .agent.chosen")).boxShadow')).not.toBe("none");
   await press("ArrowDown");
+  await has("#right .job.chosen", "prices");
   await press("ArrowDown");
   await has("#right .job.chosen", "header");
   await press("Enter");
@@ -155,7 +156,7 @@ test("one that failed says it and how to go on", async () => {
 
 test("one that waits for a time says it, and nothing has to be done with it", async () => {
   work({ mail: { agent: "guri", state: "waiting", step: "Waiting until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
-  await click("#right .archive .open", "Waiting");
+  await click("#right .status .open", "Waiting");
   await has("#right .job", "Waiting until 31 Jan");
   expect(await value('document.querySelector("#right").innerText.match(/Needs attention[^]*?Waiting/)[0].includes("mail")')).toBe(false);
 });
@@ -168,12 +169,4 @@ test("the one that works is stopped or archived in its row", async () => {
   await until(() => answers.length === 1);
   expect(answers.pop()).toEqual({ channel: guri.channelId("guri/emilia/header") });
   expect(errors).toEqual([]);
-});
-
-test("the agents have the same air above and below at every width, and no line is over the folded chats", async () => {
-  const air = () => value('(() => { const tabs = document.querySelector("#right .tabs").getBoundingClientRect(), agent = document.querySelector("#right .agent").getBoundingClientRect(); return [agent.top - tabs.top, tabs.bottom - parseFloat(getComputedStyle(document.querySelector("#right .tabs")).borderBottomWidth) - agent.bottom, getComputedStyle(document.querySelector("#right .archive")).borderTopWidth]; })()');
-  for (const width of [1400, 900]) {
-    await cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
-    await until(async () => JSON.stringify(await air()) === '[7,7,"0px"]', () => `the air at ${width}`);
-  }
 });

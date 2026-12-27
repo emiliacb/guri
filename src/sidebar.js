@@ -235,9 +235,12 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   const parts = told && createParts({ app, edit, redraw, told, adds: (id) => [
     id === "channels" && { title: "New channel…", is: "create", run: () => seek("#") },
     id === "direct" && { title: "Write to somebody…", is: "create", run: () => seek("@") },
-    parts.all().find((one) => one.id === id)?.kind === "pages" && { title: "New page", is: "create", run: () => pages.add() },
+    parts.all().find((one) => one.id === id)?.kind === "pages" && { title: "New page", is: "create", run() {
+      pages.add();
+      redraw();
+    } },
   ] });
-  const { groupsAt, openIn } = told ? createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, go, view, pages, centerOpen }) : {};
+  const { groupsAt, openIn, alone } = told ? createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, go, view, pages, centerOpen }) : {};
 
   /** What a side shows with the parts of the person, by `groups` as lists.js says, and all of it in one list of `rows`, in the order in which it is seen. The title of a part is a row too. */
   function arrangedAt(where, visible, focused) {
@@ -593,7 +596,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     choose,
     isOpen: () => Boolean(side),
     where: () => side?.where,
-    parts,
+    parts, alone,
     close() {
       if (parts?.carried()) parts.leave(true);
       side = undefined;

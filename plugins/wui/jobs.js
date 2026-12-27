@@ -4,7 +4,7 @@ import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
-import { newsDot } from "./sidebar.js";
+import { newsDot } from "./news.js";
 import { sinceNode } from "./since.js";
 import { withHint } from "./tooltip.js";
 

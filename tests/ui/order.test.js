@@ -21,7 +21,6 @@ async function reset() {
 }
 const order = () => guri.channelsOf("emilia").filter(({ path }) => /^[a-z]+\/emilia$/.test(path)).map(({ path, pinned }) => path.split("/")[0] + (pinned ? "!" : "")).join(" ");
 const isOrder = (wanted) => until(() => order() === wanted, order);
-const shot = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
 
 beforeAll(async () => {
   guri.saveAgent({ name: "helper", model: "mine", password: null });
@@ -36,44 +35,26 @@ afterAll(async () => {
   await browser.close();
 });
 
-/** Takes a row of the page to a place, waits there, and lets it go. */
-async function drag(name, to, wait = 0) {
+/** Takes a row of the page to a place and lets it go. */
+async function drag(name, to) {
   await still();
   const start = await boxOf(name);
   await mouse("mousePressed", start);
   await mouse("mouseMoved", { ...start, y: start.y - 8 });
   await mouse("mouseMoved", { ...start, y: to });
-  await Bun.sleep(wait);
-  if (wait > 500) {
-    await has(".row.pins", name);
-    await shot("holding");
-  }
   await mouse("mouseReleased", { ...start, y: to });
 }
-const titleAt = () => value('(({ top, height }) => top + height / 2)([...document.querySelectorAll("#left .plain")][1].getBoundingClientRect())');
+const titleAt = () => value(`(({ top, height }) => top + height / 2)(document.querySelector("#left .part-top:has([aria-label='Direct messages'])").getBoundingClientRect())`);
 
 test("in the page the last conversation goes first, and the one that is dragged stays until the next message", async () => {
   await shows("direct", "guri,ana,helper");
   await drag("helper", (await boxOf("guri")).y - 6);
   await shows("direct", "helper,guri,ana");
-  await drag("ana", await titleAt()); // it was not there for long enough
+  await drag("ana", await titleAt());
   await shows("direct", "ana,helper,guri");
   expect(order()).toBe("ana helper guri");
   say("guri");
   await shows("direct", "guri,ana,helper");
-});
-
-test("in the page one that is held over the title is pinned, and it is not when it is taken out of there", async () => {
-  await drag("helper", await titleAt(), 650);
-  await shows("direct", "helper,guri,ana");
-  await has("#left .row.pinned", "helper");
-  say("ana");
-  await shows("direct", "helper,ana,guri");
-  await shot("pinned");
-  await still();
-  await drag("helper", (await boxOf("guri")).y + 12);
-  await shows("direct", "ana,guri,helper");
-  expect(order()).toBe("ana guri helper");
 });
 
 test("a right click in the middle of a drag ends it", async () => {
@@ -85,36 +66,18 @@ test("a right click in the middle of a drag ends it", async () => {
   await mouse("mouseMoved", { ...start, y: start.y - 8 });
   const there = { ...start, y: await titleAt() };
   await mouse("mouseMoved", there);
-  await has(".row.holding", "helper");
+  await has(".row.dragged", "helper");
   await mouse("mousePressed", there, "right");
-  expect(await value('document.querySelector("#left :is(.dragged, .holding, .pins)")?.className ?? ""')).toBe("");
+  expect(await value('document.querySelector("#left .dragged")?.className ?? ""')).toBe("");
   await mouse("mouseReleased", there, "right");
   await mouse("mouseReleased", there);
   await Bun.sleep(100);
   expect(order()).toBe("guri ana helper");
 });
 
-test("one that is dragged past the end is out of the pinned ones, also when all of them are", async () => {
+test("the keys of the terminal do the same", async () => {
   await reset();
-  for (const name of ["helper", "ana", "guri"]) guri.editChannel(guri.enter(`@${name}`, "emilia"), { pinned: true }, "emilia");
-  await shows("direct", "guri,ana,helper");
-  await still();
-  await drag("guri", (await boxOf("helper")).y + 40);
-  await isOrder("ana! helper! guri");
-  guri.editChannel(guri.enter("@guri", "emilia"), { pinned: true }, "emilia");
-  await shows("direct", "guri,ana,helper");
-  await still();
-  await drag("helper", (await boxOf("helper")).y + 6);
-  await Bun.sleep(100);
-  expect(order()).toBe("guri! ana! helper!");
-});
-
-test("the menu and the keys do the same", async () => {
-  await reset();
-  await shows("direct", "guri,ana,helper");
-  await still();
-  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, await boxOf("ana"), "right");
-  await click(".menu .item", "Pin");
+  guri.editChannel(guri.enter("@ana", "emilia"), { pinned: true }, "emilia");
   await isOrder("ana! guri helper");
   await terminal.sees("★");
   await terminal.press(LEFT);

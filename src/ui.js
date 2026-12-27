@@ -25,6 +25,7 @@ export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { FIRST, WEEK, checkedOf, placeBefore, seenOf } from "./filters.js";
+export { LEAST_ROWS } from "./arrangement.js";
 export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withChats } from "./jobs.js";
 export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { HOLD_MS, canPin, optionsHere } from "./options.js";

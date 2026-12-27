@@ -51,7 +51,9 @@ export function createLists({ app, parts, channels, tree, work, isNew, go, view,
   function pagesOf(part, visible) {
     const { pages: all = [], page, loaded, error } = app.view(part.view, visible);
     const outline = page?.channel === state.channel && !state.center?.log ? page.outline : [];
-    return { rows: pageRows(app, { top: headOf(part.id), pages: [undefined, ...all], outline, naming: pages.naming(), run: pages.run }), count: all.length, note: error || (loaded ? "" : "…"), failed: Boolean(error) };
+    const rows = pageRows(app, { top: headOf(part.id), pages: [undefined, ...all], outline, naming: pages.naming(), run: pages.run })
+      .map((row) => row.id === null ? { ...row, id: `home ${part.id}`, empty: true, says: "opens it", does: () => view(part.view) } : row); // the first page, before somebody opens the wiki
+    return { rows, count: all.length, note: error || (loaded ? "" : "…"), failed: Boolean(error) };
   }
 
   /** The rows of a view, or the few that it gives for a sidebar. Their ids are of the view, and can be the ones of a channel too. */
@@ -86,6 +88,31 @@ export function createLists({ app, parts, channels, tree, work, isNew, go, view,
     return { naming, now: naming && now.hidden.flat().includes(naming) ? moved(now, naming, { side: "left", i: now.left.length }) : now };
   }
 
+  function groupOf(ids, now, visible, naming) {
+    const all = ids.map((id) => byId(parts.all(), id));
+    const front = byId(all, frontOf(ids, now));
+    const can = hasBody(front, ids);
+    const folded = !can || (isFolded(front, now) && naming !== front.id);
+    const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && !folded)]));
+    const body = bodies.get(front.id);
+    const heads = all.map((part) => {
+      const isFront = part === front;
+      const { id, title, icon, view: path } = part;
+      const shuts = isFront && can;
+      const says = !isFront ? "shows it" : !can ? "opens it" : folded ? "unfolds it" : "folds it";
+      return {
+        id: headOf(id), apart: "part", of: id, name: "", title, icon, front: isFront, tabs: ids.length, says, stays: shuts || !isFront, folded: shuts ? folded : undefined,
+        count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded), ...(ids.length === 1 && path && { link: path }),
+        does() {
+          if (!isFront) parts.change({ part: id, front: true, ...(isFolded(part, now) && { folded: false }) });
+          else if (can) parts.change({ part: id, folded: !folded });
+          else view(path);
+        },
+      };
+    });
+    return { ids, front: front.id, titled: ids.length > 1 || front.list, folded, most: now.rows[front.id], count: body.count, news: all.some((part) => bodies.get(part.id).news), heads, note: folded ? "" : body.note ?? "", failed: Boolean(body.failed), root: body.root, isShort: !folded && Boolean(body.isShort), rows: folded ? [] : body.rows, isOpen: body.isOpen ?? (() => false) };
+  }
+
   /**
    * The groups of a side, from the top: the `ids` that are together, a row for the title of each one in `heads`, the one in `front`, and its `rows` if it is not `folded`. `most` is how many of them the person wants to see.
    * @param {"left" | "right"} where
@@ -93,31 +120,8 @@ export function createLists({ app, parts, channels, tree, work, isNew, go, view,
    */
   function groupsAt(where, visible) {
     const { now, naming } = placesNow();
-    return now[where].map((ids) => {
-      const all = ids.map((id) => byId(parts.all(), id));
-      const front = byId(all, frontOf(ids, now));
-      const can = hasBody(front, ids);
-      const folded = !can || (isFolded(front, now) && naming !== front.id);
-      const bodies = new Map(all.map((part) => [part.id, bodyOf(part, visible && part === front && !folded)]));
-      const body = bodies.get(front.id);
-      const heads = all.map((part) => {
-        const isFront = part === front;
-        const { id, title, icon, view: path } = part;
-        const shuts = isFront && can;
-        const says = !isFront ? "shows it" : !can ? "opens it" : folded ? "unfolds it" : "folds it";
-        return {
-          id: headOf(id), apart: "part", of: id, name: "", title, icon, front: isFront, tabs: ids.length, says, stays: shuts || !isFront, folded: shuts ? folded : undefined,
-          count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded), ...(ids.length === 1 && path && { link: path }),
-          does() {
-            if (!isFront) parts.change({ part: id, front: true, ...(isFolded(part, now) && { folded: false }) });
-            else if (can) parts.change({ part: id, folded: !folded });
-            else view(path);
-          },
-        };
-      });
-      return { ids, front: front.id, titled: ids.length > 1 || front.list, folded, most: now.rows[front.id], count: body.count, news: all.some((part) => bodies.get(part.id).news), heads, note: folded ? "" : body.note ?? "", failed: Boolean(body.failed), root: body.root, isShort: !folded && Boolean(body.isShort), rows: folded ? [] : body.rows, isOpen: body.isOpen ?? (() => false) };
-    });
-  };
+    return now[where].map((ids) => groupOf(ids, now, visible, naming));
+  }
 
   /** The row that is marked as the open one: the favorite that was opened, or the channel itself, or what it is inside of. `others` gives the groups of the other side, where the favorite, or its channel, can be the one that is marked. */
   function openIn(groups, others) {
@@ -133,5 +137,9 @@ export function createLists({ app, parts, channels, tree, work, isNew, go, view,
     return rows.find(({ id }) => id === state.channel) ?? groups.flatMap(({ rows: all, isOpen }) => all.filter((row) => !row.header && !row.naming && !row.apart && isOpen(row))).at(-1) ?? (favorite && !isThere(({ id }) => id === state.channel) ? favorite : undefined);
   }
 
-  return { groupsAt, openIn };
+  return {
+    groupsAt, openIn,
+    /** A part as it is when it goes without the ones that it is together with. */
+    alone: (id) => groupOf([id], parts.now(), true),
+  };
 }
