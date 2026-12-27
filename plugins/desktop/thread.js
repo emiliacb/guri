@@ -1,6 +1,6 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, threadOf, when, withTasks, workTexts, writtenBy } from "guri/ui";
-import { around, avatar, button, col, dot, icon, iconButton, part, row, text } from "./elements.js";
+import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, threadOf, when, withTasks, workTexts, writtenBy } from "guri/ui";
+import { around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { tasksNode } from "./tasks.js";
 
@@ -37,14 +37,16 @@ function pinnedNode(app, { id, author, content: { text: said } }) {
 }
 
 function messageNode(app, message, again, { picked, chosen, edits, peek, tasks, passed, top }) {
-  const { id, person, author, at, content: { system, child, text: said, images, sticker } } = message;
+  const { id, person, author, at, thread, content: { system, child, text: said, images, sticker, quote } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
   const ring = key === chosen && !edits.isOn(message) && around(7, 11);
-  const change = canEdit(message) && row({ pin: [-4, 0, null, null], hovered: true }, iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { help: null, size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` }));
-  const keeps = canKeep(app, message) && row({ pin: [-4, 0, null, null], hovered: true }, iconButton("plus", "Save this sticker", ["center", "follow", key, "s"], { size: 16, w: 26, h: 26, fill: "back", key: `keep ${id}` }));
+  const quoted = quote && row({ maxw: 600, pt: 2, pb: 3 }, quoteNode(quote, quote.channel ? { key: `quoted ${id}`, role: "button", label: `Go to what ${author} quotes`, do: ["find", quote.id, quote.channel] } : {}));
+  const change = canEdit(message) && iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { help: null, size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` });
+  const keeps = canKeep(app, message) && iconButton("plus", "Save this sticker", ["center", "follow", key, "s"], { size: 16, w: 26, h: 26, fill: "back", key: `keep ${id}` });
+  const acts = row({ pin: [-4, 0, null, null], hovered: true }, iconButton("reply", "Quote", ["answer", id, "q"], { size: 14, w: 26, h: 26, fill: "back", key: `quote ${id}` }), iconButton("message", "Thread", ["answer", id, "t"], { size: 14, w: 26, h: 26, fill: "back", key: `thread ${id}` }), change, keeps);
   const words = tasks ? [tasks] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
-    col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), change, keeps,
+    quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), acts,
   ];
   const passes = isAsked(message) && { passed: ["passed", id], above: passed.has(id), top: top - 4 };
   if (again) return col({ pt: 10, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, text(clock(at), { size: 11, line: 23, tabular: true, color: "quiet", hovered: true, help: new Date(at).toLocaleString("en-GB") }), ring, words));

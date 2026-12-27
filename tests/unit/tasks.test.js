@@ -437,7 +437,12 @@ test("an agent sends nothing where the person cannot read, or to a task that the
   provider.at.terminal = [[send("helper/emilia/old", "x")], "no"];
   write(guri, "@guri go on");
   await settle(guri);
-  expect(lastRead()).toContain("a person archived helper/emilia/old");
+  expect(lastRead()).toContain("helper/emilia/old is archived");
+  provider.at["helper/emilia"] = [[send("helper/emilia/old", "UNREAD")], "no"]; // it did not open it
+  write(guri, "go on", "helper/emilia");
+  await settle(guri);
+  expect(lastRead()).toContain("helper/emilia/old is archived");
+  expect(texts(guri, "helper/emilia/old")).not.toContain("UNREAD");
   close(guri);
 });
 

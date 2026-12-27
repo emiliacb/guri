@@ -76,6 +76,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   let shownBar;
   let shownTitle;
   let reached; // what the arrows chose the last time
+  let found = navigation.center.found();
   let only = "all"; // the agent whose work is seen
   let attaching = Promise.resolve();
   let slides = 0; // until when a sidebar comes or goes because the person asked for it. Two drawings can be one for the program, so the next ones say it too
@@ -151,6 +152,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     followSmall();
     work.follow();
     const messages = app.messages(channel);
+    if (found !== navigation.center.found()) size = Math.max(size, messages.length - messages.findIndex(({ id }) => `message ${id}` === navigation.center.chosen()) + 1);
     const shown = messages.slice(-size);
     const queue = work.queued(channel).filter((one) => !edits.isOn(one)); // the one that is being changed is where it is written
     const seen = isSeen("left");
@@ -172,7 +174,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     const room = window.width - (seen ? edges.width("left") : 0) - (right ? edges.width("right") : 0);
     const goal = !center.isAlone() && goalTree(app);
     const isHome = !shownView && channel === null;
-    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused, ...(isHome && { wide: HOME }) });
+    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused, ...(isHome && { wide: HOME }) });
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, hasRight: hasRight(), news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
@@ -197,8 +199,9 @@ export function createChat({ app, window, image, address, saved, save }) {
     const answer = asked?.choices[asked.chosen]?.number;
     const picked = state.channel === null && navigation.picked();
     const next = at >= 0 ? `word ${at}` : picked ? `talk ${picked}` : String(navigation.center.chosen() ?? (answer ? `answer ${answer}` : "")).replace("message", navigation.center.shown() ? "part" : "message");
-    if (next !== reached && next) window.send({ [next.startsWith("heading ") ? "top" : "reveal"]: next });
-    reached = next;
+    if (found !== navigation.center.found()) window.send({ center: `around ${next}` });
+    else if (next !== reached && next) window.send({ [next.startsWith("heading ") ? "top" : "reveal"]: next });
+    [reached, found] = [next, navigation.center.found()];
     const agent = navigation.sidebar("right").tabs.find(({ current }) => current)?.path ?? "all";
     if (agent !== only) window.send({ reveal: `agent ${only = agent}` });
   }
@@ -317,9 +320,17 @@ export function createChat({ app, window, image, address, saved, save }) {
     stop: () => app.work(channel) && navigation.edit("DELETE /channels/:channel/turn", { channel }),
     before: () => { size += PAGE; },
     say: (words) => navigation.submit(words),
+    /** Quotes a message, or answers it in a thread. */
+    answer(id, key) {
+      navigation.center.run(`message ${id}`, key);
+      focus = "draft";
+    },
+    unquote: () => navigation.quoting.leave(),
+    find: (id, where) => navigation.find({ id, channel: where }),
     async take(id, edits) {
-      const back = await navigation.edit("DELETE /messages/:id", { id });
-      if (back && edits) field.set([back.text, field.text()].filter(Boolean).join("\n"));
+      const words = await navigation.takeBack(id);
+      if (!edits) navigation.quoting.leave();
+      else if (words) field.set([words, field.text()].filter(Boolean).join("\n"));
     },
     send,
     stickers: (...what) => stickers.act(...what),
