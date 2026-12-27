@@ -36,17 +36,17 @@ test("each person has their own, which the code calls by the usual ones", () => 
 });
 
 test("only what is not the usual is kept, and what cannot be is refused with the reason", () => {
-  let mine = changed({}, "search", "main+g");
-  expect(mine).toEqual({ search: "main+g" });
+  let mine = changed({}, "search", "main+u");
+  expect(mine).toEqual({ search: "main+u" });
   expect(changed(mine, "search", "main+k")).toEqual({});
   expect(changed(mine, "search")).toEqual({});
   mine = changed(mine, "main", "option");
-  expect([mine, changed(mine, "main"), changed(mine)]).toEqual([{ search: "main+g", main: "option" }, { search: "main+g" }, {}]);
+  expect([mine, changed(mine, "main"), changed(mine)]).toEqual([{ search: "main+u", main: "option" }, { search: "main+u" }, {}]);
   const wrong = (keys, name = "search") => { try { changed({}, name, keys); } catch ({ message }) { return message; } };
   for (const keys of ["ctrl+c", "main+d", "main+m"]) expect(wrong(keys)).toMatch(/^Ctrl\+[CDM] (closes the terminal|is Enter)/);
   for (const keys of ["j", "enter", "escape", "up", "tab", "main+enter", "main+j "]) expect(wrong(keys)).toContain("with the main key");
   expect([wrong("main+b"), wrong("ctrl+b"), wrong("alt+up")]).toEqual(["shows or hides the left sidebar", "shows or hides the left sidebar", "goes to the conversation above"].map((does) => `those keys are already of the one that ${does}`));
-  expect([wrong("shift", "main"), wrong("main+g", "nothing")]).toEqual(["the main key can be ctrl, cmd, option", "there is no shortcut called nothing"]);
+  expect([wrong("shift", "main"), wrong("main+u", "nothing")]).toEqual(["the main key can be ctrl, cmd, option", "there is no shortcut called nothing"]);
   expect(() => changed({ search: "alt+b" }, "main", "option")).toThrow("of the one that shows or hides the left sidebar");
 });
 
