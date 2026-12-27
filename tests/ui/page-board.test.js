@@ -76,8 +76,11 @@ test("nothing moves when the page is loaded, nor in a board that changed while i
   await cdp("Page.reload");
   await has(".board section:nth-child(2)", "header");
   await click("#left .row .open", "sales");
+  await gone(".board"); // the right sidebar is also over the board, so it does not say that the conversation is there
   await has("#right .job", "header");
+  await value("globalThis.isOld = true");
   await cdp("Page.reload");
+  await until(() => value("!globalThis.isOld"), "the page loads again");
   await has("#right .job", "header");
   globalThis.isWaitingForTests = true;
   await click(".view-link", "Board");
