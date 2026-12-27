@@ -75,7 +75,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const writer = createWriter({ window, focus(key) { focus = key; }, within: () => pageKey(state.channel) });
   const format = createFormat({ window, menu, writer, focus(key) { focus = key; } });
   const writing = createWriting({ app, center: navigation.center, field: writer, redraw });
-  const center = createCenter({ app, window, navigation, form, format, edits, writing, previews, redraw });
+  const center = createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw });
   const unfolded = new Set(); // the groups of chats whose chats are seen
   const isOpen = (key) => unfolded.has(key);
   let focused = true;
@@ -306,7 +306,10 @@ export function createChat({ app, window, image, address, saved, save }) {
       navigation.click(where, id);
     },
     options: (id, key, where) => openOptions(id, where, { key, align: "start" }),
-
+    menu: (...what) => {
+      if (["pick", "enter"].includes(what[0])) reached = undefined; // as center below: what it chooses can be chosen already
+      menu.act(...what);
+    },
     naming: (what) => naming[what](),
     unfold: (id) => navigation.unfold("left", id),
     grow: navigation.grow,
