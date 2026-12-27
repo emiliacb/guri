@@ -1,11 +1,10 @@
 -- The tables of chat.db, where guri keeps everything that is said and who says it. The rest of the data is in files next to it:
 -- the settings in config.json, the images in images/ and the plugins of each person in plugins/.
 --
--- db.js runs this file each time that guri opens. It creates what is missing, with the columns log, and does not change anything else
--- of a table that already exists: after editing one here, a chat.db that already has it needs the same change by hand, or a new start.
+-- db.js runs this file each time that guri opens. It creates what is missing, and does not change a table that already exists: after
+-- editing one here, a chat.db that already has it needs the same change by hand, or a new start.
 --
--- Everything points to a row by its id and never by its name, so a channel, an agent or a status can change its name
--- without breaking what points to it.
+-- What points to an agent or a status has its name, which changes there too when it does. A channel is pointed to by its id.
 --
 -- The bots can read this database with bash. So it never has a key, a token or a password that they can read: only
 -- the hash of the passwords, of the sessions and of the invitations, and the accounts in subscriptions, which are encrypted.
@@ -44,14 +43,14 @@ CREATE TABLE IF NOT EXISTS channels (
   path TEXT NOT NULL UNIQUE,
   -- Where it is in the sidebar on the left. Deleting a status leaves its channels without one. The first level of a private
   -- conversation does not use this one, but the status of the agent it is with.
-  status INTEGER REFERENCES statuses(id) ON DELETE SET NULL,
+  status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What has to be true for it to be done. The bots get this and the rest of the row each time that they answer in the channel.
   goal TEXT,
   -- Anything else that is good to know about it.
   description TEXT,
   -- 2027-01-31, or 2027-01-31 18:00, in the time of this computer. Nothing happens on its own when it passes.
   deadline TEXT,
-  -- What it had before each change, in the JSONB of the messages, oldest first: [{"at": 1798150000000, "by": "emilia", "was": {"goal": "..."}}].
+  -- What it had before each change, as JSONB, oldest first: [{"at": 1798150000000, "by": "emilia", "was": {"goal": "..."}}].
   -- To read it by hand: SELECT json(log). NULL if nothing changed.
   log BLOB,
   -- The order inside its level and its status. NULL until somebody moves one, and those go last, by path.
@@ -72,9 +71,6 @@ CREATE TABLE IF NOT EXISTS agents (
   -- and has not chosen it yet, or whose access the owner took away.
   -- The first one who has it is the owner, the person who opened this guri for the first time.
   password TEXT,
-  -- JSON, like [1, 5]: the ids of the channels that a person joined. Being in one is being in the ones inside, except for the
-  -- private ones. The private conversations are not here, because their path already says who is in them.
-  channels TEXT NOT NULL DEFAULT '[]',
   -- Who they are, in any words. For a person, what the others should know of them. For a bot, its personality, what it is for and how
   -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of the channel.
   profile TEXT,
@@ -93,12 +89,19 @@ CREATE TABLE IF NOT EXISTS agents (
   salt TEXT,
   -- Where it is in the sidebar on the right, with the same statuses as the channels. It is one for everybody: if emilia puts
   -- guri in doing, ana sees it there too.
-  status INTEGER REFERENCES statuses(id) ON DELETE SET NULL,
+  status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What it had before each change, as in channels. Of the password it only says whether there was one, as "access", and nothing of the
   -- accounts: the bots can read this.
   log BLOB,
   -- The order in that sidebar. NULL until somebody moves one, and those go last, from the oldest to the newest.
-  position INTEGER
+  position INTEGER,
+  -- Only for a person: the bridge that tells them what none of their screens has seen, or NULL for none. The address is the one of the
+  -- account that they linked, in bridges.json, and without that link nothing is sent.
+  away TEXT,
+  -- The id of the last message that they were told of, or that had nothing to tell. It goes on from here after guri opens again.
+  told INTEGER,
+  -- JSON: when the ones of the last hour were sent, in milliseconds since 1970. There is a limit, which turning it off and on does not reset.
+  times TEXT NOT NULL DEFAULT '[]'
 );
 
 -- What everybody said and did, each thing once. Nothing is deleted from here: /clear and /compact only add a message that says
@@ -110,15 +113,12 @@ CREATE TABLE IF NOT EXISTS messages (
   -- When, in milliseconds since 1970.
   at INTEGER NOT NULL,
   channel INTEGER NOT NULL REFERENCES channels(id),
-  author INTEGER NOT NULL REFERENCES agents(id),
+  author TEXT NOT NULL REFERENCES agents(name) ON UPDATE CASCADE,
   -- JSONB, the binary JSON of SQLite. To read it by hand, with sqlite3 3.45 or later: SELECT json(content) FROM messages, or only a
   -- field, content ->> '$.text'. To write it, jsonb('{"text": "hello"}'). The oldest rows can have it as a text, and both are read alike.
   -- The type Content in guri.js explains each field. These are the usual ones:
   --   {"text": "hello"}                                         what somebody said
   --   {"text": "@helper look for it", "sent": true, "asked": 8}  what a bot wrote in another channel, with the id of the message that made it do it
-  --   {"text": "hello, all", "log": [{"at": 1798150000000, "by": "ana", "was": {"text": "hello"}}]}
-  --                                                             one that changed: what it says now, and in log, for each change, who made it, when
-  --                                                             and what the fields that changed had before. Its at and its author stay the same
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
   --   {"text": "opened a task", "child": 31}                    the same for a task, which is a channel with a goal where one agent works
   --   {"text": "Write the page", "sent": true, "asked": 8, "task": {"from": 4, "waits": [30]}}
@@ -140,50 +140,34 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away
   -- The people only see the ones that have a text.
   content BLOB NOT NULL,
+  -- What it had before each change, as in channels. Its at and its author stay the same.
+  log BLOB,
   -- Only for a bot: the last message it had read when it wrote this one. What arrived later is still waiting for an answer, and
   -- the screens use it to put each answer after its question. A bot works in several channels at once, and what it had not answered
   -- in the others is in "open", inside content. NULL for a person.
   read INTEGER REFERENCES messages(id)
 );
 
--- What each person has seen: the last message of each channel that was on a screen of theirs while it had the focus. What comes after
--- it, and is not theirs, is what the sidebars count as new.
+-- What each person has in each channel, or in 0, which is for all the ones where they have nothing seen: what was already there when they
+-- arrived is not new for them. The private conversations have no row of who is in them, because their path says it.
 CREATE TABLE IF NOT EXISTS seen (
-  agent INTEGER NOT NULL REFERENCES agents(id),
-  -- The channel, or 0 for all the ones where the person has no row: what was already there when they arrived is not new for them.
+  agent TEXT NOT NULL REFERENCES agents(name) ON UPDATE CASCADE,
   channel INTEGER NOT NULL,
-  -- The id of a message, of that channel or of any other one. It only grows.
-  message INTEGER NOT NULL,
+  -- The id of the last message that was on a screen of theirs while it had the focus, of that channel or of any other one. It only grows.
+  -- What comes after it, and is not theirs, is what the sidebars count as new.
+  message INTEGER,
+  -- What they want to be notified of there and in the ones inside, except for the ones with a level of their own: all, every new message;
+  -- mentions, only when somebody names them, or when a bot answers what they asked or could not do it; or nothing, which still counts
+  -- what is new. With none above either it is all in a private conversation and mentions in a channel.
+  level TEXT,
+  -- 1 if they joined it. Being in one is being in the ones inside, except for the private ones.
+  joined INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (agent, channel)
 ) WITHOUT ROWID;
 
 -- Only for a person who has none yet, so what is new for them is still new after guri opens again.
 INSERT OR IGNORE INTO seen (agent, channel, message)
-SELECT id, 0, (SELECT coalesce(max(id), 0) FROM messages) FROM agents WHERE model IS NULL;
-
--- What each person wants to be notified of, in the channels where they said it. It is only theirs: nobody else sees it.
-CREATE TABLE IF NOT EXISTS alerts (
-  agent INTEGER NOT NULL REFERENCES agents(id),
-  -- It is also for the ones inside it, except for the ones that have a row of their own. With none above either it is all in a
-  -- private conversation and mentions in a channel.
-  channel INTEGER NOT NULL REFERENCES channels(id),
-  -- all, every new message; mentions, only when somebody names them, or when a bot answers what they asked or could not do it; or
-  -- nothing, which still counts what is new.
-  level TEXT NOT NULL,
-  PRIMARY KEY (agent, channel)
-) WITHOUT ROWID;
-
--- How each person wants to be told of what none of their screens has seen. Without a row, or without a bridge, they are not told.
-CREATE TABLE IF NOT EXISTS away (
-  agent INTEGER PRIMARY KEY REFERENCES agents(id),
-  -- The name of a bridge, or empty when they turned it off. The address is not here: it is the one of the account that they linked,
-  -- in bridges.json, and without that link nothing is sent.
-  bridge TEXT NOT NULL,
-  -- The id of the last message that they were told of, or that had nothing to tell. It goes on from here after guri opens again.
-  message INTEGER NOT NULL,
-  -- JSON: when the ones of the last hour were sent, in milliseconds since 1970. There is a limit, which turning it off and on does not reset.
-  times TEXT NOT NULL DEFAULT '[]'
-);
+SELECT name, 0, (SELECT coalesce(max(id), 0) FROM messages) FROM agents WHERE model IS NULL;
 
 -- Where each person is logged in. A screen or a script logs in once, with the name and the password, and gets a token: 32 random
 -- bytes, which go in every request after that and are never saved here or anywhere else in the gateway. A row is deleted when its
@@ -191,7 +175,7 @@ CREATE TABLE IF NOT EXISTS away (
 CREATE TABLE IF NOT EXISTS sessions (
   -- What GET /sessions shows and DELETE /sessions/:id takes. It says nothing of the token.
   id INTEGER PRIMARY KEY,
-  agent INTEGER NOT NULL REFERENCES agents(id),
+  agent TEXT NOT NULL REFERENCES agents(name) ON UPDATE CASCADE,
   -- The SHA-256 of the token, in hex. The token is random and long, so nobody can go back from here to it, and a slow hash like
   -- the one of a password would only make every request slow. Whoever reads this column cannot log in with it.
   token TEXT NOT NULL UNIQUE,
@@ -224,7 +208,7 @@ CREATE TABLE IF NOT EXISTS invites (
   -- Who it is for: a person that exists, and it also works to give a new password to somebody who lost theirs, who loses the
   -- accounts they had connected. NULL if whoever uses it chooses a name, which has to be new: it never gives the place of an agent
   -- that is already there.
-  agent INTEGER REFERENCES agents(id),
+  agent TEXT REFERENCES agents(name) ON UPDATE CASCADE,
   -- In milliseconds since 1970. After it the code is worth nothing.
   expires INTEGER NOT NULL
 );

@@ -74,6 +74,9 @@ export class Sessions {
     for (const key of keys) this.waits.delete(key);
   }
 
+  /** The key of the accounts of a person, which has to be open, as their session keeps it. */
+  sealFor = (token, name) => seal(wrapOf(token), name, this.guri.unlocked.get(name).key.toString("base64"));
+
   /**
    * Logs a person in.
    * @param {{ name: string, password: string, device?: string }} attempt
@@ -82,17 +85,17 @@ export class Sessions {
    */
   async open({ name, password, device }, address) {
     await this.verify(String(name), password, address);
-    return this.begin(name, device, this.guri.unlocked.get(name).key);
+    return this.begin(name, device, true);
   }
 
   /**
    * Opens a session, of somebody who has already said who they are.
-   * @param {Buffer} [accounts] the key of their accounts, only when they gave their password
+   * @param {boolean} [isOpen] whether it opens their accounts, only when they gave their password
    */
-  begin(name, device = "", accounts) {
+  begin(name, device = "", isOpen = false) {
     const token = newSecret();
-    const key = accounts ? seal(wrapOf(token), name, accounts.toString("base64")) : "";
-    this.guri.sql("INSERT INTO sessions (agent, token, key, device, created, used) SELECT id, $token, $key, $device, $now, $now FROM agents WHERE name = $name", { token: hashOf(token), key, device: String(device).slice(0, 80), now: Date.now(), name });
+    const key = isOpen ? this.sealFor(token, name) : "";
+    this.guri.sql("INSERT INTO sessions (agent, token, key, device, created, used) VALUES ($name, $token, $key, $device, $now, $now)", { token: hashOf(token), key, device: String(device).slice(0, 80), now: Date.now(), name });
     this.guri.onSettings();
     return { token, person: name };
   }
@@ -103,7 +106,7 @@ export class Sessions {
    */
   find(token) {
     const now = Date.now();
-    const [row] = this.guri.sql("SELECT s.id, a.name AS person, s.key, s.used FROM sessions s JOIN agents a ON a.id = s.agent WHERE s.token = ?", hashOf(token));
+    const [row] = this.guri.sql("SELECT id, agent AS person, key, used FROM sessions WHERE token = ?", hashOf(token));
     if (!row || now - row.used > SESSION_MS) return undefined;
     if (now - row.used > USED_MS) this.guri.sql("UPDATE sessions SET used = ? WHERE id = ?", now, row.id);
     try {
@@ -126,19 +129,18 @@ export class Sessions {
   /** Opens what a person connected, in a session that began without the password. From then on that session opens it, like any other one. */
   async openAccounts(password, { person, screen, address }) {
     await this.verify(person, password, address);
-    this.guri.sql("UPDATE sessions SET key = ? WHERE id = ?", seal(wrapOf(screen.token), person, this.guri.unlocked.get(person).key.toString("base64")), screen.id);
+    this.guri.sql("UPDATE sessions SET key = ? WHERE id = ?", this.sealFor(screen.token, person), screen.id);
   }
 
   /** @returns {{ id: number, device: string, created: number, used: number }[]} the sessions of a person */
-  list = (person) => this.guri.sql("SELECT s.id, s.device, s.created, s.used FROM sessions s JOIN agents a ON a.id = s.agent WHERE a.name = ? ORDER BY s.id", person);
+  list = (person) => this.guri.sql("SELECT id, device, created, used FROM sessions WHERE agent = ? ORDER BY id", person);
 
   /**
    * Closes sessions of a person: the one with that id, or all of them except `keep`.
    * @returns {number} how many
    */
   close(person, { id, keep = 0 } = {}) {
-    const mine = "agent = (SELECT id FROM agents WHERE name = ?)";
-    const closed = (id ? this.guri.sql(`DELETE FROM sessions WHERE ${mine} AND id = ? RETURNING id`, person, id) : this.guri.sql(`DELETE FROM sessions WHERE ${mine} AND id <> ? RETURNING id`, person, keep)).map((row) => row.id);
+    const closed = (id ? this.guri.sql("DELETE FROM sessions WHERE agent = ? AND id = ? RETURNING id", person, id) : this.guri.sql("DELETE FROM sessions WHERE agent = ? AND id <> ? RETURNING id", person, keep)).map((row) => row.id);
     this.onClose(closed);
     this.guri.onSettings();
     return closed.length;
@@ -154,7 +156,7 @@ export class Sessions {
     if (name && this.guri.agent(name)?.model) throw new Fatal(`${name} is a bot`, 409);
     if (name && !this.guri.agent(name)) this.guri.saveAgent({ name, model: null, password: null });
     this.guri.sql("DELETE FROM invites WHERE expires < ?", Date.now());
-    this.guri.sql("INSERT INTO invites (code, agent, expires) VALUES (?, (SELECT id FROM agents WHERE name = ?), ?)", hashOf(code), name ?? null, expires);
+    this.guri.sql("INSERT INTO invites (code, agent, expires) VALUES (?, ?, ?)", hashOf(code), name ?? null, expires);
     return { code, expires };
   }
 
@@ -170,7 +172,7 @@ export class Sessions {
     const { guri } = this;
     if (String(password ?? "").length < MIN_PASSWORD) throw new Fatal(`a password needs ${MIN_PASSWORD} characters or more`, 400);
     if (code) {
-      const [invite] = guri.sql("SELECT i.code, a.name FROM invites i LEFT JOIN agents a ON a.id = i.agent WHERE i.code = ? AND i.expires > ?", hashOf(code), Date.now());
+      const [invite] = guri.sql("SELECT code, agent AS name FROM invites WHERE code = ? AND expires > ?", hashOf(code), Date.now());
       if (!invite || (invite.name ?? name) !== name) throw new Fatal("that invitation is not valid anymore. Ask for another one", 403);
       if (!invite.name && guri.agent(name)) throw new Fatal("that name already exists", 409);
       if (!invite.name) guri.saveAgent({ name, model: null, password: null });
@@ -187,7 +189,7 @@ export class Sessions {
     const mine = who.person === name ? who.screen : undefined;
     guri.logins.forget(name); // with the sessions, after the waits: one of them could link an account meanwhile
     this.close(name, { keep: mine?.id });
-    if (mine) guri.sql("UPDATE sessions SET key = ? WHERE id = ?", seal(wrapOf(mine.token), name, guri.unlocked.get(name).key.toString("base64")), mine.id);
+    if (mine) guri.sql("UPDATE sessions SET key = ? WHERE id = ?", this.sealFor(mine.token, name), mine.id);
   }
 
   /** Takes away the access of a person. What they wrote and the channels they are in stay. */
@@ -196,7 +198,7 @@ export class Sessions {
     if (!guri.agent(name) || guri.agent(name).model) throw new Fatal(`there is no person called ${name}`, 404);
     if (name === guri.owner()) throw new Fatal("the owner cannot lose their access", 409);
     guri.editPassword(name, null, by);
-    guri.sql("DELETE FROM invites WHERE agent = (SELECT id FROM agents WHERE name = ?)", name);
+    guri.sql("DELETE FROM invites WHERE agent = ?", name);
     guri.bridges.forget(name);
     guri.unlocked.delete(name);
     this.close(name);

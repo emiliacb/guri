@@ -49,14 +49,16 @@ export function createPaths(guri) {
   };
 
   /** The path of the channel that a bot named, as the person names it, or of the one where it answers. It has to be one that it can use there. */
-  const reach = (named, { bot, starter, person, channel }) => {
-    const here = guri.channelPath(channel);
-    const path = named ? guri.pathOf(named, starter ?? person) : here;
-    if (!`${path}/`.startsWith(`${here}/`) && !guri.visible(bot, here).includes(path)) throw new Error(`you cannot use ${path} here`);
+  const reach = (named, who) => {
+    const here = guri.channelPath(who.channel);
+    const path = named ? guri.pathOf(named, who.starter ?? who.person) : here;
+    if (!`${path}/`.startsWith(`${here}/`) && !guri.visible(who.bot, here).includes(path)) throw new Error(`you cannot use ${path} here`);
     return path;
   };
   /** Whose channels these are: for a bot, the person behind the work, also when another bot gave it. */
   const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
+  const actorOf = ({ tool, bot, person }) => tool ? bot : person;
+  const nameOf = (written) => String(written).replace(/^@/, "");
   /** The channel that was named, or the one of the turn. The person has to be in it. */
   const channelOf = (named, who) => guri.enter(who.tool ? reach(named, who) : named ?? who.channel ?? "", personOf(who));
   const show = (channel, person) => {
@@ -81,8 +83,9 @@ export function createPaths(guri) {
    * and the place are the ones of the sidebar, for everybody.
    * @returns {Member} how it is now
    */
-  function editAgent({ name, profile, model, color, status, before }, { person, bot, tool }) {
-    const agent = guri.agent(String(name).replace(/^@/, ""));
+  function editAgent({ name, profile, model, color, status, before }, who) {
+    const { person, bot, tool } = who;
+    const agent = guri.agent(nameOf(name));
     const hex = color && Bun.color(color, "hex");
     if (!agent) throw new Fatal(`there is no agent called ${name}. Write the name without the @`, 404);
     if (profile !== undefined && !agent.model && agent.name !== person) throw new Fatal(`only ${agent.name} can change their profile`, 403);
@@ -93,7 +96,7 @@ export function createPaths(guri) {
     if (model && tool && agent.name !== bot) throw new Fatal("a bot only changes its own model", 403);
 
     guri.checkModel(model);
-    guri.editAgent(agent.name, { model: model || undefined, color: hex || undefined, profile: profile === "-" ? "" : profile, ...(!tool && { status, before }) }, tool ? bot : person);
+    guri.editRow("agents", agent.name, { ...(!tool && { status, before }), model: model || undefined, color: hex || undefined, profile: profile === "-" ? "" : profile }, actorOf(who));
     guri.onChange();
     guri.onSettings();
     return guri.agent(agent.name);
@@ -153,7 +156,7 @@ export function createPaths(guri) {
       by: "person", params: ["password"], help: "open the accounts that you connected, in a session that began without your password",
       async run({ password }, who) {
         await guri.sessions.openAccounts(password, who);
-        return { text: "Your accounts are open." };
+        return "Your accounts are open.";
       },
     },
     ...loginPaths(guri),
@@ -162,7 +165,7 @@ export function createPaths(guri) {
       help: "invite a person, or give a new password to one who lost theirs: get what lets them choose it, once and for a day. Whoever can write to a bot can make it run commands on this computer as you, so invite only who could use it",
       /** The code is not saved, and never goes in a channel, where the bots read. */
       run({ name }) {
-        const { code, expires } = guri.sessions.invite(name === undefined ? undefined : String(name).replace(/^@/, ""));
+        const { code, expires } = guri.sessions.invite(name === undefined ? undefined : nameOf(name));
         const link = guri.url && `${guri.url}/#invite=${code}`;
         return { code, expires, link, copy: link ?? code, text: `For ${name ?? "somebody new"}, once and for a day: ${link ?? `the code ${code}, in guri tui with no password`}. They will be able to make the bots run commands on this computer as you` };
       },
@@ -172,14 +175,14 @@ export function createPaths(guri) {
       help: "choose your password with the code of an invitation, or change it with the one that you have, in old. Your other sessions are closed, and the accounts of other services that you log in with are taken away",
       async run({ name, ...given }, who) {
         await guri.sessions.setPassword(String(name), given, who);
-        return { text: "Your password changed, and your other sessions were closed. If you logged in with an account of another service, link it again." };
+        return "Your password changed, and your other sessions were closed. If you logged in with an account of another service, link it again.";
       },
     },
     "DELETE /agents/:name/password": {
       by: "owner", params: ["name"], help: "take away the access of a person. What they wrote stays, and an invitation gives it back",
       run({ name }, { person }) {
-        guri.sessions.remove(String(name).replace(/^@/, ""), person);
-        return { text: `${name} cannot log in anymore.` };
+        guri.sessions.remove(nameOf(name), person);
+        return `${name} cannot log in anymore.`;
       },
     },
     "GET /events": {
@@ -233,7 +236,7 @@ export function createPaths(guri) {
       by: "person bot", params: ["id", "text", "from?"], help: "change a message, also one of somebody else. What it said before is kept, and nobody is told. from is how many versions it had when you read it, 1 if nobody had changed it: if there are more now, yours is not saved",
       call: "{id, text, from?}: changes the whole text of a message of anybody, in a channel that you can use. read gives its id, and its version if it changed, which goes in from. It wakes nobody.",
       run({ id, text, from = 1 }, who) {
-        const changed = guri.edit(messageOf(id, who), { text: String(text), from: Number(from), by: who.tool ? who.bot : who.person });
+        const changed = guri.edit(messageOf(id, who), { text: String(text), from: Number(from), by: actorOf(who) });
         return who.tool ? "Changed." : { id: changed.id, edited: changed.edited };
       },
     },
@@ -373,7 +376,7 @@ export function createPaths(guri) {
       by: "person", params: ["channel"], help: "a channel that you are in, or your private conversation with an agent, as @name: its id is in join",
       run({ channel }, who) {
         const { person } = who;
-        const bots = [String(channel).replace(/^@/, "")];
+        const bots = [nameOf(channel)];
         guri.sessions.needOpen(who, bots);
         guri.needAccounts(person, bots);
         return { join: guri.enter(channel, person) };
@@ -392,7 +395,7 @@ export function createPaths(guri) {
       call: "{channel, move?}: creates a channel like terminal/trip or @guri/trip, in your name. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there.",
       run({ channel, move }, who) {
         if (!who.tool || move) checkScreen(who);
-        const id = guri.create(channel, personOf(who), who.tool ? who.bot : who.person);
+        const id = guri.create(channel, personOf(who), actorOf(who));
         return !who.tool || move ? moving(id) : `Created ${guri.channelPath(id)}.`;
       },
     },
@@ -405,9 +408,8 @@ export function createPaths(guri) {
         const id = channelOf(channel, who);
         const given = Object.fromEntries(Object.entries(changes).filter(([one]) => FIELDS.includes(one)));
 
-        const by = who.tool ? who.bot : who.person;
-        if (name) guri.rename(id, String(name), by);
-        guri.editChannel(id, { ...given, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), by);
+        if (name) guri.rename(id, String(name), actorOf(who));
+        guri.editChannel(id, { ...given, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
         return show(id, personOf(who));
       },
     },
@@ -419,7 +421,7 @@ export function createPaths(guri) {
         needPerson(who);
         const id = channelOf(channel, who);
         guri.attention.setLevel(who.person, id, level);
-        return { text: `${guri.channelPath(id)}: ${guri.attention.levelOf(who.person, guri.channelPath(id))}` };
+        return `${guri.channelPath(id)}: ${guri.attention.levelOf(who.person, guri.channelPath(id))}`;
       },
     },
     "GET /statuses": { by: "person", help: "the statuses that group the channels and the agents in the sidebars, in their order", run: (_, { person }) => seenBy(guri, person).rows.status },
@@ -479,11 +481,11 @@ export function createPaths(guri) {
     "program/run": {
       params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot: its commands, and an agent that is a program",
       /** `Program` in gateway.js says what it takes. */
-      run(program, { starter, person, signal }) {
+      run(program, who) {
         // Everything here can be read by any program, so two people never share it.
-        if ((starter ?? person) !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here. For more people, turn on a plugin that gives each one another machine`);
+        if ((who.starter ?? who.person) !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here. For more people, turn on a plugin that gives each one another machine`);
         const secrets = [...guri.paths.values()].flatMap(({ secrets: own = [], key }) => [...own, key?.env ?? ""]);
-        return runProgram(program, { signal, folder: workspace, secrets });
+        return runProgram(program, { signal: who.signal, folder: workspace, secrets });
       },
     },
     /** Nothing waits for it. */

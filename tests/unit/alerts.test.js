@@ -47,5 +47,5 @@ test("nobody chooses for a channel where they are not, and a bot has nobody to n
   expect(() => guri.call(ALERTS, { channel: "secret", level: "all" }, { person: "ana" })).toThrow("#secret is private");
   expect(() => guri.call(ALERTS, { channel: "@guri", level: "all" }, { person: "guri" })).toThrow("only a person");
   expect(await asks(guri, [{ channel: "secret", level: "all" }], "guri/ana", "ana")).toEqual([expect.stringContaining("Error")]);
-  expect(guri.sql("SELECT * FROM alerts")).toEqual([]);
+  expect(guri.sql("SELECT * FROM seen WHERE level IS NOT NULL")).toEqual([]);
 });

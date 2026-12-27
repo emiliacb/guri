@@ -44,7 +44,7 @@ test("a page is one text, which is saved whole over the version that was read", 
 
 test("a command is not a part of a page", async () => {
   const page = await create("commands");
-  guri.sql("INSERT INTO messages (channel, author, content, at) VALUES (?, (SELECT id FROM agents WHERE name = 'emilia'), jsonb(?), 1)", page, JSON.stringify({ text: "/clear" }));
+  guri.sql("INSERT INTO messages (channel, author, content, at) VALUES (?, 'emilia', jsonb(?), 1)", page, JSON.stringify({ text: "/clear" }));
   expect((await bodyOf(page)).text).toBe("");
   await save(page, "Written");
   expect((await bodyOf(page)).text).toBe("Written");

@@ -23,9 +23,8 @@ export class Logins {
   link({ person, screen }, { way, account, label = "" }) {
     const link = { bridge: `login/${way}`, from: String(account), name: label, person, at: Date.now() };
     const before = this.of(person, way);
-    const { links } = this.guri.bridges.read(); // nothing waits from here to save(), so two people cannot link one account
-    if (links.some((one) => one.bridge === link.bridge && one.from === link.from && one.person !== person)) throw new Fatal(`that account of ${this.titleOf(way)} is already linked to somebody else in this guri. Choose another one`, 409);
-    this.guri.bridges.save({ links: [...links.filter((one) => one.bridge !== link.bridge || one.person !== person), link] });
+    if (this.guri.bridges.read().links.some((one) => one.bridge === link.bridge && one.from === link.from && one.person !== person)) throw new Fatal(`that account of ${this.titleOf(way)} is already linked to somebody else in this guri. Choose another one`, 409);
+    this.guri.bridges.replaceLinks((one) => one.bridge === link.bridge && one.person === person, link); // nothing waited since it was looked for, so two people cannot link one account
     if (before && before.from !== link.from) this.guri.sessions.close(person, { keep: screen?.id });
     const text = `${label || "That account"}, of ${this.titleOf(way)}, can log in as you now. If it was not you, take it away in Accounts of the settings and change your password`;
     this.guri.onNotice(undefined, text, person);
@@ -34,8 +33,7 @@ export class Logins {
 
   /** Takes away the account of a person, or all that they log in with. */
   forget(person, way = "") {
-    const { links } = this.guri.bridges.read();
-    this.guri.bridges.save({ links: links.filter((one) => one.person !== person || !(way ? one.bridge === `login/${way}` : one.bridge.startsWith("login/"))) });
+    this.guri.bridges.replaceLinks((one) => one.person === person && (way ? one.bridge === `login/${way}` : one.bridge.startsWith("login/")));
   }
 
   /** Closes the other sessions too, because any of them can have begun with that account. */

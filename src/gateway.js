@@ -73,7 +73,7 @@ export function toChat(rows, finished, images) {
  * @returns {Promise<Ran>}
  */
 export async function runProgram({ command, env, input, seconds, maxChars = Infinity, home }, { folder, secrets, signal }) {
-  if (!Bun.which(command[0])) throw new Fatal(`${command[0]} is not installed where the gateway runs`);
+  if (!Bun.which(command[0], { PATH: process.env.PATH })) throw new Fatal(`${command[0]} is not installed where the gateway runs`);
   const { USER, TMPDIR, LANG, PATH } = process.env;
   const empty = home && mkdtempSync(join(tmpdir(), "guri-home-"));
   const given = home ? { USER, TMPDIR, LANG, PATH, ...Object.fromEntries(home.map((name) => [name, empty])) } : Object.fromEntries(Object.entries(process.env).filter(([name]) => !secrets.includes(name)));
@@ -227,17 +227,12 @@ export async function tryOut(dir) {
     delete process.env.GURI_LISTEN;
     const close = serve(guri);
     try {
-      const ask = async (path, options) => {
-        const response = await fetch(`http://guri${path}`, { unix: join(copy, SOCKET), signal: AbortSignal.timeout(CHECK_MS), ...options });
-        if (!response.ok) throw new Error(`${path}: ${(await response.json()).error}`);
-        return response;
-      };
-      const { token } = await (await ask("/sessions", { method: "POST", body: JSON.stringify({ name: person, password: person }) })).json();
-      const headers = { authorization: `Bearer ${token}` };
-      const events = (await ask("/events", { headers })).body.getReader();
-      if (!new TextDecoder().decode((await events.read()).value).startsWith("event: hello")) throw new Error("the screens get nothing");
-      await events.cancel();
-      await ask("/paths", { headers });
+      const gateway = connect({ unix: join(copy, SOCKET) });
+      const late = Bun.sleep(CHECK_MS).then(() => { throw new Error("the screens get nothing"); });
+      await Promise.race([late, gateway.call("POST /sessions", { name: person, password: person })]);
+      await Promise.race([late, new Promise((resolve, reject) => { gateway.listen((event) => event === "hello" ? resolve() : reject(new Error("the screens get nothing"))).catch(reject); })]);
+      await Promise.race([late, gateway.call("GET /paths")]);
+      gateway.close();
       const { failed, text } = await guri.run("person", "help", [], { rows: [], channel: null }, BOT);
       if (failed) throw new Error(text);
     } finally { close(); }
@@ -305,26 +300,14 @@ export function saveImage(folder, bytes, kind) {
   return name;
 }
 
-/** Whether what a camera wrote in a JPEG says that it is on its side. @param {Buffer} exif from its order of bytes on. What it has not is a 0, and not an error */
-function isOnItsSide(exif) {
-  const little = exif[0] === 0x49 ? 1 : 0;
-  const read = (at) => (exif[at + little] << 8) | exif[at + 1 - little];
-  const first = read(little ? 4 : 6);
-  for (let at = first + 2; at < first + 2 + Math.min(read(first), 64) * 12; at += 12) if (read(at) === 0x0112) return read(at + 8) >= 5;
-  return false;
-}
+const BODY = Buffer.from([0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0]); // where what a JPEG shows begins. Without it Bun does not say the size of one that was cut
 
-/** How large a JPEG is seen, in pixels, as its first frame says. */
+/** How large a JPEG is seen, in pixels, or nothing if it does not say it. Only its first bytes are read, so the answer is there at once. */
 function sizeOf(bytes) {
-  let turned = false;
-  for (let at = 2; at + 9 <= bytes.length; at += 2 + bytes.readUInt16BE(at + 2)) {
-    const kind = bytes[at + 1];
-    if (kind >= 0xc0 && kind <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(kind)) {
-      const [height, width] = [bytes.readUInt16BE(at + 5), bytes.readUInt16BE(at + 7)];
-      return turned ? [height, width] : [width, height];
-    }
-    if (kind === 0xe1 && bytes.toString("latin1", at + 4, at + 8) === "Exif") turned = isOnItsSide(bytes.subarray(at + 10));
-  }
+  const read = new Bun.Image(Buffer.concat([bytes, BODY])).metadata();
+  read.catch(() => {});
+  const { width, height } = Bun.peek(read);
+  return width && [width, height];
 }
 
 const sizes = new Map(); // by path. The name of an image is of what it has, so it never changes

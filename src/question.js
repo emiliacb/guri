@@ -3,6 +3,8 @@
  * after the last one. The browser loads this file too.
  */
 
+import { moves } from "./keys.js";
+
 /**
  * @param {object} options
  * @param {any} options.app
@@ -71,11 +73,10 @@ export function createQuestion({ app, field, edit }) {
     press(key) {
       const { choices, chosen } = shown() ?? {};
       if (!choices) return false;
-      const step = { up: -1, down: 1 }[key];
-      const at = key === "enter" ? chosen : choices.findIndex(({ number }) => String(number) === key);
-      if (step) progress(needsOf(state.channel)).chosen = (chosen + step + choices.length) % choices.length;
-      else choices[at]?.run();
-      return Boolean(step) || at >= 0;
+      if (moves(Object.assign(progress(needsOf(state.channel)), { chosen }), key, choices.length)) return true;
+      const choice = key === "enter" ? choices[chosen] : choices.find(({ number }) => String(number) === key);
+      choice?.run();
+      return Boolean(choice);
     },
     /** What was written answers the question on the screen. False if there is none. */
     submit(text) {

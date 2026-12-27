@@ -2,7 +2,7 @@
  * The work of the agents, as the right sidebar shows it: the subchannels with a goal. A task is a channel with `task`, which the gateway
  * computes: here it is only put in its part, and the others with a goal have one of their own. The browser loads this file too.
  */
-import { line, titleOf } from "./view.js";
+import { byId, line, titleOf } from "./view.js";
 
 /** The parts by the state of what is in them, in their order. */
 export const PARTS = { needs: "Needs attention", working: "Working now", waiting: "Waiting", goals: "Goals", done: "Archived" };
@@ -22,14 +22,14 @@ export function lineOf({ state, step, needs, result }) {
  * @returns {{ parts: { title: string, id?: number }[], goal: string, asked?: { id: number, title: string } }}
  */
 export function headOf(places, channel, views = []) {
-  const { name = "", goal = "", task } = places.find(({ id }) => id === channel) ?? {};
+  const { name = "", goal = "", task } = byId(places, channel) ?? {};
   const names = name ? name.split("/") : [];
   const parts = names.map((last, i) => {
     const path = names.slice(0, i + 1).join("/");
     const title = titleOf(views, path);
     return { title: title === path ? last : title, id: places.find((one) => one.name === path)?.id };
   });
-  const from = task && places.find(({ id }) => id === task.from);
+  const from = task && byId(places, task.from);
   const says = task?.state !== "done" ? "Goal" : task.result ? "Goal met, archived" : "Archived";
   return { parts, goal: goal && `${says}: ${line(goal)}`, asked: from && { id: from.id, title: `Asked in ${titleOf(views, from.name)}` } };
 }
@@ -54,10 +54,10 @@ export function withTasks(items) {
   return joined.map((item) => item.type === "tasks" ? { ...item, text: says(item.tasks) } : item);
 }
 
-/** How long something takes, as the clock of a task that works. */
-export function lasted(ms) {
+/** How long something takes, as the clock of a task that works, with two `digits` so it does not move. */
+export function lasted(ms, digits = 2) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
-  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(digits, "0")}s`;
 }
 
 /**

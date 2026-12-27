@@ -21,39 +21,26 @@ const KNOWN = 1_000; // texts that are not parsed again
 
 // ─── Inside a line ───────────────────────────────────────────────────────────────────────────────
 
-const MARK = /\\[*_`~[\]#]|`+|!?\[|\]|[*_~]+|(?<![\p{L}\p{N}])(?:https?:\/\/|mailto:)[^\s<>"`]+/giu;
+const MARK = /(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)|(?<!\\)(?:\\\\)+(?=\])|\\[*_`~[\]#]|`+|!?\[|\]|[*_~]+|(?<![\p{L}\p{N}])(?:https?:\/\/|mailto:)[^\s<>"`]+/gisu; // a code goes to the first ` that are as many, and a ] after a \\ is not escaped
+const BRACKET = /(?<!`)(`+)(?!`).*?[^`]\1(?!`)|(?<!\\)(?:\\\\)+(?=\])|\\[*_`~[\]#]|[[\]]/gs; // the same codes and escapes as MARK, or a link could begin and never end
 const ADDRESS = /^(?:https?:\/\/|mailto:)[^\s/]/i;
 const TARGET = /\((?:<([^<>\s]+)>|((?:[^\s()<>]|\([^\s()<>]*\))+))\)/y;
 // Letters of the languages that put spaces between words: in the others a mark can go right next to one.
 const GLUED = /[\p{Lu}\p{Ll}\p{Lt}\p{N}/\\.@#$=&%+^]/u; // before a mark that would open
 const GOES_ON = /^(?:[\p{Lu}\p{Ll}\p{Lt}\p{N}/\\]|\.[\p{L}\p{N}])/u; // after one that would close
 
-/** Where the code that starts at each place ends, by the first ` of each. */
-function codesOf(text) {
-  const next = new Map();
-  const codes = new Map();
-  for (const { index, 0: { length } } of [...text.matchAll(/`+/g)].reverse()) {
-    if (next.has(length)) codes.set(index, next.get(length) + length);
-    next.set(length, index);
-  }
-  return codes;
-}
-
-/** The links, by where their [ is. */
-function linksOf(text, codes) {
+/** The links, by where their [ is. `inside` is the text up to their ], so nothing in one goes past it. */
+function linksOf(text) {
   const links = new Map();
   const open = [];
-  const marks = /\\.|`+|[[\]]/gs;
-  for (let match; (match = marks.exec(text));) {
-    const [{ 0: mark }, { index }] = [match, match];
-    if (codes.has(index)) marks.lastIndex = codes.get(index);
-    else if (mark === "[") open.push(index);
+  for (const { 0: mark, index } of text.matchAll(BRACKET)) {
+    if (mark === "[") open.push(index);
     else if (mark === "]" && open.length) {
       const start = open.pop();
       TARGET.lastIndex = index + 1;
       const [whole = "", inside, bare] = TARGET.exec(text) ?? [];
       const href = inside ?? bare ?? "";
-      if (ADDRESS.test(href)) links.set(start, { href, close: index, end: index + 1 + whole.length });
+      if (ADDRESS.test(href)) links.set(start, { href, close: index, end: index + 1 + whole.length, inside: text.slice(0, index + 1) });
     }
   }
   return links;
@@ -72,8 +59,7 @@ function trimAddress(address) {
 
 /** @returns {Span[]} */
 function spansOf(text) {
-  const codes = codesOf(text);
-  const links = linksOf(text, codes);
+  const links = linksOf(text);
   const pieces = []; // a text, or a mark with the `left` of it that styles nothing, and the styles that it turns on and off
   const open = { "*": [], _: [], "~": [] };
   let words = 0; // how many texts with a space there were
@@ -113,25 +99,22 @@ function spansOf(text) {
 
   for (;;) {
     MARK.lastIndex = at;
-    const { 0: mark, index } = MARK.exec(text) ?? { 0: "", index: text.length };
+    const { 0: mark, 2: code, index } = MARK.exec(link?.inside ?? text) ?? { 0: "", index: text.length };
     if (index > at) add({ text: text.slice(at, index) });
     if (!mark) break;
     at = index + mark.length;
-    if (codes.has(index)) {
-      at = codes.get(index);
-      const code = text.slice(index + mark.length, at - mark.length);
-      add({ code: true, text: /^ .*\S.* $/s.test(code) ? code.slice(1, -1) : code });
-    } else if (mark.endsWith("[") && !link && links.has(at - 1)) link = { ...links.get(at - 1), from: pieces.length };
+    if (code) add({ code: true, text: /^ .*\S.* $/s.test(code) ? code.slice(1, -1) : code });
+    else if (mark.endsWith("[") && !link && links.has(at - 1)) link = { ...links.get(at - 1), from: pieces.length };
     else if (mark === "]" && link?.close === index) {
       if (link.from === pieces.length) add({ text: link.href });
       at = link.end;
       link = undefined;
     } else if (/^[*_~]/.test(mark)) addMarks(mark, index);
     else if (/^[hm]/i.test(mark)) {
-      const address = trimAddress(link ? mark.slice(0, link.close - index) : mark);
+      const address = trimAddress(mark);
       add({ text: address, ...(!link && ADDRESS.test(address) && { href: address }) });
       at = index + address.length;
-    } else add({ text: mark[0] === "\\" ? mark[1] : mark });
+    } else add({ text: mark[0] === "\\" ? mark.slice(1) : mark });
   }
 
   const styles = { bold: 0, italic: 0, strike: 0 };

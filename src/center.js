@@ -5,9 +5,9 @@
 import { changesOf } from "./changes.js";
 import { canEdit, canKeep, saveText } from "./editing.js";
 import { workOf } from "./jobs.js";
-import { hint } from "./keys.js";
+import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { threadOf } from "./thread.js";
-import { channelIn, pageOf, readView, viewOf } from "./view.js";
+import { byId, channelIn, pageOf, readView, viewOf } from "./view.js";
 
 const EMPTY = {
   list: "Nothing here yet. Ask an agent for it in any conversation.",
@@ -40,20 +40,20 @@ export const linksIn = (text) => [...text.replace(CODE, " ").matchAll(LINK)].map
 export function createCenter({ app, changes, act, edit, go, seek, change, pickFrom, copy, redraw }) {
   const { state } = app;
   let at; // the id of the chosen stop
-  let picking = false; // whether the keys are in the page or in the messages, and not in the input
-  let clicked = false; // a message was chosen with the mouse, and the keys are still for the input
+  let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
   let naming; // the field for the name of a new page
   const unfolded = new Set(); // the changes that say what there was before
 
   const covers = () => Boolean(state.center);
   /** Whether what is written goes somewhere: to the conversation, or to the page that is being changed. */
   const hasInput = () => !covers() && (!keeper() || Boolean(state.editing));
+  const hasKeys = () => !hasInput() || by === "keys";
   const keeper = () => viewOf(app.views().filter(({ kind }) => kind === "pages"), app.placeName(state.channel));
 
   /** The changes of something, of kind `log`. */
   function logShown(place) {
     const { log, error } = changes.of(place) ?? {};
-    const now = place.now ?? app.messages(state.channel).find(({ id }) => id === place.message)?.content.text;
+    const now = place.now ?? byId(app.messages(state.channel), place.message)?.content.text;
     const rows = changesOf(log ?? [], now).map((one) => ({ ...one, open: unfolded.has(one.id), restores: Boolean(unfolded.has(one.id) && place.restore && one.before) }));
     return { kind: "log", title: place.title, rows, note: error || (!log ? "…" : rows.length ? "" : "Nothing was changed yet."), failed: Boolean(error) };
   }
@@ -65,23 +65,34 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
     Object.assign(state, { center: { log: place }, notice: "" });
   }
 
+  /** What each kind of view has, and how many things there are in it. */
+  const READ = {
+    list({ items }) {
+      const rows = [...new Set([undefined, ...items.map(({ status }) => status)])].flatMap((header) => [...(header ? [{ header }] : []), ...items.filter(({ status }) => status === header)]);
+      return [{ rows: rows.map((one) => one.header ? one : { ...one, news: app.unseen(channelIn(one)) > 0 }) }, rows.length];
+    },
+    board({ columns }) {
+      const { tabs } = workOf(app.places(), app.agents(), { only: state.only });
+      const only = tabs.find(({ current }) => current)?.path;
+      const seen = columns.map((column) => ({ ...column, cards: column.cards.filter(({ agent }) => !only || agent === only) }));
+      return [{ tabs, columns: seen }, seen.flatMap(({ cards }) => cards).length];
+    },
+    pages({ path, pages, page }) {
+      if (page?.channel !== state.channel) return [{ pages, page: undefined }]; // the one of another channel can be there until this one comes
+      const tasks = page.tasks.map((id) => byId(app.places(), id)).filter((one) => one && one.task.state !== "done");
+      return [{ pages, page: { ...page, text: textOf(path, page), tasks } }, page.body.text.length];
+    },
+  };
+
   /** What to draw, or nothing for a conversation. `note` is what to say when there is nothing else, or what `failed`. */
   function shown() {
     if (state.center?.log) return logShown(state.center.log);
     const path = state.center?.path ?? keeper()?.path;
     if (!path) return;
-    const { kind = "list", title, items, columns = [], pages = [], page, loaded, error } = app.view(path, true);
-    const row = app.views().find((one) => one.path === path);
-    const { tabs } = workOf(app.places(), app.agents(), { only: state.only });
-    const only = tabs.find(({ current }) => current)?.path;
-    const isHere = kind !== "pages" || page?.channel === state.channel; // the page of another channel can be there until the one of this one comes
-    const what = {
-      list: () => ({ rows: [undefined, ...new Set(items.map(({ status }) => status).filter(Boolean))].flatMap((status) => [...(status ? [{ header: status }] : []), ...items.filter((one) => one.status === status).map((one) => ({ ...one, news: app.unseen(channelIn(one)) > 0 }))]) }),
-      board: () => ({ tabs, columns: columns.map((column) => ({ ...column, cards: column.cards.filter(({ agent }) => !only || agent === only) })) }),
-      pages: () => ({ pages, page: isHere ? { ...page, text: textOf(path, page), tasks: page.tasks.map((id) => app.places().find((one) => one.id === id)).filter((one) => one && one.task.state !== "done") } : undefined }),
-    }[kind]();
-    const isEmpty = { list: () => !items.length, board: () => what.columns.every(({ cards }) => !cards.length), pages: () => !what.page?.body.text }[kind]();
-    return { path, kind, title: title || row?.title || "", ...what, note: error || (loaded && isHere ? isEmpty ? EMPTY[kind] : "" : "…"), failed: Boolean(error) };
+    const { kind = "list", title, loaded, error, ...view } = app.view(path, true);
+    const [what, count] = READ[kind]({ ...view, path });
+    const note = !loaded || count === undefined ? "…" : count ? "" : EMPTY[kind];
+    return { path, kind, title: title || app.views().find((one) => one.path === path)?.title || "", ...what, note: error || note, failed: Boolean(error) };
   }
 
   /** The text of a page, as a message that anybody can change: what saves it is another path, and there is something to change before it is written. */
@@ -125,7 +136,11 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
   }, ({ message }) => { state.notice = message; }).finally(redraw);
 
   /** Opens the field for the name of a new page, which can be `inside` another one, or for another name of the one that it `renames`. */
-  function ask(options) { naming = { start: "", hint: "name of the page", ...options }; }
+  function ask({ start = "", ...options } = {}) {
+    const { renames: channel, inside } = options;
+    const rename = (name) => name === start.toLowerCase() || edit("PATCH /channels/:channel", { channel, name });
+    naming = { start, hint: "name of the page", ...options, save: (name) => channel ? rename(name.toLowerCase()) : create(name, inside) };
+  }
 
   /** Makes a page and opens it. Nothing if it went wrong, which edit() says. */
   async function create(name, inside) {
@@ -138,58 +153,66 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
 
   /** @returns {Stop} */
   const stopOf = (message) => ({ id: `message ${message.id}`, message, does: [
-    ...(canEdit(message) ? [{ title: "changes it", name: "Edit", key: "e", run: () => change(message) }] : []),
-    ...(canKeep(app, message) ? [{ title: "saves the sticker", name: "Save", key: "s", run: () => saveSticker(message.id) }] : []),
+    canEdit(message) && { title: "changes it", name: "Edit", key: "e", run: () => change(message) },
+    canKeep(app, message) && { title: "saves the sticker", name: "Save", key: "s", run: () => saveSticker(message.id) },
     { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
-    ...(message.edited ? [{ title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) }] : []),
-  ] });
+    message.edited && { title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) },
+  ].filter(Boolean) });
+  const stop = (id, title, run, more) => ({ id, ...more, does: [{ title, run }] });
+  const stopsOf = (rows, path, column) => rows.filter(({ actions }) => actions?.length).map(({ id, actions }) => ({
+    id, column, does: actions.map((action, i) => ({ title: action.title, key: action.key, run: () => act(path, action, i > 0) })),
+  }));
 
-  /** What there is to choose, in its order. @returns {Stop[]} */
+  /** What there is to choose in the page that is open. */
+  const stopsIn = ({ title, text, body, outline, tasks, lists }) => [
+    ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; })),
+    { id: TEXT, message: text, does: [
+      { title: "edits", key: "e", run: () => change(text) },
+      body.text && { title: "copies it", key: "c", run: () => copy(body.text) },
+      body.edited && { title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: body.id }, now: body.text, title: `Changes of ${title}`, restore: (before) => restore(text, before) }) },
+    ].filter(Boolean) },
+    ...[...new Set(linksIn(body.text))].map((name) => stop(`link ${name}`, `goes to ${name}`, () => follow(name))),
+    ...tasks.map(({ id }) => stop(`task ${id}`, "opens it", () => go(id))),
+    ...lists.flatMap(({ rows }, list) => rows.map(({ title: name, link }, i) => stop(`row ${list} ${i}`, `goes to ${name}`, () => follow(link)))),
+  ];
+
+  /** What there is to choose in each kind of view, in its order. */
+  const STOPS = {
+    log: ({ rows }) => rows.map(({ id, open, versions, before, restores }) => ({ id, does: [
+      versions.length && { title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } },
+      restores && { title: "restores what it said before", key: "r", run: () => state.center.log.restore(before) },
+    ].filter(Boolean) })),
+    list: ({ rows, path }) => stopsOf(rows, path),
+    board: ({ columns, path }) => [{ id: TABS, does: [] }, ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
+    pages: ({ pages, page }) => [
+      stop(SEARCH, "searches the pages", search),
+      ...pages.map(({ channel, link }) => stop(`page ${channel}`, "opens it", () => follow(link), { channel })),
+      stop("new", "makes a new page", () => ask()),
+      ...(page ? stopsIn(page) : []),
+    ],
+  };
+
+  /** @returns {Stop[]} */
   function stops() {
-    const { path, kind, rows, columns, pages, page } = shown() ?? {};
-    const doing = (actions) => actions.map(({ title, key }, i) => ({ title, key, run: () => act(path, actions[i], i > 0) }));
-    if (kind === "log") {
-      return rows.map(({ id, open, versions, before, restores }) => ({ id, does: [
-        ...(versions.length ? [{ title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } }] : []),
-        ...(restores ? [{ title: "restores what it said before", key: "r", run: () => state.center.log.restore(before) }] : []),
-      ] }));
-    }
-    if (kind === "list") return rows.filter(({ actions }) => actions?.length).map(({ id, actions }) => ({ id, does: doing(actions) }));
-    if (kind === "board") return [{ id: TABS, does: [] }, ...columns.flatMap(({ cards }, column) => cards.filter(({ actions }) => actions.length).map(({ id, actions }) => ({ id, column, does: doing(actions) })))];
-    if (!kind) return state.channel === null ? [] : threadOf(app.messages(state.channel), false).flatMap(({ message }) => message?.content.text && !message.content.child ? [stopOf(message)] : []);
-    return [
-      { id: SEARCH, does: [{ title: "searches the pages", run: search }] },
-      ...pages.map(({ channel, link }) => ({ id: `page ${channel}`, channel, does: [{ title: "opens it", run: () => follow(link) }] })),
-      { id: "new", does: [{ title: "makes a new page", run: () => ask() }] },
-      ...(page?.outline ?? []).map((_, i) => ({ id: `heading ${i}`, does: [{ title: "goes to it", run: () => { at = `heading ${i}`; } }] })),
-      ...(page ? [
-        { id: TEXT, message: page.text, does: [
-          { title: "edits", key: "e", run: () => change(page.text) },
-          ...(page.body.text ? [{ title: "copies it", key: "c", run: () => copy(page.body.text) }] : []),
-          ...(page.body.edited ? [{ title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: page.body.id }, now: page.body.text, title: `Changes of ${page.title}`, restore: (text) => restore(page.text, text) }) }] : []),
-        ] },
-        ...[...new Set(linksIn(page.body.text))].map((name) => ({ id: `link ${name}`, does: [{ title: `goes to ${name}`, run: () => follow(name) }] })),
-        ...page.tasks.map(({ id }) => ({ id: `task ${id}`, does: [{ title: "opens it", run: () => go(id) }] })),
-        ...page.lists.flatMap(({ rows: links }, list) => links.map(({ title, link }, i) => ({ id: `row ${list} ${i}`, does: [{ title: `goes to ${title}`, run: () => follow(link) }] }))),
-      ] : []),
-    ];
+    const view = shown();
+    if (view) return STOPS[view.kind](view);
+    const all = state.channel === null ? [] : threadOf(app.messages(state.channel), false);
+    return all.filter(({ message }) => message?.content.text && !message.content.child).map(({ message }) => stopOf(message));
   }
 
-  const hasKeys = () => !hasInput() || picking;
   /** Without one chosen, a conversation starts at its last message, and a page at its text. */
-  function chosen() {
-    if (!hasKeys() && !clicked) return;
-    const all = stops();
-    return all.find(({ id }) => id === at) ?? (shown() ? all.find(({ id }) => id === TEXT) ?? all.find(({ id }) => id !== TABS) ?? all[0] : all.at(-1));
+  function chosen(all = stops()) {
+    if (!hasKeys() && !by) return;
+    return byId(all, at) ?? (shown() ? byId(all, TEXT) ?? all.find(({ id }) => id !== TABS) ?? all[0] : all.at(-1));
   }
 
   /** The one that an arrow goes to, or nothing out of the columns, which only a board has. On its tabs it goes to the board of another agent. */
   function next(all, from, key) {
-    const step = key === "up" || key === "left" ? -1 : 1;
-    if (key === "up" || key === "down") {
+    const step = STEP[key] ?? ACROSS[key];
+    if (STEP[key]) {
       const above = from.id === TABS ? all[1]?.column : from.column;
       const same = all.filter(({ id, column }) => id === TABS || column === above);
-      return same[(same.findIndex(({ id }) => id === from.id) + step + same.length) % same.length];
+      return same.at((same.indexOf(from) + step) % same.length);
     }
     if (from.id === TABS) {
       const { tabs } = shown();
@@ -197,19 +220,19 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
       if (tab) state.only = tab.path;
       return from;
     }
-    const columns = [...new Set(all.filter(({ id }) => id !== TABS).map(({ column }) => column))];
-    const column = columns[columns.indexOf(from.column) + step];
-    return column === undefined ? undefined : all.find((one) => one.column === column);
+    const beyond = all.filter(({ column }) => (column - from.column) * step > 0);
+    const column = beyond.at(step > 0 ? 0 : -1)?.column;
+    return beyond.find((one) => one.column === column);
   }
 
   /** Leaves the keys for the input. */
-  function rest() { picking = clicked = false; }
+  function rest() { by = undefined; }
 
   /** Does something of a stop: the first thing, or the one of a key. */
   function run(id, key) {
-    const { does } = stops().find((one) => one.id === id) ?? { does: [] };
+    const does = byId(stops(), id)?.does ?? [];
     rest();
-    (key ? does.find((one) => one.key === key) : does[0])?.run();
+    does.find((one) => !key || one.key === key)?.run();
   }
 
   return {
@@ -232,17 +255,16 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
     /** Gives the keys to what is on the page, or to the messages. */
     pick() {
       at = undefined;
-      picking = hasInput() && stops().length > 0;
+      by = hasInput() && stops().length > 0 ? "keys" : undefined;
     },
     /** A click on a message, to see what can be done with it. */
     choose(id) {
       at = id;
-      picking = false;
-      clicked = stops().some((one) => one.id === id);
+      by = byId(stops(), id) ? "mouse" : undefined;
     },
     rest,
     leave() {
-      const had = hasKeys() || clicked;
+      const had = hasKeys() || Boolean(by);
       rest();
       at = state.center = undefined;
       return had;
@@ -251,11 +273,11 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
     /** @returns {boolean | undefined} nothing if the key is not for the center */
     press(key) {
       if (!hasKeys()) return void rest();
-      const from = chosen();
-      const isArrow = ["up", "down", "left", "right"].includes(key);
-      if (isArrow) {
-        const to = from && next(stops(), from, key);
-        if (!to && !hasInput() && (key === "left" || key === "right")) return; // for the sidebars
+      const all = stops();
+      const from = chosen(all);
+      if (STEP[key] || ACROSS[key]) {
+        const to = from && next(all, from, key);
+        if (!to && !hasInput() && ACROSS[key]) return; // for the sidebars
         at = (to ?? from)?.id;
       } else if (from && (key === "enter" || from.does.some((one) => one.key === key))) run(from.id, key === "enter" ? undefined : key);
       else if (!hasInput() && (key === "#" || key === "@")) seek(key);
@@ -269,24 +291,12 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
     /** What can be done with the chosen one, or nothing if the keys are for the input. The mouse presses each one. */
     ways() {
       const { id, does = [] } = chosen() ?? {};
-      if (clicked) return does.map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
-      const goes = id === TABS ? [hint("left right", "change the agent"), hint("down", "goes in")] : [];
-      return hasKeys() ? [...goes, ...does.map(({ key, title }, i) => i ? { text: `${key} ${title}`, key } : hint("enter", title)), ...(hasInput() || covers() || at !== undefined ? [hint("escape", "goes back")] : [])] : undefined;
+      if (by === "mouse") return does.map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
+      const goes = id === TABS && { "left right": "change the agent", down: "goes in" };
+      return hasKeys() ? [...hints({ ...goes }), ...hintsOfActions(does), ...hints({ ...((hasInput() || covers() || at !== undefined) && { escape: "goes back" }) })] : undefined;
     },
     ask,
     naming: () => naming,
     leaveName() { naming = undefined; },
-    /** Without a name nothing happens, and with an error the field stays. */
-    async giveName(text) {
-      const mine = naming;
-      const name = text.trim();
-      if (!name || mine.sent) return;
-      mine.sent = true;
-      const isSame = name.toLowerCase() === mine.start.toLowerCase();
-      const done = isSame || (mine.renames ? await edit("PATCH /channels/:channel", { channel: mine.renames, name: name.toLowerCase() }) : await create(name, mine.inside));
-      if (done && naming === mine) naming = undefined;
-      mine.sent = false;
-      redraw();
-    },
   };
 }

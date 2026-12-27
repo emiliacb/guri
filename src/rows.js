@@ -30,30 +30,10 @@ function shownOf(guri, content) {
   return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(Object.keys(images).length && { images }) };
 }
 
-/** @type {WeakMap<object, { last: number, by: Map<number, { count: number, last: number }> }>} what was counted in each guri */
-const counted = new WeakMap();
-
-/**
- * How many messages each channel has, and when the last one was. Only the new ones are counted each time.
- * @param {boolean} [again] one was taken back, so all of them are counted
- */
-export function countsOf(guri, again = false) {
-  const known = (!again && counted.get(guri)) || { last: 0, by: new Map() };
-  for (const { channel, count, last } of guri.sql("SELECT channel, count(*) AS count, max(at) AS last FROM messages WHERE id > ? AND content ->> '$.text' <> '' AND content ->> '$.ended' IS NULL GROUP BY channel", known.last)) {
-    known.by.set(channel, { count: count + (known.by.get(channel)?.count ?? 0), last });
-  }
-  known.last = guri.lastId();
-  counted.set(guri, known);
-  return known.by;
-}
-
-/** @type {WeakMap<object, Machine[]>} what agent/machines said last in each guri */
-const machines = new WeakMap();
-
-/** Asks the plugin that has the machines of the bots what each one does now. */
+/** Asks the plugin that has the machines of the bots what each one does now, and keeps what it says in `guri.machines`. */
 export async function readMachines(guri) {
   try {
-    machines.set(guri, await guri.call("agent/machines"));
+    guri.machines = await guri.call("agent/machines");
     guri.onChange();
   } catch (error) { if (!guri.stopped) console.error(`agent/machines: ${error.message}`); }
 }
@@ -61,7 +41,7 @@ export async function readMachines(guri) {
 /** The machines that the bots of a channel have there for that person. Nobody gets the ones of another person. */
 function machinesOf(guri, person, { id, path }) {
   const bots = guri.botsIn(path);
-  const mine = (machines.get(guri) ?? []).filter((one) => one.channel === id && one.person === person && bots.includes(one.bot));
+  const mine = guri.machines.filter((one) => one.channel === id && one.person === person && bots.includes(one.bot));
   return mine.length ? { machines: mine.map(({ bot, state, at, text, again }) => ({ bot, state, at, text, again })) } : {};
 }
 
@@ -92,11 +72,10 @@ function workRows(guri) {
 export function seenBy(guri, person) {
   for (const { name, model } of guri.agents()) if (model) guri.channelId(guri.pathOf(`@${name}`, person)); // a private conversation with each bot, even if it is empty
   const work = workRows(guri);
-  const counts = countsOf(guri);
-  const news = guri.attention.newsOf(person);
+  const counts = guri.attention.countsOf(person);
   const busy = new Set(work.filter((row) => row.busy).map(({ id }) => id));
   const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path))
-    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, ...counts.get(row.id), unseen: news.by.get(row.id) ?? 0, failed: news.failed.get(row.id) ?? 0, ...guri.attention.levels(person, row.path), ...machinesOf(guri, person, row), order }));
+    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, unseen: 0, failed: 0, ...counts.get(row.id), ...guri.attention.levels(person, row.path), ...machinesOf(guri, person, row), order }));
   const mine = new Set(channel.map(({ id }) => id));
   for (const row of channel) {
     const task = guri.tasks.rowOf(row.id);

@@ -9,6 +9,8 @@ import { when } from "./thread.js";
 /** The texts go in one line. */
 export const line = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
+export const byId = (list, id) => list.find((one) => one.id === id);
+
 /** The view that keeps a channel, by its name, and then it is not with the others. */
 export const viewOf = (views, name) => views.find(({ channel }) => channel && `${name}/`.startsWith(`#${channel}/`));
 

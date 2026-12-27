@@ -7,27 +7,15 @@ import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { changed, warningOf } from "./keys.js";
 
-/** What each channel has until config.json says another thing. */
-export const FIRST = {
-  effort: "medium", // low, medium, high, xhigh or max
-  max_tokens: 16_000, // per request, thinking included
-  max_steps: 25, // requests per answer
-  api_seconds: 600,
-  history_chars: 80_000,
-  private: false, // nobody else can join it. Whoever is in the channel above is not in it either
-  bash_seconds: 110,
-  bash_chars: 25_000,
-};
-
-/** What the channels have in "/" and can be changed from the settings. A number has the least and the most that it can be. */
+/** What the channels have in "/" and can be changed from the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
-  effort: { title: "Effort", help: "How much the agents think before they answer", choices: ["low", "medium", "high", "xhigh", "max"] },
-  max_steps: { title: "Steps", help: "The most that an agent can do for one answer", min: 1, max: 1_000 },
-  max_tokens: { title: "Tokens of a step", help: "The most that an agent can write in one step, with what it thinks", min: 1_000, max: 128_000 },
-  history_chars: { title: "Memory", help: "How many characters of a private conversation an agent reads again each time", min: 1_000, max: 5_000_000 },
-  api_seconds: { title: "Seconds of a step", help: "How long to wait for the model", min: 10, max: 3_600 },
-  bash_seconds: { title: "Seconds of a command", help: "After them a command of an agent is stopped", min: 1, max: 3_600 },
-  bash_chars: { title: "Output of a command", help: "How many characters of it an agent reads", min: 1_000, max: 1_000_000 },
+  effort: { first: "medium", title: "Effort", help: "How much the agents think before they answer", choices: ["low", "medium", "high", "xhigh", "max"] },
+  max_steps: { first: 25, title: "Steps", help: "The most that an agent can do for one answer", min: 1, max: 1_000 },
+  max_tokens: { first: 16_000, title: "Tokens of a step", help: "The most that an agent can write in one step, with what it thinks", min: 1_000, max: 128_000 },
+  history_chars: { first: 80_000, title: "Memory", help: "How many characters of a private conversation an agent reads again each time", min: 1_000, max: 5_000_000 },
+  api_seconds: { first: 600, title: "Seconds of a step", help: "How long to wait for the model", min: 10, max: 3_600 },
+  bash_seconds: { first: 110, title: "Seconds of a command", help: "After them a command of an agent is stopped", min: 1, max: 3_600 },
+  bash_chars: { first: 25_000, title: "Output of a command", help: "How many characters of it an agent reads", min: 1_000, max: 1_000_000 },
 };
 
 /** Writes a file at once: whoever reads it finds the one before or the new one. The file can be a link to another place. */

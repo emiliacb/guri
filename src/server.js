@@ -14,7 +14,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { need } from "./guri.js";
-import { countsOf, readMachines, seenBy } from "./rows.js";
+import { readMachines, seenBy } from "./rows.js";
 import { PORT, json, listen, serveWeb } from "./web.js";
 
 export const SOCKET = "guri.sock"; // in the folder of the data
@@ -24,13 +24,13 @@ const MISSED = 1_000; // how many messages a screen that comes back is given. Af
 const TAKEN = 500; // how many messages that changed, and how many that were taken back, it is told of
 
 /**
- * @param {import("./guri.js").Guri} guri the only one working on its folder, so a socket file already there is from one that died
- * @returns {() => void} closes it
+ * The screens that are open, and what they are told. Until a gateway opens there are none.
+ * @param {import("./guri.js").Guri} guri
  */
-export function serve(guri) {
+export function createScreens(guri) {
   const streams = new Set(); // the ones of GET /events, each with its `id`, its `person`, its `session`, the rows it has in `sent`, the `last` message and the channel that it is `looking` at
   const encoder = new TextEncoder();
-  let old = []; // the messages that changed or were taken back since the last time
+  let changes = []; // the messages that changed or were taken back since the last time
   let queued;
   let opened = 0; // how many streams there were
 
@@ -45,14 +45,15 @@ export function serve(guri) {
     } catch { forget(stream); } // it went away
   }
   const send = (stream, event, data, id) => write(stream, `${id ? `id: ${id}\n` : ""}event: ${event}\ndata: ${typeof data === "string" ? data : JSON.stringify(data)}\n\n`);
+  const tell = (event, data, to = () => true) => { for (const stream of streams) if (to(stream)) send(stream, event, data); };
 
   function close(stream) {
     forget(stream);
     try { stream.controller.close(); } catch {}
   }
 
-  /** Sends to each stream the rows that changed since what it has, and the messages after its last one. */
-  function flush(some = streams) {
+  /** Sends to each stream the rows that changed since what it has, the messages that changed or were taken back, and the ones after its last one. */
+  function flush(some, old) {
     const people = new Map(); // what each one sees, once
     for (const stream of some) {
       const seen = people.get(stream.person) ?? people.set(stream.person, seenBy(guri, stream.person)).get(stream.person);
@@ -71,57 +72,74 @@ export function serve(guri) {
     }
   }
 
-  guri.events = ({ person, screen }, { after }) => {
+  /** The stream of GET /events. */
+  function events({ person, screen }, { after }) {
     const back = guri.lastId() - Number(after) <= MISSED; // the ids only grow
     const stream = { id: ++opened, person, session: screen.id, sent: {}, last: back ? Number(after) : guri.lastId() };
+    const missed = back ? guri.sql(`
+      SELECT * FROM (SELECT id, channel FROM messages WHERE log IS NOT NULL AND id <= $last ORDER BY id DESC LIMIT $most) UNION ALL
+      SELECT * FROM (SELECT id, channel FROM messages WHERE content ->> '$.text' IS NULL AND author IN (SELECT name FROM agents WHERE model IS NULL) AND id <= $last ORDER BY id DESC LIMIT $most)`, { last: stream.last, most: TAKEN }) : [];
     const body = new ReadableStream({
       start(controller) {
         stream.controller = controller;
         send(stream, "hello", { person, owner: person === guri.owner(), master: guri.master(), screen: stream.id, last: stream.last });
-        if (back) {
-          const { reads, messages } = seenBy(guri, person);
-          for (const message of messages("m.id IN (SELECT id FROM messages WHERE content -> '$.log' IS NOT NULL AND id <= ? ORDER BY id DESC LIMIT ?)", stream.last, TAKEN)) send(stream, "message", message);
-          for (const { id, channel } of guri.sql("SELECT id, channel FROM messages WHERE content ->> '$.text' IS NULL AND author IN (SELECT id FROM agents WHERE model IS NULL) AND id <= ? ORDER BY id DESC LIMIT ?", stream.last, TAKEN)) if (reads(channel)) send(stream, "message", { id, channel, gone: true });
-        }
-        flush([stream]);
+        flush([stream], missed);
         send(stream, "ready", {});
         streams.add(stream);
       },
       cancel: () => forget(stream),
     });
     return new Response(body, { headers: { "content-type": "text/event-stream" } });
-  };
-  /** It is also when the person has seen the channel. A computer that sleeps with a channel open says nothing, so what arrives then is still new. */
-  guri.look = (person, id, channel, message) => {
-    const stream = [...streams].find((one) => one.id === id && one.person === person);
-    if (!stream) throw new Fatal("you have no screen with that number", 404);
-    stream.looking = channel;
-    if (channel) guri.attention.see(person, channel, message);
-  };
-  guri.attention.isLooking = (person, channel) => [...streams].some((stream) => stream.person === person && stream.looking === channel);
-  guri.onChange = (message) => {
-    if (message) old.push(message);
-    queued ??= setImmediate(() => {
-      queued = undefined;
-      if (old.length) countsOf(guri, true);
-      flush();
-      old = [];
-    });
-  };
-  guri.onNotice = (channel, text, person) => {
-    console.error(text);
-    for (const stream of streams) if ((!person || person === stream.person) && (channel === undefined || guri.isIn(stream.person, guri.channelPath(channel) ?? ""))) send(stream, "notice", { channel, text });
-  };
-  // A screen says which channel it shows to nobody, so each one gets where it was asked from, and moves only if it is there.
-  guri.onRefresh = (path) => { for (const stream of streams) send(stream, "refresh", { path }); };
-  guri.onSettings = () => { for (const stream of streams) send(stream, "refresh", { path: "GET /settings" }); };
-  guri.screens = (person, from) => [...streams].filter((stream) => stream.person === person).map((stream) => ({
-    join: (to) => send(stream, "move", { from, to }),
-    quit: () => send(stream, "quit", { from }),
-  }));
+  }
+
   guri.sessions.onClose = (ids) => { for (const stream of streams) if (ids.includes(stream.session)) close(stream); };
+  return {
+    events,
+    /** A screen says what it has in front of the person, and then they have seen the channel. A computer that sleeps with a channel open says nothing, so what arrives then is still new. */
+    look(person, id, channel, message) {
+      const stream = [...streams].find((one) => one.id === id && one.person === person);
+      if (!stream) throw new Fatal("you have no screen with that number", 404);
+      stream.looking = channel;
+      if (channel) guri.attention.see(person, channel, message);
+    },
+    /** @type {(old?: { id: number, channel: number }) => void} there is something new to show, with the message that the screens may already have if it changed or was taken back */
+    onChange(message) {
+      if (message) changes.push(message);
+      queued ??= setImmediate(() => {
+        queued = undefined;
+        flush(streams, changes);
+        changes = [];
+      });
+    },
+    /** @type {(channel: number | undefined, text: string, person?: string) => void} something went wrong in a channel and there is no message about it, with the only person who can know it if it is not for all */
+    onNotice(channel, text, person) {
+      console.error(text);
+      tell("notice", { channel, text }, (stream) => (!person || person === stream.person) && (channel === undefined || guri.isIn(stream.person, guri.channelPath(channel) ?? "")));
+    },
+    /** What a view returns is not the same anymore. */
+    onRefresh: (path) => tell("refresh", { path }),
+    /** What GET /settings gives to somebody is not the same anymore. */
+    onSettings: () => tell("refresh", { path: "GET /settings" }),
+    /**
+     * The ones that a person has open. A screen says which channel it shows to nobody, so each one gets where it was asked from, and moves only if it is there.
+     * @type {(person: string, from?: number) => Screen[]}
+     */
+    screens: (person, from) => [...streams].filter((stream) => stream.person === person).map((stream) => ({
+      looking: stream.looking,
+      join: (to) => send(stream, "move", { from, to }),
+      quit: () => send(stream, "quit", { from }),
+    })),
+    beat() { for (const stream of streams) write(stream, ": still here\n\n"); },
+  };
+}
+
+/**
+ * @param {import("./guri.js").Guri} guri the only one working on its folder, so a socket file already there is from one that died
+ * @returns {() => void} closes it
+ */
+export function serve(guri) {
   readMachines(guri);
-  const beat = setInterval(() => { for (const stream of streams) write(stream, ": still here\n\n"); }, BEAT_MS);
+  const beat = setInterval(guri.beat, BEAT_MS);
 
   async function inputOf(request, url, params) {
     if (request.method === "GET") return { ...Object.fromEntries(url.searchParams), ...params };
