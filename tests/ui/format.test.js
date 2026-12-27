@@ -118,7 +118,7 @@ test("where nothing can be written there is no bar, and no key gives a format", 
 test("a page has all of them under its title while it is written, and they stay there", async () => {
   await unfold("Wiki");
   await click("#left .row .open", "Wiki");
-  await has(".mode", "Edit");
+  await has(".mode[aria-label=Edit]");
   const isSeen = () => value('document.querySelector(".page-bar").checkVisibility({ visibilityProperty: true })');
   expect(await isSeen()).toBe(false);
   await mode("Live preview");

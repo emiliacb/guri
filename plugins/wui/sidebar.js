@@ -31,7 +31,7 @@ function rowAt(node) {
  * @param {any} options.navigation
  * @param {any} options.sides what createSides() gives
  * @param {() => boolean} options.byKeys
- * @param {{ menu: (where: string, row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, close: () => void, taken: () => void, focus: () => void, seek: (from: Element, start: any) => void, redraw: () => void }} options.on
+ * @param {{ menu: (where: string, row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, close: () => void, taken: () => void, still: () => void, focus: () => void, seek: (from: Element, start: any) => void, redraw: () => void }} options.on
  */
 export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
   const { parts } = navigation;
@@ -46,7 +46,7 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
   let attended; // the field that already has the keys
 
   document.body.append(says);
-  const stage = createStage({ navs, byKeys, draw, also: sides.step });
+  const stage = createStage({ navs, byKeys, draw, also: sides.step, still: on.still });
   const rows = createRows({
     app, fieldOf: (naming) => naming === adding.small() ? adding : navigation,
     choose(agent) {
@@ -278,6 +278,8 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
 
   return {
     left: sideOf("left"), right: sideOf("right"),
+    /** Whether the hand carries a part, or left it and it is still on its way. */
+    areMoving: () => !document.hidden && [...stage.flies].some(({ isCarried }) => isCarried),
     /** @param {{ left: boolean, right: boolean }} now the ones that are on the screen */
     update(now) {
       visible = now;

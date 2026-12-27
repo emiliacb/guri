@@ -46,7 +46,7 @@ test("everything can be done with only the mouse", async () => {
   await opens("#new place");
   await click("#left .channel .open", "terminal");
   await opens("#terminal");
-  await click(".card", "trip");
+  await click(".opened-go", "trip");
   await opens("#terminal/trip");
   await click("#header .up", "terminal");
   await until(async () => await value('document.querySelector("#header .last .said").textContent') === "terminal", "it goes up");

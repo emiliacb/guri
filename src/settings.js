@@ -16,6 +16,7 @@ import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
+import { overview } from "./overview.js";
 import { resetOption } from "./reset.js";
 import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
@@ -37,7 +38,8 @@ const LOSS = "Without this code and without your password, nobody can ever read 
 /** @typedef {{ name: string, title: string, type: "write" | "secret" | "choice", help?: string, value?: any, choices?: Choice[], optional?: boolean, again?: boolean }} Field with `again` it is written twice */
 /**
  * `name` never changes and no other option has it. `note` is something to know now, like what waits for the gateway to open again.
- *   - text: the `value` is only to read.
+ *   - text: the `value` is only to read. With `to`, the name of a section, it has a button that goes there.
+ *   - meters: `meters`, each a part of a whole from 0 to 1, with what it is and how much in words. A section with `live` is asked again each so many milliseconds while it is looked at.
  *   - write: a text, of a "line" or "long", or a "number" from `min` to `max`, as `kind` says.
  *   - choice: one of the `choices`. With `other`, also anything that is written, and it says what.
  *   - switch: true or false. `confirm` is what to ask before the change that it can have now. With `now`, the `value` is only what it will be, and this is what it still is.
@@ -48,7 +50,9 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  * @typedef {object} Option
  * @property {string} name
  * @property {string} title
- * @property {"text" | "write" | "choice" | "switch" | "secret" | "keys" | "action" | "list"} type
+ * @property {"text" | "meters" | "write" | "choice" | "switch" | "secret" | "keys" | "action" | "list"} type
+ * @property {{ title: string, value: number, text: string }[]} [meters]
+ * @property {string} [to]
  * @property {string} [help]
  * @property {string} [note]
  * @property {any} [value]
@@ -288,6 +292,7 @@ const SECTIONS = [
   { name: "notifications", title: "Notifications", help: "What each channel notifies you of is in the options of that channel", part: "You", groups: notifications },
   { name: "shortcuts", title: "Shortcuts", help: "The keys that do something, the same in all your screens", part: "You", groups: shortcuts },
   { name: "sidebars", title: "Sidebars", help: "Where each part is, the same in all your screens", part: "You", groups: sidebars },
+  { name: "machines", title: "Computers", help: "Where the agents run, and how loaded their computers are", part: "This guri", live: 5_000, groups: overview },
   { name: "agents", title: "Agents", help: "Who answers, and how", part: "This guri", groups: agents },
   { name: "people", title: "People", help: "Who can log in", part: "This guri", owner: true, groups: people },
   { name: "plugins", title: "Plugins", help: "What guri has besides its core", part: "This guri", owner: true, groups: plugins },
@@ -331,7 +336,7 @@ async function settingsFor(guri, who, wanted) {
   const isOwner = who.person === guri.owner();
   const mine = SECTIONS.filter(({ name, owner }) => (isOwner || !owner) && (!wanted || name === wanted));
   const sections = await Promise.all(mine.map(async ({ owner: _, last = () => [], ...section }) => {
-    const groups = [...await section.groups(guri, who), ...await added(guri, who, section.name), ...last(guri, who)];
+    const groups = [...await section.groups(guri, who, section.name === wanted), ...await added(guri, who, section.name), ...last(guri, who)];
     return { ...section, groups: groups.map(({ title, options }) => ({ title, options: options.filter(Boolean) })).filter(({ options }) => options.length) };
   }));
   return { sections: sections.filter(({ groups }) => groups.length) };
@@ -353,7 +358,7 @@ function openOf(guri, who) {
 export const settingsPaths = (guri) => ({
   ...arrangingPaths(guri),
   "GET /settings": {
-    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, agents, people, plugins, advanced and encryption",
+    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, machines, agents, people, plugins, advanced and encryption",
     /** As a message it comes from where there is no screen for them, like another service. */
     run: ({ section }, who) => who.work ? "The settings do not open from here. Open them on a screen of guri" : settingsFor(guri, who, section),
   },

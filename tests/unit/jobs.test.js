@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { headOf, lasted, lineOf, withChats, workOf } from "../../src/jobs.js";
+import { headOf, lasted, lineOf, workOf } from "../../src/jobs.js";
 
 const agents = [{ name: "emilia", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }, { name: "scout", model: "two" }];
 const place = (id, name, chat) => ({ id, name, goal: "done", progress: { agent: name.slice(1).split("/")[0], since: id, step: "", waits: [], ...chat } });
@@ -36,14 +36,6 @@ test("a conversation says its goal, and a chat where it was asked", () => {
   const pages = [{ id: 1, name: "#wiki" }, { id: 2, name: "#wiki/trip" }, { id: 3, name: "@guri/one", progress: { state: "working", from: 2 } }];
   const [page, chat] = [2, 3].map((id) => headOf(pages, id, [{ kind: "pages", channel: "wiki" }]));
   expect([page.parts, chat.asked.title]).toEqual([[{ title: "Wiki", id: 1 }, { title: "Trip", id: 2 }], "Asked in Trip"]);
-});
-
-test("the chats that one opened in a row are one card, with how many are done", () => {
-  const card = (id, author, state) => ({ type: "message", message: { id, author, content: { text: "opened a chat", child: { id, progress: { state, ...(state === "done" && { result: "" }) } } } } });
-  const said = (list) => withChats(list).map(({ type, text, chats }) => type === "chats" ? [text, chats.length] : type);
-  const other = { type: "message", message: { id: 9, author: "guri", content: { text: "hello" } } };
-  expect(said([card(1, "guri", "done"), card(2, "guri", "working"), other, card(3, "guri", "done"), card(4, "guri", "done"), card(5, "claude", "needs"), { type: "reply" }]))
-    .toEqual([["1 of 2 done", 2], "message", ["All done", 2], ["opened a chat", 1], "reply"]);
 });
 
 test("a clock has seconds, and then minutes", () => {

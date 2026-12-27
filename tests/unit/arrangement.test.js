@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { arranged, changeTo, changed, frontOf, isFolded, moved, saysOf, sidePartsOf, spotOf, spotsFor } from "../../src/arrangement.js";
+import { sidebarsOf } from "../../src/config.js";
 import { ask, client, close, createData, createGateway, createGuri, until } from "../setup.js";
 
 const parts = sidePartsOf([{ path: "GET /a", title: "A", icon: "board" }, { path: "GET /b", title: "B", icon: "book" }]).map((one) => ({ ...one, side: one.id === "GET /b" ? "right" : one.side }));
@@ -111,21 +112,8 @@ test("a change starts from what somebody wrote by hand in the file since it was 
 
 test("favorites that are not a list do not stop guri from opening", async () => {
   const dir = createData();
-  writeFileSync(join(dir, "config.json"), JSON.stringify({ defaults: {}, talks: { ana: { 3: { pinned: true } } }, sidebars: { ana: { favorites: 5 } } }));
+  writeFileSync(join(dir, "config.json"), JSON.stringify({ defaults: {}, sidebars: { ana: { favorites: 5 } } }));
   const guri = createGuri(dir);
-  expect(guri.config.sidebars.ana.favorites).toEqual([5, 3]);
+  expect(sidebarsOf(guri.config, "ana").favorites).toEqual([]);
   await close(guri);
-});
-
-test("what was pinned is in the favorites when guri opens, once and in its order, with a copy of the file", async () => {
-  const dir = createData();
-  const path = join(dir, "config.json");
-  const text = JSON.stringify({ channels: {}, defaults: { effort: "low" }, talks: { ana: { 3: { pinned: true, at: 5 }, 4: { pinned: true, at: 9 }, 5: { at: 7 } }, emilia: { 6: { pinned: true } } } });
-  writeFileSync(path, text);
-  for (const _ of [1, 2]) {
-    const guri = createGuri(dir);
-    expect([guri.config.talks, guri.config.sidebars]).toEqual([{ ana: { 5: { at: 7 } } }, { ana: { favorites: [4, 3] }, emilia: { favorites: [6] } }]);
-    await close(guri);
-  }
-  expect(readFileSync(join(dir, "config.old.json"), "utf8")).toBe(text);
 });
