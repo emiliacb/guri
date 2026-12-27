@@ -1,5 +1,6 @@
 /** What each person is notified of. */
 import { expect, test } from "bun:test";
+import { createAlerts } from "../../src/alerts.js";
 import { createGuri, provider, say } from "../setup.js";
 
 const ALERTS = "PUT /channels/:channel/subscription";
@@ -49,4 +50,27 @@ test("nobody chooses for a channel where they are not, and a bot has nobody to n
   expect(() => guri.call(ALERTS, { channel: "@guri", level: "all" }, { person: "guri" })).toThrow("only a person");
   expect(await asks(guri, [{ channel: "secret", level: "all" }], "guri/ana", "ana")).toEqual([expect.stringContaining("Error")]);
   expect(guri.sql("SELECT * FROM seen WHERE level IS NOT NULL")).toEqual([]);
+});
+
+/** The text of the notification of a message. */
+async function notified(content) {
+  const shown = Promise.withResolvers();
+  createAlerts({ call: async () => {}, placeName: () => "#trip", notify: shown.resolve }).add({ channel: 1, author: "ana", content, notify: "new" });
+  return (await shown.promise).text;
+}
+
+test("a notification says the name of each image, and the words without their marks", async () => {
+  const texts = {
+    "![the pot](https://a.example/p.gif) and ![](https://a.example/q.png)": "the pot and Image",
+    "![a **red** one](images/r.png) ![](r.png) [image 0123456789abcdef.jpg]": "a red one Image Image",
+    "## Plan\n\n- [x] *buy* ~~two~~ `soil`\n> [the shop](https://a.example/s) https://a.example/t": "Plan buy two soil the shop https://a.example/t",
+    "| a | b |\n|---|---|\n| 1 | 2 |\n\n```js\nrun(a_b)\n```": "a b 1 2 run(a_b)",
+    "see [[Trip#Hotel|the hotel]], ![[Packing]] and some_file.js": "see the hotel, Packing and some_file.js",
+    "1984. A good year": "1984. A good year",
+    "3. [x] dig\n4. water": "3. ☑ dig 4. water",
+    "run `[[ -f x ]]` and `![a](b)`, then [[Trip]]": "run [[ -f x ]] and ![a](b), then Trip",
+    "```sh\nif [[ -f x ]]; then echo '![a](b) [image 0123456789abcdef.jpg]'; fi\n```": "if [[ -f x ]]; then echo '![a](b) [image 0123456789abcdef.jpg]'; fi",
+  };
+  for (const [text, said] of Object.entries(texts)) expect(await notified({ text })).toBe(said);
+  expect(await notified({ text: ":_wave_:", sticker: "a.jpg" })).toBe("Sticker :_wave_:");
 });
