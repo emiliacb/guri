@@ -18,6 +18,7 @@ import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { isKept, read, save } from "./kept.js";
+import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
 import { seenBy } from "./rows.js";
 import { search } from "./search.js";
@@ -331,6 +332,7 @@ export function createPaths(guri) {
     "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, "") : guri.connect(name, model, null) },
     "secret/read": { by: "plugin", params: ["name", "owner?"], help: "read a secret that it keeps for the person who asks, or for the owner", run: (input, who) => read(guri, keeperOf(input, who), input.name) },
     "secret/save": { by: "plugin", params: ["name", "secret?", "owner?"], help: "keep a secret for the person who asks, or for the owner", run: ({ secret = "", ...input }, who) => save(guri, keeperOf(input, who), input.name, secret) },
+    ...bridgesPaths(guri),
     "PUT /agents/:name/away": {
       by: "person bot", params: ["name?", "bridge?"], help: "choose where you are told of what no screen of yours has seen: the name of a service that you linked in the settings, or empty for nowhere. It only says who wrote and where",
       call: '{bridge}: chooses where the person who asks is told of what no screen of theirs has seen: the name of a service that they linked, or "" for nowhere. It only says who wrote and where, and you cannot write in it.',

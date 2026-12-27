@@ -126,6 +126,9 @@ export class Plugins {
     } catch (error) { throw new guri.Fatal(`plugin.json of ${plugin}: ${error.message}`); }
   });
 
+  /** The plugin that says a path before the others, also if it is off: what people trusted it with is not of one that says it again. */
+  ownerOf = (path) => this.paths().find((one) => one.path === path)?.plugin;
+
   /** @returns {string} the path of each guide and what it is for */
   skills = () => list(join(this.root, "skills")).sort().map((name) => join(this.root, "skills", name, "SKILL.md")).filter(existsSync)
     .map((path) => `${path}: ${readFileSync(path, "utf8").match(/^description: (.+)/m)?.[1]}`).join("\n");
