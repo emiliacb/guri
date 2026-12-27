@@ -40,10 +40,10 @@ const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 
 // ─── The bots ────────────────────────────────────────────────────────────────────────────────────
 
-/** A text and the images of the folder that it names, as blocks. */
-function withImages(text, folder) {
-  const paths = [...new Set([...text.matchAll(IMAGE_MARK)].map((match) => join(folder, match[1])))].filter(existsSync);
-  const images = paths.map((path) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: readFileSync(path).toString("base64") } }));
+/** A text and the images of the folder that it names, as blocks, with the sticker that comes with it. */
+function withImages(text, folder, sticker) {
+  const paths = [...new Set([...[...text.matchAll(IMAGE_MARK)].map((match) => match[1]), ...(sticker ? [sticker] : [])])].map((name) => join(folder, name)).filter(existsSync);
+  const images = paths.map((path) => ({ type: "image", source: { type: "base64", media_type: path.endsWith(".webp") ? "image/webp" : "image/jpeg", data: readFileSync(path).toString("base64") } }));
   return images.length ? [{ type: "text", text }, ...images] : text;
 }
 
@@ -56,8 +56,8 @@ function withImages(text, folder) {
  */
 export function toChat(rows, finished, images) {
   return rows.flatMap((row) => {
-    const { text, blocks, system } = row.content;
-    if (!row.own || (text && system)) return { role: "user", content: withImages(label(row), images) };
+    const { text, blocks, system, sticker } = row.content;
+    if (!row.own || (text && system)) return { role: "user", content: withImages(label(row), images, sticker) };
     if (text) return { role: "assistant", content: text };
     if (!blocks) return [];
     const kept = blocks.filter(({ type }) => !finished || type === "text" || type === "tool_use");
