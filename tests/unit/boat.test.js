@@ -58,6 +58,7 @@ test("without machines of their own, only the owner can run programs", async () 
 test("each agent that runs something gets a machine, and only those", async () => {
   boat = openBoat();
   const guri = createOn();
+  inCommands(guri);
   guri.saveAgent({ name: "nobody", model: "sonnet", password: null });
   await say(guri, "/help");
   await say(guri, "/compact", "guri/emilia");
@@ -141,10 +142,13 @@ test("too many starts wait for their turn, or say when it can be tried again", a
 test("when boat fails the bot answers all the same", async () => {
   boat = openBoat();
   const guri = createOn();
+  inCommands(guri);
   boat.fail = () => ({ status: 402, code: "billing_required", message: "there is no money left" });
   expect(await say(guri, "@guri hello")).toBe("ok");
   await expect(wake(guri)).rejects.toThrow("there is no money left (billing_required)");
   boat.fail = () => undefined;
+  delete guri.config.defaults.in_machine; // with all of it in its machine
+  guri.saveConfig(guri.config);
   guri.keys["boat-api-key"] = "";
   expect(await say(guri, "@guri hello")).toBe("guri could not finish: Boat cannot be used now: the Boat API key is missing");
   await expect(wake(guri)).rejects.toThrow("API key is missing");
@@ -160,6 +164,12 @@ test("checking the code with the plugin on asks nothing to boat", async () => {
   expect(boat.requests).toEqual([]);
   close(guri);
 });
+
+/** With only the commands in the machine, so what does not need one goes on without it. */
+function inCommands(guri) {
+  guri.config.defaults.in_machine = "commands";
+  guri.saveConfig(guri.config);
+}
 
 /** What a bot reads after some commands. */
 async function bash(guri, commands, bot = "guri") {
@@ -205,6 +215,7 @@ test("the machine never sends more output than what is kept", async () => {
 test("a command never runs on this machine when boat fails", async () => {
   boat = openBoat();
   const guri = createOn();
+  inCommands(guri);
   const mark = join(guri.dir, "mark");
   const run = () => {
     provider.answers = [[["bash", { command: `touch ${mark}` }]], "done"];
@@ -215,7 +226,8 @@ test("a command never runs on this machine when boat fails", async () => {
   boat.fail = ({ path }) => path.endsWith("/commands") ? { status: 500, code: "internal", message: "broken" } : undefined;
   expect(await bash(guri, [`touch ${mark}`])).toEqual(["Error: Boat: broken (internal)"]);
   boat.fail = () => undefined;
-  await wake(guri); // from here the whole turn is there
+  delete guri.config.defaults.in_machine; // from here the whole turn is there
+  guri.saveConfig(guri.config);
   provider.requests.length = 0;
   boat.fail = ({ body }) => body?.detached ? { status: 400, code: "invalid", message: "broken" } : undefined;
   expect(await run()).toBe("guri could not finish: Boat: broken (invalid)");

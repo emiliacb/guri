@@ -1,6 +1,6 @@
 /**
  * One Linux machine of boat.dev for each agent in each channel and for each person, where its commands run, and its whole turns if it is on, instead
- * of on the machine of the gateway. It starts with the first command, and boat stops it by itself when it has been idle for idle_seconds. Its
+ * of on the machine of the gateway. It starts with the message of a whole turn, or with the first command, and boat stops it by itself when it has been idle for idle_seconds. Its
  * disk stays for the next time. To start one again counts as much as a new one, and a plan of boat has few starts: ignite() looks after them.
  * An agent that is asked in another channel, or by another person, starts clean: nothing of one machine gets to another.
  *
@@ -33,6 +33,7 @@ const OTHERS = 0.9; // of the starts of a day, what can go to what no person jus
 const LATE_MS = 1_000; // what the news of the start of a command can take
 const KILLED = 137; // how a program ends when it is stopped by force
 const UP = ["ready", "idle", "running"];
+const KEEP_MS = 15_000; // between two looks at the machine of a turn that writes
 const PASSING = ["machine_not_running", "sandbox_not_ready", "sandbox_stopping", "sandbox_resuming"]; // nothing was done, and it can be once the machine is there
 
 const DASHBOARD = "https://boat.dev/dashboard";
@@ -516,7 +517,7 @@ export async function turn({ command, listener }, who) {
   const { processId } = await ask(who, "POST", `/sandboxes/${id}/commands`, { command: `/bin/bash -c ${quote(`${IN_WORKSPACE}; exec ${command.map(quote).join(" ")}`)}`, detached: true });
   const program = `/sandboxes/${id}/commands/${processId}`;
   const next = { stdoutOffset: 0, stderrOffset: 0 };
-  let [line, errors, cuts, ended, code] = ["", "", 0, false];
+  let [line, errors, cuts, ended, asked, code] = ["", "", 0, false, Date.now()];
   const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await send(who, "DELETE", program).catch(() => {}); };
   who.signal.stopped.addEventListener("abort", stop); // not who.signal, which also ends when the gateway closes, and the program goes on then
   if (who.signal.stopped.aborted) stop(); // while it was starting
@@ -526,7 +527,7 @@ export async function turn({ command, listener }, who) {
     const response = await send(who, "GET", `${program}/stream?${new URLSearchParams(next)}`, undefined, { ms: STREAM_MS });
     for await (const { type, data, nextOffset, exitCode } of linesOf(response)) {
       cuts = 0;
-      up(who, TURN_SECONDS).catch(() => {}); // if boat does not answer now, it is asked with the next line
+      if (Date.now() - asked >= KEEP_MS) { asked = Date.now(); up(who, TURN_SECONDS).catch(() => { asked = 0; }); } // each time makes a pass, and if boat does not answer now it is asked with the next line
       if (type === "exit") return exitCode ?? KILLED;
       if (type === "stderr") errors = (errors + data).slice(-MAX_ERRORS);
       if (type === "stdout") {
@@ -560,7 +561,7 @@ export async function turn({ command, listener }, who) {
 /** host/boat/place */
 export const place = (_, { bot }) => ({
   text: [
-    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, as a user with sudo and in ${HOME}/workspace: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. Only your home stays when it stops, so install what you need there. The machine starts with your first command and stops when you have been idle for a while, and the programs that you left running end. If nobody writes to you for weeks, you can get an empty one.`,
+    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, as a user with sudo and in ${HOME}/workspace: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. Only your home stays when it stops, so install what you need there. The machine starts when you need it and stops when you have been idle for a while, and the programs that you left running end. If nobody writes to you for weeks, you can get an empty one.`,
     "guri itself runs in another machine that you cannot reach: its code, its settings, its messages, its plugins and the images that they attach are not in yours. To see messages use read and recall, and to see the settings use config. You cannot change them with bash: if something of guri has to change, tell the person what and where. You can make a plugin for it, or a copy of a screen with changes, which waits for the yes of its owner: read GET /guides/:name with call first, with make-plugin.",
   ].join("\n\n"),
   commands: `in ${HOME}/workspace, in the machine that ${bot} has in Boat for this channel and person`,

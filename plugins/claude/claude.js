@@ -11,12 +11,22 @@ const API_BETAS = "server-side-fallback-2026-07-01,thinking-binding-controls-202
 const API_MODELS = { opus: "claude-opus-5-6", sonnet: "claude-sonnet-5-6", haiku: "claude-haiku-5-5", fable: "claude-fable-5-2" };
 
 /** @type {import("guri").Ask} */
-export async function askApi({ key, model, system, messages, tools, effort, maxTokens, seconds }, { signal } = {}) {
-  if (!key) throw new Fatal("the Claude API key is missing. Open the gateway again with --key");
-  const response = await fetch(API_URL, {
+export async function askApi({ seconds, ...input }, { signal } = {}) {
+  const { url, headers, body } = requestApi(input);
+  const response = await fetch(url, {
     method: "POST",
     signal: AbortSignal.any([AbortSignal.timeout(seconds * 1_000), signal].filter(Boolean)),
     timeout: false, // Bun cuts at five minutes by default, and a long answer can take more
+    headers, body,
+  });
+  return responseApi({ status: response.status, body: await response.text() });
+}
+
+/** The request of a step, which can also leave from the machine of an agent: it has the key in a header. */
+export function requestApi({ key, model, system, messages, tools, effort, maxTokens }) {
+  if (!key) throw new Fatal("the Claude API key is missing. Open the gateway again with --key");
+  return {
+    url: API_URL,
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": API_VERSION, "anthropic-beta": API_BETAS },
     body: JSON.stringify({
       model: API_MODELS[model],
@@ -28,13 +38,20 @@ export async function askApi({ key, model, system, messages, tools, effort, maxT
       fallbacks: model === "haiku" ? undefined : "default", // the API has no replacement model for haiku when it refuses
       system, messages, tools,
     }),
-  });
-  const { content, stop_reason: stop, error } = await response.json().catch(() => ({}));
-  if (response.ok && content) return { content, stop };
+  };
+}
 
-  if (response.status === 401) throw new Fatal("Claude rejected the key. Open the gateway again with --key to change it");
-  const passing = error?.details?.error_code !== "enforced_spend_limit_reached" && (response.ok || response.status >= 500 || [408, 409, 429].includes(response.status));
-  throw Object.assign(new (passing ? Error : Fatal)(`Claude answered ${response.status}: ${cut(error?.message ?? "something I do not understand", 300)}`), { crowded: passing && response.status === 429 });
+/** The step in what the API answered to requestApi(). */
+export function responseApi({ status, body }) {
+  let answer = {};
+  try { answer = JSON.parse(body); } catch {}
+  const { content, stop_reason: stop, error } = answer;
+  const ok = status >= 200 && status < 300;
+  if (ok && content) return { content, stop };
+
+  if (status === 401) throw new Fatal("Claude rejected the key. Open the gateway again with --key to change it");
+  const passing = error?.details?.error_code !== "enforced_spend_limit_reached" && (ok || status >= 500 || [408, 409, 429].includes(status));
+  throw Object.assign(new (passing ? Error : Fatal)(`Claude answered ${status}: ${cut(error?.message ?? "something I do not understand", 300)}`), { crowded: passing && status === 429 });
 }
 
 /** The token in what a person pasted to connect their account. A terminal can cut it in lines. */

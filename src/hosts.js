@@ -74,13 +74,17 @@ export function createHosts(guri) {
 
     /** Whether there is one where a whole turn can run. */
     haveTurn: () => all().some(({ name }) => guri.paths.has(`host/${name}/turn`)),
-    /** The path that runs a whole turn in the host of a bot, or nothing if it only runs programs, or if the machine of the bot is not on: only a command starts it, or a bot that is a program (`starts`). */
-    async turnOf(who, starts) {
+    /** The path that runs a whole turn in the host of a bot, which starts its machine if it is not on, or nothing if the host only runs programs. */
+    turnOf(who) {
       const path = `host/${hostOf(who)}/turn`;
-      if (!guri.paths.has(path) || !check(hostOf(who), personOf(who))) return;
-      if (starts) return path;
+      return guri.paths.has(path) && check(hostOf(who), personOf(who)) ? path : undefined;
+    },
+
+    /** Whether a bot can run a whole turn in a machine of its host that is on now. */
+    async awake(who) {
+      if (!guri.paths.has(`host/${hostOf(who)}/turn`)) return false;
       const machines = await guri.paths.get(`host/${hostOf(who)}/list`)?.run({});
-      return !machines || machines.some(({ bot, channel, person, state }) => state === "on" && bot === who.bot && channel === who.channel && person === personOf(who)) ? path : undefined;
+      return !machines || machines.some(({ bot, channel, person, state }) => state === "on" && bot === who.bot && channel === who.channel && person === personOf(who));
     },
 
     /** Where what a person writes in a channel runs if they do not choose: a chat goes on where it is. */
@@ -115,9 +119,13 @@ export function createHosts(guri) {
       api.rooms = Object.fromEntries(await Promise.all([...guri.paths.values()].filter(({ path }) => ROOM.test(path)).map(async ({ path, run }) => [path.match(ROOM)[1], await run({})])));
     },
 
-    /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. One with no machine yet may never use it, so its host says no when it asks for it. */
+    /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. One with no machine yet may never use it, if only its commands run there, so its host says no when it asks for it. */
     holds(waiting, working) {
-      const wakes = (turn) => guri.machines.some((one) => one.state !== "on" && one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
+      const wakes = (turn) => {
+        const mine = guri.machines.filter((one) => one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
+        const isWhole = guri.paths.has(`host/${turn.host}/turn`) && guri.setting("in_machine", guri.channelPath(turn.channel)) === "agent"; // it starts its machine, also if it has none yet
+        return isWhole ? !mine.some(({ state }) => state === "on") : mine.some(({ state }) => state !== "on");
+      };
       const needy = (turns) => new Set(turns.filter((turn) => !turn.wrote && !turn.free && api.rooms[turn.host]?.starts !== undefined && wakes(turn)));
       const [need, starting] = [needy(waiting), needy(working)];
       const count = (turns, host) => [...turns].filter((turn) => turn.host === host).length;

@@ -173,6 +173,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * brings: one step, with the same shapes for all of them. `key` is the one that the path says it needs, and `account` the one of who asks
  * if there is a path `account` next to it. It gets the conversation whole each time, and never runs the tools: it returns the ones it wants
  * with `stop` as "tool_use". To end it is "end_turn", or "refusal" if it will not answer. It throws a Fatal if trying again is useless, with `badAccount` if it is because of the account.
+ * A provider with a `key` can also have provider/<name>/request, which returns the `{ url, headers, body }` of a POST that asks it, and provider/<name>/response, which gets the
+ * `{ status, body }` that it was answered and returns or throws what `ask` would: then the request can leave from the machine of an agent.
  * @typedef {(request: { key?: string, account?: string, model: string, system: string, messages: ChatMessage[], tools: object[], effort: string, maxTokens: number, seconds: number }, who: Who) => Promise<{ content: Block[], stop: string }>} Ask
  */
 /**
@@ -515,6 +517,13 @@ export class Guri extends Db {
   needAccounts(person, bots) {
     const account = this.accountsFor(person).find(({ bot, connected }) => !connected && bots.includes(bot));
     if (account) throw Object.assign(new Fatal(`connect your ${account.title} account first, in the accounts of your settings`), { account });
+  }
+
+  /** A text or a value without the keys of the gateway, which a command in a machine can have printed, or a provider in an error. */
+  clean(value) {
+    const keys = Object.values(this.keys).filter((key) => key?.length >= 8);
+    const hide = (text) => keys.reduce((rest, key) => rest.replaceAll(key, "[a secret]"), text);
+    return typeof value === "string" ? hide(value) : JSON.parse(JSON.stringify(value), (_, one) => typeof one === "string" ? hide(one) : one);
   }
 
   /** The account of a person for a model. When the gateway has just opened it waits for them to be connected again. */

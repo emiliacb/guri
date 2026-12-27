@@ -10,6 +10,7 @@ import { stateKey, label } from "./guri.js";
 import { loop } from "./loop.js";
 import { createOrder, inOrder } from "./order.js";
 import { turnInside } from "./outside.js";
+import { senderFor } from "./remote.js";
 import { askedIn, callsOf, wroteIn } from "./turns.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
@@ -164,7 +165,7 @@ export function createWork(guri) {
     const { id } = askedIn(work.rows);
     const open = (until) => following({ ...at, id, signal: until, look: () => { until.throwIfAborted(); return at.look(); } });
     const first = work.rows.find(({ content }) => content.blocks);
-    at.there ??= ((first ? first.content.inside : at.whole) && await guri.hosts.turnOf(who, Boolean(guri.modelOf(bot).turn))) || "";
+    at.there ??= ((first ? first.content.inside : at.whole) && guri.hosts.turnOf(who)) || "";
     if (at.there) return void await turnInside(guri, at.there, id, open, who);
     Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
     const answer = open(signal);
@@ -355,7 +356,7 @@ export function createWork(guri) {
   /** With a `row` it updates that message. */
   function say(bot, { channel, read }, content, row) {
     const open = row ? row.content.open : [...guri.states.values()].filter((state) => state.bot === bot && state.channel !== channel).flatMap(({ waiting }) => waiting.map(({ id }) => id).filter((id) => id <= read));
-    return guri.dispatch({ id: row?.id, channel, author: bot, content: { ...content, open: open?.length ? open : undefined }, read });
+    return guri.dispatch({ id: row?.id, channel, author: bot, content: guri.clean({ ...content, open: open?.length ? open : undefined }), read });
   }
 
   /** Moves the screens where the person who asked for something is looking at the channel of the turn. */
@@ -469,7 +470,8 @@ export function createWork(guri) {
   async function ask(bot, channel, rows, signal, began) {
     const who = { ...askers(rows), bot, channel, signal };
     const { history, ...request } = await requestOf(bot, channel, rows, began, who);
-    const { content, stop } = await guri.call("model/ask", { ...request, messages: [...history, ...nowOf(rows, began)] }, who);
+    const send = await senderFor(guri, channel, rows, who);
+    const { content, stop } = await guri.call("model/ask", { ...request, send, messages: [...history, ...nowOf(rows, began)] }, who);
     return { content, stop, text: content.map((block) => block.type === "text" ? block.text : "").join("").trim() };
   }
 
