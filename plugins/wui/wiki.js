@@ -3,12 +3,45 @@ import { createWriting, linksIn, pageOf } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { plain, wrapped } from "./dialog.js";
 import { button, element } from "./element.js";
+import { createPageBar } from "./format.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { createPagePreviews } from "./previews.js";
 import { createWriter } from "./writer.js";
+
+/** The words under a node that are seen, each one with where it is. */
+function wordsIn(node) {
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  const all = [];
+  while (walker.nextNode()) if (walker.currentNode.data.trim()) all.push(walker.currentNode);
+  return all;
+}
+
+function topOf(words) {
+  const range = document.createRange();
+  range.selectNodeContents(words);
+  return range.getBoundingClientRect().top;
+}
+
+/** Remembers what is read in the text of a page that is scrolled. What it returns moves the scroll so that it is in the same place of the screen, there or in the field. */
+function holdPlace(text, writer) {
+  const page = text.closest(".page");
+  if (!page?.scrollTop || !text.checkVisibility()) return () => {};
+  const all = wordsIn(text);
+  const from = page.getBoundingClientRect().top + page.clientHeight / 4; // the title and the bar will cover what is above
+  const at = all.findIndex((words) => topOf(words) >= from);
+  if (at < 0) return () => {};
+  const start = all[at].data.trim().split("\n")[0].slice(0, 40);
+  const isSame = ({ data }) => data.includes(start);
+  const before = all.slice(0, at).filter(isSame).length;
+  const top = topOf(all[at]);
+  return () => {
+    const now = wordsIn(text.checkVisibility() ? text : writer).filter(isSame)[before];
+    if (now) page.scrollTop += topOf(now) - top;
+  };
+}
 
 /** Puts a button in the place of each [[name]], but not in a code. */
 function linkPages(node, pages) {
@@ -65,7 +98,10 @@ export function createWiki(app, navigation, on) {
     acts.stop = body.stop = "text";
     const archived = element("p", "archived stop quiet", element("span", "", "This page is archived."), button("run", "button small-button", "Bring it back"));
     archived.stop = "restore";
-    return element("div", "", element("header", "", element("h1"), acts), archived, element("details", "outline", element("summary", "", "On this page")), body);
+    const bar = createPageBar(field);
+    const header = Object.assign(element("header", "", element("h1"), acts, bar.node), { bar });
+    new ResizeObserver(() => header.closest(".page")?.style.setProperty("--top", `${header.offsetHeight}px`)).observe(header); // what is written is never below it
+    return element("div", "", header, archived, element("details", "outline", element("summary", "", "On this page")), body);
   }
 
   /** What went wrong, or the pages that complete a link, in the same place. */
@@ -85,6 +121,7 @@ export function createWiki(app, navigation, on) {
     field.goesIn(writer);
     const { isOpen, isHalf, canVerify, problem, fits, chosen, text: words } = writing.update(message, mode);
     const content = { ...message.content, text: words };
+    const place = mode === "preview" ? () => {} : holdPlace(text, writer);
     body.classList.toggle("writable", isOpen);
     body.classList.toggle("writing", isHalf);
     writer.toggleAttribute("data-empty", !content.text);
@@ -92,6 +129,8 @@ export function createWiki(app, navigation, on) {
     top.querySelector(".saves").classList.toggle("needed", isHalf);
     top.querySelector(".mode span").textContent = center.modes.find(({ name }) => name === mode).title;
     top.firstChild.textContent = title;
+    top.bar.node.classList.toggle("away", mode === "preview");
+    if (mode !== "preview") top.bar.update();
     body.message = message;
     if (!isOpen && isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link)])) {
       text.replaceChildren(...messageNodes(app, content, previews));
@@ -104,6 +143,7 @@ export function createWiki(app, navigation, on) {
     says.textContent = about;
     says.disabled = !edited;
     verify.hidden = !canVerify;
+    place();
   }
 
   function openModes(from) {

@@ -7,6 +7,7 @@ import { createComposer } from "./composer.js";
 import { createDialogs } from "./dialog.js";
 import "./drag.js";
 import { createDraft } from "./draft.js";
+import { followSelected } from "./format.js";
 import { createEditor } from "./editor.js";
 import { button, element, named } from "./element.js";
 import { createHeader } from "./header.js";
@@ -90,6 +91,7 @@ function openChat(app) {
   let shown; // the address of what is on the screen, and its `channel` and `center`
 
   const field = createDraft(area);
+  const selected = followSelected(field);
   const editor = createEditor(field, state, {
     press(key) {
       if (taken) release();
@@ -352,6 +354,7 @@ function openChat(app) {
     chat.classList.toggle("paged", Boolean(view && covers));
     chat.classList.toggle("silent", !navigation.center.hasInput());
     field.readOnly = !navigation.center.hasInput(); // it still has the keys
+    selected.update();
     chat.classList.toggle("reading", Boolean(view));
     const isHome = !full && !view && channel === null;
     chat.classList.toggle("home", isHome);
