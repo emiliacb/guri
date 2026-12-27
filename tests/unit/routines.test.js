@@ -486,3 +486,26 @@ test("a plugin only reaches what is for later in the channel of its own view, wh
   expect(inside(guri)).toEqual([]);
   expect(() => guri.rename(guri.channelId("routines"), "other")).toThrow("cannot have another name");
 });
+
+test("one that was written with its number only in `routine` is done, and goes on where it was written", async () => {
+  const guri = createGuri();
+  const channel = guri.create("routines", "emilia");
+  const leave = (every) => guri.dispatch({ channel, author: "emilia", content: { text: "@guri x", first: "2029-12-31T07:00:00.000Z", every } }).id;
+  const [once, daily] = [leave("once"), leave("1d")];
+  at("2030-01-01T07:30");
+  for (const [name, routine] of [["once", once], ["daily", daily]]) guri.dispatch({ channel: guri.create(`routines/${name}`, "emilia"), author: "emilia", content: { text: "@guri x", routine } });
+  await attend(guri, "2030-01-01T08:00");
+  const times = (name) => contents(guri, `routines/${name}`).filter(({ first, text }) => !first && text === "@guri x").length;
+  expect([times("once"), times("daily"), inside(guri).length]).toEqual([1, 1, 2]);
+  await attend(guri, "2030-01-02T07:00");
+  expect([times("once"), times("daily"), inside(guri).length]).toEqual([1, 2, 2]);
+});
+
+test("the `asked` of a message that a person wrote is not the number of a routine", async () => {
+  const guri = createGuri();
+  await routine(guri, "09:00 1d x");
+  const [{ id }] = ofPath(guri, "routines");
+  guri.dispatch({ channel: guri.channelId("terminal"), author: "emilia", content: { text: "hello", asked: true } });
+  at("2030-01-01T09:00");
+  expect([id, guri.later.again("routines", { id, name: "x", since: Date.now() })]).toEqual([1, true]);
+});
