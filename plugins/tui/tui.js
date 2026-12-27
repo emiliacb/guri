@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { createApp, createNavigation, machineLines, threadOf, widthsOf, withTasks, withoutSpaces } from "guri/ui";
+import { HOLD_MS, canPin, createApp, createNavigation, machineLines, threadOf, widthsOf, withTasks, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { centerRows, roomOf } from "./center.js";
 import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
@@ -81,6 +81,7 @@ function openScreen(app, attach, { saved, save }) {
   let selection; // while the mouse drags, and then the screen stays still
   let pressed; // what the mouse is on, until it lets it go
   let dragged; // the row of a sidebar that the mouse moves, and the one that it is `over`
+  let hold; // while it is over the title of the private conversations, and whether it was there enough to be one that `pins`
   let edge; // the sidebar whose edge the mouse has
   let still = 0; // when an edge was let go without moving it
   const asked = { ...saved.widths };
@@ -155,6 +156,7 @@ function openScreen(app, attach, { saved, save }) {
     } else if (pressed?.drag && button === 32) {
       const { drag } = hitAt(shown.hits, at, "drag") ?? {};
       if (dragged || drag?.id !== pressed.drag.id) dragged = { ...pressed.drag, over: drag?.where === pressed.drag.where ? drag.index : undefined };
+      holdOver(pressed.drag.pins && Boolean(hitAt(shown.hits, at, "pins")));
     }
     if (button === 0 && released) {
       const { moved } = selection ?? {};
@@ -189,11 +191,20 @@ function openScreen(app, attach, { saved, save }) {
     redraw();
   }
 
+  function holdOver(isOver) {
+    if (isOver === Boolean(hold)) return;
+    clearTimeout(hold?.timer);
+    hold = isOver ? { timer: setTimeout(() => { hold.pins = true; redraw(); }, HOLD_MS) } : undefined;
+  }
+
   /** The row that was dragged goes in the place of the one where it was left, and that one makes room for it. */
   function drop() {
     const { where, id, index, over = index } = dragged;
+    const pins = hold?.pins;
     dragged = undefined;
-    if (over !== index) navigation.click(where, id, { index: over > index ? over + 1 : over });
+    holdOver(false);
+    if (pins) navigation.click(where, id, { pins });
+    else if (over !== index) navigation.click(where, id, { index: over > index ? over + 1 : over });
   }
 
   const isOnSide = ({ row, column }) => shown.sides.some(({ column: from, width, rows }) => row < rows.length && column >= from - 1 && column < from - 1 + width);
@@ -254,7 +265,7 @@ function openScreen(app, attach, { saved, save }) {
   /** What sidebarRows() needs of this screen. */
   function sideWays(where, { rows, path }) {
     return {
-      small: line, colorOf: app.colorOf, place: places[where], dragged: dragged?.where === where ? dragged : undefined,
+      small: line, colorOf: app.colorOf, place: places[where], dragged: dragged?.where === where ? { ...dragged, hold } : undefined,
       tab: (view) => { navigation.choose(where, view); if (isBeside(where)) navigation.close(); },
       seek: navigation.seek,
       home: navigation.home,
@@ -263,7 +274,7 @@ function openScreen(app, attach, { saved, save }) {
         menu: () => navigation.menu(where, row.id),
         unfold: () => navigation.unfold(where, row.id),
         stop: () => navigation.edit("DELETE /channels/:channel/turn", { channel: row.id }),
-        ...(!path && !row.apart && { drag: { where, id: row.id, index, last: rows.length - 1 } }),
+        ...(!path && !row.apart && { drag: { where, id: row.id, index, last: rows.length - 1, pins: canPin(row) && !row.pinned } }),
       }),
     };
   }

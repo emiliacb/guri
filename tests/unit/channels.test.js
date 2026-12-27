@@ -67,7 +67,7 @@ test("the channels can be moved", () => {
   expect(order()).toBe("abc");
 });
 
-test("the agents have a status and an order too, the same ones as the channels", async () => {
+test("the agents have a status too, the same ones as the channels", async () => {
   const guri = createChannels();
   await ask(guri, "PUT /statuses/:name", { name: "doing" });
   expect(await ask(guri, "PATCH /channels/:channel", { status: "doing" }, "guri/emilia")).toContain("status: doing");
@@ -75,12 +75,41 @@ test("the agents have a status and an order too, the same ones as the channels",
   const [mine, hers] = ["emilia", "ana"].map((name) => guri.channelsOf(name).find(({ path }) => path === `guri/${name}`) ?? guri.enter("@guri", name));
   expect(mine.status).toBe("doing");
   expect(guri.channelsOf("ana").find(({ id }) => id === hers).status).toBe("doing");
-
-  await say(guri, "hello", "ana/emilia");
-  guri.editChannel(guri.channelId("ana/emilia"), { before: guri.channelId("guri/emilia") }, "emilia");
-  expect(guri.channelsOf("emilia").map(({ path }) => path).filter((path) => path.endsWith("/emilia"))).toEqual(["ana/emilia", "guri/emilia"]);
   await ask(guri, "DELETE /statuses/:name", { name: "doing" });
   expect(guri.agent("guri").status).toBeUndefined();
+});
+
+test("the last private conversation goes first, by hand until the next message, and the pinned ones are over them", async () => {
+  const guri = createChannels();
+  for (const name of ["helper", "writer"]) guri.saveAgent({ name, model: "mine", password: null });
+  const id = (name) => guri.channelId(`${name}/emilia`);
+  const says = async (path) => { await Bun.sleep(2); guri.dispatch({ channel: guri.channelId(path), author: "emilia", content: { text: "hello" } }); };
+  const edits = async (name, changes) => { await Bun.sleep(2); return ask(guri, "PATCH /channels/:channel", { channel: String(id(name)), ...changes }); };
+  const moves = async (name, before) => { await Bun.sleep(2); guri.editChannel(id(name), { before: before && id(before) }, "emilia"); };
+  const order = () => guri.channelsOf("emilia").filter(({ path }) => /^[a-z]+\/emilia$/.test(path)).map(({ path, pinned }) => path.split("/")[0] + (pinned ? "!" : "")).join(" ");
+  for (const name of ["guri", "ana", "helper", "writer"]) await says(`${name}/emilia`);
+  expect(order()).toBe("writer helper ana guri");
+  await says("guri/emilia/trip");
+  expect(order()).toBe("guri writer helper ana");
+
+  await moves("ana", "writer");
+  expect(order()).toBe("guri ana writer helper");
+  guri.create("music", "emilia");
+  guri.editChannel(guri.channelId("music"), { before: null }, "emilia");
+  expect(order()).toBe("guri ana writer helper");
+  await says("helper/emilia");
+  expect(order()).toBe("helper guri writer ana");
+
+  await edits("ana", { pinned: true });
+  await edits("writer", { pinned: true });
+  await says("guri/emilia");
+  expect(order()).toBe("writer! ana! guri helper");
+  await moves("writer", null);
+  expect(order()).toBe("ana! writer! guri helper");
+  expect(guri.agent("ana").status).toBeUndefined();
+  await edits("ana", { pinned: false });
+  expect(order()).toBe("writer! guri helper ana");
+  expect(await ask(guri, "PATCH /channels/:channel", { pinned: true }, "music")).toContain("only the conversation");
 });
 
 test("renaming a channel takes its messages, what is inside and its settings", async () => {

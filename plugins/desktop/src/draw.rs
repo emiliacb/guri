@@ -471,16 +471,20 @@ impl Drawing<'_> {
                 act(&what);
             });
         }
+        let follow = |what: Value| move |ui: &mut Ui, drag: &mut Drag, _: &mut Tx| {
+            ui.by_keys = false;
+            let step = match drag.phase {
+                Phase::Down => "down",
+                Phase::Move => "move",
+                Phase::Up => if drag.cancelled() { "back" } else { "up" },
+            };
+            say(json!({ "act": what.clone(), "step": step, "by": f64::from(drag.dx), "down": f64::from(drag.dy), "clicks": drag.clicks }));
+        };
         if let Some(what) = node.get("pull").cloned() {
-            made = made.on_drag(move |ui: &mut Ui, drag: &mut Drag, _| {
-                ui.by_keys = false;
-                let step = match drag.phase {
-                    Phase::Down => "down",
-                    Phase::Move => "move",
-                    Phase::Up => if drag.cancelled() { "back" } else { "up" },
-                };
-                say(json!({ "act": what.clone(), "step": step, "by": f64::from(drag.dx), "clicks": drag.clicks }));
-            }).cursor(Cursor::ResizeEw).focusable(false).preserve_focus_on_press(true);
+            made = made.on_drag(follow(what)).cursor(Cursor::ResizeEw).focusable(false).preserve_focus_on_press(true);
+        }
+        if let Some(what) = node.get("carry").cloned() {
+            made = made.on_drag(follow(what)); // without moving it is still a click
         }
         if let Some(what) = node.get("drop").cloned() {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));

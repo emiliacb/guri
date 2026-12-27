@@ -247,8 +247,20 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────
 
 export const cut = (value, max) => value.length <= max ? value : `${value.slice(0, max)}\n[cut: ${value.length - max} more characters]`;
+const PINNED = "pinned"; // the status of the private conversations that are over the others
+/** The private conversations of a level: the pinned ones, and then the last one where somebody wrote goes first. The order that a person gives them lasts until the next message. */
+function byTime(level) {
+  const moved = Math.max(0, ...level.map(({ pinned, position = 0 }) => pinned ? 0 : position));
+  const isByHand = level.every(({ pinned, last }) => pinned || last <= moved);
+  const placeOf = ({ pinned, position, last }) => pinned || isByHand ? position ?? last : last;
+  return level.sort((a, b) => Boolean(b.pinned) - Boolean(a.pinned) || placeOf(b) - placeOf(a));
+}
+
 /** "/" is above every first level. */
 const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";
+/** What tells apart the private conversations that go together: the ones of a person with each agent, or the ones inside the same one. */
+const levelOf = (path, person) => path.split("/").length > 2 ? parentOf(path) : path.split("/").includes(person) ? "" : "/";
+
 /** The names written with an @. */
 export const mentionsOf = (text) => [...text.toLowerCase().matchAll(/(?<![\w.@/-])@([a-z0-9_-]+)/g)].map((match) => match[1]);
 const headOf = ({ id, author, path, at, content, edited }, named) => [`${content.system ? "system" : author} in ${path}`, new Date(at).toLocaleString("sv"), edited && edited.author !== author && `changed by ${edited.author}`, named && `message ${id}`, named && edited && `version ${edited.versions}`].filter(Boolean).join(", ");
@@ -490,20 +502,43 @@ export class Guri extends Db {
 
   /**
    * @param {number} id
-   * @param {Record<string, any>} changes the FIELDS to change, empty to remove one, and `before`, as in editRow(). The status and the place of a private conversation are the ones of the agent it is with
+   * @param {Record<string, any>} changes the FIELDS to change, empty to remove one, `before`, as in editRow(), and `pinned`, for the conversation with an agent. Its status is the one of that agent
    * @param {string} person who sees it
    * @param {string} [by] who does it, if it is a bot
    */
-  editChannel(id, { status, before, ...changes }, person, by = person) {
-    const other = this.agentIn(this.channelPath(id), person);
+  editChannel(id, { status, before, pinned, ...changes }, person, by = person) {
+    const path = this.channelPath(id);
+    const other = this.agentIn(path, person);
     const given = { ...changes, ...(!other && { status }) };
     const clean = Object.fromEntries(FIELDS.filter((field) => given[field] !== undefined).map((field) => [field, String(given[field] ?? "").trim()]));
     const { deadline, goal } = clean;
     if (goal === "" && this.tasks.has(id)) throw new Fatal("a task needs a goal", 400);
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
-    this.editRow("channels", id, { ...clean, ...(!other && { before }) }, by);
-    if (other) this.editRow("agents", other.name, { status, before: before && this.agentIn(this.channelPath(before), person)?.name }, by);
+    if (pinned !== undefined && !other) throw new Fatal("only the conversation with an agent can be pinned", 400);
+    this.editRow("channels", id, clean, by);
+    if (other) this.editRow("agents", other.name, { status }, by);
+    if (pinned !== undefined) this.pin(id, pinned);
+    if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
+    else if (before !== undefined) this.place("channels", id, before, this.channelRows().filter((row) => !this.pair(row.path)));
     this.onChange();
+  }
+
+  /** Puts a private conversation over all the others, the last one first, or gives it back to them. */
+  pin(id, pinned) {
+    if (pinned) this.editStatus(PINNED, { pinned: true });
+    this.sql("UPDATE channels SET status = ?, position = ? WHERE id = ?", pinned ? PINNED : null, pinned ? Date.now() : null, id);
+  }
+
+  /** Puts a private conversation before another one of its level, or at the end, among the ones that are pinned or among the ones that are not. */
+  placeTalk(id, before, person) {
+    const all = this.channelsOf(person);
+    const talk = all.find((one) => one.id === id);
+    const level = levelOf(talk.path, person);
+    const others = all.filter((one) => one !== talk && this.pair(one.path) && levelOf(one.path, person) === level && one.pinned === talk.pinned);
+    const at = others.findIndex((one) => one.id === before);
+    others.splice(at < 0 ? others.length : at, 0, talk);
+    const now = Date.now();
+    this.db.transaction(() => others.forEach((one, i) => this.sql("UPDATE channels SET position = ? WHERE id = ?", now - i, one.id)))();
   }
 
   /** The agent that a person has a private conversation with, if the channel is one and not one inside it. */
@@ -512,12 +547,21 @@ export class Guri extends Db {
     return pair ? pair.find(({ name }) => name !== person) ?? pair[0] : undefined;
   }
 
-  /** The channels as a person sees them, in their order. */
+  /** The channels as a person sees them, in their order. The private conversations go last, by level, and the ones that are `pinned` say it. */
   channelsOf(person) {
     const agents = this.agents().map(({ name }) => name);
-    const rows = this.channelRows().map((row) => ({ row, other: this.agentIn(row.path, person) }));
-    const direct = rows.filter(({ other }) => other).sort((a, b) => agents.indexOf(a.other.name) - agents.indexOf(b.other.name));
-    return [...rows.filter(({ other }) => !other).map(({ row }) => row), ...direct.map(({ row, other }) => ({ ...row, status: other.status }))];
+    const pins = new Set(this.statuses().filter(({ pinned }) => pinned).map(({ name }) => name));
+    const counts = this.attention.countsOf(person);
+    const [talks, rest] = [[], []];
+    for (const row of this.channelRows()) (/^[^/]+\//.test(row.path) && row.path.split("/", 2).every((name) => agents.includes(name)) ? talks : rest).push(row);
+    const times = new Map(); // when somebody wrote in each one or inside it, but the work of a task moves nothing
+    for (const { id, path } of talks) for (let at = path; at !== "/"; at = this.tasks.has(id) ? "/" : parentOf(at)) times.set(at, Math.max(times.get(at) ?? 0, counts.get(id)?.last ?? 0));
+    const known = talks.map((row) => {
+      const other = this.agentIn(row.path, person);
+      return { ...row, last: times.get(row.path), ...(other && { status: other.status, pinned: pins.has(row.status) || undefined }), nth: agents.indexOf(other?.name) };
+    }).sort((a, b) => a.nth - b.nth);
+    const levels = [...Map.groupBy(known, ({ path }) => levelOf(path, person)).values()];
+    return [...rest, ...levels.flatMap(byTime)].map(({ position: _, last: __, nth: ___, ...row }) => row);
   }
 
   /** Changes the last name of a channel. Its settings are by path, so they go with it. */

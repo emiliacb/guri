@@ -130,7 +130,7 @@ test("a letter after a click in a sidebar is for the text", async () => {
   await value('document.querySelector("#field").value = ""');
 });
 
-test("people go before the agents, in a circle, also the ones with nothing written, and a dot says that there is something new", async () => {
+test("without messages people go before the agents, in a circle, also the ones with nothing written, and a dot says that there is something new", async () => {
   guri.saveAgent({ name: "ana", model: null, password: "x" });
   await shows("direct", "ana,guri");
   expect(await value('[...document.querySelectorAll("#left .list .avatar")].map((one) => one.classList.contains("person")).join()')).toBe("true,false");

@@ -7,21 +7,23 @@
 import { awayOptions, levelOptions } from "./alerts.js";
 import { hasGoal, hasTask, workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
-import { canRename, inGroups } from "./options.js";
+import { canPin, canRename, inGroups } from "./options.js";
 import { channelText } from "./thread.js";
 import { byId, channelIn, line, titleOf, viewOf } from "./view.js";
 
 const isDirect = ({ name }) => name.startsWith("@");
 const isFresh = ({ unseen, news }) => unseen > 0 || news;
 
-/** The places of an app with the people first. Who has no conversation with the person yet is `empty`, and has their name as the id. */
+/** The places of an app. Who has no conversation with the person yet is `empty`, goes after the ones where somebody wrote, and has their name as the id. */
 export function withPeople(app) {
   const places = app.places();
   const people = app.agents().filter(({ name, model }) => !model && name !== app.state.person).map(({ name }) => `@${name}`);
   const missing = people.filter((name) => !places.some((one) => one.name === name)).map((name) => ({ id: name, name, empty: true }));
-  const isWithPerson = ({ name }) => people.includes(name.split("/")[0]);
+  const isTalk = ({ name, pinned }) => pinned || places.some((one) => one.count && `${one.name}/`.startsWith(`${name}/`));
+  const last = places.findLastIndex((one) => /^@[^/]+$/.test(one.name) && isTalk(one));
+  const first = last < 0 ? places.findIndex(isDirect) : last + 1;
   const depth = ({ name }) => name.split("/").length;
-  return [...places, ...missing].sort((a, b) => depth(a) - depth(b) || isWithPerson(b) - isWithPerson(a) || Boolean(a.empty) - Boolean(b.empty));
+  return places.toSpliced(first < 0 ? places.length : first, 0, ...missing).sort((a, b) => depth(a) - depth(b));
 }
 
 /** The rows of some items, each one with what it has inside below it if it `opens`. */
@@ -127,8 +129,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
    * What a side shows. If there is more than one of its `tabs` they go above, and `onBar` says that they have the keys. `path` is the view of the one
    * that is seen, or nothing for the channels, and `note` what to say when it has no rows, or what `failed`.
    *
-   * The rows inside another one go below it, with their `depth`, if it is `unfolded`. The channels go first, then the people, also the ones with nothing
-   * written yet, and then the agents. In a view, the rows with a `status` go below the `header` with its name, which can be `folded`.
+   * The rows inside another one go below it, with their `depth`, if it is `unfolded`. The channels go first, then the private conversations with something written, then
+   * the people without one, and then the other agents. In a view, the rows with a `status` go below the `header` with its name, which can be `folded`.
    * `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, and `news` says that there is something new in what a row or a tab hides. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
    * With `whole` there are rows `apart` of the others: each `link`, the `search` and `me`.
    * A row with `naming` is a field to write a name, in the place of the one that gets it.
@@ -242,24 +244,31 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     }
   }
 
-  /** What the mouse does with a row: with `index` it was dropped before that one. In a view, `action` is the number of another one. */
-  function click(where, id, { index, action = 0 } = {}) {
+  /** What the mouse does with a row: with `index` it was dropped before that one, and with `pins` over the title. In a view, `action` is the number of another one. */
+  function click(where, id, { index, pins, action = 0 } = {}) {
     const { rows } = sidebar(where);
     const row = byId(rows, id);
     if (side || (row?.view && !row.header)) enter(where, id);
-    if (index !== undefined && row && !row.view && !row.apart) place(rows, row, index);
+    if (pins) pin(row, true);
+    else if (index !== undefined && row && !row.view && !row.apart) place(rows, row, index);
     else if (row) open(row, { clicked: true, action });
   }
 
-  /** The people and the agents have an order of their own. */
-  const canMove = (row) => !row.apart && !row.part && !row.view && (!isDirect(row) || row.parent !== undefined);
+  const canMove = (row) => !row.apart && !row.part && !row.view && !row.empty;
   const siblings = (rows, row) => rows.filter((one) => !one.apart && one.parent === row.parent && isDirect(one) === isDirect(row));
 
-  /** Puts a channel before the row at an index, or at the end, among the ones of its level. */
+  const pin = ({ id }, pinned, more) => edit("PATCH /channels/:channel", { channel: id, pinned, ...more });
+  const beforeOf = (row) => ({ before: row && !row.empty ? row.id : null });
+
+  /** Puts a channel before the row at an index, or at the end, among the ones of its level. The pinned ones stay over the others, and one that is taken out of there is not pinned anymore. */
   function place(all, row, to) {
     const rows = siblings(all, row);
+    const pins = rows.filter(({ pinned }) => pinned).length;
     const index = rows.filter((one) => all.indexOf(one) < to).length;
-    if (canMove(row) && rows[index] !== row && rows[index - 1] !== row) edit("PATCH /channels/:channel", { channel: row.id, before: rows[index]?.id ?? null });
+    if (!canMove(row)) return;
+    if (row.pinned && (index > pins || to < all.indexOf(rows[0]))) return void pin(row, false, beforeOf(rows[Math.max(index, pins)]));
+    const at = row.pinned ? index : Math.max(index, pins);
+    if (rows[at] !== row && rows[at - 1] !== row) edit("PATCH /channels/:channel", { channel: row.id, ...beforeOf(rows[at]) });
   }
 
   /** Moves what is held: a channel up or down, or a view to the other side. False if the key is not for that. */
@@ -275,7 +284,9 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     if (onBar) return Boolean(ACROSS[key]);
     const same = STEP[key] ? siblings(rows, row) : [];
     const next = same[same.indexOf(row) + STEP[key]];
-    if (next) place(rows, row, rows.indexOf(next) + (STEP[key] > 0 ? 1 : 0));
+    if (canPin(row) && STEP[key] < 0 && !row.pinned && (!next || next.pinned)) pin(row, true, { before: null });
+    else if (STEP[key] > 0 && row.pinned && !next?.pinned) pin(row, false, beforeOf(next));
+    else if (next) place(rows, row, rows.indexOf(next) + (STEP[key] > 0 ? 1 : 0));
     return Boolean(STEP[key]);
   }
 
@@ -304,7 +315,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     } };
     const away = awayOptions(app.me(), (bridge) => edit("PUT /agents/:name/away", { name: app.me().name, bridge }));
     const groups = () => [
-      [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside],
+      [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside, canPin(row) && { title: row.pinned ? "Unpin" : "Pin", is: "pin", run: () => pin(row, !row.pinned) }],
       [task?.state === "working" && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, task && task.state !== "done" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
       [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/alerts", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }],
       [

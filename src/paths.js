@@ -411,16 +411,16 @@ export function createPaths(guri) {
       },
     },
     "PATCH /channels/:channel": {
-      by: "person bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "before?"],
-      help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent",
-      call: `{channel?, name?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00.`,
+      by: "person bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "pinned?", "before?"],
+      help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent, and pinned puts it over the others",
+      call: `{channel?, name?, pinned?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00. pinned, true or false, is only for the conversation with an agent.`,
       /** `before` is the channel it goes above, or null for the end. */
-      run({ channel, name, before, ...changes }, who) {
+      run({ channel, name, before, pinned, ...changes }, who) {
         const id = channelOf(channel, who);
         const given = Object.fromEntries(Object.entries(changes).filter(([one]) => FIELDS.includes(one)));
 
         if (name) guri.rename(id, String(name), actorOf(who));
-        guri.editChannel(id, { ...given, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
+        guri.editChannel(id, { ...given, pinned, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
         return show(id, personOf(who));
       },
     },

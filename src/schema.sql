@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS channels (
   -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
   path TEXT NOT NULL UNIQUE,
   -- Where it is in the sidebar on the left. Deleting a status leaves its channels without one. The first level of a private
-  -- conversation does not use this one, but the status of the agent it is with.
+  -- conversation shows the status of the agent it is with, and uses this one only to be pinned.
   status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What has to be true for it to be done. The bots get this and the rest of the row each time that they answer in the channel.
   goal TEXT,
@@ -53,7 +53,8 @@ CREATE TABLE IF NOT EXISTS channels (
   -- What it had before each change, as JSONB, oldest first: [{"at": 1798150000000, "by": "emilia", "was": {"goal": "..."}}].
   -- To read it by hand: SELECT json(log). NULL if nothing changed.
   log BLOB,
-  -- The order inside its level and its status. NULL until somebody moves one, and those go last, by path.
+  -- The order inside its level. NULL until somebody moves one, and those go last, by path. In a private conversation it is when
+  -- somebody moved it, in milliseconds, and the latest goes first: a message that comes after it gives back the order by time.
   position INTEGER
 );
 
@@ -93,7 +94,7 @@ CREATE TABLE IF NOT EXISTS agents (
   -- What it had before each change, as in channels. Of the password it only says whether there was one, as "access", and nothing of the
   -- accounts: the bots can read this.
   log BLOB,
-  -- The order in that sidebar. NULL until somebody moves one, and those go last, from the oldest to the newest.
+  -- Their order. NULL until somebody moves one, and those go last, from the oldest to the newest.
   position INTEGER,
   -- Only for a person: the bridge that tells them what none of their screens has seen, or NULL for none. The address is the one of the
   -- account that they linked, in bridges.json, and without that link nothing is sent.

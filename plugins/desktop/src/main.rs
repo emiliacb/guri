@@ -15,7 +15,7 @@ use chord::chord;
 use ui::{Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 2;
+pub const SPEAKS: u64 = 3;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     ui.by_keys = true;

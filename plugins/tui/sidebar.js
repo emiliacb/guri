@@ -6,6 +6,7 @@ import { paint, wrap } from "./markdown.js";
 import { clean, fit, short, tint } from "./text.js";
 
 const NEWS = "●"; // there is something new for the person
+const PINNED = "★";
 const OPTIONS = "…";
 const STOP = "■";
 const SECTIONS = { channels: { title: "Channels", start: "#" }, direct: { title: "Direct messages", start: "@" } };
@@ -45,6 +46,7 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
   const hasNews = Boolean(unseen > 0 || (news && !unfolded));
   const style = chosen ? 7 : current ? 1 : header ? 36 : hasNews ? 39 : 90;
   const marks = held || dragged ? [{ text: "↕" }] : [
+    ...(row.pinned ? [{ text: PINNED }] : []),
     ...(text ? [{ text: short(clean(text), Math.floor(width / 3)) }] : []),
     ...(hasNews ? [{ text: NEWS }] : []),
     ...(header && folded && count ? [{ text: String(count) }] : []),
@@ -76,14 +78,14 @@ function taskRows({ title, text, news, part, agent, task, color }, { chosen, cur
   ];
 }
 
-const heading = (title, width, ...end) => rowOf(paint(90, fit(` ${title}`, width - 1 - end.length * 2)), ...end);
+const heading = (title, width, ...end) => rowOf({ text: paint(90, fit(` ${title}`, width - 1 - end.length * 2)), pins: title !== SECTIONS.channels.title }, ...end);
 
 /** The channels, and below them who the person writes to. Each part has what finds or creates one more. */
-function channelLines(items, width, seek) {
+function channelLines(items, width, seek, hold) {
   const section = ({ title, start }) => ({ rows: [heading(title, width, { text: paint(90, "+ "), run: () => seek(start) })] });
   const first = items.findIndex(({ row }) => row.name.startsWith("@"));
   const cut = first < 0 ? items.length : first;
-  return [section(SECTIONS.channels), ...items.slice(0, cut), { rows: [""] }, section(SECTIONS.direct), ...items.slice(cut)];
+  return [section(SECTIONS.channels), ...items.slice(0, cut), { rows: [""] }, section({ ...SECTIONS.direct, ...(hold && { title: hold.pins ? "Let go to pin" : "Hold to pin…" }) }), ...items.slice(cut)];
 }
 
 /** The tasks below the name of their part. The first part is always there, to say that nothing needs the person. */
@@ -117,7 +119,7 @@ export function scrolled(lines, height, followed, place) {
  * @param {"left" | "right"} where
  * @param {number} height
  * @param {number} width with the line that separates it
- * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any }, dragged?: { id: any, over?: number }, does: (row: any, index: number) => any, tab: (path?: string) => void, seek: (start: string) => void, home: () => void }} options
+ * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any }, dragged?: { id: any, over?: number, hold?: { pins?: boolean } }, does: (row: any, index: number) => any, tab: (path?: string) => void, seek: (start: string) => void, home: () => void }} options
  *   `small` is what is written in a small field, `place` where the list is, and `does` what the mouse does with a row
  * @returns {import("./hits.js").Row[]}
  */
@@ -141,7 +143,7 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
   ];
   const bottom = items.filter(isFoot).flatMap((item) => item.rows);
   const followed = chosen >= 0 ? chosen : current;
-  const lines = where === "right" ? taskLines(middle, width) : path ? middle : channelLines(middle, width, seek);
+  const lines = where === "right" ? taskLines(middle, width) : path ? middle : channelLines(middle, width, seek, dragged?.hold);
   const list = scrolled(lines, Math.max(0, height - head.length - bottom.length), { index: followed, id: rows[followed]?.id }, place);
   const all = [...head, ...list, ...Array(Math.max(0, height - head.length - list.length - bottom.length)).fill(""), ...bottom].slice(0, height);
 

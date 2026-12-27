@@ -12,7 +12,7 @@ function part(tag, className, children, event, run) {
   return node;
 }
 
-const IMAGES = { open: "arrow-right", stop: "stop", archive: "archive", alerts: "bell", away: "at-sign", create: "plus", rename: "edit", changes: "clock" }; // what an option `is`, in the menus of a phone
+const IMAGES = { open: "arrow-right", stop: "stop", archive: "archive", alerts: "bell", away: "at-sign", create: "plus", rename: "edit", changes: "clock", pin: "pin" }; // what an option `is`, in the menus of a phone
 function imageOf({ is, image = phone.matches ? IMAGES[is] : undefined }) { return image ? [icon(image, { size: phone.matches ? 20 : 16 })] : []; }
 
 const mark = () => part("item-indicator", "", [icon("check")]);
