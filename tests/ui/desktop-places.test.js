@@ -181,7 +181,7 @@ if (findProgram()) {
 
   test("the list of all the parts puts each one at the left, at the right or hides it", async () => {
     await press("me");
-    await press("Sidebars…");
+    await press("Sidebars");
     await press("Channels: Right");
     await isThere("right", "Channels");
     await press("Channels: Hidden");

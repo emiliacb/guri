@@ -382,7 +382,7 @@ impl Ui {
                 "set" => self.set(value, tx),
                 "note" if HAS_CORE => {
                     self.note.note = Note::new(string(value, "text"));
-                    self.note.hint = "Write…".into();
+                    self.note.hint = "Write".into();
                     self.note.scroller = value.get("within").and_then(Value::as_str).map(str::to_string);
                     self.note.shows_marks = value.get("marks").and_then(Value::as_bool) == Some(true);
                     self.is = value.get("is").and_then(Value::as_u64).unwrap_or(0);

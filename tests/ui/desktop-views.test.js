@@ -267,14 +267,14 @@ test("a page gets another name, and one inside it, from its options", async () =
     await press(option);
     await until(() => focus() === "naming");
   };
-  await more("wiki/food", "Rename…");
+  await more("wiki/food", "Rename");
   expect(desktop.text("naming")).toBe("Food");
   desktop.state.window.write("naming", "");
   await write("places to eat");
   await key("enter");
   await until(() => guri.exists("wiki/places to eat"));
   await sees("Places to eat");
-  await more("wiki/places to eat", "New page inside…");
+  await more("wiki/places to eat", "New page inside");
   await write("breakfast");
   await key("enter");
   await until(() => guri.exists("wiki/places to eat/breakfast"));
@@ -290,7 +290,7 @@ test("Ctrl+O has the options of the page that the arrows chose", async () => {
   await key("down");
   const chosen = desktop.nodes().find(({ key: name, ring }) => ring && /^row \d/.test(name)).key;
   await key("ctrl+o");
-  await press("New page inside…");
+  await press("New page inside");
   await write("notes");
   await key("enter");
   await until(() => guri.exists(`${guri.channelPath(Number(chosen.slice("row ".length)))}/notes`));

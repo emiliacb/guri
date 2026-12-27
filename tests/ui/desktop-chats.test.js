@@ -82,7 +82,7 @@ test("a chat at the right cannot get another name there, and the keys go on", as
   const id = guri.channelId("guri/emilia/texts");
   await desktop.hear({ act: ["options", id, undefined, "right"], x: 9, y: 9 });
   await sees("Notify me of");
-  expect(shown()).not.toContain("Rename…");
+  expect(shown()).not.toContain("Rename");
   await key("escape");
   await desktop.hear({ act: ["enter", "right"] });
   await key("down");

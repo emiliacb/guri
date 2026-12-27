@@ -136,7 +136,7 @@ export const roomOf = (width) => width - 2;
 
 /** The text of a page while it is written, in the place where it is read. */
 function writtenLines(writing, width) {
-  const rows = writing.text ? areaRows(writing, width + 1, Infinity) : [lineRow(writing, width, "Write…")];
+  const rows = writing.text ? areaRows(writing, width + 1, Infinity) : [lineRow(writing, width, "Write")];
   while (rows.length < LEAST) rows.push("");
   const heading = headingCounter();
   return rows.map((row) => ({ index: row.includes("\x1b[7m") ? "cursor" : undefined, heading: heading(Bun.stripANSI(row)), rows: [` ${row}`] }));

@@ -230,7 +230,7 @@ test("the keys choose what goes in a sidebar without anything, and Escape gives 
 
 test("a channel that gets another name is seen, wherever its part is", () => {
   const field = (where) => sides.sidebar(where).groups.flatMap(({ front, folded, rows }) => rows.some(({ naming }) => naming) ? [`${front} ${folded}`] : []).join();
-  const asks = () => { sides.menu(undefined, 5); sides.pick(sides.question().items.findIndex(({ title }) => title === "Rename…")); return [sides.where(), field(sides.where()), sides.naming()?.start]; };
+  const asks = () => { sides.menu(undefined, 5); sides.pick(sides.question().items.findIndex(({ title }) => title === "Rename")); return [sides.where(), field(sides.where()), sides.naming()?.start]; };
   sides.click("left", "part channels");
   expect(asks()).toEqual(["left", "channels false", "zoo"]);
   sides.close();
