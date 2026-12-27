@@ -46,8 +46,8 @@ pub struct Group {
     pub tail: Value,
     pub titled: bool,
     pub open: bool,
-    /// Whether the mouse has one of its rows.
-    pub lifts: bool,
+    /// What it takes of what the mouse carries, wherever it is left in it.
+    pub under: Value,
     /// How tall all its rows are, and how many of them the person wants to see.
     pub full: f32,
     pub most: Option<f32>,
@@ -67,7 +67,7 @@ impl Group {
             tail: node.get("tail").cloned().unwrap_or_default(),
             titled: is(node, "titled"),
             open: is(node, "open"),
-            lifts: is(node, "lifts"),
+            under: node.get("under").cloned().unwrap_or_default(),
             full: rows.iter().map(|high| high + SPACE).sum::<f32>().max(SPACE) - SPACE,
             rows,
             most: number(node.get("most")),

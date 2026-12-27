@@ -248,7 +248,7 @@ function openScreen(app, attach, { saved, save, image }) {
         menu: () => navigation.menu(where, row.id),
         unfold: () => navigation.unfold(where, row.id),
         stop: () => navigation.edit("DELETE /channels/:channel/turn", { channel: row.id }),
-        ...((row.of || row.apart === "favorite" || !(row.does || row.back || row.bottom || row.apart || row.part || row.view || row.empty)) && { drag: { where, id: row.id, index, part: row.of } }),
+        ...((row.of || navigation.moving.canTake(row)) && { drag: { where, id: row.id, index, row, part: row.of } }),
       }),
     };
   }

@@ -1,6 +1,6 @@
 //! What the mouse takes: the edge of a sidebar, one of its rows, and a card that goes to a column.
 use rune::rune_json::{Value, json, parse_owned};
-use rune::{Color, Cursor, Drag, El, Phase, Shadow, Tx};
+use rune::{Color, Cursor, Drag, El, PayloadDragOutcome, Phase, Shadow, Tx};
 
 use crate::draw::is;
 use crate::ui::{Ui, act, say, string};
@@ -22,6 +22,11 @@ fn stays(place: &Value, carried: &str, slot: u64) -> bool {
     carried.get("column") == place.get("column") && (slot == at || slot == at + 1)
 }
 
+/// What a node says, with how what it carries begins or ends.
+fn with(tells: &Value, step: &str) -> Value {
+    Value::from(tells.as_array().unwrap_or(&[]).iter().cloned().chain([Value::from(step)]).collect::<Vec<_>>())
+}
+
 /// What the mouse can do with a node when it takes it, or leaves something in it, which has the color `lit` meanwhile. The `line` is where a card would go.
 pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color, line: Color) -> El {
     let follow = |what: Value| move |ui: &mut Ui, drag: &mut Drag, _: &mut Tx| {
@@ -36,14 +41,26 @@ pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color, line: Color) -> El 
     if let Some(what) = node.get("pull").cloned() {
         made = made.on_drag(follow(what)).cursor(Cursor::ResizeEw).focusable(false).preserve_focus_on_press(true);
     }
-    if let Some(what) = node.get("shifts").cloned() {
-        made = made.on_drag(follow(what)); // without moving it is still a click
-    }
     if let Some(what) = node.get("carries").cloned() {
         made = made.drag_payload(what.to_string()).drag_preview_opacity(0.95);
+        if let Some(tells) = node.get("tells").cloned() {
+            let end = tells.clone();
+            made = made.on_payload_drag_start(move |ui: &mut Ui, _, _| {
+                ui.by_keys = false;
+                act(&with(&tells, "start"));
+            }).on_payload_drag_end(move |_: &mut Ui, outcome, _| act(&with(&end, match outcome {
+                PayloadDragOutcome::Escaped => "escaped",
+                PayloadDragOutcome::Dropped => "dropped",
+                _ => "left",
+            })));
+        }
+    }
+    if let Some(to) = node.get("takes").and_then(|what| what.as_array()?.first()?.as_str()).map(|name| name.split(' ').next().unwrap_or(name).to_string()) {
+        made = made.accepts_payload(move |_: &Ui, carried| carried.downcast_ref::<String>().and_then(|carried| parse_owned(carried).ok()).is_some_and(|carried| string(&carried, "to") == to));
     }
     if let (Some(what), Some(place)) = (node.get("takes").cloned(), node.get("place").cloned()) {
-        let mine = (place.get("column").and_then(Value::as_u64).unwrap_or(0), string(&place, "side").to_string(), place.get("at").and_then(Value::as_u64).unwrap_or(0));
+        let mine = place.to_string();
+        let place_at = place.get("at").and_then(Value::as_u64).unwrap_or(0);
         let (here, over) = (mine.clone(), place.clone());
         made = made.on_payload_hover(move |ui: &mut Ui, hover, _| {
             if let (Some(at), Some(carried)) = (hover.point(), hover.downcast_ref::<String>()) {
@@ -63,14 +80,18 @@ pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color, line: Color) -> El 
             act(&Value::from(all));
         });
         if let Some((_, Some(slot))) = ui.line.as_ref().filter(|(at, _)| *at == mine) {
-            let end = if string(node.get("place").unwrap_or(&Value::Null), "side") == "under" || *slot > mine.2 { (None, Some(-1.0)) } else { (Some(-1.0), None) };
+            let end = if string(node.get("place").unwrap_or(&Value::Null), "side") == "under" || *slot > place_at { (None, Some(-1.0)) } else { (Some(-1.0), None) };
             made = made.child(rune::el().pin(Some(2.0), end.0, Some(2.0), end.1).h(2.0).radius(1.0).fill(line));
         }
     } else if let Some(what) = node.get("takes").cloned() {
         let key = string(node, "key").to_string();
         let mine = key.clone();
+        let tells = node.get("tells").filter(|_| node.get("carries").is_none()).cloned().unwrap_or_default();
         made = made.on_payload_hover(move |ui: &mut Ui, hover, _| {
             if hover.over() {
+                if ui.over != key {
+                    act(&tells);
+                }
                 ui.over = key.clone();
             } else if ui.over == key && ui.line.is_none() {
                 ui.over.clear();

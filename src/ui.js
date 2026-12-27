@@ -12,7 +12,7 @@ import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
 export { addressOf, pageOf, stepped } from "./view.js";
 
-export { LEAST_ROWS, saysOf, spotOf, without } from "./arrangement.js";
+export { LEAST_ROWS, spotOf, without } from "./arrangement.js";
 export { MODES } from "./center.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
 export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";

@@ -493,6 +493,10 @@ impl Drawing<'_> {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
         }
         made = drag::drag(node, made, self.ui, self.color("hover"), self.color("accent"));
+        if node.get("carries").is_some() && node.get("tells").is_some() {
+            let (tree, dark, fill) = (sides::bare(node), self.dark, self.color("raised")); // a row has no surface of its own, and the line where it goes is seen beside it
+            made = made.drag_preview_opacity(0.8).drag_ghost_offset(10.0, 0.0).drag_preview(move |ui: &Ui| embed(ui, &tree, dark).fill(fill).shadow(8.0, 24.0, Color::srgb(0).alpha(if dark { 0.55 } else { 0.16 })));
+        }
         if let Some(what) = node.get("scrolled").cloned() {
             let was = Cell::new(is(node, "far"));
             let early = Cell::new(node.get("early").cloned()); // once for each tree: at the very top it stays near after it gets more

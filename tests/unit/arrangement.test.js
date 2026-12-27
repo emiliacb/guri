@@ -65,7 +65,7 @@ test("two screens of a person show the same, nobody else sees it, and two change
   await one.ask("PUT /sidebars", { places: was });
   await until(() => Boolean(mine(two, "emilia").places));
   expect(mine(two, "emilia").places).toEqual(was);
-  for (const wrong of [{ part: "gone", side: "left" }, { part: "direct", side: "top" }, { part: "direct", with: "direct" }, { part: "direct", rows: 1 }, { part: "direct", folded: "yes" }, { favorite: 1 }]) await expect(one.ask("PATCH /sidebars", wrong)).rejects.toThrow();
+  for (const wrong of [{ part: "gone", side: "left" }, { part: "direct", side: "top" }, { part: "direct", with: "direct" }, { part: "direct", rows: 1 }, { part: "direct", folded: "yes" }, { favorite: 9999 }]) await expect(one.ask("PATCH /sidebars", wrong)).rejects.toThrow();
   await close(guri);
 });
 
@@ -91,6 +91,12 @@ test("any channel can be a favorite, in the order of the person, and one that th
   await screen.ask("PATCH /sidebars", { favorite: ids[2], before: ids[0] });
   expect(await favorites()).toEqual([ids[2], ids[0], ids[1]]);
   await ask(guri, "PATCH /channels/:channel", { channel: String(ids[0]), favorite: false });
+  await screen.ask("PATCH /sidebars", { favorite: ids[0], before: ids[1] });
+  expect(await favorites()).toEqual([ids[2], ids[0], ids[1]]);
+  await ask(guri, "PATCH /channels/:channel", { channel: String(ids[0]), favorite: false });
+  await screen.ask("PATCH /sidebars", { favorite: "@guri", before: null }); // with nothing written to it yet
+  expect((await favorites()).at(-1)).toBe(guri.channelId("guri/emilia"));
+  await ask(guri, "PATCH /channels/:channel", { channel: "@guri", favorite: false });
   guri.config.sidebars.emilia.favorites.push(9999);
   expect(await favorites()).toEqual([ids[2], ids[1]]);
   await close(guri);

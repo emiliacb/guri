@@ -542,7 +542,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     drawer: () => openList().shown(),
     /** What createSidebars() says of a side. */
     sidebar: sides.sidebar,
-    parts: sides.parts,
+    parts: sides.parts, moving: sides.moving,
     alone: sides.alone,
     news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
