@@ -114,7 +114,7 @@ test("with machines of their own for the agents, none of them gets anything of t
   guri.readPaths();
   expect(await use(guri, SEARCH)).toContain("for emilia");
   await guri.call("bash/run", { command: "true" }, { bot: "guri", person: "emilia", channel: guri.channelId("terminal") });
-  expect(boat.boxes).toHaveLength(1);
+  expect(boat.boxes).toHaveLength(2); // the one of the turn that searched, and the one of the command
   expect(JSON.stringify([boat.requests, boat.commands])).not.toMatch(/ACCESS-|REFRESH-|GOCSPX|for emilia|google/);
   const { boat: _, ...plugins } = guri.config.plugins;
   guri.saveConfig(guri.config = guri.opened = { ...guri.config, plugins });

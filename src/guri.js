@@ -98,6 +98,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
  *   - `began`: comes with the first `blocks` of a turn. When it began: the whole turn has the texts of then, or its provider would find other ones before what it said.
+ *   - `inside`: comes with the first `blocks` of a turn, if all of it runs in the machine of the bot: it goes on there when the gateway opens again.
  *   - `call`: one of those tools, by id. Without a `result` it has started but not finished.
  *   - `open`: comes with what a bot does in its turn. The messages up to `read` that it still has to answer in other channels: it is done with the rest.
  *   - `after`: comes with a `result`. What has to happen when the turn ends, and not in the middle of it.
@@ -117,6 +118,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
  * @property {Block[]} [blocks]
  * @property {number} [began]
+ * @property {boolean} [inside]
  * @property {string} [call]
  * @property {string} [result]
  * @property {boolean} [failed]
@@ -172,7 +174,17 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * brings: one step, with the same shapes for all of them. `key` is the one that the path says it needs, and `account` the one of who asks
  * if there is a path `account` next to it. It gets the conversation whole each time, and never runs the tools: it returns the ones it wants
  * with `stop` as "tool_use". To end it is "end_turn", or "refusal" if it will not answer. It throws a Fatal if trying again is useless, with `badAccount` if it is because of the account.
+ * A provider with a `key` can also have provider/<name>/request, which returns the `{ url, headers, body }` of a POST that asks it, and provider/<name>/response, which gets the
+ * `{ status, body }` that it was answered and returns or throws what `ask` would: then the request can leave from the machine of an agent.
  * @typedef {(request: { key?: string, account?: string, model: string, system: string, messages: ChatMessage[], tools: object[], effort: string, maxTokens: number, seconds: number }, who: Who) => Promise<{ content: Block[], stop: string }>} Ask
+ */
+/**
+ * What the path agent/<name>/turn does, if the agent has one: it says how to run its program once for a whole turn, in the machine of the bot, where it uses
+ * tools of its own. In `command`, {tools} is the address of the tools of guri, with MCP. Each line that it writes is a JSON, and the path agent/<name>/read gets
+ * in `line` the ones whose `type` is in `only`, and returns the `blocks` of a step, the `results` of its tools, or the `end`, which is its answer. What it has to
+ * remember for the next line it returns in `said`, and gets it back there.
+ * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) =>
+ *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[], callId: string } }} Whole
  */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */
 /** @typedef {{ call: ToolCall, row?: Seen }} OpenCall `row` exists once the call has started */
@@ -398,11 +410,11 @@ export class Guri extends Db {
     this.paths = paths;
     /** @type {[RegExp, string][]} what a request has to look like to be each path that is a route */
     this.routes = [...paths.keys()].filter((path) => path.includes(" ")).map((path) => [new RegExp(`^${path.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/:(\w+)/g, "(?<$1>[^/]+)")}$`), path]);
-    /** @type {{ name: string, path: string, agent?: string, account?: Path }[]} the models that the providers offer, and the ones of the agents that the plugins bring. The first path that has a model keeps it */
+    /** @type {{ name: string, path: string, agent?: string, account?: Path, turn?: Path }[]} the models that the providers offer, and the ones of the agents that the plugins bring. The first path that has a model keeps it */
     this.models = [...paths.values()].flatMap(({ path, models }) => {
       const [, kind, name] = path.match(ASK) ?? [];
       const agent = kind === "agent" ? name : undefined;
-      return (kind ? models ?? [agent].filter(Boolean) : []).map((model) => ({ name: model, path, agent, account: paths.get(path.replace(/ask$/, "account")) }));
+      return (kind ? models ?? [agent].filter(Boolean) : []).map((model) => ({ name: model, path, agent, account: paths.get(path.replace(/ask$/, "account")), turn: paths.get(path.replace(/ask$/, "turn")) }));
     });
   }
 
@@ -514,6 +526,13 @@ export class Guri extends Db {
   needAccounts(person, bots) {
     const account = this.accountsFor(person).find(({ bot, connected }) => !connected && bots.includes(bot));
     if (account) throw Object.assign(new Fatal(`connect your ${account.title} account first, in the accounts of your settings`), { account });
+  }
+
+  /** A text or a value without the keys of the gateway, which a command in a machine can have printed, or a provider in an error. */
+  clean(value) {
+    const keys = Object.values(this.keys).filter((key) => key?.length >= 8);
+    const hide = (text) => keys.reduce((rest, key) => rest.replaceAll(key, "[a secret]"), text);
+    return typeof value === "string" ? hide(value) : JSON.parse(JSON.stringify(value), (_, one) => typeof one === "string" ? hide(one) : one);
   }
 
   /** The account of a person for a model. When the gateway has just opened it waits for them to be connected again. */
