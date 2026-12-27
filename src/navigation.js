@@ -61,11 +61,6 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, pickFrom: (...what) => seeker.openList(...what), copy: (text) => copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
-  /** A channel inside the conversation with an agent is a task, and what is written is its goal. */
-  app.onGoal = (place, stays) => {
-    seeker.openList((text) => text.trim() ? [{ id: place, title: `Create ${place}`, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays }).catch(warn) }] : [], { heading: `The goal of ${place}`, hint: "what has to be true to end it" });
-    redraw();
-  };
   const peek = createPeeks(app, redraw);
   /** A channel inside the conversation with an agent is a task, and what is written is its goal. */
   app.onGoal = (place, stays) => {
@@ -73,6 +68,13 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   };
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => copy(text, copier) });
+
+  /** Who goes to a channel where they are not can subscribe to it, and it never happens on its own. */
+  app.onJoin = (path) => {
+    release();
+    seeker.openList(() => [{ id: path, title: `Subscribe to #${path}`, help: "", run: () => edit("PUT /channels/:channel/members/:name", { channel: path, name: state.person }).then((output) => output && go(`#${path}`)) }], { heading: "Subscribe", hint: "you are not in it yet" });
+    redraw();
+  };
 
   /** To a channel, or to the conversation with a person that is not there yet. */
   function go(channel) {

@@ -3,6 +3,24 @@
 /** What a person can choose for each channel, and how it is called. */
 export const LEVELS = { all: "All messages", mentions: "Only what is for me", nothing: "Nothing" };
 
+/** The same for an agent, which is subscribed to a channel unless it gets nothing there. */
+const AGENT_LEVELS = { ...LEVELS, mentions: "Only when named" };
+
+/**
+ * The options for the agents of a channel: what each one gets there, and the others, to subscribe one.
+ * @param {Record<string, string>} levels by the name of the agent
+ * @param {any[]} agents as the gateway gives them. One with an `account` cannot get all the messages
+ * @param {(agent: string, level?: string) => void} choose
+ */
+export function agentOptions(levels, agents, choose) {
+  const bots = agents.filter(({ name }) => levels[name]);
+  const others = bots.filter(({ name }) => levels[name] === "nothing");
+  return [
+    ...bots.filter((bot) => !others.includes(bot)).map(({ name, account }) => ({ title: `What @${name} gets`, is: "agent", inside: Object.entries(AGENT_LEVELS).filter(([level]) => !account || level !== "all").map(([level, title]) => ({ title, checked: level === levels[name], run: () => choose(name, level) })) })),
+    others.length > 0 && { title: "Subscribe an agent", is: "subscribe", inside: others.map(({ name }) => ({ title: `@${name}`, run: () => choose(name) })) },
+  ];
+}
+
 /**
  * The options for a row of a channel, the first one to have what the channel above has.
  * @param {{ alerts?: string, usual: string }} row
