@@ -2,13 +2,12 @@
 import { createPanel, when } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createChanges } from "./change.js";
-import { button, element } from "./element.js";
+import { button, element, named } from "./element.js";
 import { icon } from "./icon.js";
 import { keep } from "./keep.js";
 import { optionNode, updateOption } from "./option.js";
 import { phone } from "./phone.js";
 import { signs } from "./shortcuts.js";
-import { withHint } from "./tooltip.js";
 
 const ICONS = { profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 
@@ -46,11 +45,11 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
   const panel = createPanel({ app, redraw });
   const back = button("leave", "icon-button", icon("chevron-left", { size: 17 }));
   const list = element("div", "list");
-  const menu = element("nav", "sections", element("div", "top", withHint(back, "Back to the conversation", "Esc"), element("b", "", "Settings")), list);
+  const menu = element("nav", "sections", element("div", "top", named(back, "Back to the conversation"), element("b", "", "Settings")), list);
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
   const pages = element("div");
   const up = button("up", "icon-button", icon("chevron-left", { size: 17 }));
-  const body = element("section", "page", element("div", "top", withHint(up, "All the settings", "Esc"), element("b", "", "Settings")), problem, pages);
+  const body = element("section", "page", element("div", "top", named(up, "All the settings"), element("b", "", "Settings")), problem, pages);
 
   const opened = new Set(); // the ones of a list, by name
   const changes = createChanges({ panel, shortcuts, copy: on.copy, say(text) {

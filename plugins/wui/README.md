@@ -4,7 +4,7 @@ guri in a browser. The gateway serves it, on http://127.0.0.1:4821.
 
 ## From another computer
 
-It is plain HTTP: outside your computer, put TLS in front or keep it in a private network. The browser only shows notifications and copies on this computer or over HTTPS.
+It is plain HTTP: outside your computer, put TLS in front or keep it in a private network. The browser only shows notifications on this computer or over HTTPS.
 
 In `server` of `config.json`:
 

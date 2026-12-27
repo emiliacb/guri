@@ -509,3 +509,19 @@ test("the `asked` of a message that a person wrote is not the number of a routin
   at("2030-01-01T09:00");
   expect([id, guri.later.again("routines", { id, name: "x", since: Date.now() })]).toEqual([1, true]);
 });
+
+test("an agent delegates only what a person just wrote, and does itself what a routine or a chat asks", async () => {
+  const guri = createGuri();
+  const role = () => provider.requests.at(-1).system;
+  await routine(guri, "09:00 1d @guri check the mail");
+  await say(guri, "@guri book a hotel", "terminal", "ana");
+  expect(role()).toContain("You are the orchestrator");
+  await attend(guri, "2030-01-01T09:00");
+  expect(role()).toContain("No person just wrote to you");
+  expect(role()).not.toContain("You are the orchestrator");
+  provider.answers = [[["call", { path: "POST /channels", input: JSON.stringify({ channel: "@guri/find hotel", goal: "the hotel is found", text: "find it" }) }]], "done", "done"];
+  await say(guri, "@guri find a hotel", "guri/ana", "ana");
+  const inChat = provider.requests.filter(({ system }) => system.includes("You are in a chat with a goal"));
+  expect(inChat.length).toBeGreaterThan(0);
+  expect(inChat[0].system).not.toContain("You are the orchestrator");
+});

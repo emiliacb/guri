@@ -3,10 +3,11 @@ import { answersOf, blocksOf, dayName, isAgent, machineLines, pagesOf, pagesPath
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
+import { linkAndEmbed, shownIn } from "./embeds.js";
 import { drawQuoted } from "./quoting.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
-import { linkPages, messageNodes } from "./markdown.js";
+import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { drawTogether } from "./chats.js";
 import { createPagePreviews } from "./previews.js";
@@ -20,12 +21,12 @@ const timeOf = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit
 const ACTS = { Edit: "edit", Copy: "copy", Quote: "reply", Thread: "message", Changes: "clock", Save: "plus" }; // the icon of what can be done with a message
 
 /** The picture or the name of who wrote, which opens their profile. */
-const faceNode = (name, ...children) => Object.assign(button("profile", "face", ...children), { who: name, title: `Profile of ${name}` });
+const faceNode = (name, ...children) => Object.assign(button("profile", "face", ...children), { who: name, ariaLabel: `Profile of ${name}` });
 
-const actNode = (act, title, image, more = {}) => Object.assign(button(act, `icon-button ${act}`, icon(image, { size: 14 })), { ariaLabel: title, title, ...more });
+const actNode = (act, title, image, more = {}) => Object.assign(button(act, `icon-button ${act}`, icon(image, { size: 14 })), { ariaLabel: title, ...more });
 
 function messageNode() {
-  const acts = element("div", "message-acts", actNode("quote", "Quote", ACTS.Quote), actNode("thread", "Thread", ACTS.Thread), actNode("more", "What to do with it", "more", { ariaHasPopup: "menu" }), actNode("take", "Edit", "edit", { title: "Take it back to where it was written" }), actNode("remove", "Remove", "x"));
+  const acts = element("div", "message-acts", actNode("quote", "Quote", ACTS.Quote, { title: "Quote" }), actNode("thread", "Thread", ACTS.Thread, { title: "Thread" }), actNode("more", "What to do with it", "more", { ariaHasPopup: "menu" }), actNode("take", "Edit", "edit"), actNode("remove", "Remove", "x"));
   return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), button("find-quoted", "quoted"), element("div", "text"), button("thread", "answers"), acts, editsNode(), element("span", "unseen-text", "Waits")));
 }
 
@@ -65,9 +66,9 @@ function updateMessage(node, message, { again, picked, peek, doing, together, ta
   const isLinked = !child && text?.includes("[[") && pagesPath(app);
   const pages = isLinked ? pagesOf(app) : undefined;
   if (together) drawTogether(words, together, app);
-  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker, where, pages?.map(({ link }) => link)])) {
+  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker, where, pages?.map(({ link }) => link), isLinked && shownIn(app, text)])) {
     words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker }, previews)), ...(where ? [element("small", "quiet", where)] : []));
-    if (isLinked) linkPages(words, pages);
+    if (isLinked) linkAndEmbed(app, words, previews);
   }
 }
 

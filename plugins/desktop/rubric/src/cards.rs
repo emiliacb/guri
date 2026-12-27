@@ -1,4 +1,4 @@
-// Rubric 9eb45e6b4faac8efeaaa6d2560ff523c821f3de6, MIT (LICENSE). Made by build.js
+// Rubric 50f003f95a3d8e0f005139e8e96b9976c0b97a3a, MIT (LICENSE). Made by build.js
 //! The cards of the links: what a plugin says of a page or an address. Everything in them comes from the app, and nothing is asked to another site.
 use std::collections::HashMap;
 
@@ -20,6 +20,8 @@ pub struct Cards {
     /// The path of each question that is waited for, and when it was asked.
     asked: HashMap<u64, (String, f64)>,
     count: u64,
+    /// How high is what the app draws for each path, once it was seen.
+    heights: HashMap<String, f32>,
 }
 
 /// What is known of a path. One that waits or that failed is seen with only the words of its link.
@@ -38,6 +40,8 @@ struct Card {
     is_video: bool,
     /// The address leads to a picture, which is drawn as one and not as a card.
     is_picture: bool,
+    /// The app draws it.
+    is_drawn: bool,
     size: Option<[f32; 2]>,
 }
 
@@ -66,7 +70,7 @@ fn card_of(answer: &str) -> Option<Known> {
     let title = text(&answer, "title").filter(|title| !title.trim().is_empty())?;
     let side = |name| answer.get(name).and_then(Value::as_f64).map(|side| side as f32);
     let is = |name| answer.get(name).and_then(Value::as_bool) == Some(true);
-    Some(Known::Ready(Card { title: cut(&title, 300), text: cut(&text(&answer, "text").unwrap_or_default(), 1000), picture: text(&answer, "picture"), is_video: is("isVideo"), is_picture: is("isPicture"), size: side("width").zip(side("height")).map(|(width, height)| [width, height]) }))
+    Some(Known::Ready(Card { title: cut(&title, 300), text: cut(&text(&answer, "text").unwrap_or_default(), 1000), picture: text(&answer, "picture"), is_video: is("isVideo"), is_picture: is("isPicture"), is_drawn: is("isDrawn"), size: side("width").zip(side("height")).map(|(width, height)| [width, height]) }))
 }
 
 /// The app calls `options::answered`, which gives here what is for a card.
@@ -131,8 +135,20 @@ impl Field {
 }
 
 /// How high the card below a line is, with the space around it.
-pub(crate) fn height(field: &Field) -> f32 {
-    field.theme.card_height + space(field) * 2.0
+pub(crate) fn height(field: &Field, below: &Below) -> f32 {
+    field.cards.heights.get(&below.path).copied().unwrap_or(field.theme.card_height) + space(field) * 2.0
+}
+
+/// The one below a line, which the app draws if it said so.
+pub(crate) fn below<S: HasField>(state: &S, below: Below, colors: &Colors, is_dark: bool) -> El {
+    let field = state.field();
+    let is_drawn = matches!(field.cards.known.get(&below.path), Some(Known::Ready(card)) if card.is_drawn);
+    let Some(drawn) = is_drawn.then(|| state.drawn(&below.path, is_dark)).flatten() else { return draw::<S>(field, below, colors, false) };
+    let path = below.path;
+    let drawn = rune::col().key(format!("drawn {path}")).w_full().child(drawn).on_layout(move |state: &mut S, [.., height]| {
+        state.field_mut().cards.heights.insert(path.clone(), height);
+    });
+    rune::el().w_full().py(space(field)).child(drawn)
 }
 
 fn space(field: &Field) -> f32 {

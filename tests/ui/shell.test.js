@@ -56,7 +56,7 @@ test("everything can be done with only the mouse", async () => {
   await type("@");
   await click(".option", "guri");
   await type("hi");
-  await click("#tools .send");
+  await click("#box .send");
   await until(async () => (await thread()).includes("hello, person"), "the answer");
 
   await click('#header [aria-label^="What to do"]');
@@ -88,7 +88,7 @@ test("the button stops the work, and what waits can be written again or removed"
   await until(() => value('document.querySelectorAll("#thread .message.waiting").length === 1'), "the first one is gone");
   await click("#thread .message.waiting .remove");
   await gone("#thread .message.waiting");
-  await click("#tools .send");
+  await click("#box .send");
   await gone("#thread .work");
 });
 

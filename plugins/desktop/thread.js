@@ -52,13 +52,14 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, chats, 
   const alone = system && !person;
   const ring = key === chosen && !edits.isOn(message) && around(7, 11);
   const quoted = quote && row({ maxw: 600, pt: 2, pb: 3 }, quoteNode(quote, quote.channel ? { key: `quoted ${id}`, role: "button", label: `Go to what ${author} quotes`, do: ["find", quote.id, quote.channel] } : {}));
-  const change = canEdit(message) && iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { help: null, size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` });
-  const keeps = canKeep(app, message) && iconButton("plus", "Save this sticker", ["center", "follow", key, "s"], { size: 16, w: 26, h: 26, fill: "back", key: `keep ${id}` });
-  const acts = row({ pin: [-4, 0, null, null], hovered: true }, iconButton("reply", "Quote", ["answer", id, "q"], { size: 14, w: 26, h: 26, fill: "back", key: `quote ${id}` }), iconButton("message", "Thread", ["answer", id, "t"], { size: 14, w: 26, h: 26, fill: "back", key: `thread ${id}` }), change, keeps);
+  const change = canEdit(message) && iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` });
+  const keeps = canKeep(app, message) && iconButton("plus", "Save this sticker", ["center", "follow", key, "s"], { size: 16, w: 26, h: 26, fill: "back", key: `keep ${id}`, help: "Save sticker" });
+  const startsWithCode = again && said?.trimStart().startsWith("```"); // its button to copy would be below these
+  const acts = row({ pin: [startsWithCode ? -22 : -4, 0, null, null], hovered: true }, iconButton("reply", "Quote", ["answer", id, "q"], { size: 14, w: 26, h: 26, fill: "back", key: `quote ${id}`, help: "Quote" }), iconButton("message", "Thread", ["answer", id, "t"], { size: 14, w: 26, h: 26, fill: "back", key: `thread ${id}`, help: "Thread" }), change, keeps);
   // Gray until it is read.
   const faded = (node) => message.waiting && node ? { ...node, opacity: 0.55 } : node;
-  const act = (image, label, edited, props) => iconButton(image, label, ["take", id, edited], { size: 14, w: 26, h: 26, fill: "back", key: `${label} ${id}`, ...props });
-  const taking = message.waiting && row({ pin: [-4, 0, null, null], hovered: true }, author === app.state.person ? [act("edit", "Edit", true, { help: "Take it back to where it was written" }), act("x", "Remove", false, { help: null })] : change);
+  const act = (image, label, edited) => iconButton(image, label, ["take", id, edited], { size: 14, w: 26, h: 26, fill: "back", key: `${label} ${id}` });
+  const taking = message.waiting && row({ pin: [-4, 0, null, null], hovered: true }, author === app.state.person ? [act("edit", "Edit", true), act("x", "Remove", false)] : change);
   const waits = message.waiting && `Waits, ${author}: ${said}`; // the gray says it only to who sees
   const where = message.waiting && !app.work(app.state.channel) && busyWith(message);
   const words = chats ? [chats] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
@@ -75,7 +76,7 @@ export function workTree(work, ms) {
   if (!work) return undefined;
   const [doing, long] = workTexts(work, ms);
   return row({ gap: 8, h: 28, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(doing), long && text(long, { tabular: true, color: "quiet" }),
-    button("Stop", ["stop"], "", { small: true, ink: "quiet", icon: "stop", help: "Stop what it is doing", helpkeys: ["Esc"], key: "stop the work" }));
+    button("Stop", ["stop"], "", { small: true, ink: "quiet", icon: "stop", key: "stop the work" }));
 }
 
 const quietOf = (app) => app.work(app.state.channel) ? [] : machineLines(app.machines(app.state.channel));

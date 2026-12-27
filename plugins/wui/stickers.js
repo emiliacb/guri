@@ -33,9 +33,9 @@ export function createStickers({ app, send, remove, close }) {
   }
 
   function tileOf({ name, sticker }) {
-    if (!sticker) return Object.assign(button("new", "tile new", icon("plus", { size: 20 })), { title: "New sticker", ariaLabel: "New sticker" });
+    if (!sticker) return Object.assign(button("new", "tile new", icon("plus", { size: 20 })), { ariaLabel: "New sticker" });
     const tile = Object.assign(button("send", "tile", stickerNode(app, `:${name}:`, sticker, 64)), { title: `:${name}:`, ariaLabel: `Send ${name}` });
-    return Object.assign(element("div", "slot", tile, Object.assign(button("remove", "remove", icon("x", { size: 13 })), { title: "Remove", ariaLabel: `Remove ${name}` })), { name });
+    return Object.assign(element("div", "slot", tile, Object.assign(button("remove", "remove", icon("x", { size: 13 })), { ariaLabel: `Remove ${name}` })), { name });
   }
 
   function update(opening) {
@@ -70,5 +70,5 @@ export function createStickers({ app, send, remove, close }) {
   });
   popover.addEventListener("openchange", ({ detail }) => { if (!detail.value && detail.reason !== "imperative") close(); });
 
-  return { toggle: (anchor) => popover.api.isOpen() ? leave() : open(anchor), update };
+  return { isOpen: () => popover.api.isOpen(), toggle: (anchor) => popover.api.isOpen() ? leave() : open(anchor), update };
 }
