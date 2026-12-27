@@ -23,6 +23,7 @@ function openWeb() {
     async fetch(request) {
       web.from.push(request.headers.get("x-key") === KEY ? "machine" : "a wrong key");
       web.bodies.push(await request.text());
+      await web.held;
       if (web.refuses) return new Response(`no, ${KEY}`, { status: 401 });
       return Response.json(next());
     },
@@ -81,6 +82,7 @@ test("the machine starts with the message, and the calls to the model leave from
   expect(web.bodies[1]).toContain("bash_seconds"); // a tool of guri ran in the gateway
   expect(boat.commands.filter(({ detached }) => detached)).toHaveLength(1);
   expect(boat.commands.some(({ stdin }) => stdin?.includes(KEY))).toBe(true);
+  expect(boat.commands.filter(({ command }) => command.includes("/turn/1.new")).every(({ command }) => command.includes("umask 077"))).toBe(true); // for @claude it has a token
   expect(inCommands()).not.toContain(KEY);
   expect([...withKey(boat.root), ...withKey(guri.dir)]).toEqual([]);
   close(guri);
@@ -105,6 +107,17 @@ test.each([
   await settle(guri);
   expect(web.from).toEqual(["gateway", "gateway"]);
   expect(boat.commands.filter(({ detached }) => detached)).toHaveLength(1); // the turn runs there all the same
+  expect(sent()).not.toContain(KEY);
+  close(guri);
+}, 30_000);
+
+test("the key does not get into a machine where something ran for a message from another service", async () => {
+  const guri = open();
+  guri.send("@web run it", { channel: guri.channelId("web/emilia"), author: "emilia", via: { bridge: "telegram", from: "1", to: "1" } });
+  await until(() => web.bodies.length === 1, "it is asked", 20_000);
+  await settle(guri);
+  await say(guri, "and now from a screen", "web/emilia");
+  expect(web.from).toEqual(["gateway", "gateway"]);
   expect(sent()).not.toContain(KEY);
   close(guri);
 }, 30_000);
@@ -139,13 +152,35 @@ test("a compaction leaves from the machine while it is on, and from the gateway 
   }
 }, 40_000);
 
-test("a long conversation goes in by parts, and nothing of it is left there", async () => {
+const requestFiles = () => readdirSync("/tmp").filter((name) => name.startsWith("guri-request-"));
+
+test("a long conversation goes in by parts with each character whole, and nothing of it is left there", async () => {
+  const before = new Set(requestFiles());
+  for (const start of ["", "a"]) { // so in one of the two a part would end in the middle of one
+    const guri = open();
+    const long = start + "😀".repeat(1_100_000);
+    expect(await say(guri, long, "web/emilia")).toBe("ok");
+    expect(web.from).toEqual(["machine"]);
+    expect(web.bodies[0]).toContain(long);
+    close(guri);
+    if (!start) { boat.close(); web.close(); }
+  }
+  expect(requestFiles().filter((name) => !before.has(name))).toEqual([]);
+}, 60_000);
+
+test("a stop while the model is asked leaves no request there, no file and no key in a message", async () => {
   const guri = open();
-  const before = new Set(readdirSync("/tmp").filter((name) => name.startsWith("guri-request-")));
-  const long = "long ".repeat(500_000);
-  expect(await say(guri, long, "web/emilia")).toBe("ok");
-  expect(web.from).toEqual(["machine"]);
-  expect(web.bodies[0].length).toBeGreaterThan(long.length);
-  expect(readdirSync("/tmp").filter((name) => name.startsWith("guri-request-") && !before.has(name))).toEqual([]);
+  const before = new Set(requestFiles());
+  const answer = Promise.withResolvers();
+  web.held = answer.promise;
+  const asking = () => Bun.spawnSync(["pgrep", "-f", "const sent = file"]).stdout.toString();
+  const said = say(guri, "long ".repeat(300_000), "web/emilia");
+  await until(() => web.bodies.length, "it is asked", 20_000);
+  expect(asking()).not.toBe("");
+  await guri.call("DELETE /channels/:channel/turn", { channel: "web/emilia" }, { person: "emilia" });
+  expect(await said).toBe("emilia stopped web.");
+  await until(() => !asking() && requestFiles().every((name) => before.has(name)), "nothing is left", 10_000);
+  expect(saved(guri)).not.toContain(KEY);
+  answer.resolve();
   close(guri);
-}, 30_000);
+}, 40_000);

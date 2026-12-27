@@ -22,7 +22,7 @@ request.end(sent);
 
 /**
  * Whether the key of the owner can go into the machine of a turn. Any command that runs there could read it, so only where nobody else can write to
- * the agent, and only for what the owner wrote on a screen of guri, not another person or whoever is in another service.
+ * the agent, and only if nothing there was written by another person or from another service.
  */
 function isOnlyOwner(guri, channel, rows, who) {
   const owner = guri.owner();
@@ -30,7 +30,11 @@ function isOnlyOwner(guri, channel, rows, who) {
   const places = guri.channelPath(channel).split("/").map((_, i, names) => names.slice(0, i + 1).join("/"));
   const canWrite = (name) => places.every((one) => !guri.isPrivate(one) || guri.isIn(name, one));
   if (guri.agents().some(({ name, model }) => !model && name !== owner && canWrite(name))) return false;
-  return [...rows, ...guri.attention.causesOf(askedIn(rows))].every(({ author, content }) => !content.via && (author === owner || Boolean(guri.agent(author)?.model)));
+  // What another service started can still run in the machine of a later turn, so one message from there in the channel is enough, also in what opened a chat.
+  if (guri.find("m.channel = ? AND m.content ->> '$.via.bridge' IS NOT NULL", channel).length) return false;
+  const first = guri.find("m.id = (SELECT MIN(id) FROM messages WHERE channel = ?)", channel);
+  const causes = [...first, askedIn(rows)].flatMap((message) => [message, ...guri.attention.causesOf(message)]);
+  return [...rows, ...causes].every(({ author, content }) => !content.via && (author === owner || Boolean(guri.agent(author)?.model)));
 }
 
 /**
@@ -51,7 +55,11 @@ export async function senderFor(guri, channel, rows, who) {
     // A long conversation goes in by parts to a file that only its user can read, without the key.
     const file = body.length > INPUT_CHARS ? `/tmp/guri-request-${crypto.randomUUID()}` : undefined;
     try {
-      for (let at = 0; file && at < body.length; at += INPUT_CHARS) await run(["/bin/sh", "-c", `umask 077; cat >> ${file}`], body.slice(at, at + INPUT_CHARS));
+      for (let at = 0, end; file && at < body.length; at = end) {
+        end = at + INPUT_CHARS;
+        if (body.codePointAt(end - 1) > 0xffff) end--; // half of a character would arrive as another one
+        await run(["/bin/sh", "-c", `umask 077; cat >> ${file}`], body.slice(at, end));
+      }
       return JSON.parse(await run(["node", "-e", SCRIPT], JSON.stringify({ url, headers, file, body: file ? undefined : body })));
     } finally {
       if (file) await guri.call("program/run", { command: ["rm", "-f", file], seconds: 30 }, { ...who, signal: undefined }).catch(() => {});
