@@ -71,7 +71,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `text`: what somebody said. From a bot it also ends its turn, and it is empty when it chose not to answer.
  *   - `system`: comes with the `text` that answers a command, or that says what went wrong. The bot saves it, but it is not the bot who speaks.
  *   - `failed`: comes with a `system` text when what a person asked for did not end well, or with a `result`.
- *   - `by`: comes with a `failed` text. The person who stopped the bot.
+ *   - `by`: comes with a `failed` text. Who stopped the bot: a person, or the agent that opened the task.
  *   - `asked`: the id of the message that made a bot write this one, which can be in another channel. In one of a person, they did not write it now: a plugin did, in their name.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
@@ -181,7 +181,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {Work} [work] the turn of the command or the tool
  * @property {{ id: number, person: string, token: string }} [screen] the session of the request
  * @property {string} [address] where the request comes from
- * @property {AbortSignal} [signal] it is aborted when a person stops the turn. What takes long should end then, because nobody waits for it anymore
+ * @property {AbortSignal} [signal] it is aborted when somebody stops the turn. What takes long should end then, because nobody waits for it anymore
  */
 
 /**
