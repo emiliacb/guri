@@ -125,6 +125,16 @@ test("the titles of a page that is shown inside another one are not titles of th
     await mode(how);
     await until(async () => await listed() === "Monday,Friday", how);
   }
+  const left = () => value('document.querySelector(".wiki h1").getBoundingClientRect().left');
+  const sees = (how) => until(async () => await value('getComputedStyle(document.querySelector(".outline")).visibility') === how, how);
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the list
+  await click(".outline-button[aria-pressed=true]"); // beside Edit
+  await sees("hidden");
+  const at = await left();
+  await click(".outline-button[aria-pressed=false]");
+  await sees("visible");
+  expect(await left()).toBe(at); // the text does not move
+  await cdp("Emulation.clearDeviceMetricsOverride");
 });
 
 test("nothing failed in the page", () => expect(errors).toEqual([]));
