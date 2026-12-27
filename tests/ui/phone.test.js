@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addPlugin, addTasks, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, clickOn, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri);
+const { cdp, click, clickOn, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
 const tasks = {};
 const seen = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
 const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(${seen(selector)}.getBoundingClientRect())`);
@@ -44,8 +44,8 @@ test("the button to log in can be reached on a phone that is on its side, with t
   expect((await boxOf("#door .primary")).bottom).toBeLessThanOrEqual(200);
   await size(1300, 760);
   await login();
-  await size(390, 760);
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await size(390, 760);
   await gone("#left");
 });
 
@@ -229,7 +229,7 @@ test("a table or a code that goes on at the right shows it, and the date of a ro
   guri.send("|" + " a |".repeat(8) + "\n|" + "---|".repeat(8) + "\n|" + " word |".repeat(8) + "\n\n```js\n" + "long(); ".repeat(20) + "\n```", { channel: guri.channelId("sales"), author: "emilia" });
   await visit("sales");
   await has("#thread .wide");
-  expect(await value('[...document.querySelectorAll("#thread .wide")].map((one) => getComputedStyle(one).getPropertyValue("--fade-right"))')).toEqual(["16px", "16px"]);
+  await until(() => value('[...document.querySelectorAll("#thread .wide")].map((one) => getComputedStyle(one).getPropertyValue("--fade-right")).join() === "16px,16px"'), "both show it");
   await openSide("left");
   await tap("#left .here");
   await tap(".views .item", "Dates");
