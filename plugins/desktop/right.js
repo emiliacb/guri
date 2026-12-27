@@ -5,9 +5,9 @@ import { FLOATING, act, avatar, badge, col, dot, icon, iconButton, row, text } f
 const DRAWER = 300;
 
 /** All the agents, or one. It is over the chats and over a board. */
-export function agentTabs(app, tabs, isChosen, maxw) {
+export function agentTabs(app, tabs, isChosen, maxw, h = 46) {
   return row({ key: "agents", scroll: "x", drags: true, shrink: true, maxw, gap: 2, role: "navigation", label: "Agents" }, tabs.map(({ title, path, current, news }) => row({
-    key: `agent ${path ?? "all"}`, h: 46, minw: 46, radius: 12, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: `The work of ${path ?? "all the agents"}`, checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ring: isChosen }),
+    key: `agent ${path ?? "all"}`, h, minw: 46, radius: 12, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: `The work of ${path ?? "all the agents"}`, checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ring: isChosen }),
   }, path ? avatar(app, path, 32) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(5, 5, { key: `needs ${path}`, label: `${path} needs you`, role: "status" }))));
 }
 
@@ -40,12 +40,12 @@ export function rightTree(app, { tabs, rows, note, current, chosen, onBar }, wid
   const folds = rows.filter(({ header }) => header);
   return col({ moves, w: over ? DRAWER : width, tall: true, pl: 1, fill: "side", sides: [0, 0, 0, 1], ...(over && { shadow: FLOATING }), role: "complementary", label: "What the agents do" },
     over && row({ h: 52, pr: 10, wide: true, end: true }, iconButton("panel-right", "Hide the right sidebar", ["side", "right"])),
-    row({ ...(over ? { h: 53, pb: 7 } : { h: 52, pt: 2, pb: 4 }), px: 10, wide: true, drag: true, sides: [0, 0, 1, 0] }, agentTabs(app, tabs, onBar)),
+    row({ h: 52, py: 6, px: 10, wide: true, drag: true, sides: [0, 0, 1, 0] }, agentTabs(app, tabs, onBar, undefined, 39)),
     talk && talkRow(talk, rows.indexOf(talk) === current, rows.indexOf(talk) === chosen),
     col({ key: "work list", scroll: "y", grow: 1, basis: 0, px: 10, pt: 8, pb: 10, wide: true },
       note && text(note, { key: "nothing", enter: "line", size: 13, color: "quiet", px: 8, py: 6 }),
       ["needs", "working", "stopped", "goals"].map(partOf)),
-    folds.length > 0 && col({ key: "folded", enter: "line", scroll: "y", wide: true, px: 10, pt: 7, pb: 8, maxh: 300, sides: [1, 0, 0, 0] }, folds.map((fold) => [
+    folds.length > 0 && col({ key: "folded", enter: "line", scroll: "y", wide: true, px: 10, pt: 7, pb: 8, maxh: 300 }, folds.map((fold) => [
       row({ key: `work ${fold.part}`, h: 28, px: 8, gap: 4, radius: 8, wide: true, group: true, role: "button", label: `${fold.title}, ${fold.count}`, expanded: !fold.folded, ...(rows.indexOf(fold) === chosen && { ring: true }), do: ["row", fold.id, "right"] },
         icon("chevron-down", { size: 13, lit: "text", turn: fold.folded ? -90 : 0 }), text(fold.title, { size: 12, weight: 600, color: "quiet", lit: "text" }), fold.folded && text(fold.count, { size: 10, weight: 500, tabular: true, color: "quiet", lit: "text", pl: 4 })),
       rows.filter((one) => one.part === fold.part && !one.header).map(draw)])));
