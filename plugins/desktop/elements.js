@@ -1,6 +1,6 @@
 /**
  * What a tree is made of. draw.rs makes each node, and these are all the names that one can have:
- *   - t: row, col, text, field, note, which is the field of Rubric, icon, image, table, which has so many `columns`, or part, which is the tree of that name. sides has both sidebars and what is between them, places what one of them has, as `group`s with the `head` of each part, and lights the room for the buttons of the window: sides.js makes them. `in` is what it has inside, and `key` names it.
+ *   - t: row, col, text, field, note, which is the field of Rubric, icon, image, table, which has so many `columns`, or part, which is the tree of that name. sides has both sidebars and what is between them, places what one of them has, as `group`s with the `head` of each part, lights the room for the buttons of the window, and tools what is at the end of the header: sides.js makes them. `in` is what it has inside, and `key` names it.
  *   - its place: w h minw minh maxw maxh grow shrink basis pad px py pt pr pb pl gap wide tall whole middle center baseline end between flow,
  *     `pin` with the distance to each side, `over` with the `key` that it goes next to, which is "selection" for where what is selected in the field of Rubric starts, and `scroll`: y, x, or end when it stays at its end.
  *   - its look: fill hover color border edge focused glow sides radius shadow opacity size weight line track mono tabular italic wrap pretty anywhere mid right cut lines, clips (what goes out of it is not seen), `group` with `hovered` and

@@ -1,7 +1,7 @@
 //! What a frame does with the parts: each spring goes on a bit, and what is drawn follows without drawing the window again.
 use rune::Tx;
 
-use crate::places::{AIR, Group, LIGHTS, Places, SPACE, Side, side_name};
+use crate::places::{AIR, Group, LIGHTS, Places, SPACE, Side, TOP, side_name};
 use crate::spring::{FADE, How, MOVE, Spring};
 
 fn air_over(group: &Group, before: Option<&Group>) -> f32 {
@@ -189,12 +189,15 @@ impl Places {
         let beside = |side: &Side| if side.over { 0.0 } else { side.out.x };
         let [left, right] = &self.sides;
         let (a, b) = (beside(left) - if left.is_in { left.wide } else { 0.0 }, beside(right) - if right.is_in { right.wide } else { 0.0 });
-        self.path_at.set([if left.is_in { a } else { a.max(LIGHTS) - LIGHTS }, 0.0]);
+        let path = if left.is_in { a } else { a.max(LIGHTS) - LIGHTS };
+        self.path_at.set([path, 0.0]);
+        self.tools_at.set([-path - b, 0.0]);
         self.mid_at.set([(a - b) / 2.0, 0.0]);
         self.veil.set(self.sides.iter().filter(|side| side.over).map(|side| side.out.x / side.wide).fold(0.0, f32::max));
         let full: Vec<String> = self.parts.iter().filter(|part| part.is_full()).flat_map(|part| part.group.ids.clone()).collect();
         for fly in &self.flies {
-            fly.publish(full.contains(&fly.id));
+            let floor = self.part_of(&fly.id).map_or(f32::MAX, |part| TOP + self.sides[part.group.side].seen);
+            fly.publish(full.contains(&fly.id), floor);
         }
     }
 }

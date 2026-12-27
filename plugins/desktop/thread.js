@@ -34,11 +34,11 @@ function cardNode(app, { id, name, status, count, last }, { who, opened, author,
 const isAsked = ({ person, content }) => person && !content.child;
 
 /** The last message of a person above the screen, as the others are drawn but cut to one line. The window cannot say how far it went, so this is a copy. */
-function pinnedNode(app, { id, author, at, content: { text: said, images, sticker } }) {
+function pinnedNode(app, wide, { id, author, at, content: { text: said, images, sticker } }) {
   const [first = images?.length ? "[image]" : sticker ? "[sticker]" : "", ...rest] = said.split("\n").filter((line) => !line.trimStart().startsWith("```")).map(previewOf).filter(Boolean);
   return col({ key: "pinned", pin: [0, 0, null, 0], h: PINNED, px: 20, pt: 14, middle: true, fill: "back", sides: [0, 0, 1, 0], role: "button", label: `${author}: ${said}`, do: ["center message", id] },
     col({ pin: [PINNED, 0, null, 0], h: 24, fading: "back" }), // the fade of what scrolls, which here begins below it
-    row({ maxw: WIDE, wide: true, gap: 12, middle: false }, col({ w: 34 }, avatar(app, author, 34)), col({ grow: 1, basis: 0, shrink: true },
+    row({ maxw: wide, wide: true, gap: 12, middle: false }, col({ w: 34 }, avatar(app, author, 34)), col({ grow: 1, basis: 0, shrink: true },
       row({ gap: 8, baseline: true, middle: false }, text(author, { size: 15, line: 20.25, weight: 600 }), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet" })),
       text(rest.length ? `${first} …` : first, { size: 15, line: 22.5, cut: true }))));
 }
@@ -90,9 +90,9 @@ function emptyNode(app) {
 /**
  * @param {any} app
  * @param {any[]} messages the ones to draw
- * @param {{ picked?: number, chosen?: string, size: number, far: boolean, passed: Set<number>, top: number, edits: any, open: (key: string) => boolean, peek: (child: any) => any }} how the subchannel and the message that the arrows chose, how many are drawn, whether the end is far, the messages above the screen, where it begins, what createEdits() gives, whether a group of chats is open, and what createPeeks() gives
+ * @param {{ wide: number, picked?: number, chosen?: string, size: number, far: boolean, passed: Set<number>, top: number, edits: any, open: (key: string) => boolean, peek: (child: any) => any }} how `wide` it can be, the subchannel and the message that the arrows chose, how many are drawn, whether the end is far, the messages above the screen, where it begins, what createEdits() gives, whether a group of chats is open, and what createPeeks() gives
  */
-export function threadTree(app, messages, { picked, chosen, size, far, passed, top, edits, open, peek }) {
+export function threadTree(app, messages, { wide, picked, chosen, size, far, passed, top, edits, open, peek }) {
   const work = app.work(app.state.channel);
   const items = withChats(threadOf(messages, Boolean(work)));
   const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, chats, at }) => {
@@ -107,6 +107,6 @@ export function threadTree(app, messages, { picked, chosen, size, far, passed, t
   const pinned = messages.slice(-size).findLast((one) => isAsked(one) && passed.has(one.id));
   return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], far, ...(items.length > size && { early: ["before"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
-      isEmpty ? [emptyNode(app), machines] : col({ maxw: WIDE, wide: true, together: true, key: "messages" },
-        nodes, machines))), pinned && pinnedNode(app, pinned));
+      isEmpty ? [emptyNode(app), machines] : col({ maxw: wide, wide: true, together: true, key: "messages" },
+        nodes, machines))), pinned && pinnedNode(app, wide, pinned));
 }

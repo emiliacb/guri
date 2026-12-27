@@ -93,8 +93,8 @@ impl Fly {
         self.fades.as_ref().map_or(!self.is_held && sides_still && [&self.x, &self.y, &self.scale, &self.tab, &self.up].iter().all(|spring| spring.still()), Spring::still)
     }
 
-    /// One surface alone, that goes from the size of the part to the size of its tab. Where the others are only icons the name of the tab goes away with it.
-    pub fn publish(&self, is_among_icons: bool) {
+    /// One surface alone, that goes from the size of the part to the size of its tab. Where the others are only icons the name of the tab goes away with it. Below the `floor` its sidebar shows no rows, so there they come and go with it.
+    pub fn publish(&self, is_among_icons: bool, floor: f32) {
         let (m, up, s) = (self.tab.x.clamp(0.0, 1.0), self.up.x.clamp(0.0, 1.0), self.scale.x);
         let off = (self.grab[0] - self.pill_wide + 10.0).max(0.0) * if self.is_held { 1.0 } else { up };
         let [x, y] = self.grab.map(|grab| grab * (1.0 - s));
@@ -117,7 +117,8 @@ impl Fly {
         for (i, (_, top, high, alpha)) in self.rows.iter().enumerate() {
             let more = if count > KEEP && i + 1 >= KEEP { if i + 1 == KEEP { 1.0 - 0.6 * up } else { (1.0 - 2.0 * up).max(0.0) } } else { 1.0 };
             let inside = if m > 0.0 { ((under - at[1] - (ROW + SPACE + top + high * 0.7) * mix(s, 1.0)) / 10.0).clamp(0.0, 1.0) } else { 1.0 };
-            alpha.set(more * inside);
+            let is_under = self.y.x + at[1] + (ROW + SPACE + top + high) * s > floor;
+            alpha.set(more * inside * if is_under { (up * 1.5).min(1.0) } else { 1.0 });
         }
     }
 }

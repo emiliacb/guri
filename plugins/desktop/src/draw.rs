@@ -221,6 +221,7 @@ impl Drawing<'_> {
             "sides" => return self.sides(node),
             "places" => return self.places(node),
             "lights" => return self.lights(),
+            "tools" => return self.tools(node),
             "row" => rune::row(),
             "text" => match node.get("runs").and_then(Value::as_array) {
                 Some(runs) => self.runs(runs, size).font(self.font(node)),

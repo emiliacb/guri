@@ -1,7 +1,6 @@
 /** Where the person writes: the place that it goes to, what waits to be read, the field and its buttons. */
 import { canEdit } from "guri/ui";
 import { FLOATING, button, choiceNode, col, icon, iconButton, quoteNode, row, space, text } from "./elements.js";
-import { WIDE } from "./thread.js";
 
 function waitingRow(message, isMine, person, where) {
   const { id, author, content } = message;
@@ -23,9 +22,9 @@ function wordsNode(app, { items, chosen }) {
 
 /**
  * @param {any} app
- * @param {{ written: string, words?: any, waiting: any[], busyWith: (message: any) => string | undefined, far: boolean, hint?: string, quoted?: any, over?: any, ways?: { text: string }[], away: boolean, wide?: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when the left sidebar has them, and how `wide` it can be
+ * @param {{ written: string, words?: any, waiting: any[], busyWith: (message: any) => string | undefined, far: boolean, hint?: string, quoted?: any, over?: any, ways?: { text: string }[], away: boolean, wide: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when the left sidebar has them, and how `wide` it can be
  */
-export function composerTree(app, { written, words, waiting, busyWith, far, hint, quoted, over, ways = [], away, wide = WIDE }) {
+export function composerTree(app, { written, words, waiting, busyWith, far, hint, quoted, over, ways = [], away, wide }) {
   const { state } = app;
   const name = app.titleOf(state.channel ?? state.to);
   const host = app.host(state.channel ?? state.to);

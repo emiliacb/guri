@@ -48,6 +48,11 @@ impl Drawing<'_> {
         rune::el().w(if self.ui.places.sides[0].is_in { 0.0 } else { LIGHTS }).min_w(if self.ui.places.sides[0].is_in { 0.0 } else { LIGHTS }).h(1.0)
     }
 
+    /// What is at the end of the header, which stays beside the right sidebar while it comes and goes.
+    pub(super) fn tools(&self, node: &Value) -> El {
+        rune::row().gap(PAD).items_center().children(children(node).iter().map(|child| self.node(child))).live_offset(&self.ui.places.tools_at)
+    }
+
     /// What scrolls in a sidebar. The mouse takes a title here, because this stays while the title goes to another side.
     pub(super) fn places(&self, node: &Value) -> El {
         let i = usize::from(string(node, "side") == "right");

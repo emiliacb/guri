@@ -24,11 +24,13 @@ import { createSettings } from "./settings.js";
 import { DRAWER, sideTree } from "./sides.js";
 import { pageKey } from "./pages.js";
 import { createStickers } from "./stickers.js";
-import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
+import { PAGE, WIDE, machinesTree, threadTree, workTree } from "./thread.js";
 import { NOTE, createWriter } from "./writer.js";
 
 const MOVES_MS = 200; // what motion.rs says that the slowest line of a list takes
 const ASKED_MS = 1000; // a board that opens shows what it had, until it has what it asked for
+const LEAST = 420; // how wide a conversation is, also where that is not enough room for it
+const AROUND = 40; // what it has at its sides
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
@@ -106,6 +108,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     else state.hidden[where] = false;
   }
 
+  const arranges = { title: "Sidebars…", image: "sliders", run: () => places.act("open") };
   const passed = new Set(); // the messages that start above the screen
 
   const isNarrow = () => window.width < NARROW;
@@ -198,13 +201,14 @@ export function createChat({ app, window, image, address, saved, save }) {
     window.show("work", workTree(app.work(channel), work.lasts(channel)));
     window.show("machines", machinesTree(app));
     const room = window.width - (open.left ? edges.width("left") : 0) - (right ? edges.width("right") : 0);
+    const wide = Math.max(LEAST, Math.min(WIDE, window.width - AROUND - (isNarrow() ? 0 : widthOf("right")) - widthOf("left"))); // as with both sidebars, so its lines stay while one comes or goes
     const goal = !center.isAlone() && goalTree(app);
     const isHome = !shownView && channel === null;
-    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: left.focused, ...(isHome && { wide: HOME }) });
+    const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: left.focused, wide: isHome ? HOME : wide });
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       { t: "sides", ...places.now(), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },
         headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), keys: keysOf("sidebar"), search: keysOf("search"), room }),
-        col({ key: "said", grow: 1, basis: 0, wide: true }, goal, isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree({ ...app, previews: previews.inMessages }, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer])),
+        col({ key: "said", grow: 1, basis: 0, wide: true }, goal, isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree({ ...app, previews: previews.inMessages }, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { wide, picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer])),
       open.right && !right && col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", do: ["side", "right"] }), // not a modal, which would take the keys from the field
       ...sides.trees()].filter(Boolean) },
       toast(), places.toast()));
@@ -305,7 +309,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     part: (id) => navigation.click(SIDES.find((where) => navigation.parts.now()[where].flat().includes(id)), `part ${id}`),
     undo: places.undo,
     sidebars: (...what) => places.act(...what),
-    door: (where) => menu.open("", () => places.imaged([...navigation.parts.door(where), [{ title: "Sidebars…", image: "sliders", run: () => places.act("open") }]]), { key: `door ${where}`, align: where === "left" ? "start" : "end" }),
+    door: (where) => menu.open("", () => places.imaged([navigation.parts.door(where).flat().toSpliced(-1, 0, arranges)]), { key: `door ${where}`, align: where === "left" ? "start" : "end" }),
     options: (id, key, where) => openOptions(id, where, { key, align: where ? "start" : "end" }),
     menu: (...what) => menu.act(...what),
     naming: (what) => naming[what](),
@@ -348,7 +352,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       else if (what !== "press") writing[what](page);
       else if (!writing.press(value) && value === "escape") focus = "";
     },
-    me: () => menu.open(state.person, () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, { title: "Sidebars…", image: "sliders", run: () => places.act("open") }, { ...navigation.parts.resets, image: "reply" }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
+    me: () => menu.open(state.person, () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     host: () => menu.open("", () => [app.hosts(state.channel ?? state.to)], { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {

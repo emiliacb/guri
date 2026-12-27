@@ -228,13 +228,14 @@ pub struct Places {
     pub calm: Cell<bool>,
     pub last: Option<f64>,
     pub path_at: Live<[f32; 2]>,
+    pub tools_at: Live<[f32; 2]>,
     pub mid_at: Live<[f32; 2]>,
     pub veil: Live<f32>,
 }
 
 impl Default for Places {
     fn default() -> Self {
-        Self { sides: [Side::new(), Side::new()], parts: Vec::new(), gone: Vec::new(), flies: Vec::new(), hand: None, pull: None, pressed: None, held: None, groups: Vec::new(), said: 0, went: 0, reveals: None, keys: 0, size: Cell::new([0.0; 2]), calm: Cell::new(false), last: None, path_at: Live::new([0.0; 2]), mid_at: Live::new([0.0; 2]), veil: Live::new(0.0) }
+        Self { sides: [Side::new(), Side::new()], parts: Vec::new(), gone: Vec::new(), flies: Vec::new(), hand: None, pull: None, pressed: None, held: None, groups: Vec::new(), said: 0, went: 0, reveals: None, keys: 0, size: Cell::new([0.0; 2]), calm: Cell::new(false), last: None, path_at: Live::new([0.0; 2]), tools_at: Live::new([0.0; 2]), mid_at: Live::new([0.0; 2]), veil: Live::new(0.0) }
     }
 }
 

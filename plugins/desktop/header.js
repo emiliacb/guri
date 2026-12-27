@@ -50,10 +50,9 @@ export function headerTree(app, { left, right, news, empty, center, naming, filt
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),
     (!about || naming) && space(),
-    filters,
-    room < 640 ? iconButton("search", "Search", ["seek", "", "search"], { key: "search", helpkeys: [search] })
+    { t: "tools", in: [filters, room < 640 ? iconButton("search", "Search", ["seek", "", "search"], { key: "search", helpkeys: [search] })
       : row({ key: "search", w: 200, h: 32, px: 10, gap: 8, radius: 8, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Search…", do: ["seek", "", "search"] },
         icon("search", { size: 15 }), text("Search…", { size: 13.5, color: "quiet", grow: 1, basis: 0, shrink: true, cut: true }), text(search, { size: 12, color: "faint" })),
     channel && iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", helpkeys: ["⌃O"] }),
-    sideButton("right", right, news.right, "⌃⌘R", empty.right));
+    sideButton("right", right, news.right, "⌃⌘R", empty.right)].filter(Boolean) });
 }

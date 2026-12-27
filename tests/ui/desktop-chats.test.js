@@ -48,7 +48,7 @@ test("each chat is in its part, and not at the left", async () => {
 });
 
 test("the buttons of the sidebars are the first and the last of the header, also when they are hidden", async () => {
-  const labels = () => { const { in: all } = desktop.nodes().find((node) => node.key === "header"); return [all[0].in.at(-1).label, all.at(-1).label]; };
+  const labels = () => { const { in: all } = desktop.nodes().find((node) => node.key === "header"); return [all[0].in.at(-1).label, all.at(-1).in.at(-1).label]; };
   for (const [now, next] of [["Hide", "Show"], ["Show", "Hide"]]) {
     expect(labels()).toEqual([`${now} the left sidebar`, `${now} the right sidebar`]);
     for (const where of ["left", "right"]) await press(`${now} the ${where} sidebar`);
