@@ -103,6 +103,6 @@ export function threadTree(app, messages, { picked, chosen, size, far, passed, t
   const pinned = messages.slice(-size).findLast((one) => isAsked(one) && passed.has(one.id));
   return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], far, ...(items.length > size && { early: ["before"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
-      isEmpty ? [emptyNode(app), machines] : col({ maxw: WIDE, wide: true, together: true, selected: ["selected"], key: "messages" },
+      isEmpty ? [emptyNode(app), machines] : col({ maxw: WIDE, wide: true, together: true, key: "messages" },
         nodes, machines))), pinned && pinnedNode(app, pinned));
 }

@@ -329,18 +329,64 @@ test("it draws the Markdown of a message, and nothing in it can send codes to th
   expect(terminal.output).not.toMatch(/\x1b\]0|\x1b\[31m|\x9b/);
 });
 
-test("a whole message is copied as it was written, and a part of one as it is seen", async () => {
+/** Drags the mouse from the first letter of a part to the last one of another. */
+async function select(from, to = from) {
+  const [a, b] = [from, to].map((part) => [...rows].findLast(([, row]) => plain(row).includes(part)));
+  const at = ([number, row], part, after) => `${plain(row).indexOf(part) + 1 + after};${number}`;
+  await press(`\x1b[<0;${at(a, from, 0)}M`, `\x1b[<32;${at(b, to, to.length - 1)}M`, `\x1b[<0;${at(b, to, to.length - 1)}m`);
+  await sees("Ctrl+C copies it");
+}
+const isLeft = () => until(() => !shown().includes("Ctrl+C copies it"));
+
+test("Ctrl+C copies what is selected, a whole message as it was written and a part of one as it is seen", async () => {
   await settle(guri); // the rows move when the bot ends
+  writeFileSync(copied, "from before");
+  let before = "from before";
   const copies = async (from, to, text) => {
-    const [a, b] = [from, to].map((part) => [...rows].findLast(([, row]) => plain(row).includes(part)));
-    const at = ([number, row], part, after) => `${plain(row).indexOf(part) + 1 + after};${number}`;
-    await press(`\x1b[<0;${at(a, from, 0)}M`, `\x1b[<32;${at(b, to, to.length - 1)}M`, `\x1b[<0;${at(b, to, to.length - 1)}m`);
+    await select(from, to);
+    expect(readFileSync(copied, "utf8")).toBe(before);
+    before = text;
+    await press("\x03");
     await until(() => existsSync(copied) && readFileSync(copied, "utf8") === text, `${text}\ncopied, and not:\n${existsSync(copied) && readFileSync(copied, "utf8")}`);
   };
   await copies("The plan", "**not closed", MARKDOWN);
   await copies("@guri draw", "**not closed", `@guri draw\n\n@guri ${MARKDOWN}`);
   await copies("First", "not very wide", "First, with a guide (https://example.com/a_b) and a text that is long enough to go on in the next row of any screen that is not very wide");
   await copies("if (a)", "or in a terminal", MARKDOWN.match(/if \(a\)[^]*terminal/)[0]);
+  writeFileSync(copied, "");
+  await isLeft();
+  await select("if (a)", "or in a terminal");
+  terminal.output = "";
+  guri.dispatch({ channel: guri.channelId("terminal"), author: "ana", content: { text: "one that comes later" } });
+  await sees("one that comes later");
+  expect(terminal.output).toMatch(/\x1b\[7m[^\x1b]*or in a terminal/); // it goes up with its text
+  await terminal.click("Ctrl+C copies it");
+  await until(() => readFileSync(copied, "utf8") === before);
+  await until(() => !shown().includes("Selected"));
+});
+
+test("a selection goes once it is copied, and when its text is not seen any more", async () => {
+  await select("one that comes later");
+  await press("\x03");
+  await isLeft();
+  await until(() => readFileSync(copied, "utf8") === "one that comes later");
+
+  for (const name of ["here", "there"]) {
+    guri.create(name, "emilia");
+    guri.dispatch({ channel: guri.channelId(name), author: "ana", content: { text: "the same in the two" } });
+  }
+  const go = async (name) => { await press("\x0b"); await press(`#${name}\r`); await sees("the same in the two"); };
+  await go("here");
+  await select("the same in the two");
+  await go("there");
+  await isLeft();
+  await select("the same in the two");
+  for (let i = 0; i < 60; i++) guri.dispatch({ channel: guri.channelId("there"), author: "ana", content: { text: i === 59 ? "the same in the two" : `line ${i}` } });
+  await sees("line 58");
+  await isLeft();
+  await press("\x0b");
+  await press("#terminal\r");
+  await sees("one that comes later");
 });
 
 test("who was invited chooses their password", async () => {
