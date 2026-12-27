@@ -117,11 +117,32 @@ test("of a long conversation only what is near the screen is asked for, and what
   expect(moved).toBeLessThan(2);
 });
 
-test("the terminal has the title of a card with its address", async () => {
+test("the terminal has the title of a card with its address, and one that arrives above moves nothing", async () => {
   const terminal = createTerminal(guri);
   await terminal.open();
   await terminal.press("#sales\r");
   await terminal.sees("Grow (");
+
+  guri.create("reading", "emilia");
+  guri.join("reading", "ana");
+  holdAll();
+  for (let i = 0; i < 20; i++) say(`old ${i}`, "reading");
+  for (let i = 0; i < 3; i++) say(`![${"many words ".repeat(30)}](${at(`/card/16-9.png?read${i}`)})`, "reading");
+  for (let i = 0; i < 20; i++) say(`near ${i}.`, "reading");
+  await terminal.press("\x15", "#reading\r");
+  await terminal.sees("near 19.");
+  while (!terminal.seen().includes("near 2.")) await terminal.wheel("near", { down: false });
+  expect(terminal.seen()).not.toContain("many words");
+  const lines = () => terminal.seen().split("\n").flatMap((row, i) => row.match(/near \d+\./) ? [`${i} ${row.match(/near \d+\./)}`] : []);
+  const before = lines();
+  letGo();
+  await Bun.sleep(700);
+  expect(lines()).toEqual(before);
+  say("one more", "reading");
+  await Bun.sleep(300);
+  expect(lines()).toEqual(before);
+  for (let i = 0; i < 4; i++) await terminal.wheel("near", { down: false });
+  await terminal.sees("Tomatoes (");
   terminal.screen.kill();
 });
 
