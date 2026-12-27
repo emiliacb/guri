@@ -11,8 +11,8 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal } from "guri";
-import { DASHBOARD, KILLED, REASONS, SPARE_SECONDS, ask, execute, kill, linesOf, send, settingsOf } from "./api.js";
+import { Fatal, WORKSPACE, quote, scriptOf } from "guri";
+import { DASHBOARD, KILLED, REASONS, SPARE_SECONDS, ask, execute, linesOf, send, settingsOf } from "./api.js";
 
 const HOME = "/home/user"; // boat saves all of /home when a machine stops
 const MAX_SECONDS = 590; // boat gives a command 600 at most, and the machine has to stop it before
@@ -467,8 +467,7 @@ export function list(_, { dir }) {
 
 const OLD = "/home/guri/workspace"; // where the machines that are there since before the whole turns have the files of the agent
 const MOVE = `[ -e ${HOME}/workspace ] || ! sudo test -d ${OLD} || { sudo chown -R user: ${OLD} && sudo mv -n ${OLD} ${HOME}/workspace; } || [ -e ${HOME}/workspace ] || { echo "the files of ${OLD} could not be moved" >&2; exit 1; }`;
-const IN_WORKSPACE = `export HOME=${HOME}; ${MOVE}; mkdir -p ${HOME}/workspace && cd ${HOME}/workspace || exit 1`;
-const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
+const IN_WORKSPACE = `export HOME=${HOME}; ${MOVE}; ${WORKSPACE}`;
 
 /** host/boat/run. `Program` in src/gateway.js says what it takes and returns. */
 export async function run(program, who) {
@@ -481,27 +480,24 @@ export async function run(program, who) {
   }
 }
 
-async function runThere({ command, env, input, seconds, maxChars, home }, who) {
+async function runThere(program, who) {
+  const { env, input, maxChars } = program;
   if (Buffer.byteLength(input ?? "") > MAX_INPUT) throw new Fatal("Boat takes 5 MB for a program, and this conversation with its images is bigger");
-  const limit = Math.min(seconds, MAX_SECONDS);
-  const place = home
-    ? `umask 077; home=$(mktemp -d) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`
-    : IN_WORKSPACE;
-  const mark = `run-${crypto.randomUUID()}`;
-  // The inner cat waits for whoever still has the output, and timeout stops them all. The machine keeps only the end of it, in bytes.
-  const program = `timeout -s KILL ${limit} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' ${mark} ${command.map(quote).join(" ")}${input === undefined ? " </dev/null" : ""}`;
-  const script = `/bin/bash -c ${quote(`${place}; ${maxChars ? `${program} | tail -c ${maxChars * 4}; exit \${PIPESTATUS[0]}` : program}`)}`;
+  const limit = Math.min(program.seconds, MAX_SECONDS);
+  const { script, stop: end } = scriptOf({ ...program, seconds: limit }, IN_WORKSPACE);
+  const bash = (text) => `/bin/bash -c ${quote(text)}`;
 
   for (let tries = 1; ; tries++) {
     const id = await up(who, limit + SPARE_SECONDS, tries > 1);
     who.signal?.throwIfAborted();
     let ended = false;
-    const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await kill(who, id, mark).catch(() => {}); }; // again, because it can be about to start
+    const kill = () => execute(who, id, { command: bash(end), seconds: SPARE_SECONDS }).catch(() => {});
+    const stop = async () => { for (; !ended; await Bun.sleep(POLL_MS)) await kill(); }; // again, because it can be about to start
     who.signal?.addEventListener("abort", stop);
     try {
-      return await execute(who, id, { command: script, env, input, seconds: limit, maxChars });
+      return await execute(who, id, { command: bash(script), env, input, seconds: limit, maxChars });
     } catch (error) {
-      if (!error.passing) await kill(who, id, mark).catch(() => {}); // it can go on there, next to the one that is sent again
+      if (!error.passing) await kill(); // it can go on there, next to the one that is sent again
       if (error.lost) throw new Error(`${error.message}. The command may have been done: check it before you do it again`);
       if (!(error.passing || error.code === "not_found") || tries === 3) throw error; // somebody can have deleted it in boat
       await Bun.sleep(error.wait ?? POLL_MS);

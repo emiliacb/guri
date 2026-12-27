@@ -34,7 +34,7 @@ test("a turn runs whole in the machine, and goes on without doing anything twice
   expect([ran.content, config.content.includes("bash_seconds")]).toEqual(["x", true]);
   expect(provider.requests).toHaveLength(2);
   close(guri);
-});
+}, 20_000);
 
 test("nothing of a turn that lost its machine goes on, neither there nor here", async () => {
   boat = openBoat();

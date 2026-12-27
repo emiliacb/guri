@@ -1,5 +1,5 @@
-/** The picture of who writes, or their little animal, in a circle for a person and in a square for an agent. */
-import { colorOf, critterOf, isAgent, pictureOf } from "/ui.js";
+/** The picture of who writes, or their little animal. */
+import { colorOf, critterOf, pictureOf } from "/ui.js";
 import { element } from "./element.js";
 import { addressOf } from "./images.js";
 
@@ -31,7 +31,7 @@ function paint(app, node) {
  */
 export function avatar(app, name, size = "") {
   const who = name.replace(/^@/, "").split("/")[0];
-  const node = Object.assign(element("span", `avatar ${isAgent(app, who) ? "" : "person"} ${size}`), { who });
+  const node = Object.assign(element("span", `avatar ${size}`), { who });
   paint(app, node);
   node.ariaHidden = "true";
   return node;

@@ -329,6 +329,7 @@ export function createApp(where, { state, quit }) {
     },
     onChange: () => {},
     onReconnect: () => {},
+    onStartOver: () => {}, // a UI leaves what it has open, and what is written in it
     /** @type {"" | "again" | "lost"} whether there is a gateway, and how long it has not been there */
     link: "",
     retry() {
@@ -337,7 +338,6 @@ export function createApp(where, { state, quit }) {
       changed();
       wake();
     },
-    onStartOver: () => {}, // a UI leaves what it has open, and what is written in it
     onSettings: () => {}, // what GET /settings gives changed
     /** Gets the `channel`, `title` and `text` of a notification. A UI shows it as it can, and only that: what notifies is decided already. */
     onNotify: () => {},
