@@ -3,10 +3,11 @@ import { answersOf, blocksOf, dayName, isAgent, machineLines, pagesOf, pagesPath
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
+import { linkAndEmbed, shownIn } from "./embeds.js";
 import { drawQuoted } from "./quoting.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
-import { linkPages, messageNodes } from "./markdown.js";
+import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { drawTogether } from "./chats.js";
 import { createPagePreviews } from "./previews.js";
@@ -64,9 +65,9 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
   const isLinked = !child && text?.includes("[[") && pagesPath(app);
   const pages = isLinked ? pagesOf(app) : undefined;
   if (together) drawTogether(words, together, app);
-  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker, pages?.map(({ link }) => link)])) {
+  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker, pages?.map(({ link }) => link), isLinked && shownIn(app, text)])) {
     words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker }, previews)));
-    if (isLinked) linkPages(words, pages);
+    if (isLinked) linkAndEmbed(app, words, previews);
   }
 }
 

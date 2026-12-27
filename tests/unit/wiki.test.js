@@ -23,8 +23,8 @@ test("without a wiki there is one empty page, and the first one creates it", asy
   const inside = await create("museums", trip);
   const { pages, page } = await read(inside);
   expect(pages).toEqual([
-    { name: "Home", title: "Wiki", channel: guri.channelId("wiki"), link: "wiki", inside: [] },
-    { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", also: ["lisbon trip/museums"], inside: [] }] },
+    { name: "Home", title: "Wiki", channel: guri.channelId("wiki"), link: "wiki", version: "", inside: [] },
+    { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", version: "", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", version: "", also: ["lisbon trip/museums"], inside: [] }] },
   ]);
   expect(page).toMatchObject({ channel: inside, name: "museums", title: "Museums", body: { text: "" } });
   expect(await create("lisbon trip")).toBe(trip);
@@ -41,6 +41,23 @@ test("a page is one text, which is saved whole over the version that was read", 
   await expect(save(page, "Eat meat", from)).rejects.toMatchObject({ status: 409 });
   await expect(save(page, " ")).rejects.toMatchObject({ status: 400 });
   expect((await emilia.ask(`GET /messages/${(await bodyOf(page)).id}/log`)).map(({ was }) => was)).toEqual([{ text: "Eat fish" }]);
+});
+
+test("a page has another version when any part of what it says changes, and not when another one does", async () => {
+  const [one, other] = [await create("winds"), await create("tides")];
+  const versions = async () => {
+    const { pages } = await emilia.ask("GET /wiki/pages");
+    return [one, other].map((id) => pages.find(({ channel }) => channel === id).version);
+  };
+  await save(one, "From the north");
+  const first = await versions();
+  const below = await write(one, "And from the west");
+  const second = await versions();
+  await emilia.ask(`PATCH /messages/${below}`, { text: "And from the east" });
+  const third = await versions();
+  await save(one, "From the south");
+  const all = [first, second, third, await versions()];
+  expect(all[0].map((_, i) => new Set(all.map((versions) => versions[i])).size)).toEqual([4, 1]);
 });
 
 test("an archived page, and the ones inside it, are only in the list of archived ones until it is brought back", async () => {
