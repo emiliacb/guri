@@ -37,7 +37,7 @@ export function createCarry(board, move) {
     clearTimeout(holding);
     landing?.finish();
     const { left, top, width } = hand.card.getBoundingClientRect();
-    ghost = hand.card.cloneNode(true);
+    ghost = Object.assign(hand.card.cloneNode(true), { stop: hand.card.stop });
     ghost.classList.add("carried");
     Object.assign(ghost.style, { left: `${left}px`, top: `${top}px`, width: `${width}px` });
     document.body.append(ghost);
@@ -49,21 +49,24 @@ export function createCarry(board, move) {
   }
 
   async function land(to) {
-    const [{ card }, node] = [hand, ghost];
+    const [{ card: taken }, node] = [hand, ghost];
     ghost = hand = undefined;
     board.classList.remove("carrying");
     for (const one of columns()) one.classList.remove("over");
-    if (to !== undefined) move(card.stop, to);
+    if (to !== undefined) move(node.stop, to);
     await frame(); // it is drawn in its new place
     await frame();
-    if (card.isConnected && !calm.matches) {
+    taken.classList.remove("taken");
+    const card = [...board.querySelectorAll(".task-card")].find(({ stop }) => stop === node.stop); // another node in another column
+    if (card && !calm.matches) {
+      card.classList.add("taken");
       const there = card.getBoundingClientRect();
       landing = node.animate([{ transform: node.style.transform }, { transform: `translate(${there.left - parseFloat(node.style.left)}px, ${there.top - parseFloat(node.style.top)}px)` }], LANDS);
       await landing.finished.catch(() => {});
       landing = undefined;
     }
     node.remove();
-    card.classList.remove("taken");
+    card?.classList.remove("taken");
   }
 
   function drop(to) {

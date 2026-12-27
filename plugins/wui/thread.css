@@ -41,10 +41,23 @@
 .version small { display: block; color: var(--quiet); font-size: 12px; }
 .body.writing > :is(.text, .edits) { display: none; }
 .message .writes { margin-top: 4px; }
-.edit:not(.message:hover *, [data-by="keys"] .message.chosen *, :focus-visible) { opacity: 0; pointer-events: none; }
+.message-acts { position: absolute; top: -4px; right: 0; display: flex; --icon-button: 26px; background: var(--back); }
+.body:has(.edit:not([hidden])) .message-acts { right: 26px; }
+.body.writing .message-acts, .message-acts .more { display: none; }
+:is(.edit, .message-acts button):not(.message:hover *, [data-by="keys"] .message.chosen *, :focus-visible) { opacity: 0; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) {
   .changed:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 }
+
+/* ─── What it answers ─── */
+
+.quoted { display: -webkit-box; max-width: 600px; margin: 2px 0 3px; padding-left: 9px; overflow: hidden; border-left: 2px solid var(--strong); color: var(--quiet); font-size: 13.5px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.quoted[hidden] { display: none; }
+.answers { display: flex; align-items: center; gap: 5px; margin-top: 3px; border-radius: 4px; color: var(--quiet); font-size: 13px; }
+.answers[hidden] { display: none; }
+.quoted b { font-weight: 600; }
+.quoted:disabled { cursor: default; }
+@media (hover: hover) and (pointer: fine) { button.quoted:not(:disabled):hover { border-color: var(--faint); color: var(--text); } .answers:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; } }
 
 .day { display: flex; align-items: center; gap: 12px; margin-top: 20px; color: var(--quiet); font-size: 12px; font-weight: 500; }
 .day::before, .day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -124,7 +137,13 @@
   .message { gap: 0 10px; }
 }
 @media (max-width: 759.98px), (pointer: coarse) {
-  .edit { --icon-button: 40px; top: -12px; }
-  .changed { min-height: 40px; }
+  .edit, .message-acts { --icon-button: 40px; top: -12px; }
+  .changed, .answers { min-height: 40px; }
+  .quoted { -webkit-line-clamp: 2; }
 }
-@media (hover: none) { .message:not(.again) .edit { opacity: 1; pointer-events: auto; } } /* the others show it once they are touched */
+@media (hover: none) { /* one button for all of it. The messages without a name show it once they are touched */
+  .message .edit, .message-acts button:not(.more) { display: none; }
+  .message-acts .more { display: inline-grid; }
+  .body:has(.edit:not([hidden])) .message-acts { right: 0; }
+  #thread .message:not(.again) .message-acts button { opacity: 1; pointer-events: auto; }
+}

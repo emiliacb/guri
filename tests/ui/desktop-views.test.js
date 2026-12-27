@@ -31,12 +31,12 @@ beforeAll(async () => {
 });
 afterAll(() => desktop.stop());
 
-test("the links over the search open a view, and Escape goes back", async () => {
+test("the links over the channels open a view, and Escape goes back", async () => {
   await press("Routines");
   await sees("@guri check the mail");
-  expect(shown()).not.toContain("No channel is open");
+  expect(desktop.nodes().some(({ key: name }) => name === "recent")).toBe(false);
   await key("escape");
-  await sees("No channel is open");
+  await desktop.isHome();
 });
 
 test("the arrows choose a row, and an action that cannot be undone asks first", async () => {

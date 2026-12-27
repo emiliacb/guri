@@ -126,6 +126,16 @@ test("nothing but a person or who opened it wakes a stopped task, also after gur
   expect(provider.requests.some(({ messages }) => JSON.stringify(messages).includes("FROM THE PART"))).toBe(true);
 });
 
+test("a stopped task that a person puts in Done is done", async () => {
+  create();
+  provider.at = { [PAGE]: [never()] };
+  await does([task("page")]);
+  await does([stop()]);
+  guri.call("PATCH /channels/:channel", { channel: "@helper/page", status: "done" }, person);
+  await settle(guri);
+  expect(taskOf(PAGE)).toMatchObject({ state: "done", column: "done" });
+});
+
 test("a question is one answer in words, whatever the agent of the task tries", async () => {
   create();
   provider.at = { [PAGE]: [never()] };

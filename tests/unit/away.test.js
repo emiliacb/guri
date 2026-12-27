@@ -83,6 +83,21 @@ test("several together are one, and what was seen or is not for the person is no
   expect(texts()).toEqual(["5 new messages in #one, #two, #three and 1 more"]);
 });
 
+test("a page is said by its title, as on the screens", async () => {
+  const guri = openOn();
+  turnOn(guri);
+  await later(guri, 60);
+  for (const name of ["wiki", "wiki/lisbon trip"]) {
+    guri.create(name, "ana");
+    guri.join(name, "emilia");
+  }
+  write(guri, "@emilia look", "wiki/lisbon trip");
+  await later(guri, 1);
+  for (const name of ["wiki", "wiki/lisbon trip"]) write(guri, "@emilia look", name);
+  await later(guri, 1);
+  expect(texts()).toEqual(["ana named you in Lisbon trip", "2 new messages in Wiki, Lisbon trip"]);
+});
+
 test("with a screen open it waits a minute for somebody to see it, and a screen that closed can be opening again", async () => {
   const guri = openOn();
   turnOn(guri);

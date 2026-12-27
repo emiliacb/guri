@@ -76,7 +76,7 @@ test("nobody gets a count of a channel where they are not, or knows that there i
   await ana.ask("GET /channels");
   expect(unseen("ana", "terminal")).toBe(0);
   expect(JSON.stringify([ana.events, await ana.ask("GET /channels")])).not.toMatch(/secret|guri\/emilia/);
-  await expect(ana.look("terminal/secret")).rejects.toMatchObject({ status: 404 });
+  await expect(ana.look("terminal/secret")).rejects.toMatchObject({ status: 403 });
   await expect(ana.look("guri/emilia")).rejects.toMatchObject({ status: 403 });
 });
 

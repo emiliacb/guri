@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { goOut } from "../src/out.js";
 import { Plugins } from "../src/plugins.js";
 import { SOCKET } from "../src/server.js";
+import "./settled.js";
 import { PASSWORD, ROOT, until } from "./setup.js";
 
 /** A keychain in memory. The one of who runs this is never read. */
@@ -38,10 +39,13 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
   const shown = () => nodes().map(textOf).filter(Boolean).join("\n");
   const said = (key) => sent.findLast((line) => line[key] !== undefined)?.[key];
   const found = (name) => nodes().find((node) => (node.do || node.off) && (node.key === name || node.label === name));
-  const sees = (text) => until(() => shown().includes(text), `${text} in:\n${shown()}`);
+  const sees = async (text) => {
+    await until(() => shown().includes(text), `${text} in:\n${shown()}`);
+    await settled(); // what has the keys is said after what is shown
+  };
   const hear = async (line) => {
     window.hear(line);
-    await Bun.sleep(20);
+    await settled();
   };
 
   /** Asks the program for a key, some letters or a picture. What it says has the `clock` of what moves, in seconds. */
@@ -50,7 +54,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     const lost = missing;
     missing = undefined;
     if (lost) throw new Error(`the window does not have ${lost}`);
-    await Bun.sleep(60);
+    await settled();
     return said;
   };
 
@@ -66,7 +70,10 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
 
   const desktop = {
     parts, sent, secrets, nodes, shown, sees, said, hear,
+    /** Until no conversation is open. */
+    isHome: () => until(() => nodes().some(({ key }) => key === "recent"), () => `no conversation is open in:\n${shown()}`),
     state: {},
+    saved: {},
     focus: () => focus,
     ask,
     close: () => program?.close(),
@@ -84,7 +91,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
           else window.hear(said);
         };
       }
-      desktop.stop = await open({ ...where, image: () => desktop.image, goOut, state: desktop.state, secrets, start, leave() {} });
+      desktop.stop = await open({ ...where, image: () => desktop.image, goOut, state: desktop.state, saved: desktop.saved, save: (changes) => Object.assign(desktop.saved, changes), secrets, start, leave() {} });
     },
     async login(password = PASSWORD, name = "emilia") {
       desktop.focus() === "name" && await desktop.write(name);

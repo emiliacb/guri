@@ -1,6 +1,7 @@
 /** The images that are pasted, or dropped on the terminal. */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
+import { basename, extname } from "node:path";
 
 /** The images in a paste that is only paths, as a terminal writes the files dropped on it. Otherwise none. */
 function imagePaths(text) {
@@ -15,6 +16,18 @@ function imagePaths(text) {
   const words = [...text.matchAll(/'([^']*)'|"([^"]*)"|((?:\\.|[^ \n\uE000\\])+)/g)];
   const paths = words.map(([, single, double, bare]) => full(single ?? double ?? bare.replace(/\\(.)/g, "$1")));
   return paths.every(isImage) ? paths : [];
+}
+
+/**
+ * Makes a sticker from the image in a paste, if what is `written` is only the start of the name of one, like :wave. Without a name it has the one of its file.
+ * @param {(given: { data: string, name: string }) => Promise<{ name: string }>} save
+ * @returns {Promise<string | undefined>} what sends it, or nothing if the paste is not for that
+ */
+export async function makeSticker(text, written, save) {
+  const [, name] = written.match(/^:([^\s:]*)$/) ?? [];
+  const [path, another] = name === undefined || !text ? [] : imagePaths(text);
+  if (!path || another) return;
+  return `:${(await save({ data: readFileSync(path).toString("base64"), name: name || basename(path, extname(path)) })).name}:`;
 }
 
 /**

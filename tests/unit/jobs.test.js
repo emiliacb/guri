@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { headOf, lasted, lineOf, withTasks, workOf } from "../../src/jobs.js";
 
 const agents = [{ name: "emilia", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }, { name: "scout", model: "two" }];
-const place = (id, name, task) => ({ id, name, task: { agent: name.slice(1).split("/")[0], since: id, step: "", waits: [], ...task } });
+const place = (id, name, task) => ({ id, name, goal: "done", task: { agent: name.slice(1).split("/")[0], since: id, step: "", waits: [], ...task } });
 const places = [
   { id: 1, name: "#sales" }, { id: 2, name: "@claude" },
   place(9, "@claude/prices page", { state: "needs", needs: { text: "Which price?" } }),
@@ -11,13 +11,13 @@ const places = [
   place(3, "@guri/flights", { state: "needs", needs: { text: "The page did not open", failed: true } }),
   place(6, "@guri/texts", { state: "done", result: "four lines" }),
   place(7, "@guri/days", { state: "archived" }),
-  place(8, "@guri/old", { state: "archived", result: "" }),
+  place(8, "@guri/old", { state: "archived", result: "", step: "by guri" }),
 ];
 const seen = (shown) => workOf(places, agents, shown).rows.map(({ title, text = "" }) => `${title}: ${text}`);
 
 test("the tasks are in their parts, by when they started, and the archived ones are folded", () => {
   expect(seen()).toEqual(["flights: The page did not open", "prices page: Which price?", "new header: Using bash", "publish it: After new header", "texts: Goal met", "Archived: "]);
-  expect(seen({ folded: false }).slice(-4)).toEqual(["texts: Goal met", "Archived: ", "old: Goal met, archived", "days: Archived"]);
+  expect(seen({ folded: false }).slice(-4)).toEqual(["texts: Goal met", "Archived: ", "old: Goal met, archived by guri", "days: Archived"]);
   expect(workOf(places.slice(0, 2), agents).rows).toEqual([]);
 });
 
@@ -56,4 +56,15 @@ test("what waits has the next one to start first, whatever the order of its chan
   const titles = (shown) => workOf(chain, agents, shown).rows.filter(({ part }) => part === "waiting").map(({ title }) => title);
   expect(titles()).toEqual(["outline", "draft", "rubric"]);
   expect(titles({ only: "guri" })).toEqual(["outline", "rubric"]);
+});
+
+test("the subchannels with a goal are at the right, also without a task, and no other one", () => {
+  const all = [
+    { id: 1, name: "@guri/emilia/ideas" }, { ...place(2, "@guri/emilia/chat", { state: "needs" }), goal: "" },
+    { id: 3, name: "@guri/emilia/trip", goal: "all\nis booked" }, { id: 4, name: "#sales/campaign", goal: "it is live" }, { id: 5, name: "#sales", goal: "sell" },
+  ];
+  const { tabs, rows } = workOf(all, agents);
+  expect(rows.map(({ title, part, text, agent }) => [title, part, text, agent])).toEqual([["trip", "goals", "all is booked", "guri"], ["campaign", "goals", "it is live", undefined]]);
+  expect(tabs.some(({ news }) => news)).toBe(false);
+  expect(workOf(all, agents, { only: "guri" }).rows.map(({ title }) => title)).toEqual(["trip"]);
 });
