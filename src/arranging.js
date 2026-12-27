@@ -9,6 +9,7 @@ function check(isRight, says) { if (!isRight) throw new Fatal(says, 400); }
 
 /** Puts a channel among the favorites of a person, before another one or at the end, or takes it out. */
 export function setFavorite(guri, person, id, isOne, before) {
+  guri.readConfig(); // somebody can have changed the file by hand since then
   const { favorites } = sidebarsOf(guri.config, person);
   const rest = favorites.filter((one) => one !== id);
   const at = rest.indexOf(before);
@@ -33,6 +34,7 @@ export const arrangingPaths = (guri) => ({
     by: "person", params: ["part?", "side?", "before?", "with?", "front?", "folded?", "rows?", "favorite?"],
     help: "change a part of your sidebars, or the order of your favorites. part is the path of a view, favorites, channels, direct or agents. side is left, right or hidden, and before the part that it goes over, or null for the end. with is the part that it is a tab with, front puts its tab in front, folded is true or false, and rows how many are seen, or null for all. favorite is a favorite channel, and then before is another one",
     run({ favorite, ...change }, { person }) {
+      guri.readConfig();
       if (favorite !== undefined) {
         const { favorites } = sidebarsOf(guri.config, person);
         if (!favorites.includes(Number(favorite))) throw new Fatal("that is not one of your favorites", 404);
