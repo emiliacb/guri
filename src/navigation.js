@@ -55,7 +55,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
+    app, go, edit, redraw, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming(), run: (id) => center.run(id) } }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const quoting = createQuoting({ app });
@@ -318,7 +318,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     } else if (key === "ctrl+x") center.pick();
     else if (key === "ctrl+o" && !covers) {
       if (menu) menu();
-      else sides.menu(undefined, center.page() ?? state.channel ?? state.to);
+      else sides.menu(undefined, state.channel ?? state.to);
     } else return pressText(key);
     return true;
   }

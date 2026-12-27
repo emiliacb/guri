@@ -8,8 +8,6 @@ import { clean, fit, short } from "./text.js";
 
 const COLUMN = 22; // the narrowest column of a board, and with less they go one below the other
 const LIST = 30; // the same for the lists below a page
-const TREE = 24; // columns of the pages, next to the one that is open
-const BESIDE = 80; // columns from which they are next to it
 const NOTE_ROWS = 3; // of what a card says
 const LEAST = 3; // rows of a page that is written
 const SPACE = "\xa0"; // it keeps the name of a link in one row
@@ -86,27 +84,6 @@ const listLines = (lists, width, on) => beside(lists, width, LIST, on.chosen, ({
   return { index: id, rows: [rowOf(" ", { text: paint(id === on.chosen ? 7 : "4;36", link), run: () => on.run(id) }, paint(90, `  ${short(clean(text), Math.max(1, size - 4 - Bun.stringWidth(link)))}`))] };
 }), { rows: [""] }]);
 
-/** The headings of the page that is open. */
-const outlineLines = ({ page }, width, { chosen, run }) => page?.outline.length ? [{ rows: ["", paint(90, " On this page")] }, ...page.outline.map(({ title, depth }, i) => {
-  const id = `heading ${i}`;
-  return { index: id, rows: [rowOf({ text: paint(id === chosen ? 7 : 90, fit(` ${"  ".repeat(depth)}${clean(title)}`, width - 1)), run: () => run(id) })] };
-})] : [];
-
-function treeLines({ pages, page }, width, { chosen, run, naming, small }) {
-  const fieldAt = (depth) => ({ index: "field", rows: [` ${"  ".repeat(depth)}${lineRow(small, width - 3 - 2 * depth, naming.hint)}`] });
-  return [
-    { index: "new", rows: [rowOf(paint(90, fit(" Pages", width - 13)), { text: paint(chosen === "new" ? 7 : 90, " + New page "), run: () => run("new") })] },
-    ...pages.flatMap(({ title, channel, depth }) => {
-      if (naming?.renames === channel) return [fieldAt(depth)];
-      const id = `page ${channel}`;
-      const style = id === chosen ? 7 : channel === page?.channel ? 1 : 90;
-      const row = { index: id, rows: [rowOf({ text: paint(style, fit(` ${"  ".repeat(depth)}${clean(title)}`, width - 1)), run: () => run(id) })] };
-      return naming?.inside === channel ? [row, fieldAt(depth + 1)] : [row];
-    }),
-    ...(naming && !naming.inside && !naming.renames ? [fieldAt(0)] : []),
-  ];
-}
-
 /** The words of a link stay in one row. */
 const marked = (text) => clean(text).replace(/\[\[[^[\]\n]+\]\]/g, (link) => link.replaceAll(" ", SPACE));
 
@@ -120,7 +97,7 @@ function linkedRows(text, width, { chosen, run, pages }) {
 }
 
 /** How wide the text of a page is. */
-export const roomOf = (width) => (width < BESIDE ? width : width - TREE) - 2;
+export const roomOf = (width) => width - 2;
 
 /** The text of a page while it is written, in the place where it is read. */
 function writtenLines(writing, width) {
@@ -172,8 +149,7 @@ function pageLines(view, width, on) {
  * @returns {import("./hits.js").Row[]}
  */
 export function centerRows(view, width, height, on) {
-  const isWide = view.kind === "pages" && width >= BESIDE;
-  const at = on.naming ? "field" : on.writing ? "cursor" : on.chosen;
+  const at = on.writing ? "cursor" : on.chosen;
   const followed = { index: at, id: on.writing ? `cursor ${on.writing.at}` : at };
   if (String(on.place.id).startsWith("cursor ") !== Boolean(on.writing)) on.place.id = followed.id; // to open and to close the text leaves the page where it is
   const lines = {
@@ -181,12 +157,8 @@ export function centerRows(view, width, height, on) {
     log: () => [...said(view, width), ...view.rows.map((row) => changeLines(row, width, on))],
     profile: () => profileLines(view, width, on),
     board: () => view.note ? said(view, width) : boardLines(view.columns, width, on),
-    pages: () => [...(isWide ? [] : [...treeLines(view, width, on), { rows: [""] }]), ...pageLines(view, isWide ? width - TREE : width, on)],
+    pages: () => pageLines(view, width, on),
   }[view.kind]();
   const rows = scrolled(lines, height, followed, on.place);
-  const all = [...rows, ...Array(Math.max(0, height - rows.length)).fill("")];
-  if (!isWide) return all;
-  on.place.tree ??= {};
-  const tree = scrolled([...treeLines(view, TREE, on), ...outlineLines(view, TREE, on)], height, followed, on.place.tree);
-  return all.map((row, i) => rowOf(filled(tree[i] ?? "", TREE - 1), paint(90, "│"), row));
+  return [...rows, ...Array(Math.max(0, height - rows.length)).fill("")];
 }

@@ -54,11 +54,6 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
     /** To a page, a link of a page or a chat, or another thing that can be done with it, by its key. */
     follow: (id, key) => center.run(id, key),
     write: () => { edits.startOn("text"); },
-    inside(channel) {
-      const { title } = center.shown().pages.find((one) => one.channel === channel);
-      navigation.changes.ask(navigation.changes.placeOf({ id: channel, name: app.placeName(channel) }));
-      menu.open(title, () => navigation.options(undefined, channel).map((group) => group.filter(({ is }) => is !== "open" && is !== "inside")).filter((group) => group.length), { key: `more of ${channel}` });
-    },
   };
 
   return {
@@ -86,7 +81,7 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
     tree({ view, title }, room, moves) {
-      if (view.kind === "pages") return pagesTree(app, view, { edits, naming: center.naming(), chosen: center.chosen() });
+      if (view.kind === "pages") return pagesTree(app, view, { edits, chosen: center.chosen() });
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);
       return (view.kind === "board" ? boardTree(app, view, center.chosen(), room, moves) : listTree(view, center.chosen()));
