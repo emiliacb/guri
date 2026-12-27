@@ -15,6 +15,7 @@ const ADDRESS_S = 3_600;
 const MACHINE = await Bun.file(new URL("machine.js", import.meta.url)).text();
 const newKey = () => randomBytes(32).toString("base64");
 const COPY_AFTER_S = 60;
+const COPY_AFTER_MOST_S = 600; // the pass of pass/keep ends after 15 minutes
 const NEW = "guri-files: this computer is new";
 const GUARD = ["/bin/bash", "-c", `[ -e "$HOME/.guri-files/ready" ] || { echo "${NEW}"; exit 97; }; exec "$@"`, "files"];
 /** Of each computer: its copies and returns go one after another, `waits` if a copy will be made, and `said` is the last thing that its person was told. */
@@ -153,7 +154,7 @@ async function copyLater(computer, who) {
     setTimeout(() => {
       computer.waits = false;
       work(computer, who, "copy", pass);
-    }, (who.settings.seconds ?? COPY_AFTER_S) * 1_000).unref();
+    }, Math.min(who.settings.seconds ?? COPY_AFTER_S, COPY_AFTER_MOST_S) * 1_000).unref();
   } catch {
     computer.waits = false; // the next command tries again
   }

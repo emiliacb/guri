@@ -2,9 +2,9 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { at, openBoat, turnOn } from "../boat.js";
+import { at, openBoat, RUN, turnOn } from "../boat.js";
 import { openBucket } from "../bucket.js";
-import { close, createGuri, until } from "../setup.js";
+import { close, createGuri, provider, say, until } from "../setup.js";
 
 let boat;
 let bucket;
@@ -46,9 +46,20 @@ test("a computer is copied after its commands, and one that lost its disk gets i
   const { guri, told, runs, records, loseDisk } = start();
   expect(await runs("echo hello > note; cat note")).toBe("hello");
   await until(() => records() === 1);
+  const sent = boat.commands.length;
+  await Bun.sleep(600); // a copy that asked for another one would go on without end
+  expect(boat.commands.length).toBe(sent);
   loseDisk();
   expect(await runs("cat note")).toBe("hello");
   expect(told).toEqual([]);
+  close(guri);
+});
+
+test("what an agent runs in its turn is copied", async () => {
+  const { guri, records } = start();
+  provider.answers.push(RUN, "done");
+  expect(await say(guri, "@guri run it")).toBe("done");
+  await until(() => records() === 1);
   close(guri);
 });
 
