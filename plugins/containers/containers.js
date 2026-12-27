@@ -9,7 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal, WORKSPACE, cut, quote, ranOf, runProgram, scriptOf } from "guri";
 
-/** What "containers" can change in config.json. */
+/** What "plugins.containers" can change in config.json. */
 const SETTINGS = { program: "docker", image: "node:24", idle_seconds: 1_800 };
 const START_SECONDS = 600; // the first time the image has to come
 const SPARE_SECONDS = 10;

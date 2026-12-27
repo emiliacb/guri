@@ -38,11 +38,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
-import { DEFAULTS, isOff, setTalks, talksOf, writeWhole } from "./config.js";
+import { DEFAULTS, isOff, ownOf, setTalks, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { createHosts } from "./hosts.js";
 import { createPaths } from "./paths.js";
+import { renameConfig } from "./old-config.js";
 import { Plugins } from "./plugins.js";
 import { createQuotes } from "./quotes.js";
 import { createScreens } from "./server.js";
@@ -191,7 +192,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {OpenCall} [open]
  */
 
-/** @typedef {{ master_key: string, channels: Record<string, Record<string, any>>, talks?: Record<string, Record<string, { pinned?: boolean, at?: number }>> }} Config */
+/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { pinned?: boolean, at?: number }>> }} Config skills/edit-config says what each field is */
 
 /**
  * Who asks for a path. It comes from the session or from the turn, never from the input.
@@ -212,7 +213,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * Something that guri does. The function of a plugin also gets in `who` a `call(path, input)` that runs another path for the same one
  * who asks, `guri`, the program itself, for what no path does, `before(input)`, the path that it replaced, `dir`, the folder of the data, `owner`, the name of the first person, `url`, the address of
  * the gateway for a browser if it has one, `key`, the API key that the path says it needs, and
- * `settings`, what config.json says of the name in `when`.
+ * `settings`, what config.json has in `plugins` under the name in `when`.
  * @typedef {object} Path
  * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, and a "bot" uses it as a tool, or with `call`. Without it, only the code of guri and of the plugins
  * @property {string} [direct] for a route: what a person writes in a screen to ask for it, like "roll sides?". It is not a command, because the answer of one stays in the channel
@@ -223,7 +224,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {{ help?: string, params?: string[] }} [tool] what is different for a bot
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
  * @property {{ name: string, title: string, url: string, env?: string }} [key] the API key that it needs, and the environment variable that can have it
- * @property {string} [when] for a plugin: the name in config.json that turns it on. Without a value there, it is as if the plugin did not say this path
+ * @property {string} [when] for a plugin: the name in `plugins` of config.json that turns it on. Without a value there, it is as if the plugin did not say this path
  * @property {string} [settings] the section of GET /settings where what it returns goes, "accounts" or "plugins", or "agent" for each agent, whose name comes in `agent`: { title?, options }, for the person who asks. settings.js says what an Option is
  * @property {string} [login] for a route "POST /logins/<name>": the title of a service, and then the screens offer it as another way to log in. logins.js says who comes in, and skills/make-plugin what it takes and returns
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
@@ -351,7 +352,8 @@ export class Guri extends Db {
     this.stickers = createStickers(this);
     this.bridges = new Bridges(this);
     Object.assign(this, createWork(this));
-    if (!existsSync(join(dir, "config.json"))) this.saveConfig({ channels: { "/": SETTINGS } });
+    if (existsSync(join(dir, "config.json"))) renameConfig(dir);
+    else this.saveConfig({ defaults: SETTINGS, channels: {} });
     this.readConfig();
     this.readPaths();
     const [model] = this.models;
@@ -360,7 +362,7 @@ export class Guri extends Db {
       if (!agent || this.agent(agent) || this.exists(agent)) continue;
       this.saveAgent({ name: agent, model: name, password: null });
       this.sql("UPDATE agents SET color = ? WHERE name = ?", this.paths.get(path).color ?? null, agent);
-      this.saveConfig(this.config = { ...this.config, channels: { ...this.config.channels, "/": { ...this.config.channels["/"], bots: [...this.setting("bots", "/"), agent] } } });
+      this.saveConfig(this.config = { ...this.config, defaults: { ...this.config.defaults, bots: [...this.setting("bots", "/"), agent] } });
     }
     for (const { name, model } of this.agents()) if (model && !this.bots.has(name)) this.load(name);
   }
@@ -376,7 +378,7 @@ export class Guri extends Db {
 
     const config = this.opened ?? this.config;
     for (const { path, plugin, function: name, when, ...facts } of this.plugins.paths()) {
-      if (isOff(plugin, config) || (when && !config[when])) continue;
+      if (isOff(plugin, config) || (when && !ownOf(when, config))) continue;
       const before = paths.get(path);
       if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
       const { key, view, by } = { ...before, ...facts };
@@ -384,7 +386,7 @@ export class Guri extends Db {
       const run = async (input, who = {}) => {
         const { [name]: run } = await this.plugins.load(plugin);
         if (typeof run !== "function") throw new Fatal(`${path} needs ${name}, and the plugin ${plugin} does not export it`);
-        return run(input, { ...who, guri: this, key: key && this.keys[key.name], settings: this.config[when] ?? this.opened?.[when], dir: this.dir, owner: this.owner(), url: this.url, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
+        return run(input, { ...who, guri: this, key: key && this.keys[key.name], settings: ownOf(when, this.config) ?? ownOf(when, this.opened ?? {}), dir: this.dir, owner: this.owner(), url: this.url, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
       };
       paths.set(path, { ...before, ...facts, path, plugin, function: name, run });
     }
@@ -518,13 +520,14 @@ export class Guri extends Db {
 
   readConfig() {
     try {
-      this.config = { master_key: "m", ...JSON.parse(readFileSync(join(this.dir, "config.json"), "utf8")) };
+      const config = JSON.parse(readFileSync(join(this.dir, "config.json"), "utf8"));
+      this.config = { ...config, channels: config.channels ?? {} };
     } catch (error) { throw new Fatal(`could not read config.json: ${error.message}`); }
     this.config.channels &&= Object.fromEntries(Object.entries(this.config.channels).map(([path, settings]) => [whole(path), settings])); // or one written by hand with other characters would not be private
   }
 
   /** The character that takes a channel or a status of the sidebars, to move it with the arrows. */
-  master = () => this.config.master_key;
+  master = () => this.config.shortcuts?.move_key ?? "m";
 
   /**
    * @param {number} id
@@ -621,7 +624,7 @@ export class Guri extends Db {
    * @param {{ pinned?: boolean, collapsed?: boolean, key?: string, rename?: string, remove?: boolean, before?: string | null }} changes
    */
   editStatus(name, { pinned, collapsed, key, rename, remove, before }) {
-    if (key && key === this.master()) throw new Fatal("the key of a status cannot be the master key");
+    if (key && key === this.master()) throw new Fatal("the key of a status cannot be the one that moves the rows");
     if (![name, rename ?? name].every((one) => /^[^\s/@#][^\n/]{0,29}$/.test(one))) throw new Fatal("a status needs a name, of up to 30 characters and without /");
     if (name === WORKING && (remove || (rename && rename !== name))) throw new Fatal(`${WORKING} is always there, with that name`);
     if (key && [...key].length !== 1) throw new Fatal("the key of a status is one character");
@@ -657,7 +660,7 @@ export class Guri extends Db {
 
   /** @returns {any} the value of the channel, or of the closest one above */
   setting(name, channel) {
-    const value = this.config.channels[channel]?.[name];
+    const value = (channel === "/" ? this.config.defaults : this.config.channels[channel])?.[name];
     if (value !== undefined) return value;
     return channel === "/" ? SETTINGS[name] : this.setting(name, parentOf(channel));
   }
