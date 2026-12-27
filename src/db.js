@@ -4,6 +4,8 @@
 import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { Locks } from "./locks.js";
+import { closed, hide, placeOf, show } from "./sealed.js";
 import SCHEMA from "./schema.sql" with { type: "text" };
 
 /** What a channel has besides its messages. */
@@ -29,10 +31,14 @@ function patched(value, fields) {
 /** How a row of each table is named here. */
 const KEYS = { messages: "id", channels: "id", agents: "name", statuses: "name" };
 
-const PRAGMAS = "PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;";
+// What is deleted is overwritten, and nothing is sorted in a file: a text that was in clear, or sealed with an old key, must not stay behind.
+const PRAGMAS = "PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA temp_store = MEMORY;";
+
+/** The changes that can make another channel decide who reads a path: a channel or an agent that is new or gone, or a path that is another one. */
+const NAMES = /^\s*(INSERT INTO|DELETE FROM) (agents|channels)\b|^\s*UPDATE channels SET path\b/i;
 
 const MESSAGES = `
-  SELECT m.id, c.id AS channel, c.path, m.author, a.model IS NULL AS person, json(m.content) AS content, json(m.log) AS log, m.read, m.at
+  SELECT m.id, c.id AS channel, c.path, m.author, a.id AS writer, a.model IS NULL AS person, json(m.content) AS content, json(m.log) AS log, m.read, m.at
   FROM messages m JOIN channels c ON c.id = m.channel JOIN agents a ON a.name = m.author`;
 
 /** An error that retrying will not fix. With a `status`, it is the one of the answer to the request that got it. */
@@ -52,8 +58,11 @@ function isOld(path) {
 
 /** Only one process can work on a folder at a time. */
 export class Db {
-  /** @param {string} dir */
-  constructor(dir) {
+  /**
+   * @param {string} dir
+   * @param {Buffer} [key] the one that opens the messages, if they are sealed. It is never in the folder
+   */
+  constructor(dir, key) {
     mkdirSync(dir, { recursive: true });
     this.lock = new Database(join(dir, "lock.db"), { create: true }); // held open so nobody else takes it
     try {
@@ -70,9 +79,41 @@ export class Db {
     if (Bun.semver.order(version, "3.45.0") < 0) throw new Fatal(`the SQLite of this computer is ${version}, and guri needs 3.45 or later. On a Mac it comes with the system: update macOS`);
     this.db.exec(PRAGMAS);
     this.db.exec(SCHEMA);
+    /** Whether the messages are sealed, as sealed.js says. Only the owner makes them so, with convert() of locks.js. */
+    this.sealed = this.sql("PRAGMA user_version")[0].user_version === 1;
+    try {
+      // Whoever can write the file could say that it is in clear, and everything new would be written so.
+      if (!this.sealed && (key || this.sql("SELECT 1 FROM messages WHERE content ->> '$.sealed' IS NOT NULL LIMIT 1").length)) throw new Fatal(`${dir} says that its messages are in clear, and they were encrypted. If you put back the copy from before, take their key away first: it is in the keychain, as "messages of ${dir}", or in GURI_KEY`);
+      if (this.sealed && !key) throw new Fatal(`the messages of ${dir} are encrypted, and their key is not in the keychain of this computer, as "messages of ${dir}". If you moved the folder, it has the name of before. Open the gateway with it in GURI_KEY, or with the recovery code of the owner in GURI_CODE`);
+      this.locks = new Locks(this, key);
+    } catch (error) {
+      this.db.close();
+      this.lock.close();
+      throw error;
+    }
   }
 
-  sql = (query, ...values) => this.db.query(query).all(...values);
+  /**
+   * From now on what is said here is sealed.
+   * @param {Buffer} key the one of the gateway
+   */
+  seal(key) {
+    this.db.exec("PRAGMA user_version = 1");
+    this.sealed = true;
+    this.locks.key = key;
+  }
+
+  /** Whether a channel decides who reads it apart from the one above, as a private one does. */
+  fenced() { return false; }
+  /** Whether the gateway opens a channel with nobody there, as it does where a bot reads. */
+  byItself() { return true; }
+  /** Whether a person is in a channel. */
+  isIn() { return false; }
+
+  sql = (query, ...values) => {
+    if (NAMES.test(query)) this.locks?.roots.clear();
+    return this.db.query(query).all(...values);
+  };
   /** @returns {Member[]} in their order */
   agents = () => this.sql("SELECT name, model, password, profile, color, salt, subscriptions, status FROM agents ORDER BY position IS NULL, position, id")
     .map((row) => ({ ...row, status: row.status ?? undefined, subscriptions: JSON.parse(row.subscriptions) }));
@@ -86,14 +127,23 @@ export class Db {
    * @param {...any} values
    * @returns {Message[]} oldest first
    */
-  find(where, ...values) { return this.sql(`${MESSAGES} WHERE ${where} ORDER BY m.id`, ...values).map(this.messageOf); }
+  find(where, ...values) { return [...this.each(where, ...values)]; }
 
-  messageOf = ({ id, channel, path, author, person, content, log, read, at }) => {
-    const message = { id, channel, path, author, person: Boolean(person), content: JSON.parse(content), read, at };
+  /** The same, one at a time, so they do not have to be all in memory. Nothing else can ask for the same ones until it ends. */
+  *each(where, ...values) { for (const row of this.db.query(`${MESSAGES} WHERE ${where} ORDER BY m.id`).iterate(...values)) yield this.messageOf(row); }
+
+  /** A row as a message. In a sealed database, one whose key is not open, or that is not where it was sealed, has only what is in clear, and says that it is `closed`. */
+  messageOf({ id, channel, path, author, writer, person, content, log, read, at }) {
+    const key = this.sealed && this.locks.open.get(this.locks.rootOf(path));
+    const open = (stored, when) => {
+      if (!this.sealed) return stored;
+      try { return show(key, placeOf({ channel, id, writer, at }, when), stored); } catch { return closed(stored); }
+    };
+    const message = { id, channel, path, author, person: Boolean(person), content: open(JSON.parse(content)), read, at };
     const texts = log ? JSON.parse(log).filter(({ was }) => "text" in was) : [];
     const last = texts.at(-1);
-    return last ? { ...message, edited: { author: last.by, at: last.at, versions: texts.length + 1 }, said: texts[0].was.text } : message;
-  };
+    return last ? { ...message, edited: { author: last.by, at: last.at, versions: texts.length + 1 }, said: open(texts[0].was, texts[0].at).text } : message;
+  }
 
   /**
    * The messages of some channels whose text is one that is looked for. Each one is opened in memory, the newest first, until there
@@ -109,7 +159,7 @@ export class Db {
     const found = [];
     for (const row of this.db.query(`${MESSAGES} WHERE m.channel IN (SELECT value FROM json_each(?)) AND m.id > ? AND m.id < ? AND m.content ->> '$.text' <> '' ORDER BY m.id DESC`).iterate(JSON.stringify(channels), after, before)) {
       const message = this.messageOf(row);
-      if (isFound(message.content) && found.push(message) === most) break;
+      if (!message.content.closed && isFound(message.content) && found.push(message) === most) break;
     }
     return found.reverse();
   }
@@ -122,28 +172,44 @@ export class Db {
    * @param {Record<string, any>} before what it has
    * @param {Record<string, any>} after the fields to change. Never one that is a secret
    * @param {() => void} save
+   * @param {(entry: object) => object} [kept] what the log keeps of the entry, if not all of it as it is
    * @returns {boolean} whether something was not the same
    */
-  change(table, id, by, before, after, save) {
+  change(table, id, by, before, after, save, kept = (entry) => entry) {
     const changed = Object.keys(after).filter((field) => after[field] !== undefined && (after[field] ?? null) !== (before[field] ?? null));
     if (!changed.length) return false;
     const entry = { at: Date.now(), by, was: Object.fromEntries(changed.map((field) => [field, before[field] ?? null])) };
     this.db.transaction(() => {
       save();
-      this.sql(`UPDATE ${table} SET log = jsonb_insert(coalesce(log, '[]'), '$[#]', jsonb(?)) WHERE ${KEYS[table]} = ?`, JSON.stringify(entry), id);
+      this.sql(`UPDATE ${table} SET log = jsonb_insert(coalesce(log, '[]'), '$[#]', jsonb(?)) WHERE ${KEYS[table]} = ?`, JSON.stringify(kept(entry)), id);
     })();
     return true;
   }
 
   /** @returns {{ at: number, by: string, was: Record<string, any> }[]} oldest first */
-  logOf = (table, id) => JSON.parse(this.sql(`SELECT json(log) AS log FROM ${table} WHERE ${KEYS[table]} = ?`, id)[0]?.log ?? "[]");
+  logOf(table, id) {
+    const log = JSON.parse(this.sql(`SELECT json(log) AS log FROM ${table} WHERE ${KEYS[table]} = ?`, id)[0]?.log ?? "[]");
+    if (table !== "messages" || !this.sealed || !log.length) return log;
+    const [{ path, ...row }] = this.sql("SELECT m.id, m.channel, m.at, a.id AS writer, c.path FROM messages m JOIN channels c ON c.id = m.channel JOIN agents a ON a.name = m.author WHERE m.id = ?", id);
+    return log.map((entry) => ({ ...entry, was: show(this.locks.keyOf(path), placeOf(row, entry.at), entry.was) }));
+  }
+
+  writerOf = (author) => this.sql("SELECT id FROM agents WHERE name = ?", author)[0].id;
 
   /** Changes fields of the content of a message. */
-  amend = ({ id, content }, by, fields) => this.change("messages", id, by, content, fields, () => this.sql("UPDATE messages SET content = jsonb_patch(content, jsonb(?)) WHERE id = ?", JSON.stringify(fields), id));
+  amend({ id, channel, path, author, at, content }, by, fields) {
+    if (!this.sealed) return this.change("messages", id, by, content, fields, () => this.sql("UPDATE messages SET content = jsonb_patch(content, jsonb(?)) WHERE id = ?", JSON.stringify(fields), id));
+    if (content.closed) throw new Fatal("that message is closed", 423);
+    const key = this.locks.keyOf(path);
+    const row = { channel, id, at, writer: this.writerOf(author) };
+    const save = () => this.sql("UPDATE messages SET content = jsonb(?) WHERE id = ?", JSON.stringify(hide(key, placeOf(row), patched(content, fields))), id);
+    return this.change("messages", id, by, content, fields, save, (entry) => ({ ...entry, was: hide(key, placeOf(row, entry.at), entry.was) }));
+  }
 
   /** Changes fields of the content of a message, and nothing says what they were. The ones that are null go away. */
   alter(id, fields) {
     const [message] = this.find("m.id = ?", id);
+    if (message.content.closed) throw new Fatal("that message is closed", 423); // what is sealed in it would be lost
     this.save({ ...message, content: patched(message.content, fields) });
   }
 
@@ -158,11 +224,20 @@ export class Db {
    * @returns {Message}
    */
   save({ id = null, channel, author, content, read = null }) {
-    const [saved] = this.sql(`
+    const put = (as, kept, at = Date.now()) => this.sql(`
       INSERT INTO messages (id, channel, author, content, read, at)
       VALUES ($id, $channel, $author, jsonb($content), $read, $at)
-      ON CONFLICT (id) DO UPDATE SET content = excluded.content RETURNING id`, { id, channel, author, content: JSON.stringify(content), read, at: Date.now() });
-    return this.find("m.id = ?", saved.id)[0];
+      ON CONFLICT (id) DO UPDATE SET content = excluded.content RETURNING id`, { id: as, channel, author, content: JSON.stringify(kept), read, at })[0].id;
+    if (!this.sealed) return this.find("m.id = ?", put(id, content))[0];
+    const key = this.locks.keyOf(this.channelPath(channel));
+    // Where a sealed message is has its id, its author and its date, so they are known before. Only this process writes here.
+    const saved = this.db.transaction(() => {
+      const [{ channel: where, ...old } = {}] = this.sql("SELECT m.id, m.channel, m.at, a.id AS writer FROM messages m JOIN agents a ON a.name = m.author WHERE m.id = ?", id);
+      if (where && where !== channel) throw new Fatal("that message is of another channel", 409);
+      const row = where ? old : { id: id ?? this.sql("SELECT coalesce(max(id), 0) + 1 AS id FROM messages")[0].id, at: Date.now(), writer: this.writerOf(author) };
+      return put(row.id, hide(key, placeOf({ channel, ...row }), content), row.at);
+    })();
+    return this.find("m.id = ?", saved)[0];
   }
 
   // The channels, and the statuses that they and the agents have

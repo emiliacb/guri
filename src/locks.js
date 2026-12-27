@@ -1,0 +1,285 @@
+/**
+ * Who opens each channel, once the messages are sealed. A key is of a channel that decides who reads it: one of the first level, a
+ * private conversation, or one that is fenced. The channels inside use the key of that one.
+ *
+ * The gateway has a key of its own, which is never in the folder. Where a bot reads, the key of the channel is kept sealed with that
+ * one: the bots go on after the gateway opens again with nobody there, and it is the code that says which person reads, as before.
+ * Where no bot reads, the key is only in the row of each of its people, sealed to their public key, so it opens when one of them
+ * gives their password. Until the first of them does, the gateway keeps it. The channel has a stamp of that key, made with the one of
+ * the gateway, and so has each public key: what somebody put in the file is not taken for them.
+ */
+import { Fatal } from "./db.js";
+import { codeKey, hide, newCode, newKey, newPair, openWith, placeOf, pubOf, sealTo, show, stampOf } from "./sealed.js";
+import { seal, unseal } from "./vault.js";
+
+const PAGE = 1_000; // the messages that are sealed again at a time, so a long channel does not have to fit in memory
+const RENEW = "!"; // before the stamp of a key that somebody who lost their access held: it changes when one of the others opens it
+const fieldOf = (root) => `$."${root}"`;
+const text = (key) => key.toString("base64");
+const isWrap = (stored) => Boolean(stored?.includes("."));
+
+/** A row of messages with its content, and what it had before each change, sealed with another key. Without `from` it was in clear. */
+function resealed({ content, log, ...row }, from, to) {
+  const turn = (stored, when) => hide(to, placeOf(row, when), from ? show(from, placeOf(row, when), stored) : stored);
+  return [JSON.stringify(turn(JSON.parse(content))), log && JSON.stringify(JSON.parse(log).map((entry) => ({ ...entry, was: turn(entry.was, entry.at) })))];
+}
+const ROWS = "SELECT m.id, m.channel, m.at, a.id AS writer, c.path, json(m.content) AS content, json(m.log) AS log FROM messages m JOIN channels c ON c.id = m.channel JOIN agents a ON a.name = m.author";
+
+export class Locks {
+  /** @type {Map<number, Buffer>} the keys that can be used here now, by the id of their channel */
+  open = new Map();
+  /** @type {Map<string, { id: number, priv: string }>} the people who gave their password */
+  people = new Map();
+  /** @type {Map<string, number>} the channel whose key each path uses */
+  roots = new Map();
+
+  /**
+   * @param {import("./db.js").Db} db
+   * @param {Buffer} [key] the one of the gateway, which a sealed database always has
+   */
+  constructor(db, key) {
+    this.db = db;
+    this.key = key;
+    if (!db.sealed) return;
+    try {
+      for (const { id, key: kept } of db.sql("SELECT id, key FROM channels WHERE key LIKE '%.%'")) this.open.set(id, Buffer.from(unseal(key, `key ${id}`, kept), "base64"));
+    } catch { throw new Fatal("that is not the key of the messages of this folder"); }
+  }
+
+  /**
+   * The id of the channel that decides who reads a path.
+   * @param {(path: string) => boolean} [fenced] which channels had a key of their own, to know which one decided before
+   */
+  rootOf(path, fenced) {
+    if (!fenced && this.roots.has(path)) return this.roots.get(path);
+    const names = path.split("/");
+    const isAgent = (name) => this.db.sql("SELECT 1 FROM agents WHERE name = ?", name).length > 0;
+    const least = names.length > 1 && names.slice(0, 2).every(isAgent) ? 2 : 1;
+    let level = names.length;
+    while (level > least && !(fenced ?? ((one) => this.db.fenced(one)))(names.slice(0, level).join("/"))) level--;
+    const root = this.db.channelId(names.slice(0, level).join("/"));
+    if (!fenced) this.roots.set(path, root);
+    return root;
+  }
+
+  /** A person with their pair, as it is saved: `pub`, its stamp in `sig`, `priv` sealed with their password and `rec` with their code. */
+  rowOf(person) {
+    const [row] = this.db.sql("SELECT id, name, key, keys FROM agents WHERE name = ?", person);
+    if (!row) throw new Fatal(`there is nobody called ${person}`, 404);
+    return { ...JSON.parse(row.key ?? "{}"), id: row.id, name: row.name, keys: JSON.parse(row.keys) };
+  }
+
+  /** Whether that public key is the one that the gateway saw when the pair was made. */
+  isSure = ({ id, pub, sig }) => Boolean(pub) && sig === stampOf(this.key, `pair ${id} ${pub}`);
+
+  savePair({ id }, priv, pass, more) {
+    const pub = pubOf(priv);
+    this.db.sql("UPDATE agents SET key = ? WHERE id = ?", JSON.stringify({ ...more, pub, sig: stampOf(this.key, `pair ${id} ${pub}`), priv: seal(pass, `pair ${id}`, priv) }), id);
+  }
+
+  /**
+   * Opens what a person holds. Their pair is made the first time, and again when an invitation gave them another password: what the one
+   * before held is put aside in `was`, for their code to bring back.
+   * @param {Buffer} pass the key that their password gives, as keyOf() of vault.js makes it
+   */
+  unlock(person, pass) {
+    let row = this.rowOf(person);
+    const opened = () => { try { return unseal(pass, `pair ${row.id}`, row.priv); } catch { return undefined; } };
+    const priv = opened() ?? newPair().priv;
+    if (!opened()) {
+      this.savePair(row, priv, pass, { rec: row.rec, gate: row.gate, was: row.pub && (row.was ?? row.keys) });
+      this.db.sql("UPDATE agents SET keys = '{}' WHERE id = ?", row.id);
+      row = this.rowOf(person);
+    }
+    if (pubOf(priv) !== row.pub || !this.isSure(row)) throw new Fatal(`the public key of ${person} is not the one of their private key: somebody changed it`);
+    this.people.set(person, { id: row.id, priv });
+    for (const [root, wrapped] of Object.entries(row.keys)) {
+      const [{ key: kept = "" } = {}] = this.db.sql("SELECT key FROM channels WHERE id = ?", root);
+      if (this.open.has(Number(root)) || isWrap(kept)) continue;
+      try {
+        const key = Buffer.from(openWith(priv, `key ${root} ${row.id}`, wrapped), "base64");
+        if (kept.replace(RENEW, "") !== stampOf(this.key, `key ${root} ${text(key)}`)) continue; // another key than the one of the channel was put there by somebody
+        this.open.set(Number(root), key);
+        if (kept.startsWith(RENEW)) this.renew(Number(root));
+      } catch {} // sealed for a pair that they do not have anymore
+    }
+    this.settle();
+  }
+
+  /** A new password seals the same pair again, so nothing is lost. The person has to be open. */
+  repass(person, pass) {
+    const { rec, gate, was } = this.rowOf(person);
+    this.savePair(this.people.get(person), this.people.get(person).priv, pass, { rec, gate, was });
+  }
+
+  /**
+   * What a person keeps outside to open their pair without the password. It is shown once and never kept, and the one before stops
+   * working. The one of the owner also opens the key of the gateway, for when the computer that keeps it is lost.
+   * @returns {string}
+   */
+  code(person, code = newCode()) {
+    const { id, priv } = this.people.get(person);
+    const gate = person === this.db.owner() ? seal(codeKey(code), "gateway", text(this.key)) : null;
+    this.db.sql("UPDATE agents SET key = json_remove(json_set(key, '$.rec', ?, '$.gate', ?), '$.was') WHERE id = ?", seal(codeKey(code), `pair ${id}`, priv), gate, id);
+    return code;
+  }
+
+  /** Brings back the pair that the code of a person opens, with what it held, and seals it with the key of the password that they have now. */
+  recover(person, code, pass) {
+    const row = this.rowOf(person);
+    let priv;
+    try { priv = unseal(codeKey(code), `pair ${row.id}`, row.rec); } catch { throw new Fatal("that is not your recovery code", 403); }
+    this.db.sql("UPDATE agents SET keys = ? WHERE id = ?", JSON.stringify(row.was ?? row.keys), row.id);
+    this.savePair(row, priv, pass, { rec: row.rec, gate: row.gate });
+    this.unlock(person, pass);
+  }
+
+  /** Whether a person holds the key of that channel, also when it is not open here. */
+  held = (root) => this.db.sql("SELECT 1 FROM agents WHERE keys ->> ? IS NOT NULL LIMIT 1", fieldOf(root)).length > 0;
+
+  /** Whether a bot reads what a key opens: in its channel, or in one inside that uses it. */
+  byItself = (root) => this.db.channels().some((path) => this.db.byItself(path) && this.rootOf(path) === root);
+
+  /** Keeps the key of a channel where it has to be: sealed with the one of the gateway where a bot reads, and where none of its people holds it yet. In the rest, only its stamp. */
+  keep(root, key) {
+    const own = this.byItself(root) || !this.held(root);
+    this.db.sql("UPDATE channels SET key = ? WHERE id = ?", own ? seal(this.key, `key ${root}`, text(key)) : stampOf(this.key, `key ${root} ${text(key)}`), root);
+    this.open.set(root, key);
+  }
+
+  give({ id, pub }, root, key) {
+    this.db.sql("UPDATE agents SET keys = json_set(keys, ?, ?) WHERE id = ?", fieldOf(root), sealTo(pub, `key ${root} ${id}`, text(key)), id);
+  }
+
+  /**
+   * Leaves each key that is open where it has to be now: with the gateway where a bot reads, and with each of its people where none
+   * does. Who had it with a pair from before is said in the channel, because an invitation of the owner is all it takes.
+   */
+  settle() {
+    const { db } = this;
+    this.late = db.db.inTransaction; // if that one is undone, the keys of here would not be the ones of the file: it is done with the next message
+    if (this.late) return;
+    const people = db.sql("SELECT name FROM agents WHERE key IS NOT NULL").map(({ name }) => this.rowOf(name)).filter(this.isSure);
+    for (const { id, path, key: kept } of db.sql("SELECT id, path, key FROM channels")) {
+      const key = this.open.get(id);
+      if (!key || this.rootOf(path) !== id) continue;
+      if (this.byItself(id)) {
+        if (!isWrap(kept)) this.keep(id, key);
+        continue;
+      }
+      // Who lost their pair gets the key again only where somebody else holds it and reads that they did: what was only theirs comes back with their code.
+      for (const one of people.filter((one) => !(id in one.keys) && db.isIn(one.name, path) && (!one.was?.[id] || this.held(id)))) {
+        this.give(one, id, key);
+        if (one.was?.[id]) db.save({ channel: id, author: one.name, content: { text: "has a new key to read this: an invitation gave them another password", system: true } });
+      }
+      if (isWrap(kept) && this.held(id)) this.renew(id);
+    }
+  }
+
+  hasKey = (root) => this.db.sql("SELECT 1 FROM channels WHERE id = ? AND key IS NOT NULL", root).length > 0;
+
+  /** The key to seal with in a channel. One that has none gets it here, also when a change that was undone had made it one. */
+  keyOf(path) {
+    let root = this.rootOf(path);
+    if (this.late) this.settle();
+    if (!this.hasKey(root)) {
+      this.roots.clear();
+      root = this.rootOf(path);
+      this.keep(root, newKey());
+      this.settle();
+    }
+    if (!this.open.has(root)) throw new Fatal(`#${path} is closed until one of its people logs in with their password`, 423);
+    return this.open.get(root);
+  }
+
+  /**
+   * Seals again the messages of some channels, and what each one had before, some at a time.
+   * @param {number[]} [channels] all of them without it
+   * @param {Buffer} [from] the key that they have. Without it they are in clear
+   * @param {(path: string) => Buffer} keyFor
+   */
+  reseal(channels, from, keyFor) {
+    const page = (after) => this.db.sql(`${ROWS} WHERE m.id > $after AND ($channels IS NULL OR m.channel IN (SELECT value FROM json_each($channels))) ORDER BY m.id LIMIT ${PAGE}`, { after, channels: channels ? JSON.stringify(channels) : null });
+    for (let rows = page(0); rows.length; rows = page(rows.at(-1).id)) {
+      for (const { path, ...row } of rows) this.db.sql("UPDATE messages SET content = jsonb(?), log = jsonb(?) WHERE id = ?", ...resealed(row, from, keyFor(path)), row.id);
+    }
+  }
+
+  /**
+   * Gives a channel a new key: everything in it and inside it is sealed again, and who holds it gets the new one. What somebody read
+   * before cannot be taken back, and a copy of the file from before still opens with the key of then.
+   * @param {number} root
+   */
+  renew(root) {
+    const { db } = this;
+    const [from, to] = [this.open.get(root), newKey()];
+    const channels = db.sql("SELECT id, path FROM channels").filter(({ path }) => this.rootOf(path) === root).map(({ id }) => id);
+    db.db.transaction(() => {
+      this.reseal(channels, from, () => to);
+      for (const one of db.sql("SELECT name FROM agents WHERE keys ->> ? IS NOT NULL", fieldOf(root)).map(({ name }) => this.rowOf(name)).filter(this.isSure)) this.give(one, root, to);
+      this.keep(root, to);
+    })();
+  }
+
+  /** Somebody lost their access: what they held gets a new key, now if it is open here, and if not when one of the others opens it. */
+  out(person) {
+    const { id, keys } = this.rowOf(person);
+    this.db.sql("UPDATE agents SET key = NULL, keys = '{}' WHERE id = ?", id);
+    this.people.delete(person);
+    for (const root of Object.keys(keys).map(Number)) {
+      if (this.open.has(root)) this.renew(root);
+      else this.db.sql("UPDATE channels SET key = ? || key WHERE id = ? AND key NOT LIKE ?", RENEW, root, `${RENEW}%`);
+    }
+  }
+
+  /**
+   * A channel became private, or stopped being so: what is in it goes to the key of the channel that decides now.
+   * @param {(path: string) => boolean} fenced which ones were private before
+   */
+  move(fenced) {
+    this.roots.clear();
+    for (const path of this.db.channels()) {
+      const [from, to] = [this.rootOf(path, fenced), this.rootOf(path)];
+      const key = this.open.get(to) ?? (this.hasKey(to) ? undefined : newKey());
+      if (to === from || !key || !this.open.has(from)) continue;
+      try {
+        this.db.db.transaction(() => {
+          this.reseal([this.db.channelId(path)], this.open.get(from), () => key);
+          this.keep(to, key);
+        })();
+      } catch {} // it was not sealed with that one, like after another name: there is nothing to move
+    }
+    this.settle();
+  }
+}
+
+/**
+ * Seals a database that was in clear. First it leaves a copy of it as it was, and then it seals every message, and what each one had
+ * before, with the key of its channel. Going back is closing the gateway, putting that copy in the place of chat.db and taking the
+ * key of the gateway away from where it is kept.
+ * @param {import("./db.js").Db} db
+ * @param {Buffer} key the one of the gateway, which keeps every key until the people of the channels without a bot have theirs
+ * @param {string} copy where the copy goes, which is in clear. It fails if there is one, so no copy is ever lost
+ * @param {() => void} [then] what has to be done with it, or not at all
+ */
+export function convert(db, key, copy, then = () => {}) {
+  if (db.sealed) throw new Fatal("the messages are encrypted already", 409);
+  db.sql("VACUUM INTO ?", copy);
+  for (const [table, column, type] of [["agents", "key", "TEXT"], ["agents", "keys", "TEXT NOT NULL DEFAULT '{}'"], ["channels", "key", "TEXT"]]) {
+    if (!db.sql(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = ?`, column).length) db.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  }
+  try {
+    db.db.transaction(() => {
+      db.seal(key);
+      db.locks.reseal(undefined, undefined, (path) => db.locks.keyOf(path));
+      then();
+    })();
+  } catch (error) {
+    db.sealed = false;
+    db.locks.open.clear();
+    db.locks.roots.clear();
+    throw error;
+  }
+  db.db.exec("PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);"); // the pages that had the text go away
+  db.locks.settle();
+}

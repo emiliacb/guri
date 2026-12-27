@@ -106,9 +106,9 @@ export const { routinesOf } = await import("../plugins/routines/routines.js");
 const hash = await Bun.password.hash(PASSWORD, { algorithm: "bcrypt", cost: 4 });
 
 /** With emilia, who is the owner, and ana, both in #terminal. */
-export function createGuri(dir = createData()) {
+export function createGuri(dir = createData(), key) {
   Object.assign(provider, { requests: [], answers: [], at: {} });
-  const guri = new Guri(dir);
+  const guri = new Guri(dir, key);
   guri.channelId("terminal");
   for (const name of ["emilia", "ana"]) {
     if (!guri.agent(name)) guri.saveAgent({ name, model: null, password: hash });
@@ -124,8 +124,8 @@ export function close(guri) {
 }
 
 /** Opens the file and the port that the screens use: `guri.url` is the address of the port, and `guri.close()` ends both. */
-export function createGateway(dir, port = newPort()) {
-  const guri = createGuri(dir);
+export function createGateway(dir, port = newPort(), key) {
+  const guri = createGuri(dir, key);
   guri.saveConfig(guri.config = { ...guri.config, listen: `127.0.0.1:${port}` });
   guri.close = serve(guri);
   return guri;
