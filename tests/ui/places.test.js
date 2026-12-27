@@ -227,8 +227,8 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.press("\x0f");
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
-  expect(inTerminal.join()).toBe("Open,See what is inside,Notify me of,New channel inside…,Rename…");
-  expect(inBrowser).toBe("Open,Notify me of,New channel inside…,Rename…"); // what is inside has a button of its own
+  expect(inTerminal.join()).toBe("Open,See what is inside,Notify me of,What @guri gets,New channel inside…,Rename…");
+  expect(inBrowser).toBe("Open,Notify me of,What @guri gets,New channel inside…,Rename…"); // what is inside has a button of its own
 });
 
 test("in the terminal each option does what it says", async () => {
