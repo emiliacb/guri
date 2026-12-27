@@ -231,7 +231,7 @@ export async function run(program, who) {
   }
 }
 
-export { list, share, unshare } from "./shares.js";
+export { list, open, share, unshare } from "./shares.js";
 
 /** GET /files/settings */
 export function settings(_, { dir }) {

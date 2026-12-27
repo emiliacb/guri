@@ -231,7 +231,7 @@ async function back({ record, skel }) {
 }
 
 // Every hidden file or folder, where the logins of the programs are, and the files that are keys.
-const SECRET = /(^|\/)(\.|id_(rsa|ed25519|ecdsa|dsa)|credentials|auth\.json$|service[-_]?account)|\.(env|pem|key|p12|pfx)$/i;
+const SECRET = /(^|\/)(\.|id_(rsa|ed25519|ecdsa|dsa)|credentials|secrets?\.|auth\.json$|service[-_]?account)|\.env\.|\.(env|pem|key|p12|pfx|jks|keystore|ppk)$/i;
 const TYPES = { html: "text/html", txt: "text/plain", md: "text/plain", csv: "text/csv", json: "application/json", pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", mp4: "video/mp4" };
 
 /** Sends one file of the home as it is, to be read with a link. The name that was asked for and the one that it leads to are both looked at. */

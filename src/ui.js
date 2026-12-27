@@ -10,7 +10,7 @@ import { connect } from "./client.js";
 import { readPlace } from "./places.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
-export { pageOf } from "./view.js";
+export { addressOf, pageOf } from "./view.js";
 
 export { MODES } from "./center.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";

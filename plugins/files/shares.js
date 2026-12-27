@@ -6,6 +6,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { bucketOf, filesOf, inMachine, listed } from "./files.js";
 
 const LINK_S = 3_600;
+const PUT_S = 600; // no longer: whoever has that address could write the file again after its person stopped sharing it
 const MOST = 100 * 2 ** 20;
 const refused = (text, status = 400) => Object.assign(new Error(text), { status });
 const WARNING = "Anyone who has a link can read the file, and a link lasts 1 hour. .env files and logins are not shared";
@@ -27,9 +28,10 @@ export async function share({ path }, who) {
   const run = (program) => who.call("program/run", program);
   await run({ command: ["true"], seconds: 60 }); // a new computer gets its files first
   await filesOf(who).check(); // a bucket with files and without what says which key opens it takes no copies
-  await inMachine(run, "share", { path: String(path), put: shares.s3.presign(key, { method: "PUT", expiresIn: LINK_S }), limit: MOST });
+  await inMachine(run, "share", { path: String(path), put: shares.s3.presign(key, { method: "PUT", expiresIn: PUT_S }), limit: MOST });
   await who.call("view/refresh", { path: "GET /files" });
-  return { text: `Shared: [${name.replace(/[[\]]/g, "")}](${shares.link(key)})\nGive the person this link, and tell them: ${WARNING}.` };
+  // Without the link: the agent could post it where others read.
+  return { text: `Shared ${name}. The person finds it in the Files tab. ${WARNING}.` };
 }
 
 /** GET /files, the view. */
@@ -41,12 +43,20 @@ export async function list(_, who) {
     return {
       id, title: name, text: `From @${bot}, ${size < 1024 ? `${size} B` : size < 2 ** 20 ? `${Math.round(size / 1024)} KB` : `${(size / 2 ** 20).toFixed(1)} MB`}`, status: WARNING,
       actions: [
-        { title: "open it", open: shares.link(key) },
+        { title: "open it", path: "POST /files/:id/open", input: { id }, open: true },
         { title: "stop sharing it", path: "DELETE /files/:id", input: { id }, key: "d", confirm: `Stop sharing ${name}? Its links stop working.` },
       ],
     };
   });
   return { rows: rows.length ? rows : [{ id: "none", title: "Nothing is shared yet", text: "Ask an agent to share a file of its computer", status: WARNING }] };
+}
+
+/** POST /files/:id/open: the link is made when it is asked for, so it has its whole hour. */
+export async function open({ id }, who) {
+  const shares = sharesOf(who);
+  const found = /^[0-9a-f]{16}$/.test(id) && (await listed(shares, `${shares.folder}${id}/`))[0];
+  if (!found) throw refused("there is no file with that id", 404);
+  return { open: shares.link(found.key) };
 }
 
 /** DELETE /files/:id */

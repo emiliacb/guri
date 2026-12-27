@@ -11,7 +11,7 @@ import { canPin, canRename, inGroups } from "./options.js";
 import { channelText } from "./thread.js";
 import { SEEN, fewer, inArchive, isWithin } from "./inside.js";
 import { pageRows } from "./pages.js";
-import { byId, channelIn, line, titleOf, viewOf } from "./view.js";
+import { addressOf, byId, channelIn, line, titleOf, viewOf } from "./view.js";
 
 const isDirect = ({ name }) => name.startsWith("@");
 const isFresh = ({ unseen, news }) => unseen > 0 || news;
@@ -60,7 +60,7 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
  * @param {(id: number) => boolean} [options.retitled] writes another name of a channel somewhere else than in its row, if it says so
  */
-export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), whole = false, shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], mine = () => [], retitled = () => false, adds }) {
+export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), whole = false, shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], mine = () => [], retitled = () => false, adds, opens }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -283,7 +283,10 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     }
     if (!stays) side = undefined;
     state.notice = "";
+    if (typeof action.open === "string") return void opens()(action.open);
+    const show = action.open && opens(); // before the path answers: a browser opens a tab only while the press lasts
     edit(path, input).then((output) => {
+      show?.(addressOf(output?.open));
       if (Number.isInteger(output?.join)) go(output.join);
       if (view) app.refresh(view);
     });
