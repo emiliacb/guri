@@ -14,6 +14,7 @@ export { addressOf, pageOf, stepped } from "./view.js";
 
 export { LEAST_ROWS, saysOf, spotOf, without } from "./arrangement.js";
 export { MODES } from "./center.js";
+export { createWindowing } from "./windowing.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
 export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
 export { createWriting } from "./writing.js";
@@ -98,12 +99,14 @@ export function createApp(where, { state, quit }) {
     if (channel === null || (thread && !thread.stale)) return thread?.loaded;
     if (!thread) threads.set(channel, thread = { messages: new Map(), arrived: false });
     thread.stale = false;
-    Object.assign(thread, { isWhole: false, isCut: false }); // whether nothing is above what it has, and whether something is below
-    const old = [...thread.messages.keys()]; // they stay on the screen until the new ones are here
+    const { messages } = thread; // another one takes its place when a jump leaves what it had
+    const old = [...messages.keys()]; // they stay on the screen until the new ones are here
     return thread.loaded = gateway.call("GET /messages", { channel }).then((found) => {
       thread.arrived = true;
-      for (const id of old) thread.messages.delete(id);
-      for (const message of found) if (!taken.has(message.id)) thread.messages.set(message.id, message);
+      if (thread.messages !== messages) return;
+      Object.assign(thread, { isWhole: false, isCut: false }); // whether nothing is above what it has, and whether something is below
+      for (const id of old) messages.delete(id);
+      for (const message of found) if (!taken.has(message.id)) messages.set(message.id, message);
     }, ({ message, status }) => {
       if (!status && thread.arrived) { // the gateway went away again: what it had stays, and it is asked for once more
         thread.stale = true;
@@ -137,17 +140,18 @@ export function createApp(where, { state, quit }) {
   async function more(channel, isAbove) {
     const thread = threads.get(channel);
     if (!thread?.arrived || thread.asking || (isAbove ? thread.isWhole : !thread.isCut)) return;
-    const ids = () => [...thread.messages.keys()].sort((a, b) => a - b);
-    thread.asking = true;
+    const { messages } = thread;
+    const ids = () => [...messages.keys()].sort((a, b) => a - b);
+    Object.assign(thread, { asking: true, missed: false });
     const edge = isAbove ? { before: ids()[0] } : { after: ids().at(-1) };
     const found = await gateway.call("GET /messages", { channel, ...edge }).finally(() => { thread.asking = false; });
-    if (threads.get(channel) !== thread) return;
-    if (!found.length) Object.assign(thread, isAbove ? { isWhole: true } : { isCut: false });
-    for (const message of found) if (!taken.has(message.id)) thread.messages.set(message.id, message);
+    if (threads.get(channel) !== thread || thread.messages !== messages) return;
+    if (!found.length) Object.assign(thread, isAbove ? { isWhole: true } : { isCut: thread.missed });
+    for (const message of found) if (!taken.has(message.id)) messages.set(message.id, message);
     const sorted = ids();
     const over = sorted.length - MOST;
     if (over > 0) {
-      for (const id of isAbove ? sorted.slice(-over) : sorted.slice(0, over)) thread.messages.delete(id);
+      for (const id of isAbove ? sorted.slice(-over) : sorted.slice(0, over)) messages.delete(id);
       Object.assign(thread, isAbove ? { isCut: true } : { isWhole: false });
     }
     changed();
@@ -168,7 +172,7 @@ export function createApp(where, { state, quit }) {
     const found = await gateway.call("GET /messages", { channel, around: id });
     if (!found.some((message) => message.id === id)) return false;
     if (!found.some((message) => thread.messages.has(message.id))) { // with what it had there would be a hole in between
-      thread.messages.clear();
+      thread.messages = new Map();
       Object.assign(thread, { isWhole: false, isCut: true });
     }
     for (const message of found) if (!taken.has(message.id)) thread.messages.set(message.id, message);
@@ -220,6 +224,7 @@ export function createApp(where, { state, quit }) {
 
   /** The last message that is shown with none hidden before it that the person has not seen: what is up to it can be taken as seen. */
   function seenUpTo(channel) {
+    if (threads.get(channel)?.isCut) return; // the end of the conversation is not on the screen
     const shown = messagesOf(channel);
     const unseen = rows.channel.get(channel)?.unseen;
     if (state.beside?.channel !== channel || !unseen) return shown.at(-1)?.id;
@@ -268,8 +273,10 @@ export function createApp(where, { state, quit }) {
     else if (event === "refresh") return data.path === "GET /settings" ? app.onSettings() : refresh(data.path);
     else if (event === "notice") state.notice = data.channel === undefined || data.channel === state.channel ? data.text : state.notice;
     else if (event === "message") {
-      const { messages, isCut } = threads.get(data.channel) ?? {};
+      const thread = threads.get(data.channel);
+      const { messages, isCut } = thread ?? {};
       const isBelow = isCut && !messages.has(data.id) && data.id > Math.max(...messages.keys()); // it is asked for with the rest that is there
+      if (isBelow) thread.missed = true;
       if (data.gone) taken.add(data.id);
       if (data.gone) messages?.delete(data.id);
       else if (messages && !isBelow && (!messages.size || data.id >= Math.min(...messages.keys()))) messages.set(data.id, data); // one before all that is loaded would leave a gap, and reach() would stop at it

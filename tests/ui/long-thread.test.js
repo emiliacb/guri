@@ -1,0 +1,96 @@
+/** A conversation with thousands of messages in the browser: only what is seen and a margin is on the page. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { createBrowser } from "../browser.js";
+import { createGateway, until } from "../setup.js";
+
+const N = 5_000;
+const guri = createGateway();
+const { click, close, errors, login, open, value, write } = createBrowser(guri);
+const count = () => value('document.querySelectorAll("#scroll .message").length');
+const seen = () => value(`[...document.querySelectorAll("#scroll .message .text")].filter((one) => { const box = one.getBoundingClientRect(); const view = document.querySelector("#scroll").getBoundingClientRect(); return box.top >= view.top && box.bottom <= view.bottom; }).map((one) => one.textContent)`);
+const scrollBy = (pixels) => value(`new Promise((done) => { document.querySelector("#scroll").scrollTop += ${pixels}; setTimeout(done, 60); })`);
+const fromEnd = () => value('(() => { const { scrollHeight, clientHeight, scrollTop } = document.querySelector("#scroll"); return Math.round(scrollHeight - clientHeight - scrollTop); })()');
+const sees = (text) => until(async () => (await seen()).some((one) => one === text), async () => `${text} in ${JSON.stringify(await seen())}`);
+
+setDefaultTimeout(90_000);
+let ids;
+beforeAll(async () => {
+  guri.create("sales", "emilia");
+  guri.join("sales", "ana");
+  const insert = guri.db.query("INSERT INTO messages (at, channel, author, content) VALUES (?, ?, 'emilia', jsonb(?)) RETURNING id");
+  const channel = guri.channelId("sales");
+  guri.db.transaction(() => { ids = Array.from({ length: N }, (_, i) => insert.get(Date.now() - (N - i) * 60_000, channel, JSON.stringify({ text: `message ${i}` })).id); })();
+  await open();
+  await login();
+  await write("#sales");
+  await sees(`message ${N - 1}`);
+  const end = guri.send("about to end", { channel: "sales", author: "emilia" }).id;
+  guri.send("an answer to the end", { channel: "sales", author: "ana", quote: end });
+}, 60_000);
+afterAll(close);
+
+test("it opens at the end with a few of them on the page", async () => {
+  expect(await count()).toBeLessThan(120);
+  expect(await fromEnd()).toBeLessThan(2);
+});
+
+test("going up, more are asked for and drawn, nothing jumps, and a new one does not pull down who reads", async () => {
+  for (let i = 0; i < 12; i++) await scrollBy(-500);
+  const [first] = await seen();
+  guri.send("one more", { channel: "sales", author: "emilia" });
+  await Bun.sleep(300);
+  expect((await seen())[0]).toBe(first);
+  for (let i = 0; i < 80; i++) await scrollBy(-700);
+  expect(Number((await seen())[0].split(" ")[1])).toBeLessThan(N - 700); // beyond what was asked for at first
+  expect(await count()).toBeLessThan(200);
+});
+
+test("the bar can be taken anywhere, and the button goes to the end", async () => {
+  await value('document.querySelector("#scroll").scrollTop /= 2, true');
+  await until(async () => (await seen()).length > 3, "what is there is drawn");
+  await value('document.querySelector("#latest").click(), true');
+  await sees("one more");
+  expect(await count()).toBeLessThan(120);
+});
+
+test("what is read does not move when the ones above arrive, and a selection is copied whole after scrolling far", async () => {
+  const top = () => value(`(() => { const one = [...document.querySelectorAll("#scroll .message .text")].find((node) => node.textContent === window.mark); return one && Math.round(one.getBoundingClientRect().top); })()`);
+  for (let i = 0; i < 9; i++) await scrollBy(-400);
+  await value(`(() => { const one = document.querySelectorAll("#scroll .message .text")[20]; window.mark = one.textContent; one.scrollIntoView(); getSelection().selectAllChildren(one); return true; })()`);
+  await Bun.sleep(300);
+  const [first, at] = [Number((await value("window.mark")).split(" ")[1]), await top()];
+  guri.send("```\nlong\n```\n" + "words ".repeat(300), { channel: "sales", author: "ana" });
+  await Bun.sleep(300);
+  expect(await top()).toBe(at);
+  for (let i = 0; i < 12; i++) await scrollBy(-500);
+  await value('(getSelection().extend(document.querySelector("#scroll .message:not(.stuck) .text"), 0), true)');
+  await Bun.sleep(300); // the ones in between are drawn
+  const copied = await value(`(() => { const data = new DataTransfer(); document.querySelector("#scroll").dispatchEvent(new ClipboardEvent("copy", { bubbles: true, clipboardData: data })); return data.getData("text/plain"); })()`);
+  for (let i = first - 20; i < first; i += 4) expect(copied).toContain(`message ${i}`);
+  await value("getSelection().removeAllRanges(), true");
+});
+
+test("further up than what a screen keeps, the other end goes, and comes back", async () => {
+  await value('document.querySelector("#latest").click(), true');
+  await until(async () => await fromEnd() < 2, "the end");
+  for (let i = 0; i < 400 && Number((await seen())[0]?.split(" ")[1] ?? N) > N - 3_500; i++) await scrollBy(-1_400);
+  expect(Number((await seen())[0].split(" ")[1])).toBeLessThanOrEqual(N - 3_500);
+  const atEnd = () => value('[...document.querySelectorAll("#scroll .message .text")].some((one) => one.textContent.includes("words words"))');
+  for (let i = 0; i < 400 && !(await atEnd() && await fromEnd() < 2); i++) await scrollBy(1_400);
+  expect([await atEnd(), await fromEnd() < 2]).toEqual([true, true]);
+  expect(await count()).toBeLessThan(150);
+});
+
+test("the quote of a message that is far brings the ones around it, and the end is one click away", async () => {
+  guri.send("about that", { channel: "sales", author: "emilia", quote: ids[100] });
+  await sees("about that");
+  await click("#scroll .message button.quoted", "message 100");
+  await sees("message 100");
+  expect(await count()).toBeLessThan(120);
+  await scrollBy(100_000);
+  await scrollBy(100_000);
+  expect(Number((await seen()).at(-1).split(" ")[1])).toBeGreaterThan(400); // the ones below were asked for
+  await value('document.querySelector("#latest").click(), true');
+  await sees("about that");
+  expect(errors).toEqual([]);
+});

@@ -44,9 +44,10 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => void} [options.menu] shows the options of the channel on the screen, in a UI that has menus
  * @param {(did: { text: string, undo?: () => void }) => void} [options.told] for createSidebars()
  * @param {(part: string, step: 1 | -1) => void} [options.resize] for createSidebars()
+ * @param {boolean} [options.parts] whether the screen asks for more of a conversation as the person goes up and down it
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, titles, readPicture }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, titles, readPicture, parts }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -118,7 +119,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** To the message that another one quotes, also if it is older than the ones that are here. */
   async function find({ id, channel }) {
     if (channel !== state.channel) go(channel);
-    if (await app.jump(channel, id).catch(warn) && channel === state.channel) center.find(`message ${id}`);
+    if (await (parts ? app.jump : app.reach)(channel, id).catch(warn) && channel === state.channel) center.find(`message ${id}`);
     redraw();
   }
 
