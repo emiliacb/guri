@@ -173,7 +173,7 @@
 .wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
 .page-acts { display: flex; gap: 8px; }
 .page-acts .saves:not(.needed) { visibility: hidden; } /* it keeps its room, so the title keeps its lines */
-.mode { min-width: 116px; justify-content: space-between; } /* as wide as the longest one */
+.mode { min-width: 64px; justify-content: center; } /* the same for Edit and Done */
 .wiki header:has(~ :is(.writable, .writing)), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
 .of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: calc(var(--top, 0px) + 24px) 64px; }
 .part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
@@ -245,9 +245,7 @@
   .linked { align-items: center; min-height: 44px; }
   .wiki header { display: contents; } /* so its buttons stay at the top, and a long title does not */
   .page-acts { flex-direction: row-reverse; justify-content: space-between; margin: 10px 0 6px; }
-  .late { min-height: 40px; }
-  .mode { min-width: 124px; }
-  .part { margin-top: 6px; }
+  .late { min-height: 40px; }  .part { margin-top: 6px; }
   .about { min-height: 40px; padding-top: 0; }
   .part .verify { margin-top: -10px; }
   .part .changed:not(.verify) { position: relative; padding-block: 6px; } /* over the room of Verify, or a tap on the end of the line verifies */

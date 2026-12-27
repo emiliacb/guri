@@ -18,8 +18,9 @@ export function headerRow(places, channel, width, { view, filters, views, sides,
   const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(places, channel, views);
   const button = (one) => sides.filter(({ where }) => where === one).map(({ where, news }) => ({ text: paint(news ? 39 : 90, ` ${TOGGLES[where]}${news ? "●" : ""} `), run: () => toggle(where) }));
   const isShort = width < 60;
-  const end = [...(view?.filters ? filterParts(view.filters, isShort, filters) : []), { text: paint(90, isShort ? " ⌕ " : " ⌕ Search "), run: search }, ...(parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : []), ...button("right")];
-  let room = width - [...button("left"), ...end].map((one) => Bun.stringWidth(one.text ?? one)).reduce((a, b) => a + b, 0);
+  const options = parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : [];
+  const end = [...(view?.filters ? filterParts(view.filters, isShort, filters) : []), { text: paint(90, isShort ? " ⌕ " : " ⌕ Search "), run: search }, ...button("right")];
+  let room = width - [...button("left"), ...options, ...end].map((one) => Bun.stringWidth(one.text ?? one)).reduce((a, b) => a + b, 0);
   const cut = (text, spare = 0) => {
     const shown = room - spare > 1 ? short(clean(text), room - spare) : "";
     room -= Bun.stringWidth(shown);
@@ -30,5 +31,5 @@ export function headerRow(places, channel, width, { view, filters, views, sides,
     i === parts.length - 1 ? { text: paint(1, cut(title)), ...(!view && { run: seek }) } : { text: paint(90, cut(title)), ...(id && { run: () => go(id) }) },
   ]);
   const says = [...(goal ? [paint(90, cut(`  ${goal}`, asked ? Bun.stringWidth(asked.title) + 2 : 0))] : []), ...(asked ? [paint(90, cut("  ")), { text: paint("4;90", cut(asked.title)), run: () => go(asked.id) }] : [])];
-  return rowOf(...button("left"), ...names, ...says, " ".repeat(Math.max(0, room)), ...end);
+  return rowOf(...button("left"), ...names, ...options, ...says, " ".repeat(Math.max(0, room)), ...end);
 }

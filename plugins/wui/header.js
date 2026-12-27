@@ -32,7 +32,7 @@ export function createHeader({ header, goal, app, navigation, filters, on }) {
   const field = button("search", "find", icon("search", { size: 15 }), element("span", "", "Search…"), element("kbd"));
   const naming = createNaming(on.redraw);
 
-  header.append(sides[0].press, title, about, filters, field, element("div", "joined", find, more, sides[1].press));
+  header.append(sides[0].press, title, more, about, filters, field, element("div", "joined", find, sides[1].press));
 
   /** Each part of the name goes to its channel, and the last one is the one on the screen. */
   function names(name) {

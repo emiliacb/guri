@@ -80,6 +80,9 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     return modes.some((one) => one.name === name) ? name : modes.at(-1).name;
   }
 
+  /** Where Edit takes: the way that the person chose to open pages, or else Live preview if the screen has it. */
+  const writesOf = ({ mode }) => mode !== "source" && modes.some(({ name }) => name === "live") ? "live" : "source";
+
   let isStale = (_message) => false; // whether the field has a text from before the one that is saved
 
   /** Only what is on the screen is verified, and only what is saved can be. */
@@ -220,7 +223,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
       const chats = page.chats.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.progress));
       const text = textOf(path, page);
       const outline = outlineOf(state.half?.[text.id]?.written ?? text.content.text);
-      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), text, outline, chats } }, page.body.text.length];
+      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), writes: writesOf(page), text, outline, chats } }, page.body.text.length];
     },
   };
 
