@@ -2,7 +2,8 @@
 
 /** The letters that HTML writes with a name or a number. */
 const lettersOf = (text) => text.replace(/&(?:#\d+|#x[\da-f]+|\w+);/gi, (one) => Bun.markdown.html(one).replace(/^<p>|<\/p>\s*$/g, "").replace(/&(amp|lt|gt|quot);/g, (_, name) => ({ amp: "&", lt: "<", gt: ">", quot: '"' })[name]));
-const clean = (text) => lettersOf(text ?? "").replace(/[\s\p{Cc}]+/gu, " ").trim() || undefined;
+const LONGEST = 2_000; // letters of a title or of a text
+const clean = (text) => lettersOf((text ?? "").slice(0, LONGEST)).replace(/[\s\p{Cc}]+/gu, " ").trim() || undefined;
 
 function decode(type, body) {
   const [, said] = type.match(/charset=["']?([\w-]+)/i) ?? body.subarray(0, 1024).toString("latin1").match(/<meta[^>]+charset=["']?([\w-]+)/i) ?? [];
@@ -20,7 +21,7 @@ export function saidBy({ address, type, body }) {
       const content = clean(meta.getAttribute("content"));
       if (content) tags[name] ??= content;
     } })
-    .on("title", { element() { titles++; }, text({ text }) { if (titles === 1) title += text; } })
+    .on("title", { element() { titles++; }, text({ text }) { if (titles === 1 && title.length < LONGEST) title += text; } })
     .transform(decode(type, body));
   const image = tags["og:image:secure_url"] && !tags["og:image"]?.startsWith("https:") ? tags["og:image:secure_url"] : tags["og:image"] ?? tags["og:image:url"] ?? tags["twitter:image"] ?? tags["twitter:image:src"];
   return {

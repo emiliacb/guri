@@ -10,7 +10,7 @@ import { networkInterfaces } from "node:os";
 
 const JUMPS = 5;
 const PRIVATE = new BlockList();
-for (const range of ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/3"]) {
+for (const range of ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "168.63.129.16/32", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/3"]) {
   const [address, size] = range.split("/");
   PRIVATE.addSubnet(address, Number(size), "ipv4");
 }
@@ -19,10 +19,17 @@ const INTERNET = new BlockList();
 INTERNET.addSubnet("2000::", 3, "ipv6");
 for (const [address, size] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20]]) PRIVATE.addSubnet(address, size, "ipv6");
 
-/** Whether an address is on the internet, and not of this computer. */
-export function isPublic(address) {
+/** The networks where this computer is, also the ones with addresses of the internet. They can change while the gateway is open. */
+function networksOf(interfaces) {
+  const near = new BlockList();
+  for (const { address, cidr, family } of Object.values(interfaces).flat()) near.addSubnet(address, Number(cidr?.split("/")[1] ?? (family === "IPv4" ? 32 : 128)), family.toLowerCase());
+  return near;
+}
+
+/** Whether an address is on the internet, and not of this computer nor of its neighbours. */
+export function isPublic(address, interfaces = networkInterfaces()) {
   const family = isIP(address);
-  if (!family || Object.values(networkInterfaces()).flat().some((one) => one.address === address)) return false;
+  if (!family || networksOf(interfaces).check(address, `ipv${family}`)) return false;
   return family === 4 ? !PRIVATE.check(address, "ipv4") : INTERNET.check(address, "ipv6") && !PRIVATE.check(address, "ipv6");
 }
 

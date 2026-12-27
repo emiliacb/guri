@@ -1,4 +1,4 @@
-/* Rubric 0b97f461bcbd6928347eed11f60289f4d8a41bcf, MIT (rubric/LICENSE). Made by rubric/build.js */
+/* Rubric 14ee71d8b916ef9b4bf7d3920f917a7dc1d31180, MIT (rubric/LICENSE). Made by rubric/build.js */
 var b=0,A=1,v=2,D=3,B=new TextEncoder,g=new TextDecoder("utf-8",{ignoreBOM:!0});function E(t){let e=t.length;for(let s=0;s<t.length;s++){let i=t.charCodeAt(s);if(i>127)e+=i>2047&&(i<55296||i>57343)?2:1}return e}function W(t){if(t.some((n)=>typeof n!=="string"))throw TypeError("something that has to be a text is not");let e=t.map((n)=>B.encode(n)),s=new Uint8Array(e.reduce((n,{length:r})=>n+r+1,0)).fill(255),i=0;for(let n of e)s.set(n,i),i+=n.length+1;return s}function R({text:t,size:e},s){if(e===t.length)return s;let i=0;while(s>0){let n=String.fromCodePoint(t.codePointAt(i));s-=E(n),i+=n.length}return i}var K={10:`
 `,13:"\r",255:`\r
 `};class C{#t;#e;#h;#c;lines=[];anchor=0;head=0;styles=[];constructor(t,e){this.#t=t,this.open(e);let s=this.#e.rubric_styles(0,0);this.styles=g.decode(this.#r(s,(i)=>this.#e.rubric_styles(i,s))).split(" ")}get text(){return this.lines.map(({text:t,end:e},s)=>{let i=e===`

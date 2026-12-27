@@ -1,4 +1,4 @@
-// Rubric 64f0dc7d68b712de97329493969184aeb2e8ebd9, MIT (LICENSE). Made by build.js
+// Rubric 14ee71d8b916ef9b4bf7d3920f917a7dc1d31180, MIT (LICENSE). Made by build.js
 //! The cards of the links: what a plugin says of a page or an address. Everything in them comes from the app, and nothing is asked to another site.
 use std::collections::HashMap;
 
@@ -154,8 +154,8 @@ pub fn draw<S: HasField>(field: &Field, Below { path, words, target }: Below, co
     let picture = picture.and_then(|picture| {
         let size = picture.size.or_else(|| picture.image.intrinsic_size())?;
         let high = theme.card_height;
-        let scale = (theme.card_width.min(if field.width > 0.0 { field.width } else { f32::INFINITY }) * 0.4 / size[0]).min(high / size[1]).min(1.0);
-        Some(rune::el().size(size[0] * scale, high).fill(colors.fill).corners([0.0, theme.radius, theme.radius, 0.0]).pixels_fit(picture.image.pixels(), SurfaceFit::Fit).key("picture").transition(arrives))
+        let scale = (theme.card_width.min(if field.width > 0.0 { field.width } else { f32::INFINITY }) * 0.4 / size[0]).min(high / size[1]);
+        Some(rune::el().size(size[0] * scale, high).fill(colors.fill).corners([0.0, theme.radius, theme.radius, 0.0]).pixels_fit(picture.image.pixels(), SurfaceFit::Fill).key("picture").transition(arrives))
     });
     let play = ready.filter(|card| card.is_video).map(|_| {
         let side = theme.size * 1.6;

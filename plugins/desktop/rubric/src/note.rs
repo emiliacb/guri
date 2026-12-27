@@ -1,4 +1,4 @@
-// Rubric 64f0dc7d68b712de97329493969184aeb2e8ebd9, MIT (LICENSE). Made by build.js
+// Rubric 14ee71d8b916ef9b4bf7d3920f917a7dc1d31180, MIT (LICENSE). Made by build.js
 //! A note of the core, and a copy of its text in lines, which is what the window draws. If the core breaks, the note opens again from the copy.
 use std::ops::Range;
 
