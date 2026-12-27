@@ -325,6 +325,7 @@ async function start(who, machine, ttlSeconds) {
       else if (state === "archived") doing = "waking";
       if (!box && had) machine.gone = DELETED;
       if (state === "archived" && machine.now?.state === "on") machine.gone = undefined;
+      if (state === "archived") machine.note = undefined;
       await tell(who, machine, doing, { text: machine.gone ?? machine.note });
       if (!box) {
         machine.known = false;
@@ -448,7 +449,7 @@ export async function wake(_, who) {
 /** host/boat/note: what a turn says of its machine, which is shown while it is on. */
 export async function note({ text }, who) {
   const machine = machineOf(who);
-  machine.note = text || undefined;
+  machine.note = text || machine.note; // a turn without nono can leave a program that runs, so it is said until the machine stops
   if (machine.now?.state === "on") await tell(who, machine, "on", { text: machine.gone ?? machine.note });
 }
 

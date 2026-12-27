@@ -4,19 +4,20 @@ import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "./folders.js";
 
-export function openNono({ broken = false } = {}) {
+export function openNono({ broken = false, slow = false } = {}) {
   const folder = newFolder();
   const log = join(folder, "log");
   writeFileSync(log, "");
   writeFileSync(join(folder, "nono"), `#!/bin/sh
 [ "$1" = -s ] && shift
-if [ "$1" = wrap ]; then
+if [ "$1" = run ]; then
   echo "$*" >> "${log}"
-  ${broken ? 'echo "no Landlock here" >&2; exit 1' : ":"}
+  if ${broken ? "true" : `[ -e "${join(folder, "broken")}" ]`}; then echo "no Landlock here" >&2; exit 1; fi
   while [ "$1" != -- ]; do shift; done; shift
   GURI_WRAPPED=1 exec "$@"
 fi
-echo "$* key=$GURI_MODEL_KEY pass=$NONO_PROXY_PASS" >> "${log}"
+echo "$* key=$GURI_MODEL_KEY pass=$NONO_PROXY_PASS pid=$$" >> "${log}"
+${slow ? "exec sleep 30" : ":"}
 exec "${process.execPath}" -e "require('net').createServer().listen($5, '127.0.0.1')"
 `);
   chmodSync(join(folder, "nono"), 0o755);
@@ -29,6 +30,9 @@ exec "${process.execPath}" -e "require('net').createServer().listen($5, '127.0.0
     release: { url: `http://127.0.0.1:${server.port}/`, dir: join(folder, "kept"), files: { [`${process.platform}-${process.arch}`]: file } },
     downloads,
     ran: () => readFileSync(log, "utf8"),
+    /** Whether a proxy that it started still runs. */
+    proxying: () => [...readFileSync(log, "utf8").matchAll(/pid=(\d+)/g)].some(([, pid]) => Bun.spawnSync(["kill", "-0", pid]).exitCode === 0),
+    break: () => writeFileSync(join(folder, "broken"), ""),
     close: () => server.stop(true),
   };
 }

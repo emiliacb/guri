@@ -85,6 +85,16 @@ test("where the machine can, the program gets a substitute of the account, and o
 end([process.env.CLAUDE_CODE_OAUTH_TOKEN.slice(0, 5), /^http:.*model$/.test(process.env.ANTHROPIC_BASE_URL), process.env.GURI_WRAPPED].join());`);
     expect(await say(guri, "who am I", "claude/emilia")).toBe("guri-,true,1");
     expect(nono.ran()).toContain(`key=${TOKEN}`);
+    await until(() => !nono.proxying());
+
+    boat.program("claude-code.js", "setTimeout(() => {}, 60_000);");
+    const before = nono.ran().split("pid=").length;
+    const waiting = say(guri, "wait", "claude/emilia");
+    await until(() => nono.ran().split("pid=").length > before && nono.proxying());
+    await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
+    await waiting;
+    await until(() => !nono.proxying());
+
     close(guri);
   } finally {
     Object.assign(RELEASE, included);
