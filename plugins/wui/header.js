@@ -1,5 +1,5 @@
 /** What is above the conversation: where it is, what it is for and what can be done with it. */
-import { channelText, headOf, titleOf } from "/ui.js";
+import { channelText, headOf, renameOf, renamesHere, titleOf } from "/ui.js";
 import { createAgents } from "./agents.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
@@ -35,31 +35,59 @@ export function createHeader({ header, goal, app, navigation, on }) {
   const field = button("search", "find", icon("search", { size: 15 }), element("span", "", "Search…"), element("kbd"));
   const agents = createAgents(app, on.only);
   const naming = createNaming(on.redraw);
+  const retyping = { ...naming, blur: (name) => name.trim() ? naming.finish(name) : naming.leave() };
 
   header.append(sides[0].show, title, more, about, agents.node, field, element("div", "joined", find, sides[1].show));
 
-  /** Each part of the name goes to its channel, and the last one is the one on the screen. */
-  function names(name) {
+  /** Each part of the name goes to its channel. The last one is the one on the screen, and a click on it writes its name in its place. */
+  function names(name, renames, renaming) {
     const parts = name.split("/");
     return parts.flatMap((part, i) => {
       const path = parts.slice(0, i + 1).join("/");
       const said = titleOf(app.views(), path);
       const isPage = said !== path;
       const text = isPage ? said : i ? part : part.slice(1);
-      const sign = i ? element("span", "slash", "/") : isPage ? "" : name.startsWith("@") ? avatar(app, part) : element("span", "sign", name[0]);
-      if (i === parts.length - 1) return [sign, Object.assign(element("span", "last", text), { title: said })];
-      const place = app.places().find((one) => one.name === path);
-      return [sign, place ? Object.assign(button("up", "up", text), { title: `Go to ${said}`, channel: place.id }) : element("span", "", text)];
+      const sign = i || isPage ? "" : name.startsWith("@") ? avatar(app, part) : element("span", "sign", name[0]);
+      const slash = i ? [element("span", "slash", "/")] : [];
+      const inside = [sign, element("span", "said", text)];
+      if (i < parts.length - 1) {
+        const place = app.places().find((one) => one.name === path);
+        return [...slash, place ? Object.assign(button("up", "part up", ...inside), { title: `Go to ${said}`, channel: place.id }) : element("span", "part", ...inside)];
+      }
+      if (renaming) return [...slash, element("span", "part last renaming", sign, retype(renaming))];
+      return [...slash, Object.assign(renames ? button("rename", "part last", ...inside) : element("span", "part last", ...inside), { title: said })];
     });
+  }
+
+  /** The field of another name, as wide as what is written in it. */
+  function retype(renaming) {
+    const input = smallField(renaming, retyping);
+    const box = element("span", "retype", input);
+    box.dataset.text = input.value;
+    input.addEventListener("input", () => { box.dataset.text = input.value; });
+    return box;
+  }
+
+  /** What is the same stays, so a click on it is not lost when the field closes under it. */
+  function redrawTitle(nodes) {
+    nodes.forEach((node, i) => {
+      const old = title.children[i];
+      if (!old) title.append(node);
+      else if (!old.isEqualNode(node) || old.channel !== node.channel || old.act !== node.act) old.replaceWith(node);
+    });
+    while (title.children.length > nodes.length) title.lastChild.remove();
   }
 
   header.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     if (pressed?.act === "side") on.side(pressed.where);
     else if (pressed?.act === "up") navigation.open(pressed.channel);
+    else if (pressed?.act === "rename") rename(state.channel);
     else if (pressed?.act === "search") on.search(pressed);
     else if (pressed?.act === "menu") on.menu(state.channel, pressed);
   });
+
+  const rename = (id) => naming.ask(renameOf(app, id, navigation.edit));
 
   goal.addEventListener("click", ({ target }) => {
     const { channel } = target.closest("button") ?? {};
@@ -69,9 +97,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
   return {
     /** The one of the search that is seen, if there is one. */
     find: () => [field, find.firstElementChild].find((one) => one.offsetWidth),
-    rename(id) {
-      naming.ask({ id, start: app.placeName(id).split("/").at(-1).replace(/^[@#]/, ""), hint: "new name", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: id, name }) });
-    },
+    rename,
     /**
      * @param {{ left: boolean, right: boolean }} visible which sidebars are on the screen
      * @param {{ title: string, tabs?: any[] }} [page] what is over the conversation, with whose work it can show
@@ -95,10 +121,10 @@ export function createHeader({ header, goal, app, navigation, on }) {
         press.ariaLabel = hint;
         show.payload = { text: hint, key: visible[where] ? undefined : key };
       }
-      if (isNew(title, "name", [name, said, page !== undefined, Boolean(renaming)])) {
-        const small = renaming && smallField(renaming, naming);
-        title.replaceChildren(...(small ? [small] : page ? [element("span", "last", name)] : name ? names(name) : [element("span", "nowhere", "guri")]));
-        if (small) attend(small);
+      const renames = Boolean(channel) && renamesHere(channel.name, app.views());
+      if (isNew(title, "name", [name, said, page !== undefined, Boolean(renaming), renames])) {
+        redrawTitle(page ? [element("span", "part last", name)] : name ? names(name, renames, renaming) : [element("span", "nowhere", "guri")]);
+        if (renaming) attend(title.querySelector("input"));
       }
       if (isNew(agents.node, "place", phone.matches)) (phone.matches ? header : about).after(agents.node);
       agents.node.hidden = !page?.tabs || visible.right; // the right sidebar has them

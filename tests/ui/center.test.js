@@ -222,7 +222,7 @@ test("a page gets another name, and one inside it, from its options", async () =
 
 test("a page is found by its title, and nothing says that it is a channel", async () => {
   expect(seen()).toMatch(/Wiki\/Museums/);
-  await click("Museums", { after: "◧" });
+  await click("⌕ Search");
   await sees("channel or @agent");
   await press("museu");
   await chooses("Museums");

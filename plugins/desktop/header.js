@@ -1,11 +1,15 @@
 /** What is above the conversation: where it is, and what that channel is for. */
-import { channelText, headOf, titleOf } from "guri/ui";
+import { channelText, headOf, renamesHere, titleOf } from "guri/ui";
 import { LOW, avatar, badge, icon, iconButton, row, space, text } from "./elements.js";
 import { LIGHTS } from "./left.js";
 import { agentTabs } from "./right.js";
 
-/** Each part of the name goes to its channel, and the last one is where this is. */
-function crumbs(app, name) {
+/**
+ * Each part of the name goes to its channel. The last one is where this is, and a click on it writes its name in its place.
+ * @param {number} [renames] the id of the channel, if it gets another name
+ * @param {any} [field] the one of that name while it is written
+ */
+function crumbs(app, name, renames, field) {
   const parts = name.split("/");
   return parts.flatMap((part, i) => {
     const path = parts.slice(0, i + 1).join("/");
@@ -13,10 +17,12 @@ function crumbs(app, name) {
     const place = !last && app.places().find((one) => one.name === path);
     const said = titleOf(app.views(), path);
     const isPage = said !== path;
-    const sign = i ? text("/", { color: "quiet", size: 15, track: -0.01, pl: 4, pr: 4 }) : isPage ? undefined : name.startsWith("@") ? avatar(app, part) : text("#", { color: "quiet", size: 15, track: -0.01 });
-    const gap = !i && !isPage && name.startsWith("@") && row({ w: 8 });
+    const sign = i || isPage ? undefined : name.startsWith("@") ? [avatar(app, part), row({ w: 8 })] : text("#", { color: "quiet", size: 15, track: -0.01 });
+    const slash = i > 0 && text("/", { color: "quiet", size: 15, track: -0.01, pl: 2, pr: 2 });
+    if (last && field) return [slash, sign, field];
     const shown = text(isPage ? said : i ? part : part.slice(1), { size: 15, weight: last ? 600 : 400, track: place ? 0 : -0.01, color: last ? "text" : "quiet", cut: last });
-    return [sign, gap, place ? row({ key: `up ${place.id}`, radius: 5, hover: "hover", role: "button", label: said, help: `Go to ${said}`, do: ["go", place.id] }, shown) : shown];
+    const press = last ? renames && { key: "name", label: `Rename ${said}`, do: ["rename", renames] } : place && { key: `up ${place.id}`, label: said, help: `Go to ${said}`, do: ["go", place.id] };
+    return [slash, row({ h: 32, px: 6, radius: 8, ...(last && { shrink: true }), ...(press && { hover: "hover", role: "button", ...press }) }, sign, shown)];
   });
 }
 
@@ -47,9 +53,9 @@ export function headerTree(app, { left, right, news, center, naming, tabs, onTab
   const channel = !center || isPage ? app.places().find(({ id }) => id === app.state.channel) : undefined;
   const about = channel?.description;
   return row({ key: "header", h: 52, pl: left ? 12 : LIGHTS, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
-    sideButton("left", left, news.left, keys),
-    naming ? row({ w: 260 }, naming) : channel && row({ shrink: true }, crumbs(app, channel.name)),
-    channel && iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", helpkeys: ["⌃O"] }),
+    row({ gap: 2, shrink: true }, sideButton("left", left, news.left, keys), // closer than the rest, so the text of the name stays where the box around it is not seen
+      channel && row({ shrink: true }, crumbs(app, channel.name, renamesHere(channel.name, app.views()) ? channel.id : undefined, naming)),
+      channel && iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", helpkeys: ["⌃O"] })),
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),
     (!about || naming) && space(),

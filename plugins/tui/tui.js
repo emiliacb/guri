@@ -167,6 +167,8 @@ function openScreen(app, attach, { saved, save }) {
   const { mouse, wheel } = createMouse({
     selection, drag, navigation, redraw, widenTo, save, asked, scroll,
     screen: () => shown, width: () => stdout.columns || 80, inSettings: () => settings.isOpen(), small: () => small,
+    // a click outside keeps what was written as another name
+    leave: () => { if (small.title) navigation.finish(line.text); navigation.leave(); },
   });
 
   function followSmall() {
@@ -376,7 +378,7 @@ function openScreen(app, attach, { saved, save }) {
     if (reply && !view) presses.push(...naming(reply.author, Bun.stripANSI(extra[1]?.text ?? "").indexOf(`@${reply.author}`), 1 + room - visible.length + thread.split + 1 - top));
     const header = headerRow(app.places(), state.channel, width, {
       sides: ["left", "right"].map((where) => ({ where, news: news[where] && !isBeside(where) })),
-      view: center.covers() ? { ...view, ...(isBeside("right") && { tabs: [] }) } : undefined, views: app.views(), chosen: center.chosen(), choose: (agent) => { state.only = agent; }, go: navigation.open, seek: () => navigation.seek(), search: () => navigation.seek(""), menu: () => navigation.menu(undefined, state.channel), toggle,
+      view: center.covers() ? { ...view, ...(isBeside("right") && { tabs: [] }) } : undefined, views: app.views(), chosen: center.chosen(), choose: (agent) => { state.only = agent; }, go: navigation.open, rename: () => navigation.retitle(state.channel), field: small?.title ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined, search: () => navigation.seek(""), menu: () => navigation.menu(undefined, state.channel), toggle,
     });
     const body = [header, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || asking || small ? row : rowOf({ text: label, run: () => navigation.seek() }, row.slice(label.length), written ? "" : paint(90, short(navigation.placeholder(), Math.max(1, width - Bun.stringWidth(row) - 1)))))];
     const rows = body.map(textOf);
