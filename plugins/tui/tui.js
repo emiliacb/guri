@@ -253,7 +253,7 @@ function openScreen(app, attach, { saved, save }) {
     const label = field ? `${small.missing ? paint("4;31", field) : field}  ` : labelOf(asking ? "token" : app.titleOf(state.channel ?? state.to));
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
-    const writing = !asking && writesPage() && { text: written, at: editor.cursor, save: () => editing.save(editor.line.replaceAll(NEWLINE, "\n").trim()), cancel: () => editing.cancel() };
+    const writing = !asking && writesPage() && { text: written, at: editor.cursor, save: () => editing.save(editor.line.replaceAll(NEWLINE, "\n")), cancel: () => editing.cancel() };
     const box = (!hasInput() || writing) && !small?.place ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width);
     const quoting = asking || view ? undefined : navigation.quoting.now();
     const quoted = quoting && !navigation.editing.now() ? [rowOf(quoteRow(quoting, width - 2), { text: paint(90, " ✕"), run: () => { navigation.quoting.leave(); redraw(); } })] : [];
@@ -476,7 +476,10 @@ function openScreen(app, attach, { saved, save }) {
   stdout.write(ENTER);
   try { draw(); } catch (error) { leave(); editor.close(); throw error; }
 
-  editor.on("line", (line) => navigation.submit(navigation.asking()?.heading ? line.replaceAll(NEWLINE, "") : line.replaceAll(NEWLINE, "\n").trim())); // a password is as it was written
+  editor.on("line", (line) => {
+    const text = line.replaceAll(NEWLINE, navigation.asking()?.heading ? "" : "\n");
+    navigation.submit(navigation.asking()?.heading || writesPage() ? text : text.trim()); // a password and a page are as they were written
+  });
   editor.on("history", (history) => {
     if (navigation.asking()) history.shift(); // a secret
     state.history = [...history];

@@ -5,6 +5,10 @@ use std::io::Write;
 
 use crate::base64;
 use rune::rune_json::{Value, json, parse_owned};
+use rubric_window::field::{self, HasField};
+use rubric_window::markdown;
+use rubric_window::note::{Note, styles};
+use rubric_window::style::{Colors, Style, Theme};
 use rune_notify::Notification;
 use rune::{AppHandle, Color, FileDialogOptions, FileDialogRequest, Icon, IconSource, Image, ImageCache, MenuItem, TextEdit, Tx};
 
@@ -15,8 +19,22 @@ pub struct Field {
     pub typed: u64,
 }
 
-#[derive(Default)]
+/// As Rubric draws Markdown, with the headings as big as markdown.js has them where a page is read.
+fn style_of(name: &str, colors: &Colors, style: &mut Style) {
+    markdown::style(name, colors, style);
+    if name.starts_with("heading") {
+        style.size = if matches!(name, "heading-1" | "heading-2") { 1.13 } else { 1.0 };
+    }
+}
+
+/// The name of the field of Rubric, which there is one of. writer.js has the same.
+pub const NOTE: &str = "note";
+
 pub struct Ui {
+    pub note: field::Field,
+    /// Which one it is, and how many times its text changed.
+    is: u64,
+    edits: u64,
     pub parts: HashMap<String, Value>,
     pub fields: HashMap<String, Field>,
     /// The ones that the plugin forgot, while a tree still shows them: what closes is drawn with them.
@@ -100,6 +118,31 @@ fn colors(value: Option<&Value>) -> HashMap<String, Color> {
     pairs.iter().filter_map(|(name, one)| Some((name.clone(), rune::color::hex(one.as_str()?)?))).collect()
 }
 
+impl Default for Ui {
+    fn default() -> Self {
+        Self { note: field::Field::new(NOTE, "", style_of), is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), keys: Value::default(), handle: None, headless: false, width: Cell::new(0.0), seen: [0.0; 2] }
+    }
+}
+
+impl HasField for Ui {
+    fn field(&self) -> &field::Field {
+        &self.note
+    }
+    fn field_mut(&mut self) -> &mut field::Field {
+        &mut self.note
+    }
+    fn focus_changed(&mut self, is_focused: bool, _: &mut Tx) {
+        say(json!({ "within": is_focused, "is": self.is as i64 }));
+    }
+    fn link_pressed(&mut self, link: &str, _: &mut Tx) {
+        say(json!({ "act": [NOTE, "follow", link] }));
+    }
+    fn text_changed(&mut self, _: &mut Tx) {
+        self.edits += 1;
+        say(json!({ "typed": NOTE, "text": self.note.note.text(), "before": utf16_of(&self.plain(), self.note.note.head) as i64, "n": self.edits as i64, "is": self.is as i64 }));
+    }
+}
+
 fn has_field(node: &Value, name: &str) -> bool {
     (string(node, "t") == "field" && string(node, "key") == name) || node.get("in").and_then(Value::as_array).unwrap_or(&[]).iter().any(|child| has_field(child, name))
 }
@@ -134,6 +177,19 @@ impl Ui {
         }
     }
 
+    /// The text of the note where each line break is one letter, as its places count them.
+    fn plain(&self) -> String {
+        self.note.note.lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n")
+    }
+
+    /// The key of the line of a heading of the note.
+    fn heading(&self, at: usize) -> Option<String> {
+        let note = &self.note.note;
+        let is_heading: u32 = styles().iter().enumerate().filter(|(_, name)| name.starts_with("heading")).map(|(bit, _)| 1 << bit).sum();
+        let line = (0..note.lines.len()).filter(|line| note.look(*line, None).style & is_heading != 0).nth(at)?;
+        Some(format!("{NOTE}/lines/{}", note.lines[line].id))
+    }
+
     pub fn typed(&mut self, name: &str) {
         let Some(field) = self.fields.get_mut(name) else { return };
         field.typed += 1;
@@ -159,6 +215,11 @@ impl Ui {
                 "theme" => {
                     self.light = colors(value.get("light"));
                     self.dark = colors(value.get("dark"));
+                    let of = |dark| {
+                        let [back, text, quiet, accent, fill, line] = ["back", "text", "faint", "accent", "code", "line"].map(|name| self.color(name, dark));
+                        Colors { selection: Some(self.color("picked", dark)), ..Colors { back, text, quiet, accent, fill, line, selection: None, card: None } }
+                    };
+                    self.note.theme = Theme { size: 15.0, height: 1.6, padding: 0.0, light: of(false), dark: of(true), ..Theme::default() };
                 }
                 "icons" => for (name, svg) in value.as_object().unwrap_or(&[]) {
                     match Icon::from_restricted_svg(name.as_str(), svg.as_str().unwrap_or("")) {
@@ -174,6 +235,19 @@ impl Ui {
                     }
                 },
                 "set" => self.set(value),
+                "note" => {
+                    self.note.note = Note::new(string(value, "text"));
+                    self.note.scroller = value.get("within").and_then(Value::as_str).map(str::to_string);
+                    self.note.shows_marks = value.get("marks").and_then(Value::as_bool) == Some(true);
+                    self.is = value.get("is").and_then(Value::as_u64).unwrap_or(0);
+                    self.edits = 0;
+                }
+                "marks" => self.note.shows_marks = value.as_bool() == Some(true),
+                "put" => if value.get("n").and_then(Value::as_u64) == Some(self.edits) {
+                    let text = self.plain();
+                    let [from, to] = ["from", "to"].map(|side| byte_of(&text, value.get(side).and_then(Value::as_u64).unwrap_or(0) as usize));
+                    field::replace(self, from, to, string(value, "text"), tx);
+                },
                 "forget" => self.gone.extend(self.fields.remove_entry(value.as_str().unwrap_or(""))),
                 "focus" => {
                     let key = value.as_str().unwrap_or("");
@@ -191,6 +265,9 @@ impl Ui {
                 "page" => tx.scroll_to_y(value.as_str().unwrap_or(""), self.seen[0] + number(message.get("by")).unwrap_or(1.0) * self.seen[1] / 2.0),
                 "reveal" => tx.scroll_into_view(value.as_str().unwrap_or("")),
                 "top" => tx.scroll_key_to(value.as_str().unwrap_or(""), 12.0),
+                "heading" => if let Some(key) = value.as_u64().and_then(|at| self.heading(at as usize)) {
+                    tx.scroll_key_to(key, 12.0);
+                },
                 "center" => tx.scroll_center_in_instant("under", value.as_str().unwrap_or("")),
                 "copy" => tx.copy(value.as_str().unwrap_or("")),
                 "open" => { let _ = tx.open_url(value.as_str().unwrap_or("")); }

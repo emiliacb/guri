@@ -1,5 +1,5 @@
 /** What the keys do in a conversation and around it, the same way in every screen. The browser loads this file too. */
-import { createCenter } from "./center.js";
+import { MODES, createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
 import { recentOf } from "./home.js";
@@ -59,7 +59,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw });
+  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes: keys === "terminal" ? MODES.filter(({ name }) => name !== "live") : MODES });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);

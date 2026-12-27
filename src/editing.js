@@ -8,6 +8,9 @@ export const canEdit = ({ person, edited, content: { text, system, child, first,
 /** Whether a message has a sticker that the person does not have. */
 export const canKeep = (app, { content: { sticker } }) => Boolean(sticker) && !app.me().stickers?.some((one) => one.sticker === sticker);
 
+/** The input has only one kind of line break. */
+export const inField = (text) => text.replace(/\r\n?/g, "\n");
+
 const CHANGED = 409; // what the gateway answers to who did not have the last version
 
 /**
@@ -46,7 +49,7 @@ export function createEditing({ app, field, redraw }) {
 
   function keep() {
     const { id, versions, text, sent } = state.editing ?? {};
-    if (id && !sent) keepHalf(app, id, field.text() === text ? undefined : { from: versions, written: field.text() });
+    if (id && !sent) keepHalf(app, id, field.text() === inField(text) ? undefined : { from: versions, written: field.text() });
   }
 
   function stop() {
@@ -65,7 +68,7 @@ export function createEditing({ app, field, redraw }) {
       const { from, written } = halfOf(app, message);
       state.editing = { id, author, title, save, last, channel: state.channel, versions: from, text, draft: state.editing?.draft ?? field.text() };
       state.notice = "";
-      field.set(written);
+      field.set(inField(written));
     },
     /** Goes to something else: what is half written waits there. */
     leave() {
@@ -81,7 +84,7 @@ export function createEditing({ app, field, redraw }) {
       const mine = state.editing;
       if (mine.sent) return;
       state.notice = "";
-      if (text === mine.text) return this.cancel();
+      if (text === inField(mine.text)) return this.cancel();
       if (!text.trim()) return void (state.notice = "write something, or press Escape to leave it as it was");
       mine.sent = true;
       let problem;

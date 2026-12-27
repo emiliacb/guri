@@ -29,6 +29,7 @@ export function followShortcuts(field, shortcuts, press) {
     const combination = combinationOf(event);
     const shortcut = combination && shortcuts.read(combination);
     if (!shortcut || event.isComposing || target.closest("ui-dialog-content, .waits")) return;
+    if (target.isContentEditable && combination.length === 1) return;
     if (target.matches("input, textarea") && (combination.length === 1 || (target !== field && !target.closest(".places") && target.value !== (target.start ?? "")))) return;
     event.preventDefault();
     event.stopPropagation();

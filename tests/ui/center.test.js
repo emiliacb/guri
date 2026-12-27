@@ -11,7 +11,7 @@ const place = () => seen().split("\n").at(-1);
 const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
 
 /** A page has its title over it, with what can be done. */
-const reads = (title) => until(() => new RegExp(`│ ${title} +Edit`).test(seen()), () => `the page ${title}:\n${seen()}`);
+const reads = (title) => until(() => new RegExp(`│ ${title} +Preview  Edit`).test(seen()), () => `the page ${title}:\n${seen()}`);
 
 /** To a row of the left sidebar, with the keys. */
 async function opens(link) {
@@ -105,7 +105,15 @@ test("a page is written where it is read, and its links go to other pages, or ma
   await sees("Writing Wiki · Enter saves");
   await press("the plan is in [[Lisbon trip]]\r");
   await sees("the plan is in Lisbon trip");
-  await sees("Written by emilia, ");
+  await sees("Edited and verified by emilia, ");
+  await until(() => !seen().includes("Writing Wiki"));
+  await click("Verify");
+  await sees("· Verified by emilia, ");
+  const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
+  await guri.call("POST /wiki/pages/verify", { from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
+  await sees("· Verified by guri, ");
+  await press("v");
+  await sees("· Verified by emilia, ");
   await until(() => !seen().includes("Writing Wiki"));
   await until(async () => { await press(DOWN); return seen().includes("Enter goes to Lisbon trip"); });
   await press("\r");

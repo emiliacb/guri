@@ -1,36 +1,42 @@
 /** Pages that people and agents write together: the one that is open. */
-import { when } from "guri/ui";
-import { around, button, col, dot, quietLink, row, text } from "./elements.js";
+import { MODES } from "guri/ui";
+import { around, button, col, dot, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { linesOf } from "./chats.js";
 import { said } from "./views.js";
+import { NOTE } from "./writer.js";
+
+/** Of what scrolls around a page. */
+export const pageKey = (channel) => `page of ${channel}`;
+
+const modeButton = (mode) => button(MODES.find(({ name }) => name === mode).title, ["center", "modes"], "", { small: true, key: "mode", minw: 104, help: "How you see this page", helpkeys: ["M"] });
 
 /** The text, where each heading is something to go to. */
-function bodyNodes(app, { text: message }, chosen) {
+function bodyNodes(app, { text: message }, text, chosen) {
   let headings = 0;
-  return markdownNodes(app, message.content, `part ${message.id}`).map((node, i) => {
+  return markdownNodes(app, { ...message.content, text }, `part ${message.id}`).map((node, i) => {
     if (node.role !== "heading") return node;
     const key = `heading ${headings++}`;
     return col({ pt: i && 4, wide: true }, col({ key, wide: true, chosen: key === chosen }, key === chosen && around(4, 8), node));
   });
 }
 
-/** What the page says, or the `form` where it is written again in its place. */
-function textNodes(app, page, { form, chosen }) {
-  const { text: message, body, changed } = page;
-  const about = changed ? `${body.edited ? "Changed" : "Written"} by ${changed.by}, ${when(changed.at)}` : " "; // its room is there, or the first text would go down when it is saved
-  const isChosen = chosen === "text" && !form;
-  return col({ key: "part text", wide: true, chosen: isChosen }, isChosen && around(4, 8),
-    row({ pt: 1.5, pb: 16 }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", help: "What it said before" }) : text(about, { size: 12.5, color: "quiet" })),
-    form?.field ?? (body.text && col({ wide: true, gap: 8 }, bodyNodes(app, page, chosen))));
+/** What the page says, or the field where it is `written`. */
+function textNodes(app, page, { written, chosen }) {
+  const { body, about } = page;
+  const { isOpen, isHalf, text: words, fits } = written;
+  const isChosen = chosen === "text" && !written.hasKeys;
+  return col({ pt: 16, wide: true }, col({ key: "part text", wide: true, chosen: isChosen }, isChosen && around(4, 8),
+    isOpen ? noteField(NOTE, { label: page.title, isEmpty: !words, fits }) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
+    body.text && (isHalf ? col({ h: 26 }) : row({ minh: 26, pt: 7, flow: true, wide: true }, row({ pr: 12, shrink: true }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", shrink: true, help: "What it said before" }) : text(about, { size: 12.5, color: "quiet", wrap: true, shrink: true })), quietLink("Verify", ["center", "follow", "text", "v"], 12.5, { help: "Say that all of it is still right" })))));
 }
 
 /**
  * @param {any} app
  * @param {any} view what is shown() in the center
- * @param {{ edits: any, chosen?: string }} how `chosen` is what the keys are on
+ * @param {{ written?: any, chosen?: string }} how `written` is what update() of createWriting() says of the page, and `chosen` what the keys are on
  */
-export function pagesTree(app, { pages, page, ...view }, { edits, chosen }) {
+export function pagesTree(app, { pages, page, ...view }, { written, chosen }) {
   const { state } = app;
   const here = pages.find(({ channel }) => channel === state.channel) ?? pages[0];
   const ring = (id) => id === chosen && { ring: true };
@@ -39,19 +45,18 @@ export function pagesTree(app, { pages, page, ...view }, { edits, chosen }) {
     text(title, { size: 13, cut: true, shrink: true, ...(about && { maxw: 150 }) }), about && text(about, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
   const work = app.work(state.channel);
   const chats = page?.chats ?? [];
-  const form = page && edits.isOn(page.text) ? edits.pageForm() : undefined;
-  const top = here && row({ gap: 12, wide: true }, text(page?.title ?? here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" }), page && row({ minw: 122, end: true }, form?.buttons ?? button("Edit", ["center", "write"], "", { small: true }))); // as wide as Cancel and Save, so the title keeps its lines
+  const key = pageKey(here?.channel);
+  const top = here && row({ gap: 12, wide: true }, text(page?.title ?? here.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" }), page && row({ gap: 8 }, row({ minw: 122, end: true }, written.isHalf && saveButtons([NOTE, "save"], [NOTE, "cancel"], [])), modeButton(page.mode))); // Cancel and Save have their room from the start, so the title keeps its lines
   const restore = page?.archived && row({ gap: 10, pt: 10, wide: true, flow: true }, text("This page is archived.", { color: "quiet" }), button("Bring it back", ["center", "follow", "restore"], "", { small: true, key: "restore", ...ring("restore") }));
-  const words = page && textNodes({ ...app, chosen, pages }, page, { form, chosen });
+  const words = page && textNodes({ ...app, chosen, pages }, page, { written, chosen });
   const below = [
-    (!form || view.failed) && said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11.5 }),
+    (!written?.isOpen || view.failed) && said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11.5 }),
     chats.length > 0 && col({ pt: 4, wide: true }, linesOf(app, chats, chats.find(({ id }) => `chat ${id}` === chosen)?.id)),
     work && row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${work.bot} is working on this page`, { color: "quiet" })),
     page?.lists.length > 0 && col({ pt: 32, wide: true }, col({ h: 1, wide: true, fill: "line" }), row({ middle: false, flow: true, gap: 24, pt: 14, wide: true }, page.lists.map(({ title, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, small(title)), rows.map(linked(list)))))),
   ];
-  const key = `page of ${here?.channel}`;
-  // While it is written only the text scrolls, so its title and what comes late are always seen. What is below has the room that is left.
-  const center = form ? col({ grow: 1, basis: 0, tall: true, pt: 28, pb: 8 }, row({ px: 8, wide: true }, top), col({ key, scroll: "y", shrink: true, wide: true, px: 8, pb: 8 }, words), col({ px: 8, wide: true }, form.late), col({ key: "below the text", scroll: "y", grow: 1, basis: 0, wide: true, px: 8 }, below))
+  // Where it can be written its title does not scroll, so Save is always seen.
+  const center = written?.isOpen ? col({ grow: 1, basis: 0, tall: true, pt: 28 }, row({ px: 8, wide: true }, top), col({ key, scroll: "y", grow: 1, basis: 0, wide: true, px: 8, pb: 40 }, restore, words, below), lateNode(NOTE, written))
     : col({ key, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: 28, pb: 40 }, here && col({ wide: true, together: true }, top, restore, words, below));
   return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 12 }, row({ middle: false, grow: 1, maxw: 760, tall: true }, center));
 }

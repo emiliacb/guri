@@ -55,7 +55,7 @@ export function createCenterPage({ node, app, navigation, on }) {
   /** Shows a thing that was chosen. A heading of a page goes to the top, with what is below it. */
   function reveal(id) {
     const isHeading = String(id).startsWith("heading ");
-    const chosen = [...node.querySelectorAll(isHeading ? ".text .stop" : ".stop")].find(({ stop }) => stop === id);
+    const chosen = (isHeading && wiki.heading(Number(id.slice("heading ".length)))) || [...node.querySelectorAll(isHeading ? ".text .stop" : ".stop")].find(({ stop }) => stop === id);
     chosen?.scrollIntoView({ block: isHeading ? "start" : "nearest", inline: "nearest" });
   }
 
@@ -63,7 +63,7 @@ export function createCenterPage({ node, app, navigation, on }) {
   createCarry(node, center.move);
   node.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
-    if (!pressed && getSelection().isCollapsed && !target.closest("form")) on.close();
+    if (!pressed && getSelection().isCollapsed && !target.closest("form, .writer, .late")) on.close();
     if (pressed?.act === "back") {
       center.leave();
       on.redraw();
@@ -71,7 +71,7 @@ export function createCenterPage({ node, app, navigation, on }) {
     if (!pressed || (shown.kind === "pages" && wiki.click(pressed)) || pressed.act !== "run") return;
     const { stop } = pressed.closest(".stop");
     center.run(stop, pressed.key);
-    reveal(stop);
+    if (!pressed.key) reveal(stop); // with one it does something where it is, which can be far from the start of what is chosen
     on.redraw();
   });
 

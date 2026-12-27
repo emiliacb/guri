@@ -78,25 +78,35 @@
 .of-pages { --over: 28px; --under: 40px; padding: var(--over) max(20px, (100% - 900px) / 2) var(--under); } /* what sticks to a side counts from them */
 .wiki { max-width: 760px; margin-inline: auto; } /* or the lines are too long to read */
 .wiki h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
-.wiki :is(.text, .writes textarea, .note-center:not(.problem)) { font-size: 15px; line-height: 1.6; }
-@media (pointer: coarse) { .wiki :is(.text, .writes textarea, .note-center:not(.problem)) { font-size: 16px; } } /* or a phone makes the page bigger to write in it */
+.wiki :is(.text, .writer, .note-center:not(.problem)) { font-size: 15px; line-height: 1.6; }
+@media (pointer: coarse) { .wiki :is(.text, .writer, .note-center:not(.problem)) { font-size: 16px; } } /* or a phone makes the page bigger to write in it */
 .wiki .text h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .wiki header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .wiki header h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
-.page-acts { display: flex; justify-content: end; min-width: 122px; } /* as wide as Cancel and Save, so the title keeps its lines */
-.page-acts:has(.saves) .part-edit { display: none; }
+.page-acts { display: flex; gap: 8px; }
+.page-acts .saves:not(.needed) { visibility: hidden; } /* it keeps its room, so the title keeps its lines */
+.mode { min-width: 116px; justify-content: space-between; } /* as wide as the longest one */
 .wiki header:has(~ .writing), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
-.of-pages:has(.writing) { mask: none; scroll-padding-block: 64px; }
-.part .changed { margin: 0 0 16px; font-size: 12.5px; }
+.of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: 64px; }
+.part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
+.part.writable > .text, .part:not(.writable) > .writer { display: none; }
+.writer { position: relative; }
+.writer > .rubric { --rubric-accent: var(--accent); --rubric-quiet: var(--faint); --rubric-fill: color-mix(in srgb, var(--text) 8%, transparent); --rubric-line: var(--line); --markdown-heading-1: 17px; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; height: auto; min-height: 3lh; overflow: visible; }
+.writer > .rubric > div > div { scroll-margin-top: 16px; }
+.writer > .rubric > div > div:not(.rubric-fence, .rubric-table) { max-width: 600px; } /* as where it is read */
+.writer[data-empty]::before { content: "Write…"; position: absolute; color: var(--faint); pointer-events: none; }
+.about, .late { grid-area: 3 / 1; }
+.about { display: flex; flex-wrap: wrap; align-items: end; gap: 0 12px; min-height: 26px; padding-top: 7px; }
+.writing > .about { visibility: hidden; }
+.part .changed { margin: 0; font-size: 12.5px; white-space: normal; }
 .part .changed:disabled { cursor: default; text-decoration: none; }
-.part .writes { grid-template-rows: auto 26px; }
-.part .writes textarea { grid-area: 1 / 1; max-width: 600px; min-height: 3lh; }
-@supports not (field-sizing: content) { .part .writes textarea { min-height: calc(max(var(--rows), 3) * 1lh); } }
-.part .writes > :not(textarea) { grid-area: 1 / 1 / 3; position: sticky; bottom: calc(8px - var(--under)); align-self: end; min-height: 26px; background: var(--back); box-shadow: 0 8px var(--back), 0 -8px var(--back); } /* what comes late has its room, and moves nothing */
-.part .writes > .buttons:not(:has(.fits > *)) { visibility: hidden; }
-.wiki article:has(.writing) > .note-center:not(.problem) { display: none; }
-[data-by="keys"] .part.chosen:not(.writing) { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 2px; }
+.late { display: flex; position: sticky; bottom: calc(8px - var(--under)); align-self: end; align-items: center; min-height: 26px; background: var(--back); box-shadow: 0 8px var(--back), 0 -8px var(--back); } /* what comes late has its room, and moves nothing */
+.late:not(:has(.fits > *, .problem:not(:empty))), .late .problem:has(+ .fits > *) { visibility: hidden; }
+.late .problem:has(+ .fits > *) { position: absolute; }
+.late .problem { margin: 0; }
+.wiki article:has(.writable) > .note-center:not(.problem) { display: none; }
+[data-by="keys"] .part.chosen:not(:focus-within) { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 2px; }
 .page-link { display: inline; border-radius: 3px; color: var(--accent); text-decoration: underline 1px; text-underline-offset: 3px; }
 .page-link.missing { color: var(--quiet); text-decoration: none; }
 .page-link.missing span { padding-bottom: 3px; background: repeating-linear-gradient(to right, currentColor 0 3px, transparent 3px 5px) 0 calc(100% - 2.5px) / 100% 1px no-repeat; box-decoration-break: clone; }
@@ -122,9 +132,13 @@ article .outline { display: none; }
   .outline summary { padding: 10px 0; color: var(--quiet); }
   .linked { align-items: center; min-height: 44px; }
   .wiki header { display: contents; } /* so its buttons stay at the top, and a long title does not */
-  .page-acts { justify-content: start; margin: 10px 0 6px; }
-  .part .writes { grid-template-rows: auto 40px; }
-  .part .changed { margin-bottom: 4px; }
+  .page-acts { flex-direction: row-reverse; justify-content: space-between; margin: 10px 0 6px; }
+  .late { min-height: 40px; }
+  .mode { min-width: 124px; }
+  .part { margin-top: 6px; }
+  .about { min-height: 40px; padding-top: 0; }
+  .part .verify { margin-top: -10px; }
+  .part .changed:not(.verify) { position: relative; padding-block: 6px; } /* over the room of Verify, or a tap on the end of the line verifies */
 }
 
 /* ─── What was changed ─── */

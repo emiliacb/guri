@@ -4,6 +4,8 @@ use std::cell::Cell;
 use rune::rune_json::{Value, json};
 use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
+use rubric_window::field;
+
 use crate::chord::chord;
 use crate::drag;
 use crate::motion;
@@ -17,6 +19,8 @@ const CODE_SIDE: f32 = 0.3045;
 
 struct Drawing<'a> {
     ui: &'a Ui,
+    /// The field of Rubric, until the node that it goes in is drawn.
+    note: &'a Cell<Option<El>>,
     dark: bool,
     /// Whether the person asked for less motion.
     less: bool,
@@ -34,7 +38,8 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
-    let drawing = Drawing { ui, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
+    let note = Cell::new(Some(field::view(ui, cx)));
+    let drawing = Drawing { ui, note: &note, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
     cx.help_look(drawing.tooltip());
     cx.focus_ring(2.0, 1.0, drawing.color("accent"));
     if drawing.clicks {
@@ -238,6 +243,7 @@ impl Drawing<'_> {
                 None => rune::text(string(node, "s").to_string()).font(self.font(node)),
             },
             "field" => self.field(node),
+            "note" => self.note.take().unwrap_or_else(rune::el).label(string(node, "label").to_string()),
             "icon" => match self.ui.icons.get(string(node, "name")) {
                 Some(icon) => rune::icon(icon, size),
                 None => rune::el().size(size, size),

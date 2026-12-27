@@ -13,10 +13,11 @@ use rune::rune_json::{Value, json};
 use rune::{App, AppHandle, AppSpec, ImageCache, Key, KeyEvent, Titlebar, Tx};
 
 use chord::chord;
-use ui::{Ui, act, say};
+use rubric_window::field;
+use ui::{NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 4;
+pub const SPEAKS: u64 = 5;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     ui.by_keys = true;
@@ -44,7 +45,7 @@ fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
         act(&what);
         return true;
     }
-    let free = if tx.text_focused() { None } else { ui.keys.get(&format!("free {name}")) };
+    let free = if tx.text_focused() || tx.focus_within(NOTE) { None } else { ui.keys.get(&format!("free {name}")) };
     if let Some(what) = ui.keys.get(&name).or(free) {
         act(what);
         return true;
@@ -78,7 +79,7 @@ fn main() {
         setup: Some(|ui: &mut Ui, waker| ui.cache = Some(ImageCache::new(waker))),
         ..AppSpec::new("guri", (1280.0, 820.0), Ui::default, draw::view)
     };
-    let app = App::new(spec).titlebar(Titlebar::new(52.0)).font_smoothing(rune::FontSmoothing::Off).on_key_capture(captured);
+    let app = App::new(spec).titlebar(Titlebar::new(52.0)).font_smoothing(rune::FontSmoothing::Off).on_key_capture(captured).on_ime(field::ime::<Ui>);
     if args.first().is_some_and(|first| first == "--headless") {
         let side = |at: usize, or: f32| args.get(at).and_then(|side| side.parse().ok()).unwrap_or(or);
         if let Err(error) = headless::run(app, (side(1, 1280.0), side(2, 820.0)), args.iter().any(|arg| arg == "--dark")) {

@@ -24,6 +24,8 @@ const KNOWN = 1_000; // texts that are not parsed again
 const MARK = /(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)|(?<!\\)(?:\\\\)+(?=\])|\\[*_`~[\]#]|`+|!?\[|\]|[*_~]+|(?<![\p{L}\p{N}])(?:https?:\/\/|mailto:)[^\s<>"`]+/gisu; // a code goes to the first ` that are as many, and a ] after a \\ is not escaped
 const BRACKET = /(?<!`)(`+)(?!`).*?[^`]\1(?!`)|(?<!\\)(?:\\\\)+(?=\])|\\[*_`~[\]#]|[[\]]/gs; // the same codes and escapes as MARK, or a link could begin and never end
 const ADDRESS = /^(?:https?:\/\/|mailto:)[^\s/]/i;
+/** Whether a text is an address that a link of a message can go to. */
+export const isAddress = (text) => ADDRESS.test(text);
 const TARGET = /\((?:<([^<>\s]+)>|((?:[^\s()<>]|\([^\s()<>]*\))+))\)/y;
 // Letters of the languages that put spaces between words: in the others a mark can go right next to one.
 const GLUED = /[\p{Lu}\p{Ll}\p{Lt}\p{N}/\\.@#$=&%+^]/u; // before a mark that would open
@@ -40,7 +42,7 @@ function linksOf(text) {
       TARGET.lastIndex = index + 1;
       const [whole = "", inside, bare] = TARGET.exec(text) ?? [];
       const href = inside ?? bare ?? "";
-      if (ADDRESS.test(href)) links.set(start, { href, close: index, end: index + 1 + whole.length, inside: text.slice(0, index + 1) });
+      if (isAddress(href)) links.set(start, { href, close: index, end: index + 1 + whole.length, inside: text.slice(0, index + 1) });
     }
   }
   return links;
@@ -112,7 +114,7 @@ function spansOf(text) {
     } else if (/^[*_~]/.test(mark)) addMarks(mark, index);
     else if (/^[hm]/i.test(mark)) {
       const address = trimAddress(mark);
-      add({ text: address, ...(!link && ADDRESS.test(address) && { href: address }) });
+      add({ text: address, ...(!link && isAddress(address) && { href: address }) });
       at = index + address.length;
     } else add({ text: mark[0] === "\\" ? mark.slice(1) : mark });
   }

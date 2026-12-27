@@ -1,0 +1,150 @@
+/** The text of a page while it can be written in its place: what is half written, who saves it and over what, and the names that complete a link. The browser loads this file too. */
+import { halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
+import { linksIn } from "./center.js";
+import { isAddress } from "./markdown.js";
+import { linksFor } from "./words.js";
+
+const versionsOf = ({ edited }) => edited.versions;
+
+/**
+ * What a screen has to write in.
+ * @typedef {{
+ *   open: (text: string, marks: boolean, label: string) => void, close: () => void, show: (marks: boolean) => void, start: () => void,
+ *   isReady: () => boolean, hasKeys: () => boolean, text: () => string, before: () => string, complete: (typed: string, word: string) => void
+ * }} Field `marks` is whether they are always seen, `text` gives what is written with its line breaks as they were, `before` what is before the cursor, where each one is \n, and `start` gives it the keys
+ */
+
+/** @param {{ app: any, center: any, field: Field, redraw: () => void }} options `center` is the one of createNavigation() */
+export function createWriting({ app, center, field, redraw }) {
+  const { state } = app;
+  const problems = {}; // what went wrong the last time that each page was saved
+  const saving = new Set();
+  let now; // the page that the field has
+  let starts = false; // whether the field gets the keys when it is there
+  let chosen = 0; // of the pages that fit
+  let passed = false; // whether they are not wanted, until something else is written
+
+  const halfIn = ({ id }) => state.half?.[id];
+
+  function drop() {
+    if (now) field.close();
+    now = undefined;
+  }
+
+  function open(message, mode) {
+    const { from, written: text } = halfOf(app, message);
+    now = { message, mode, text, from, seen: versionsOf(message) };
+    field.open(text, mode === "source", message.title);
+  }
+
+  /** Somebody saved the page. What is being written stays, over the version that it had. */
+  function follow(message) {
+    if (versionsOf(message) === now.seen || halfIn(message)) return;
+    if (field.text() === message.content.text) Object.assign(now, { message, from: versionsOf(message), seen: versionsOf(message) });
+    else if (!field.hasKeys()) drop();
+  }
+
+  /** The pages that complete the link where the cursor is. */
+  const found = () => passed || !field.hasKeys() ? { items: [] } : linksFor(center.shown()?.pages ?? [], inField(field.text()), field.before().length);
+
+  /** What was saved is what the field changes now, and what was written meanwhile goes over it. */
+  async function settle(message, text) {
+    const saved = await message.last();
+    if (saved.content.text !== text) return; // somebody else saved it after
+    const half = halfIn(message);
+    keepHalf(app, message.id);
+    if (half && half.written !== text) keepHalf(app, saved.id, { from: versionsOf(saved), written: half.written });
+    if (now?.message.id !== message.id) return;
+    if (saved.id !== message.id) starts = field.hasKeys(); // the first page has no id until it is saved
+    else Object.assign(now, { message: saved, from: versionsOf(saved) });
+  }
+
+  async function save(message) {
+    const { id, channel } = message;
+    const half = halfIn(message);
+    if (!half || saving.has(id)) return;
+    saving.add(id);
+    delete problems[id];
+    try {
+      const theirs = await saveText(app, message, half.written, half.from);
+      if (theirs) {
+        const from = versionsOf(theirs);
+        keepHalf(app, id, { from, written: halfIn(message)?.written ?? half.written });
+        if (now?.message.id === id) now.from = from;
+        problems[id] = `${theirs.edited.author} changed it while you were writing. Save again to leave yours. The other one stays in its changes.`;
+      } else await settle(message, half.written);
+    } catch (error) { problems[id] = error.message; }
+    saving.delete(id);
+    if (problems[id] && state.channel !== channel) tellUnsaved(app, channel, problems[id]);
+    redraw();
+  }
+
+  function complete(i) {
+    const { items, typed } = found();
+    if (items[i]) field.complete(typed, items[i].word);
+  }
+
+  return {
+    /** Follows the page on the screen, in the mode in which it is seen. `text` is what it says with what is half written, `isOpen` whether the field is there instead, and `hasKeys` whether it has the keys. */
+    update(message, mode) {
+      const { id, content } = message;
+      if (now && now.message.id !== id) drop();
+      if (now && field.isReady()) follow(message);
+      if (!now && mode !== "preview") open(message, mode);
+      if (now && mode !== "preview" && now.mode !== mode) field.show((now.mode = mode) === "source");
+      const isOpen = mode !== "preview" && field.isReady();
+      if (isOpen && starts) {
+        starts = false;
+        field.start();
+      }
+      const { items } = isOpen ? found() : { items: [] };
+      if (chosen >= items.length) chosen = 0;
+      return { isOpen, hasKeys: isOpen && field.hasKeys(), isHalf: Boolean(halfIn(message)), text: halfIn(message)?.written ?? content.text, problem: problems[id] ?? "", fits: items, chosen };
+    },
+    /** The person changed what is in the field. */
+    wrote() {
+      if (!now) return;
+      const { message, from } = now;
+      const text = field.text();
+      keepHalf(app, message.id, text === message.content.text ? undefined : { from, written: text });
+      delete problems[message.id];
+      [chosen, passed] = [0, false];
+      redraw();
+    },
+    /** What a key does before the field gets it. @returns {boolean} false if it is for the field */
+    press(key) {
+      const { length } = now ? found().items : [];
+      if (now && /^(cmd|ctrl)\+enter$/.test(key)) save(now.message);
+      else if (!length) return false;
+      else if (key === "enter" || key === "tab") complete(chosen);
+      else if (key === "escape") passed = true;
+      else if (key === "up" || key === "down") chosen = (chosen + (key === "up" ? length - 1 : 1)) % length;
+      else return false;
+      redraw();
+      return true;
+    },
+    complete,
+    /** Goes to what a link in the field says: a page, or an address for `open`. The field gives any, also one that would run something. */
+    follow(link, open) {
+      if (linksIn(field.text()).includes(link)) center.follow(link);
+      else if (isAddress(link)) open(link);
+      redraw();
+    },
+    save,
+    /** Leaves the page as it was. */
+    cancel(message) {
+      keepHalf(app, message.id);
+      delete problems[message.id];
+      drop();
+      redraw();
+    },
+    /** Gives the keys to the field, after the next draw if it is not there yet. In Preview it goes to a mode with a field. */
+    start() {
+      starts = true;
+      if (center.shown().page.mode === "preview") center.show(now?.mode ?? "live");
+      redraw();
+    },
+    /** The page is not on the screen anymore. */
+    leave: drop,
+  };
+}

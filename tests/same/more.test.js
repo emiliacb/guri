@@ -5,6 +5,8 @@ import { RUNS, all, clear, click, go, mouse, openBoth, press, section, wheel, wr
 
 const down = (times) => press(...Array(times).fill("ArrowDown")), up = (times) => press(...Array(times).fill("ArrowUp"));
 const view = (name) => click("#left .view-link", name);
+/** Shows the page that is open in another mode, and gives the keys to its field. */
+const writes = (name) => [click(".mode"), click(".menu .item", name), press("e")];
 /** Goes from the field to the messages. */
 const above = (page, window) => Promise.all([page.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "x", code: "KeyX", windowsVirtualKeyCode: 88, modifiers: 2 }), window.key("ctrl+x")]);
 /** Once, and not from both. */
@@ -105,13 +107,15 @@ const STATES = {
   "a routine that the keys chose": [view("Routines"), down(1)],
   "a card of the board that the keys chose": [view("Board"), down(1)],
   "the text of a page that the keys chose": [view("Wiki"), above],
-  "a page that is written": [view("Wiki"), click(".part-edit")],
+  "a page that is written": [view("Wiki"), ...writes("Live preview")],
+  "the source of a page": [view("Wiki"), ...writes("Source")],
+  "the modes of a page": [view("Wiki"), click(".mode")],
   "the first page, with what was opened and edited below": [view("Wiki"), click(".pages .open", "Museums"), click(".pages .open", "Home")],
   "a page without anything": [view("Wiki"), click(".pages .open", "Lisbon")],
   "a page with headings": [view("Wiki"), click(".pages .open", "Museums")],
   "the last heading of a page": [view("Wiki"), click(".pages .open", "Museums"), click(".pages .outline .open", "Money")],
   "the pages that are found": [view("Wiki"), click("#header .find"), write("river")],
-  "the names of pages that fit": [view("Wiki"), click(".pages .open", "Lisbon"), click(".part-edit"), write("See [[mus")],
+  "the names of pages that fit": [view("Wiki"), click(".pages .open", "Lisbon"), ...writes("Live preview"), write("See [[mus")],
   "what changed in a page": [view("Wiki"), click(".pages .open", "Home"), click(".part .changed"), click(".change .open")],
   "a switch that is not on yet": [() => {
     const { run } = both.guri.paths.get("GET /settings");

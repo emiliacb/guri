@@ -12,7 +12,7 @@ const PLACES = [
   ["where to go", [go("ideas"), click("button.place")], [[".popup .option", "sales"]]],
   ["a card of chats", [go("website")], [[".together"]]],
   ["a message of a chat", [go("website"), mouse(".message", "", "move")], [[".message .icon-button"]]],
-  ["the wiki", [click("#left .view-link", "Wiki")], [[".pages .channel", "Lisbon"], [".pages .plain button"], [".page-link"], [".page-link.missing"], [".part-edit"], [".part .changed"]]],
+  ["the wiki", [click("#left .view-link", "Wiki")], [[".pages .channel", "Lisbon"], [".pages .plain button"], [".page-link"], [".page-link.missing"], [".mode"], [".part .changed"], [".part .verify"]]],
   ["the board", [click("#left .view-link", "Board")], [[".goal-card"]]],
   ["the routines", [click("#left .view-link", "Routines")], [[".entry"]]],
   ["what a chat asks", [click("#right .job", "prices page")], [["#question .option", "Year"], ["#question button", "Month"], ["#right .job", "prices page"]]],

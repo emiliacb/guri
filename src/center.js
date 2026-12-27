@@ -6,7 +6,7 @@ import { changesOf } from "./changes.js";
 import { canEdit, canKeep, saveText } from "./editing.js";
 import { isOver, workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
-import { threadOf } from "./thread.js";
+import { threadOf, when } from "./thread.js";
 import { byId, channelIn, pageOf, readView, viewOf } from "./view.js";
 
 const EMPTY = {
@@ -19,8 +19,19 @@ const TEXT = "text"; // the stop of what a page says
 const LINK = /\[\[([^[\]\n]+)\]\]/g;
 const CODE = /(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g;
 
+/** How the text of a page is seen: as it is written, with its marks only where the cursor is, or as it is read. */
+export const MODES = [{ name: "source", title: "Source" }, { name: "live", title: "Live preview" }, { name: "preview", title: "Preview" }];
+
 /** The names of the pages that a text links to, but not in a code. */
 export const linksIn = (text) => [...text.replace(CODE, " ").matchAll(LINK)].map(([, name]) => name.trim());
+
+/** What is said below the text of a page: who edited it last, and who verified it after. */
+function aboutOf({ changed, verified }) {
+  if (!changed) return "";
+  const [edited, checked] = [changed, verified].map((one) => one && `by ${one.by}, ${when(one.at)}`);
+  const isSame = verified?.at === changed.at && verified.by === changed.by;
+  return [isSame ? `Edited and verified ${checked}` : `Edited ${edited}`, !isSame && checked && `Verified ${checked}`, verified?.until < Date.now() && "Verification expired"].filter(Boolean).join(" · ");
+}
 
 /**
  * @typedef {{ id: string | number, column?: number, message?: any, does: { title: string, name?: string, key?: string, run: () => void }[] }} Stop something to choose. Enter or a click does the first thing. `name` is what the mouse presses
@@ -35,9 +46,10 @@ export const linksIn = (text) => [...text.replace(CODE, " ").matchAll(LINK)].map
  * @param {(quoted: { id: number, channel?: number }) => void} options.find goes to the message that another one quotes
  * @param {(text: string) => void} options.copy
  * @param {any} options.changes what createChanges() has
+ * @param {any[]} [options.modes] the ones of MODES that the screen has
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, copy, redraw }) {
+export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, copy, redraw, modes = MODES }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -52,6 +64,14 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   const hasInput = () => !covers() && (!keeper() || Boolean(state.editing));
   const hasKeys = () => !hasInput() || by === "keys";
   const keeper = () => viewOf(app.views().filter(({ kind }) => kind === "pages"), app.placeName(state.channel));
+
+  /** The one that was chosen for this page, or the one in which the person opens them. */
+  function modeOf({ channel, mode }) {
+    const name = state.mode?.channel === channel ? state.mode.name : mode;
+    return modes.some((one) => one.name === name) ? name : modes.at(-1).name;
+  }
+
+  function show(name) { state.mode = { channel: shown().page.channel, name }; }
 
   /** The changes of something, of kind `log`. */
   function logShown(place) {
@@ -124,7 +144,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     pages({ path, pages, page }) {
       if (page?.channel !== state.channel) return [{ pages, page: undefined }]; // the one of another channel can be there until this one comes
       const chats = page.chats.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.progress));
-      return [{ pages, page: { ...page, text: textOf(path, page), chats } }, page.body.text.length];
+      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), text: textOf(path, page), chats } }, page.body.text.length];
     },
   };
 
@@ -204,12 +224,14 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   }));
 
   /** What there is to choose in the page that is open. */
-  const stopsIn = ({ title, text, body, outline, chats, lists, archived }) => [
+  const stopsIn = ({ channel, title, text, body, mode, outline, chats, lists, archived }, path) => [
     ...(archived ? [stop("restore", "brings it back", () => edit("PATCH /channels/:channel", { channel: archived, status: "" }))] : []),
     ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; })),
     { id: TEXT, message: text, does: [
       { title: "edits", key: "e", run: () => change(text) },
+      ((next) => ({ title: `shows its ${next.title}`, key: "m", run: () => show(next.name) }))(modes[(modes.findIndex(({ name }) => name === mode) + 1) % modes.length]),
       body.text && { title: "copies it", key: "c", run: () => copy(body.text) },
+      body.text && { title: "verifies it", key: "v", run: () => edit(`${path.replace("GET", "POST")}/pages/verify`, { channel, from: body.from }) },
       body.edited && { title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: body.id }, now: body.text, title: `Changes of ${title}`, restore: (before) => restore(text, before) }) },
     ].filter(Boolean) },
     ...[...new Set(linksIn(body.text))].map((name) => stop(`link ${name}`, `goes to ${name}`, () => follow(name))),
@@ -226,7 +248,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     ].filter(Boolean) })),
     list: ({ rows, path }) => stopsOf(rows, path),
     board: ({ columns, path }) => [{ id: TABS, does: [] }, ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
-    pages: ({ page }) => page ? stopsIn(page) : [],
+    pages: ({ page, path }) => page ? stopsIn(page, path) : [],
   };
 
   /** @returns {Stop[]} */
@@ -291,6 +313,9 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     },
     openLog,
     openProfile,
+    modes,
+    /** Shows the page that is open in one of the modes, until another one is chosen for a page. */
+    show,
     /** Gives the keys to what is on the page, or to the messages. */
     pick() {
       at = undefined;
@@ -360,6 +385,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
       const leaves = hasInput() || covers() || at !== undefined;
       return [...all.slice(0, 3), ...hints({ ...(leaves && { escape: "goes back" }) }), ...all.slice(3)]; // a screen can say only the first four
     },
+    follow,
     ask,
     naming: () => naming,
     leaveName() { naming = undefined; },
