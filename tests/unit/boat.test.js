@@ -172,7 +172,7 @@ test("the commands of a bot run in its machine, with the same limits and texts",
   const own = String(process.pid).padStart(6, "0"); // another run of this at the same time has its own sleeps
   boat = openBoat();
   const guri = createOn();
-  Object.assign(guri.config.channels["/"], { bash_seconds: 2, bash_chars: 3_000 });
+  Object.assign(guri.config.defaults, { bash_seconds: 2, bash_chars: 3_000 });
   guri.saveConfig(guri.config);
   const results = await bash(guri, ["echo \"it's\" 'mine' > note; pwd; exit 3", "cat note", "true", "echo out; echo err >&2", `echo begins; sleep 77.${own}1 & sleep 77.${own}2`, "head -c 200000 /dev/zero | tr '\\0' x; echo; echo END", `sleep 78.${own} >/dev/null 2>&1 & echo left`]);
   expect(results[0]).toMatch(/bx_\d+\/workspace\n\[ended with code 3\]$/);

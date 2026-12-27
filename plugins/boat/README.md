@@ -19,12 +19,12 @@ The plugin knows when boat stops each machine, and saves it, so it asks boat not
 Add this to `config.json`, and open the gateway again:
 
 ```json
-"boat": { "type": "small", "idle_seconds": 1800 }
+"plugins": { "boat": { "type": "small", "idle_seconds": 1800 } }
 ```
 
-Both are optional, so `"boat": {}` is enough. `type` is the size of the new machines. The gateway asks for the API key, or reads it from `BOAT_API_KEY`, which is the way on a server without a keychain. The key only has to be able to create, start, stop, change and run commands in its own sandboxes, and to read the limits of the account (`account.read`). Without that right the machines start all the same, but guri cannot see how many starts are left, so boat can charge the ones over the plan. The owner is told once each time that the gateway opens.
+Both are optional, so `"plugins": { "boat": {} }` is enough. `type` is the size of the new machines. The gateway asks for the API key, or reads it from `BOAT_API_KEY`, which is the way on a server without a keychain. The key only has to be able to create, start, stop, change and run commands in its own sandboxes, and to read the limits of the account (`account.read`). Without that right the machines start all the same, but guri cannot see how many starts are left, so boat can charge the ones over the plan. The owner is told once each time that the gateway opens.
 
-Without `"boat"` in `config.json` the plugin does nothing and asks for nothing. Who used boat last goes on with it when they write, and nothing runs in another place by itself: guri says it, and the person chooses one, or the owner in Advanced.
+Without `boat` in the `plugins` of `config.json` the plugin does nothing and asks for nothing. Who used boat last goes on with it when they write, and nothing runs in another place by itself: guri says it, and the person chooses one, or the owner in Advanced.
 
 ## Where the gateway runs
 
