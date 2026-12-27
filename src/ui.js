@@ -9,7 +9,7 @@ import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
 import { readPlace } from "./places.js";
 import { waysOf } from "./secrets.js";
-import { readView, titleOf } from "./view.js";
+import { byId, readView, titleOf } from "./view.js";
 export { pageOf } from "./view.js";
 
 export { MODES } from "./center.js";
@@ -78,7 +78,7 @@ export function createApp(where, { state, quit }) {
   }
 
   function move(channel) {
-    Object.assign(state, { channel, scroll: 0, center: undefined, to: undefined });
+    Object.assign(state, { channel, scroll: 0, center: undefined, beside: undefined, to: undefined });
     changed();
   }
 
@@ -124,14 +124,14 @@ export function createApp(where, { state, quit }) {
       for (const list of lists.values()) list.stale = true; // it can be of the channel
     }
     if (live) load(channel);
-    return memo(`messages ${channel}`, () => {
+    return onlyOf(memo(`messages ${channel}`, () => {
       const waiting = new Set(rows.work.get(channel)?.waiting);
       const messages = threads.get(channel)?.messages ?? new Map();
       const started = new Map([...rows.channel.values()].filter(({ source }) => messages.has(source)).map((row) => [row.source, row]));
       return [...messages.values()].sort((a, b) => a.id - b.id)
         .filter(({ content }) => (!content.child || (rows.channel.has(content.child) && !messages.has(rows.channel.get(content.child).source)))) // a thread is seen in its message
         .map((message) => ({ ...message, thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
-    });
+    }), channel);
   }
 
   /** What a view of a plugin returned. With `ask` it is asked for if there is something new, also after an error, and only once at a time. */
@@ -148,6 +148,24 @@ export function createApp(where, { state, quit }) {
         changed();
       });
     return list;
+  }
+
+  /** While a row of a view is beside its conversation, the messages there are the ones that it says, and what comes later. */
+  function onlyOf(messages, channel) {
+    const { beside } = state;
+    const only = beside?.channel === channel && byId(lists.get(beside.path)?.items ?? [], beside.id)?.beside?.only;
+    return only ? messages.filter(({ id }) => id > beside.after || only.some(([from, to = Infinity]) => id >= from && id <= to)) : messages;
+  }
+
+  /** The last message that is shown with none hidden before it that the person has not seen: what is up to it can be taken as seen. */
+  function seenUpTo(channel) {
+    const shown = messagesOf(channel);
+    const unseen = rows.channel.get(channel)?.unseen;
+    if (state.beside?.channel !== channel || !unseen) return shown.at(-1)?.id;
+    const ids = new Set(shown.map(({ id }) => id));
+    const theirs = [...threads.get(channel)?.messages.values() ?? []].filter(({ author, content }) => author !== state.person && content.text && !content.child && content.first === undefined);
+    const hidden = theirs.map(({ id }) => id).sort((a, b) => a - b).slice(-unseen).find((id) => !ids.has(id));
+    return shown.findLast(({ id }) => !(id >= hidden))?.id;
   }
 
   function refresh(path) {
@@ -184,6 +202,7 @@ export function createApp(where, { state, quit }) {
       if (data.gone) messages?.delete(data.id);
       else if (messages && (!messages.size || data.id >= Math.min(...messages.keys()))) messages.set(data.id, data); // one before all that is loaded would leave a gap, and reach() would stop at it
       alerts.add(data);
+      for (const list of lists.values()) list.stale ||= list.items.some(({ beside }) => beside?.channel === data.channel); // what it says of them can be another thing now
     } else if (data.gone) {
       rows[event]?.delete(data.id);
       if (event === "channel") threads.delete(data.id); // if it is still on the screen it is asked for again, and that says why not
@@ -331,11 +350,12 @@ export function createApp(where, { state, quit }) {
         tell("");
       } }));
     },
+    last: () => last ?? 0,
     views: () => sorted("view"),
     view: listOf,
     refresh,
     /** A UI says it each time that it draws: whether it has the focus, because only then the person sees the channel that is on it. */
-    look(focused) { if (live) alerts.look(focused ? state.channel ?? undefined : undefined, focused ? messagesOf(state.channel).at(-1)?.id : undefined); },
+    look(focused) { if (live) alerts.look(focused ? state.channel ?? undefined : undefined, focused ? seenUpTo(state.channel) : undefined); },
     looking: alerts.looking,
     /** How many messages of a channel the person has not seen. */
     unseen: (channel) => channel === alerts.looking() ? 0 : rows.channel.get(channel)?.unseen ?? 0,

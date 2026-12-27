@@ -1,7 +1,7 @@
 /**
  * The routines: messages that are written later, once or every so often. Each one is left for later in the channel routines, with its first
  * time in `first`, in UTC, how often in `every`, once or a number of m, h, d or w, `stopped` when it was, and in `to` the conversation
- * where it was asked for. guri writes it again when this plugin says that its time came, and never twice for the same time.
+ * where it was asked for. guri writes it again when this plugin says that its time came, and never twice for the same time. One that is `paused` waits.
  */
 import { Fatal } from "guri";
 
@@ -25,9 +25,12 @@ function timesOf({ first, every }, now) {
 
 const utc = (ms) => new Date(ms).toISOString().slice(0, 16).replace("T", " ");
 
+/** The name of the channel of one that has its own. */
+const nameOf = (text) => (text.normalize("NFD").replace(/@\S+|\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g) ?? ["routine"]).slice(0, 4).join("-").slice(0, 40);
+
 function stateOf(content) {
   const { next } = timesOf(content, Date.now());
-  return `${content.every} · ${content.stopped ? "stopped" : next === Infinity ? "done" : `next ${utc(next)} UTC (${new Date(next).toLocaleString("sv").slice(0, 16)} here)`}`;
+  return `${content.every} · ${content.stopped ? "stopped" : content.paused ? "paused" : next === Infinity ? "done" : `next ${utc(next)} UTC (${new Date(next).toLocaleString("sv").slice(0, 16)} here)`}`;
 }
 
 /** A routine as people and bots read it. */
@@ -40,12 +43,10 @@ const wake = ({ dir }) => waits.get(dir)?.(true);
 /** Asks for the ones whose time came, each one once however many times it missed. @returns {Promise<number>} when the nearest one is, or Infinity */
 export async function attend(_, { call }) {
   const now = Date.now();
-  const routines = await call("later/list");
+  const routines = (await call("later/list")).filter(({ content }) => !content.paused);
   for (const { id, content } of routines) {
     const { last } = timesOf(content, now);
-    if (!last) continue;
-    const words = content.text.normalize("NFD").replace(/@\S+|\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g) ?? ["routine"];
-    await call("later/again", { id, since: last, name: words.slice(0, 4).join("-").slice(0, 40) });
+    if (last) await call("later/again", { id, since: last, name: nameOf(content.text) });
   }
   return Math.min(...routines.map(({ content }) => timesOf(content, now).next));
 }
@@ -64,19 +65,111 @@ export async function open(_, who) {
 const listOf = async ({ call }) => (await call("later/list")).filter(({ content }) => timesOf(content, Date.now()).next < Infinity);
 const textOf = (routines) => routines.map(describe).join("\n") || "You have no routines.";
 
-/** GET /routines, which also has the channels that the routines opened. */
-export async function list(_, who) {
-  const open = (channel) => ({ title: "open", path: "GET /channels/:channel", input: { channel } });
-  const [routines, channels] = await Promise.all([listOf(who), who.call("GET /channels")]);
-  const opened = channels.filter(({ path }) => path.startsWith(`${CHANNEL}/`)).sort((a, b) => b.id - a.id);
-  const rows = routines.map(({ id, place, content }) => ({
-    id, title: content.text, text: stateOf(content),
-    actions: [open(place), { title: "stop", key: "s", path: "DELETE /routines/:id", input: { id }, confirm: "It will not be written again" }],
-  }));
+const UNIT_NAMES = { m: "minute", h: "hour", d: "day", w: "week" };
+const GROUPS = ["Active", "Paused", "Finished"];
+
+/** When it runs, in words. The times are of who looks, so each screen writes them. */
+function scheduleOf(every, at) {
+  if (every === "once") return ["Once, ", { at }];
+  const [, count, unit] = every.match(/^(\d+)([mhdw])$/);
+  const often = Number(count) === 1 ? `Every ${UNIT_NAMES[unit]}` : `Every ${Number(count)} ${UNIT_NAMES[unit]}s`;
+  if (unit === "w") return [...(Number(count) === 1 ? ["Every "] : [`${often}, on `]), { day: at }, " at ", { time: at }];
+  return unit === "d" ? [`${often} at `, { time: at }] : [often];
+}
+
+const resultOf = ({ end }) => !end ? "not answered yet" : end.failed ? "failed" : "done";
+
+/** A routine as a row of the view, with what is shown beside its conversation when it is open. */
+function rowOf({ id, place, content, runs, agents }) {
+  const { next } = timesOf(content, Date.now());
+  const status = content.paused ? "Paused" : next === Infinity && runs.length ? "Finished" : "Active";
+  const what = content.text.replace(/^(@\S+\s+)+/, "");
+  const at = next === Infinity ? Date.parse(content.first) : next;
+  const when = scheduleOf(content.every, at);
+  const soon = status === "Active" && content.every !== "once" ? ["Next ", { at: next }] : undefined;
+  const last = runs.at(-1);
+  const ran = last ? ["Last ", { at: last.at }, `: ${resultOf(last)}`] : ["Has not run yet"];
+  const input = { id };
+  const stopping = { title: "stop", key: "s", path: "DELETE /routines/:id", input, confirm: "It will not be written again" };
+  const fields = [
+    { name: "text", title: "What it asks", value: content.text },
+    { name: "first", title: content.every === "once" ? "When" : "Next time", help: "Year-month-day and hour, like 2027-01-31 09:00", time: at },
+    { name: "every", title: "How often", help: "once, or a number with m, h, d or w, like 1d", value: content.every },
+  ];
   return {
-    kind: "list", text: textOf(routines),
-    rows: [...rows, ...opened.map(({ id, path }) => ({ id: `#${id}`, title: path.slice(CHANNEL.length + 1), status: "opened", actions: [open(id)] }))],
+    id, title: what, status,
+    text: [...[when, soon, ran, [agents.join(", ")]].filter(Boolean).flatMap((part, i) => i ? [" · ", ...part] : part)],
+    actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: place } }, stopping],
+    beside: {
+      channel: place, about: content.text,
+      only: runs.length ? runs.map(({ id: from, end }, i) => [from, i < runs.length - 1 && end ? end.id : end?.id]) : [[id, id]],
+      groups: [
+        { facts: [["When", when], ...(soon ? [["Next", [{ at: next }]]] : []), ["Agent", agents.join(", ")], ["Status", status]] },
+        { title: "Last runs", facts: runs.slice(-5).reverse().map((run) => [[{ at: run.at }], resultOf(run)]), empty: "It has not run yet" },
+      ],
+      actions: [
+        { title: "edit", key: "e", path: "PATCH /routines/:id", input, fields },
+        { title: "run now", key: "r", path: "POST /routines/:id/runs", input },
+        ...(status === "Finished" ? [] : [{ title: content.paused ? "resume" : "pause", key: "p", path: "PATCH /routines/:id", input: { id, paused: !content.paused } }]),
+        stopping,
+      ],
+    },
   };
+}
+
+/** GET /routines, which also has the channels of the ones that were stopped, or they could not be reached. */
+export async function list(_, who) {
+  const [all, channels] = await Promise.all([who.call("later/list"), who.call("GET /channels")]);
+  const rows = all.map(rowOf);
+  const taken = new Set(all.map(({ place }) => place));
+  const stopped = channels.filter(({ id, path }) => path.startsWith(`${CHANNEL}/`) && !taken.has(id)).sort((a, b) => b.id - a.id)
+    .map(({ id, path }) => ({ id: `#${id}`, title: path.slice(CHANNEL.length + 1), text: "Not written anymore", status: "Finished", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: id } }] }));
+  return {
+    kind: "list",
+    text: textOf(all.filter(({ content }) => timesOf(content, Date.now()).next < Infinity)),
+    rows: [...rows, ...stopped].sort((a, b) => GROUPS.indexOf(a.status) - GROUPS.indexOf(b.status)),
+  };
+}
+
+async function find(id, { call }) {
+  const routine = (await call("later/list")).find((one) => one.id === Number(id));
+  if (!routine) throw new Fatal(`you have no routine ${id}`, 404);
+  return routine;
+}
+
+/** The time that is written, in UTC, or the next one with that hour. */
+function startOf(first, now) {
+  const [, day, hour] = first.match(/^(?:(\d{4}-\d\d-\d\d)[T ])?(\d\d:\d\d)Z?$/) ?? [];
+  const start = Date.parse(`${day ?? utc(now).slice(0, 10)}T${hour}Z`);
+  const at = !day && start <= now ? start + UNITS.d : start;
+  if (!(at > now)) throw new Fatal(`write a time that has not passed, in UTC, like 09:00 or 2027-01-31T09:00. Now it is ${utc(now)}`);
+  return at;
+}
+
+function checkEvery(every) {
+  if (!(lengthOf(every) >= MIN_MS)) throw new Fatal("after the time write how often: once, or a number with m, h, d or w, like 1d, from 5m");
+}
+
+/** PATCH /routines/:id */
+export async function change({ id, text, first, every, paused }, who) {
+  const { content } = await find(id, who);
+  const now = Date.now();
+  if (every !== undefined) checkEvery(every);
+  // One that is on again does not do the time that passed while it waited.
+  const { next } = timesOf(content, now);
+  const resumed = content.paused && paused === false && content.every !== "once" ? next : undefined;
+  const start = first === undefined ? resumed : startOf(first, now);
+  await who.call("later/change", { id, text, every, paused, first: start === undefined ? undefined : new Date(start).toISOString() });
+  wake(who);
+  return {};
+}
+
+/** POST /routines/:id/runs */
+export async function run({ id }, who) {
+  const { content } = await find(id, who);
+  const { done } = await who.call("later/again", { id: Number(id), since: Date.now() + 1, name: nameOf(content.text) });
+  if (!done) throw new Fatal("it was not written: the last time is still being answered", 409);
+  return {};
 }
 
 async function end(id, { call, ...who }) {
@@ -93,12 +186,8 @@ export async function write({ first, every = "", text = "", stop: id }, who) {
   if (id !== undefined) return end(id, who);
   if (!first) return textOf(await listOf(who));
   const now = Date.now();
-  const [, day, hour] = first.match(/^(?:(\d{4}-\d\d-\d\d)[T ])?(\d\d:\d\d)Z?$/) ?? [];
-  const start = Date.parse(`${day ?? utc(now).slice(0, 10)}T${hour}Z`);
-  const at = !day && start <= now ? start + UNITS.d : start;
-
-  if (!(at > now)) throw new Fatal(`write a time that has not passed, in UTC, like 09:00 or 2027-01-31T09:00. Now it is ${utc(now)}`);
-  if (!(lengthOf(every) >= MIN_MS)) throw new Fatal("after the time write how often: once, or a number with m, h, d or w, like 1d, from 5m");
+  const at = startOf(first, now);
+  checkEvery(every);
   const routine = await who.call("later/save", { text, first: at, every });
   wake(who);
   const { to } = routine.content;

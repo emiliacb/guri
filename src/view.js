@@ -6,8 +6,23 @@
 import { whole } from "./places.js";
 import { when } from "./thread.js";
 
-/** The texts go in one line. */
-export const line = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
+/** How a time in a list of parts is written, in the clock of who looks. */
+const TIMES = {
+  at: (ms) => when(ms).replace(" at ", ", "), // Bun and a browser join them differently
+  time: (ms) => new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+  day: (ms) => new Date(ms).toLocaleDateString("en-GB", { weekday: "long" }),
+};
+const written = (part) => typeof part === "object" ? Object.entries(part).map(([as, ms]) => TIMES[as](ms)).join("") : part;
+
+/** The texts go in one line. One can come in parts, where `{ at }`, `{ time }` and `{ day }` are times. */
+export const line = (value) => String((Array.isArray(value) ? value.map(written).join("") : value) ?? "").replace(/\s+/g, " ").trim();
+
+/** What the form of an action gives to its path: what was changed, with the times in UTC. */
+export const givenBy = ({ input, fields }, values) => ({ ...input, ...Object.fromEntries(fields.flatMap(({ name, value, time }) => {
+  if (values[name] === undefined || line(values[name]) === line(value)) return [];
+  const at = time === undefined ? NaN : Date.parse(values[name].trim().replace(" ", "T"));
+  return [[name, Number.isNaN(at) ? values[name] : new Date(at).toISOString().slice(0, 16)]];
+})) });
 
 export const byId = (list, id) => list.find((one) => one.id === id);
 
@@ -30,12 +45,20 @@ function listed(value, what) {
 }
 
 /** Every action gets a key: its own, or its number. */
-const actionsOf = (actions = []) => actions.map((action, i) => ({ ...action, title: line(action.title), confirm: line(action.confirm), key: [...line(action.key)].length === 1 ? line(action.key) : String(i + 1) }));
+const actionsOf = (actions = []) => actions.map((action, i) => ({
+  ...action, title: line(action.title), confirm: line(action.confirm), key: [...line(action.key)].length === 1 ? line(action.key) : String(i + 1),
+  ...(action.fields && { fields: action.fields.map((field) => field.time === undefined ? field : { ...field, value: new Date(field.time).toLocaleString("sv").slice(0, 16) }) }),
+}));
+
+const besideOf = ({ about, groups = [], actions, ...beside }) => ({
+  ...beside, about: String(about ?? ""), actions: actionsOf(actions),
+  groups: groups.map(({ title, facts, empty }) => ({ title: line(title), empty: line(empty), facts: facts.map((fact) => fact.map(line)) })),
+});
 
 /** All the rows in one list, each one with the id of its `parent`. */
-const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions }) => {
+const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions, beside }) => {
   if (id === undefined || !line(title)) throw new Error("each row needs an id and a title");
-  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(actions), parent }, ...rowsOf(inside, id)];
+  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(actions), parent, ...(beside && { beside: besideOf(beside) }) }, ...rowsOf(inside, id)];
 });
 
 const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [], drop }) => ({
