@@ -1,21 +1,25 @@
-//! What the mouse takes: the edge of a sidebar, and a card that goes to a column.
+//! What the mouse takes: the edge of a sidebar, one of its rows, and a card that goes to a column.
 use rune::rune_json::{Value, json, parse_owned};
-use rune::{Color, Cursor, Drag, El, Phase, Shadow};
+use rune::{Color, Cursor, Drag, El, Phase, Shadow, Tx};
 
 use crate::ui::{Ui, act, say, string};
 
 /// What the mouse can do with a node when it takes it, or leaves something in it, which has the color `lit` meanwhile.
 pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color) -> El {
+    let follow = |what: Value| move |ui: &mut Ui, drag: &mut Drag, _: &mut Tx| {
+        ui.by_keys = false;
+        let step = match drag.phase {
+            Phase::Down => "down",
+            Phase::Move => "move",
+            Phase::Up => if drag.cancelled() { "back" } else { "up" },
+        };
+        say(json!({ "act": what.clone(), "step": step, "by": f64::from(drag.dx), "down": f64::from(drag.dy), "clicks": drag.clicks }));
+    };
+    if let Some(what) = node.get("shifts").cloned() {
+        made = made.on_drag(follow(what)); // without moving it is still a click
+    }
     if let Some(what) = node.get("pull").cloned() {
-        made = made.on_drag(move |ui: &mut Ui, drag: &mut Drag, _| {
-            ui.by_keys = false;
-            let step = match drag.phase {
-                Phase::Down => "down",
-                Phase::Move => "move",
-                Phase::Up => if drag.cancelled() { "back" } else { "up" },
-            };
-            say(json!({ "act": what.clone(), "step": step, "by": f64::from(drag.dx), "clicks": drag.clicks }));
-        }).cursor(Cursor::ResizeEw).focusable(false).preserve_focus_on_press(true);
+        made = made.on_drag(follow(what)).cursor(Cursor::ResizeEw).focusable(false).preserve_focus_on_press(true);
     }
     if let Some(what) = node.get("carries").cloned() {
         made = made.drag_payload(what.to_string()).drag_preview_opacity(0.95);

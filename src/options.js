@@ -4,6 +4,12 @@ import { viewOf } from "./view.js";
 /** A private conversation has the name of its agent, what a view shows is not a channel, and the name is written in its row, which a task in its part has no room for. */
 export const canRename = ({ view, header, part, name, listed = true }) => !view && !header && !part && listed && (name.startsWith("#") || name.includes("/"));
 
+/** How long a row is held over the title of the private conversations to pin it. */
+export const HOLD_MS = 500;
+
+/** Only the conversation with an agent, and not what is inside it. */
+export const canPin = ({ view, header, part, empty, name }) => !view && !header && !part && !empty && /^@[^/]+$/.test(name);
+
 /**
  * The options that there are, without the groups that have none.
  * @typedef {{ title: string, is?: string, key?: string, checked?: boolean, inside?: Option[], run?: () => void }} Option with `inside`, one of those is the one that it has now. `is` names the ones that a screen can do its own way
