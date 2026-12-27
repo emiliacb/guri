@@ -16,7 +16,7 @@ export function channelOf(guri, plugin) {
 /** @param {import("./guri.js").Guri} guri */
 export function ownPaths(guri) {
   const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
-  const textsOf = (channel) => guri.find("c.id = ? AND m.content ->> '$.text' <> ''", channel);
+  const textsOf = (...channels) => guri.find("c.id IN (SELECT value FROM json_each(?)) AND m.content ->> '$.text' <> ''", JSON.stringify(channels));
 
   /** The ones that who asks can read: for a bot, only what everybody who reads its answer could read too. */
   function seen(who) {
@@ -29,13 +29,14 @@ export function ownPaths(guri) {
   return {
     "own/read": {
       by: "plugin", help: "the channel of its view and the ones inside it, with their texts, that who asks can read",
-      run: (_, who) => seen(who).sort().map((path) => {
-        const id = guri.channelId(path);
-        return {
+      run(_, who) {
+        const pages = seen(who).sort().map((path) => ({ id: guri.channelId(path), path }));
+        const texts = Map.groupBy(textsOf(...pages.map(({ id }) => id)), ({ channel }) => channel);
+        return pages.map(({ id, path }) => ({
           id, path, bots: guri.botsIn(path), was: guri.logOf("channels", id).flatMap((one) => one.was.name ?? []),
-          messages: textsOf(id).map(({ id, author, person, at, edited, content: { text, system, child, first, from, upto } }) => ({ id, author, person, at, edited, content: { text, system, child, first, from, upto }, images: sizesIn(text, guri.images) })),
-        };
-      }),
+          messages: (texts.get(id) ?? []).map(({ id, author, person, at, edited, content: { text, system, child, first, from, upto } }) => ({ id, author, person, at, edited, content: { text, system, child, first, from, upto }, images: sizesIn(text, guri.images) })),
+        }));
+      },
     },
     "own/open": {
       by: "plugin", params: ["name?", "inside?"], help: "get the person who asks in the channel of its view, or in a new or old one inside it",
@@ -60,7 +61,8 @@ export function ownPaths(guri) {
         const all = textsOf(Number(channel));
         const read = all.filter(({ id }) => parts.includes(id)).sort((a, b) => parts.indexOf(a.id) - parts.indexOf(b.id));
         const [message] = read;
-        if (read.length !== parts.length) throw new Fatal("somebody changed it since you read it", 409);
+        const isNewer = !parts.length && all.some(({ content }) => content.upto !== undefined); // another one saved the first text meanwhile
+        if (isNewer || read.length !== parts.length) throw new Fatal("somebody changed it since you read it", 409);
         if (!message) return { id: guri.dispatch({ channel: Number(channel), author: by, content: { text: String(text), upto: 0, quiet: true, ...(who.tool && { sent: true }) } }).id };
         const whole = guri.edit(message, { text: read.map(({ content }) => content.text).join("\n\n"), from: versions, by: read.at(-1).author }); // so what was in more than one message is in its versions too
         guri.edit(whole, { text: String(text), from: whole.edited?.versions ?? 1, by });

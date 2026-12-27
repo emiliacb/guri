@@ -185,6 +185,15 @@ test("a page of more than one answer of messages has them all", async () => {
   expect((await read(page)).page.body.text.split("\n\n")).toEqual(Array.from({ length: 620 }, (_, i) => `part ${i}`));
 });
 
+test("two that save the first text of a page at once do not both keep theirs", async () => {
+  const page = await create("Race");
+  const who = { plugin: "wiki", person: "emilia", channel: page };
+  const keep = (text) => guri.call("own/keep", { channel: page, text, parts: [], versions: 0, upto: 0 }, who);
+  keep("one");
+  expect(() => keep("two")).toThrow("somebody changed it");
+  expect((await bodyOf(page)).text).toBe("one");
+});
+
 test("who is not in a page does not see it", async () => {
   const ana = await client(guri).login("ana");
   expect((await ana.ask(`GET /wiki?channel=${guri.channelId("wiki/food")}`)).page).toMatchObject({ channel: null, body: { text: "" } });

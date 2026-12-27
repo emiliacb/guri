@@ -72,7 +72,6 @@ function outlineOf(text) {
   return headings.length < 2 ? [] : headings.map(({ level, spans }) => ({ title: spans.map((span) => span.text).join("").replace(/\[\[|\]\]/g, ""), depth: level - top }));
 }
 
-/** Only the pages that can have a link: to read what each one says takes a while. */
 const linking = (pages) => pages.filter(({ messages }) => messages.some(({ content }) => content.text.includes("[[")));
 
 /** The other pages that name this one, each with the line that does it. */
