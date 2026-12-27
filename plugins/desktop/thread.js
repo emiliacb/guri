@@ -46,7 +46,7 @@ function pinnedNode(app, { id, author, at, content: { text: said, images, sticke
       text(rest.length ? `${first} …` : first, { size: 15, line: 22.5, cut: true }))));
 }
 
-function messageNode(app, message, again, { picked, chosen, edits, peek, chats, passed, top, takable, busyWith }) {
+function messageNode(app, message, again, { picked, chosen, edits, peek, chats, passed, top, busyWith }) {
   const { id, person, author, at, thread, content: { system, child, text: said, images, sticker, quote } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
@@ -55,10 +55,10 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, chats, 
   const change = canEdit(message) && iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { help: null, size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` });
   const keeps = canKeep(app, message) && iconButton("plus", "Save this sticker", ["center", "follow", key, "s"], { size: 16, w: 26, h: 26, fill: "back", key: `keep ${id}` });
   const acts = row({ pin: [-4, 0, null, null], hovered: true }, iconButton("reply", "Quote", ["answer", id, "q"], { size: 14, w: 26, h: 26, fill: "back", key: `quote ${id}` }), iconButton("message", "Thread", ["answer", id, "t"], { size: 14, w: 26, h: 26, fill: "back", key: `thread ${id}` }), change, keeps);
-  // Gray until it is read, and only the last one of the person can be taken back.
+  // Gray until it is read.
   const faded = (node) => message.waiting && node ? { ...node, opacity: 0.55 } : node;
   const act = (image, label, edited, props) => iconButton(image, label, ["take", id, edited], { size: 14, w: 26, h: 26, fill: "back", key: `${label} ${id}`, ...props });
-  const taking = message.waiting && row({ pin: [-4, 0, null, null], hovered: true }, id === takable ? [act("edit", "Edit", true, { help: "Take it back to where it was written", helpkeys: ["↑"] }), act("x", "Remove", false, { help: null })] : author !== app.state.person && change);
+  const taking = message.waiting && row({ pin: [-4, 0, null, null], hovered: true }, author === app.state.person ? [act("edit", "Edit", true, { help: "Take it back to where it was written", helpkeys: ["↑"] }), act("x", "Remove", false, { help: null })] : change);
   const where = message.waiting && !app.work(app.state.channel) && busyWith(message);
   const words = chats ? [chats] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
     quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), where && text(where, { size: 12, color: "quiet" }),
@@ -101,7 +101,6 @@ function emptyNode(app) {
  * @param {{ picked?: number, chosen?: string, size: number, far: boolean, passed: Set<number>, top: number, edits: any, open: (key: string) => boolean, peek: (child: any) => any }} how the subchannel and the message that the arrows chose, how many are drawn, whether the end is far, the messages above the screen, where it begins, what createEdits() gives, whether a group of chats is open, and what createPeeks() gives
  */
 export function threadTree(app, messages, { picked, chosen, size, far, passed, top, edits, open, peek, busyWith }) {
-  const takable = messages.findLast(({ waiting, author }) => waiting && author === app.state.person)?.id;
   const work = app.work(app.state.channel);
   const items = withChats(threadOf(messages, Boolean(work)));
   const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, chats, at }) => {
@@ -109,7 +108,7 @@ export function threadTree(app, messages, { picked, chosen, size, far, passed, t
     if (type === "cleared") return line("Agents start fresh from here", key);
     if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", false, faceNode("face now", work.bot, avatar(app, work.bot, 34)), faceNode("name now", work.bot, text(work.bot, { size: 15, line: 20.25, weight: 600 })), part("work")));
     const cards = chats && chatsNode(app, chats.map((one) => one.content.child), { key: `chats ${message.id}`, open: open(`chats ${message.id}`), picked: chats.find((one) => one.id === picked)?.content.child.id });
-    return messageNode(app, message, again, { picked, chosen, edits, peek, chats: cards, passed, top, takable, busyWith });
+    return messageNode(app, message, again, { picked, chosen, edits, peek, chats: cards, passed, top, busyWith });
   });
   const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
   const machines = quietOf(app).length > 0 && part("machines");

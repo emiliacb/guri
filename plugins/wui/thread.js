@@ -25,7 +25,7 @@ const faceNode = (name, ...children) => Object.assign(button("profile", "face", 
 const actNode = (act, title, image, more = {}) => Object.assign(button(act, `icon-button ${act}`, icon(image, { size: 14 })), { ariaLabel: title, title, ...more });
 
 function messageNode() {
-  const acts = element("div", "message-acts", actNode("quote", "Quote", ACTS.Quote), actNode("thread", "Thread", ACTS.Thread), actNode("more", "What to do with it", "more", { ariaHasPopup: "menu" }), actNode("take", "Edit", "edit", { title: "Take it back to where it was written (↑)" }), actNode("remove", "Remove", "x"));
+  const acts = element("div", "message-acts", actNode("quote", "Quote", ACTS.Quote), actNode("thread", "Thread", ACTS.Thread), actNode("more", "What to do with it", "more", { ariaHasPopup: "menu" }), actNode("take", "Edit", "edit", { title: "Take it back to where it was written" }), actNode("remove", "Remove", "x"));
   return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), button("find-quoted", "quoted"), element("div", "text"), button("thread", "answers"), acts, editsNode()));
 }
 
@@ -141,8 +141,6 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
   }
   const previews = createPagePreviews(app).inMessages(scroll, hold);
 
-  let takable; // the last message of the person that waits, the only one that can be taken back
-
   function howOf({ message, again, chats, text }) {
     const { child } = message.content;
     if (chats) {
@@ -151,7 +149,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     }
     const doing = child && app.work(child.id);
     const where = message.waiting && !app.work(state.channel) ? work.busyWith(message) : undefined;
-    return { again, picked: message.id === navigation.picked(), peek: child && peek(child), doing: doing?.bot, takes: message.id === takable, where };
+    return { again, picked: message.id === navigation.picked(), peek: child && peek(child), doing: doing?.bot, takes: message.author === state.person, where };
   }
 
   function update() {
@@ -162,7 +160,6 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     working = doing;
     const queued = new Set(work.queued(state.channel).map(({ id }) => id));
     const list = app.messages(state.channel).map((message) => ({ ...message, waiting: queued.has(message.id) })); // one that is read at once is never seen as waiting
-    takable = list.findLast(({ author, waiting }) => waiting && author === state.person)?.id;
     const blocks = blocksOf(withChats(threadOf(list, Boolean(doing))), Boolean(doing));
     drawEmpty(!app.loading(state.channel) && !blocks.length);
     turns.draw(blocks, {
