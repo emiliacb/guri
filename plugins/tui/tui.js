@@ -5,7 +5,7 @@ import { StringDecoder } from "node:string_decoder";
 import { MODES, createApp, createNavigation, createPreviews, machineLines, stepped, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
-import { areasAt, centerRows, roomOf } from "./center.js";
+import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
 import { copy } from "./clipboard.js";
 import { createDrag } from "./drag.js";
 import { accountRows, drawerRows, inputRows, pieceRows, questionRows } from "./drawer.js";
@@ -92,6 +92,7 @@ function openScreen(app, attach, { saved, save }) {
   let line = lineOf(); // what is written in it
   const undo = createUndo(redraw, () => navigation.parts.places());
   const navigation = createNavigation({
+    titles: () => toggleTitles(places.center, { saved, save }, navigation.center.went()),
     app,
     adds: () => [
       { title: "Image from the clipboard", run: () => paste("") },
@@ -343,7 +344,7 @@ function openScreen(app, attach, { saved, save }) {
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const does = { chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); } };
     const visible = view ? centerRows(view, width, room, {
-      ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, titleOf, extra, writing, dragged: drag.in("center"),
+      ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.find(({ list }) => list.focused);

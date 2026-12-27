@@ -13,7 +13,7 @@ import { safe } from "./text.js";
  */
 export function threadRows(items, width, { app, picked, chosenId, titleOf, follow }) {
   const rows = [];
-  const asked = []; // where the messages of people are
+  const asked = []; // where the ones that stay at the top are
   const opened = []; // where the ones of the subchannels are
   const written = []; // where the ones with a text are
   const codes = []; // and their codes
@@ -27,14 +27,14 @@ export function threadRows(items, width, { app, picked, chosenId, titleOf, follo
       rows.push(...chatsRows(item, width, app.colorOf, picked));
       item.chats.forEach(({ id, content: { child } }, i, { length }) => opened.push({ id, channel: child.id, start: rows.length - length + i, end: rows.length - length + i + 1 }));
     } else {
-      const { id, person, content: { child, quote } } = message;
+      const { id, content: { child, quote } } = message;
       const start = rows.length + 1;
       const isChosen = id === picked || `message ${id}` === chosenId;
       const addresses = new Set(); // of its previews, which are asked for when it is near the screen
       const { text, links } = pagesPath(app) && !message.content.sticker ? markLinks(message.content.text ?? "") : {};
       const marked = links?.size ? { ...message, content: { ...message.content, text } } : message;
       const linked = (own) => links?.size ? linkRows(own, links, { pages: pagesOf(app), run: (link) => follow(link.slice("link ".length)) }) : own;
-      if (person && !child) asked.push({ start, rows: linked(messageRows({ ...marked, thread: undefined, content: { ...marked.content, quote: undefined } }, width).slice(1)) }); // always with the name
+      if (item.asks) asked.push({ start, rows: linked(messageRows({ ...marked, thread: undefined, content: { ...marked.content, quote: undefined } }, width).slice(1)) }); // always with the name
       const chosenCode = chosenId?.startsWith(`code ${id} `) ? Number(chosenId.split(" ")[2]) : undefined;
       const own = messageRows(marked, width, again && !isChosen, isChosen, (address) => { addresses.add(address); return titleOf(address); }, chosenCode);
       if (!child) codes.push(...(own.codes ?? []).map((code, i) => ({ id: `code ${id} ${i}`, start: rows.length + code.start, end: rows.length + code.end })));
