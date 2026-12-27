@@ -9,24 +9,21 @@
 -- The bots can read this database with bash. So it never has a key, a token or a password that they can read: only
 -- the hash of the passwords, of the sessions and of the invitations, and the accounts in subscriptions, which are encrypted.
 
--- The groups of the sidebars, like todo, doing and done. Each person can create the ones they want, and a new
--- database has none. They are shared: everybody sees the same ones, and they are the same for the channels and for the agents.
+-- What a channel or an agent can be in, like todo, doing and done. Each person can create the ones they want, and a new
+-- database has only the one below. They are shared: everybody sees the same ones, and they are the same for the channels and for the agents.
 CREATE TABLE IF NOT EXISTS statuses (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE,
-  -- One character. Pressing it on a row of a sidebar gives this status to that channel or agent, and pressing it again takes it
-  -- away. NULL if it has none. It cannot be shortcuts.move_key of config.json, the one that moves the rows, "m" if it says nothing.
+  -- Nothing reads this one or the next two.
   key TEXT UNIQUE,
-  -- 1 to have it above everything. Below the pinned ones go the rows without a status, and then the other statuses.
   pinned INTEGER NOT NULL DEFAULT 0,
-  -- 1 if its rows are hidden when a screen opens. Each screen can fold and unfold it later, and that is not saved here.
   collapsed INTEGER NOT NULL DEFAULT 0,
-  -- The order among the ones that are pinned, or among the ones that are not. Lower goes first.
+  -- The order, after the one below, which is always the first. Lower goes first.
   position INTEGER NOT NULL
 );
 
 -- The one that is always there. No row of channels or agents points to it: a channel shows it, over its own status, while a bot is
--- answering in it. It can have another key, place or fold like the others.
+-- answering in it.
 INSERT OR IGNORE INTO statuses (name, pinned, position) VALUES ('working', 1, 0);
 
 -- Where people and bots talk. There are two kinds, and only the path tells which one it is:
@@ -41,8 +38,8 @@ CREATE TABLE IF NOT EXISTS channels (
   -- Another name changes it here, in the ones inside, and in config.json, which has the settings of each channel by its path.
   -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
   path TEXT NOT NULL UNIQUE,
-  -- Where it is in the sidebar on the left. Deleting a status leaves its channels without one. The first level of a private
-  -- conversation does not use this one, but the status of the agent it is with. In a chat it is the column of the board where somebody
+  -- Its status. Deleting one leaves its channels without it. The first level of a private conversation
+  -- does not use this one, but the status of the agent it is with. In a chat it is the column of the board where somebody
   -- put it: to do, in progress, blocked or done. Something new in the chat empties it.
   status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What has to be true for it to be done. The bots get this and the rest of the row each time that they answer in the channel.
@@ -55,7 +52,7 @@ CREATE TABLE IF NOT EXISTS channels (
   -- What it had before each change, as JSONB, oldest first: [{"at": 1798150000000, "by": "emilia", "was": {"goal": "..."}}].
   -- To read it by hand: SELECT json(log). NULL if nothing changed.
   log BLOB,
-  -- The order inside its level and its status. NULL until somebody moves one, and those go last, by path.
+  -- The order inside its level. NULL until somebody moves one, and those go last, by path.
   position INTEGER,
   -- Only in a sealed database. Where a bot reads, and where none of its people holds it yet: the key of this channel, sealed with the
   -- one of the gateway, which is never in this folder, so the bots go on after the gateway opens again with nobody there. Where no bot
@@ -73,7 +70,6 @@ CREATE TABLE IF NOT EXISTS agents (
   -- Only for a bot: the model it has, by its name. It is one of the `models` that a provider offers in its path
   -- provider/<name>/ask, or the one of an agent that a plugin brings with agent/<name>/ask. Those paths are in the plugin.json
   -- of the plugins, so there is no table of models. NULL for a person, and that is what tells them apart.
-  -- Empty for a plugin that wrote in a channel that a person gave it, as grants.js says, like "sentry (plugin)". It is only who signs.
   model TEXT,
   -- Only for a person: the hash that Bun.password makes. NULL if they cannot log in, like a bot, or like a person who was invited
   -- and has not chosen it yet, or whose access the owner took away.
@@ -95,13 +91,12 @@ CREATE TABLE IF NOT EXISTS agents (
   -- Random, and another one for each person, so the same password does not give the same key. It is not a secret. NULL until they
   -- log in for the first time. Without it what is in subscriptions cannot be opened.
   salt TEXT,
-  -- Where it is in the sidebar on the right, with the same statuses as the channels. It is one for everybody: if emilia puts
-  -- guri in doing, ana sees it there too.
+  -- One of the same statuses as the channels, and one for everybody: if emilia puts guri in doing, ana sees it there too.
   status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What it had before each change, as in channels. Of the password it only says whether there was one, as "access", and nothing of the
   -- accounts: the bots can read this.
   log BLOB,
-  -- The order in that sidebar. NULL until somebody moves one, and those go last, from the oldest to the newest.
+  -- The order. NULL until somebody moves one, and those go last, from the oldest to the newest.
   position INTEGER,
   -- Only for a person: the bridge that tells them what none of their screens has seen, or NULL for none. The address is the one of the
   -- account that they linked, in bridges.json, and without that link nothing is sent.

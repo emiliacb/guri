@@ -6,6 +6,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
+import { readJson } from "./config.js";
 import * as guri from "./guri.js";
 import * as firstUi from "./ui.js";
 
@@ -13,7 +14,7 @@ import * as firstUi from "./ui.js";
 const PACKED = typeof FILES === "undefined" ? undefined : FILES;
 
 /** What the screens share: ui.js, and what it imports. */
-export const SHARED = ["ui.js", "client.js", "navigation.js", "keys.js", "alerts.js", "sidebar.js", "pages.js", "inside.js", "view.js", "jobs.js", "words.js", "center.js", "question.js", "editing.js", "quoting.js", "changes.js", "places.js", "secrets.js", "panel.js", "seek.js", "options.js", "machines.js", "thread.js", "markdown.js", "who.js", "peeks.js", "works.js", "home.js", "widths.js"];
+export const SHARED = ["ui.js", "client.js", "navigation.js", "keys.js", "alerts.js", "sidebar.js", "pages.js", "inside.js", "view.js", "jobs.js", "words.js", "center.js", "question.js", "editing.js", "quoting.js", "changes.js", "places.js", "secrets.js", "panel.js", "seek.js", "options.js", "machines.js", "thread.js", "markdown.js", "who.js", "peeks.js", "works.js", "critters.js", "critters-art.js", "home.js", "widths.js"];
 
 let ui = firstUi;
 
@@ -101,10 +102,7 @@ export class Plugins {
     }
   }
 
-  manifest(name) {
-    const file = join(this.folderOf(name), "plugin.json");
-    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
-  }
+  manifest = (name) => readJson(join(this.folderOf(name), "plugin.json"));
 
   /** What a plugin says of itself in "about": its name for people, what it does, the `fields` that it reads there in config.json, what it `needs` in config.json to be turned on, what somebody `loses` without it, and the paths that it `uses`, as programs.js says. */
   about(name) {

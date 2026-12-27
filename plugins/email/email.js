@@ -4,9 +4,8 @@
  * The gateway asks for the mail, so nobody has to reach it. It only looks at one folder and changes nothing there: what it has read is
  * in email.json, in the folder of the data, and the core ignores an id that it already saved. proof.js says who wrote each one.
  */
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal } from "guri";
+import { Fatal, readJson, writeWhole } from "guri";
 import { openFolder } from "./imap.js";
 import { decodeHeader, headerOf, idsOf, ownText, readContent, split, writeEmail } from "./mime.js";
 import { check, isAddress } from "./proof.js";
@@ -61,11 +60,10 @@ export async function open(_, { key, settings, dir, call, signal }) {
   const wanted = settingsOf(settings, key);
   const path = join(dir, "email.json");
   const place = [wanted.user, wanted.imap, wanted.folder].join(" ");
-  let state = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  let state = readJson(path);
   const save = (changes) => {
     state = { ...state, ...changes };
-    writeFileSync(`${path}.new`, JSON.stringify(state), { mode: 0o600 });
-    renameSync(`${path}.new`, path);
+    writeWhole(path, JSON.stringify(state), 0o600);
   };
   const folder = await openFolder(wanted, key);
 

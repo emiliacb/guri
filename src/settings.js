@@ -108,6 +108,7 @@ function profile(guri, { person, screen }) {
       guri.sealed && guri.locks.needsCode(person) ? action("security.lost", "I lost the old recovery code", "What you held before your last password opens only with it. If you do not have it, get another one for what you hold now", { label: "Get a code", danger: true, confirm: "What only the old code opens is lost: nobody can ever read it again", fields: [MINE], change: change("POST /code", { giveUp: true }) })
       : guri.sealed && action("security.code", "Recovery code", "A new code that opens what you wrote where no agent reads, if you forget your password. The one that you had stops working. Keep it outside this computer", { label: "Get a code", fields: [MINE], change: change("POST /code") }),
       guri.sealed && action("security.recover", "Use your recovery code", "After an invitation gave you another password: it brings back the channels that only their people open", { label: "Use it", fields: [{ name: "code", title: "The code", type: "write" }], change: change("PUT /code") }),
+      guri.sealed && !guri.locks.needsCode(person) && action("security.renew", "Renew my keys", "If somebody else can know your password, change it first, and then do this. Each channel that you hold gets a new key, and you get a new recovery code", { label: "Renew", confirm: "The recovery code that you had stops working. A copy of the database from before still opens with the password of then", fields: [MINE], change: change("POST /code", { renew: true }) }),
       others && ending("security.others", "Log out everywhere else", others === 1 ? "1 other session is open" : `${others} other sessions are open`, "Log out", "Close all your other sessions?", closing("others")),
       screen && ending("security.logout", "Log out", "This screen closes", "Log out", "Log out here?", closing("current")),
     ] },
@@ -149,18 +150,6 @@ function accounts(guri, { person }) {
           fields: [{ name: "channel", title: "Where what you write there goes", type: "choice", value: first?.id, choices: channel.map(({ id, name }) => ({ value: id, title: name })) }],
         }),
         linked.length && ending(`link.${bridge}.end`, `End the link with ${title}`, "What arrives from there is ignored", "Unlink", `Nothing that you write from ${title} will arrive anymore`, change("DELETE /links/:bridge", { bridge })),
-      ] };
-    }),
-    ...guri.grants.takers().map((name) => {
-      const { title } = guri.plugins.about(name);
-      const [mine] = guri.grants.of(name).filter((one) => one.person === person);
-      return { title, options: [
-        mine && text(`channel.${name}.where`, "Writes on its own", "It signs as itself, and no agent answers it", { value: `In ${guri.bridges.nameOf(mine)}` }),
-        action(`channel.${name}.give`, mine ? "Write in another channel" : `Let ${title} write in a channel`, "Only there, also when nobody asks it for anything, until you end it. It uses the secrets that you gave it", {
-          label: "Choose", change: change("PUT /plugins/:name/channel", { name }),
-          fields: [{ name: "channel", title: "The channel", type: "choice", value: mine?.channel ?? first?.id, choices: channel.map(({ id, name }) => ({ value: id, title: name })) }],
-        }),
-        mine && ending(`channel.${name}.end`, `Stop what ${title} writes`, "What it wrote stays", "Stop", `${title} will not write for you anymore`, change("DELETE /plugins/:name/channel", { name })),
       ] };
     }),
   ];
@@ -414,11 +403,11 @@ export const settingsPaths = (guri) => ({
     },
   },
   "POST /code": {
-    by: "person", params: ["password", "giveUp?"], help: "get a new recovery code, which opens what you hold if you forget your password. The one before stops working, and with giveUp what only that one opens is lost",
-    async run({ password, giveUp }, who) {
+    by: "person", params: ["password", "giveUp?", "renew?"], help: "get a new recovery code, which opens what you hold if you forget your password. The one before stops working, and with giveUp what only that one opens is lost. With renew each channel that you hold gets a new key too",
+    async run({ password, giveUp, renew }, who) {
       if (!guri.sealed) throw new Fatal("the messages are not encrypted", 409);
       await guri.sessions.verify(who.person, password, who.address); // or whoever finds a session open could change the code
-      const code = guri.locks.code(who.person, { giveUp: giveUp === true });
+      const code = renew === true ? guri.locks.fresh(who.person, passOf(guri, who)) : guri.locks.code(who.person, { giveUp: giveUp === true });
       return { text: `Keep this code outside this computer. It is not shown again: ${code}`, copy: code };
     },
   },

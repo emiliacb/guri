@@ -2,9 +2,9 @@
  * The wiki: a page is the channel wiki, or one inside it, and its text is one of its messages, with every version that it had. So there is
  * nothing else to keep: who reads it and who changed it are the ones of the channels.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, excerptOf, hasAll, mentionsOf, wordsIn } from "guri";
+import { Fatal, excerptOf, hasAll, mentionsOf, readJson, wordsIn } from "guri";
 import { linksIn, pageOf, parseMarkdown, plainText } from "guri/ui";
 
 const ROOT = "wiki";
@@ -99,7 +99,7 @@ export async function search({ q }, who) {
 /** The pages that each person opened, the last one first: {"emilia": [51, 40]}. */
 function openedBy(dir, person, id) {
   const path = join(dir, "wiki.json");
-  const all = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  const all = readJson(path);
   const mine = all[person] ?? [];
   if (id && mine[0] !== id) writeFileSync(path, JSON.stringify({ ...all, [person]: [id, ...mine.filter((one) => one !== id)].slice(0, KEPT) }));
   return mine;

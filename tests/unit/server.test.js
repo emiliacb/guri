@@ -44,7 +44,7 @@ test("each path of the core says who can reach it", () => {
     "PUT /sessions/current/password | person", "DELETE /logins/:way | person", "login/check | plugin", "login/link | plugin", "login/open | plugin",
     "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "PUT /screens/:screen | person", "plugin/notice | plugin", "pass/keep | plugin", "view/refresh | plugin",
     "path/call | bot call", "GET /messages | person", "GET /search | person", "POST /messages | person bot", "PATCH /messages/:id | person bot", "GET /messages/:id/log | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person bot", "POST /images | person", "GET /images/:name | person", "GET /stickers | person bot", "POST /stickers | person", "DELETE /stickers/:name | person",
-    "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "GET /agents/:name/log | person bot", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | plugin", "secret/save | plugin", "bridge/receive | plugin", "plugin/channels | plugin", "plugin/write | plugin", "PUT /plugins/:name/channel | person", "DELETE /plugins/:name/channel | person", "later/list | plugin", "later/save | plugin", "later/stop | plugin", "later/again | plugin", "own/read | plugin", "own/open | plugin", "own/keep | plugin", "PUT /agents/:name/away | person bot",
+    "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "GET /agents/:name/log | person bot", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | plugin", "secret/save | plugin", "bridge/receive | plugin", "later/list | plugin", "later/save | plugin", "later/stop | plugin", "later/again | plugin", "own/read | plugin", "own/open | plugin", "own/keep | plugin", "PUT /agents/:name/away | person bot",
     "agent/forget | person bot /clear clear", "agent/compact | person bot /compact compact", "agent/model | bot model", "agent/color | bot color", "GET /config | person bot config",
     "GET /settings | person /settings", "PATCH /config | owner", "PUT /keys | person", "config/save | plugin", "PUT /plugins/:name | owner", "PUT /drafts/:name | owner", "DELETE /plugins/:name | owner", "POST /links | person", "POST /encryption | owner", "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | person", "PUT /code | person", "DELETE /links/:bridge | person",
     "GET /guides/:name | bot", "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot",
@@ -89,8 +89,6 @@ const ROUTES = {
   "GET /agents/guri/log": [undefined, 401, 200, 200],
   "PUT /agents/ana/accounts/mine": [{ secret: "token-x" }, 401, 200, 403],
   "DELETE /agents/ana/accounts/mine": [undefined, 401, 200, 403],
-  "PUT /plugins/nothing/channel": [{ channel: "terminal" }, 401, 404, 404],
-  "DELETE /plugins/nothing/channel": [undefined, 401, 200, 200],
   "PUT /agents/ana/away": [{ bridge: "" }, 401, 200, 403],
   "GET /config": [undefined, 401, 200, 200],
   "GET /settings": [undefined, 401, 200, 200],
@@ -120,7 +118,7 @@ const ROUTES = {
   "GET /channels/terminal/log": [undefined, 401, 200, 200],
   "PUT /channels/terminal/subscription": [{ level: "all" }, 401, 200, 200],
   "GET /statuses": [undefined, 401, 200, 200],
-  "PUT /statuses/doing": [{ key: "d" }, 401, 200, 200],
+  "PUT /statuses/doing": [{}, 401, 200, 200],
   "DELETE /statuses/doing": [undefined, 401, 200, 200],
   "GET /board": [undefined, 401, 200, 200],
   "GET /board/settings": [undefined, 401, 403, 200],
@@ -263,13 +261,11 @@ test("a bot moves only the screens of who asked, and they know from where", asyn
 
 test("what one changes, the others see", async () => {
   const [, theirs] = [await enter("emilia"), await enter("ana")];
-  await emilia.ask("PUT /statuses/doing", { key: "d" });
+  await emilia.ask("PUT /statuses/doing", {});
   await emilia.ask("PATCH /channels/terminal", { status: "doing" });
   await until(() => theirs.of("channel").at(-1).status === "doing");
-  expect(theirs.of("status").at(-1)).toMatchObject({ id: "doing", name: "doing", key: "d" });
   await emilia.ask("DELETE /statuses/doing");
-  await until(() => theirs.of("status").at(-1).gone);
-  expect(theirs.of("status").at(-1)).toEqual({ id: "doing", gone: true });
+  await until(() => theirs.of("channel").at(-1).status === undefined);
   expect((await ana.ask("GET /statuses")).map(({ name }) => name)).toEqual(["working"]);
 });
 

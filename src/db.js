@@ -114,8 +114,8 @@ export class Db {
     if (NAMES.test(query)) this.locks?.roots.clear();
     return this.db.query(query).all(...values);
   };
-  /** @returns {Member[]} in their order, without the plugins that write */
-  agents = () => this.sql("SELECT name, model, password, profile, color, salt, subscriptions, status FROM agents WHERE model IS NOT '' ORDER BY position IS NULL, position, id")
+  /** @returns {Member[]} in their order */
+  agents = () => this.sql("SELECT name, model, password, profile, color, salt, subscriptions, status FROM agents ORDER BY position IS NULL, position, id")
     .map((row) => ({ ...row, status: row.status ?? undefined, subscriptions: JSON.parse(row.subscriptions) }));
   /** @returns {Member | undefined} */
   agent = (name) => this.agents().find((agent) => agent.name === name);
@@ -268,8 +268,8 @@ export class Db {
     this.sql("UPDATE channels SET goal = ? WHERE id = ?", kept, id);
   }
   channels = () => this.sql("SELECT path FROM channels ORDER BY path").map(({ path }) => path);
-  /** @returns {{ name: string, key: string | null, pinned: number, collapsed: number }[]} in their order */
-  statuses = () => this.sql("SELECT name, key, pinned, collapsed FROM statuses ORDER BY pinned DESC, position");
+  /** @returns {{ name: string }[]} in their order */
+  statuses = () => this.sql("SELECT name FROM statuses ORDER BY name = ? DESC, position", WORKING);
 
   /** Puts one before another, or at the end, and numbers them all again. */
   place(table, key, before, rows = { channels: this.channelRows, agents: this.agents, statuses: this.statuses }[table]()) {

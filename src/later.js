@@ -1,7 +1,9 @@
 /**
  * The texts that people leave for later: messages with the time of the first one in `first`, which nobody answers until a plugin asks to
- * write them again, in the name of who left them. What is written has the id of the one that was left in `asked`: it is how guri knows that a
- * time was done. A plugin only reaches the ones of the channel that it has in its plugin.json, if no other one said it before.
+ * write them again, in the name of who left them. It is written in the conversation where it was asked for, in `to`, so its agent finds there
+ * the files of the time before, or in a channel of its own inside the one of the plugin. What is written has the id of the one that was left
+ * in `asked`: it is how guri knows that a time was done. A plugin only reaches the ones of the channel that it has in its plugin.json, if no
+ * other one said it before.
  */
 import { Fatal } from "./db.js";
 import { mentionsOf } from "./guri.js";
@@ -11,24 +13,50 @@ import { channelOf } from "./own.js";
 export function createLater(guri) {
   const find = (plugin, where = "TRUE", ...values) => guri.find(`c.path = ? AND m.content ->> '$.first' IS NOT NULL AND m.content ->> '$.stopped' IS NULL AND ${where}`, channelOf(guri, plugin), ...values);
   const isBusy = (id) => [...guri.states.values()].some(({ turn, waiting }) => [...turn, ...waiting].some(({ content }) => content.asked === id));
+  const doersOf = (text) => mentionsOf(text).filter((name) => guri.agent(name)?.model);
+
+  /** The bots that one of a person can have in a channel: none if they are not in it. */
+  function botsFor(channel, person, own) {
+    const path = channel && guri.channelPath(channel);
+    return path && path !== own && guri.isIn(person, path) ? guri.botsIn(path) : [];
+  }
+
+  /** Where one is written: where it was asked for, where it was written last, or in private with its bot if that one is not in the channel of the plugin. Nothing if it needs a channel. */
+  function placeOf({ id, path, author, content: { to, text } }) {
+    const doers = doersOf(text);
+    const before = guri.sql("SELECT channel FROM messages WHERE id > ? AND content ->> '$.asked' = ? GROUP BY channel ORDER BY max(id) DESC", id, id).map(({ channel }) => channel);
+    const isThere = (bots) => !doers.length || doers.some((name) => bots.includes(name));
+    const place = [to, ...before].find((channel) => channel && !guri.chats.has(channel) && botsFor(channel, author, path).length && isThere(botsFor(channel, author, path)));
+    return place ?? (isThere(guri.botsIn(path)) ? undefined : guri.channelId(guri.pathOf(`@${doers[0]}`, author)));
+  }
 
   return {
     /** The ones of a person, or of everybody for a plugin that nobody asks. */
-    list: (plugin, { person }) => find(plugin, "coalesce(?, m.author) = m.author", person ?? null),
+    list: (plugin, { person }) => find(plugin, "coalesce(?, m.author) = m.author", person ?? null).map((message) => ({ ...message, place: placeOf(message) ?? message.channel })),
 
-    /** The bot that asks does it if the text names nobody, and it cannot make work one that it could not write to. */
-    save(plugin, { text, first, every }, { person, bot, tool, host, work }) {
+    /**
+     * The bot that asks does it if the text names nobody, and it cannot make work one that it could not write to.
+     * @returns the message, the `agent` that does it and whether it is written where others write too
+     */
+    save(plugin, { text, first, every }, { person, bot, tool, host, work, channel: from }) {
       const isLoop = work?.rows.some((row) => row.asks && (!row.person || row.content.asked));
       if (!person || guri.agent(person).model || isLoop) throw new Fatal("only a person can ask for something for later, and not what they left for later", 403);
       if (!text.trim() || text.startsWith("/")) throw new Fatal("write what to do, and not a command", 400);
       const path = channelOf(guri, plugin);
       const channel = guri.exists(path) ? guri.join(path, person) : guri.create(path, person);
-      const bots = guri.botsIn(path);
+      // A chat has a goal of its own to end, so it is written in the private conversation that has it.
+      const place = from && guri.chats.has(from) ? guri.channelId(guri.channelPath(from).split("/").slice(0, 2).join("/")) : from;
+      const there = botsFor(place, person, path);
+      const bots = there.length ? there : guri.botsIn(path);
       const named = mentionsOf(text).filter((name) => bots.includes(name));
       const doers = named.length ? named : [bots.includes(bot) ? bot : bots[0]];
       const stranger = tool && doers.find((name) => name !== bot && !guri.canTalk(bot, name));
       if (stranger) throw new Fatal(`only a person can leave something for ${stranger}`, 403);
-      return guri.dispatch({ channel, author: person, content: { text: named.length ? text : `@${doers[0]} ${text}`, first: new Date(first).toISOString(), every: String(every), host } });
+      const to = there.length ? place : undefined;
+      const content = { text: named.length ? text : `@${doers[0]} ${text}`, first: new Date(first).toISOString(), every: String(every), host, to };
+      const message = guri.dispatch({ channel, author: person, content });
+      guri.refreshViewOf(path);
+      return { ...message, agent: doers[0], shared: !(to && guri.pair(guri.channelPath(to))) };
     },
 
     stop(plugin, id, { person, bot, tool }) {
@@ -42,20 +70,22 @@ export function createLater(guri) {
     },
 
     /**
-     * Writes one again in a new channel inside its own, unless that was done since that time or it is still being answered.
+     * Writes one again, unless it was stopped, that was done since that time or it is still being answered.
      * @returns {boolean} whether it did
      */
     again(plugin, { id, name, since }) {
       const [message] = find(plugin, "m.id = ?", Number(id));
-      if (!message) throw new Fatal(`there is nothing for later with the number ${id}`, 404);
+      if (!message || isBusy(message.id) || guri.find("m.content ->> '$.asked' = ? AND m.at >= ?", message.id, Number(since)).length) return false;
       const { path, channel, author, content: { text, host } } = message;
-      if (isBusy(message.id) || guri.find("m.content ->> '$.asked' = ? AND m.at >= ?", message.id, Number(since)).length) return false;
       try {
         guri.readConfig(); // it may have been edited by hand
         const inside = `${path}/${name}`;
+        const create = () => guri.create(guri.exists(inside) ? `${inside}-${message.id}` : inside, author);
         // Together, so closing in the middle does not leave a channel without its message.
-        guri.db.transaction(() => guri.dispatch({ channel: guri.create(guri.exists(inside) ? `${inside}-${message.id}` : inside, author), author, content: { text, asked: message.id, host } }))();
+        guri.db.transaction(() => guri.dispatch({ channel: placeOf(message) ?? create(), author, content: { text, asked: message.id, host } }))();
         guri.pump();
+        guri.refreshViewOf(path);
+        guri.onChange(message); // its next time is another one
         return true;
       } catch (error) {
         guri.attention.fail(`"${text.split("\n")[0].slice(0, 60)}" failed: ${error.message}`, { channel, asked: message.id }); // with its id this time is done
@@ -74,6 +104,6 @@ export function laterPaths(guri) {
       run: ({ text = "", ...times }, who) => guri.later.save(who.plugin, { text: String(text), ...times }, who),
     },
     "later/stop": { by: "plugin", params: ["id"], help: "stopping what the person who asks left for later", run: ({ id }, who) => guri.later.stop(who.plugin, id, who) },
-    "later/again": { by: "plugin", params: ["id", "name", "since"], help: "writing what somebody left for later when its time comes, in their name and in a new channel", run: (input, { plugin }) => ({ done: guri.later.again(plugin, input) }) },
+    "later/again": { by: "plugin", params: ["id", "name", "since"], help: "writing what somebody left for later when its time comes, in their name", run: (input, { plugin }) => ({ done: guri.later.again(plugin, input) }) },
   };
 }
