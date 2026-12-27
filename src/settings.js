@@ -103,7 +103,8 @@ function profile(guri, { person, screen }) {
         name: String(one.id), title: one.device || "a script", help: isHere(one) ? "this one" : "", at: one.used,
         options: [ending(`session.${one.id}.close`, "Log out there", "It has to log in again to go on", "Log out", `${isHere(one) ? "This screen closes. " : ""}Log out ${one.device || "that session"}?`, closing(one.id))],
       }))),
-      guri.sealed && action("security.code", "Recovery code", "A new code that opens what you wrote where no agent reads, if you forget your password. The one that you had stops working. Keep it outside this computer", { label: "Get a code", change: change("POST /code") }),
+      guri.sealed && guri.locks.needsCode(person) ? action("security.lost", "I lost the old recovery code", "What you held before your last password opens only with it. If you do not have it, get another one for what you hold now", { label: "Get a code", danger: true, confirm: "What only the old code opens is lost: nobody can ever read it again", change: change("POST /code", { giveUp: true }) })
+      : guri.sealed && action("security.code", "Recovery code", "A new code that opens what you wrote where no agent reads, if you forget your password. The one that you had stops working. Keep it outside this computer", { label: "Get a code", change: change("POST /code") }),
       guri.sealed && action("security.recover", "Use your recovery code", "After an invitation gave you another password: it brings back the channels that only their people open", { label: "Use it", fields: [{ name: "code", title: "The code", type: "write" }], change: change("PUT /code") }),
       others && ending("security.others", "Log out everywhere else", others === 1 ? "1 other session is open" : `${others} other sessions are open`, "Log out", "Close all your other sessions?", closing("others")),
       screen && ending("security.logout", "Log out", "This screen closes", "Log out", "Log out here?", closing("current")),
@@ -374,7 +375,7 @@ export const settingsPaths = (guri) => ({
       openOf(guri, who); // or the code would be of nobody
       convert(guri, key, copy, () => {
         for (const [name, { key: pass }] of guri.unlocked) guri.locks.unlock(name, pass);
-        guri.locks.code(person, guri.sealing);
+        guri.locks.code(person, { code: guri.sealing });
       });
       const kept = await guri.keepKey(key); // after: if it fails in between, the code of the owner opens the copy of the key that their row has
       guri.sealing = undefined;
@@ -392,14 +393,16 @@ export const settingsPaths = (guri) => ({
       const dropped = await guri.dropKey();
       guri.onSettings();
       guri.onChange();
-      return { text: `The messages are in clear again. ${dropped ? "Their key is not in the keychain anymore. If the gateway also" : `Their key was not in the keychain, as "messages of ${guri.dir}". If the gateway`} gets it in GURI_KEY, take it out before it opens again, or it will not open` };
+      const left = dropped ? "Their key is not in the keychain anymore. If it is also in GURI_KEY" : `Their key could not be taken out of the keychain. If it is there, as "messages of ${guri.dir}", or in GURI_KEY`;
+      const copy = join(guri.dir, COPY);
+      return { text: `The messages are in clear again. ${left}, take it out before the gateway opens again, or it will not open.${existsSync(copy) ? ` The copy from when you encrypted them is still in ${copy}: take it away before you encrypt them again` : ""}` };
     },
   },
   "POST /code": {
-    by: "person", help: "get a new recovery code, which opens what you hold if you forget your password. The one before stops working",
-    run(_, who) {
+    by: "person", params: ["giveUp?"], help: "get a new recovery code, which opens what you hold if you forget your password. The one before stops working, and with giveUp what only that one opens is lost",
+    run({ giveUp }, who) {
       passOf(guri, who);
-      const code = guri.locks.code(who.person);
+      const code = guri.locks.code(who.person, { giveUp: giveUp === true });
       return { text: `Keep this code outside this computer. It is not shown again: ${code}`, copy: code };
     },
   },

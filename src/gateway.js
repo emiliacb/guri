@@ -181,7 +181,7 @@ export const keyNameOf = (dir) => ({ service: "guri", name: `messages of ${resol
 /** Keeps the key of the messages of a folder in the keychain. @returns {Promise<boolean>} false if there is none here */
 const keepKey = (dir, key) => Bun.secrets.set({ ...keyNameOf(dir), value: key.toString("base64") }).then(() => true, () => false);
 
-/** Takes the key of a folder away from the keychain. @returns {Promise<boolean>} false if it was not there */
+/** Takes the key of a folder away from the keychain. @returns {Promise<boolean>} false if it was not there, or if it could not be taken out */
 const dropKey = (dir) => Bun.secrets.delete(keyNameOf(dir)).catch(() => false);
 
 /**

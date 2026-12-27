@@ -185,7 +185,10 @@ test("the recovery code brings back what only one person held", async () => {
   reopen();
   expect(await back.ask(`GET /messages?channel=${diary}`)).toMatchObject([{ content: { text: "Closed until one of its people logs in with their password", system: true } }]);
   await expect(back.ask("PUT /code", { code: "0000" })).rejects.toMatchObject({ status: 403 });
+  expect((await options(back, "profile")).find(({ name }) => name === "security.lost")).toMatchObject({ danger: true, change: { path: "POST /code", input: { giveUp: true } } });
+  await expect(back.ask("POST /code")).rejects.toMatchObject({ status: 409 });
   await back.ask("PUT /code", { code });
+  expect((await options(back, "profile")).some(({ name }) => name === "security.lost")).toBe(false);
   expect(textsOf(await back.ask(`GET /messages?channel=${diary}`))).toEqual(["dear diary, the tide was low"]);
   expect(outside()).not.toContain("diary, the tide");
 });
@@ -198,6 +201,7 @@ test("the owner turns it off without losing anything, and the gateway opens with
   expect(before.some(({ content }) => content.closed)).toBe(false);
   const { text } = await emilia.ask("DELETE /encryption", { password: PASSWORD });
   expect(text).toContain("in clear again");
+  expect(text).toContain(`is still in ${copy}: take it away before`);
   expect([guri.sealed, key, guri.find("TRUE")]).toEqual([false, undefined, before]);
   reopen();
   expect(guri.find("TRUE")).toEqual(before);
