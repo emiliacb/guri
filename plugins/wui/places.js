@@ -42,7 +42,10 @@ export function createPlaces({ app, navigation, anchor, close }) {
 
       if (now && now !== asked) {
         const place = from?.offsetWidth && !from.closest(".drawer") ? from : anchor(); // a drawer leaves, and it would close with it
-        content.setAttribute("side", place.matches(".place, .find") ? "top" : "bottom");
+        const isOver = place.matches(".find"); // its field goes where the button is, and what is written does not move
+        content.classList.toggle("over", isOver);
+        content.setAttribute("side", isOver || place.matches(".place") ? "top" : "bottom");
+        content.setAttribute("side-offset", String(isOver ? -place.offsetHeight : 4));
         asked = now;
         popover.api.open({ anchor: place });
       } else if (!now && asked) {

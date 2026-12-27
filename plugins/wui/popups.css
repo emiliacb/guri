@@ -59,6 +59,13 @@
 .seek { display: flex; align-items: center; gap: 9px; padding: 0 14px; border-bottom: 1px solid var(--line); color: var(--quiet); }
 .seek .small { height: 42px; padding: 0; border: 0; border-radius: 0; background: none; }
 .places .problem { padding: 8px 14px 0; }
+.places.over { --tall: calc(var(--anchor-height) - 2px); border-radius: 8px; }
+.over:has(.option) { border-radius: 0 0 8px 8px; }
+.over ui-command { display: flex; flex-direction: column-reverse; }
+.over .seek { gap: 8px; padding: 0 8px 0 9px; border: 0; }
+.over .seek .small { height: var(--tall); }
+.over .options { position: absolute; inset: auto -1px calc(100% + 1px); border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--raised); box-shadow: var(--floating); clip-path: inset(-60px -60px 0); } /* out of the box, which is put in its place one frame after it changes its size */
+.over .options:empty { display: none; }
 @media (hover: hover) and (pointer: fine) { .words .option:hover { background: var(--hover); } }
 
 /* ─── Dialogs ─── */
