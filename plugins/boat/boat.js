@@ -510,7 +510,8 @@ async function runThere(program, who) {
   const { env, input, maxChars } = program;
   if (Buffer.byteLength(input ?? "") > MAX_INPUT) throw new Fatal("Boat takes 5 MB for a program, and this conversation with its images is bigger");
   const limit = Math.min(program.seconds, MAX_SECONDS);
-  const { script, stop: end } = scriptOf({ ...program, seconds: limit }, IN_WORKSPACE, true);
+  const nono = Boolean(memoryOf(who.dir).machines[keyOf(who)]?.nono); // until it worked there, a program that gets a key runs from anywhere, as without nono
+  const { script, stop: end } = scriptOf({ ...program, seconds: limit }, IN_WORKSPACE, true, nono);
   const bash = (text) => `/bin/bash -c ${quote(text)}`;
 
   for (let tries = 1; ; tries++) {

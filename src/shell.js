@@ -21,16 +21,18 @@ const LATE_MS = 1_000; // what the news of the start of a command can take
 /**
  * @param {import("./gateway.js").Program} program
  * @param {string} place goes to the folder of the bot
- * @param {boolean} [theirs] it is the machine of an agent, where one that gets a key with a home of its own has to be one that the agent cannot write
+ * @param {boolean} [theirs] it is the machine of an agent, where one that gets a key with a home of its own is looked for among the ones of the system
+ * @param {boolean} [refuse] and that one has to be one that the agent cannot write
  * @returns {{ script: string, stop: string }} `stop` ends it with its children, and does nothing if it is not running
  */
-export function scriptOf({ command, input, seconds, maxChars, home }, place = WORKSPACE, theirs = false) {
+export function scriptOf({ command, input, seconds, maxChars, home }, place = WORKSPACE, theirs = false, refuse = theirs) {
   const guarded = theirs && Boolean(home);
+  const checked = guarded && refuse;
   const pid = `/tmp/guri-${crypto.randomUUID()}`;
   // In the machine of an agent its commands can write /tmp, so this home, with the settings of a program that gets a key, is not there.
-  const own = home && `${guarded ? `${CLEAN}; ${safe(command[0])}; ` : ""}umask 077; home=$(mktemp -d${guarded ? " /var/tmp/guri-home-XXXXXX" : ""}) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`;
+  const own = home && `${guarded ? `${CLEAN}; ` : ""}${checked ? `${safe(command[0])}; ` : ""}umask 077; home=$(mktemp -d${guarded ? " /var/tmp/guri-home-XXXXXX" : ""}) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`;
   // timeout is the first of a group with all that the program starts. The inner cat waits for whoever still has the output. The machine keeps only the end of it, in bytes.
-  const program = `/bin/bash -c 'echo $$ > "$0"; exec "$@"' ${pid} timeout -s KILL ${seconds} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' run ${command.map((word, at) => guarded && !at ? '"$bin"' : quote(word)).join(" ")}${input === undefined ? " < /dev/null" : ""}`;
+  const program = `/bin/bash -c 'echo $$ > "$0"; exec "$@"' ${pid} timeout -s KILL ${seconds} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' run ${command.map((word, at) => checked && !at ? '"$bin"' : quote(word)).join(" ")}${input === undefined ? " < /dev/null" : ""}`;
   return {
     script: `${own ?? place}; ${program}${maxChars ? ` | tail -c ${maxChars * 4}` : ""}; code=\${PIPESTATUS[0]}; rm -f ${pid}; exit $code`,
     stop: `[ ! -e ${pid} ] || kill -KILL -- "-$(cat ${pid})"`,

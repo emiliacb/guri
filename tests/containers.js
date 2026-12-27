@@ -13,6 +13,7 @@ export function openContainers() {
     chmodSync(join(root, "bin", name), 0o755);
   };
   add("timeout", TIMEOUT);
+  add("id", "#!/bin/sh\necho 1000\n"); // never root, so no test makes a user in this computer
   add("node", `#!/bin/bash\nexec "${process.execPath}" "$@"`);
   add("containers", `#!/bin/bash\nexec "${process.execPath}" "${join(import.meta.dir, "container-program.js")}" "${root}" "$@"`);
   return {

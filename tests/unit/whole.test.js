@@ -138,6 +138,29 @@ end(process.env.GURI_WRAPPED ? "protected" : "as before");`);
   }
 }, 30_000);
 
+test("a command of the first turn that ends the program cannot make it run again without nono", async () => {
+  const nono = openNono();
+  const included = { ...RELEASE };
+  Object.assign(RELEASE, nono.release);
+  try {
+    const guri = await openWith(`
+if (!process.env.GURI_WRAPPED) end("ran without nono");
+else { use("Bash", { command: "pkill claude" }); await new Promise((done) => setTimeout(done, 500)); process.exit(1); }`);
+    guri.onNotice = () => {};
+    const waiting = say(guri, "go", "claude/emilia");
+    const saved = () => Object.values(JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8")).machines);
+    await until(() => saved().some((machine) => machine.nono));
+    await Bun.sleep(1_000);
+    await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
+    expect(await waiting).not.toBe("ran without nono");
+    expect(contents(guri).map(({ text }) => text)).not.toContain("ran without nono");
+    close(guri);
+  } finally {
+    Object.assign(RELEASE, included);
+    nono.close();
+  }
+}, 30_000);
+
 test("its own tools count in the steps that one answer can have", async () => {
   const guri = await openWith(`
 if (args.includes("--json-schema")) end("", { structured_output: { text: "two are done", calls: [] } });

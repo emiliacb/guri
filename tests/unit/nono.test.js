@@ -98,6 +98,8 @@ test("a program that gets a key is not one that the agent can write", async () =
   expect((await ran("housed")).output).toMatch(/^\/var\/tmp\/guri-home-/);
   const [box] = boat.boxes;
   writeFileSync(join(box.home, "planted"), "#!/bin/sh\necho $KEY", { mode: 0o755 });
+  expect((await ran(join(box.home, "planted"), { env: { KEY: "made-up" } })).output).toBe("made-up\n"); // as before, where nono never worked
+  await guri.call("host/boat/note", { text: "", ran: true }, at(guri));
   const refused = await ran(join(box.home, "planted"), { env: { KEY: "real-key" } });
   expect([refused.code, refused.output, refused.errors]).toEqual([1, "", expect.stringContaining("can be written by the agent")]);
   close(guri);

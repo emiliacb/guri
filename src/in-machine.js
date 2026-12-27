@@ -134,7 +134,8 @@ async function runWhole(program) {
   const first = await attempt(program, guard, held).catch(({ message }) => ({ output: message }));
   if (ran || stopping) return first;
   guard.close(); // its proxy, which has the key
-  tellNote(String(held.at(-1)?.result ?? (first.output.trim() || "the program did nothing under it")).slice(-300));
+  const why = String(held.at(-1)?.result ?? (first.output.trim() || "the program did nothing under it"));
+  tellNote(program.hide.reduce((rest, secret) => rest.replaceAll(secret, "[a secret]"), why).slice(-300));
   return attempt(program);
 }
 
@@ -158,7 +159,9 @@ async function attempt({ command, env, input, only, hide, maxChars, credential }
     let told = [line];
     if (held && !ran) {
       held.push(line);
-      if (!(line.type === "user" || (line.type === "result" && !line.is_error))) continue; // a command of it ran, or it ended well
+      // The model asks for a command, which is about to run and could end the program, or it ended well. A text alone can be an error.
+      const runs = line.type === "assistant" && line.message?.content?.some?.(({ type }) => type === "tool_use");
+      if (!(runs || line.type === "user" || (line.type === "result" && !line.is_error))) continue;
       worked();
       told = held;
     }
