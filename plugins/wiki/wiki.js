@@ -62,7 +62,7 @@ function bodyOf(guri, { id: channel, path }) {
   const messages = guri.find("c.id = ? AND m.content ->> '$.text' <> ''", channel);
   const page = messages.find(({ content }) => content.upto !== undefined);
   const bots = guri.botsIn(path);
-  const isPart = ({ id, person, author, content: { text, system, child, first, ended } }, i) => id > (page?.content.upto ?? 0) && id !== page?.id && text.trim() && !system && !child && !first && !ended
+  const isPart = ({ id, person, author, content: { text, system, child, first, from } }, i) => id > (page?.content.upto ?? 0) && id !== page?.id && text.trim() && !system && !child && !first && !from
     && !(person ? text.startsWith("/") || mentionsOf(text).some((name) => bots.includes(name)) : messages[i - 1]?.content.child && messages[i - 1].author === author);
   const all = [...(page ? [page] : []), ...messages.filter(isPart)];
   const text = all.map(({ content }) => content.text).join("\n\n");

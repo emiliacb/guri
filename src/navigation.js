@@ -61,6 +61,11 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, pickFrom: (...what) => seeker.openList(...what), copy: (text) => copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
+  /** A channel inside the conversation with an agent is a task, and what is written is its goal. */
+  app.onGoal = (place, stays) => {
+    seeker.openList((text) => text.trim() ? [{ id: place, title: `Create ${place}`, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays }).catch(warn) }] : [], { heading: `The goal of ${place}`, hint: "what has to be true to end it" });
+    redraw();
+  };
   const peek = createPeeks(app, redraw);
   /** A channel inside the conversation with an agent is a task, and what is written is its goal. */
   app.onGoal = (place, stays) => {

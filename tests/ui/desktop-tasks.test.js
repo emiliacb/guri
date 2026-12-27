@@ -147,3 +147,15 @@ test("one that is over says so, and how to open it again", async () => {
   await sees("Goal met, archived: six photos");
   expect(desktop.nodes().find((node) => node.key === "draft").hint).toBe("Write to open it again");
 });
+
+test("a channel inside the conversation with an agent asks for its goal", async () => {
+  await press("Go to or create…");
+  await write("@guri/menu");
+  await key("enter");
+  await sees("The goal of @guri/menu");
+  expect(guri.exists("guri/emilia/menu")).toBe(false);
+  await write("the menu is chosen");
+  await key("enter");
+  await until(() => guri.exists("guri/emilia/menu"));
+  expect(guri.tasks.has(guri.channelId("guri/emilia/menu"))).toBe(true);
+});
