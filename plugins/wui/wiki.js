@@ -6,7 +6,7 @@ import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { messageNodes } from "./markdown.js";
-import { drawTasks } from "./tasks.js";
+import { drawChats } from "./chats.js";
 import { withHint } from "./tooltip.js";
 
 /** Puts a button in the place of each [[name]], but not in a code. */
@@ -112,12 +112,12 @@ export function createWiki(app, navigation, on) {
         const tree = element("nav", "pages", element("div", "row plain", element("h2", "", "Pages"), withHint(add, "New page")), element("div", "page-rows"), element("div", "outline"));
         tree.ariaLabel = "Pages";
         const find = Object.assign(button("run", "find stop", icon("search", { size: 15 }), element("span", "", "Search the pages…"), element("kbd", "", "/")), { stop: "search" });
-        node.wiki = element("div", "wiki", find, tree, element("article", "", element("div"), element("div", "task-lines"), element("p", "quiet"), element("div", "lists")));
+        node.wiki = element("div", "wiki", find, tree, element("article", "", element("div"), element("div", "goal-lines"), element("p", "quiet"), element("div", "lists")));
         node.replaceChildren(node.wiki);
       }
       const [, tree, article] = node.wiki.children;
       if (note.parentNode !== article) article.firstChild.after(note);
-      const [open, , tasks, doing, lists] = article.children;
+      const [open, , chats, doing, lists] = article.children;
       const { page, pages } = view;
       const work = app.work(app.state.channel);
       const [, rows, outline] = tree.children;
@@ -127,7 +127,7 @@ export function createWiki(app, navigation, on) {
       if (isNew(outline, "rows", headings)) outline.replaceChildren(element("h2", "", "On this page"), ...outlineNodes(headings));
       if (isNew(lists, "rows", page?.lists)) lists.replaceChildren(...(page?.lists ?? []).map(listNode));
       keep(open, page ? [page] : [], { key: ({ channel }) => channel, make: pageNode, update: (one) => drawPage(one, page, pages) });
-      drawTasks(tasks, page?.tasks ?? [], app);
+      drawChats(chats, page?.chats ?? [], app);
       doing.hidden = !work;
       if (work && isNew(doing, "work", work.bot)) doing.replaceChildren(element("span", "pulse"), `${work.bot} is working on this page`);
     },

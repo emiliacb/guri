@@ -6,7 +6,7 @@
  *
  * Everybody also has a channel of their own, with one private conversation for each agent that writes to them: what
  * emilia tells guri is in "guri/emilia". A bot answers everything there, and remembers it. In the other channels it only
- * gets the messages that name it with an @. If it needs more it can look for it, but never finds what somebody in the
+ * gets the messages that name it with an @, or all of them if somebody chose that for it. If it needs more it can look for it, but never finds what somebody in the
  * channel could not read.
  *
  * `dispatch` saves a message, `reduce` computes what each bot has read, `decide` picks its next step and work.js
@@ -36,10 +36,10 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MAX_CHAIN, createAttention } from "./attention.js";
+import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
 import { DEFAULTS, isOff, setTalks, talksOf, writeWhole } from "./config.js";
-import { Db, FIELDS, Fatal, WORKING } from "./db.js";
+import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { createHosts } from "./hosts.js";
 import { createPaths } from "./paths.js";
@@ -49,7 +49,7 @@ import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath, whole } from "./places.js";
 import { createStickers } from "./stickers.js";
-import { createTasks } from "./tasks.js";
+import { createChats } from "./chats.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 import { createWork } from "./work.js";
@@ -63,7 +63,7 @@ const LAST = 1_000; // the views that do not say their order
 export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
 
-/** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. The first of the `bots` attends the commands that name nobody. In one that is `private` nobody else can join, and whoever is in the channel above is not in it either. */
+/** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. The `bots` get what names them, unless somebody chose another thing in the options of the channel, which is in the table seen, and the first one attends the commands that name nobody. In one that is `private` nobody else can join, and whoever is in the channel above is not in it either. */
 const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.entries(DEFAULTS).map(([name, { first }]) => [name, first])) };
 
 // ─── Types ───────────────────────────────────────────────────────────────────────────────────────
@@ -75,15 +75,16 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `text`: what somebody said. From a bot it also ends its turn, and it is empty when it chose not to answer.
  *   - `system`: comes with the `text` that answers a command, or that says what went wrong. The bot saves it, but it is not the bot who speaks.
  *   - `failed`: comes with a `system` text when what a person asked for did not end well, or with a `result`.
- *   - `by`: comes with a `failed` text. Who stopped the bot: a person, or the agent that opened the task.
+ *   - `by`: comes with a `failed` text. Who stopped the bot: a person, or the agent that opened the chat.
+ *   - `cut`: comes with the last `text` of a turn that did as many steps as it can have, so there is something left.
  *   - `host`: comes with the `text` of a person, or with a `task`. Where the programs that it needs run, as hosts.js says.
  *   - `asked`: the id of the message that made a bot write this one, which can be in another channel. In one of a person, they did not write it now: a plugin did, in their name.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
- *   - `task`: comes with the `text` that opens a task: what its agent has to do, `from` which channel, and the tasks that it `waits` for. A person started it `anyway` then, without them.
+ *   - `task`: comes with the `text` that opens a chat, and only opens() of db.js reads it: what its agent has to do, `from` which channel, and the chats that it `waits` for. A person started it `anyway` then, without them.
  *   - `archived`: comes with a `task`. It was put away when `id` was the last message, `by` a person or the agent that opened it, `as` done, or as skipped, so what waits for it goes on, or as neither.
- *   - `end`: comes with the last `text` of a turn in a task. How it ended, what it asks the person, or until when it waits. With a `system` text, somebody moved the task to Done.
- *   - `from`: comes with a `sent` text between a task and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @. The same channel when the time that a task waited for came.
+ *   - `end`: comes with the last `text` of a turn in a chat. How it ended, what it asks the person, or until when it waits. With a `system` text, somebody moved the chat to Done.
+ *   - `from`: comes with a `sent` text between a chat and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @. The same channel when the time that a chat waited for came.
  *   - `quote`: comes with a `text` of a person. The id of the message that it answers.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
@@ -113,17 +114,18 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [result]
  * @property {boolean} [failed]
  * @property {string} [by]
+ * @property {boolean} [cut]
  * @property {string} [host]
  * @property {number} [asked]
  * @property {number[]} [open]
  * @property {After} [after]
  * @property {{ from: number, waits: number[], anyway?: number }} [task]
  * @property {{ id: number, at: number, by: string, as?: "done" | "skipped" }} [archived]
- * @property {import("./tasks.js").End} [end]
+ * @property {import("./chats.js").End} [end]
  * @property {number} [from]
  */
 
-/** @typedef {{ start?: string, join?: number, quit?: boolean, end?: import("./tasks.js").End }} After */
+/** @typedef {{ start?: string, join?: number, quit?: boolean, end?: import("./chats.js").End }} After */
 
 /**
  * @typedef {object} Message
@@ -219,7 +221,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [icon] for a view: the name of its icon, like clock. A UI that does not know it shows only the title
  * @property {"center"} [place] for a view: it is a link over the channels, and opens in the centre. Without it, it is a tab of a sidebar
  * @property {number} [order] for a view: the lower ones go first
- * @property {boolean} [tasks] for a view: it shows the tasks, so the screens ask for it again when one changes
+ * @property {boolean} [chats] for a view: it shows the chats, so the screens ask for it again when one changes
  * @property {string} [channel] for a view: the path of a channel that it keeps. That one and the ones inside are seen there, and not with the other channels
  * @property {(input: Record<string, any>, who: Who) => any} run returns a text, or an object, which is the answer to a request, with a `text` for a command or a tool and what an After has
  */
@@ -235,7 +237,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @typedef {{ id: string | number, title: string, text?: string, note?: string, at?: number, agent?: string, mark?: boolean, live?: boolean, since?: number, image?: { name: string, size: [number, number] }, link?: string, actions?: ViewAction[] }} Card
  */
 /** @typedef {{ channel: number | null, name: string, title: string, link: string, also?: string[], inside: PageRow[] }} PageRow a page is a channel, or null while nothing is in it. `link` is what goes between [[ and ]] to name it, and `also` has other names that go to it */
-/** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, tasks: number[], outline?: { title: string, depth: number }[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `tasks` has the channels of the ones asked there, `outline` each heading of the text that is not inside something else, in its order, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
+/** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], outline?: { title: string, depth: number }[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, `outline` each heading of the text that is not inside something else, in its order, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
 /**
  * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it.
  * @typedef {{ id: string | number, title: string, text?: string, status?: string, inside?: ViewRow[], actions?: ViewAction[] }} ViewRow
@@ -324,7 +326,7 @@ export class Guri extends Db {
     this.attention = createAttention(this);
     this.hosts = createHosts(this);
     this.quotes = createQuotes(this);
-    this.tasks = createTasks(this);
+    this.chats = createChats(this);
     this.stickers = createStickers(this);
     this.bridges = new Bridges(this);
     Object.assign(this, createWork(this));
@@ -515,12 +517,12 @@ export class Guri extends Db {
     const given = { ...changes, ...(!other && { status }) };
     const clean = Object.fromEntries(FIELDS.filter((field) => given[field] !== undefined).map((field) => [field, String(given[field] ?? "").trim()]));
     const { deadline, goal } = clean;
-    if (goal === "" && this.tasks.has(id)) throw new Fatal("a task needs a goal", 400);
-    const isColumn = this.tasks.has(id) && this.tasks.isColumn(clean.status);
+    if (goal === "" && path.split("/").length > 2 && this.pair(path)) throw new Fatal("a chat inside a private conversation needs a goal", 400);
+    const isColumn = this.chats.has(id) && this.chats.isColumn(clean.status);
     if (isColumn) this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
     if (pinned !== undefined && !other) throw new Fatal("only the conversation with an agent can be pinned", 400);
-    if (isColumn) this.tasks.put(id, clean.status, by);
+    if (isColumn) this.chats.put(id, clean.status, by);
     this.editRow("channels", id, clean, by);
     if (other) this.editRow("agents", other.name, { status }, by);
     if (pinned !== undefined) this.pin(id, pinned === true, person);
@@ -557,8 +559,8 @@ export class Guri extends Db {
     const counts = this.attention.countsOf(person);
     const [talks, rest] = [[], []];
     for (const row of this.channelRows()) (/^[^/]+\//.test(row.path) && row.path.split("/", 2).every((name) => agents.includes(name)) ? talks : rest).push(row);
-    const times = new Map(); // when somebody wrote in each one or inside it, but the work of a task moves nothing
-    for (const { id, path } of talks) for (let at = path; at !== "/"; at = this.tasks.has(id) ? "/" : parentOf(at)) times.set(at, Math.max(times.get(at) ?? 0, counts.get(id)?.last ?? 0));
+    const times = new Map(); // when somebody wrote in each one or inside it, but the work of a chat moves nothing
+    for (const { id, path } of talks) for (let at = path; at !== "/"; at = this.chats.has(id) ? "/" : parentOf(at)) times.set(at, Math.max(times.get(at) ?? 0, counts.get(id)?.last ?? 0));
     const known = talks.map((row) => {
       const other = this.agentIn(row.path, person);
       return { ...row, last: times.get(row.path), position: mine[row.id]?.at, ...(other && { status: other.status, pinned: mine[row.id]?.pinned === true || undefined }), nth: agents.indexOf(other?.name) };
@@ -618,9 +620,10 @@ export class Guri extends Db {
     const fields = Object.fromEntries(FIELDS.filter((field) => row[field]).map((field) => [field, row[field]]));
     const others = [person, ...this.botsIn(row.path)].filter((name) => name !== bot);
     const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
-    const { author: by, content } = this.tasks.openingOf(channel) ?? {};
-    const asked = this.agent(by)?.model ? `${by} asked for this task in ${this.channelPath(content.task.from)}. Finish here, and with POST /messages in call send to the channel ${content.task.from} only what ${by} needs: nothing else that you say gets there.` : "";
-    const parts = { "What this channel has": fields, "Who is here": profiles, "Who asked": asked, "What this task waited for": this.tasks.waitedBy(channel) };
+    const opening = this.chats.openingOf(channel);
+    const by = opening?.author;
+    const asked = this.agent(by)?.model ? `${by} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${by} needs: nothing else that you say gets there.` : "";
+    const parts = { "What this channel has": fields, "Who is here": profiles, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
     return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${JSON.stringify(part)}`).join("\n");
   }
 
@@ -643,7 +646,7 @@ export class Guri extends Db {
   }
 
   /** The bots that read a channel. */
-  botsIn = (channel) => this.pair(channel)?.filter(({ model }) => model).map(({ name }) => name) ?? this.setting("bots", channel);
+  botsIn = (channel) => this.pair(channel)?.filter(({ model }) => model).map(({ name }) => name) ?? [...new Set([...this.setting("bots", channel), ...this.attention.subscribed()])].filter((bot) => this.attention.gets(bot, channel));
   isPrivate = (path) => Boolean(this.agent(path.split("/")[0]) || this.setting("private", path));
   /** The terminal and the private conversations are always there, even with nothing in them. */
   exists = (path) => Boolean(this.pair(path) && !this.pair(parentOf(path))) || this.channels().includes(path);
@@ -691,7 +694,7 @@ export class Guri extends Db {
     const hidden = path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).find((one) => this.isPrivate(one) && !this.isIn(author, one)); // the one above, or it would say what is inside
     if (!inside && hidden && this.exists(hidden)) throw new Fatal(`${/^\d+$/.test(target) ? "that channel" : `#${hidden}`} is private. Only the owner of guri can open it to others, in config.json`, 403); // an id does not say its name
     if (!this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
-    if (!inside && !joining) throw new Fatal(`you are not in #${path}. Ask an agent to get you in`, 403);
+    if (!inside && !joining) throw Object.assign(new Fatal(`you are not in #${path}`, 403), { join: path }); // a screen offers it
     if (!inside) this.addMember(path, author);
     if (!this.channels().includes(path)) queueMicrotask(() => this.onChange()); // a private conversation that no screen knows until it is opened
     return this.channelId(path);
@@ -706,7 +709,7 @@ export class Guri extends Db {
   }
 
   /**
-   * One inside the private conversation with an agent is a task, so it needs a goal. An agent opens those with POST /tasks.
+   * One inside a private conversation needs a goal. An agent there starts with it.
    * @returns {number} the id of a new channel
    */
   create(target, author, by = author, goal = "", host = undefined) {
@@ -716,14 +719,15 @@ export class Guri extends Db {
     if (inside) this.enter(parentOf(path), author);
     else if (this.agent(path)) throw new Fatal(`${path} is the name of an agent`, 409);
     if (this.exists(path)) throw new Fatal(`#${path} already exists`, 409);
-    if (this.pair(path)?.some(({ model }) => model)) {
-      if (by !== author) throw new Fatal("a channel inside a private conversation is a task: open it with POST /tasks");
-      this.needAccounts(author, this.botsIn(path));
-      if (!goal.trim()) throw Object.assign(new Fatal("a channel inside the conversation with an agent needs a goal: what has to be true to end it", 400), { needs: "goal" });
-      return this.tasks.start(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host: this.hosts.choose(host, author, { path }) }); // it is not a command
+    const pair = this.pair(path);
+    if (pair) this.needAccounts(author, this.botsIn(path));
+    if (pair && !goal.trim()) throw Object.assign(new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it", 400), { needs: "goal" });
+    if (pair?.some(({ model }) => model)) {
+      return this.chats.start(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host: this.hosts.choose(host, author, { path }) }); // it is not a command
     }
     this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
+    if (goal.trim()) this.sql("UPDATE channels SET goal = ? WHERE id = ?", goal.trim(), id);
     if (inside) this.dispatch({ channel: this.channelId(parentOf(path)), author: by, content: { text: "opened a subchannel", child: id } });
     return id;
   }
@@ -733,7 +737,7 @@ export class Guri extends Db {
    * @returns {string[]} the paths
    */
   visible(bot, channel) {
-    const places = this.tasks.placesOf(this.channelId(channel)).map((place) => ({ place, people: this.pair(place)?.filter(({ model }) => !model) ?? [] }));
+    const places = this.chats.placesOf(this.channelId(channel)).map((place) => ({ place, people: this.pair(place)?.filter(({ model }) => !model) ?? [] }));
     const canRead = (path) => places.every(({ place, people }) => path === place || (people.length ? people.every(({ name }) => this.isIn(name, path)) : !this.isPrivate(path)));
     return this.channels().filter((path) => path === channel || (this.botsIn(path).includes(bot) && canRead(path)));
   }
@@ -750,7 +754,7 @@ export class Guri extends Db {
   show(bot, message) {
     const { sent, child } = message.content;
     if (message.author === bot && child) return; // made by a tool, in the middle of a turn
-    const own = message.author === bot && !sent; // what it sent to another channel can be a task for itself
+    const own = message.author === bot && !sent; // what it sent to another channel can be a chat for itself
     const asks = !own && Boolean(message.content.text) && this.asks(bot, message);
     const direct = Boolean(this.pair(message.path));
     if (!own && !asks) return;
@@ -769,19 +773,22 @@ export class Guri extends Db {
 
   stateOf = (bot, channel) => this.states.get(stateKey(bot, channel)) ?? emptyState(bot, channel);
 
-  /** Whether a bot has to answer a message of somebody else. The rule is the same for people and bots, except that only people give commands. */
-  asks(bot, message) {
-    const { author, person, path, content } = message;
+  /** Whether a bot has to answer a message of somebody else. With `aimed`, only if it is for that bot, and not because it gets all of them. */
+  asks = (bot, message, aimed = false) => this.gets(bot, message, aimed) && Boolean(message.person || opens(message) || message.content.from || !this.attention.isTooLong(message));
+
+  /** The same, however many agents led to it. The rule is the same for people and bots, except that only people give commands. */
+  gets(bot, message, aimed = false) {
+    const { id = Infinity, author, person, path, content } = message;
     const bots = this.botsIn(path);
     const said = saidIn(message);
     const names = mentionsOf(said);
 
-    if (content.task) return bots.includes(bot);
-    if (content.from) return said.trim() !== ACK && bot === this.tasks.heardBy(message);
+    if (opens(message)) return bots.includes(bot);
+    if (content.from) return said.trim() !== ACK && bot === this.chats.heardBy(message);
     if (content.system || content.child || content.first || content.quiet || (!person && said.trim() === ACK) || !bots.includes(bot) || (!person && !this.canTalk(author, bot))) return false;
     if (isCommand(message)) return bot === (names.find((name) => bots.includes(name)) ?? bots[0]);
     const named = names.some((name) => bots.includes(name)) ? names.includes(bot) : content.quote && this.quotes.authorOf(content.quote) === bot;
-    return Boolean(this.pair(path) || named) && (person || !this.attention.isTooLong(message));
+    return Boolean(this.pair(path) || named) || (!aimed && bot !== author && id > this.attention.allSince(bot, path));
   }
 
   /** The bots that a person makes answer with a text. A command is not one of them. */
@@ -812,12 +819,12 @@ export class Guri extends Db {
     const { person, author, channel, path, content } = message;
 
     if (content.text !== undefined) this.refreshViewOf(path);
-    this.tasks.changed(message);
+    this.chats.changed(message);
     this.quotes.saved(message);
     for (const bot of this.bots) this.show(bot, message);
-    if (!person && content.text && !content.system && !content.task && !content.from) {
-      const others = this.botsIn(path).filter((bot) => bot !== author && mentionsOf(content.text).includes(bot) && this.canTalk(author, bot));
-      if (others.length && this.attention.isTooLong(message)) this.attention.fail(`${MAX_CHAIN} turns of agents led to this one. Write to them if they have to go on`, { channel, author, asked: message.id });
+    if (!person && content.text && !content.system && !opens(message) && !content.from) {
+      const others = this.botsIn(path).filter((bot) => bot !== author && this.gets(bot, message));
+      if (others.length && this.attention.isTooLong(message)) this.attention.endChain(message);
       else if (others.length) this.pump();
     }
     if (!person && content.text !== undefined) this.bridges.answered(message);
@@ -859,7 +866,7 @@ export class Guri extends Db {
     const [changed] = this.find("m.id = ?", id);
     for (const [bot, state] of this.states) this.states.set(bot, amended(state, changed));
     this.refreshViewOf(changed.path);
-    this.tasks.changed(changed);
+    this.chats.changed(changed);
     this.onChange(changed);
     return changed;
   }
@@ -867,14 +874,14 @@ export class Guri extends Db {
   /** Takes back a message that no bot has started with. Its row stays without the text, because without a row the next message could get the same id, and a plugin that wrote it would do it again. */
   take(id, person) {
     const [message] = this.find("m.id = ?", id);
-    if (message?.content.task) throw new Fatal("a task needs what it was asked. Archive it to end it", 409);
+    if (opens(message)) throw new Fatal("a chat needs what was asked first. Archive it to end it", 409);
     const bots = [...this.states].filter(([, { bot, channel }]) => message?.author === person && message.channel === channel && message.content.text && this.asks(bot, message));
     if (!bots.length || !bots.every(([key, { waiting }]) => id > (this.reading.get(key) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
     this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text', '$.host'), log = NULL WHERE id = ?", id);
     this.attention.forget();
     for (const [key, state] of bots) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
     this.refreshViewOf(message.path);
-    this.tasks.changed(message);
+    this.chats.changed(message);
     this.onChange({ id, channel: message.channel });
     return message.content.text;
   }

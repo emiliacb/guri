@@ -1,4 +1,4 @@
-/** What a task asks, over the field where the person writes: one question at a time, with its options. What is written there answers it too. */
+/** What a chat asks, over the field where the person writes: one question at a time, with its options. What is written there answers it too. */
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
@@ -39,7 +39,7 @@ export function createQuestionCard({ node, app, navigation, redraw }) {
       node.hidden = !shown;
       if (!shown) return;
       const { chosen, ...all } = shown;
-      const { agent } = app.places().find(({ id }) => id === app.state.channel).task;
+      const { agent } = app.places().find(({ id }) => id === app.state.channel).progress;
       if (isNew(node, "question", [all, agent, app.colorOf(agent)])) draw(shown, agent);
       for (const one of node.querySelectorAll("button")) one.classList.toggle("chosen", one.at === chosen);
       if (isNew(node, "chosen", chosen)) node.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });

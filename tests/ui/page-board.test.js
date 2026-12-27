@@ -1,14 +1,14 @@
 /** The board in the browser, with the mouse and with the keyboard. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addPlugin, addTasks, createGateway, until } from "../setup.js";
+import { addPlugin, addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, still, value, write } = createBrowser(guri);
 const columnOf = globalThis.columnsForTests = { 1: 0, 2: 1 }; // where each card is, for the plugin
 const isIn = (card, column, name) => until(async () => columnOf[card] === column && await value(`document.querySelectorAll(".board section")[${column}].textContent.includes("${name}") && !document.querySelector(".carried")`), () => `${name} in the column ${column}, and not in ${columnOf[card]}`);
 /** Where to take a card, and where to leave it in the column of that number. */
-const placeOf = (name) => value(`(({ x, y }) => ({ x: x + 60, y: y + 15 }))([...document.querySelectorAll(".task-card")].find((one) => one.textContent.includes("${name}")).getBoundingClientRect())`);
+const placeOf = (name) => value(`(({ x, y }) => ({ x: x + 60, y: y + 15 }))([...document.querySelectorAll(".goal-card")].find((one) => one.textContent.includes("${name}")).getBoundingClientRect())`);
 const placeIn = (column) => value(`(({ x }) => ({ x: x + 60, y: 400 }))(document.querySelectorAll(".board section")[${column}].getBoundingClientRect())`);
 
 beforeAll(async () => {
@@ -18,7 +18,7 @@ beforeAll(async () => {
   addPlugin(guri.dir, "board", `const cards = [{ id: 1, title: "prices", text: "the page of the prices", note: "Which one do people see first?", agent: "helper", mark: true, ${opens("sales")} }, { id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, ${opens("terminal")} }];
     export const read = () => ({ kind: "board", title: "Board", columns: ["Needs attention", "Working now", "Waiting", "Archived"].map((title, i) => ({ title, drop: { path: "POST /moves", input: { column: i }, as: "card" }, cards: cards.filter(({ id }) => globalThis.columnsForTests[id] === i) })) });
     export const move = ({ card, column }) => { if (column === 3) throw new Error("not there"); globalThis.columnsForTests[card] = column; return {}; };`, { "POST /moves": { function: "move", by: "person", params: ["card", "column"], help: "moves one" }, "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
-  addTasks(guri, { "guri/emilia/header": { agent: "guri", by: "emilia", from: null, state: "working", step: "Thinking", since: Date.now(), waits: [], result: "" } });
+  addChats(guri, { "guri/emilia/header": { agent: "guri", by: "emilia", from: null, state: "working", step: "Thinking", since: Date.now(), waits: [], result: "" } });
   guri.channelId("guri/emilia/header");
   await open();
   await login();
@@ -31,7 +31,7 @@ test("the board has a column for each state, and the right sidebar stays", async
   await has("#right", "header");
   await click(".view-link", "Board");
   await has(".board section", "Which one do people see first?");
-  await has(".task-card .since", "1m 0");
+  await has(".goal-card .since", "1m 0");
   expect(await value('[...document.querySelectorAll(".board h2")].map((one) => one.textContent)')).toEqual(["Needs attention1", "Working now1", "Waiting", "Archived"]);
   expect(await value("location.hash")).toBe("#/board");
   await has("#right", "header");
@@ -44,15 +44,17 @@ test("the right sidebar that the person hid stays hidden in the board", async ()
   await click(".view-link", "Board");
   await has(".board section", "Which one do people see first?");
   await gone("#right");
+  await has("#header .agent", "All");
   await click("#header [aria-label='Show the right sidebar']");
   await has("#right", "header");
 });
 
-test("the tabs of the header leave the work of one agent", async () => {
-  await click("#header .agent[title='The work of guri']");
-  await gone(".task-card", "prices");
-  await click("#header .agent", "All");
-  await has(".task-card", "prices");
+test("the agents at the right leave the work of one, and are over the board only without that sidebar", async () => {
+  await gone("#header .agent", "All");
+  await click("#right .agent[title='The work of guri']");
+  await gone(".goal-card", "prices");
+  await click("#right .agent", "All");
+  await has(".goal-card", "prices");
 });
 
 test("a card goes to another column from where it was, and only that one", async () => {
@@ -145,7 +147,7 @@ test("a finger that holds a card takes it, and one that does not moves the board
 });
 
 test("the master key takes the card that is chosen, and the arrows move it", async () => {
-  await has(".task-card.chosen", "prices");
+  await has(".goal-card.chosen", "prices");
   await press("m", "m");
   await press("ArrowRight");
   await press("ArrowRight");
@@ -160,25 +162,25 @@ test("the master key takes the card that is chosen, and the arrows move it", asy
 
 test("the arrows go from one card to another and Enter opens it, and so does a click", async () => {
   await press("ArrowRight");
-  await has(".task-card.chosen", "header");
+  await has(".goal-card.chosen", "header");
   await press("ArrowLeft");
-  await has(".task-card.chosen", "prices");
+  await has(".goal-card.chosen", "prices");
   await press("ArrowUp");
-  await has("#header .agent.chosen", "All");
+  await has("#right .agent.chosen", "All");
   await press("ArrowDown");
-  await has(".task-card.chosen", "prices");
+  await has(".goal-card.chosen", "prices");
   await press("ArrowRight");
   await press("Enter");
   await opens("#terminal");
   await gone(".board");
   await click(".view-link", "Board");
-  await click(".task-card", "prices");
+  await click(".goal-card", "prices");
   await opens("#sales");
   await click(".view-link", "Board");
-  await has(".task-card", "prices");
+  await has(".goal-card", "prices");
   await value("globalThis.isOld = true");
   await cdp("Page.reload");
-  await until(() => value('!globalThis.isOld && Boolean(document.querySelector(".task-card"))'), "the board again");
+  await until(() => value('!globalThis.isOld && Boolean(document.querySelector(".goal-card"))'), "the board again");
   await press("Escape");
   await opens("#sales");
   await has("#right", "header");

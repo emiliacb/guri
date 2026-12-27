@@ -80,7 +80,7 @@ export function createStickers(guri) {
   /** The ones that a bot can send in a channel, by their name: what everybody there can already see, and in a private conversation also the ones of that person. */
   function usable(bot, channel) {
     const places = guri.visible(bot, guri.channelPath(channel));
-    const people = guri.tasks.placesOf(channel).map((place) => guri.pair(place)?.find(({ model }) => !model)?.name);
+    const people = guri.chats.placesOf(channel).map((place) => guri.pair(place)?.find(({ model }) => !model)?.name);
     const mine = people[0] && people.every((name) => name === people[0]) ? of(people[0]) : [];
     const sent = guri.find("m.content ->> '$.sticker' IS NOT NULL AND m.content ->> '$.text' IS NOT NULL").filter(({ path }) => places.includes(path));
     return new Map([...sent.map(({ content: { text, sticker } }) => [text.match(ONLY)[1], sticker]), ...mine.map(({ name, sticker }) => [name, sticker])]);

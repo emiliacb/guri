@@ -1,5 +1,5 @@
 /** The conversation: its messages, the work of who answers, and the last question while its answer is read. */
-import { answersOf, blocksOf, dayName, isAgent, machineLines, threadOf, when, withTasks, writtenBy } from "/ui.js";
+import { answersOf, blocksOf, dayName, isAgent, machineLines, threadOf, when, withChats, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
@@ -8,7 +8,7 @@ import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
-import { drawTogether } from "./tasks.js";
+import { drawTogether } from "./chats.js";
 import { workNode } from "./work.js";
 
 const AT_END = 1; // pixels
@@ -34,7 +34,7 @@ function cardNode({ name, status, count, last }, { who = [], opened = 0, author,
   return button("card", "card", element("span", "elbow"), element("span", "inside", element("span", "line-one", ...about), element("span", "line-two", ...below)), icon("chevron-right", { size: 15 }));
 }
 
-/** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string, together?: any }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, and `together` the tasks that it is the first one of */
+/** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string, together?: any }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, and `together` the chats that it is the first one of */
 function updateMessage(node, message, { again, picked, peek, doing, together }, app) {
   const { person, author, at, color, thread, content: { system, child, text, images, sticker, quote } } = message;
   const [side, body] = node.children;
@@ -77,7 +77,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   const machines = element("div", "machines");
   const line = workNode(on.stop);
   const clickEdits = createEdits({ app, navigation, redraw: on.redraw, close: on.close });
-  const unfolded = new Set(); // the first message of the tasks that are seen one by one
+  const unfolded = new Set(); // the first message of the chats that are seen one by one
   let shown; // the channel on the screen
   let working;
   let found = navigation.center.found();
@@ -88,13 +88,13 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   function drawEmpty(isEmpty) {
     const name = app.placeName(state.channel);
     const answers = isAgent(app, name.split("/")[0].slice(1));
-    const task = app.places().find(({ id }) => id === state.channel)?.task;
+    const progress = app.places().find(({ id }) => id === state.channel)?.progress;
     empty.hidden = !isEmpty;
     if (!isEmpty || !isNew(empty, "what", [state.channel, name])) return;
-    empty.replaceChildren(...(task ? [
-      avatar(app, task.agent, "big"),
+    empty.replaceChildren(...(progress ? [
+      avatar(app, progress.agent, "big"),
       element("h2", "", name.split("/").at(-1)),
-      element("p", "", `Here you see how ${task.agent} does this task. What you write below, it reads.`),
+      element("p", "", `Here you see how ${progress.agent} works on this goal. What you write below, it reads.`),
     ] : name.startsWith("@") ? [
       avatar(app, name, "big"),
       element("h2", "", name.slice(1)),
@@ -115,11 +115,11 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     return node && { node, at: node.getBoundingClientRect().top };
   }
 
-  function howOf({ message, again, tasks, text }) {
+  function howOf({ message, again, chats, text }) {
     const { child } = message.content;
-    if (tasks) {
-      const picked = tasks.find(({ id }) => id === navigation.picked())?.id;
-      return { again, picked: false, together: { tasks, text, picked, open: picked !== undefined || unfolded.has(message.id) } };
+    if (chats) {
+      const picked = chats.find(({ id }) => id === navigation.picked())?.id;
+      return { again, picked: false, together: { chats, text, picked, open: picked !== undefined || unfolded.has(message.id) } };
     }
     const doing = child && app.work(child.id);
     return { again, picked: message.id === navigation.picked(), peek: child && peek(child), doing: doing?.bot };
@@ -133,19 +133,19 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     working = doing;
     const queued = new Set(work.queued(state.channel).map(({ id }) => id));
     const list = app.messages(state.channel).filter(({ id }) => !queued.has(id)).map((message) => ({ ...message, waiting: false }));
-    const blocks = blocksOf(withTasks(threadOf(list, Boolean(doing))), Boolean(doing));
+    const blocks = blocksOf(withChats(threadOf(list, Boolean(doing))), Boolean(doing));
     drawEmpty(!blocks.length && !queued.size);
     keep(messages, blocks, {
       key: ({ key }) => key,
       make({ type, at }) {
-        if (type === "message" || type === "tasks") return messageNode();
+        if (type === "message" || type === "chats") return messageNode();
         if (type === "reply") return element("article", "message reply", element("div", "side"), element("div", "body", element("div", "who"), line.node));
         return type === "day" ? element("div", "day", element("span", "", dayName(at))) : element("div", "day cleared", element("span", "", "Agents start fresh from here"));
       },
       update(node, block) {
-        const { type, message, tasks } = block;
+        const { type, message, chats } = block;
         if (message) {
-          node.tasks = tasks;
+          node.chats = chats;
           updateMessage(node, message, howOf(block), app);
           updateEdits(node.querySelector(".edits"), message, app);
         }
@@ -227,7 +227,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     else if (pressed.act === "find-quoted") navigation.find(pressed.closest(".message").message.content.quote);
     else if (pressed.act === "more") showActs(pressed, pressed.closest(".message"));
     else if (pressed.act === "card") navigation.open(pressed.closest(".message").message.content.child.id);
-    else if (pressed.act === "task") navigation.open(pressed.channel);
+    else if (pressed.act === "chat") navigation.open(pressed.channel);
     else if (pressed.act === "together") {
       const { id } = pressed.closest(".message").message;
       if (!unfolded.delete(id)) unfolded.add(id);
@@ -246,7 +246,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
       return nodes().filter((node) => {
         const box = node.getBoundingClientRect();
         return node.message.content.child && box.top + 20 > top && box.top < bottom;
-      }).flatMap(({ message, tasks = [message] }) => tasks).map(({ id, content }) => ({ id, channel: content.child.id }));
+      }).flatMap(({ message, chats = [message] }) => chats).map(({ id, content }) => ({ id, channel: content.child.id }));
     },
     page: (direction) => scroll.scrollBy(0, direction * scroll.clientHeight / 2),
   };

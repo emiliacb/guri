@@ -1,17 +1,17 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDesktop } from "../desktop.js";
-import { addTasks, createGateway, until } from "../setup.js";
+import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const desktop = createDesktop(guri);
 const { focus, key, press, said, sees, shown, write } = desktop;
-const tasks = {}; // what the gateway says of each channel, by its path
-const called = addTasks(guri, tasks);
+const chats = {}; // what the gateway says of each channel, by its path
+const called = addChats(guri, chats);
 
-/** A task as the gateway says it. */
-function put(name, task) {
+/** A chat as the gateway says it. */
+function put(name, chat) {
   const path = name.replace("@guri/", "guri/emilia/");
-  tasks[path] = { agent: "guri", by: "emilia", from: guri.channelId("sales"), step: "", since: Date.now(), waits: [], ...tasks[path], ...task };
+  chats[path] = { agent: "guri", by: "emilia", from: guri.channelId("sales"), step: "", since: Date.now(), waits: [], ...chats[path], ...chat };
   guri.onChange();
 }
 const question = (text, more) => ({ text, why: "", many: false, options: [{ title: "Month", note: "What most do" }, { title: "Year" }], ...more });
@@ -27,11 +27,11 @@ beforeAll(async () => {
 });
 afterAll(() => desktop.stop());
 
-test("the right says that nothing needs the person until there is a task", () => {
-  expect(shown()).toContain("Nothing needs you.");
+test("a part without chats is not at the right", () => {
+  expect(shown()).not.toContain("Needs attention");
 });
 
-test("each task is in its part, and not at the left", async () => {
+test("each chat is in its part, and not at the left", async () => {
   put("@guri/prices", { state: "needs", needs: { id: 7, text: "**Which** price?", questions: [question("Which price?"), question("Which ones?", { many: true, why: "It changes the page." })] } });
   put("@guri/texts", { state: "working", step: "Reading the notes" });
   put("@guri/photos", { state: "archived", result: "six" });
@@ -78,7 +78,7 @@ test("a sidebar that is hidden is seen while it has the keys", async () => {
   await press("Show the left sidebar");
 });
 
-test("a task at the right cannot get another name there, and the keys go on", async () => {
+test("a chat at the right cannot get another name there, and the keys go on", async () => {
   const id = guri.channelId("guri/emilia/texts");
   await desktop.hear({ act: ["options", id, undefined, "right"], x: 9, y: 9 });
   await sees("Notify me of");
@@ -96,7 +96,7 @@ test("a task at the right cannot get another name there, and the keys go on", as
   await desktop.hear({ typed: "draft", text: "", before: 0, n: 99 });
 });
 
-test("the options that the keys open are beside the task", async () => {
+test("the options that the keys open are beside the chat", async () => {
   await desktop.hear({ act: ["enter", "right"] });
   await desktop.hear({ act: ["press", "ctrl+o"] });
   await sees("Notify me of");
@@ -137,7 +137,7 @@ test("an answer can be written, and a question can be skipped", async () => {
 
 test("the ones that were asked for together say how many are done", async () => {
   const channel = guri.channelId("sales");
-  for (const name of ["prices", "texts", "photos"]) guri.dispatch({ channel, author: "guri", content: { text: "opened a task", child: guri.channelId(`guri/emilia/${name}`) } });
+  for (const name of ["prices", "texts", "photos"]) guri.dispatch({ channel, author: "guri", content: { text: "opened a chat", child: guri.channelId(`guri/emilia/${name}`) } });
   await press("#sales");
   await press("1 of 3 done");
   await press("texts: Working now");
@@ -145,6 +145,7 @@ test("the ones that were asked for together say how many are done", async () => 
 });
 
 test("one that is over says so, and how to open it again", async () => {
+  await press("work done");
   await press("photos: Goal met");
   await sees("Goal met: six photos");
   expect(desktop.nodes().find((node) => node.key === "draft").hint).toBe("Write to open it again");
@@ -159,5 +160,5 @@ test("a channel inside the conversation with an agent asks for its goal", async 
   await write("the menu is chosen");
   await key("enter");
   await until(() => guri.exists("guri/emilia/menu"));
-  expect(guri.tasks.has(guri.channelId("guri/emilia/menu"))).toBe(true);
+  expect(guri.chats.has(guri.channelId("guri/emilia/menu"))).toBe(true);
 });

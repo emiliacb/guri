@@ -26,22 +26,22 @@
 .board section { min-width: 0; }
 .board section > p { padding: 0 4px; font-size: 13px; }
 .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.task-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
-.task-card b { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.task-card :is(.goal, .says) { overflow-wrap: anywhere; text-wrap: pretty; }
-.task-card .goal { color: var(--quiet); }
-.task-card .says { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.task-card .goes { overflow: hidden; color: var(--quiet); text-overflow: ellipsis; white-space: nowrap; }
+.goal-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
+.goal-card b { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.goal-card :is(.goal, .says) { overflow-wrap: anywhere; text-wrap: pretty; }
+.goal-card .goal { color: var(--quiet); }
+.goal-card .says { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.goal-card .goes { overflow: hidden; color: var(--quiet); text-overflow: ellipsis; white-space: nowrap; }
 .board section:last-child .avatar { opacity: 0.55; }
 .board section:last-child b { color: var(--quiet); }
 .since { flex: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
-[data-by="keys"] .task-card.chosen { border-color: transparent; outline: 2px solid var(--accent); outline-offset: -2px; }
-[data-by="keys"] .task-card.held { box-shadow: 0 6px 18px #0000002e; }
-@media (hover: hover) and (pointer: fine) { .task-card:hover { border-color: var(--strong); } }
+[data-by="keys"] .goal-card.chosen { border-color: transparent; outline: 2px solid var(--accent); outline-offset: -2px; }
+[data-by="keys"] .goal-card.held { box-shadow: 0 6px 18px #0000002e; }
+@media (hover: hover) and (pointer: fine) { .goal-card:hover { border-color: var(--strong); } }
 .board section { border-radius: 14px; transition: background-color 120ms ease-out; }
 .board section.over { background: var(--hover); box-shadow: 0 0 0 5px var(--hover); }
-.task-card.taken { opacity: 0.35; }
-.task-card.carried { position: fixed; z-index: 50; pointer-events: none; box-shadow: 0 10px 28px #00000038; will-change: transform; }
+.goal-card.taken { opacity: 0.35; }
+.goal-card.carried { position: fixed; z-index: 50; pointer-events: none; box-shadow: 0 10px 28px #00000038; will-change: transform; }
 .of-board.carrying .board { align-items: stretch; }
 .of-board.carrying { cursor: grabbing; scroll-snap-type: none; user-select: none; -webkit-user-select: none; }
 @media (max-width: 759.98px) {
@@ -56,11 +56,11 @@
 /* ─── Whose work it is ─── */
 
 .agents { position: relative; display: flex; flex: none; gap: 2px; max-width: 50%; overflow-x: auto; scrollbar-width: none; }
-.agent { position: relative; display: grid; flex: none; place-items: center; min-width: 38px; height: 34px; padding: 0 7px; border-radius: 9px; color: var(--quiet); font-size: 13px; font-weight: 500; }
+.agent { position: relative; display: grid; flex: none; place-items: center; min-width: 46px; height: 46px; border-radius: 12px; color: var(--quiet); font-size: 13px; font-weight: 500; }
 .agent[aria-pressed="true"] { background: var(--selected); color: var(--text); }
-.agent .news { position: absolute; top: 6px; right: 6px; box-shadow: 0 0 0 2px var(--back); }
+.agent .avatar { width: 32px; height: 32px; border-radius: 9px; font-size: 14px; }
+.agent .news { position: absolute; top: 5px; right: 5px; box-shadow: 0 0 0 2px var(--back); }
 @media (hover: hover) and (pointer: fine) { .agent:hover:not([aria-pressed="true"]) { background: var(--hover); } }
-@media (max-width: 759.98px), (pointer: coarse) { .agent { min-width: 40px; height: 40px; } }
 [data-phone] {
   .agents { gap: 16px; max-width: none; padding: 14px 18px 8px; overscroll-behavior-x: contain; }
   .agent { width: 52px; height: 52px; padding: 0; border-radius: 16px; background: var(--selected); }
