@@ -62,6 +62,12 @@ test("the core does not need any plugin, and a plugin only imports guri", () => 
   expect(wrong(scripts.filter(({ path }) => path.startsWith("plugins/")), ({ code }) => importsOf(code).some(({ from }) => from.startsWith("../")))).toEqual([]);
 });
 
+test("the plugins that still run in the gateway are these, and no other one can be", () => {
+  const manifests = files.filter(({ path }) => /^plugins\/[^/]+\/plugin\.json$/.test(path)).map(({ path, code }) => [path.split("/")[1], JSON.parse(code)]);
+  const inGateway = manifests.filter(([, { about, ...paths }]) => !about.uses && Object.keys(paths).some((path) => !/^provider\/|\/ui\/open$/.test(path)));
+  expect(inGateway.map(([name]) => name)).toEqual(["board", "email", "routines", "telegram", "whatsapp", "wiki"]);
+});
+
 test("the core does not know any provider, or its models", () => {
   expect(wrong(files.filter(({ path }) => path.startsWith("src/")), ({ code }) => /claude|anthropic|opus|sonnet|haiku|fable/i.test(code))).toEqual([]);
 });

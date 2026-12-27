@@ -124,7 +124,7 @@ function envOf({ dir }, app, token, problem) {
 
 /** bash/env */
 export async function environment(_, who) {
-  const { env, secrets } = await who.before();
+  const { env, secrets } = await who.call("bash/env");
   const app = appOf(who.dir, who.bot);
   if (!app) return { env, secrets };
   let token = "";

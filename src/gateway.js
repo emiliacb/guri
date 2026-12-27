@@ -270,7 +270,8 @@ export async function tryOut(dir, key) {
     const guri = new Guri(copy, key);
     const person = `check-${Date.now()}`;
     for (const { plugin, function: run } of new Set(guri.models.map(({ path }) => guri.paths.get(path)))) {
-      if (typeof (await guri.plugins.load(plugin))[run] !== "function") throw new Error(`the plugin ${plugin} does not export ${run}`);
+      await guri.plugins.functionOf(plugin, run);
+      await guri.programs.open(plugin);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
     guri.config = { ...guri.config, server: { ...guri.config.server, web: false, listen: undefined } }; // only its file: the port is of the gateway that is running

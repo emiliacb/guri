@@ -10,7 +10,7 @@ import { Fatal } from "guri";
 import { addressFor, whoIs } from "./google.js";
 import { CALLBACK, siteFor } from "./sites.js";
 
-export { saveClient, setup, step } from "./setup.js";
+export { client, saveClient, setup, step } from "./setup.js";
 
 const WAY = "google";
 const LOGIN_MS = 10 * 60_000;
