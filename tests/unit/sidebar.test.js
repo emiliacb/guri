@@ -237,3 +237,21 @@ test("the options of a channel with others inside look for one of them", () => {
   sides.options("left", 1).flat().find(({ is }) => is === "find").run();
   expect(did).toEqual(["seek [object Object]"]);
 });
+
+test("the pages of an open wiki are rows with a parent, which the arrows go in and out of", () => {
+  app.known.push({ id: 10, name: "#wiki/trip/food", usual: "all" });
+  const pages = [{ channel: 3, title: "Wiki", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }, { channel: 10, title: "Food", depth: 1 }];
+  app.view = (path) => (path === "GET /wiki" ? { pages, page: { channel: 4, outline: [{ title: "Flights", depth: 0 }] }, loaded: true } : { items: [], loaded: true });
+  app.state.unfolded = {};
+  app.state.channel = 4;
+  let naming;
+  sides = createSidebars({ app, go() {}, view() {}, whole: true, mine: () => [], pages: { add() {}, naming: () => naming, run() {} } });
+  sides.enter("left");
+  const goes = (key) => { sides.press(key); return chosen(); };
+  expect(chosen()).toBe("Trip");
+  expect([goes("right"), goes("left"), goes("left"), goes("left")]).toEqual(["Food", "Trip", "Trip", "Wiki"]);
+  expect([goes("down"), goes("right"), goes("right"), goes("down"), goes("left")]).toEqual(["Trip", "Trip", "Food", "Flights", "Trip"]); // a heading is in the page that is open
+  expect(sides.sidebar("left").asks).toBe(false);
+  naming = { inside: 4 };
+  expect(sides.sidebar("left").asks).toBe(true);
+});
