@@ -106,3 +106,14 @@ test("a message that is taken back loses what it said before too", async () => {
   await settle(guri);
   expect(provider.requests).toHaveLength(1);
 });
+
+test("a field that is altered leaves no version, and null takes one away, also inside another", () => {
+  const { id } = guri.save({ channel: terminal, author: "guri", content: { text: "ok", end: { done: "it is met" } } });
+  const read = () => guri.find("m.id = ?", id)[0];
+  guri.alter(id, { end: { done: null, until: 5 }, quiet: true });
+  expect(read()).toMatchObject({ content: { text: "ok", end: { until: 5 }, quiet: true } });
+  expect(read().content.end).toEqual({ until: 5 });
+  expect(read().edited).toBeUndefined();
+  guri.alter(id, { end: null });
+  expect(read().content).toEqual({ text: "ok", quiet: true });
+});

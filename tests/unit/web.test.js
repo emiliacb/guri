@@ -20,7 +20,7 @@ function gatewayWith(settings, plugins) {
 }
 /** The web of a gateway on a server apart, in another process. */
 async function webOf(far, port) {
-  const server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", far.dir, "--url", `http://${far.config.server.listen}`], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } });
+  const server = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(ROOT, "src", "main.js"), "wui", "--dir", far.dir, "--url", `http://${far.config.server.listen}`], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } });
   closing.push(() => server.kill());
   await until(() => fetch(`http://127.0.0.1:${port}`).then(({ ok }) => ok, () => false), "the page is served", 10_000);
   return server;
