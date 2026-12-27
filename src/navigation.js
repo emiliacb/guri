@@ -29,7 +29,8 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => { id: number, channel: number }[]} options.cards the messages that can be seen and opened a subchannel
  * @param {(text: string) => any} options.copier copies a text
  * @param {() => void} options.redraw everything
- * @param {(address: string) => void} [options.opens] opens an address out of guri. A UI without it copies the address
+ * @param {() => (address?: string) => void} [options.opens] starts to open an address out of guri, which it takes then, or nothing if there is none.
+ *   A UI without it copies the address
  * @param {boolean} [options.whole] for createSidebars()
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
  * @param {any[]} [options.modes] for createCenter()
@@ -66,7 +67,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, adds, told, resize, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() } }),
+    app, go, edit, redraw, adds, told, resize, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() } }),
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -86,7 +87,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     return channel === id && body.text ? () => copy(body.text, copier) : undefined;
   }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), opens: opens ?? ((address) => copy(address, copier)), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: keys === "terminal" });
+  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: keys === "terminal" });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
