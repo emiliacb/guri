@@ -1,6 +1,6 @@
 /** The plugin containers, against the program of tests/containers.js. It never runs a real container. */
 import { expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { readMachines } from "../../src/rows.js";
 import { at, runs, wake } from "../boat.js";
@@ -9,12 +9,14 @@ import { close, createGuri, provider, say, settle, until } from "../setup.js";
 
 const stateOf = (guri) => guri.machines.map(({ state }) => state).join();
 
-test("each agent, channel and person has a container, which nothing of the computer goes into", async () => {
+test("each agent has a container in each channel, only for the owner, which nothing of the computer goes into", async () => {
   const there = openContainers();
   const guri = turnOn(there);
-  const places = [["guri", "terminal", "emilia"], ["guri", "terminal", "ana"], ["helper", "terminal", "emilia"], ["guri", "guri/emilia", "emilia"]];
+  const places = [["guri", "terminal", "emilia"], ["helper", "terminal", "emilia"], ["guri", "guri/emilia", "emilia"]];
   for (const [i, place] of places.entries()) expect(await runs(guri, `ls; echo ${i} > note${i}`, ...place)).toBe("(no output)");
   for (const [i, place] of places.entries()) expect(await runs(guri, "ls", ...place)).toBe(`note${i}`);
+  await expect(runs(guri, "true", "guri", "terminal", "ana")).rejects.toThrow("only emilia can use");
+  expect(guri.hosts.of("ana")).toEqual([]);
   expect(there.boxes()).toHaveLength(places.length);
   const [made] = there.calls("run");
   expect(made).toEqual(expect.arrayContaining(["-d", "--init", "--tmpfs", "/tmp", "node:24", "agent=guri", "person=emilia"]));
@@ -67,6 +69,22 @@ test("it stops when nobody uses it, not in the middle of a command, and starts a
   expect(there.isOn(there.boxes()[0])).toBe(false);
   expect(await runs(guri, "cat note")).toBe("kept");
   expect(there.boxes()).toHaveLength(1);
+  close(guri);
+});
+
+test("one that did not stop is tried again, and one that somebody deleted is not", async () => {
+  const there = openContainers();
+  const guri = turnOn(there, { idle_seconds: 0.3 });
+  await wake(guri);
+  there.fail("the daemon does not answer");
+  await until(() => there.calls("stop").length > 1);
+  expect(stateOf(guri)).toBe("on");
+  rmSync(join(there.root, "fail"));
+  await until(() => stateOf(guri) === "asleep");
+  expect(there.isOn(there.boxes()[0])).toBe(false);
+  await wake(guri);
+  rmSync(join(there.root, "boxes", there.boxes()[0]), { recursive: true });
+  await until(() => stateOf(guri) === "asleep");
   close(guri);
 });
 

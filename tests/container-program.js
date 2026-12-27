@@ -30,6 +30,7 @@ if (verb === "run") {
 }
 if (verb === "stop") {
   const [name] = args;
+  if (!existsSync(box(name))) fail(`No such container: ${name}`);
   for (const pid of readdirSync(box(name)).filter((file) => /^\d+$/.test(file))) try { process.kill(-pid, "SIGKILL"); } catch {}
   rmSync(join(box(name), "tmp"), { recursive: true });
   mkdirSync(join(box(name), "tmp"));
