@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { connect } from "./client.js";
-import { isOff, ownOf } from "./config.js";
+import { isOff, ownOf, unknownIn } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { renamed } from "./old-config.js";
 import { goOut } from "./out.js";
@@ -201,6 +201,8 @@ export async function openGateway(guri, changeKey) {
     const { code } = guri.sessions.invite();
     console.log(`There is no owner yet: it is who opens this first, and chooses any username and a password. It works once and for a day. Opening the gateway again gives another. ${guri.url ? `${guri.url}/#invite=${code}` : `the code ${code}, in guri tui with no password`}`);
   }
+  const unknown = unknownIn(guri.config, guri);
+  if (unknown.length) console.log(`config.json has names that nothing uses now: ${unknown.join(", ")}`);
   console.log(`The gateway is running. Leave it open, and in another terminal: guri tui${guri.url ? `. Or open ${guri.url}` : ""}`);
   return guri;
 }

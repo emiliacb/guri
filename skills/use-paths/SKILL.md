@@ -61,7 +61,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PUT, DELETE /agents/:name/accounts/:model | person | secret. Their own account for the bots with that model, or a secret that a plugin asked for |
 | secret/read, secret/save | code | name, like `<plugin>/<what>`, and secret. What a plugin keeps for the person who asks |
 | PUT /agents/:name/away | person, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
-| GET /config | person, bot | The settings, the channels, the agents and where everything is. The tool config |
+| GET /config | person, bot | The settings, which names of config.json nobody reads, the channels, the agents and where everything is. The tool config |
 | GET /settings | person | section. /settings on a screen. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
 | PATCH /config | owner | Any of effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
 | PUT /keys | person | name, keys. Changes a shortcut of theirs, or the main key with `main`, which is ctrl, cmd or option. keys is like main+k or alt+up. Without it that one is the usual one again, and without a name all of them are. The ones that they changed are the `keys` of their own row in GET /agents |

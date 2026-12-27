@@ -1,5 +1,5 @@
 {
-  "about": { "title": "boat", "help": "A Linux machine of its own for the commands of each agent" },
+  "about": { "title": "boat", "help": "A Linux machine of its own for the commands of each agent", "fields": ["url", "type", "idle_seconds"] },
   "program/run": { "function": "run", "when": "boat", "key": { "name": "boat-api-key", "title": "boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
   "agent/wake": { "function": "wake", "when": "boat", "key": { "name": "boat-api-key", "title": "boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
   "agent/machines": { "function": "list", "when": "boat" },

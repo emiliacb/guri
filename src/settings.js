@@ -7,7 +7,7 @@
  * To add options of the core, add them to one of the SECTIONS, or a section with a function. A section without options is not there. A plugin adds
  * its own with a path that has `settings`, as Path in guri.js says.
  */
-import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, waitingOf } from "./config.js";
+import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, unknownIn, waitingOf } from "./config.js";
 import { KEYS, textOf } from "./keys.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { seenBy } from "./rows.js";
@@ -208,7 +208,8 @@ function plugins(guri) {
 
 function advanced(guri) {
   const own = (name) => Object.entries(guri.config.channels).filter(([, settings]) => settings?.[name] !== undefined).length;
-  return [{ options: Object.entries(DEFAULTS).map(([name, { title, help, choices, min, max }]) => {
+  const unknown = unknownIn(guri.config, guri);
+  return [{ options: [unknown.length && text("config.unknown", "Not used in config.json", "Nothing uses these names now. They stay there until you take them out", { value: unknown.join(", ") })] }, { options: Object.entries(DEFAULTS).map(([name, { title, help, choices, min, max }]) => {
     const count = own(name);
     const value = guri.setting(name, "/");
     const facts = choices ? { choices: withNow(choices.map((one) => ({ value: one, title: one })), value) } : { kind: "number", min, max };

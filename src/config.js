@@ -5,7 +5,7 @@
 import { chmodSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
-import { changed, warningOf } from "./keys.js";
+import { KEYS, changed, warningOf } from "./keys.js";
 
 /** What the channels have in `defaults` and can be changed from the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
@@ -16,6 +16,13 @@ export const DEFAULTS = {
   api_seconds: { first: 600, title: "Seconds of a step", help: "How long to wait for the model", min: 10, max: 3_600 },
   bash_seconds: { first: 110, title: "Seconds of a command", help: "After them a command of an agent is stopped", min: 1, max: 3_600 },
   bash_chars: { first: 25_000, title: "Output of a command", help: "How many characters of it an agent reads", min: 1_000, max: 1_000_000 },
+};
+
+/** What config.json can say, besides the shortcuts of each person and what is of each plugin. skills/edit-config says what each one is. */
+export const FIELDS = {
+  server: ["listen", "url", "proxies", "web"],
+  defaults: ["bots", "private", ...Object.keys(DEFAULTS)],
+  shortcuts: ["move_key", "people"],
 };
 
 /** Writes a file at once: whoever reads it finds the one before or the new one. The file can be a link to another place. */
@@ -161,4 +168,27 @@ export function setPlugin(guri, name, on) {
   });
   const now = pluginsOf(guri).find((one) => one.name === name);
   return waitingOf(now) ?? `${name} is ${on ? "on" : "off"}.`;
+}
+
+// ─── What nobody reads ───────────────────────────────────────────────────────────────────────────
+
+/** The names in config.json that nothing uses, like "channels.terminal.color", or a channel that is not there. Only the names: a value can be private. */
+export function unknownIn(config, guri) {
+  const { plugins } = guri;
+  const paths = plugins.paths();
+  const names = new Set([...plugins.names(), ...paths.flatMap(({ path, when }) => [when, path.match(/^([^/]+)\/ui\/open$/)?.[1]])]);
+  const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  /** The ones of an object that are not known, or itself if it is not one. */
+  const others = (place, value, known) => value === undefined ? [] : isObject(value) ? Object.keys(value).filter((name) => !known.includes(name)).map((name) => `${place}${name}`) : [place.slice(0, -1)];
+  return [
+    ...others("", config, [...Object.keys(FIELDS), "channels", "plugins"]),
+    ...Object.entries(FIELDS).flatMap(([name, known]) => others(`${name}.`, config[name], known)),
+    ...Object.entries(config.shortcuts?.people ?? {}).flatMap(([person, keys]) => others(`shortcuts.people.${person}.`, keys, ["main", ...Object.values(KEYS).flat().map(({ name }) => name)])),
+    ...Object.entries(config.channels).flatMap(([path, own]) => guri.exists(path) ? others(`channels.${path}.`, own, FIELDS.defaults) : [`channels.${path}`]),
+    ...Object.entries(config.plugins ?? {}).flatMap(([name, own]) => {
+      if (!names.has(name)) return [`plugins.${name}`];
+      const { fields, needs } = plugins.has(name) ? plugins.about(name) : {};
+      return fields && isObject(own) ? others(`plugins.${name}.`, own, ["enabled", ...needs, ...fields]) : [];
+    }),
+  ];
 }

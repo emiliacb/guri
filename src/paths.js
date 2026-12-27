@@ -12,6 +12,7 @@
 import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
+import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { keep, runProgram } from "./gateway.js";
 import { Fatal, cut, label, need } from "./guri.js";
@@ -354,6 +355,7 @@ export function createPaths(guri) {
         const config = { ...guri.config, channels: Object.fromEntries(channels) };
         return [
           JSON.stringify(config, null, 2),
+          `names there that nothing uses now: ${unknownIn(config, guri).join(", ") || "none"}`,
           `channels: ${visible.join(", ")}`,
           `agents: ${guri.agents().map(({ name, model }) => `${name} (${model ?? "person"})`).join(", ")}`,
           `code: ${guri.plugins.packed ? process.execPath : import.meta.dir}, data: ${guri.dir}, plugins: ${guri.plugins.names().map(guri.plugins.folderOf, guri.plugins).join(", ")}`,
