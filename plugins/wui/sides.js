@@ -2,7 +2,7 @@
 import { createEdges } from "./edges.js";
 import { element } from "./element.js";
 import { isNew } from "./keep.js";
-import { rest, slide } from "./motion.js";
+import { isCalm, rest, shift, slide } from "./motion.js";
 import { ON_ITS_SIDE } from "./phone.js";
 import "./sdk.js";
 
@@ -10,6 +10,8 @@ const NARROW = { left: 760, right: 1100 }; // pixels of the page, below which ea
 const EDGE = 24; // pixels at each side of the screen, where the gestures of the phone begin
 const KEPT = "guri.hidden"; // apart from the session, so it is the same the next day
 const INSTANT = { response: 0.001 };
+const BETWEEN = "#header, #goal, #center, footer"; // what is between the sidebars, whose content moves when one comes or goes
+const boxesIn = (node) => [...node.children].flatMap((child) => getComputedStyle(child).display === "contents" ? boxesIn(child) : child);
 
 /**
  * @param {object} options
@@ -106,7 +108,7 @@ export function createSides({ chat, nodes, on }) {
       const side = sides[where];
       if (side.narrow.matches) side.open = !side.open;
       else {
-        side.goes = !on.byKeys();
+        side.goes = !on.byKeys() && !isCalm();
         hidden[where] = seen[where]; // also one that is only there because it has the keys
         localStorage.setItem(KEPT, JSON.stringify(hidden));
       }
@@ -125,6 +127,8 @@ export function createSides({ chat, nodes, on }) {
      */
     update(sidebars) {
       const visible = {};
+      const goes = Object.values(sides).some((side) => side.goes && !side.narrow.matches);
+      const follow = goes ? shift([...[...chat.querySelectorAll(BETWEEN)].flatMap(boxesIn), ...chat.querySelectorAll("#thread, #latest, #recent")].filter((node) => node.checkVisibility())) : undefined;
       for (const side of Object.values(sides)) {
         const { where, node, content, drawer, narrow } = side;
         const is = visible[where] = isVisible(side, sidebars[where].focused() || sidebars[where].asks());
@@ -142,6 +146,7 @@ export function createSides({ chat, nodes, on }) {
       }
       seen = { left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
       edges.follow(seen);
+      follow?.();
       if (isNew(chat, "sides", Object.values(sides).map(({ where, narrow }) => [visible[where], narrow.matches]))) on.redraw(); // what they have was drawn before they had this width
       return seen;
     },
