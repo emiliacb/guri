@@ -165,10 +165,10 @@ test("a shortcut is changed in the settings with the combination that is pressed
   await sees("Press the new combination. Now it is Ctrl+K");
   await press("\x02");
   await sees("of the one that shows or hides the left sidebar");
-  await press("\x07");
-  await until(() => terminal.chosen().includes("Ctrl+G"));
+  await press("\x19");
+  await until(() => terminal.chosen().includes("Ctrl+Y"));
   await press(ESCAPE, ESCAPE);
-  await sees("Ctrl+G searches");
+  await sees("Ctrl+Y searches");
   await press("\x0b"); // the one before does nothing
   await Bun.sleep(300);
   expect(seen()).not.toContain("Enter goes");
@@ -178,7 +178,7 @@ test("a shortcut is changed in the settings with the combination that is pressed
   await Bun.sleep(300);
   expect(seen()).toContain("Channels · ");
   await press(ESCAPE);
-  await press("\x07");
+  await press("\x19");
   await sees("Enter goes");
   await press(ESCAPE, "/settings shortcuts\r");
   await click("Searches");

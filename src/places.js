@@ -20,6 +20,9 @@ export const bare = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLow
 
 const withoutQuotes = (text) => text.replace(/(^[@#]|\/)(['"])(.*?)\2(?=\/|$)/g, "$1$3");
 
+/** Puts what has fewer levels first, so nothing is after what it has inside. */
+export const byLevel = (a, b) => a.split("/").length - b.split("/").length;
+
 /** A place as a person has to write it, with quotes in the names that have spaces. */
 export const writePlace = (name) => name.replace(/[^@#/]* [^/]*/g, "'$&'");
 
