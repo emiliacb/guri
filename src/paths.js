@@ -19,8 +19,8 @@ import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { laterPaths } from "./later.js";
-import { ownPaths } from "./own.js";
-import { isKept, read, save } from "./kept.js";
+import { ownPaths } from "./reading.js";
+import { isKept, keptPaths, save } from "./kept.js";
 import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
 import { seenBy } from "./rows.js";
@@ -125,11 +125,6 @@ export function createPaths(guri) {
     } finally { save(guri, person, name, secret); }
   }
 
-  /** Whose secret a plugin asks for: of who began the turn, also when another bot gave the task, or of the owner. Never the one of another plugin. */
-  function keeperOf({ name, owner }, { plugin, bot, starter, person }) {
-    if (plugin && !name.startsWith(`${plugin}/`)) throw new Fatal(`the secrets of the plugin ${plugin} start with ${plugin}/`, 403);
-    return owner ? guri.owner() : bot ? starter ?? person : person;
-  }
   return {
     "GET /paths": {
       by: "guest person bot", slash: "help", as: "help", params: ["under?"], help: "this list, or only what has a word in its path, like channels",
@@ -333,8 +328,7 @@ export function createPaths(guri) {
       },
     },
     "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, "") : guri.connect(name, model, null) },
-    "secret/read": { by: "plugin", params: ["name", "owner?"], help: "read a secret that it keeps for the person who asks, or for the owner", run: (input, who) => read(guri, keeperOf(input, who), input.name) },
-    "secret/save": { by: "plugin", params: ["name", "secret?", "owner?"], help: "keep a secret for the person who asks, or for the owner", run: ({ secret = "", ...input }, who) => save(guri, keeperOf(input, who), input.name, secret) },
+    ...keptPaths(guri),
     ...bridgesPaths(guri),
     ...laterPaths(guri),
     ...ownPaths(guri),

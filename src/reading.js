@@ -1,6 +1,6 @@
 /**
- * The channel of the view that a plugin has in its plugin.json, and the ones inside it: what it reads and writes there for who asks. Each one
- * can have one kept text, a message that is saved whole over what was read, with in `upto` the last message of the channel that it has.
+ * What a plugin reads and writes of the channels for who asks. In the channel of its view, the one that its plugin.json has, and in the ones
+ * inside it, each one can have one kept text: a message that is saved whole over what was read, with in `upto` the last message that it has.
  */
 import { Fatal } from "./db.js";
 import { sizesIn } from "./gateway.js";

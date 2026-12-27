@@ -170,6 +170,7 @@ export async function save({ channel, text, from = "0.0" }, who) {
 export async function create({ name, inside, text }, who) {
   const all = await pagesFor(who);
   const above = inside ? all.find(({ id, path }) => id === Number(inside) || path === inside)?.path : ROOT;
+  if (!above) throw new Fatal("a page is inside another one", 400);
   const archived = all.filter(({ gone }) => gone);
   const hidden = archived.find((page) => page.path === `${above}/${String(name).trim().toLowerCase()}`) ?? archived.find((page) => page.path === above);
   if (hidden && who.tool) throw refused(hidden);

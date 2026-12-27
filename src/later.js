@@ -7,7 +7,7 @@
  */
 import { Fatal } from "./db.js";
 import { mentionsOf } from "./guri.js";
-import { channelOf } from "./own.js";
+import { channelOf } from "./reading.js";
 
 /** @param {import("./guri.js").Guri} guri */
 export function createLater(guri) {
