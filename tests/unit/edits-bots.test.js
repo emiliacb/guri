@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { Guri } from "../../src/guri.js";
-import { close, createGuri, lastRead, provider, say, settle } from "../setup.js";
+import { close, createGuri, lastRead, openGuri, provider, say, settle } from "../setup.js";
 
 const PRIVATE = "guri/emilia";
 const change = (guri, id, text, person = "emilia") => guri.call("PATCH /messages/:id", { id, text, from: guri.find("m.id = ?", id)[0].edited?.versions }, { person });
@@ -60,7 +59,7 @@ test("what a provider got does not change during a turn, also if the gateway ope
   await settle(guri);
   close(guri);
 
-  const again = new Guri(guri.dir);
+  const again = openGuri(guri.dir);
   provider.answers = ["end"];
   again.pump();
   await settle(again);

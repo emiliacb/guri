@@ -125,8 +125,8 @@ export const isOff = (plugin, config) => ownOf(plugin, config)?.enabled === fals
 /**
  * Every plugin, and what turning it on or off means.
  * @param {import("./guri.js").Guri} guri
- * @returns {{ name: string, title: string, help: string, on: boolean, running: boolean, whens: string[], missing: string[], keys: string[], loses: string[] }[]}
- *   `on` is what config.json says, and `running` what is true until the gateway opens again. `missing` is what it needs in config.json, `keys` the titles of the ones that
+ * @returns {{ name: string, title: string, help: string, on: boolean, running: boolean, whens: string[], uses: string[], missing: string[], keys: string[], loses: string[] }[]}
+ *   `on` is what config.json says, and `running` what is true until the gateway opens again. `uses` is what it asks guri for, `missing` what it needs in config.json, `keys` the titles of the ones that
  *   the gateway may ask for, and `loses` what stops without it
  */
 export function pluginsOf(guri) {
@@ -134,7 +134,7 @@ export function pluginsOf(guri) {
   const paths = plugins.paths();
   return plugins.names().map((name) => {
     const mine = paths.filter(({ plugin }) => plugin === name);
-    const { title, help, needs, loses } = plugins.about(name);
+    const { title, help, needs, loses, uses } = plugins.about(name);
     const whens = mine.every(({ when }) => when) ? [...new Set(mine.map(({ when }) => when))] : [];
     const isOn = (from) => !isOff(name, from) && (!whens.length || whens.some((when) => ownOf(when, from)));
     const screens = mine.filter(({ path }) => path.endsWith("/ui/open"));
@@ -142,7 +142,7 @@ export function pluginsOf(guri) {
     const bots = guri.agents().filter(({ model }) => model && models.includes(model)).map((agent) => `@${agent.name}`);
     const replaced = mine.filter(({ path }) => Object.hasOwn(guri.core, path)).map(({ path }) => path);
     return {
-      name, title, help, whens, on: isOn(config),
+      name, title, help, whens, on: isOn(config), uses: uses.map((path) => guri.paths.get(path)?.help ?? path),
       // The gateway has nothing of a screen that is only a program of its own.
       running: isOn(mine.length === screens.length && !screens.some(({ browser }) => browser) ? config : guri.opened ?? config),
       missing: needs.filter((field) => !whens.some((when) => [ownOf(when, config)?.[field] ?? []].flat().join(""))),

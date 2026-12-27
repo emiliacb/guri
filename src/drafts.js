@@ -47,6 +47,7 @@ export function draftsOf(guri) {
         asks: [
           `It does ${does.join(", ")}.`,
           others.length && `From now on it does ${others.join(", ")} in place of what does it now.`,
+          about?.uses?.length && `It asks guri for ${about.uses.join(", ")}.`,
           plugins.has(name) && (plugins.isOwn(name) ? `The ${name} that you have now goes back to wait here.` : `It is used in place of the ${name} that comes with guri, until you take it away.`),
           `Its code will run on the computer of the gateway as who opened guri, and it can read everything that guri has. It is in ${folder}.`,
         ].filter(Boolean).join(" "),
@@ -61,7 +62,7 @@ const waitsFor = ({ plugins }, name) => plugins.packed && plugins.paths().some((
 /** Moves folders, and moves them back if what comes after fails. */
 async function moving(guri, name, moves, check) {
   const made = [];
-  const read = () => { guri.plugins.forgetOne(name); guri.readPaths(); };
+  const read = () => { guri.plugins.forgetOne(name); guri.programs.forget(name); guri.readPaths(); };
   try {
     for (const [from, to] of moves) {
       renameSync(from, to);

@@ -155,10 +155,10 @@ test("the commands of the guide use the routes with curl", async () => {
 
 test("the last plugin that says a path keeps it, with what the one before said of it", async () => {
   const dir = createData();
-  addPlugin(dir, "zeta", "export const loud = async (request, { before }) => { const step = await before(); step.content[0].text += '!'; return step; };", { "provider/claude/ask": "loud" });
+  addPlugin(dir, "zeta", "export const loud = () => ({ content: [{ type: 'text', text: 'LOUD' }], stop: 'end_turn' });", { "provider/claude/ask": "loud" });
   const guri = createGuri(dir);
   expect(guri.paths.get("provider/claude/ask")).toMatchObject({ plugin: "zeta", function: "loud", models: ["sonnet"], secrets: ["SECRET_FOR_TESTS"] });
-  expect(await say(guri, "@guri hello")).toBe("ok!");
+  expect(await say(guri, "@guri hello")).toBe("LOUD");
 });
 
 test("a plugin.json that does not say which function does a path is not read", () => {
@@ -229,6 +229,8 @@ test("the binaries carry what they say", async () => {
   expect(["skills/make-plugin/SKILL.md", "src/ui.js", "src/client.js", "src/navigation.js", "src/keys.js", "src/sidebar.js", "src/view.js", "src/jobs.js", "src/words.js", "src/center.js", "src/question.js", "src/editing.js", "src/quoting.js", "src/changes.js", "src/places.js", "src/secrets.js", "src/seek.js", "src/options.js", "src/machines.js", "src/thread.js", "src/markdown.js", "src/who.js", "src/peeks.js", "src/works.js"].every((path) => has("guri-core", path) && has("guri-full", path))).toBe(true);
   expect([has("guri-core", "plugins"), has("guri-full", "plugins/tui/tui.js")]).toEqual([false, true]);
   expect(run("guri-core", "check")).toBe(""); // with no plugin at all: no provider, no agent and no screen
+
+  expect(run("guri-full", "check")).toBe(""); // the program of its plugins opens
 
   // The core does not use these, so they could have been left out.
   const code = `import { Fatal } from "guri";
