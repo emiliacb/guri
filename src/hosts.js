@@ -210,8 +210,8 @@ export function hostsPaths(guri) {
           stopLater(one, its, seconds, again);
           return {};
         }
-        clearTimeout(one.timer);
         const { stop } = await beforeStop(one, its);
+        if (stop) clearTimeout(one.timer); // if it stays on, it is tried again when it was going to stop
         return { stop };
       },
     },
