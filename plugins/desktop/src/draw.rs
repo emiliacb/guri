@@ -2,9 +2,10 @@
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Drag, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, Phase, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
+use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
 use crate::chord::chord;
+use crate::drag;
 use crate::motion;
 use crate::ui::{Ui, act, files, number, say, string};
 
@@ -471,20 +472,10 @@ impl Drawing<'_> {
                 act(&what);
             });
         }
-        if let Some(what) = node.get("pull").cloned() {
-            made = made.on_drag(move |ui: &mut Ui, drag: &mut Drag, _| {
-                ui.by_keys = false;
-                let step = match drag.phase {
-                    Phase::Down => "down",
-                    Phase::Move => "move",
-                    Phase::Up => if drag.cancelled() { "back" } else { "up" },
-                };
-                say(json!({ "act": what.clone(), "step": step, "by": f64::from(drag.dx), "clicks": drag.clicks }));
-            }).cursor(Cursor::ResizeEw).focusable(false).preserve_focus_on_press(true);
-        }
         if let Some(what) = node.get("drop").cloned() {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
         }
+        made = drag::drag(node, made, self.ui, self.color("hover"));
         if let Some(what) = node.get("scrolled").cloned() {
             let was = Cell::new(is(node, "far"));
             let early = Cell::new(node.get("early").cloned()); // once for each tree: at the very top it stays near after it gets more

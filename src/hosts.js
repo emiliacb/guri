@@ -67,7 +67,7 @@ export function createHosts(guri) {
   /** The ones that a bot can give to a task. */
   const forTasks = (who) => of(personOf(who)).filter(({ name, missing }) => !missing && (name !== HERE || hostOf(who) === HERE));
 
-  return {
+  const api = {
     of, find, titleOf, usual, check, hostOf, forTasks, keepOut,
 
     /** Where what a person writes in a channel runs if they do not choose: a task goes on where it is. */
@@ -81,11 +81,15 @@ export function createHosts(guri) {
     /** How a screen says it, or nothing if there is only one place. */
     label: (name) => name && (all().length > 1 || !find(name)) ? titleOf(name) : undefined,
 
-    /** Where what a message asks for runs. What a bot wrote goes on where it was, and the result of a task goes back to where who opened it is. */
+    /** Where what a message asks for runs. What a bot wrote goes on where it was, but one to a task runs where the task does, and one from a task where who opened it was. */
     ofMessage(message) {
-      const chain = message.person ? [message] : [message, ...guri.attention.causesOf(message)];
-      for (let i = 0; i < chain.length; i += chain[i].content.ended ? 2 : 1) if (chain[i].content.host) return chain[i].content.host;
-      return usual(guri.attention.starterOf(message), message.path);
+      const { channel, path, person, content: { host, from } } = message;
+      const opening = from && guri.tasks.openingOf(from);
+      if (host) return host;
+      const starter = guri.attention.starterOf(message);
+      if (from && (opening?.person || opening?.content.task.from !== channel)) return inChannel(starter, { id: channel, path });
+      const before = person ? undefined : guri.attention.causesOf(opening ?? message).next().value;
+      return before ? api.ofMessage(before) : usual(starter, path);
     },
 
     /** For a task that a bot opens: without a name, where the bot is. */
@@ -95,6 +99,7 @@ export function createHosts(guri) {
       return check(name, personOf(who));
     },
   };
+  return api;
 }
 
 /** The paths of the hosts, which createPaths() adds to the others. */

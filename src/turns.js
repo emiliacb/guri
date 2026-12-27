@@ -48,13 +48,14 @@ export const callsOf = (step, rows) => step.content.blocks.filter(({ type }) => 
   .map((call) => ({ call, row: rows.find((row) => row.content.call === call.id) }));
 
 /**
- * The messages to answer together: the ones of one author, up to the first of another, for another person, or to run in another place. A command goes alone.
+ * The messages to answer together: the ones of one person, or of any agents for the same one, up to the first of another, or to run in another place. A command goes alone.
+ * With a turn for each agent, a few that wake each other would be thousands before they stop.
  * @param {Seen[]} waiting
  * @returns {Seen[]}
  */
 function nextBatch(waiting) {
   const first = waiting.find((row) => row.asks);
-  const other = (row) => row.author !== first.author || row.starter !== first.starter || row.host !== first.host || isCommand(row) || isCommand(first);
+  const other = (row) => (row.author !== first.author && (row.person || first.person)) || row.starter !== first.starter || row.host !== first.host || isCommand(row) || isCommand(first);
   const end = waiting.find((row) => row.asks && row !== first && other(row));
 
   return first ? waiting.filter((row) => !end || row.id < end.id) : [];

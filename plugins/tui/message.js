@@ -1,6 +1,6 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
-import { activityOf, answeredIn, answersOf, editedBy, lineOf, loadingText, quotedText, writtenBy } from "guri/ui";
+import { activityOf, answeredIn, answersOf, editedBy, isMet, lineOf, loadingText, quotedText, writtenBy } from "guri/ui";
 import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
 import { face } from "./sidebar.js";
 import { clean, fit, short, tint } from "./text.js";
@@ -56,7 +56,7 @@ export function tasksRows({ message, tasks, text }, width, colorOf, picked) {
   const [, first] = messageRows({ ...message, content: { text } }, width);
   return ["", first, ...tasks.map(({ id, content: { child: { name, task } } }) => {
     const says = lineOf(task, task.state === "working" ? "Working now" : undefined);
-    const title = `${task.state === "done" ? "✓ " : ""}${clean(name.split("/").at(-1))}`;
+    const title = `${isMet(task) ? "✓ " : ""}${clean(name.split("/").at(-1))}`;
     return `${margin} ${face(task.agent, colorOf(task.agent))}${paint(id === picked ? 7 : task.state === "needs" ? 1 : 39, ` ${title} `)} ${paint(90, fit(clean(says).replace(/\n/g, " "), Math.max(1, width - margin.length - 7 - Bun.stringWidth(title))).trimEnd())}`;
   })];
 }
