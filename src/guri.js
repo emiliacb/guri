@@ -219,7 +219,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 
 /**
- * Something that guri does. What a plugin does runs in its program, as programs.js says: its `who` has what fits in JSON, a `call(path, input)`, in `settings` what config.json has under the name in `when`, and in `removed` when the person lost their access last: who has their name after is somebody else.
+ * Something that guri does. What a plugin does runs in its program, as programs.js says: its `who` has what fits in JSON, a `call(path, input)`, in `settings` what config.json has under the name in `when`, and in `removed` when the person lost their access last: who has their name after is somebody else, and until then `out` is true.
  * @typedef {object} Path
  * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, a "bot" uses it as a tool, or with `call`, and a "plugin" while it does something. Without it, only the code of guri, and the plugin that has it
  * @property {string} [direct] for a route: what a person writes in a screen to ask for it, like "roll sides?". It is not a command, because the answer of one stays in the channel

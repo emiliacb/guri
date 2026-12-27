@@ -90,7 +90,7 @@ test("what was shared before there was a bucket is still there after, and new on
   const { emilia } = await start();
   await runs("echo one > one.txt; echo two > two.txt");
   await share("one.txt");
-  expect(JSON.stringify(await emilia.ask("GET /files/settings"))).toContain("A bucket of R2 or S3 adds");
+  expect(JSON.stringify(await emilia.ask("GET /files/settings"))).toContain("A bucket adds copies");
   useBucket();
   await share("two.txt");
   const [two, one] = await rows(emilia);
@@ -106,6 +106,7 @@ test.each([["in the gateway", false], ["in the bucket", true]])("who gets the na
   await share("hers.txt", "ana");
   const [row] = await rows(ana);
   await emilia.ask("DELETE /agents/ana/password");
+  await expect(share("hers.txt", "ana")).rejects.toThrow("no access anymore"); // from a turn that goes on
   const { code } = await emilia.ask("POST /invites", { name: "ana" });
   await client(guri).ask("PUT /agents/ana/password", { password: "another one", code });
   const next = await client(guri).login("ana", "another one");

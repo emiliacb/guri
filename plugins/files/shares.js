@@ -29,6 +29,7 @@ async function* partsOf(path, who) {
 export async function share({ path: given }, who) {
   // The computer of the gateway has the keys of guri, and is the one of its owner.
   if (!who.host || who.host === "here") throw refused("only a file of a computer of your own can be shared, not one of the computer of the gateway");
+  if (who.out) throw refused("who asked for it has no access anymore, so nothing is shared with them"); // it would be of who gets their name later
   const path = String(given);
   const name = path.split("/").filter(Boolean).at(-1)?.replace(/\p{C}/gu, "");
   if (!name) throw refused("say which file to share");

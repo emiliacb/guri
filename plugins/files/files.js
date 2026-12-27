@@ -259,7 +259,7 @@ export { download, list, open, share, unshare } from "./shares.js";
 export function settings(_, who) {
   const where = hasBucket(who)
     ? { value: "In the bucket", help: "What agents share with you is opened with links of an hour, and the computer of each agent is copied there" }
-    : { value: "In the data folder of the gateway", help: "What agents share with you works now, and only you can open it. A bucket of R2 or S3 adds a copy of the computer of each agent, and links of an hour: the README of the plugin says how" };
+    : { value: "In the data folder of the gateway", help: "They work now. A bucket adds copies of the computers of the agents" };
   if (hasBucket(who)) masterOf(who.dir);
   return { title: "Files", options: [
     { name: "where", type: "text", title: "Shared files", ...where },
