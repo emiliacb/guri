@@ -61,6 +61,9 @@ test("in the page", async () => {
   await page.opens("#sales/old prices");
   await page.click("#left .back");
   await page.has("#left .plain", "Direct messages");
+  await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1200, height: 2400, deviceScaleFactor: 1, mobile: false });
+  await page.click("#left .all .open");
+  await until(async () => (await names()).length === COUNT, "more of them come when all the first ones fit");
   expect(page.errors).toEqual([]);
 });
 

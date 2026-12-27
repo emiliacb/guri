@@ -143,11 +143,14 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     list.append(end);
     list.replaceWith(block);
     block.append(over, list, archive);
-    nav.addEventListener("scroll", () => {
-      if (!shown?.isShort || end.getBoundingClientRect().top > innerHeight) return;
-      navigation.grow();
-      on.redraw();
-    }, { capture: true, passive: true }); // on a phone all of it scrolls, and not only the list
+    nav.addEventListener("scroll", more, { capture: true, passive: true }); // on a phone all of it scrolls, and not only the list
+    addEventListener("resize", more);
+  }
+
+  function more() {
+    if (!shown?.isShort || !end.checkVisibility() || end.getBoundingClientRect().top > innerHeight) return;
+    navigation.grow();
+    on.redraw();
   }
 
   // ─── What it draws ────────────────────────────────────────────────────────────────────────────────
@@ -276,6 +279,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
       keep(over, shown.rows.filter(({ back }) => back), how);
       keep(archive, shown.rows.filter(({ bottom }) => bottom), how);
       if (isElsewhere) scroller.scrollTop = tops.get(root) ?? 0;
+      if (shown.isShort) requestAnimationFrame(more); // what there is may not fill a tall screen
     }
 
     const field = rows.querySelector(".small");

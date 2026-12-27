@@ -68,7 +68,7 @@ nav { --rail: 18px; }
 .root { height: 36px; color: var(--text); font-weight: 600; }
 .root .open { padding-left: 6px; }
 .root .back { position: relative; margin-left: 6px; }
-.root .back .news { position: absolute; top: 1px; right: 1px; margin: 0; box-shadow: 0 0 0 2px var(--ground); }
+.root .back .news { position: absolute; top: calc(50% - 11px); right: calc(50% - 11px); margin: 0; box-shadow: 0 0 0 2px var(--ground); }
 .end { height: 400px; margin-top: -400px; pointer-events: none; } /* what is seen near the end, so more of the list comes before it */
 .rooted .archive:not(:empty) { --above: 0px; --beside: 6px; --below: 4px; padding: 0 6px 4px; border: 0; }
 .nested .lead { width: auto; }
