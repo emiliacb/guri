@@ -65,11 +65,12 @@
     animation-range: calc(100% - var(--fade)) 100%;
   }
   :where(.menu, .dialog, #waiting, .archive, #question) { scroll-padding-block: var(--fade); }
+  #right .archive { --ground: var(--side); }
   .menu { --above: 5px; --beside: 5px; --below: 5px; }
   .dialog { --above: 20px; --beside: 20px; --below: 20px; }
   #question { --above: 14px; --beside: 14px; --below: 14px; }
   #waiting { --ground: var(--side); --above: 0px; --beside: 0px; --below: 0px; }
-  .archive { --ground: var(--side); --above: 6px; --beside: 10px; --below: 8px; }
+  .archive { --above: 6px; --beside: 10px; --below: 8px; }
   .keys::before, .keys::after, [data-phone] .views::before, [data-phone] .views::after { content: none; }
 
   [data-phone] {

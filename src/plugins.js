@@ -13,7 +13,7 @@ import * as firstUi from "./ui.js";
 const PACKED = typeof FILES === "undefined" ? undefined : FILES;
 
 /** What the screens share: ui.js, and what it imports. */
-export const SHARED = ["ui.js", "client.js", "navigation.js", "keys.js", "alerts.js", "sidebar.js", "view.js", "jobs.js", "words.js", "center.js", "question.js", "editing.js", "quoting.js", "changes.js", "places.js", "secrets.js", "panel.js", "seek.js", "options.js", "machines.js", "thread.js", "markdown.js", "who.js", "peeks.js", "works.js", "home.js", "widths.js"];
+export const SHARED = ["ui.js", "client.js", "navigation.js", "keys.js", "alerts.js", "sidebar.js", "inside.js", "view.js", "jobs.js", "words.js", "center.js", "question.js", "editing.js", "quoting.js", "changes.js", "places.js", "secrets.js", "panel.js", "seek.js", "options.js", "machines.js", "thread.js", "markdown.js", "who.js", "peeks.js", "works.js", "home.js", "widths.js"];
 
 let ui = firstUi;
 
@@ -34,9 +34,10 @@ export class Plugins {
   /** @param {string} dir of the data */
   constructor(dir) {
     this.own = join(dir, "plugins");
+    this.drafts = join(dir, "drafts"); // drafts.js says what is there. Nothing here reads it
     this.root = PACKED ? join(dir, "included") : join(import.meta.dir, "..");
     this.included = join(this.root, "plugins");
-    mkdirSync(this.own, { recursive: true });
+    for (const folder of [this.own, this.drafts]) mkdirSync(folder, { recursive: true });
     for (const [path, text] of Object.entries(PACKED ?? {})) {
       const file = join(this.root, path);
       if (existsSync(file) && readFileSync(file, "utf8") === text) continue;
@@ -45,9 +46,11 @@ export class Plugins {
     }
   }
 
-  isOwn = (name) => existsSync(join(this.own, name, `${name}.js`));
   /** Not what is in the folder `included`: another binary may have left more. */
   isIncluded = (name) => PACKED ? Object.hasOwn(PACKED, `plugins/${name}/${name}.js`) : existsSync(join(this.included, name, `${name}.js`));
+
+  /** Whether it is in the folder of the data. */
+  isOwn = (name) => /^[a-z0-9_-]+$/.test(name) && existsSync(join(this.own, name, `${name}.js`));
 
   /** @returns {string | undefined} nothing if there is no plugin with that name. None of them has to be */
   folderOf(name) {
@@ -76,6 +79,12 @@ export class Plugins {
     return run;
   }
 
+  /** So the next load() of a plugin reads its files again. The others keep what they know. */
+  forgetOne(name) {
+    const folder = join(realpathSync(this.own), name) + sep;
+    for (const path of Object.keys(require.cache)) if (path.startsWith(folder)) delete require.cache[path];
+  }
+
   /** So the next load() reads the files again, and the ones that the screens share too. */
   async forget() {
     const folders = this.names().map((name) => this.folderOf(name) + sep);
@@ -97,7 +106,7 @@ export class Plugins {
     return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
   }
 
-  /** What a plugin says of itself in "about": its name for people, what it does, what it `needs` in config.json to be turned on, what somebody `loses` without it, and the paths that it `uses`, as programs.js says. */
+  /** What a plugin says of itself in "about": its name for people, what it does, the `fields` that it reads there in config.json, what it `needs` in config.json to be turned on, what somebody `loses` without it, and the paths that it `uses`, as programs.js says. */
   about(name) {
     const { about, ...paths } = this.manifest(name);
     const [help = ""] = Object.values(paths).flatMap((one) => one?.help ?? []);

@@ -57,7 +57,7 @@ test("an account can be changed and removed, and a wrong one is not saved", asyn
 test("without the account a message is not sent, and nothing is said in the channel", async () => {
   const guri = await connected();
   const count = () => guri.find("TRUE").length;
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   const before = count();
   const error = await say(guri, "@helper hello", "terminal", "ana").catch((thrown) => thrown);

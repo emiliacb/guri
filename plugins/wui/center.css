@@ -33,6 +33,9 @@
 .goal-card .says { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .goal-card .goes { overflow: hidden; color: var(--quiet); text-overflow: ellipsis; white-space: nowrap; }
 .board section:last-child .avatar { opacity: 0.55; }
+.profile { display: flex; gap: 12px; align-items: center; margin: 14px 0; }
+.profile h1 { overflow-wrap: anywhere; }
+.of-profile .about { font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .board section:last-child b { color: var(--quiet); }
 .since { flex: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
 [data-by="keys"] .goal-card.chosen { border-color: transparent; outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -84,6 +87,7 @@
 .wiki .text h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .wiki header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .wiki header h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
 .page-acts { display: flex; justify-content: end; min-width: 122px; } /* as wide as Cancel and Save, so the title keeps its lines */
 .page-acts:has(.saves) .part-edit { display: none; }
 .wiki header:has(~ .writing), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
