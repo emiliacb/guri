@@ -96,7 +96,7 @@ export function search({ q }, who) {
   if (!words.length) return [];
   return pagesFor(who).flatMap(({ id: channel, path, title }) => {
     const text = oneLine(bodyOf(who.guri, { id: channel, path }).text);
-    if (!hasAll(words, `${title}\n${text}`)) return [];
+    if (!hasAll(words, `${path}\n${text}`)) return [];
     return [{ channel, path, title, where: path === ROOT ? "" : titleOf(path.slice(0, path.lastIndexOf("/"))), text: excerptOf(words, text) }];
   }).sort((a, b) => hasAll(words, b.title) - hasAll(words, a.title));
 }

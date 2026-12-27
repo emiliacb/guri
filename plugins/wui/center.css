@@ -25,12 +25,13 @@
 .board h2 small { margin-left: 6px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .board section { min-width: 0; }
 .board section > p { padding: 0 4px; font-size: 13px; }
-.cards { display: grid; gap: 8px; }
-.task-card { display: grid; gap: 6px; padding: 10px 12px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
+.cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.task-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 12px 11px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; }
 .task-card b { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .task-card :is(.goal, .says) { overflow-wrap: anywhere; text-wrap: pretty; }
 .task-card .goal { color: var(--quiet); }
-.task-card .says { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.task-card .says { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.task-card .goes { overflow: hidden; color: var(--quiet); text-overflow: ellipsis; white-space: nowrap; }
 .board section:last-child .avatar { opacity: 0.55; }
 .board section:last-child b { color: var(--quiet); }
 .since { flex: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }

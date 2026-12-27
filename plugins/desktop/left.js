@@ -65,7 +65,7 @@ function channelRow(app, item, { current, chosen, carried, marked }) {
 export function leftTree(app, { rows, current, chosen }, width, moves, home, carried) {
   const places = rows.filter(({ apart }) => !apart);
   const at = cutOf(places);
-  const markOf = (i) => !carried || carried.timer ? undefined : i === carried.over ? "before" : i === places.length - 1 && carried.over === places.length ? "after" : undefined;
+  const markOf = (i) => !carried || carried.timer ? undefined : i === carried.over && places[i].id !== carried.id ? "before" : i === places.length - 1 && carried.over === places.length ? "after" : undefined;
   const how = (item) => ({ carried: item.id === carried?.id ? carried : undefined, marked: markOf(places.indexOf(item)), current: rows.indexOf(item) === current, chosen: rows.indexOf(item) === chosen });
   const draw = (item) => channelRow(app, item, how(item));
   return col({ key: "left", w: width, tall: true, pr: 1, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Channels" },

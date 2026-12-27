@@ -3,9 +3,10 @@ import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { HOLD_MS, canPin, createApp, createNavigation, machineLines, threadOf, widthsOf, withTasks, withoutSpaces } from "guri/ui";
+import { canPin, createApp, createNavigation, machineLines, threadOf, widthsOf, withTasks, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { centerRows, columnsAt, roomOf } from "./center.js";
+import { createDrag } from "./drag.js";
 import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
 import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
@@ -80,8 +81,7 @@ function openScreen(app, attach, { saved, save }) {
   let shown = { rows: [], hits: [], messages: [], sides: [], left: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, and the sidebars go over them
   let selection; // while the mouse drags, and then the screen stays still
   let pressed; // what the mouse is on, until it lets it go
-  let dragged; // the row of a sidebar that the mouse moves, and the one that it is `over`, or the card of a board and its column
-  let hold; // while it is over the title of the private conversations, and whether it was there enough to be one that `pins`
+  let ends = false; // whether the other button only ended a drag, so letting it go opens nothing
   let edge; // the sidebar whose edge the mouse has
   let still = 0; // when an edge was let go without moving it
   const asked = { ...saved.widths };
@@ -118,6 +118,7 @@ function openScreen(app, attach, { saved, save }) {
     },
     openSettings: (section) => settings.open(section),
   });
+  const drag = createDrag({ navigation, redraw });
   const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
 
   state.scroll ??= 0; // rows below the visible part
@@ -144,7 +145,13 @@ function openScreen(app, attach, { saved, save }) {
   function mouse(button, column, row, released) {
     const at = { row: Math.max(0, Math.min(row - 1, shown.rows.length - 1)), column: column - 1 };
     if (edge && (button === 32 || released)) return pull(at.column, released);
-    if (button === 2 && released) hitAt(shown.hits, at, "menu")?.menu();
+    if (button === 2 && drag.cancel()) {
+      pressed = undefined;
+      ends = true;
+    } else if (button === 2 && released) {
+      if (!ends) hitAt(shown.hits, at, "menu")?.menu();
+      ends = false;
+    }
     const point = { row: at.row, column: Math.max(0, at.column - shown.left) };
     if (button === 0 && !released) {
       pressed = hitAt(shown.hits, at, "run");
@@ -154,15 +161,13 @@ function openScreen(app, attach, { saved, save }) {
     } else if (selection && (button === 32 || released)) {
       if (point.row !== selection.to.row || point.column !== selection.to.column) Object.assign(selection, { to: point, moved: true });
     } else if (pressed?.drag && button === 32) {
-      const { drag } = hitAt(shown.hits, at, "drag") ?? {};
-      if (dragged || drag?.id !== pressed.drag.id) dragged = { ...pressed.drag, over: drag?.where === pressed.drag.where ? drag.index : undefined };
-      holdOver(pressed.drag.pins && Boolean(hitAt(shown.hits, at, "pins")));
+      drag.move(pressed.drag, hitAt(shown.hits, at, "drag")?.drag, Boolean(hitAt(shown.hits, at, "pins")));
     }
     if (button === 0 && released) {
       const { moved } = selection ?? {};
       if (moved) navigation.copy(selectedText(shown.rows, selection, shown.messages), copy);
       selection = undefined;
-      if (dragged) drop();
+      if (drag.drop()) pressed = undefined;
       else if (!moved && pressed) pressed.run();
       else if (!moved && (!isOnSide(at) || navigation.drawer().items.length)) navigation.close();
       pressed = undefined;
@@ -189,24 +194,6 @@ function openScreen(app, attach, { saved, save }) {
       save({ widths: asked });
     }
     redraw();
-  }
-
-  function holdOver(isOver) {
-    if (isOver === Boolean(hold)) return;
-    clearTimeout(hold?.timer);
-    hold = isOver ? { timer: setTimeout(() => { hold.pins = true; redraw(); }, HOLD_MS) } : undefined;
-  }
-
-  /** The row that was dragged goes in the place of the one where it was left, and that one makes room for it. A card goes to that column. */
-  function drop() {
-    const { where, id, index, over = index } = dragged;
-    const pins = hold?.pins;
-    dragged = undefined;
-    holdOver(false);
-    if (pins) return navigation.click(where, id, { pins });
-    if (over === index) return;
-    if (where === "center") center.move(id, over);
-    else navigation.click(where, id, { index: over > index ? over + 1 : over });
   }
 
   const isOnSide = ({ row, column }) => shown.sides.some(({ column: from, width, rows }) => row < rows.length && column >= from - 1 && column < from - 1 + width);
@@ -248,7 +235,7 @@ function openScreen(app, attach, { saved, save }) {
   const { center, editing } = navigation;
   const writesPage = () => center.shown()?.kind === "pages" && !center.covers() && Boolean(editing.now());
   const hasInput = () => center.hasInput() || Boolean(navigation.asking());
-  const fits = (where) => (stdout.columns || 80) >= WIDE[where] && !(where === "right" && center.shown()?.kind === "board"); // a board has all of it
+  const fits = (where) => (stdout.columns || 80) >= WIDE[where];
   /** Whether a side is always there, next to the conversation. */
   const isBeside = (where) => fits(where) && !state.hidden[where];
   /** One that is over the conversation leaves nothing to it. */
@@ -267,7 +254,7 @@ function openScreen(app, attach, { saved, save }) {
   /** What sidebarRows() needs of this screen. */
   function sideWays(where, { rows, path }) {
     return {
-      small: line, colorOf: app.colorOf, place: places[where], dragged: dragged?.where === where ? { ...dragged, hold } : undefined,
+      small: line, colorOf: app.colorOf, place: places[where], dragged: drag.in(where),
       tab: (view) => { navigation.choose(where, view); if (isBeside(where)) navigation.close(); },
       seek: navigation.seek,
       home: navigation.home,
@@ -385,7 +372,7 @@ function openScreen(app, attach, { saved, save }) {
     });
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const visible = view ? centerRows(view, width, room, {
-      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, naming: center.naming(), writing, dragged: dragged?.where === "center" ? dragged : undefined,
+      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, naming: center.naming(), writing, dragged: drag.in("center"),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.some(({ list }) => list.focused);

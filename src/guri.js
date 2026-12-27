@@ -74,14 +74,14 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `text`: what somebody said. From a bot it also ends its turn, and it is empty when it chose not to answer.
  *   - `system`: comes with the `text` that answers a command, or that says what went wrong. The bot saves it, but it is not the bot who speaks.
  *   - `failed`: comes with a `system` text when what a person asked for did not end well, or with a `result`.
- *   - `by`: comes with a `failed` text. The person who stopped the bot.
+ *   - `by`: comes with a `failed` text. Who stopped the bot: a person, or the agent that opened the task.
  *   - `asked`: the id of the message that made a bot write this one, which can be in another channel. In one of a person, they did not write it now: a plugin did, in their name.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
  *   - `task`: comes with the `text` that opens a task: what its agent has to do, `from` which channel, and the tasks that it `waits` for. A person started it `anyway` then, without them.
- *   - `archived`: comes with a `task`. A person put it away when `id` was the last message, `as` done, or as skipped, so what waits for it goes on, or as neither.
- *   - `end`: comes with the last `text` of a turn in a task. How it ended, or what it asks the person. With a `system` text, somebody moved the task to Done.
- *   - `from`: comes with a `sent` text between a task and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @.
+ *   - `archived`: comes with a `task`. It was put away when `id` was the last message, `by` a person or the agent that opened it, `as` done, or as skipped, so what waits for it goes on, or as neither.
+ *   - `end`: comes with the last `text` of a turn in a task. How it ended, what it asks the person, or until when it waits. With a `system` text, somebody moved the task to Done.
+ *   - `from`: comes with a `sent` text between a task and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @. The same channel when the time that a task waited for came.
  *   - `quote`: comes with a `text` of a person. The id of the message that it answers.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
@@ -115,7 +115,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {number[]} [open]
  * @property {After} [after]
  * @property {{ from: number, waits: number[], anyway?: number }} [task]
- * @property {{ id: number, at: number, as?: "done" | "skipped" }} [archived]
+ * @property {{ id: number, at: number, by: string, as?: "done" | "skipped" }} [archived]
  * @property {import("./tasks.js").End} [end]
  * @property {number} [from]
  */
@@ -189,7 +189,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {Work} [work] the turn of the command or the tool
  * @property {{ id: number, person: string, token: string }} [screen] the session of the request
  * @property {string} [address] where the request comes from
- * @property {AbortSignal} [signal] it is aborted when a person stops the turn. What takes long should end then, because nobody waits for it anymore
+ * @property {AbortSignal} [signal] it is aborted when somebody stops the turn. What takes long should end then, because nobody waits for it anymore
  */
 
 /**
@@ -227,8 +227,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 /**
  * `note` is a line of what happens with it now, `agent` who has it, `mark` that there is something for the person, and `live` that it is
- * being done, for the time in `since`, in milliseconds since 1970.
- * @typedef {{ id: string | number, title: string, text?: string, note?: string, agent?: string, mark?: boolean, live?: boolean, since?: number, actions?: ViewAction[] }} Card
+ * being done, for the time in `since`, in milliseconds since 1970. `at` is a time that goes after the note, in the clock of who looks. `image` is one of guri, with its width and height, and `link` an address to read: the last thing that came out of it.
+ * @typedef {{ id: string | number, title: string, text?: string, note?: string, at?: number, agent?: string, mark?: boolean, live?: boolean, since?: number, image?: { name: string, size: [number, number] }, link?: string, actions?: ViewAction[] }} Card
  */
 /** @typedef {{ channel: number | null, name: string, title: string, link: string, also?: string[], inside: PageRow[] }} PageRow a page is a channel, or null while nothing is in it. `link` is what goes between [[ and ]] to name it, and `also` has other names that go to it */
 /** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, tasks: number[], outline?: { title: string, depth: number }[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `tasks` has the channels of the ones asked there, `outline` each heading of the text that is not inside something else, in its order, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */

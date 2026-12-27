@@ -525,4 +525,10 @@ test("a long text grows with what is written, and leaves room for its buttons ov
   await opens("#sales");
 });
 
+test("nothing is over the end of a long line of a message without a name", async () => {
+  for (const text of ["first", "Yes. The middle one costs 20% less than last month, and the other two the same"]) guri.dispatch({ channel: guri.channelId("sales"), author: "emilia", content: { text } });
+  await has("#thread .message.again:last-child .text", "middle one");
+  await until(() => value('(({ right, top }) => Boolean(document.elementFromPoint(right - 20, top + 12).closest(".text")))(document.querySelector("#thread .message:last-child .text").getBoundingClientRect())'), "the end of its line is what is on top");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
