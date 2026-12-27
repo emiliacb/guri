@@ -10,7 +10,7 @@ import { askedIn, decide } from "./turns.js";
 
 const MAX_CHAIN = 20; // tasks that led one to another, without a person in between
 const AGAIN = "Try again";
-const SKIP = "Skip it";
+const SKIP = "Archive and skip it";
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
 /** @typedef {{ done: string } | { failed: string } | { questions: Question[] }} End how an agent said that its task ended */
@@ -141,10 +141,10 @@ export function createTasks(guri) {
     return chainOf(message.content.asked ?? message.read) + (message.content.task ? 1 : 0);
   }
 
-  function archive(channel, person) {
+  function archive(channel, person, how = "archived") {
     if (isDone(channel)) return;
     const { opening } = known.get(channel);
-    guri.change("channels", channel, person, { archived: false }, { archived: true }, () => guri.sql("UPDATE messages SET content = jsonb_set(content, '$.archived', jsonb(?)) WHERE id = ?", JSON.stringify({ id: guri.lastId(), at: Date.now() }), opening.id));
+    guri.change("channels", channel, person, { [how]: false }, { [how]: true }, () => guri.sql("UPDATE messages SET content = jsonb_set(content, '$.archived', jsonb(?)) WHERE id = ?", JSON.stringify({ id: guri.lastId(), at: Date.now() }), opening.id));
     read(channel);
     for (const { work, stop } of guri.turns.values()) if (work.channel === channel) stop.abort(person);
     tell(channel, `was archived by ${person} before it was met`);
@@ -219,7 +219,7 @@ export function tasksPaths(guri) {
         const { needs } = guri.tasks.rowOf(channel);
         if (needs?.id !== Number(id)) throw new Fatal("it does not ask that anymore", 409);
         const text = answerOf(needs.questions, [answers].flat());
-        if (needs.failed && text === SKIP) return guri.tasks.archive(channel, person) ?? {};
+        if (needs.failed && text === SKIP) return guri.tasks.archive(channel, person, "skipped") ?? {};
         return { id: guri.send(text, { channel, author: person }).id };
       },
     },
