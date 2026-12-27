@@ -20,7 +20,7 @@ afterAll(() => desktop.stop());
 
 test("where it runs is next to where they write, only when there is more than one place", async () => {
   expect(shown()).not.toContain("Gateway computer");
-  guri.saveConfig(guri.config = { ...guri.config, far: {} });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, far: {} } });
   guri.readPaths();
   guri.onChange();
   await sees("Far server");

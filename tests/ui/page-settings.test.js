@@ -25,7 +25,7 @@ async function go(section) {
 beforeAll(async () => {
   guri.create("sales", "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.saveConfig(guri.config = { ...guri.config, pigeon: {} });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { pigeon: {} } });
   guri.opened = guri.config;
   guri.readPaths();
   await open();
@@ -78,10 +78,10 @@ test("what is turned on or off says when it changes", async () => {
   await click('#page [aria-label="Pigeon"]');
   await click(".dialog button", "Turn it off");
   await has("#page .setting", "not off yet");
-  expect(config().off).toEqual(["pigeon"]);
+  expect(config().plugins.pigeon).toEqual({ enabled: false });
   await click('#page [aria-label="Pigeon"]');
   await gone("#page .setting", "not off yet");
-  expect(config().off).toBeUndefined();
+  expect(config().plugins.pigeon).toEqual({});
 });
 
 test("an address opens with a click, and nothing else is a link", async () => {
@@ -100,7 +100,7 @@ test("one of several is chosen", async () => {
   await go("Advanced");
   await click("#page .choose", "medium");
   await click(".menu .item", "high");
-  await until(() => config().channels?.["/"]?.effort === "high");
+  await until(() => config().defaults?.effort === "high");
   await has("#page .choose", "high");
 });
 
@@ -121,7 +121,7 @@ test("a text is written in its place, and what is wrong is said there", async ()
   await click('#page input[aria-label="Steps"]');
   await value('document.querySelector(\'#page input[aria-label="Steps"]\').select()');
   await write("7");
-  await until(() => config().channels?.["/"]?.max_steps === 7);
+  await until(() => config().defaults?.max_steps === 7);
   await gone("#page .line button");
 });
 
@@ -200,7 +200,7 @@ test("a color out of the list is written, and an invitation stays until it is cl
 test("a shortcut is pressed to change it, and what is wrong with it is said there", async () => {
   const [main, option] = process.platform === "darwin" ? [4, "⌥G"] : [2, "Alt+G"];
   const hold = (key, code, modifiers) => cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code, modifiers });
-  const mine = () => config().keys?.emilia;
+  const mine = () => config().shortcuts?.people.emilia;
   await go("Shortcuts");
   await click("#page .setting .control button", "K");
   await has("#page .waits", "Press the keys");

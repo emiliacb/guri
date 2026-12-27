@@ -32,7 +32,7 @@ const requestsIn = (path) => provider.requests.filter(({ messages }) => JSON.str
 function create(dir) {
   guri = createGuri(dir);
   if (!guri.agent("helper")) guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
 }
 /** What guri does in #terminal when somebody writes to it, and what it got back. */
@@ -48,7 +48,7 @@ test.each(["this computer", "a machine of boat"])("an agent stops its chat in th
   create();
   if (where !== "this computer") {
     boat = openBoat();
-    guri.saveConfig(Object.assign(guri.config, { boat: { url: boat.url } }));
+    guri.saveConfig(Object.assign(guri.config, { plugins: { boat: { url: boat.url } } }));
     guri.keys["boat-api-key"] = "boat_test";
     guri.readPaths();
   }
@@ -83,7 +83,7 @@ test.each(["this computer", "a machine of boat"])("an agent stops its chat in th
 test("a program with a secret that is stopped in a machine of boat leaves nothing there", async () => {
   boat = openBoat();
   create();
-  guri.saveConfig(Object.assign(guri.config, { boat: { url: boat.url } }));
+  guri.saveConfig(Object.assign(guri.config, { plugins: { boat: { url: boat.url } } }));
   guri.keys["boat-api-key"] = "boat_test";
   guri.readPaths();
   const halt = new AbortController();
@@ -213,7 +213,7 @@ test("a person who had written something when the agent stopped the chat is answ
 
 test("a chat that was stopped after a lot of work does not forget it", async () => {
   create();
-  guri.config.channels["/"].history_chars = 1_000;
+  guri.config.defaults.history_chars = 1_000;
   guri.saveConfig(guri.config);
   provider.at = { [PAGE]: [[["bash", { command: "head -c 5000 /dev/zero | tr '\\0' x" }]], never()] };
   await does([chat("page")]);
