@@ -149,7 +149,7 @@ test("in the terminal the mouse does it too", async () => {
   await Bun.sleep(100);
   expect([order(), terminal.seen().includes("Unpin")]).toEqual(["guri! ana helper", false]);
   expect(terminal.seen()).not.toContain("Notify me of");
-  const needs = at("No tasks yet");
+  const needs = at("No chats with a goal yet");
   await terminal.press(`\x1b[<0;${at("@helper")}M`, `\x1b[<32;${needs}M`);
   await Bun.sleep(HOLD_MS + 100);
   expect(terminal.seen()).not.toMatch(/Hold to pin|Let go to pin/);

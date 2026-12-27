@@ -79,17 +79,20 @@ export function addViews(guri) {
   guri.onChange();
 }
 
-/** Channels that are tasks, with a goal as all of them have, as plain data: `tasks` has the `task` of each one by its path, and `answers` what the person answered or archived. */
-export function addTasks(guri, tasks) {
+/** What an agent writes to open a chat with another one, or with guri. */
+export const chatWith = ({ agent = "guri", name, ...more }) => ["call", { path: "POST /channels", input: JSON.stringify({ channel: `@${agent}${name ? `/${name}` : ""}`, ...more }) }];
+
+/** Channels that are chats, with a goal as all of them have, as plain data: `chats` has the `progress` of each one by its path, and `answers` what the person answered or archived. */
+export function addChats(guri, chats) {
   const { channelRows } = guri;
-  guri.channelRows = () => channelRows().map((row) => tasks[row.path] ? { ...row, goal: row.goal || "it is done" } : row);
-  const { rowOf } = guri.tasks;
-  guri.tasks.rowOf = (id) => {
-    const task = tasks[guri.channelPath(id)];
-    return task ? { waits: [], from: null, column: { working: "in progress", done: "done", archived: undefined, needs: "blocked", todo: "to do", waiting: "blocked", stopped: "blocked" }[task.state], ...task } : rowOf(id);
+  guri.channelRows = () => channelRows().map((row) => chats[row.path] ? { ...row, goal: row.goal || "it is done" } : row);
+  const { rowOf } = guri.chats;
+  guri.chats.rowOf = (id) => {
+    const chat = chats[guri.channelPath(id)];
+    return chat ? { waits: [], from: null, column: { working: "in progress", done: "done", archived: undefined, needs: "blocked", todo: "to do", waiting: "blocked", stopped: "blocked" }[chat.state], ...chat } : rowOf(id);
   };
   const answers = globalThis.answersForTests = [];
-  addPlugin(guri.dir, "tasks", "export const answer = ({ id, answers }) => { globalThis.answersForTests.push({ id, answers }); return { id }; }; export const archive = ({ channel }) => { globalThis.answersForTests.push({ channel: Number(channel) }); return {}; };", {
+  addPlugin(guri.dir, "chats", "export const answer = ({ id, answers }) => { globalThis.answersForTests.push({ id, answers }); return { id }; }; export const archive = ({ channel }) => { globalThis.answersForTests.push({ channel: Number(channel) }); return {}; };", {
     "POST /channels/:channel/answers": { function: "answer", by: "person", help: "for the tests" },
     "POST /channels/:channel/archive": { function: "archive", by: "person", help: "for the tests" },
   });

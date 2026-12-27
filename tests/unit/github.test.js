@@ -213,7 +213,7 @@ async function withMachines(work) {
   }
 }
 
-test("in a machine of its own it is the same, only for the owner, also when another agent gives the task", async () => {
+test("in a machine of its own it is the same, only for the owner, also when another agent gives the chat", async () => {
   await withMachines(async (boat) => {
     const print = bash('git config --get-all credential.$0.helper; echo "$GH_TOKEN" | cut -c1-5; echo "$GITHUB_PROBLEM"'.replace("$0", github.url));
     const [, mine] = await uses([needs("site"), print]);

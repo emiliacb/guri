@@ -13,7 +13,7 @@ const MOST = 3; // in each group
  * @returns {{ title: string, rows: { id: number, name: string, text: string, when: string }[] }[]}
  */
 export function recentOf(app, peek) {
-  const talks = app.places().filter(({ name, count, task }) => count && !task && !viewOf(app.views(), name)).sort((a, b) => b.last - a.last);
+  const talks = app.places().filter(({ name, count, progress }) => count && !progress && !viewOf(app.views(), name)).sort((a, b) => b.last - a.last);
   return Object.entries(GROUPS).map(([mark, title]) => ({ title, rows: talks.filter(({ name }) => name.startsWith(mark)).slice(0, MOST).map((talk) => {
     const { author, text = "" } = peek(talk);
     const words = previewOf(text);

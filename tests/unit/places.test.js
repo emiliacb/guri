@@ -92,8 +92,8 @@ test("a name is found with its accents and without them", () => {
   expect(wordsFor(app, { text: () => "#reunio", before: () => "#reunio" }).items.map(({ word }) => word)).toEqual(["#reunión"]);
 });
 
-test("an agent goes before what is inside it, also while its name is half written and when a task inside needs the person", () => {
-  const places = ["#guri-notes/x", "@guri/a", "@guri/b/c", "@guri", "#guri-notes"].map((name, id) => ({ id, name, ...(name === "@guri/a" && { task: { state: "needs" } }) }));
+test("an agent goes before what is inside it, also while its name is half written and when a chat inside needs the person", () => {
+  const places = ["#guri-notes/x", "@guri/a", "@guri/b/c", "@guri", "#guri-notes"].map((name, id) => ({ id, name, ...(name === "@guri/a" && { progress: { state: "needs" } }) }));
   const app = { state: {}, places: () => places, commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "" };
   const seeker = createSeeker({ app, go() {}, redraw() {} });
   seeker.open("");
