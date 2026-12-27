@@ -124,7 +124,7 @@ export function scrolled(lines, height, followed, place) {
   if (at >= 0 && place.id !== followed.id) {
     const start = lines.slice(0, at).flatMap(({ rows: before }) => before).length;
     const end = lines.slice(0, lines.findLastIndex(({ index }) => index === followed.index) + 1).flatMap(({ rows: inside }) => inside).length;
-    place.top = Math.min(at <= 1 ? 0 : start, Math.max(place.top ?? 0, end - height));
+    place.top = String(followed.index).startsWith("heading ") ? start : Math.min(at <= 1 ? 0 : start, Math.max(place.top ?? 0, end - height)); // a title of a page goes to the top
   }
   place.id = followed.id;
   place.top = Math.max(0, Math.min(place.top ?? 0, rows.length - height));

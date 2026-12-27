@@ -186,6 +186,16 @@ test("with less motion nothing goes across the page", async () => {
   await reset();
 });
 
+test("the first page opens before there is any, and a new one is asked for from anywhere", async () => {
+  await reset();
+  await click(".part-top", "Wiki");
+  expect(await value('document.querySelector("#left .row.current")')).toBeNull();
+  await ofPart("Wiki", "New page");
+  await has("#left .small");
+  await press("Escape");
+  await gone("#left .small");
+});
+
 test("a finger takes a part after a moment, and before it the list scrolls", async () => {
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await size(390, 760, true);

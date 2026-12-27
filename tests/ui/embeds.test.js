@@ -35,7 +35,7 @@ beforeAll(async () => {
 afterAll(close);
 
 const mode = async (name) => {
-  await click(".mode");
+  await click("#header .more");
   await click(".menu .item", name);
   await gone(".menu");
 };
@@ -113,6 +113,20 @@ test("what is shown is as wide as a code of the page, and its own code is copied
   await mode("Preview");
 });
 
+test("the titles of a page that is shown inside another one are not titles of this one", async () => {
+  guri.create("wiki/meals", "emilia");
+  guri.dispatch({ channel: guri.channelId("wiki/meals"), author: "emilia", content: { text: "## Monday\n\n![[Recipes]]" } });
+  await click("#left .row .open", "Meals");
+  await has(".wiki .embed h2", "Oven");
+  expect(await value('document.querySelector(".outline").hidden')).toBe(true);
+  await save("wiki/meals", "## Monday\n\n![[Recipes]]\n\n## Friday");
+  const listed = () => value('[...document.querySelectorAll(".outline-title")].map((one) => one.textContent).join()');
+  for (const how of ["Preview", "Live preview", "Source", "Preview"]) {
+    await mode(how);
+    await until(async () => await listed() === "Monday,Friday", how);
+  }
+});
+
 test("nothing failed in the page", () => expect(errors).toEqual([]));
 
 test.skipIf(!findProgram())("in the window", async () => {
@@ -124,7 +138,7 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.press("Menu");
   for (const words of ["Milk and ", "Of wheat", "“Recipes#Cake” was not found"]) await desktop.sees(words);
   expect(desktop.shown()).not.toContain("![[");
-  await desktop.press("mode");
+  await desktop.press("channel options");
   await desktop.press("Live preview");
   const trees = () => desktop.sent.filter(({ embed }) => embed).map(({ embed }) => embed);
   await until(() => ["Milk and ", "Of wheat", "Cake” was not found"].every((words) => trees().some(({ draft, tree }) => !draft && JSON.stringify(tree).includes(words))), "the field has them");

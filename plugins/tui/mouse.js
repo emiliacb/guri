@@ -6,9 +6,9 @@ const DOUBLE_MS = 500; // between two clicks
 
 /**
  * @param {{ selection: any, drag: any, navigation: any, redraw: () => void, widenTo: (where: string, wanted: number) => void, save: (changes: any) => void, asked: any,
- *   scroll: (rows: number) => void, screen: () => any, width: () => number, inSettings: () => boolean, small: () => any }} options `screen` is the last one that was drawn, and `asked` the widths of the sidebars
+ *   scroll: (rows: number) => void, screen: () => any, width: () => number, inSettings: () => boolean, small: () => any, leave: () => void }} options `screen` is the last one that was drawn, and `asked` the widths of the sidebars
  */
-export function createMouse({ selection, drag, navigation, redraw, widenTo, save, asked, scroll, screen, width, inSettings, small }) {
+export function createMouse({ selection, drag, navigation, redraw, widenTo, save, asked, scroll, screen, width, inSettings, small, leave }) {
   let pressed; // what the mouse is on, until it lets it go
   let ends = false; // whether the other button only ended a drag, so letting it go opens nothing
   let edge; // the sidebar whose edge the mouse has
@@ -45,7 +45,7 @@ export function createMouse({ selection, drag, navigation, redraw, widenTo, save
       if (button === 0 && !released) {
         pressed = hitAt(shown.hits, at, "run");
         edge = hitAt(shown.hits, at, "edge")?.edge;
-        if (small() && !pressed?.keeps) navigation.leave();
+        if (small() && !pressed?.keeps) leave();
         if (!isOnSide(at) && !pressed?.drag) selection.begin(point);
       } else if (selection.isDragged() && (button === 32 || released)) {
         selection.move(point);

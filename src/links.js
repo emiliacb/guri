@@ -43,6 +43,13 @@ export const withoutLinks = (text) => text.replace(EACH, (_, inside) => linkOf(i
 /** The headings of a text, in their order. The number of each one is its place here, in every screen. */
 export const headingsOf = (text) => parseMarkdown(text).filter(({ type }) => type === "heading").map(({ level, spans }) => ({ level, title: withoutLinks(spans.map((span) => span.text).join("")) }));
 
+/** The titles of a text, each with how far inside it is. One alone says nothing that the title of the page does not say. */
+export function outlineOf(text) {
+  const headings = headingsOf(text);
+  const top = Math.min(...headings.map(({ level }) => level));
+  return headings.length < 2 ? [] : headings.map(({ level, title }) => ({ title, depth: level - top }));
+}
+
 const linkable = (title) => title.replace(/[[\]|#]+/g, " ").replace(/\s+/g, " ").trim(); // so it can be written in a link
 const isSame = (one, other) => bare(linkable(one)) === bare(linkable(other));
 

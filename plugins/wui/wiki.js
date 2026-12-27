@@ -7,6 +7,7 @@ import { createPageBar } from "./format.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { linkAndEmbed, shownIn } from "./embeds.js";
+import { withHint } from "./tooltip.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { createPagePreviews } from "./previews.js";
@@ -67,22 +68,56 @@ export function createWiki(app, navigation, on) {
   });
   const writing = createWriting({ app, center, field, redraw: on.redraw });
 
-  /** The headings of the page, which a phone has over the text. */
-  const outlineNodes = (outline) => outline.map(({ title, depth }, i) => {
-    const node = Object.assign(element("div", "row channel stop", button("run", "open", element("span", "name", title))), { stop: `heading ${i}` });
-    node.classList.toggle("nested", depth > 0);
+  /** The titles of the page: a list at its side, or a button with it when there is no room. */
+  const titles = Object.assign(element("div", "outline"), { role: "navigation" }); // a nav would be taken for a sidebar
+  const list = element("div", "outline-list");
+  const opener = button("outline", "outline-button", icon("list", { size: 16 }));
+  opener.ariaLabel = titles.ariaLabel = "On this page";
+  opener.setAttribute("aria-haspopup", "menu");
+  titles.append(withHint(opener, "On this page"), element("h2", "", "On this page"), list);
+  let outline = [];
+  let read = 0;
+
+  const titleNode = ({ title, depth }, i) => {
+    const node = Object.assign(element("div", "stop", button("run", "outline-title", title)), { stop: `heading ${i}` });
     node.style.setProperty("--depth", depth);
     return node;
-  });
+  };
+
+  /** The titles of the text, as it is seen: in the field or read. */
+  function headings() {
+    const isWritten = field.isReady() && center.shown()?.page?.mode !== "preview";
+    return isWritten ? field.headings() : [...titles.parentNode?.querySelectorAll(".text > .stop") ?? []];
+  }
+
+  /** Marks the title that is read. */
+  function mark() {
+    const page = titles.closest(".page");
+    const all = page && !titles.hidden ? headings() : [];
+    if (!all.length) return;
+    const top = page.getBoundingClientRect().top + (parseFloat(getComputedStyle(page).scrollPaddingTop) || 0) + 48; // under what stays over the text
+    const isEnd = page.scrollHeight - page.clientHeight - page.scrollTop < 1;
+    read = center.reading(Math.max(0, all.findLastIndex((one) => one.getBoundingClientRect().top <= top)), all.length, isEnd, page.scrollTop > 0);
+    [...list.children].forEach((one, i) => {
+      one.classList.toggle("reading", i === read);
+      one.firstChild.ariaCurrent = i === read ? "location" : null;
+    });
+    const now = list.children[read];
+    if (now) list.scrollTop = Math.min(Math.max(list.scrollTop, now.offsetTop + now.offsetHeight - list.clientHeight), now.offsetTop); // scrollIntoView() would move the page too
+  }
+
+  function openTitles(from) {
+    const indent = String.fromCharCode(8195); // a space that a menu does not take away
+    const items = outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, checked: i === read, run() { center.run(`heading ${i}`); on.reveal(`heading ${i}`); on.redraw(); } }));
+    openMenu("On this page", [items], from, { from, close: on.close });
+  }
 
   const listNode = ({ title, rows }, list) => element("section", "", element("h2", "", title), ...rows.map((row, i) =>
     Object.assign(button("run", "stop linked", element("b", "", row.title), row.text ? element("span", "", row.text) : ""), { stop: `row ${list} ${i}`, title: row.title })));
 
   function pageNode() {
     const saves = element("div", "saves", Object.assign(plain("button small-button", "Cancel"), { act: "cancel" }), wrapped("ui-button", Object.assign(plain("button small-button primary", "Save"), { act: "save" })));
-    const mode = button("mode", "button small-button mode", element("span"), icon("chevron-down", { size: 12 }));
-    mode.setAttribute("aria-haspopup", "menu");
-    const acts = element("div", "page-acts stop", saves, mode);
+    const acts = element("div", "page-acts stop", saves, button("mode", "button small-button mode"));
     const late = element("div", "late", Object.assign(element("p", "problem"), { role: "alert" }));
     const body = element("section", "stop part body", element("div", "text"), element("div", "writer"), element("div", "about", Object.assign(button("run", "changed"), { key: "h" }), Object.assign(button("run", "changed verify", "Verify"), { key: "v" })), late);
     body.write = writing.start;
@@ -92,11 +127,11 @@ export function createWiki(app, navigation, on) {
     const bar = createPageBar(field);
     const header = Object.assign(element("header", "", element("h1"), acts, bar.node), { bar });
     new ResizeObserver(() => header.closest(".page")?.style.setProperty("--top", `${header.offsetHeight}px`)).observe(header); // what is written is never below it
-    return element("div", "", header, archived, element("details", "outline", element("summary", "", "On this page")), body);
+    return element("div", "", header, archived, body);
   }
 
-  function drawPage(node, { text: message, title, mode, body: { edited }, about, outline, archived: gone }, pages) {
-    const [top, archived, short, body] = node.children;
+  function drawPage(node, { text: message, title, mode, body: { edited }, about, archived: gone }, pages) {
+    const [top, archived, body] = node.children;
     archived.hidden = !gone;
     const [text, writer, foot, late] = body.children;
     const [says, verify] = foot.children;
@@ -109,7 +144,9 @@ export function createWiki(app, navigation, on) {
     writer.toggleAttribute("data-empty", !content.text);
     if (isNew(late, "problem", problem)) late.firstChild.textContent = problem;
     top.querySelector(".saves").classList.toggle("needed", isHalf);
-    top.querySelector(".mode span").textContent = center.modes.find(({ name }) => name === mode).title;
+    const turn = top.querySelector(".mode");
+    turn.textContent = mode === "preview" ? "Edit" : "Done";
+    turn.hidden = Boolean(gone); // an archived page is not saved
     top.firstChild.textContent = title;
     top.bar.node.classList.toggle("away", mode === "preview");
     if (mode !== "preview") top.bar.update();
@@ -119,8 +156,6 @@ export function createWiki(app, navigation, on) {
       for (const link of linkAndEmbed(app, text, previews, { inPage: true })) Object.assign(link, { stop: `link ${link.to}` }).classList.add("stop");
       [...text.children].filter(({ tagName }) => /^H\d$/.test(tagName)).forEach((heading, i) => { Object.assign(heading, { stop: `heading ${i}` }).classList.add("stop"); });
     }
-    short.hidden = !outline.length;
-    if (isNew(short, "rows", outline)) short.replaceChildren(short.firstChild, ...outlineNodes(outline));
     foot.hidden = !message.content.text;
     says.textContent = about;
     says.disabled = !edited;
@@ -128,20 +163,16 @@ export function createWiki(app, navigation, on) {
     place();
   }
 
-  function openModes(from) {
-    const { page } = center.shown();
-    const modes = center.modes.map(({ name, title }) => ({ title, checked: name === page.mode, run() { center.show(name); on.redraw(); } }));
-    openMenu("How you see this page", [[{ inside: modes, flat: true }]], from, { from, close: on.close });
-  }
-
   return {
-    /** The line of a heading in the field, if that is what is seen. */
-    heading: (i) => field.isReady() && center.shown().page?.mode !== "preview" ? field.heading(i) : undefined,
+    headings,
+    mark,
     /** @param {any} view what createCenter() has in shown(). The `note` goes after the text */
     draw(node, view, note) {
       if (!node.wiki) {
         node.wiki = element("div", "wiki", element("article", "", element("div"), element("div", "goal-lines"), element("p", "quiet"), element("div", "lists")));
+        node.wiki.append(titles);
         node.replaceChildren(node.wiki);
+        new ResizeObserver(mark).observe(node.wiki.firstChild);
       }
       const [article] = node.wiki.children;
       if (note.parentNode !== article) article.firstChild.after(note);
@@ -150,16 +181,28 @@ export function createWiki(app, navigation, on) {
       const work = app.work(app.state.channel);
       if (isNew(lists, "rows", page?.lists)) lists.replaceChildren(...(page?.lists ?? []).map(listNode));
       keep(open, page ? [page] : [], { key: ({ channel }) => channel, make: pageNode, update: (one) => drawPage(one, page, pages) });
+      outline = page?.outline ?? [];
+      titles.hidden = !outline.length;
+      if (isNew(titles, "rows", outline)) list.replaceChildren(...outline.map(titleNode));
       drawChats(chats, page?.chats ?? [], app);
+      requestAnimationFrame(mark);
       doing.hidden = !work;
       if (work && isNew(doing, "work", work.bot)) doing.replaceChildren(element("span", "pulse"), `${work.bot} is working on this page`);
     },
     /** @returns {boolean} whether the button was of a page */
     click(pressed) {
+      if (pressed.act === "outline") {
+        openTitles(pressed);
+        return true;
+      }
       if (["mode", "save", "cancel"].includes(pressed.act)) {
-        if (pressed.act === "mode") openModes(pressed);
+        const done = pressed.act === "mode" && center.shown().page.mode !== "preview";
+        if (done) {
+          center.show("preview");
+          on.redraw();
+        } else if (pressed.act === "mode") writing.start();
         else writing[pressed.act](center.shown().page.text);
-        if (pressed.act === "cancel") on.close();
+        if (pressed.act === "cancel" || done) on.close();
         return true;
       }
       return false;

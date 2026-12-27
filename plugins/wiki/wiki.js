@@ -5,7 +5,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal, excerptOf, hasAll, mentionsOf, plain, readJson, wordsIn } from "guri";
-import { MODES, headingsOf, linksIn, pageOf, plainText, withoutLinks } from "guri/ui";
+import { MODES, linksIn, pageOf, plainText, withoutLinks } from "guri/ui";
 
 const ROOT = "wiki";
 const FIRST_MODE = "preview"; // the one of MODES in which pages open for who did not choose
@@ -84,13 +84,6 @@ function trustOf({ message, parts, changed }, { settings }) {
   const { by, at } = last?.at >= changed?.at ? last : parts.length === 1 && message.content.upto !== undefined ? changed : {};
   const days = Number(settings?.days);
   return { edited: Boolean(message?.edited || last), verified: at && { by, at, ...(days > 0 && { until: at + days * DAY_MS }) } };
-}
-
-/** What there is in a text, by its headings. One alone says nothing that the title of the page does not say. */
-function outlineOf(text) {
-  const headings = headingsOf(text);
-  const top = Math.min(...headings.map(({ level }) => level));
-  return headings.length < 2 ? [] : headings.map(({ level, title }) => ({ title, depth: level - top }));
 }
 
 const linking = (pages) => pages.filter(({ messages }) => messages.some(({ content }) => content.text.includes("[[")));
@@ -181,7 +174,7 @@ export async function read({ channel }, who) {
     pages: rowsOf(pages),
     page: {
       ...(open?.gone && { archived: open.gone }), channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
-      body: { id: message?.id ?? null, ...body, edited }, changed, verified, mode: keptOf(who).mode, outline: outlineOf(body.text), lists: lists.filter(({ rows }) => rows.length),
+      body: { id: message?.id ?? null, ...body, edited }, changed, verified, mode: keptOf(who).mode, lists: lists.filter(({ rows }) => rows.length),
       chats: children.length ? (await call("GET /channels")).filter(({ id, progress }) => progress && children.includes(id)).map(({ id }) => id) : [],
     },
   };

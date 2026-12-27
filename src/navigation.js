@@ -7,6 +7,7 @@ import { ACROSS, STEP, createShortcuts, hints, moves } from "./keys.js";
 import { createPeeks } from "./peeks.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
+import { renameOf } from "./options.js";
 import { createQuoting } from "./quoting.js";
 import { createSecrets } from "./secrets.js";
 import { createSeeker } from "./seek.js";
@@ -40,13 +41,14 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(did: { text: string, undo?: () => void }) => void} [options.told] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, adds, told }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
   let picked; // the id of the message of a subchannel, selected with the arrows
   let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
+  let titled; // the field of another name over the conversation, in a UI that has no one of its own
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
   const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main, inSidebar: () => sides.isOpen() });
@@ -62,7 +64,18 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, peek: (channel) => peek(channel), whole, told, adds, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() } }),
+    app, go, edit, redraw, adds, told, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() } }),
+    /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
+    retitled(id) {
+      if (menu || id !== state.channel || center.covers()) return false;
+      retitle(id);
+      return true;
+    },
+    /** The ways to see the page that is open, for the options of its channel. */
+    modesOf(id) {
+      const { page } = (id === state.channel && center.shown()) || {};
+      return page && !page.archived ? [center.modes.map(({ name, title }) => ({ title, checked: name === page.mode, run() { center.show(name); redraw(); } }))] : [];
+    },
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   /** What copies the page of a channel, while it is the one that is open. */
@@ -71,7 +84,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     return channel === id && body.text ? () => copy(body.text, copier) : undefined;
   }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal" });
+  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: keys === "terminal" });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
@@ -92,8 +105,9 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** To a channel, or to the conversation with a person that is not there yet. */
   function go(channel) {
     if (editing.now() && channel !== state.channel) editing.leave(); // it is of the conversation that is left
+    if (channel !== state.channel) titled = undefined;
     if (typeof channel === "string") return void app.visit(channel).catch(warn).finally(redraw);
-    Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined, to: undefined });
+    Object.assign(state, { channel, scroll: (erased.times = 0), center: undefined, beside: undefined, to: undefined });
   }
 
   /** To the message that another one quotes, also if it is older than the ones that are here. */
@@ -135,8 +149,15 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     drawer.chosen = 0;
   }
 
+  /** Writes another name of the channel on the screen over the conversation. */
+  function retitle(id) {
+    release();
+    titled = { ...renameOf(app, id, edit), title: true };
+  }
+
   /** Closes the small field that is open. A sidebar goes back to the row that was getting a name, and without one it gives up the keys. */
   function leave() {
+    titled = undefined;
     sides.leaveName();
     center.leaveName();
     seeker.leave();
@@ -162,7 +183,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   const openList = () => lists.find(({ shown }) => shown());
 
   /** The small field that is open, apart from the one of the messages: the `start` of its text, a `hint`, and whether it is for the `place`. It is the same object until it is closed. */
-  const small = () => sides.naming() ?? center.naming() ?? seeker.asked();
+  const small = () => titled ?? sides.naming() ?? center.naming() ?? seeker.asked();
 
   // ─── What the keys do with the text ────────────────────────────────────────────────────────────
 
@@ -273,7 +294,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
    */
   function turn(step) {
     const now = sides.where() ?? (center.hasKeys() ? "center" : "text");
-    const has = { text: center.hasInput(), left: true, center: !center.hasInput() || center.shown()?.kind === "pages", right: true };
+    const has = { text: center.hasInput(), left: true, center: !center.hasInput() || center.shown()?.kind === "pages" || Boolean(center.beside()), right: true };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
     const next = parts.at((parts.indexOf(now) + step) % parts.length);
     release();
@@ -340,8 +361,10 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** The `part` where the keys are, what there is to know there, and some of its keys. */
   function whereabouts() {
     if (secrets.asking()) return { part: "Account", ways: hints({ enter: "saves", escape: "cancels" }) };
+    if (titled) return { part: "Another name", ways: hints({ enter: "renames it", escape: "cancels" }) };
     if (seeker.asked()) return { part: seeker.asked().heading ?? "Search", ways: hints({ enter: "goes", "up down": "choose", escape: "cancels" }) };
     if (sides.isOpen()) return sides.hints();
+    if (center.naming()?.fields) return { part: center.naming().hint, ways: hints({ enter: "goes on", escape: "cancels" }) };
     if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: hints({ enter: center.naming().renames ? "renames it" : "creates it", escape: "cancels" }) };
     const [first, ...others] = ways() ?? [];
     if (editing.now() && first) return { part: first.text, ways: others };
@@ -411,19 +434,21 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** Enter in the small field. Without a name nothing happens, and it stays open if something is wrong. */
   async function finish(text) {
     if (seeker.asked()) return seeker.finish();
-    const asked = center.naming() ?? sides.naming();
+    const asked = titled ?? center.naming() ?? sides.naming();
     const name = text.trim();
     if (!name || !asked || asked.sent) return;
     asked.sent = true;
     const saved = await asked.save(name);
     asked.sent = false;
     for (const part of [sides, center]) if (saved && asked === part.naming()) part.leaveName();
+    if (saved && asked === titled) titled = undefined;
     redraw();
   }
 
   /** What the mouse and the small fields do, and then everything is drawn again. */
   const drawn = Object.fromEntries(Object.entries({
     click: sides.click, enter: sides.enter, unfold: sides.unfold, grow: sides.grow, choose: sides.choose, menu: sides.menu, askName: sides.askName, finish, leave, home,
+    retitle,
     /** A click on a subchannel. */
     open(channel) {
       release();

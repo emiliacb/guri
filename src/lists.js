@@ -1,6 +1,5 @@
 /** What each part of the sidebars shows, as rows. What is done with them is in sidebar.js. The browser loads this file too. */
 import { frontOf, isFolded, moved } from "./arrangement.js";
-import { hasGoal, hasProgress } from "./jobs.js";
 import { pageRows } from "./pages.js";
 import { byId, channelIn, titleOf, viewOf } from "./view.js";
 
@@ -15,14 +14,15 @@ const WHOSE = "whose work"; // the id of the row that chooses the agent
  * @param {(items: any[], isOpen: (item: any) => boolean) => any[]} options.tree
  * @param {() => { tabs: any[], rows: any[], note: string }} options.work
  * @param {(one: any) => boolean} options.isNew
+ * @param {(place: any) => boolean} options.isChat whether it is with the work of the agents, and so not with the conversations
+ * @param {(chat: any) => boolean} options.calls whether one of those has something for the person
  * @param {(channel: number) => void} options.go
  * @param {(path: string) => void} options.view
  * @param {any} [options.pages]
  * @param {() => string | undefined} options.centerOpen the path of the view that is in the center
  */
-export function createLists({ app, parts, channels, tree, work, isNew, go, view, pages, centerOpen }) {
+export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, pages, centerOpen }) {
   const { state } = app;
-  const isChat = (one) => hasProgress(one) && hasGoal(one);
 
   /** What opens a favorite: a conversation, a chat or a page. */
   function favorites() {
@@ -45,7 +45,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, go, view,
   function agents() {
     const { tabs, rows, note, isOpen } = work();
     const bar = { id: WHOSE, apart: "whose", name: "", title: "Whose work", tabs };
-    return { rows: tabs.length > 1 ? [bar, ...rows] : rows, note, isOpen, count: app.places().filter(isChat).filter(({ progress }) => !["done", "archived"].includes(progress.state)).length, news: tabs.some(({ news }) => news) };
+    return { rows: tabs.length > 1 ? [bar, ...rows] : rows, note, isOpen, count: app.places().filter(isChat).filter(({ progress }) => !["done", "archived"].includes(progress?.state)).length, news: app.places().some((one) => isChat(one) && calls(one)) };
   }
 
   function pagesOf(part, visible) {
@@ -126,7 +126,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, go, view,
   function openIn(groups) {
     const rows = groups.flatMap((group) => [...group.heads, ...group.rows]);
     const favorite = rows.find(({ apart, channel }) => apart === "favorite" && channel === state.channel);
-    if (favorite && !state.center && state.favorite === state.channel) return favorite;
+    if (favorite && !state.center && !state.beside && state.favorite === state.channel) return favorite;
     const center = centerOpen();
     if (center) return rows.findLast((row) => row.link === center || (row.apart === "page" && row.id === state.channel));
     return rows.find(({ id }) => id === state.channel) ?? groups.flatMap(({ rows: all, isOpen }) => all.filter((row) => !row.header && !row.naming && !row.apart && isOpen(row))).at(-1) ?? favorite;
