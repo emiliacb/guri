@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
+import { arranged, changed, sidePartsOf } from "../../src/arrangement.js";
 import { createSidebars } from "../../src/sidebar.js";
 
 let app, sides, did;
@@ -11,59 +12,42 @@ beforeEach(() => {
   const places = [{ id: 1, name: "#sales" }, { id: 2, name: "#sales/may" }, { id: 3, name: "#wiki" }, { id: 4, name: "#wiki/trip" }, { id: 5, name: "#zoo" }, { id: 6, name: "@guri" }].map((one) => ({ usual: "all", ...one }));
   const fresh = new Set();
   app = {
-    state: { channel: 5, person: "emilia" }, known: places, fresh, views: () => views, view: () => ({ items: [], loaded: true }), me: () => ({}), agents: () => [{ name: "emilia", model: null }, { name: "ana", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }],
+    state: { channel: 5, person: "emilia" }, known: places, fresh, views: () => views, view: () => ({ items: [], loaded: true }), me: () => ({ sidebars: { favorites: [] } }), agents: () => [{ name: "emilia", model: null }, { name: "ana", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }],
     places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", work() {}, unseen: (id) => Number(fresh.has(id)), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
   };
   const say = (what) => (...given) => { did.push([what, ...given].join(" ")); return Promise.resolve(); };
-  sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), mine: () => [[{ title: "Settings", run: say("settings") }], [{ title: "Log out", run: say("quit") }]], whole: true });
+  sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), pages: { add() {}, naming: () => undefined }, mine: () => [[{ title: "Settings", run: say("settings") }], [{ title: "Log out", run: say("quit") }]] });
 });
-const titles = (where = "left") => sides.sidebar(where).rows.map(({ title }) => title);
+const PARTS = ["part", "whose", "me"];
+/** The rows without the titles of the parts. */
+const rowsOf = (where = "left") => sides.sidebar(where).rows.filter(({ apart }) => !PARTS.includes(apart));
+const titles = (where) => rowsOf(where).map(({ title }) => title);
 const chosen = () => { const { rows, chosen: at } = sides.sidebar("left"); return rows[at]?.title; };
 
-test("the views of the center are links over the channels, and the person is below them", () => {
-  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
-  expect(sides.sidebar("left").tabs.map(({ title }) => title)).toEqual(["Channels", "Notes"]);
-  const { rows, current } = sides.sidebar("left");
-  expect(rows[current].title).toBe("#zoo");
-  app.state.center = { path: "GET /wiki" };
-  expect(sides.sidebar("left").current).toBe(1);
-});
-
-test("the channels of a view that the screen shows nowhere are with the others", () => {
-  const { rows } = createSidebars({ app }).sidebar("left");
-  expect(rows.map(({ title }) => title)).toContain("#wiki");
-});
-
-test("what is new in the channels that a view shows is a mark in its link", () => {
+test("what is new in the channels that a view shows is a mark in its title", () => {
   app.fresh.add(4);
   expect(sides.sidebar("left").rows.filter(({ news }) => news).map(({ title }) => title)).toEqual(["Wiki"]);
   expect(sides.news()).toEqual({ left: true, right: false });
 });
 
 test("the chats are at the right by their part, and not with the conversations", () => {
-  sides.enter("right");
-  expect(sides.sidebar("right")).toMatchObject({ rows: [], onBar: true });
-  for (const key of ["down", "up", "right", "left"]) sides.press(key);
-  expect(sides.where()).toBe("right");
-  sides.close();
   app.known.push(...withGoals({ id: 7, name: "@guri/publish it", usual: "all", progress: chat("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", progress: chat("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", progress: chat("guri", "archived", { result: "ready" }) }));
-  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
+  expect(titles()).toEqual(["#sales", "#zoo", "@ana", "@guri"]);
   expect(titles("right")).toEqual(["prices", "Waiting", "Archived"]);
   app.fresh.add(7);
   expect(sides.news()).toEqual({ left: false, right: true });
 
-  sides.enter("right");
-  sides.press("down");
+  sides.enter("right", "/waiting");
   sides.press("down");
   sides.press("enter");
   expect(titles("right")).toEqual(["prices", "Waiting", "Archived", "texts"]);
   sides.press("down");
   sides.press(" ");
   expect(did).toEqual(["go 9"]);
-  sides.press("down");
+  sides.enter("right", "whose work");
   sides.press("right");
   expect(titles("right")).toEqual(["guri", "Waiting", "Archived", "texts"]);
-  expect(sides.sidebar("right").tabs.map(({ title, current }) => title + (current ? "*" : ""))).toEqual(["All", "guri*", "claude"]);
+  expect(sides.sidebar("right").rows.find(({ apart }) => apart === "whose").tabs.map(({ title, current }) => title + (current ? "*" : ""))).toEqual(["All", "guri*", "claude"]);
   sides.press("tab");
   expect(sides.sidebar("left").focused).toBe(true);
 });
@@ -93,25 +77,20 @@ test("a chat can be stopped while it works, and archived until it is", () => {
   expect(sides.options("right", "/archived").flat().map(({ title }) => title)).toEqual(["Fold"]);
 });
 
-test("the arrows go through the links and the person, and Enter opens each one", () => {
-  sides.enter("left");
-  expect(chosen()).toBe("#zoo");
-  for (const key of ["up", "up", "up"]) sides.press(key);
-  expect(chosen()).toBe("Wiki");
-  sides.press(" ");
-  expect([did.join(), sides.isOpen()]).toEqual(["view GET /wiki", true]);
-  sides.enter("left", 1);
+test("the arrows go through the titles and the person, and Enter opens each one", () => {
+  sides.enter("left", "part GET /wiki");
   sides.press("up");
-  expect(sides.sidebar("left").onBar).toBe(true); // the tabs are between the links and the channels
-
+  expect(chosen()).toBe("Board");
+  sides.press("enter");
+  expect(did.join()).toBe("view GET /board");
   sides.enter("left", "me");
   expect(sides.press("m")).toBe(false); // nothing moves it, so it is for the text
   sides.enter("left", "me");
   sides.press("enter");
-  expect(sides.question().items.map(({ title }) => title)).toEqual(["Settings", "Log out"]);
-  sides.press("down");
+  expect(sides.question().items.map(({ title }) => title)).toEqual(["Settings", "Put all as at first", "Log out"]);
+  sides.press("up");
   sides.press("enter");
-  expect([did.at(-1), sides.isOpen()]).toEqual(["quit", true]);
+  expect(did.at(-1)).toBe("quit");
 });
 
 test("a channel moves only among the ones of its level", () => {
@@ -121,7 +100,7 @@ test("a channel moves only among the ones of its level", () => {
 });
 
 test("a click does the same, and the keys stay in the text", () => {
-  sides.click("left", "link GET /board");
+  sides.click("left", "part GET /board");
   expect(did).toEqual(["view GET /board"]);
   sides.click("left", "me");
   sides.pick(0);
@@ -140,11 +119,11 @@ test("a subchannel without a goal is with the conversations, also if it was a ch
   expect(titles()).not.toContain("june");
   expect(sides.options("left", 9).flat().map(({ is }) => is)).toContain("rename");
   app.fresh.add(9);
-  expect([sides.news(), sides.sidebar("right").rows[1].news]).toEqual([{ left: true, right: false }, undefined]);
+  expect([sides.news(), rowsOf("right")[1].news]).toEqual([{ left: true, right: false }, undefined]);
   app.fresh.delete(9);
   app.state.channel = 8;
   app.fresh.add(8);
-  expect([sides.news(), sides.sidebar("right").rows[0].news]).toEqual([{ left: false, right: true }, true]);
+  expect([sides.news(), rowsOf("right")[0].news]).toEqual([{ left: false, right: true }, true]);
   app.state.channel = 7;
   expect(sides.near(1, true)).toBe(8);
   app.fresh.delete(8);
@@ -158,29 +137,30 @@ test("a subchannel without a goal is with the conversations, also if it was a ch
 });
 
 test("over the chats of an agent is its conversation, the same one as at the left", async () => {
-  const row = () => sides.sidebar("right").rows[0];
-  expect(sides.sidebar("right")).toMatchObject({ rows: [], note: "No chats with a goal yet" });
+  const row = () => rowsOf("right")[0];
+  const note = () => sides.sidebar("right").groups[0].note;
+  expect([titles("right"), note()]).toEqual([[], "No chats with a goal yet"]);
   app.state.only = "claude"; // nobody wrote to it yet
-  expect(sides.sidebar("right")).toMatchObject({ note: "claude has no chats with a goal yet", rows: [{ part: "chat", title: "claude", text: "No messages yet" }] });
+  expect(note()).toBe("claude has no chats with a goal yet");
+  expect(row()).toMatchObject({ part: "chat", title: "claude", text: "No messages yet" });
   app.state.only = "guri";
   expect(row()).toMatchObject({ part: "chat", title: "guri" });
-  sides.enter("right");
-  expect(sides.sidebar("right").chosen).toBe(0);
+  sides.enter("right", row().id);
   sides.press("enter");
   expect(did).toEqual([`go ${row().id}`]);
   app.state.channel = row().id;
-  expect(sides.sidebar("right").current).toBe(0);
+  expect(sides.sidebar("right").rows[sides.sidebar("right").current]).toMatchObject({ part: "chat" });
   expect(sides.sidebar("left").rows[sides.sidebar("left").current].title).toBe("@guri");
 });
 
 const inside = (count, above = "#sales", from = 100) => Array.from({ length: count }, (_, i) => ({ id: from + i, name: `${above}/s${i}`, usual: "all" }));
-const below = () => titles().slice(2, -1);
+const below = () => sides.sidebar("left").groups.find(({ front }) => front === "channels").rows.map(({ title }) => title);
 const press = (...keys) => keys.forEach((key) => sides.press(key));
 
 test("a channel shows five of what it has inside, also the open one and all with something new, and how many there are", () => {
   app.known.push(...inside(7));
   app.state.channel = 1;
-  expect(below()).toEqual(["#sales", "may", "s0", "s1", "s2", "s3", "Show all", "#zoo", "@ana", "@guri"]);
+  expect(below()).toEqual(["#sales", "may", "s0", "s1", "s2", "s3", "Show all", "#zoo"]);
   expect(sides.sidebar("left").rows.find(({ title }) => title === "Show all").count).toBe(8);
   app.state.channel = 106;
   expect(below().slice(1, 7)).toEqual(["may", "s0", "s1", "s2", "s6", "Show all"]);
@@ -208,8 +188,6 @@ test("Show all gives the list to that channel, with the keys, and Left gives it 
   sides.click("left", "/archive of a channel");
   expect(below().slice(-3)).toEqual(["Archived", "old", "old/one"]);
 
-  app.fresh.add(6);
-  expect(sides.sidebar("left").rows.find(({ back }) => back).alert).toBe(true);
   sides.click("left", 100);
   sides.unfold("left", 100);
   sides.click("left", "all 100");
@@ -219,7 +197,7 @@ test("Show all gives the list to that channel, with the keys, and Left gives it 
   expect(chosen()).toBe("s0");
   expect(below()[0]).toBe("#sales");
   app.state.channel = 5; // somebody went out of it
-  expect(below()).toEqual(["#sales", "#zoo", "@ana", "@guri"]);
+  expect(below()).toEqual(["#sales", "#zoo"]);
 });
 
 test("what is archived is seen while it has something new, and one that has all the list is not in it", () => {
@@ -243,7 +221,8 @@ test("what is archived is seen while it has something new, and one that has all 
 test("a subchannel that is left below the last one that is seen goes before the first one that is not", () => {
   app.known.push(...inside(7));
   app.state.channel = 1;
-  sides.click("left", 100, { index: 8 });
+  const { rows } = sides.sidebar("left");
+  sides.click("left", 100, { index: rows.findIndex(({ title }) => title === "s3") + 1 });
   expect(did).toEqual(['PATCH /channels/:channel {"channel":100,"before":104}']);
 });
 
@@ -258,14 +237,15 @@ test("the pages of an open wiki are rows with a parent, which the arrows go in a
   const pages = [{ channel: 3, title: "Wiki", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }, { channel: 10, title: "Food", depth: 1 }];
   app.view = (path) => (path === "GET /wiki" ? { pages, loaded: true } : { items: [], loaded: true });
   app.state.unfolded = {};
+  app.me = () => ({ sidebars: { favorites: [], places: changed(arranged(undefined, sidePartsOf(views)), { part: "GET /wiki", folded: false }) } });
   app.state.channel = 4;
   let naming;
-  sides = createSidebars({ app, go() {}, view() {}, whole: true, mine: () => [], pages: { add() {}, naming: () => naming } });
+  sides = createSidebars({ app, go() {}, view() {}, mine: () => [], pages: { add() {}, naming: () => naming } });
   sides.enter("left");
   const goes = (key) => { sides.press(key); return chosen(); };
   expect(chosen()).toBe("Trip");
   expect([goes("right"), goes("left"), goes("left"), goes("left")]).toEqual(["Food", "Trip", "Trip", "Wiki"]);
-  expect([goes("down"), goes("right"), goes("right")]).toEqual(["Trip", "Trip", "Food"]);
+  expect([goes("down"), goes("down"), goes("right"), goes("right")]).toEqual(["Wiki", "Trip", "Trip", "Food"]);
   expect(sides.sidebar("left").asks).toBe(false);
   naming = { inside: 4 };
   expect(sides.sidebar("left").asks).toBe(true);

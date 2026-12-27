@@ -12,15 +12,14 @@ const terminal = createTerminal(guri);
 const { boxOf, cdp, click, has, mouse, press, shows, still, value } = browser;
 
 const say = (name) => guri.dispatch({ channel: guri.enter(`@${name}`, "emilia"), author: "emilia", content: { text: "hello" } });
-/** All the conversations go by time again, and none is pinned. */
+/** All the conversations go by time again. */
 async function reset() {
   for (const name of ["helper", "ana", "guri"]) {
-    guri.editChannel(guri.enter(`@${name}`, "emilia"), { pinned: false }, "emilia");
     await Bun.sleep(3);
     say(name);
   }
 }
-const order = () => guri.channelsOf("emilia").filter(({ path }) => /^[a-z]+\/emilia$/.test(path)).map(({ path, pinned }) => path.split("/")[0] + (pinned ? "!" : "")).join(" ");
+const order = () => guri.channelsOf("emilia").filter(({ path }) => /^[a-z]+\/emilia$/.test(path)).map(({ path }) => path.split("/")[0]).join(" ");
 const isOrder = (wanted) => until(() => order() === wanted, order);
 
 beforeAll(async () => {

@@ -31,7 +31,7 @@ export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } fr
 export { FIRST, WEEK, checkedOf, placeBefore, seenOf } from "./filters.js";
 export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withChats } from "./jobs.js";
 export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
-export { HOLD_MS, canPin, optionsHere, renameOf, renamesHere } from "./options.js";
+export { optionsHere, renameOf, renamesHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { critterOf } from "./critters.js";
 export { colorOf, isAgent } from "./who.js";

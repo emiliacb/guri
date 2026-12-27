@@ -29,7 +29,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
   function favorites() {
     const rows = (app.me().sidebars?.favorites ?? []).map((id) => byId(app.places(), id)).filter(Boolean).map((place) => {
       const kind = viewOf(app.views(), place.name)?.kind;
-      return { ...place, pinned: undefined, id: `favorite ${place.id}`, channel: place.id, apart: "favorite", isPage: kind === "pages", title: titleOf(app.views(), place.name), unseen: app.unseen(place.id), says: "opens it", does() {
+      return { ...place, id: `favorite ${place.id}`, channel: place.id, apart: "favorite", isPage: kind === "pages", title: titleOf(app.views(), place.name), unseen: app.unseen(place.id), says: "opens it", does() {
         go(place.id);
         state.favorite = place.id; // the row that was opened is the one that is marked
       } };
@@ -39,7 +39,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
 
   function conversations(kind) {
     const { items, isOpen, isShort, root } = channels(kind);
-    const marked = items.map((item) => ({ ...item, pinned: undefined, failed: app.hasFailed(item.id), unseen: app.unseen(item.id) }));
+    const marked = items.map((item) => ({ ...item, failed: app.hasFailed(item.id), unseen: app.unseen(item.id) }));
     return { rows: tree(marked, isOpen), isOpen, isShort, root, count: marked.filter(({ empty, does, header, bottom }) => !empty && !does && !header && !bottom).length, news: marked.some(isNew) };
   }
 
