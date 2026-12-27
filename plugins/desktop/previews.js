@@ -35,7 +35,7 @@ export function createWindowPreviews({ app, window, redraw }) {
 
   return {
     /** What the field asks for. The number is a text, because it can be larger than the ones of JavaScript. */
-    answer: async ({ number, path }) => window.send({ answer: { number, card: await previews.ask(addressIn(path)) } }),
+    answer: async ({ number, path, draft }) => window.send({ answer: { number, draft, card: await previews.ask(addressIn(path)) } }),
     /** Of a page that is read. Nothing until it is known, and null if there is none. */
     card(address) {
       previews.ask(address);

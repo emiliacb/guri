@@ -137,9 +137,11 @@ impl Default for Ui {
     fn default() -> Self {
         let previews = Rc::<RefCell<HashMap<String, Image>>>::default();
         let mut note = field::Field::new(NOTE, "", style_of);
-        let own = previews.clone();
-        note.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         let mut draft = field::Field::new(DRAFT, "", style_of);
+        for field in [&mut note, &mut draft] {
+            let own = previews.clone();
+            field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
+        }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
         Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), keys: Value::default(), handle: None, headless: false, width: Cell::new(0.0), seen: [0.0; 2] }
     }
@@ -169,7 +171,7 @@ impl HasField for Ui {
         say(json!({ "act": [NOTE, "follow", link] }));
     }
     fn request(&mut self, number: u64, _: &str, path: &str, _: &str, _: &mut Tx) {
-        say(json!({ "asks": { "number": number.to_string(), "path": path } }));
+        say(json!({ "asks": { "number": number.to_string(), "path": path, "draft": self.shows_draft } }));
     }
     fn text_changed(&mut self, _: &mut Tx) {
         if self.shows_draft {
@@ -303,7 +305,9 @@ impl Ui {
                 },
                 "answer" => if let Ok(number) = string(value, "number").parse() {
                     let card = value.get("card").map(Value::to_string);
+                    let shown = std::mem::replace(&mut self.shows_draft, value.get("draft").and_then(Value::as_bool) == Some(true)); // each field has its own numbers
                     options::answered(self, number, card.as_deref(), tx);
+                    self.shows_draft = shown;
                 },
                 "marks" => self.note.shows_marks = value.as_bool() == Some(true),
                 "put" => if value.get("n").and_then(Value::as_u64) == Some(self.edits) {

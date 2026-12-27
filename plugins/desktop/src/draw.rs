@@ -4,7 +4,7 @@ use std::cell::Cell;
 use rune::rune_json::{Value, json};
 use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
-use rubric_window::{HAS_CORE, cards, field};
+use rubric_window::{HAS_CORE, cards, field::{self, HasField}};
 
 use crate::chord::chord;
 use crate::drag;
@@ -255,7 +255,7 @@ impl Drawing<'_> {
             "card" => {
                 let theme = &self.ui.note.theme;
                 let below = cards::Below { path: string(node, "path").into(), words: string(node, "words").into(), target: string(node, "target").into() };
-                cards::draw::<Ui>(&self.ui.note, below, if self.dark { &theme.dark } else { &theme.light }, false)
+                cards::draw::<Ui>(self.ui.field(), below, if self.dark { &theme.dark } else { &theme.light }, false)
             }
             "icon" => match self.ui.icons.get(string(node, "name")) {
                 Some(icon) => rune::icon(icon, size),
