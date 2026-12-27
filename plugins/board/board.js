@@ -37,6 +37,12 @@ export async function board(_, who) {
   return { kind: "board", title: "Board", filters: { chosen: chosenBy(who), path: "PUT /board/filters" }, columns: Object.entries(COLUMNS).map(([column, title]) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: column }, as: "channel" }, cards: inTurn(chats.filter(({ progress }) => progress.column === column)).map((chat) => cardOf(chat, told.get(chat.id))) })) };
 }
 
+/** GET /board/short, which asks no model for summaries: a sidebar can show it all day. */
+export async function short(_, { call }) {
+  const chats = (await call("GET /channels")).filter(({ progress }) => progress);
+  return { rows: Object.entries(COLUMNS).map(([column, title]) => ({ id: column, title, count: chats.filter(({ progress }) => progress.column === column).length })) };
+}
+
 export async function settings(_, { call, settings }) {
   const models = await call("model/offered");
   return {

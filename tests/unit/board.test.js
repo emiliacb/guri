@@ -27,6 +27,8 @@ test("the chats of a person are cards, in the column of what happens with them, 
   const titles = async (who = emilia) => (await who.ask("GET /board")).columns.map(({ cards }) => cards.map(({ title }) => title).sort());
   const has = async (all) => { let seen; await until(async () => Bun.deepEquals(seen = await titles(), all), () => `${JSON.stringify(all)}, and not ${JSON.stringify(seen)}`); };
   await has([[], ["slow"], ["check"], ["page"]]);
+  const counts = async (who) => (await who.ask("GET /board/short")).rows.map(({ title, count }) => [title, count]);
+  expect([await counts(emilia), await counts(ana)]).toEqual([1, 0].map((one) => [["To do", 0], ["In progress", one], ["Blocked", one], ["Done", one]]));
   const { cards } = (await emilia.ask("GET /board")).columns[2];
   expect(cards).toEqual([{ id: idOf("check"), title: "check", text: "check is right", note: "Is it blue?", agent: "guri", live: false, needs: true, since: expect.any(Number), last: expect.any(Number), actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: idOf("check") } }] }]);
 
