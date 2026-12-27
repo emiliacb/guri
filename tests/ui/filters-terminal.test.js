@@ -45,6 +45,24 @@ test("a card that is left on another one takes its place, and the order is by ha
   await until(async () => (await kept()).sort === "hand");
 });
 
+test("a card goes where the line is, also between two others, and stays if it is left on itself", async () => {
+  await click("Name", { after: "Order" });
+  await inOrder("bread is bought", "milk is bought", "salt is bought", "tea is bought");
+  const spot = (text, down = 0, right = 0) => {
+    const rows = seen().split("\n");
+    const row = rows.findIndex((one) => one.includes(text));
+    return [rows[row].indexOf(text) + 1 + right, row + 1 + down].join(";");
+  };
+  const carry = async (from, to) => { for (const key of [`0;${from}M`, `32;${from.replace(/\d+$/, (row) => Number(row) + 1)}M`, `32;${to}M`, `0;${to}m`]) await press(`\x1b[<${key}`); };
+  await carry(spot("bread is"), spot("bread is", 0, 18)); // out of its words and back
+  expect(await kept()).toMatchObject({ sort: "name" });
+  await carry(spot("bread is"), spot("milk is", 1)); // the row between two cards
+  await sees("◉ By hand");
+  await inOrder("milk is bought", "bread is bought", "salt is bought", "tea is bought");
+  await carry(spot("tea is"), spot("milk is", 1, 15));
+  await inOrder("milk is bought", "tea is bought", "bread is bought", "salt is bought");
+});
+
 test("the keys go over the filters and to a day of the calendar", async () => {
   await click("≡ Filters");
   await click("≡ Filters");

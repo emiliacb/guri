@@ -56,7 +56,10 @@ function cardLines({ id, title, text, note, agent, mark, since, live, held, imag
     ...says.slice(0, NOTE_ROWS).map((row, i) => paint(note ? 39 : 90, i === NOTE_ROWS - 1 && says.length > NOTE_ROWS ? fit(`${row}…`, width - 2) : row)),
     ...(image ? [paint(90, "▣ An image")] : link ? [paint(90, short(clean(link), width - 2))] : []),
   ];
-  return { index: id, rows: [...rows.map((row) => rowOf({ text: row, run: () => run(id), ...(drag && { drag: { ...drag, id } }) })), ""] };
+  return { index: id, rows: [
+    ...rows.map((row) => rowOf({ text: textOf(filled(row, width)), run: () => run(id), ...(drag && { drag: { ...drag, id } }) })),
+    rowOf({ text: " ".repeat(width), ...(drag && { drag: { ...drag, after: true } }) }),
+  ] };
 }
 
 /** Some lists next to each other, or one below the other if they would be narrower than `least`. `draw` gives the lines of one, as wide as it can be. */
@@ -81,10 +84,10 @@ const boardLines = ({ columns, filters }, width, on) => beside(columns, width, C
   const drag = (drop || filters) && { where: "center", index };
   const slot = slotOf(cards, index, on.dragged);
   const lines = [
-    { rows: [rowOf({ text: paint(on.dragged?.over === index ? 7 : 1, fit(clean(title), size - 1)), ...(drag && { drag: { ...drag, at: 0 } }) }), ""] },
+    { rows: [paint(on.dragged?.over === index ? 7 : 1, fit(clean(title), size - 1)), " ".repeat(size)].map((text) => rowOf({ text, ...(drag && { drag: { ...drag, at: 0 } }) })) },
     ...(cards.length ? cards.map((card, at) => cardLines(card, size, on, drag && { ...drag, at })) : [{ rows: [paint(90, "Nothing"), ""] }]),
   ];
-  return slot === undefined ? lines : lines.with(slot, { ...lines[slot], rows: lines[slot].rows.with(-1, paint(36, "─".repeat(size - 1))) });
+  return slot === undefined ? lines : lines.with(slot, { ...lines[slot], rows: lines[slot].rows.with(-1, { ...lines[slot].rows.at(-1), text: paint(36, "─".repeat(size - 1)) + " " }) });
 });
 
 /** What the mouse does in the areas of a board, from a column to the one after the last: a card can be left in a column while they are next to each other, and the panel has its own wheel. */
