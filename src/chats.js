@@ -22,12 +22,12 @@ const COLUMNS = ["to do", "in progress", "blocked", "done"];
 /** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number }} End how an agent said that its chat ended, or the time that it waits for */
 /** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Chat `rows` are its messages with a text */
 /**
- * What a screen shows of a chat. `step` is a line of what happens with it, `host` where it runs if there is more than one place, `since` when that state started, `waits` the chats that it waits for, and `until` the time.
+ * What a screen shows of a chat. `step` is a line of what happens with it, `host` where it runs if there is more than one place, `since` when that state started, `waits` the chats that it waits for, `until` the time, and `queued` why it did not start yet if nothing else holds it.
  * What is todo or waiting goes on alone: the first has not started, and the other waits for a time or for the chats that it opened. What was stopped only goes on when somebody writes in it.
  * One is done when its goal was met, and archived when it was put away, met or not, with the agent that did it in `step`: it has a `result`, which can be empty, only if it was met.
  * `column` is the one of a board: to do until its agent has worked, and blocked while it needs the person, waits or was stopped. A status with the
  * name of one puts it there until something new happens. In done, a person says that its goal was met, and taking a done one out opens it again.
- * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "todo" | "waiting" | "stopped" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, host?: string, since: number, waits: number[], until?: number, result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} Progress
+ * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "todo" | "waiting" | "stopped" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, host?: string, since: number, waits: number[], until?: number, queued?: import("./machines.js").Queued, result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} Progress
  */
 
 /** The path of a new channel inside another one, whose name is the first words of a text. */
@@ -130,6 +130,8 @@ export function createChats(guri) {
     if (stop) return row("stopped", `Stopped by ${stop.content.by}${behind(channel)}`, stop.at);
     const state = guri.stateOf(agent, channel);
     const work = next(state);
+    const key = stateKey(agent, channel);
+    if (work && !guri.isWorking(key)) return row("todo", "", startOf(askedIn(work.rows)), { queued: guri.queueOf(key) });
     if (work) return row("working", work.type === "tool" ? `Using ${work.open.call.name}` : "Thinking", startOf(askedIn(work.rows)));
     const held = heldBy(chat, state);
     const running = held.filter((one) => !isArchived(known.get(one)));
@@ -207,7 +209,7 @@ export function createChats(guri) {
     // Together, so closing in the middle does not leave a channel without what has to be done in it.
     const channel = guri.db.transaction(() => {
       const id = guri.channelId(path);
-      guri.sql("UPDATE channels SET goal = ? WHERE id = ?", goal, id);
+      guri.startGoal(id, goal);
       guri.dispatch({ channel: from, author, content: { text: "opened a chat", child: id } });
       guri.dispatch({ channel: id, author, content: { text, ...sent, [SAVED]: { from, waits } } });
       return id;
@@ -252,10 +254,10 @@ export function createChats(guri) {
 
   /** An agent stops a chat that it opened, as a person stops a turn. */
   async function stop(named, who) {
-    const { agent, channel } = openedBy(named, who);
-    const turn = guri.turns.get(stateKey(agent, channel));
+    const { channel } = openedBy(named, who);
+    const [turn] = guri.turnsIn(channel);
     if (!turn) throw new Fatal(`${guri.channelPath(channel)} is not working now`);
-    turn.stop.abort(who.bot);
+    turn.stop(who.bot);
     await Bun.sleep(0); // so its turn ended, and what is sent to it now comes after
     return stopOf(known.get(channel)) ? "Stopped. What it did is still there." : "It stopped what it was doing, and goes on with what a person had written in it.";
   }
@@ -290,7 +292,7 @@ export function createChats(guri) {
     const { opening } = known.get(channel);
     const as = column === "done" ? "done" : skips ? "skipped" : undefined;
     release(channel);
-    guri.change("channels", channel, by, ...(skips ? [{ skipped: false }, { skipped: true }] : [{ archived: false }, { archived: true }]), () => guri.sql("UPDATE messages SET content = jsonb_set(content, '$.archived', jsonb(?)) WHERE id = ?", JSON.stringify({ id: guri.lastId(), at: Date.now(), by, as }), opening.id));
+    guri.change("channels", channel, by, ...(skips ? [{ skipped: false }, { skipped: true }] : [{ archived: false }, { archived: true }]), () => guri.alter(opening.id, { archived: { id: guri.lastId(), at: Date.now(), by, as } }));
     read(channel);
     for (const { work, stop } of guri.turns.values()) if (work.channel === channel) stop.abort(person); // also when an agent does it for them, or it would be a failure to tell them of
     if (as !== "done") for (const one of openedIn(known.get(channel))) if (rowOf(one).column !== "done") putAway(one, person, by);
@@ -315,7 +317,8 @@ export function createChats(guri) {
 
   /** A person starts one without what it waited for. */
   function startAnyway(channel) {
-    guri.sql(`UPDATE messages SET content = jsonb_set(content, '$.${SAVED}.anyway', ?) WHERE id = ?`, Date.now(), known.get(channel).opening.id);
+    const { opening } = known.get(channel);
+    guri.alter(opening.id, { [SAVED]: { anyway: Date.now() } });
     read(channel);
     guri.pump();
     guri.onChange();
@@ -335,7 +338,7 @@ export function createChats(guri) {
   }
 
   return {
-    next, rowOf, put, start, isInside, open, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
+    next, startOf, rowOf, put, start, isInside, open, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
     has: (channel) => known.has(channel),
     /** Where it runs now. Nothing if the channel is not a chat. */
     hostOf: (channel) => known.has(channel) ? guri.hosts.ofMessage(lastAsk(known.get(channel))) : undefined,

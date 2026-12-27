@@ -97,15 +97,15 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     empty.replaceChildren(...(progress ? [
       avatar(app, progress.agent, "big"),
       element("h2", "", name.split("/").at(-1)),
-      element("p", "", `Here you see how ${progress.agent} works on this goal. What you write below, it reads.`),
+      element("p", "", `Here you see how ${progress.agent} works on this goal.\nWhat you write below, it reads.`),
     ] : name.startsWith("@") ? [
       avatar(app, name, "big"),
       element("h2", "", name.slice(1)),
-      element("p", "", answers ? "This conversation is private. Write below and it answers here." : "Only the two of you read this conversation."),
+      element("p", "", answers ? "This conversation is private.\nWrite below and it answers here." : "Only the two of you read this conversation."),
       ...(answers ? [element("div", "choices", ...["What can you do?", "What did you do today?"].map((text) => button("say", "button", text)))] : []),
     ] : [
       element("h2", "", `This is the start of ${name}`),
-      element("p", "", "Everybody in the channel reads what is written here. Name an agent and it answers."),
+      element("p", "", "Everybody in the channel reads what is\nwritten here. Name an agent and it answers."),
     ]));
   }
 

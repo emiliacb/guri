@@ -21,8 +21,8 @@ export const linkNode = (href) => Object.assign(element("a", "", href), { href, 
 const toCopy = (text, copy) => element("div", "command", element("code", "", isLink(text) ? linkNode(text) : text), copyButton(text, copy));
 
 /** Asks before a change. @returns {Promise<boolean>} */
-export const sureDialog = ({ title, confirm, label, danger }) => new Promise((done) => {
-  const dialog = questionDialog([{ title: label, help: title, about: confirm, danger }, { title: "Cancel" }], (no) => {
+export const sureDialog = ({ title, confirm, folder, label, danger }) => new Promise((done) => {
+  const dialog = questionDialog([{ title: label, help: title, about: confirm, folder, danger }, { title: "Cancel" }], (no) => {
     dialog.api.close();
     done(!no);
   });

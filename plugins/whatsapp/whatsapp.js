@@ -102,13 +102,13 @@ function save({ entry = [] }, who) {
 }
 
 /** A message as guri takes it, or nothing if it is only news. */
-function read({ message: { id, from_user_id: from, type, text, image, sticker, context }, name }, { call }) {
+function read({ message: { id, from_user_id: from, type, text, image, sticker, context }, name }) {
   const given = { id, from, name, to: { person: from, message: id } };
   if (["reaction", "system"].includes(type)) return undefined;
   if (context?.forwarded || context?.frequently_forwarded) return { ...given, refuse: "I do not read what you forward, because somebody else can have written it. Copy it in a message of yours." };
   if (type === "text") return { ...given, text: text?.body };
-  if (type === "image") return { ...given, text: image.caption, images: [() => call("whatsapp/image", { id: image.id })] };
-  if (type === "sticker") return { ...given, sticker: { data: () => call("whatsapp/image", { id: sticker.id }) } };
+  if (type === "image") return { ...given, text: image.caption, images: [image.id] };
+  if (type === "sticker") return { ...given, sticker: { id: sticker.id } };
   return { ...given, refuse: "I can only read text, photos and stickers." };
 }
 
@@ -116,13 +116,13 @@ function read({ message: { id, from_user_id: from, type, text, image, sticker, c
 async function give(who) {
   const next = () => withStore(who, (db) => db.query("SELECT id, event FROM messages WHERE event IS NOT NULL ORDER BY rowid LIMIT 1").get());
   for (let row = next(); row && !who.signal.aborted; row = next()) {
-    const message = read(JSON.parse(row.event), who);
-    if (message) await who.receive(message);
+    const message = read(JSON.parse(row.event));
+    if (message) await who.call("bridge/receive", { bridge: "whatsapp", ...message });
     withStore(who, (db) => db.query("UPDATE messages SET event = NULL WHERE id = ?").run(row.id));
   }
 }
 
-/** whatsapp/image */
+/** bridge/whatsapp/image */
 export async function image({ id }, who) {
   const { url, file_size: size } = await (await ask(who, encodeURIComponent(id))).json(); // the address only lasts five minutes, so the one of the webhook can be old
   const { protocol, hostname, origin } = new URL(url);
@@ -209,7 +209,7 @@ async function sendSticker(person, sticker, who) {
   const form = new FormData();
   form.set("messaging_product", "whatsapp");
   form.set("type", "image/webp");
-  form.set("file", sticker, "sticker.webp");
+  form.set("file", new Blob([Buffer.from(sticker, "base64")], { type: "image/webp" }), "sticker.webp");
   try {
     const { id } = await (await ask(who, `${settingsOf(who).phone_id}/media`, { body: form })).json();
     await post(who, { recipient_type: "individual", recipient: person, type: "sticker", sticker: { id } });

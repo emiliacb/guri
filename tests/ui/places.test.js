@@ -210,7 +210,6 @@ test("what a channel has is seen while it is chosen, with the key of its options
 });
 
 test("the options of a row are the same in the two screens", async () => {
-  guri.editStatus("doing", { key: "d" });
   await browser.write("#sales");
   await browser.opens("#sales");
   await browser.press("ArrowLeft");

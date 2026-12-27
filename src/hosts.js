@@ -1,6 +1,6 @@
 /**
  * Where the programs of the bots run. Each environment is a host: `host/<name>/run`, which any plugin can add, with its `title`, and next to it
- * `place`, what a bot has to know of it, and `wake` and `list` if it has machines that start and stop. The core has `here`, the computer of the gateway.
+ * `place`, what a bot has to know of it, `wake` and `list` if it has machines that start and stop, and `room` if only some agents can work there at once. The core has `here`, the computer of the gateway.
  *
  * What a message asks for runs in the host that it says, in `content.host`, and so does all that comes from it. If that host fails or is not there
  * anymore nothing runs: it never goes to another one by itself.
@@ -13,6 +13,7 @@ import { readMachines } from "./rows.js";
 
 const HERE = "here";
 const NAME = /^host\/([^/]+)\/run$/;
+const ROOM = /^host\/([^/]+)\/room$/;
 
 /** @typedef {{ name: string, title: string, owner?: boolean, missing?: string }} Host `owner` if only the owner can use it, and `missing` why it cannot be used now */
 
@@ -92,6 +93,26 @@ export function createHosts(guri) {
       return before ? api.ofMessage(before) : usual(starter, path);
     },
 
+    /**
+     * What each one with a limit said last: how many `turns` there can be at once, and if it starts only a few machines in a day, how many `starts` are left for what
+     * no person just wrote, `again` when there will be more, and `next` when one more can start if they have to last all the day.
+     * @type {Record<string, { turns?: number, starts?: number, again?: number, next?: number } | undefined>}
+     */
+    rooms: {},
+    async readRooms() {
+      api.rooms = Object.fromEntries(await Promise.all([...guri.paths.values()].filter(({ path }) => ROOM.test(path)).map(async ({ path, run }) => [path.match(ROOM)[1], await run({})])));
+    },
+
+    /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. One with no machine yet may never use it, so its host says no when it asks for it. */
+    holds(waiting, working) {
+      const wakes = (turn) => guri.machines.some((one) => one.state !== "on" && one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
+      const needy = (turns) => new Set(turns.filter((turn) => !turn.wrote && !turn.free && api.rooms[turn.host]?.starts !== undefined && wakes(turn)));
+      const [need, starting] = [needy(waiting), needy(working)];
+      const count = (turns, host) => [...turns].filter((turn) => turn.host === host).length;
+      const until = Object.fromEntries(Object.entries(api.rooms).map(([host, { starts, again, next } = {}]) => [host, starts <= 0 ? again : count(need, host) + count(starting, host) <= starts ? 0 : count(starting, host) ? Infinity : next]));
+      return (turn) => need.has(turn) ? until[turn.host] : 0;
+    },
+
     /** For a chat that a bot opens: without a name, where the bot is. */
     forChat(name, who) {
       if (!name || name === hostOf(who)) return hostOf(who);
@@ -115,7 +136,7 @@ export function hostsPaths(guri) {
 
   return {
     "program/run": {
-      params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot, in the host of its turn: its commands, and an agent that is a program",
+      by: "plugin", params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot, in the host of its turn: its commands, and an agent that is a program",
       /** `Program` in gateway.js says what it takes. */
       run: (program, who) => ask("run", program, who),
     },
@@ -128,7 +149,8 @@ export function hostsPaths(guri) {
         return (await Promise.all(lists.map(async ({ path, run }) => (await run({})).map((one) => ({ ...one, host: path.split("/")[1] }))))).flat();
       },
     },
-    "agent/machines/refresh": { help: "say that what agent/machines returns changed, so the screens get it", run: () => readMachines(guri) },
+    "agent/machines/refresh": { by: "plugin", help: "say that what agent/machines returns changed, so the screens get it", run: () => readMachines(guri) },
+    "agent/working": { by: "plugin", help: "the agents that are in a turn, each with its channel", run: () => [...guri.turns.values()].map(({ bot, work }) => ({ bot, channel: work.channel })) },
     "agent/place": {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",
       /** It must not change during a turn. */
@@ -143,8 +165,7 @@ export function hostsPaths(guri) {
     "host/here/run": {
       title: "Gateway computer", owner: true, help: "run a program for a bot on the computer of the gateway, as who opened it",
       run(program, who) {
-        const secrets = [...guri.paths.values()].flatMap(({ secrets: own = [], key }) => [...own, key?.env ?? ""]);
-        return runProgram(program, { signal: who.signal, folder: workspace, secrets });
+        return runProgram(program, { signal: who.signal, folder: workspace, secrets: guri.secrets(() => true) });
       },
     },
     "host/here/place": {

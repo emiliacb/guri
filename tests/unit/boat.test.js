@@ -324,6 +324,20 @@ test("the person is told that a machine starts, that it is asleep and that it wa
   close(guri);
 });
 
+test("a stop in the middle of a start still says when the machine is on", async () => {
+  boat = openBoat({ startMs: 700 });
+  const guri = createOn();
+  const seen = watch(guri);
+  const stop = new AbortController();
+  const running = guri.call("program/run", { command: ["true"], seconds: 5 }, { ...at(guri), signal: stop.signal });
+  running.catch(() => {});
+  await until(() => seen.length);
+  stop.abort();
+  await expect(running).rejects.toThrow();
+  await until(() => seen.at(-1)[0].state === "on");
+  close(guri);
+});
+
 test("nobody is told of the machine of another person, also when a bot asks another one or it fails", async () => {
   boat = openBoat();
   const guri = createOn();
