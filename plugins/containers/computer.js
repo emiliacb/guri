@@ -13,6 +13,7 @@ import { list, run, turn } from "./containers.js";
 const BEAT_MS = 15_000;
 const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
 const REQUEST_MS = 60_000;
+const MAX_EVENTS = 100; // in one request
 const MAX_WAIT_MS = 60_000;
 const HERE = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -55,19 +56,17 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
   function send() {
     sending ??= (async () => {
       await Bun.sleep(0); // so what is said at once goes together
-      const now = events;
+      const now = events.slice(0, MAX_EVENTS);
       const { unknown } = await (await ask("/computers/results", { token, events: now, machines: machines() })).json();
       events = events.slice(now.length);
       for (const id of unknown) if (jobs.has(id)) jobs.get(id).muted = true; // of a gateway that closed: a turn goes on, and the next one finds it
-    })().catch(() => {}).finally(() => { // it goes again with the next thing to say, or with the next beat
-      const left = events.length;
+      return events.length;
+    })().catch(() => 0).then((left) => { // one that failed goes again with the next thing to say, with the next beat or when it connects
       sending = undefined;
-      if (left && connected) setTimeout(send, 0);
+      if (left) send();
     });
     return sending;
   }
-  let connected = false;
-
   async function work({ job: id, isTurn, program, ...whose }) {
     if (jobs.has(id)) return;
     const job = { stop: new AbortController(), n: 0 };
@@ -97,7 +96,6 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
       timer = setTimeout(() => silent.abort(new Error("the gateway went silent")), SILENT_MS);
     };
     heard();
-    connected = true;
     print("Connected. Your agents can run in this computer while this is open.");
     send();
     try {
@@ -112,10 +110,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
           else work(order);
         }
       }
-    } finally {
-      clearTimeout(timer);
-      connected = false;
-    }
+    } finally { clearTimeout(timer); }
   }
 
   async function stay() {
