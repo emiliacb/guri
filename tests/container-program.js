@@ -11,6 +11,7 @@ const fail = (text) => {
   process.exit(1);
 };
 appendFileSync(join(root, "calls"), `${JSON.stringify([verb, ...args])}\n`);
+writeFileSync(join(root, "variables"), JSON.stringify(process.env));
 if (existsSync(join(root, "fail"))) fail(readFileSync(join(root, "fail"), "utf8"));
 const box = (name) => join(root, "boxes", name);
 const isOn = (name) => existsSync(join(box(name), "on"));

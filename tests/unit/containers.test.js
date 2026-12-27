@@ -1,6 +1,6 @@
 /** The plugin containers, against the program of tests/containers.js. It never runs a real container. */
 import { expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { readMachines } from "../../src/rows.js";
 import { at, runs, wake } from "../boat.js";
@@ -49,6 +49,11 @@ test("a command has its limits, and a secret is only in its environment", async 
   const program = (command, more) => guri.call("program/run", { command: ["/bin/bash", "-c", command], seconds: 20, ...more }, at(guri));
   expect(await program('cat; echo "it\'s $WORD"; echo wrong >&2; exit 3', { input: "in ", env: { WORD: "hidden" } })).toMatchObject({ output: "in it's hidden\n", errors: "wrong\n", code: 3 });
   expect(JSON.stringify(there.calls())).not.toContain("hidden");
+  const env = { DOCKER_HOST: "tcp://wrong", BASH_ENV: "/wrong", WORD: "it's \"$HOME\" `x`\nend" };
+  expect((await program('echo "$DOCKER_HOST $BASH_ENV $WORD"; env | grep GURI_ENV_', { env })).output).toBe(`tcp://wrong /wrong ${env.WORD}\n`);
+  const outside = JSON.parse(readFileSync(join(there.root, "variables"), "utf8"));
+  expect([outside.DOCKER_HOST === env.DOCKER_HOST, outside.BASH_ENV, outside.GURI_ENV_DOCKER_HOST]).toEqual([false, undefined, env.DOCKER_HOST]);
+  await expect(program("true", { env: { "A; touch wrong; B": "x" } })).rejects.toThrow("cannot be the name of a variable");
   expect((await program("printf 'x%.0s' {1..500}; echo end", { maxChars: 10 })).output).toBe("xxxxxxend\n");
   const late = `sleep 71.${process.pid}`;
   expect(await program(`echo begins; ${late} & ${late}`, { seconds: 1 })).toMatchObject({ output: "begins\n", stopped: 1 });
