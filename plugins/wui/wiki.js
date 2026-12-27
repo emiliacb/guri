@@ -76,7 +76,7 @@ export function createWiki(app, navigation, on) {
   });
   const writing = createWriting({ app, center, field, redraw: on.redraw });
 
-  /** The headings of the page, which a phone has over the text. On a wide screen they are below the pages, in the left bar. */
+  /** The headings of the page, which a phone has over the text. */
   const outlineNodes = (outline) => outline.map(({ title, depth }, i) => {
     const node = Object.assign(element("div", "row channel stop", button("run", "open", element("span", "name", title))), { stop: `heading ${i}` });
     node.classList.toggle("nested", depth > 0);
