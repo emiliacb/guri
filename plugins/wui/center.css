@@ -19,8 +19,13 @@
 
 /* ─── The board ─── */
 
-.of-board { padding: 18px 20px; overflow: auto; }
-.board { display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 14px; align-items: start; }
+.of-board { container-type: inline-size; padding: 18px 20px; overflow: auto; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 14px; align-items: start; }
+@media (min-width: 760px) { /* where they do not all fit, half of one is left to see at the edge */
+  @container (width < 602px) { .board { grid-template-columns: repeat(4, calc((100cqw - 42px) / 3.5)); } }
+  @container (width < 532px) { .board { grid-template-columns: repeat(4, calc((100cqw - 28px) / 2.5)); } }
+  @container (width < 378px) { .board { grid-template-columns: repeat(4, max(140px, (100cqw - 14px) / 1.5)); } }
+}
 .board h2 { padding: 0 4px 8px; color: var(--quiet); font-size: 13px; font-weight: 600; }
 .board h2 small { margin-left: 6px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .board section { min-width: 0; }
