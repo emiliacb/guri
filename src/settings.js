@@ -20,6 +20,8 @@ import { seenBy } from "./rows.js";
 
 const PLUGIN_MS = 3_000; // what a plugin can take to say its options
 const COPY = "chat.before.db"; // the database as it was before it was encrypted, in the folder of the data
+/** @type {Field} */
+const MINE = { name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" };
 const ALONE = "what only they could open stays closed until they use their recovery code, and without one it is lost";
 const LOSS = "Without this code and without your password, nobody can ever read again what was written where no agent reads, and if this computer is lost too, nothing at all";
 
@@ -103,8 +105,8 @@ function profile(guri, { person, screen }) {
         name: String(one.id), title: one.device || "a script", help: isHere(one) ? "this one" : "", at: one.used,
         options: [ending(`session.${one.id}.close`, "Log out there", "It has to log in again to go on", "Log out", `${isHere(one) ? "This screen closes. " : ""}Log out ${one.device || "that session"}?`, closing(one.id))],
       }))),
-      guri.sealed && guri.locks.needsCode(person) ? action("security.lost", "I lost the old recovery code", "What you held before your last password opens only with it. If you do not have it, get another one for what you hold now", { label: "Get a code", danger: true, confirm: "What only the old code opens is lost: nobody can ever read it again", change: change("POST /code", { giveUp: true }) })
-      : guri.sealed && action("security.code", "Recovery code", "A new code that opens what you wrote where no agent reads, if you forget your password. The one that you had stops working. Keep it outside this computer", { label: "Get a code", change: change("POST /code") }),
+      guri.sealed && guri.locks.needsCode(person) ? action("security.lost", "I lost the old recovery code", "What you held before your last password opens only with it. If you do not have it, get another one for what you hold now", { label: "Get a code", danger: true, confirm: "What only the old code opens is lost: nobody can ever read it again", fields: [MINE], change: change("POST /code", { giveUp: true }) })
+      : guri.sealed && action("security.code", "Recovery code", "A new code that opens what you wrote where no agent reads, if you forget your password. The one that you had stops working. Keep it outside this computer", { label: "Get a code", fields: [MINE], change: change("POST /code") }),
       guri.sealed && action("security.recover", "Use your recovery code", "After an invitation gave you another password: it brings back the channels that only their people open", { label: "Use it", fields: [{ name: "code", title: "The code", type: "write" }], change: change("PUT /code") }),
       others && ending("security.others", "Log out everywhere else", others === 1 ? "1 other session is open" : `${others} other sessions are open`, "Log out", "Close all your other sessions?", closing("others")),
       screen && ending("security.logout", "Log out", "This screen closes", "Log out", "Log out here?", closing("current")),
@@ -132,7 +134,7 @@ function accounts(guri, { person }) {
       return { title, options: [
         mine && text(`login.${name}.who`, "Linked", "Whoever has that account can log in as you", { value: mine.name }),
         action(`login.${name}.link`, mine ? "Link another one" : `Log in with ${title}`, `Write your password, and then choose your account of ${title} in the browser. From then on you can log in with it, and your password works as always${mine ? ". The one before cannot anymore, and your other sessions are closed" : ""}`, {
-          label: "Link", fields: [{ name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" }], change: change(`POST /logins/${name}`),
+          label: "Link", fields: [MINE], change: change(`POST /logins/${name}`),
         }),
         mine && ending(`login.${name}.end`, `Stop logging in with ${title}`, "Your password works as always", "Unlink", "That account cannot log in as you anymore, and your other sessions are closed", change("DELETE /logins/:way", { way: name })),
       ] };
@@ -243,13 +245,13 @@ function advanced(guri) {
 function encryption(guri) {
   const copy = join(guri.dir, COPY);
   if (guri.sealed) return [{ options: [text("encryption.state", "The messages are encrypted", "Whoever gets the file of the database, or a copy of it, cannot read what they say", { value: "On", note: existsSync(copy) ? `The copy from before is still in clear, in ${copy}` : undefined }),
-    action("encryption.stop", "Leave them in clear again", "No message is lost. The recovery codes of everybody stop working. If a channel is closed, nothing changes until one of its people logs in", { label: "Decrypt", danger: true, confirm: "Whoever gets the folder of the data, or a copy of it, reads all of the messages again, also the ones of the channels where you are not", fields: [{ name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" }], change: change("DELETE /encryption") }),
+    action("encryption.stop", "Leave them in clear again", "No message is lost. The recovery codes of everybody stop working. If a channel is closed, nothing changes until one of its people logs in", { label: "Decrypt", danger: true, confirm: "Whoever gets the folder of the data, or a copy of it, reads all of the messages again, also the ones of the channels where you are not", fields: [MINE], change: change("DELETE /encryption") }),
   ] }];
   return [{ options: [
     text("encryption.state", "The messages are not encrypted", "Whoever has the folder of the data, or a copy of it, reads all of them", { value: "Off" }),
     text("encryption.protects", "What it protects", "What each message says, the goal and the description of each channel, what they said before each change, and what the agents did, from whoever gets the file of the database or a copy of it"),
     text("encryption.not", "What it does not", "Anybody with the file still reads the names, which can have the first words of a goal, the dates and who wrote. With the folder, also the pictures, the files of the agents, what waits in the bridges and the copies from before. What an agent reads goes to the provider of its model, and this computer opens by itself every channel where an agent reads. The others too, until one of their people logs in: from then on, only with the password or the recovery code of one of them. After an invitation gives somebody another password, whoever has the one from before and a copy of the file from then can also open what comes after, until that person uses their recovery code or gets a new one. And it does not stop whoever can change the files of this computer"),
-    action("encryption.code", "Encrypt the messages", `First you get a recovery code, to keep outside this computer. ${LOSS}`, { label: "Get the code", fields: [{ name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" }], change: change("POST /encryption") }),
+    action("encryption.code", "Encrypt the messages", `First you get a recovery code, to keep outside this computer. ${LOSS}`, { label: "Get the code", fields: [MINE], change: change("POST /encryption") }),
     guri.sealing && action("encryption.start", "Encrypt now", `First a copy of the database as it is stays in ${copy}, in clear. Then every message is encrypted, which takes some seconds`, { label: "Encrypt", confirm: LOSS, fields: [{ name: "code", title: "The recovery code, again", type: "write" }], change: change("PUT /encryption") }),
   ] }];
 }
@@ -399,9 +401,10 @@ export const settingsPaths = (guri) => ({
     },
   },
   "POST /code": {
-    by: "person", params: ["giveUp?"], help: "get a new recovery code, which opens what you hold if you forget your password. The one before stops working, and with giveUp what only that one opens is lost",
-    run({ giveUp }, who) {
-      passOf(guri, who);
+    by: "person", params: ["password", "giveUp?"], help: "get a new recovery code, which opens what you hold if you forget your password. The one before stops working, and with giveUp what only that one opens is lost",
+    async run({ password, giveUp }, who) {
+      if (!guri.sealed) throw new Fatal("the messages are not encrypted", 409);
+      await guri.sessions.verify(who.person, password, who.address); // or whoever finds a session open could change the code
       const code = guri.locks.code(who.person, { giveUp: giveUp === true });
       return { text: `Keep this code outside this computer. It is not shown again: ${code}`, copy: code };
     },
