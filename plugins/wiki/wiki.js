@@ -101,6 +101,7 @@ function linksTo(read, pages, { id }) {
 /** The pages that have all those words, first the ones that have them in their name. Without words, all of them, the ones that the person opened last first. */
 export async function search({ q }, who) {
   const words = wordsIn(q);
+  if (!words.length && q !== "") return []; // only a search with its operator and nothing else asks for all of them
   const { opened } = keptOf(who);
   const rank = ({ id }) => (opened.indexOf(id) + 1) || Infinity;
   const pages = inUse(await pagesFor(who));

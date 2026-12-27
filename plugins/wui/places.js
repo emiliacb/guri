@@ -1,5 +1,5 @@
 /** The field to go to a channel or to a private conversation, or to create one, with what fits below. */
-import { marked } from "/operators.js";
+import { marked } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createCommand } from "./command.js";
 import { element } from "./element.js";

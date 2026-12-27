@@ -172,9 +172,10 @@ function openScreen(app, attach, { saved, save }) {
 
   function followSmall() {
     if (small === navigation.small() && turn === small?.turn) return;
+    const isWritten = small === navigation.small(); // from there, while it is open: what is left is not selected
     small = navigation.small();
-    turn = small?.turn; // the field was written from there
-    line = lineOf(small?.start);
+    turn = small?.turn;
+    line = isWritten ? { text: small.start, at: small.start.length } : lineOf(small?.start);
   }
 
   /** What is typed while a small field is open. */

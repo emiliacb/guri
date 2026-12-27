@@ -1,5 +1,5 @@
 /** A field with what fits below, for what createNavigation() asks for: the place to go to, and the keys. */
-import { textOf } from "/operators.js";
+import { operatorText } from "/ui.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { keep } from "./keep.js";
@@ -60,7 +60,7 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
       keep(list, items, { key: keyOf, update, make: (item) => Object.assign(make(item), { value: keyOf(item) }) });
       const isWritten = now !== asked || turned !== now.turn;
       if (isWritten) {
-        pieces.replaceChildren(...(now.pieces ?? []).map((piece, at) => Object.assign(button("drop", "piece", element("span", "", textOf(piece)), icon("x", { size: 12 })), { at, ariaLabel: `Remove ${textOf(piece)}` })));
+        pieces.replaceChildren(...(now.pieces ?? []).map((piece, at) => Object.assign(button("drop", "piece", element("span", "", operatorText(piece)), icon("x", { size: 12 })), { at, ariaLabel: `Remove ${operatorText(piece)}` })));
         command.query = now.start;
         input.focus({ preventScroll: true });
         input.setSelectionRange(now.turn || /[@#/]$/.test(now.start) ? now.start.length : 0, now.start.length);

@@ -144,7 +144,8 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   }
   /** Changes what is written, which the field has to take: `turn` says that it is another one. */
   function write(text, pieces = []) {
-    seeking.pieces = [...seeking.pieces, ...pieces];
+    const has = new Set(seeking.pieces.map(textOf));
+    seeking.pieces = [...seeking.pieces, ...pieces.filter((piece) => !has.has(textOf(piece)))]; // a field that did not take what was written in it brings them again
     seeking.text = seeking.start = text;
     seeking.turn++;
     follow();
