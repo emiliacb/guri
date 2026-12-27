@@ -122,7 +122,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 
 /* ─── Where each region goes ─── */
 
-#chat { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; }
+#chat { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; }
 #chat.with-left { grid-template-columns: 248px minmax(0, 1fr); }
 #chat.with-right { grid-template-columns: minmax(0, 1fr) 264px; }
 #chat.with-left.with-right { grid-template-columns: 248px minmax(0, 1fr) 264px; }

@@ -2,7 +2,7 @@
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Tx};
+use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
 use crate::chord::chord;
 use crate::motion;
@@ -47,7 +47,7 @@ fn children(node: &Value) -> &[Value] {
     node.get("in").and_then(Value::as_array).unwrap_or(&[])
 }
 
-fn is(node: &Value, key: &str) -> bool {
+pub fn is(node: &Value, key: &str) -> bool {
     node.get(key).and_then(Value::as_bool) == Some(true)
 }
 
@@ -377,6 +377,15 @@ impl Drawing<'_> {
         }
         if is(node, "select") {
             made = made.selectable(true).selection_color(self.color("picked"));
+        }
+        if node.get("cuts").and_then(Value::as_bool).is_some_and(|cuts| cuts || self.ui.by_keys) {
+            made = made.child_exit(Transition::none()).child_exit_motion(Anim::INSTANT);
+        }
+        if let Some(moves) = node.get("moves").and_then(Value::as_bool) {
+            made = made.mount_whole();
+            if !moves {
+                made = made.instant_changes();
+            }
         }
         if is(node, "together") {
             made = made.selection_group(true);
