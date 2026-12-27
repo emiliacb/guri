@@ -20,6 +20,11 @@ globalThis.fetch = async (address, options) => {
   return answer;
 };
 
+// What a screen waits before it connects again and before it says what a button does.
+const SHORTER = { 1_000: 50, 600: 60 };
+const { setTimeout: later } = globalThis;
+globalThis.setTimeout = Object.assign((run, ms, ...more) => later(run, SHORTER[ms] ?? ms, ...more), later);
+
 const turn = () => new Promise((done) => setTimeout(done)); // the screens draw in one
 
 globalThis.settled = async () => {

@@ -3,7 +3,7 @@ import { createBrowser } from "../browser.js";
 import { addViews, createGateway, until, views } from "../setup.js";
 
 const guri = createGateway();
-const { boxOf, cdp, clickOn, close, errors, login, mouse, open: openPage, opens, place, press, shows, value, write } = createBrowser(guri);
+const { boxOf, cdp, clickOn, close, errors, login, mouse, open: openPage, opens, place, press, shows, still, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip"]) guri.create(path, "emilia");
@@ -137,6 +137,7 @@ test("on a phone what is inside an option is inside the window", async () => {
   await press("Escape");
   await press("ArrowLeft");
   await until(() => value('document.querySelector("#left").offsetWidth > 0'), "the left one");
+  await still();
   const box = await boxOf("sales");
   for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, "right");
   await until(() => value('Boolean(document.querySelector(".menu .item"))'), "the menu");

@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addPlugin, addTasks, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, clickOn, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri);
+const { cdp, click, clickOn, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
 const tasks = {};
 const seen = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
 const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(${seen(selector)}.getBoundingClientRect())`);

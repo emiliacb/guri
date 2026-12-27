@@ -82,7 +82,7 @@ export function createTerminal(guri) {
     for (const key of keys) { // one at a time: an Escape and what follows would be one key
       terminal.screen.terminal.write(key);
       typed = Math.max(typed, done) + Buffer.byteLength(key); // a test can write to the screen without this
-      for (const end = performance.now() + 1_000; done < typed && performance.now() < end;) await Bun.sleep(1);
+      for (const end = performance.now() + 1_000; done < typed && performance.now() < end && terminal.screen.exitCode === null;) await Bun.sleep(1);
     }
   }
 
@@ -102,6 +102,7 @@ export function createTerminal(guri) {
     await until(() => plain(terminal.output).includes("Password"));
     await press(`${PASSWORD}\r`);
     await sees("#sales");
+    await press("\x15"); // it erases nothing, and once it is done the screen has all that it asked for
   }
 
   const terminal = { output: "", screen: undefined, chooses, chosen, click, code, copied, drag, listed, open, opened, press, rows, seen, sees, shown, start, wheel };

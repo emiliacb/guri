@@ -49,8 +49,8 @@ export function createBrowser(guri, more = []) {
   }
 
   async function write(text) {
-    await settled(); // what is seen can still be about to take the keys
     await cdp("Input.insertText", { text });
+    await settled(); // nobody presses Enter in the same instant, before the options that the text opens
     await press("Enter", "\r");
   }
 
@@ -58,13 +58,16 @@ export function createBrowser(guri, more = []) {
   const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row:not(.plain)")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
   /** Clicks on the first one that starts with a text. */
   async function clickOn(selector, text, button) {
-    await value("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"); // what floats goes to its place a frame after what is in it changed
+    await settled(); // what floats goes to its place a frame after what is in it changed
     const box = await value(`(() => { const { x, y, width, height } = [...document.querySelectorAll("${selector}")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + Math.min(20, width / 2), y: y + height / 2 }; })()`);
     for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, box, button);
   }
 
   /** Waits until nothing moves, because what moves is not where a click would go. */
-  const still = () => until(() => value('document.getAnimations().every((one) => one.timeline !== document.timeline || one.effect.getTiming().iterations === Infinity || one.playState !== "running")'), "nothing moves");
+  const still = async () => {
+    await settled();
+    await until(() => value('document.getAnimations().every((one) => one.timeline !== document.timeline || one.effect.getTiming().iterations === Infinity || one.playState !== "running")'), "nothing moves");
+  };
 
   const find = (selector, text) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(text)}))`;
   const has = (selector, text = "") => until(() => value(`Boolean(${find(selector, text)})`), `${selector} with ${text}`);
@@ -86,7 +89,7 @@ export function createBrowser(guri, more = []) {
     const profile = newFolder();
     mkdirSync(join(profile, "Default"));
     writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify(PREFERENCES));
-    chrome = Bun.spawn([CHROME, "--headless=new", "--disable-frame-rate-limit", "--disable-gpu-vsync", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, "about:blank"], { stdout: "ignore", stderr: "pipe" });
+    chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, "about:blank"], { stdout: "ignore", stderr: "pipe" });
     let said = "";
     for await (const part of chrome.stderr) {
       said += new TextDecoder().decode(part);
