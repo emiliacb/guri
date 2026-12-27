@@ -3,6 +3,7 @@ import { plainText } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { isNew, keep } from "./keep.js";
+import { glide } from "./motion.js";
 import { newsDot } from "./sidebar.js";
 import { sinceNode } from "./since.js";
 
@@ -12,9 +13,17 @@ function updateCard(node, { title, text, note, agent, mark, since, live }, app) 
   node.replaceChildren(element("span", "line-one", agent ? avatar(app, agent) : "", element("b", "", title), end), ...(text ? [element("span", "goal", text)] : []), ...(note ? [element("span", "says", plainText(note))] : []));
 }
 
+const ASKED_MS = 1000; // a board that opens shows what it had, until it has what it asked for
+
+const cardsOf = (board) => new Map([...board.querySelectorAll(".task-card")].map((card) => [card.stop, card]));
+
 /** @param {any} view what createCenter() has in shown() */
 export function drawBoard(node, { columns, note }, app) {
   node.board ??= node.appendChild(element("div", "board"));
+  const isOther = isNew(node.board, "list", [app.state.only, note]);
+  const isMoved = isNew(node.board, "cards", columns.map(({ cards }) => cards.map(({ id }) => id)));
+  if (!node.board.opened || !node.board.checkVisibility()) node.board.opened = performance.now();
+  const go = isMoved && !isOther && performance.now() > node.board.opened + ASKED_MS ? glide(cardsOf(node.board), 200) : undefined; // one that goes to another column is another node
   node.board.hidden = Boolean(note);
   keep(node.board, columns, {
     key: ({ title }) => title,
@@ -26,4 +35,5 @@ export function drawBoard(node, { columns, note }, app) {
       keep(list, cards, { key: ({ id }) => id, make: ({ id }) => Object.assign(button("run", "stop task-card"), { stop: id }), update: (card, row) => updateCard(card, row, app) });
     },
   });
+  go?.(cardsOf(node.board));
 }

@@ -437,6 +437,7 @@ test("the archived are at the foot of the right sidebar, open or not", async () 
   expect((await boxOf("#right .archive")).bottom).toBe(760);
   await tap("#right .archive .open", "Archived");
   await has("#right .archive .job", "old");
+  await still();
   const [list, archive] = [await boxOf("#right .list"), await boxOf("#right .archive")];
   expect(archive.bottom).toBe(760);
   expect(archive.top).toBeGreaterThanOrEqual(list.bottom);
