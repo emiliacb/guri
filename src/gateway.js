@@ -40,10 +40,10 @@ const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 
 // ─── The bots ────────────────────────────────────────────────────────────────────────────────────
 
-/** A text and the images of the folder that it names, as blocks. */
-function withImages(text, folder) {
-  const paths = [...new Set([...text.matchAll(IMAGE_MARK)].map((match) => join(folder, match[1])))].filter(existsSync);
-  const images = paths.map((path) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: readFileSync(path).toString("base64") } }));
+/** A text and the images of the folder that it names, as blocks, with the sticker that comes with it. */
+function withImages(text, folder, sticker) {
+  const paths = [...new Set([...[...text.matchAll(IMAGE_MARK)].map((match) => match[1]), ...(sticker ? [sticker] : [])])].map((name) => join(folder, name)).filter(existsSync);
+  const images = paths.map((path) => ({ type: "image", source: { type: "base64", media_type: path.endsWith(".webp") ? "image/webp" : "image/jpeg", data: readFileSync(path).toString("base64") } }));
   return images.length ? [{ type: "text", text }, ...images] : text;
 }
 
@@ -56,8 +56,8 @@ function withImages(text, folder) {
  */
 export function toChat(rows, finished, images) {
   return rows.flatMap((row) => {
-    const { text, blocks, system } = row.content;
-    if (!row.own || (text && system)) return { role: "user", content: withImages(label(row), images) };
+    const { text, blocks, system, sticker } = row.content;
+    if (!row.own || (text && system)) return { role: "user", content: withImages(label(row), images, sticker) };
     if (text) return { role: "assistant", content: text };
     if (!blocks) return [];
     const kept = blocks.filter(({ type }) => !finished || type === "text" || type === "tool_use");
@@ -294,10 +294,15 @@ export function reduce(path, given) {
 export function keep(folder, data) {
   const given = Buffer.from(String(data), "base64");
   const bytes = given.length <= MAX_IMAGE && given.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ? given : reduce(undefined, given);
-  const name = `${new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 16)}.jpg`;
+  return `[image ${saveImage(folder, bytes, "jpg")}]`;
+}
+
+/** @returns {string} the name of its file, which is of what it has, so the same image is only there once */
+export function saveImage(folder, bytes, kind) {
+  const name = `${new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 16)}.${kind}`;
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, name), bytes);
-  return `[image ${name}]`;
+  if (!existsSync(join(folder, name))) writeFileSync(join(folder, name), bytes);
+  return name;
 }
 
 /** Whether what a camera wrote in a JPEG says that it is on its side. @param {Buffer} exif from its order of bytes on. What it has not is a 0, and not an error */

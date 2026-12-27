@@ -45,6 +45,7 @@ import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath } from "./places.js";
+import { createStickers } from "./stickers.js";
 import { createTasks } from "./tasks.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
@@ -82,6 +83,7 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  *   - `ended`: comes with a `text`. The id of the channel of a task, for who opened it. Only who can see that channel gets it.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
+ *   - `sticker`: the file of one, in the folder of the images. The `text` is its name between colons, like :wave:. Without a text it is one that the person has, with its `name`: stickers.js explains it.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
@@ -97,6 +99,8 @@ const SETTINGS = { bots: [BOT], ...FIRST };
  * @property {number} [child]
  * @property {string} [first]
  * @property {boolean} [quiet]
+ * @property {string} [sticker]
+ * @property {string} [name]
  * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
  * @property {Block[]} [blocks]
  * @property {number} [began]
@@ -244,7 +248,7 @@ const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("
 /** The names written with an @. */
 export const mentionsOf = (text) => [...text.toLowerCase().matchAll(/(?<![\w.@/-])@([a-z0-9_-]+)/g)].map((match) => match[1]);
 /** A message as a bot reads it. With `named` it also says its id, to change it. */
-export const label = ({ id, author, path, at, content, edited }, named = false) => `[${[`${content.system ? "system" : author} in ${path}`, new Date(at).toLocaleString("sv"), edited && edited.author !== author && `changed by ${edited.author}`, named && `message ${id}`, named && edited && `version ${edited.versions}`].filter(Boolean).join(", ")}] ${content.text}`;
+export const label = ({ id, author, path, at, content, edited }, named = false) => `[${[`${content.system ? "system" : author} in ${path}`, new Date(at).toLocaleString("sv"), edited && edited.author !== author && `changed by ${edited.author}`, named && `message ${id}`, named && edited && `version ${edited.versions}`].filter(Boolean).join(", ")}] ${content.sticker ? "sent a sticker, " : ""}${content.text}`;
 
 /** Of what a bot has in a channel. */
 export const stateKey = (bot, channel) => `${bot} ${channel}`;
@@ -309,6 +313,7 @@ export class Guri extends Db {
     this.logins = new Logins(this);
     this.attention = createAttention(this);
     this.tasks = createTasks(this);
+    this.stickers = createStickers(this);
     this.bridges = new Bridges(this);
     Object.assign(this, createWork(this));
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ channels: { "/": SETTINGS } });
@@ -728,7 +733,7 @@ export class Guri extends Db {
    * @returns {Message}
    */
   dispatch(draft) {
-    const message = this.save(draft);
+    const message = this.save({ ...draft, content: { ...draft.content, sticker: this.stickers.named(draft) } });
     const { person, author, channel, path, content } = message;
 
     if (content.text !== undefined) this.refreshViewOf(path);
@@ -747,17 +752,17 @@ export class Guri extends Db {
 
   /**
    * @param {string} text
-   * @param {{ channel: string | number, author: string, via?: Content["via"] }} from
+   * @param {{ channel: string | number, author: string, via?: Content["via"], sticker?: string }} from
    * @returns {Message}
    */
-  send(text, { channel: target, author, via }) {
+  send(text, { channel: target, author, via, sticker }) {
     this.readConfig(); // it may have been edited by hand
     const channel = this.enter(target, author);
     const path = this.channelPath(channel);
     const stranger = text.startsWith("/") && mentionsOf(text).find((name) => !this.botsIn(path).includes(name));
     if (stranger) throw new Fatal(`there is no bot called ${stranger} in ${path}`);
     this.needAccounts(author, this.wakes(text, path, author));
-    const message = this.dispatch({ channel, author, content: { text, via } });
+    const message = this.dispatch({ channel, author, content: { text, via, sticker } });
     this.pump();
     return message;
   }
@@ -769,8 +774,8 @@ export class Guri extends Db {
    * @returns {Message}
    */
   edit(message, { text, from, by }) {
-    const { id, content: { system, child, first, ended }, edited: { versions } = { versions: 1 } } = message;
-    if (system || child || first || ended || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
+    const { id, content: { system, child, first, ended, sticker }, edited: { versions } = { versions: 1 } } = message;
+    if (system || child || first || ended || sticker || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
     if (!text.trim()) throw new Fatal("text is missing", 400);
     if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
     if (!this.amend(message, by, { text })) return message;

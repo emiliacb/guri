@@ -2,12 +2,12 @@
 import { startOfPlace, writePlace } from "./places.js";
 
 /**
- * What fits it: a /command, a #channel at the start or an @name anywhere. `choosing` until a command has its name finished, and then it only
+ * What fits it: a /command, a #channel at the start, an @name anywhere or a :sticker: alone. `choosing` until a command has its name finished, and then it only
  * reminds its parameters. `typed` is what a chosen one takes the place of, and `whole` the one that is already complete.
  * @param {any} app
  * @param {{ text: () => string, before: () => string }} field
  * @param {{ hides?: string[] }} [options] `hides` has the commands that this UI does not have
- * @returns {{ items: { word: string, title: string, help: string, space: boolean }[], choosing: boolean, typed?: string, whole?: string }}
+ * @returns {{ items: { word: string, title: string, help: string, space: boolean, sticker?: string }[], choosing: boolean, typed?: string, whole?: string }}
  */
 export function wordsFor(app, field, { hides = [] } = {}) {
   const [, command, rest] = field.text().match(/^\/([^\s/]*)(\s.*)?$/) ?? [];
@@ -16,6 +16,12 @@ export function wordsFor(app, field, { hides = [] } = {}) {
     const found = known.filter(({ name, params }) => rest === undefined ? name.startsWith(command) : name === command && params.length);
     const items = found.map(({ name, params, help }) => ({ word: `/${name}`, title: `/${[name, ...params].join(" ")}`, help, space: params.length > 0 }));
     return { items, typed: `/${command}`, whole: `/${command}`, choosing: rest === undefined && items.length > 0 };
+  }
+
+  const [half] = field.text().match(/^:[^\s:]*$/) ?? [];
+  if (half) {
+    const items = (app.me().stickers ?? []).map(({ name, sticker }) => ({ word: `:${name}:`, title: `:${name}:`, help: "sticker", space: false, sticker })).filter(({ word }) => word.startsWith(half));
+    return { items, typed: half, choosing: items.length > 0 };
   }
 
   const before = field.before();

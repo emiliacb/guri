@@ -109,7 +109,10 @@ export function avatar(app, name, size = 20, props) {
     text(first?.segment.toUpperCase() ?? "?", { size: letter, line: letter, weight: 650, color: `${mixed(color, "#000000", 0.82)}|${mixed(color, "#ffffff", 0.38)}` }));
 }
 
-/** One of what fits with what is written: a place, a name or a command. What creates a `place` says it with its whole title. */
-export const choiceNode = (app, { title, help, place, icon: own = "hash" }, i, isChosen) => row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: 7, wide: true, role: "option", label: title, checked: isChosen, hover: "hover", ...(isChosen && { fill: "hover" }), do: ["word", i] },
-  title.startsWith("@") ? avatar(app, title) : !title.startsWith("/") && row({ w: 20, center: true }, icon(place ? "plus" : own, { size: 15 })),
+/** What a sticker is on the screen, or its name between colons if it cannot be read. */
+export const stickerNode = (name, file, side, props) => ({ t: "image", name: file, maxw: side, maxh: side, label: `Sticker ${name}`, instead: text(name, { cut: true, maxw: side }), ...props });
+
+/** One of what fits with what is written: a place, a name, a command or a sticker. What creates a `place` says it with its whole title. */
+export const choiceNode = (app, { title, help, place, sticker, icon: own = "hash" }, i, isChosen) => row({ key: `word ${i}`, h: 32, px: 9, gap: 10, radius: 7, wide: true, role: "option", label: title, checked: isChosen, hover: "hover", ...(isChosen && { fill: "hover" }), do: ["word", i] },
+  sticker ? stickerNode(title, sticker, 24) : title.startsWith("@") ? avatar(app, title) : !title.startsWith("/") && row({ w: 20, center: true }, icon(place ? "plus" : own, { size: 15 })),
   text(place ? title : title.replace(/^[@#]/, ""), { cut: true, shrink: true }), text(help, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
