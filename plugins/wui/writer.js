@@ -1,6 +1,7 @@
 /** The field where a page is written, which is Rubric: a text goes in, and a text comes out. What it does not do is asked for in its repository, and never done here. */
-import { LINKS, PREVIEWS } from "/ui.js";
+import { LINKS, PREVIEWS, copiedCode, parseMarkdown } from "/ui.js";
 import { element } from "./element.js";
+import { copyNode } from "./markdown.js";
 import { combinationOf } from "./shortcuts.js";
 
 let loaded;
@@ -16,6 +17,41 @@ export function createWriter(on) {
   let place; // the node of the page that is on the screen
   let now;
 
+  /** A button to copy each code, over its first line, which has only the fence. It is beside the lines of Rubric, and not among them. */
+  function drawCopies(mine) {
+    const lines = [...mine.root.querySelectorAll(":scope > div > div")];
+    const written = mine.editor && !mine.marks ? mine.editor.note.text.split("\n") : [];
+    const found = [];
+    for (let at = 0, end = 0; at < written.length; at = end + 1) {
+      for (end = at; lines[end]?.classList.contains("rubric-fence"); end++);
+      let first = at;
+      for (const block of parseMarkdown(written.slice(at, end).join("\n"))) { // two codes can be one after the other
+        if (block.type !== "code") continue;
+        const last = Math.min(first + block.text.split("\n").length + 1, end - 1);
+        if (copiedCode(block.text).trim()) found.push({ first: lines[first], last: lines[last], code: copiedCode(block.text) });
+        first = last + 1;
+      }
+    }
+    while (mine.copies.children.length > found.length) mine.copies.lastChild.remove();
+    for (const [i, { first, last, code }] of found.entries()) {
+      const node = mine.copies.children[i] ?? mine.copies.appendChild(copyNode(code));
+      Object.assign(node, { code, first, last });
+      node.style.top = `${first.getBoundingClientRect().top - mine.copies.parentElement.getBoundingClientRect().top}px`;
+    }
+    near(mine);
+  }
+
+  /** Which buttons have the pointer or the cursor in their code. */
+  function near(mine) {
+    const cursor = document.activeElement === mine.root ? getSelection().anchorNode : null;
+    for (const node of mine.copies.children) {
+      const top = node.first.getBoundingClientRect().top;
+      const isIn = (y) => y >= top && y < node.last.getBoundingClientRect().bottom;
+      const at = cursor && (cursor.nodeType === 1 ? cursor : cursor.parentElement);
+      node.classList.toggle("near", isIn(mine.pointer) || Boolean(at && (node.first.compareDocumentPosition(at) & 4 || node.first.contains(at)) && (node.last.compareDocumentPosition(at) & 2 || node.last.contains(at))));
+    }
+  }
+
   async function make(mine, text) {
     try {
       const { createEditor, core } = await load();
@@ -24,6 +60,9 @@ export function createWriter(on) {
       mine.editor = editor;
       editor.marks = mine.marks;
       for (const plugin of [PREVIEWS, LINKS]) editor.addPlugin(plugin);
+      new MutationObserver(() => drawCopies(mine)).observe(mine.root, { subtree: true, childList: true, characterData: true });
+      new ResizeObserver(() => drawCopies(mine)).observe(mine.root);
+      drawCopies(mine);
       on.redraw();
     } catch ({ message }) { on.fail(`pages can only be read here: ${message}`); }
   }
@@ -37,12 +76,22 @@ export function createWriter(on) {
     now.editor.select(end, end);
   }
 
-  document.addEventListener("selectionchange", () => { if (now?.editor && document.activeElement === now.root) on.redraw(); });
+  document.addEventListener("selectionchange", () => {
+    if (!now?.editor) return;
+    near(now);
+    if (document.activeElement === now.root) on.redraw();
+  });
+
+  document.addEventListener("pointermove", ({ clientY, target }) => {
+    if (!now) return;
+    now.pointer = place.contains(target) ? clientY : undefined;
+    near(now);
+  });
 
   return {
     /** Where the field goes when it opens. */
     goesIn(node) {
-      if (now && node !== place) node.replaceChildren(now.root);
+      if (now && node !== place) node.replaceChildren(now.root, now.copies);
       place = node;
     },
     open(text, marks, label) {
@@ -57,21 +106,25 @@ export function createWriter(on) {
         event.preventDefault();
         if (now.editor) this.format(event.detail);
       });
-      const mine = { root, marks };
+      const mine = { root, marks, copies: element("div", "copies") };
+      mine.copies.addEventListener("mousedown", (event) => event.preventDefault()); // the keys stay where the person writes
       root.addEventListener("focus", () => { mine.hadKeys = true; });
       for (const event of ["focus", "blur"]) root.addEventListener(event, on.redraw);
-      place.replaceChildren(root);
+      place.replaceChildren(root, mine.copies);
       now = mine;
       make(now, text);
     },
     close() {
       now.editor?.close();
       now.root.remove();
+      now.copies.remove();
       now = undefined;
     },
     show(marks) {
       now.marks = marks;
-      if (now.editor) now.editor.marks = marks;
+      if (!now.editor) return;
+      now.editor.marks = marks;
+      drawCopies(now);
     },
     completes: () => true,
     start: () => now.root.focus({ preventScroll: true }),
