@@ -61,21 +61,38 @@ test("when a model says that they are too many, half of them ask at once", async
   close(guri);
 });
 
-test("a host with room for one has one turn, and the others do not wait for it", async () => {
+test("a host with room for one has one turn of what no person just wrote, and nobody else waits for it", async () => {
   const dir = createData();
   addPlugin(dir, "small", "export const run = () => ({ output: '' }); export const place = () => ({ text: 'far' }); export const room = () => 1;", {
     "host/small/run": { function: "run", title: "Small", help: "runs" }, "host/small/room": { function: "room", help: "how many" }, "host/small/place": { function: "place", help: "what it is" },
   });
   const guri = createGuri(dir);
   await guri.call("agent/machines/refresh");
-  const { asked } = crowd(guri, 3, "small");
+  const { id: asked } = guri.send("something", { channel: "terminal", author: "ana" });
+  const first = Promise.withResolvers();
+  provider.answers = [first.promise];
+  for (const name of ["one", "two"]) guri.dispatch({ channel: guri.channelId(name), author: "emilia", content: { text: "@guri every day", asked, host: "small" } });
+  guri.pump();
   await began(1);
-  guri.send("here", { channel: "guri/emilia", author: "emilia", host: "here" });
   await Bun.sleep(20);
-  expect(provider.requests).toHaveLength(2);
-  asked[0].resolve("done");
+  expect(provider.requests).toHaveLength(1);
+  guri.send("here", { channel: "guri/emilia", author: "emilia", host: "here" });
+  guri.create("@guri/now", "emilia", "emilia", "now", "small");
   await began(3);
-  for (const { resolve } of asked) resolve("done");
+  first.resolve("done");
+  await began(4);
   await settle(guri);
+  close(guri);
+});
+
+test("a chat that is done while it waits in the middle of a tool has the result of the tool", async () => {
+  const guri = createGuri();
+  guri.stopped = true; // as when it opens again and there is no place yet
+  const channel = guri.create("@guri/one", "emilia", "emilia", "one");
+  const blocks = [{ type: "tool_use", id: "a", name: "bash", input: {} }];
+  guri.dispatch({ channel, author: "guri", content: { blocks }, read: guri.lastId() });
+  guri.meet("guri", channel, "emilia");
+  expect(guri.find("m.channel = ? AND m.content ->> '$.call' = 'a'", channel)[0].content).toMatchObject({ result: "Error: emilia stopped it before it started", failed: true });
+  expect(stateIn(guri, channel)).toBe("done");
   close(guri);
 });
