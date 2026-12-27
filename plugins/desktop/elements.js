@@ -7,7 +7,7 @@
  *     `unhovered` for what is only seen with the mouse over the group, or without it, and with `lit` for the color that it has then, and pulse. `edge` is the border with the mouse over it, `focused` the one with the keys inside, `glow` what is around it then, `ring` says that the arrows chose it, and a group is then as with the mouse over it, also with `chosen`, which has no ring, and `keyed` that it is only seen by who uses the keys. `sides` is a border by side, of its color or of the one of the lines. `radius` can be one for each corner. A color is one of colors.js, or "#light|#dark", with "/50" for its opacity.
  *   - how it moves: enter, which is how it opens and closes: menu, dialog, shade, notice, question, side, dim, left, right, line or card. The sidebars, left and right, only go if they are `there`, and what leaves a node that `cuts` does it at once. A line goes to its new place, and a card also to another list, if the list that has it `moves`, which it says as true or false. The rest is there at once; behind (all of the window, below what goes next to that `key`); turn (degrees); x (points to the right) y (points down, at once and over the others) shown (or not, without leaving its place); sinks (a bit, while it is pressed); with (only seen while that field has the keys); fades (the milliseconds that what is `hovered` takes).
  *   - what it is for who does not see it: role label checked expanded level help helpkeys.
- *   - what it does: do rest (a click where there is nothing else) alt near (the mouse is over it) drop carries (what the mouse takes with it, which can be left in one that `takes` it, and that says it too) scrolled (it went more than half of its height from its end, or came back; `far` is which one it knows, and `early` what it does when its beginning is near) passed (it went over `top`, or came back; `above` is which one it knows) keys modal submit pull (the mouse takes it to a side, with the `step`, how far `by` and the `clicks`) shifts (the same up or `down`, for a row that a click also does something with). Each one is what the window says back when it happens. With `clicks` at the root a click takes the keys from the field, and Tab goes on from it. `off` if it cannot now. A field whose text is `picked` is born with it selected, and one that is `away` has no caret, because the arrows are for something else.
+ *   - what it does: do rest (a click where there is nothing else) alt near (the mouse is over it) drop carries (what the mouse takes with it, which can be left in one that `takes` it, and that says it too) scrolled (it went more than half of its height from its end, or came back; `far` is which one it knows, and `early` what it does when its beginning is near) passed (all of it went over `top`, or came back; `above` is which one it knows) keys modal submit pull (the mouse takes it to a side, with the `step`, how far `by` and the `clicks`) shifts (the same up or `down`, for a row that a click also does something with). Each one is what the window says back when it happens. With `clicks` at the root a click takes the keys from the field, and Tab goes on from it. `off` if it cannot now. A field whose text is `picked` is born with it selected, and one that is `away` has no caret, because the arrows are for something else.
  * An image has its `name`, what is seen `instead` if it cannot be read, and in `maxw` and `maxh` how large it is, or smaller where it does not fit.
  * A text has `s`, or `runs` of texts, each one with its weight, italic, mono, strike, color, fill, do, help, and the color of the line `under` it, which can be `dashed`. `select` lets the mouse take it, and `together` all the ones inside.
  */
@@ -49,6 +49,9 @@ export const quietLink = (label, action, size, props = {}) => row({ group: true,
 
 /** A square with an icon. */
 export const iconButton = (name, label, action, { size = 17, help = label, turn, ...props } = {}) => row({ w: 28, h: 28, radius: 7, center: true, group: true, hover: "hover", sinks: true, role: "button", label, help, do: action, ...props }, icon(name, { size, turn, lit: "text" }));
+
+export const ROW = 32; // how high each row and title of a sidebar is
+export const SPACE = 2; // between two of them
 
 /** A smaller one, in a row. */
 export const act = (name, label, action, props) => iconButton(name, label, action, { size: 15, w: 24, h: 24, radius: 6, ...props });
@@ -95,7 +98,7 @@ export const lateNode = (key, { problem, fits, chosen }) => (problem || fits.len
 
 const mixed = (color, other, much) => `#${[1, 3, 5].map((at) => Math.round([color, other].reduce((sum, one, i) => sum + parseInt(one.slice(at, at + 2), 16) * (i ? 1 - much : much), 0)).toString(16).padStart(2, "0")).join("")}`;
 
-const AVATARS = { 16: 5, 18: 6, 20: 6, 26: 8, 32: 9, 34: 9 }; // the radius of each size
+const AVATARS = { 16: 5, 18: 6, 20: 6, 26: 8, 31: 9, 32: 9, 34: 9 }; // the radius of each size
 
 /** The little animal of somebody: in a circle for a person and in a square for an agent. `svg` goes to the window apart, in the pixels that it has on the screen: the window would shrink a bigger one, and the eyes lose their black. */
 export function avatar(app, name, size = 20, props) {

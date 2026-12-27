@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, canPin, createApp, createNavigation, machineLines, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
+import { MODES, canPin, createApp, createNavigation, createPreviews, machineLines, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { centerRows, columnsAt, roomOf } from "./center.js";
 import { createDrag } from "./drag.js";
@@ -117,6 +117,21 @@ function openScreen(app, attach, { saved, save }) {
     openSettings: (section) => settings.open(section),
   });
   const drag = createDrag({ navigation, redraw });
+  const previews = createPreviews(app, {
+    onChange() {
+      stale = true;
+      redraw();
+    },
+  });
+  /** What an address of a page is called, once it is known. */
+  function titleOf(address) {
+    previews.ask(address);
+    return titleNow(address);
+  }
+  function titleNow(address) {
+    const card = previews.known(address);
+    return card && !card.isPicture ? clean(card.title) : undefined;
+  }
   const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
 
   state.scroll ??= 0; // rows below the visible part
@@ -276,6 +291,7 @@ function openScreen(app, attach, { saved, save }) {
       const asked = []; // where the messages of people are
       const opened = []; // where the ones of the subchannels are
       const written = []; // where the ones with a text are
+      const shown = []; // where the ones with a preview are
       let split = 0; // where the reply on its way goes
       for (const item of withChats(threadOf(app.messages(state.channel), Boolean(work)))) {
         const { type, message, again } = item;
@@ -289,12 +305,14 @@ function openScreen(app, attach, { saved, save }) {
           if (person && !child) asked.push({ start: rows.length + 1, rows: messageRows({ ...message, thread: undefined, content: { ...message.content, quote: undefined } }, width).slice(1) }); // always with the name
           const start = rows.length + 1;
           const isChosen = id === navigation.picked() || `message ${id}` === chosenId;
-          rows.push(...messageRows(message, width, again && !isChosen, isChosen));
+          const addresses = new Set(); // of its previews, which are asked for when it is near the screen
+          rows.push(...messageRows(message, width, again && !isChosen, isChosen, (address) => { addresses.add(address); return titleNow(address); }));
+          if (addresses.size) shown.push({ addresses, start, end: rows.length });
           if (child) opened.push({ id, channel: child.id, start, end: rows.length });
           if (message.content.text && !child) written.push({ id: `message ${id}`, author: message.author, named: Bun.stripANSI(rows[start]).indexOf(`@${message.author}`), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), text: safe(message.content.text) });
         }
       }
-      thread = { rows, asked, opened, written, split, busy: Boolean(work), width, chosenId, followed: thread?.followed, total: thread?.width === width ? thread.total : undefined };
+      thread = { rows, asked, opened, written, shown, split, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(thread?.width === width && { total: thread.total, read: thread.read }) };
       stale = false;
     }
     const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
@@ -304,7 +322,9 @@ function openScreen(app, attach, { saved, save }) {
     const extra = (reply ? messageRows(reply, width) : quiet.flatMap(({ text }) => ["", ...wrap(clean(text), width).map((row) => paint(90, row))])).map((text) => rowOf({ text, run: stop }));
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
     const asked = thread.asked.map((one) => one.start > thread.split ? { ...one, start: one.start + extra.length } : one);
-    if (state.scroll && thread.total !== undefined) state.scroll += all.length - thread.total; // what is being read stays still
+    const fromEnd = ({ start }) => all.length - start - (start > thread.split ? extra.length : 0);
+    const read = thread.written.find(({ id }) => id === thread.read?.id);
+    if (state.scroll && thread.total !== undefined) state.scroll += read ? fromEnd(read) - thread.read.fromEnd : all.length - thread.total; // what is being read stays still, also when something above it changes
     thread.total = all.length;
     const followed = following !== thread.followed && thread.written.find(({ id }) => id === chosenId);
     if (followed) { // so all of it is seen, under what the top can have over it
@@ -315,14 +335,17 @@ function openScreen(app, attach, { saved, save }) {
     state.scroll = Math.max(0, Math.min(state.scroll, all.length - room));
     const end = all.length - state.scroll;
     const top = Math.max(0, end - room);
+    for (const { addresses, start, end: last } of thread.shown) if (start < end + room && last > top - room) addresses.forEach(previews.ask);
     const pinned = pinnedRows(asked, top, room, width);
+    const starts = thread.written.map((one) => ({ id: one.id, fromEnd: fromEnd(one) })).filter((one) => one.fromEnd > state.scroll);
+    thread.read = starts.find((one) => all.length - one.fromEnd >= top + pinned.length) ?? starts.at(-1); // or the one that is longer than the screen
     const onScreen = thread.opened.map((one) => {
       const by = (one.start > thread.split ? extra.length : 0) - top;
       return { ...one, start: one.start + by, end: one.end + by };
     });
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const visible = view ? centerRows(view, width, room, {
-      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, writing, dragged: drag.in("center"),
+      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, titleOf, extra, writing, dragged: drag.in("center"),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.some(({ list }) => list.focused);

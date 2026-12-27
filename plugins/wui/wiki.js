@@ -7,6 +7,7 @@ import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
+import { createPagePreviews } from "./previews.js";
 import { withHint } from "./tooltip.js";
 import { createWriter } from "./writer.js";
 
@@ -30,7 +31,9 @@ function linkPages(node, pages) {
  */
 export function createWiki(app, navigation, on) {
   const { center } = navigation;
+  const previews = createPagePreviews(app);
   const field = createWriter({
+    previews,
     wrote: () => writing.wrote(), press: (key) => writing.press(key), redraw: on.redraw,
     follow: (link) => writing.follow(link, (address) => window.open(address, "_blank", "noopener")),
     fail(problem) {
@@ -55,7 +58,7 @@ export function createWiki(app, navigation, on) {
     const saves = element("div", "saves", Object.assign(plain("button small-button", "Cancel"), { act: "cancel" }), wrapped("ui-button", Object.assign(plain("button small-button primary", "Save"), { act: "save" })));
     const mode = button("mode", "button small-button mode", element("span"), icon("chevron-down", { size: 12 }));
     mode.setAttribute("aria-haspopup", "menu");
-    const acts = element("div", "page-acts stop", saves, withHint(mode, "How you see this page", "M"));
+    const acts = element("div", "page-acts stop", saves, withHint(mode, "How you see this page"));
     const late = element("div", "late", Object.assign(element("p", "problem"), { role: "alert" }), Object.assign(element("div", "fits"), { role: "listbox", ariaLabel: "Pages that fit" }));
     late.addEventListener("mousedown", (event) => event.preventDefault()); // the keys stay in the field, or its names would go away before the click
     const body = element("section", "stop part body", element("div", "text"), element("div", "writer"), element("div", "about", Object.assign(button("run", "changed"), { key: "h", title: "What it said before" }), Object.assign(button("run", "changed verify", "Verify"), { key: "v", title: "Say that all of it is still right" })), late);
@@ -92,7 +95,7 @@ export function createWiki(app, navigation, on) {
     top.firstChild.textContent = title;
     body.message = message;
     if (!isOpen && isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link)])) {
-      text.replaceChildren(...messageNodes(app, content));
+      text.replaceChildren(...messageNodes(app, content, previews));
       linkPages(text, pages);
       [...text.children].filter(({ tagName }) => /^H\d$/.test(tagName)).forEach((heading, i) => { Object.assign(heading, { stop: `heading ${i}` }).classList.add("stop"); });
     }

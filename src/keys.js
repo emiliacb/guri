@@ -55,7 +55,7 @@ export const KEYS = {
     { keys: "t", does: "opens its thread" },
     { keys: "g", does: "goes to the one that it quotes" },
     { keys: "h", does: "shows its changes" },
-    { keys: "m", does: "shows a page as Source, Live preview or Preview" },
+    { keys: "m", does: "shows a page as Source, Live preview or Preview", terminal: true },
     { keys: "/", does: "opens the search, on a page" },
   ],
 };
