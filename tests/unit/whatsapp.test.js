@@ -33,7 +33,7 @@ function createOn(dir = createData(), port = 0) {
   const guri = createGuri(dir);
   guri.notices = [];
   guri.onNotice = (_, text) => guri.notices.push(text);
-  guri.saveConfig(guri.config = { ...guri.config, whatsapp: { phone_id: PHONE, url: graph.url, port } });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { whatsapp: { phone_id: PHONE, url: graph.url, port } } });
   Object.assign(guri.keys, { "whatsapp-access-token": TOKEN, "whatsapp-app-secret": SECRET, "whatsapp-verify-token": VERIFY });
   guri.readPaths();
   guris.push(guri);
@@ -148,7 +148,7 @@ test("without the secret of the app, or the id of the number, there is no server
   guri.bridges.open();
   await until(() => guri.notices.length);
   expect(guri.notices[0]).toContain("off until the gateway opens again: the WhatsApp app secret is missing");
-  guri.saveConfig(guri.config = { ...guri.config, whatsapp: {} });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { whatsapp: {} } });
   guri.readPaths();
   guri.keys["whatsapp-app-secret"] = SECRET;
   await expect(guri.call("bridge/whatsapp/open", {}, { signal: new AbortController().signal })).rejects.toThrow("the id of the number");
@@ -217,7 +217,7 @@ test("what guri could not take is not lost", async () => {
 test("checking the code opens no server and asks nothing to WhatsApp", async () => {
   const guri = createOn(createData(), await freePort());
   await tryOut(guri.dir);
-  await expect(fetch(`http://127.0.0.1:${guri.config.whatsapp.port}/whatsapp`)).rejects.toThrow();
+  await expect(fetch(`http://127.0.0.1:${guri.config.plugins.whatsapp.port}/whatsapp`)).rejects.toThrow();
   expect(graph.requests).toEqual([]);
 });
 

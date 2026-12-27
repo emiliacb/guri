@@ -16,7 +16,7 @@ The settings have each step with its link, at the end of Plugins: *Set up Gmail 
 8. Write the client ID in the settings.
 9. Close the gateway and open it again. It asks for the client secret, and keeps it in the keychain. On a server without one, open it with the secret in `GMAIL_CLIENT_SECRET`.
 
-Google only comes back to an address with https and a name, or to this computer (`localhost` or `127.0.0.1`). For a gateway on another computer, set `url` in `config.json` first. When `url` changes, the address of step 7 changes too.
+Google only comes back to an address with https and a name, or to this computer (`localhost` or `127.0.0.1`). For a gateway on another computer, set `server.url` in `config.json` first. When it changes, the address of step 7 changes too.
 
 **An External app that Google has not verified** shows each person a warning, *Google hasn't verified this app*, and they go on with *Advanced* and then *Go to* the name of the app. At most 100 people can connect in the whole life of the project. To verify it, Google asks for a yearly security review to read mail, which makes no sense for a guri of a few people.
 

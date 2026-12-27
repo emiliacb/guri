@@ -15,7 +15,7 @@ const browser = createBrowser(guri);
 const { cdp, click, errors, has, login, open, opens, press, value, write } = browser;
 
 function setFar(far) {
-  guri.saveConfig(guri.config = { ...guri.config, far });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, far } });
   guri.readPaths();
   guri.onChange();
 }
@@ -81,7 +81,7 @@ test("the keys choose it too, and one that cannot be used says why", async () =>
 }, 30_000);
 
 test("without choosing one it is sent also if the usual one cannot be used, because it can be for a person", async () => {
-  const usual = (host) => { guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "/": { ...guri.config.channels["/"], host } } }); guri.onChange(); };
+  const usual = (host) => { guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, host } }); guri.onChange(); };
   usual("shut");
   await write("#sales");
   await opens("#sales");

@@ -11,16 +11,16 @@ const closing = [() => guri.close()];
 afterAll(() => closing.forEach((close) => close()));
 
 /** A gateway with something else in its config.json. */
-function gatewayWith(settings) {
+function gatewayWith(settings, plugins) {
   const other = createGuri();
-  other.saveConfig(other.config = { ...other.config, listen: `127.0.0.1:${newPort()}`, ...settings });
+  other.saveConfig(other.config = { ...other.config, plugins, server: { listen: `127.0.0.1:${newPort()}`, ...settings } });
   other.close = serve(other);
   closing.push(() => other.close());
   return other;
 }
 /** The web of a gateway on a server apart, in another process. */
 async function webOf(far, port) {
-  const server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", far.dir, "--url", `http://${far.config.listen}`], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } });
+  const server = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "wui", "--dir", far.dir, "--url", `http://${far.config.server.listen}`], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } });
   closing.push(() => server.kill());
   await until(() => fetch(`http://127.0.0.1:${port}`).then(({ ok }) => ok, () => false), "the page is served", 10_000);
   return server;
@@ -53,13 +53,13 @@ test("the port only answers to its own address, and to nobody for being in a bro
 
 test("a public address is accepted, the web can be off, and without a UI for the browser there is no port", async () => {
   const named = gatewayWith({ url: "https://guri.example.com" });
-  const local = `http://${named.config.listen}`;
+  const local = `http://${named.config.server.listen}`;
   expect(named.url).toBe("https://guri.example.com");
   expect(await status(local, { host: "guri.example.com", origin: "https://guri.example.com" })).toBe(200);
   expect(await status(local, { host: "other.example.com" })).toBe(403);
 
   const apart = gatewayWith({ web: false });
-  expect([await status(`http://${apart.config.listen}/`), await status(`http://${apart.config.listen}/health`)]).toEqual([404, 200]);
+  expect([await status(`http://${apart.config.server.listen}/`), await status(`http://${apart.config.server.listen}/health`)]).toEqual([404, 200]);
   const closed = gatewayWith({ web: false, listen: undefined });
   expect(closed.url).toBeUndefined();
   expect(await client(closed).status("GET /health")).toBe(200);
@@ -75,7 +75,7 @@ test("only the file of the gateway and a server that the owner named say for who
   guri.sessions.waits.clear();
 
   const behind = gatewayWith({ proxies: ["127.0.0.1"] });
-  expect(await wrong(`http://${behind.config.listen}`, { "x-forwarded-for": "10.1.1.1, 10.9.9.9" })).toBe(401);
+  expect(await wrong(`http://${behind.config.server.listen}`, { "x-forwarded-for": "10.1.1.1, 10.9.9.9" })).toBe(401);
   expect(waitsOf(behind)).toBe("address 10.9.9.9");
 });
 
@@ -83,7 +83,7 @@ test("behind a proxy that nobody named, wrong passwords make only their name wai
   process.env.GURI_PROXIED = "1";
   try {
     const behind = gatewayWith({});
-    const to = `http://${behind.config.listen}`;
+    const to = `http://${behind.config.server.listen}`;
     expect(await wrong(to, { "x-forwarded-for": "10.1.1.1" })).toBe(401);
     for (let i = 0; i < 5; i++) expect(await wrong(to, { "x-forwarded-for": `10.1.1.${i}` })).toBe(429);
     expect([...behind.sessions.waits.keys()]).toEqual(["name nobody"]);
@@ -93,7 +93,7 @@ test("behind a proxy that nobody named, wrong passwords make only their name wai
 });
 
 test("the web on a server apart passes on the login, the messages, the images and the stream of two people, and goes on when either opens again", async () => {
-  const far = gatewayWith({ proxies: ["127.0.0.1"], wui: { proxies: ["127.0.0.1"] } });
+  const far = gatewayWith({ proxies: ["127.0.0.1"] }, { wui: { proxies: ["127.0.0.1"] } });
   const port = newPort();
   const web = `http://127.0.0.1:${port}`;
   const server = await webOf(far, port);

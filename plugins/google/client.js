@@ -36,12 +36,12 @@ export const client = (_, { key }) => ({ secret: key });
 
 /** @returns {Promise<{ id?: string, secret?: string, redirect?: string, missing: string[] }>} with what is still missing, for the owner to read */
 export async function clientOf({ dir, url, call }) {
-  const { google: { client_id: id } = {} } = JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
+  const { plugins: { google: { client_id: id } = {} } = {} } = JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
   const { paths } = await call("GET /paths", { under: "google/client" }, { tool: true }); // a guest does not see it
   const { secret } = paths.some(({ path }) => path === "google/client") ? await call("google/client") : {};
   const missing = [
-    !url && 'An address for the browser, in "listen" of config.json',
-    url && !isTaken(url) && `An address that Google takes, in "url" of config.json: one with https and a name, or this computer. ${url} is not`,
+    !url && 'An address for the browser, in "server.listen" of config.json',
+    url && !isTaken(url) && `An address that Google takes, in "server.url" of config.json: one with https and a name, or this computer. ${url} is not`,
     !id && "The client ID (step 8)",
     !secret && (id ? "The client secret (step 9)" : "the client secret (step 9)"),
   ].filter(Boolean);

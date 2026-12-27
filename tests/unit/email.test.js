@@ -29,7 +29,7 @@ function start(dir = createData(), more = {}) {
   guri = createGuri(dir);
   guri.onNotice = (_, text) => logs.push(text);
   guri.keys["email-password"] = KEY;
-  guri.saveConfig(guri.config = { ...guri.config, email: { ...mail.settings, seconds: 0.02, ...more } });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { email: { ...mail.settings, seconds: 0.02, ...more } } });
   guri.readPaths();
   guri.bridges.open();
 }
@@ -209,13 +209,13 @@ test("the password is never in a file, a message or a log", async () => {
 test("it says what is missing, and does not try again", async () => {
   start(undefined, { authserv: "", smtp: undefined });
   await until(() => logs.length);
-  expect(logs).toEqual(['email is off until the gateway opens again: "email" in config.json needs smtp, authserv']);
+  expect(logs).toEqual(['email is off until the gateway opens again: "plugins.email" in config.json needs smtp, authserv']);
   expect(mail.logins).toBe(0);
 });
 
 test("checking the code with the plugin on connects to nothing", async () => {
   guri = createGuri();
-  guri.saveConfig(guri.config = { ...guri.config, email: mail.settings });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { email: mail.settings } });
   await tryOut(guri.dir);
   expect([mail.logins, mail.commands]).toEqual([0, []]);
 });
