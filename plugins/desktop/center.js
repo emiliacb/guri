@@ -1,20 +1,22 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
 import { placeBefore } from "guri/ui";
 import { clearButton, filterBar, isBeside, PANEL, panelTree } from "./filters.js";
-import { pagesTree } from "./pages.js";
+import { ROOM } from "./format.js";
+import { OVER, pageKey, pagesTree } from "./pages.js";
 import { col, row } from "./elements.js";
 import { boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
 const SLIDES_MS = 200; // what motion.rs says that the panel of the filters takes
 
 /**
- * @param {{ app: any, window: any, navigation: any, menu: any, form: any, edits: any, writing: any, previews: any, redraw: () => void }} options `writing` is what createWriting() has
+ * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void }} options `writing` is what createWriting() has
  */
-export function createCenter({ app, window, navigation, menu, form, edits, writing, previews, redraw }) {
+export function createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw }) {
   const { state } = app;
   const { center } = navigation;
   let was; // the board that was drawn and whether its panel was open
   let slides = 0; // until when the panel comes or goes
+  let read; // the page that is only read
   const find = (id) => {
     const { rows, columns } = center.shown();
     return (rows ?? columns.flatMap(({ cards }) => cards)).find((one) => one.id === id);
@@ -121,7 +123,16 @@ export function createCenter({ app, window, navigation, menu, form, edits, writi
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
     tree({ view, title }, room, moves) {
-      if (view.kind === "pages") return pagesTree(app, view, { written: view.page && { ...writing.update(view.page.text, view.page.mode), isPlain: !window.hasRubric }, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined });
+      if (view.kind === "pages") {
+        const written = view.page && { ...writing.update(view.page.text, view.page.mode), isPlain: !window.hasRubric };
+        const { channel } = state;
+        if (window.hasRubric && written?.isOpen && read === channel) { // what is read stays where it was
+          window.send({ hold: pageKey(channel), over: OVER + ROOM });
+          queueMicrotask(() => window.send({ down: true })); // after the tree, which has the field
+        }
+        read = written && !written.isOpen ? channel : undefined;
+        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar });
+      }
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);
       return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
