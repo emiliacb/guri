@@ -35,6 +35,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(path: string) => string} [options.readPicture] the image of a file, in base64, for a UI where a file is chosen by its path
  * @param {any[]} [options.modes] for createCenter()
  * @param {boolean} [options.showsHalf] for createCenter()
+ * @param {() => boolean} [options.titles] shows or hides the titles of a page where the keys can, for createCenter() as `listsTitles`
  * @param {() => { title: string, run: () => void }[]} [options.adds] what can be added to the message, for a UI without its own menu for it
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
@@ -44,7 +45,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(part: string, step: 1 | -1) => void} [options.resize] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, readPicture }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, titles, readPicture }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -87,7 +88,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     return channel === id && body.text ? () => copy(body.text, copier) : undefined;
   }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), opens: opens ?? ((address) => copy(address, copier)), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: keys === "terminal", readPicture });
+  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), opens: opens ?? ((address) => copy(address, copier)), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
@@ -367,7 +368,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (titled) return { part: "Another name", ways: hints({ enter: "renames it", escape: "cancels" }) };
     if (seeker.asked()) return { part: seeker.asked().heading ?? "Search", ways: hints({ enter: "goes", "up down": "choose", escape: "cancels" }) };
     if (sides.isOpen()) return sides.hints();
-    if (center.naming()?.fields) return { part: center.naming().hint, ways: hints({ enter: "goes on", escape: "cancels" }) };
+    if (center.naming()?.fields) return { part: center.naming().hint, ways: hints({ ...(center.naming().time && { "up down": "moves the day, or what the cursor is on" }), enter: "goes on", escape: "cancels" }) };
     if (center.naming()) return { part: center.naming().renames ? "Another name" : "New page", ways: hints({ enter: center.naming().renames ? "renames it" : "creates it", escape: "cancels" }) };
     const [first, ...others] = ways() ?? [];
     if (editing.now() && first) return { part: first.text, ways: others };

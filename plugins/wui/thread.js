@@ -11,7 +11,7 @@ import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { drawTogether } from "./chats.js";
 import { createPagePreviews } from "./previews.js";
-import { createTurns, isAsked } from "./turns.js";
+import { createTurns } from "./turns.js";
 import { workNode } from "./work.js";
 
 const AT_END = 1; // pixels
@@ -40,8 +40,8 @@ function cardNode({ name, status, count, last }, { who = [], opened = 0, author,
   return button("card", "card", element("span", "elbow"), element("span", "inside", element("span", "line-one", ...about), element("span", "line-two", ...below)), icon("chevron-right", { size: 15 }));
 }
 
-/** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string, together?: any, takes?: boolean, where?: string }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, `together` the chats that it is the first one of, `takes` whether it waits and can be taken back, and `where` who it waits for */
-function updateMessage(node, message, { again, picked, peek, doing, together, takes, where }, app, previews) {
+/** @param {{ again: boolean, asks?: boolean, picked: boolean, peek?: any, doing?: string, together?: any, takes?: boolean, where?: string }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, `together` the chats that it is the first one of, `takes` whether it waits and can be taken back, and `where` who it waits for */
+function updateMessage(node, message, { again, asks, picked, peek, doing, together, takes, where }, app, previews) {
   const { person, author, at, color, thread, content: { system, child, text, images, sticker, quote } } = message;
   const [side, body] = node.children;
   const [who, quoted, words, answers, acts] = body.children;
@@ -50,7 +50,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together, ta
   node.message = message;
   node.className = "message";
   for (const [kind, is] of Object.entries({ person, again, system: alone, picked, waiting: message.waiting })) node.classList.toggle(kind, Boolean(is));
-  const headed = !again || isAsked(message); // one that stays at the top says who wrote it, also after another one of the same person
+  const headed = !again || asks; // one that stays at the top says who wrote it, also after another one of the same person
   if (isNew(node, "who", [author, at, color, again, alone, headed])) {
     const timeNode = () => Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
     const face = () => faceNode(author, avatar(app, author, "big"));
@@ -144,15 +144,15 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
   }
   const previews = createPagePreviews(app).inMessages(scroll, hold);
 
-  function howOf({ message, again, chats, text }) {
+  function howOf({ message, again, asks, chats, text }) {
     const { child } = message.content;
     if (chats) {
       const picked = chats.find(({ id }) => id === navigation.picked())?.id;
-      return { again, picked: false, together: { chats, text, picked, open: picked !== undefined || unfolded.has(message.id) } };
+      return { again, asks, picked: false, together: { chats, text, picked, open: picked !== undefined || unfolded.has(message.id) } };
     }
     const doing = child && app.work(child.id);
     const where = message.waiting && !app.work(state.channel) ? work.busyWith(message) : undefined;
-    return { again, picked: message.id === navigation.picked(), peek: child && peek(child), doing: doing?.bot, takes: message.author === state.person, where };
+    return { again, asks, picked: message.id === navigation.picked(), peek: child && peek(child), doing: doing?.bot, takes: message.author === state.person, where };
   }
 
   function update() {

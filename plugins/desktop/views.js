@@ -1,6 +1,6 @@
 /** What is in the center: a list or a board of a plugin, or what was changed before. */
 import { lasted, plainText } from "guri/ui";
-import { FLOATING, LOW, avatar, button, col, dot, icon, row, text } from "./elements.js";
+import { CORNER, FLOATING, LOW, avatar, button, col, dot, icon, row, text } from "./elements.js";
 import { imageNode, markdownNodes } from "./markdown.js";
 
 const COLUMN = 200; // of a board, at least. A narrower window goes through them
@@ -13,7 +13,7 @@ const PAGE = { scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20,
 
 /** The first action is a click, and the others have a button. All of them are in one box. */
 function rowNode({ id, title, text: about, actions, news, parent }, first, last, isChosen) {
-  const radius = [first, first, last, last].map((is) => is ? 11 : 0);
+  const radius = [first, first, last, last].map((is) => is ? CORNER.large - 1 : 0);
   return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { hover: "hover", role: "button", label: title, do: ["center", "run", id, 0] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
     col({ gap: 2, grow: 1, basis: 0, shrink: true, ...(parent !== undefined && { pl: 14 }) }, text(title, { weight: 500, cut: true }), about && text(about, { size: 13, tabular: true, color: "quiet", wrap: true })),
     row({ gap: 6, pl: 14, pr: news ? 10 : 0 }, actions.slice(1).map((action, i) => button(titled(action.title), ["center", "run", id, i + 1], "", { small: true, key: `${action.title} ${id}` }))),
@@ -27,11 +27,11 @@ export function listTree({ title, rows, ...view }, chosen) {
   for (const one of rows) if (one.header || !groups.length) groups.push({ name: one.header, rows: one.header ? [] : [one] }); else groups.at(-1).rows.push(one);
   return col({ key: "list", ...PAGE }, col({ maxw: WIDTH, wide: true },
     text(title, { size: 20, line: 27, weight: 600, track: -0.02, role: "heading" }), col({ h: 20 }), said(view),
-    groups.map((group, i) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: i || view.note ? 22 : 2, pb: 6 }), col({ key: `group ${group.name}`, wide: true, border: "line", radius: 12, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen)))])));
+    groups.map((group, i) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: i || view.note ? 22 : 2, pb: 6 }), col({ key: `group ${group.name}`, wide: true, border: "line", radius: CORNER.large, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen)))])));
 }
 
 function cardNode(app, { id, title, text: about, note, agent, mark, since, live, held, image, link, actions }, isChosen, isDone, carries) {
-  return col({ key: `card ${id}`, wide: true, px: 13, pt: 11, pb: 12, gap: 6, radius: 12, fill: "raised", border: "line", edge: "strong", ring: isChosen, shadow: held ? FLOATING : LOW, ...(carries && { carries }), role: "button", label: title, ...(actions.length && { do: ["center", "run", id, 0] }) },
+  return col({ key: `card ${id}`, wide: true, px: 13, pt: 11, pb: 12, gap: 6, radius: CORNER.large, fill: "raised", border: "line", edge: "strong", ring: isChosen, shadow: held ? FLOATING : LOW, ...(carries && { carries }), role: "button", label: title, ...(actions.length && { do: ["center", "run", id, 0] }) },
     row({ gap: 8, wide: true }, agent && avatar(app, agent, 20, isDone && { opacity: 0.55 }), text(title, { line: 19.6, weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(isDone && { color: "quiet" }) }), live && since ? text(lasted(Date.now() - since), { size: 12, line: 16.8, tabular: true, color: "quiet" }) : mark && dot("accent", { label: "It needs you", role: "status" })),
     about && text(about, { size: 13, line: 18.2, color: "quiet", wrap: true, anywhere: true, pretty: true }),
     note && text(plainText(note), { size: 13, line: 18.2, wrap: true, anywhere: true, pretty: true, lines: 3 }),
@@ -50,7 +50,7 @@ export function boardTree(app, { columns, filters, ...view }, chosen, room, move
   const fits = room >= columns.length * (COLUMN + 14) + 26;
   return row({ key: "board", moves, middle: false, gap: 14, px: 20, pt: 18, pb: 14, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, columns.map(({ title, cards, drop }, i) => {
     const place = (at, props, inside) => filters ? placeNode({ i, title, isByHand: filters.sort === "hand" }, at, props, inside) : col({ wide: true, ...props }, inside);
-    return col({ key: `column ${title}`, whole: true, radius: 14, ...((drop || filters) && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: COLUMN, minw: COLUMN }) },
+    return col({ key: `column ${title}`, whole: true, radius: CORNER.large, ...((drop || filters) && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: COLUMN, minw: COLUMN }) },
       place(0, { pb: 4, side: "under" }, row({ gap: 6, px: 4, baseline: true, middle: false }, text(title, { size: 13, weight: 600, color: "quiet", role: "heading" }), cards.length > 0 && text(cards.length, { size: 10.8333, tabular: true, color: "quiet" }))),
       col({ key: `cards ${title}`, wide: true }, cards.length ? cards.map((card, at) => place(at, { key: `place ${card.id}`, enter: "card", py: 4 }, cardNode(app, card, card.id === chosen, i === columns.length - 1, (drop || filters) && { id: card.id, column: i, at }))) : text("Nothing", { size: 13, color: "quiet", px: 4, py: 4 })),
       cards.length > 0 && place(cards.length, { grow: 1, side: "over" }));
@@ -84,6 +84,6 @@ export function logTree(app, { rows, ...view }, chosen) {
   return col({ key: "log", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, pad: 20 }, col({ maxw: 720, wide: true },
     row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back" })), col({ h: 14 }), said(view),
     rows.map(({ id, title: line, open, versions, restores }) => col({ key: `change ${id}`, wide: true },
-      row({ key: `changed ${id}`, minh: 36, px: versions.length ? 8 : 30, gap: 8, radius: 8, wide: true, label: line, ...(id === chosen && { ring: true }), ...(versions.length && { hover: "hover", role: "button", expanded: open, do: ["center", "fold", id] }) }, versions.length > 0 && icon("chevron-right", { size: 14, turn: open ? 90 : 0 }), text(line, { wrap: true, grow: 1, basis: 0, shrink: true })),
+      row({ key: `changed ${id}`, minh: 36, px: versions.length ? 8 : 30, gap: 8, radius: CORNER.medium, wide: true, label: line, ...(id === chosen && { ring: true }), ...(versions.length && { hover: "hover", role: "button", expanded: open, do: ["center", "fold", id] }) }, versions.length > 0 && icon("chevron-right", { size: 14, turn: open ? 90 : 0 }), text(line, { wrap: true, grow: 1, basis: 0, shrink: true })),
       open && col({ wide: true, gap: 10, pt: 4, pb: 12, pl: 30 }, versions.map((one, i) => row({ key: `had ${i}`, middle: false, gap: 12, wide: true }, col({ w: 2, fill: "strong" }), col({ grow: 1, basis: 0, shrink: true }, text(one.title, { size: 12, color: "quiet" }), col({ wide: true, gap: 8 }, markdownNodes(app, one, `had ${id} ${i}`))))), restores && row({}, button("Restore what it said before", ["center", "follow", id, "r"], "", { small: true, key: `restore ${id}` })))))));
 }

@@ -10,7 +10,7 @@ import { connect } from "./client.js";
 import { readPlace } from "./places.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
-export { pageOf } from "./view.js";
+export { pageOf, stepped } from "./view.js";
 
 export { LEAST_ROWS, saysOf, spotOf, without } from "./arrangement.js";
 export { MODES } from "./center.js";

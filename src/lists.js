@@ -99,14 +99,16 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
       const isFront = part === front;
       const { id, title, icon, view: path } = part;
       const shuts = isFront && can;
-      const says = !isFront ? "shows it" : !can ? "opens it" : folded ? "unfolds it" : "folds it";
+      const opens = part.kind === "pages" && centerOpen() !== path; // one click opens a wiki with its pages, and only on the open one it folds them
+      const says = opens || !can ? "opens it" : !isFront ? "shows it" : folded ? "unfolds it" : "folds it";
       return {
         id: headOf(id), apart: "part", of: id, name: "", title, icon, front: isFront, tabs: ids.length, says, stays: shuts || !isFront, folded: shuts ? folded : undefined,
         count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded), ...(ids.length === 1 && path && { link: path }),
         does() {
           if (!isFront) parts.change({ part: id, front: true, ...(isFolded(part, now) && { folded: false }) });
-          else if (can) parts.change({ part: id, folded: !folded });
-          else view(path);
+          else if (opens && folded) parts.change({ part: id, folded: false });
+          else if (can && !opens) parts.change({ part: id, folded: !folded });
+          if (opens || !can) view(path);
         },
       };
     });

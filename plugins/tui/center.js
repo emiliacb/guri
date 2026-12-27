@@ -186,8 +186,9 @@ function pageLines(view, width, on) {
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
   const says = about && wrap(clean(about), width - 10).map((text) => ({ text: paint(90, ` ${text}`), ...(body.edited && { run: () => on.run("text", "h") }) }));
   const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Save"), run: writing.save }, " "] : view.page?.archived ? [] : [does("Edit", "e")];
+  if (on.button) acts.unshift(on.button, " ");
   return [
-    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 16))), "  ", ...acts), ""] }] : []),
+    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 20))), "  ", ...acts), ""] }] : []),
     ...(view.page?.archived ? [{ index: "restore", rows: [rowOf(paint(90, " This page is archived.  "), { text: paint(on.chosen === "restore" ? 7 : 4, "Bring it back"), run: () => on.run("restore") }), ""] }] : []),
     ...(writing ? writtenLines(writing, width - 2) : body?.text ? mode === "source" ? sourceLines(view.page, width - 2, on) : bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
     ...(writing || body?.text ? [{ rows: [""] }] : []),
@@ -200,20 +201,39 @@ function pageLines(view, width, on) {
   ];
 }
 
-/** The rows of a page, with its titles at its right, or behind a row over its text if there is no room. */
+/**
+ * Shows or hides the titles of a page: at its side what the person chose stays for every page, and without room it is a list over the text.
+ * @returns {boolean} whether the list over the text opened, where the keys go then
+ */
+export function toggleTitles(place, { saved, save }, went) {
+  if (place.beside) return void save({ titlesClosed: !saved.titlesClosed }) ?? false;
+  place.titles = place.titles ? undefined : { since: went ?? "" };
+  return Boolean(place.titles);
+}
+
+/** The rows of a page, with its titles at its right, or over its text if there is no room, which its button shows and hides. */
 function titledRows(view, width, height, followed, on) {
   const { writing, place } = on;
   const titles = view.page ? writing ? outlineOf(writing.text) : view.page.outline : [];
   const isWide = titles.length > 0 && width >= TEXT + TITLES;
-  const isOpen = titles.length > 0 && !isWide && (place.titles?.since === (on.went ?? "") || (on.chosen !== on.went && /^(outline|heading )/.test(on.chosen ?? "")));
-  const lines = pageLines(view, isWide ? width - TITLES : width, on);
+  const isOpen = titles.length > 0 && !isWide && (place.titles?.since === (on.went ?? "") || (on.chosen !== on.went && /^heading /.test(on.chosen ?? "")));
+  place.beside = isWide;
+  const isClosed = Boolean(on.kept.saved.titlesClosed);
+  const button = titles.length > 0 && {
+    text: paint(on.chosen === "outline" ? 7 : (isWide ? !isClosed : isOpen) ? 1 : 90, " ≡ "),
+    run() {
+      if (isOpen) place.titles = undefined;
+      else toggleTitles(place, on.kept, on.went);
+      on.redraw?.();
+    },
+  };
+  const lines = pageLines(view, isWide ? width - TITLES : width, { ...on, button });
   const starts = [];
   let total = 0;
   for (const { heading, rows } of lines) {
     if (heading !== undefined) starts[heading] = total;
     total += rows.length;
   }
-  const label = (text) => paint(on.chosen === "outline" ? 7 : 90, text);
   let read = 0;
   const titleRow = ({ title, depth }, i, size) => ({
     text: paint(`heading ${i}` === on.chosen ? 7 : i === read ? 1 : 90, fit(`${i === read ? "▎" : " "}${"  ".repeat(depth)}${clean(title)}`, size)),
@@ -225,17 +245,16 @@ function titledRows(view, width, height, followed, on) {
   });
   /** The ones that fit, with the read one. */
   const listed = (size, most) => titles.map((one, i) => rowOf(titleRow(one, i, size))).slice(Math.max(0, Math.min(read - Math.floor(most / 2), titles.length - most))).slice(0, Math.max(0, most));
-  const button = { text: label(" ≡ On this page "), run: () => { place.titles = isOpen ? undefined : { since: on.went ?? "" }; on.redraw?.(); } };
   const most = isOpen ? Math.min(titles.length, Math.floor(height / 2)) : 0;
-  const over = titles.length && !isWide ? 1 + most : 0;
+  const over = most;
   const rows = scrolled(lines, height - over, followed, place);
   if (titles.length) {
     const passed = Math.max(0, starts.findLastIndex((start) => start <= place.top + 1));
     read = on.reading(passed, titles.length, place.top >= total - (height - over), place.top > 0);
   }
-  if (over) return [rowOf(" ".repeat(Math.max(0, width - sizeOf(button))), button), ...listed(width - 1, most).map((row) => rowOf(" ", row)), ...rows];
+  if (over) return [...listed(width - 1, most).map((row) => rowOf(" ", row)), ...rows];
   if (!isWide) return rows;
-  const beside = ["", label(" On this page"), ...listed(TITLES - 2, height - 2)];
+  const beside = isClosed ? [] : ["", paint(90, " On this page"), ...listed(TITLES - 2, height - 2)];
   return Array.from({ length: height }, (_, i) => rowOf(filled(rows[i] ?? "", width - TITLES), "  ", beside[i] ?? ""));
 }
 
