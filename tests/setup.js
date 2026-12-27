@@ -126,7 +126,7 @@ export function close(guri) {
 /** Opens the file and the port that the screens use: `guri.url` is the address of the port, and `guri.close()` ends both. */
 export function createGateway(dir, port = newPort(), key) {
   const guri = createGuri(dir, key);
-  guri.saveConfig(guri.config = { ...guri.config, listen: `127.0.0.1:${port}` });
+  guri.saveConfig(guri.config = { ...guri.config, server: { ...guri.config.server, listen: `127.0.0.1:${port}` } });
   guri.close = serve(guri);
   return guri;
 }

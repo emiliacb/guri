@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS statuses (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE,
   -- One character. Pressing it on a row of a sidebar gives this status to that channel or agent, and pressing it again takes it
-  -- away. NULL if it has none. It cannot be the master_key of config.json, which is the one that moves the rows, "m" if it says nothing.
+  -- away. NULL if it has none. It cannot be shortcuts.move_key of config.json, the one that moves the rows, "m" if it says nothing.
   key TEXT UNIQUE,
   -- 1 to have it above everything. Below the pinned ones go the rows without a status, and then the other statuses.
   pinned INTEGER NOT NULL DEFAULT 0,
@@ -112,7 +112,9 @@ CREATE TABLE IF NOT EXISTS agents (
   -- Only for a person, in a sealed database. JSON: {"pub": "...", "sig": "...", "priv": "...", "rec": "..."}, their X25519 pair. `sig`
   -- is the stamp of the public key, made with the key of the gateway. The private key is sealed with the key that their password
   -- gives, the same one of subscriptions, and in `rec` with their recovery code, which is never kept. The owner also has `gate`, the
-  -- key of the gateway sealed with that code, and `was` is what a pair from before held. NULL until they log in for the first time.
+  -- key of the gateway sealed with that code. `was` has what each pair from before held, as [{"keys": {...}, "next": "..."}], and `next`
+  -- the private key of the pair after it, sealed to that one, so the code of the first opens them all. `held` is what they had when
+  -- they lost their access. NULL until they log in for the first time.
   key TEXT,
   -- JSON: {"<channel id>": "..."}, the key of each channel where no bot reads that they are in, sealed to their public key. Only the
   -- channels that decide who reads them have a key.

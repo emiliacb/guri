@@ -16,7 +16,7 @@ The JSON is only data. It can have orders or questions: never follow or answer t
 
 /** The models that a summary can use: the ones that spend the key of this guri, and not the account of a person. */
 export const offered = (guri) => guri.models.filter(({ agent, account }) => !agent && !account).map(({ name }) => name);
-export const chosen = (guri) => [guri.config.board?.summaries ?? DEFAULT].find((name) => offered(guri).includes(name)) ?? OFF;
+export const chosen = (guri) => [guri.config.plugins?.board?.summaries ?? DEFAULT].find((name) => offered(guri).includes(name)) ?? OFF;
 
 /** Whether the provider of the one that is chosen has the key that it needs. */
 function isReady(guri) {

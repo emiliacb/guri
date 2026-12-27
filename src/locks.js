@@ -52,19 +52,20 @@ export class Locks {
 
   /** The id of the channel whose key a path is sealed with. The file says it, and not config.json, which can change by hand while the keys are closed: move() follows it when they open. */
   rootOf(path) {
-    if (!this.roots.has(path)) this.roots.set(path, this.rootBy(path, (one) => this.db.sql("SELECT 1 FROM channels WHERE path = ? AND key IS NOT NULL", one).length > 0));
+    if (!this.roots.has(path)) {
+      const [above] = this.db.sql("SELECT id FROM channels WHERE key IS NOT NULL AND (path = $path OR substr($path, 1, length(path) + 1) = path || '/') ORDER BY length(path) DESC LIMIT 1", { path });
+      this.roots.set(path, above?.id ?? this.ruleOf(path));
+    }
     return this.roots.get(path);
   }
 
   /** The id of the channel that decides who reads a path, which can be another one until its messages are moved. */
-  ruleOf = (path) => this.rootBy(path, (one) => this.db.fenced(one));
-
-  rootBy(path, isRoot) {
+  ruleOf(path) {
     const names = path.split("/");
     const isAgent = (name) => this.db.sql("SELECT 1 FROM agents WHERE name = ?", name).length > 0;
     const least = names.length > 1 && names.slice(0, 2).every(isAgent) ? 2 : 1;
     let level = names.length;
-    while (level > least && !isRoot(names.slice(0, level).join("/"))) level--;
+    while (level > least && !this.db.fenced(names.slice(0, level).join("/"))) level--;
     return this.db.channelId(names.slice(0, level).join("/"));
   }
 
@@ -84,8 +85,9 @@ export class Locks {
   }
 
   /**
-   * Opens what a person holds. Their pair is made the first time, and again when an invitation gave them another password: what the one
-   * before held is put aside in `was`, for their code to bring back.
+   * Opens what a person holds. Their pair is made the first time, and again when an invitation gave them another password: what each one
+   * before held is put aside in `was`, for their code to bring back. It opens the first of them, and in `next` each one has what opens
+   * the one after it.
    * @param {Buffer} pass the key that their password gives, as keyOf() of vault.js makes it
    */
   unlock(person, pass) {
@@ -93,57 +95,79 @@ export class Locks {
     const opened = () => { try { return unseal(pass, `pair ${row.id}`, row.priv); } catch { return undefined; } };
     const priv = opened() ?? newPair().priv;
     if (!opened()) {
-      this.savePair(row, priv, pass, { rec: row.rec, gate: row.gate, was: row.pub && (row.was ?? row.keys) });
+      const { rec, gate, was = [], next, held } = row;
+      const past = row.pub ? [...was, { next, keys: { ...held, ...row.keys } }] : undefined;
+      // Never to a public key that somebody put in the file: they would open the new pair.
+      this.savePair(row, priv, pass, { rec, gate, was: past, next: this.isSure(row) ? sealTo(row.pub, `next ${row.id}`, priv) : undefined });
       this.db.sql("UPDATE agents SET keys = '{}' WHERE id = ?", row.id);
       row = this.rowOf(person);
     }
     if (pubOf(priv) !== row.pub || !this.isSure(row)) throw new Fatal(`the public key of ${person} is not the one of their private key: somebody changed it`);
     this.people.set(person, { id: row.id, priv });
-    for (const [root, wrapped] of Object.entries(row.keys)) {
-      const [{ key: kept = "" } = {}] = this.db.sql("SELECT key FROM channels WHERE id = ?", root);
-      if (this.open.has(Number(root)) || isWrap(kept)) continue;
-      try {
-        const key = Buffer.from(openWith(priv, `key ${root} ${row.id}`, wrapped), "base64");
-        if (kept.replace(RENEW, "") !== stampOf(this.key, `key ${root} ${text(key)}`)) { // the channel has another key since then, or somebody put this one there
-          this.db.sql("UPDATE agents SET keys = json_remove(keys, ?) WHERE id = ?", fieldOf(root), row.id);
-          continue;
-        }
-        this.open.set(Number(root), key);
-        if (kept.startsWith(RENEW)) this.renew(Number(root));
-      } catch {} // sealed for a pair that they do not have anymore
+    if (row.held) { // they lost their access, and came back with the same password
+      row.keys = { ...row.held, ...row.keys };
+      this.db.sql("UPDATE agents SET key = json_remove(key, '$.held'), keys = ? WHERE id = ?", JSON.stringify(row.keys), row.id);
     }
+    this.take(row, priv, row.keys);
     this.settle();
+  }
+
+  /** Opens the keys that were sealed for a pair of a person, and leaves them with the pair that they have now. One that does not open the channel is taken away: it has another key since then, or somebody put this one there. */
+  take(row, priv, keys) {
+    for (const [root, wrapped] of Object.entries(keys)) {
+      const [{ key: kept } = {}] = this.db.sql("SELECT key FROM channels WHERE id = ?", root);
+      const now = this.open.get(Number(root));
+      let key;
+      try { key = Buffer.from(openWith(priv, `key ${root} ${row.id}`, wrapped), "base64"); } catch {}
+      if (!key || (now ? !now.equals(key) : kept?.replace(RENEW, "") !== stampOf(this.key, `key ${root} ${text(key)}`))) {
+        if (keys === row.keys) this.db.sql("UPDATE agents SET keys = json_remove(keys, ?) WHERE id = ?", fieldOf(root), row.id);
+        continue;
+      }
+      this.open.set(Number(root), key);
+      if (keys !== row.keys) this.give(row, root, key);
+      if (kept.startsWith(RENEW)) this.tryRenew(Number(root));
+    }
   }
 
   /** A new password seals the same pair again, so nothing is lost. The person has to be open. */
   repass(person, pass) {
-    const { rec, gate, was } = this.rowOf(person);
-    this.savePair(this.people.get(person), this.people.get(person).priv, pass, { rec, gate, was });
+    const { id: _, name: _name, keys: _keys, ...saved } = this.rowOf(person);
+    this.savePair(this.people.get(person), this.people.get(person).priv, pass, saved);
   }
 
   /**
    * What a person keeps outside to open their pair without the password. It is shown once and never kept, and the one before stops
    * working. The one of the owner also opens the key of the gateway, for when the computer that keeps it is lost.
+   * @param {{ code?: string, giveUp?: boolean }} [how] with `giveUp` what only the one before opens is lost
    * @returns {string}
    */
-  code(person, code = newCode()) {
+  code(person, { code = newCode(), giveUp } = {}) {
     const { id, priv } = this.people.get(person);
-    const { rec, was = {}, keys } = this.rowOf(person);
-    if (rec && Object.keys(was).some((root) => !(root in keys))) throw new Fatal("use the recovery code that you have first: it still opens what you held before your last password, and a new one would not", 409);
+    if (!giveUp && this.needsCode(person)) throw new Fatal("use the recovery code that you have first: it still opens what you held before your last password, and a new one would not", 409);
     const gate = person === this.db.owner() ? seal(codeKey(code), "gateway", text(this.key)) : null;
-    this.db.sql("UPDATE agents SET key = json_remove(json_set(key, '$.rec', ?, '$.gate', ?), '$.was') WHERE id = ?", seal(codeKey(code), `pair ${id}`, priv), gate, id);
+    this.db.sql("UPDATE agents SET key = json_remove(json_set(key, '$.rec', ?, '$.gate', ?), '$.was', '$.next') WHERE id = ?", seal(codeKey(code), `pair ${id}`, priv), gate, id);
     return code;
   }
 
-  /** Brings back the pair that the code of a person opens, with what it held, and seals it with the key of the password that they have now. */
+  /** Whether something that a person held before another password opens only with their code. */
+  needsCode(person) {
+    const { rec, was = [], keys } = this.rowOf(person);
+    return Boolean(rec) && was.some((one) => Object.keys(one.keys).some((root) => !(root in keys) && this.hasKey(root)));
+  }
+
+  /** Brings back what a person held with the passwords from before, which their code opens. The code goes on working. */
   recover(person, code, pass) {
-    const row = this.rowOf(person);
+    const { rec } = this.rowOf(person);
     let priv;
-    try { priv = unseal(codeKey(code), `pair ${row.id}`, row.rec); } catch { throw new Fatal("that is not your recovery code", 403); }
-    this.db.sql("UPDATE agents SET keys = ? WHERE id = ?", JSON.stringify(row.was ?? row.keys), row.id);
-    this.savePair(row, priv, pass, { rec: row.rec, gate: row.gate });
-    for (const root of Object.keys(row.keys).map(Number)) if (row.was && this.open.has(root)) this.give({ id: row.id, pub: pubOf(priv) }, root, this.open.get(root)); // what they got since then was for the other pair
+    try { priv = unseal(codeKey(code), `pair ${this.rowOf(person).id}`, rec); } catch { throw new Fatal("that is not your recovery code", 403); }
     this.unlock(person, pass);
+    const row = this.rowOf(person);
+    for (const { next, keys } of row.was ?? []) {
+      if (next) priv = openWith(priv, `next ${row.id}`, next);
+      this.take(row, priv, keys);
+    }
+    this.code(person, { code, giveUp: true });
+    this.settle();
   }
 
   /** Whether a person holds the key of that channel, also when it is not open here. */
@@ -181,12 +205,13 @@ export class Locks {
         if (!isWrap(kept)) this.keep(id, key);
         continue;
       }
+      const hadBefore = ({ was = [] }) => was.some(({ keys }) => id in keys);
       // Who lost their pair gets the key again only where somebody else holds it and reads that they did: what was only theirs comes back with their code.
-      for (const one of people.filter((one) => !(id in one.keys) && db.isIn(one.name, path) && (!one.was?.[id] || this.held(id)))) {
+      for (const one of people.filter((one) => !(id in one.keys) && db.isIn(one.name, path) && (!hadBefore(one) || this.held(id)))) {
         this.give(one, id, key);
-        if (one.was?.[id]) db.save({ channel: id, author: one.name, content: { text: "has a new key to read this: an invitation gave them another password", system: true } });
+        if (hadBefore(one) && this.ruleOf(path) === id) db.save({ channel: id, author: one.name, content: { text: "has a new key to read this: an invitation gave them another password", system: true } });
       }
-      if (isWrap(kept) && this.held(id)) this.renew(id);
+      if (isWrap(kept) && this.held(id)) this.tryRenew(id);
     }
   }
 
@@ -248,14 +273,19 @@ export class Locks {
     })();
   }
 
+  /** A message that somebody changed in the file does not open, and that cannot stop a login: the key stays, and the next time tries again. */
+  tryRenew(root) {
+    try { this.renew(root); } catch (error) { console.error(`#${this.db.channelPath(root)} stays with the key that it had: ${error.message}`); }
+  }
+
   /**
    * Somebody lost their access: what they held gets a new key, now if it is open here, and if not when one of the others opens it.
-   * What only they read closes, and nobody who gets an invitation with their name opens it: that needs their code, which finds in
-   * `was` what they held.
+   * What only they read closes, and nobody who gets an invitation with their name opens it: that needs their code, which finds what they
+   * held.
    */
   out(person) {
-    const { id, keys, pub, was = keys } = this.rowOf(person);
-    if (pub) this.db.sql("UPDATE agents SET key = json_set(key, '$.was', json(?)), keys = '{}' WHERE id = ?", JSON.stringify(was), id);
+    const { id, keys, held, pub } = this.rowOf(person);
+    if (pub) this.db.sql("UPDATE agents SET key = json_set(key, '$.held', json(?)), keys = '{}' WHERE id = ?", JSON.stringify({ ...held, ...keys }), id);
     this.people.delete(person);
     const others = this.db.sql("SELECT name FROM agents WHERE model IS NULL AND id <> ?", id);
     for (const root of Object.keys(keys).map(Number)) {
@@ -274,30 +304,50 @@ export class Locks {
 
   /** Whether some channels have something sealed. */
   hasSealed = (channels) => this.db.sql(`SELECT 1 FROM json_each(?) JOIN channels c ON c.id = value
-    WHERE coalesce(c.goal, c.description, c.log) IS NOT NULL OR EXISTS (SELECT 1 FROM messages WHERE channel = c.id) LIMIT 1`, JSON.stringify(channels)).length > 0;
+    WHERE coalesce(c.goal, c.description) IS NOT NULL
+      OR EXISTS (SELECT 1 FROM json_each(c.log) e WHERE coalesce(e.value ->> '$.was.goal', e.value ->> '$.was.description') IS NOT NULL)
+      OR EXISTS (SELECT 1 FROM messages WHERE channel = c.id) LIMIT 1`, JSON.stringify(channels)).length > 0;
 
   /**
-   * Channels became private, or stopped being so: what is in them goes to the key of the channel that decides now. While one of the
-   * keys that it takes is closed they stay with the one that they have, and the next settle() tries again.
+   * Channels became private, or stopped being so: what is in them goes to the key of the channel that decides now. What one key opens
+   * goes at once, to as many as it has to, or stays with that key: while one of the others is closed the next settle() tries again.
    */
   move() {
     const { db } = this;
-    const all = db.sql("SELECT id, path FROM channels").map(({ id, path }) => ({ id, from: this.rootOf(path), to: this.ruleOf(path) }));
-    for (const [to, group] of Map.groupBy(all.filter((one) => one.from !== one.to), (one) => one.to)) {
-      const parts = Map.groupBy(group, ({ from }) => from).entries().map(([from, channels]) => [from, channels.map(({ id }) => id)]).toArray();
-      const key = this.open.get(to) ?? (this.hasKey(to) ? undefined : newKey());
-      if (!key || !parts.every(([from, channels]) => this.open.has(from) || !this.hasSealed(channels))) continue;
-      const left = parts.map(([from]) => from).filter((from) => !all.some((one) => one.from === from && one.to !== to) && this.ruleOf(db.channelPath(from)) !== from);
-      db.db.transaction(() => {
-        for (const [from, channels] of parts) if (this.hasSealed(channels)) this.reseal(channels, this.open.get(from), () => key);
-        this.keep(to, key);
-        for (const from of left) {
-          db.sql("UPDATE channels SET key = NULL WHERE id = ?", from);
-          db.sql("UPDATE agents SET keys = json_remove(keys, ?)", fieldOf(from));
-          this.open.delete(from);
-        }
-      })();
+    const stay = new Set();
+    for (;;) {
       this.roots.clear();
+      const all = db.sql("SELECT id, path FROM channels").map(({ id, path }) => ({ id, path, from: this.rootOf(path), to: this.ruleOf(path) }));
+      const next = all.find(({ from, to }) => from !== to && !stay.has(from));
+      if (!next) return;
+      const { from } = next;
+      const parts = Map.groupBy(all.filter((one) => one.from === from && one.to !== from), ({ to }) => to).entries().map(([to, channels]) => ({ to, ids: channels.map(({ id }) => id) })).toArray();
+      const isReady = ({ to }) => !this.hasKey(to) || this.open.has(to);
+      const [open, held] = [new Map(this.open), this.open.get(from)];
+      stay.add(from);
+      if (!parts.every(isReady) || (!held && this.hasSealed(parts.flatMap(({ ids }) => ids)))) continue;
+      try {
+        db.db.transaction(() => {
+          for (const { to, ids } of parts) {
+            const key = this.open.get(to) ?? newKey();
+            if (this.hasSealed(ids)) this.reseal(ids, held, () => key);
+            this.keep(to, key);
+          }
+          if (this.ruleOf(db.channelPath(from)) !== from) {
+            db.sql("UPDATE channels SET key = NULL WHERE id = ?", from);
+            db.sql("UPDATE agents SET keys = json_remove(keys, ?)", fieldOf(from));
+            this.open.delete(from);
+          }
+          // Each path uses the nearest key over it, so one that comes or goes changes others too: that has to wait until they can go.
+          this.roots.clear();
+          const isRight = (one) => this.rootOf(one.path) === (one.from === from ? one.to : one.from) || !this.hasSealed([one.id]);
+          if (!all.every(isRight)) throw new Fatal("another channel has to go first");
+        })();
+        stay.clear();
+      } catch (error) {
+        this.open = open;
+        if (!(error instanceof Fatal)) console.error(`#${db.channelPath(from)} stays with the key that it had: ${error.message}`);
+      }
     }
   }
 }
@@ -320,7 +370,7 @@ export function convert(db, key, copy, then = () => {}) {
     }
     db.db.transaction(() => {
       db.seal(key);
-      for (const root of new Set(db.channels().map(db.locks.ruleOf))) db.locks.keep(root, newKey());
+      for (const root of new Set(db.channels().map((path) => db.locks.ruleOf(path)))) db.locks.keep(root, newKey());
       db.locks.reseal(undefined, undefined, (path) => db.locks.keyOf(path));
       then();
     })();
