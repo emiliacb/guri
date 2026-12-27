@@ -97,6 +97,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | POST /wiki/pages | person, bot | name, and inside, the page where it goes, and its text. Returns its channel in `join` |
 | PATCH /wiki/pages | person, bot | channel, without it the first page, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |
 | wiki/read | bot | channel, or q, some words, or nothing for all the pages. The text of a page with its from, or where the words are |
+| browser/open | bot | url, and steps, the commands of Blood Browser to run on that page. Without steps, its text as Markdown. Of the plugin blood-browser |
 | agent/forget, agent/compact | person, bot | Only as /clear and /compact, in the channel, and the tools with those names |
 | agent/model | bot | model. Its own. The tool model |
 | agent/color | bot | color, and name for the person who asks. The tool color |
