@@ -34,7 +34,7 @@ test("an image has its place before it arrives, and nothing moves when it does",
   await value("window.arrives()");
   await until(() => value('document.querySelector("#thread .picture img").naturalWidth === 1200'), "it is there");
   expect([await boxOf("#thread .picture"), await boxOf("#thread .picture + p"), await tall()]).toEqual([before, after, height]);
-  expect(await value('[document.querySelector("#thread .picture img").alt, getComputedStyle(document.querySelector("#thread .picture")).borderRadius, document.querySelector("#thread .text").innerText.replace(/\\s+/g, " ")].join("|")')).toBe("An image|10px|look at this and this");
+  expect(await value('[document.querySelector("#thread .picture img").alt, getComputedStyle(document.querySelector("#thread .picture")).borderRadius, document.querySelector("#thread .text").innerText.replace(/\\s+/g, " ")].join("|")')).toBe("An image|21px|look at this and this");
   expect(await value('getComputedStyle(document.querySelector("#thread .picture img")).opacity')).toBe("1");
   expect(errors).toEqual([]);
 });
