@@ -10,10 +10,10 @@ const ARCHIVED = "/archived"; // the row that folds them
 
 export const hasTask = ({ task }) => Boolean(task);
 
-/** The second line of a task: what it asks, or what is being done. */
-export function lineOf({ state, step, needs, result }) {
+/** The second line of a task: what it asks, or what is being done and where. A screen can say the `step` its own way. */
+export function lineOf({ state, step, needs, result, host }, said = step) {
   if (state === "needs") return needs?.text ?? "";
-  return state === "done" ? result ? "Goal met" : "Archived" : step ?? "";
+  return state === "done" ? result ? "Goal met" : "Archived" : [said, host].filter(Boolean).join(" · ");
 }
 
 /**
@@ -30,7 +30,7 @@ export function headOf(places, channel, views = []) {
   });
   const from = task && byId(places, task.from);
   const says = task?.state !== "done" ? "Goal" : task.result ? "Goal met, archived" : "Archived";
-  return { parts, goal: goal && `${says}: ${line(goal)}`, asked: from && { id: from.id, title: `Asked in ${titleOf(views, from.name)}` } };
+  return { parts, goal: goal && [`${says}: ${line(goal)}`, task?.host && `Runs in ${task.host}`].filter(Boolean).join(" · "), asked: from && { id: from.id, title: `Asked in ${titleOf(views, from.name)}` } };
 }
 
 /**

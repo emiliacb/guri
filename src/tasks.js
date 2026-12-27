@@ -16,8 +16,8 @@ const SKIP = "Skip it";
 /** @typedef {{ done: string } | { failed: string } | { questions: Question[] }} End how an agent said that its task ended */
 /** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Task `rows` are its messages with a text */
 /**
- * What a screen shows of a task. `step` is a line of what happens with it, `since` when that state started, and `waits` the tasks that it waits for.
- * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done", step: string, since: number, waits: number[], result: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
+ * What a screen shows of a task. `step` is a line of what happens with it, `host` where it runs if there is more than one place, `since` when that state started, and `waits` the tasks that it waits for.
+ * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done", step: string, host?: string, since: number, waits: number[], result: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
  */
 
 /** @param {import("./guri.js").Guri} guri */
@@ -70,7 +70,8 @@ export function createTasks(guri) {
     if (!task) return undefined;
     const { agent, opening } = task;
     const { task: { from }, archived } = opening.content;
-    const row = (state, step, since, more) => ({ agent, by: opening.author, from, state, step, since, waits: [], result: "", ...more });
+    const host = guri.hosts.label(guri.hosts.ofMessage(lastAsk(task)));
+    const row = (state, step, since, more) => ({ agent, by: opening.author, from, state, step, host, since, waits: [], result: "", ...more });
     if (isArchived(task)) return row("done", "", archived.at);
 
     const state = guri.stateOf(agent, channel);
@@ -106,11 +107,13 @@ export function createTasks(guri) {
     guri.dispatch({ channel: from, author: agent, content: { text: `The task ${nameOf(channel)}, with the goal "${goal}", ${how}`, ended: channel, sent: true, asked: id } });
   }
 
-  function open({ agent, goal, text, name, waits = [] }, { bot, starter, channel: from, work }) {
+  function open({ agent, goal, text, name, waits = [], host: wanted }, who) {
+    const { bot, starter, channel: from, work } = who;
     const doer = String(agent ?? bot).replace(/^@/, "");
     if (!starter) throw new Fatal("only what a person asked for can have tasks");
     if (!guri.agent(doer)?.model) throw new Fatal(`there is no bot called ${doer}`);
     guri.needAccounts(starter, [doer]);
+    const host = guri.hosts.forTask(wanted, who);
     const before = [...new Set([waits].flat().map(Number))];
     const wrong = before.find((one) => !known.has(one) || one === from || !guri.isIn(starter, guri.channelPath(one)));
     if (wrong !== undefined) throw new Fatal(`${wrong} is not a task that it can wait for`);
@@ -127,7 +130,7 @@ export function createTasks(guri) {
       const id = guri.channelId(path);
       guri.sql("UPDATE channels SET goal = ? WHERE id = ?", String(goal), id);
       guri.dispatch({ channel: from, author: bot, content: { text: "opened a task", child: id } });
-      guri.dispatch({ channel: id, author: bot, content: { text: String(text), sent: true, asked, task: { from, waits: before } } });
+      guri.dispatch({ channel: id, author: bot, content: { text: String(text), sent: true, asked, host, task: { from, waits: before } } });
       return id;
     })();
     guri.pump();
@@ -148,6 +151,8 @@ export function createTasks(guri) {
   return {
     next, rowOf, open, archive, placesOf,
     has: (channel) => known.has(channel),
+    /** Where it runs now. Nothing if the channel is not a task. */
+    hostOf: (channel) => known.has(channel) ? guri.hosts.ofMessage(lastAsk(known.get(channel))) : undefined,
     /** Who has to know how a task ended. */
     openerOf: (channel) => known.get(channel)?.opening.author,
     /** A message was saved or changed. */
@@ -191,8 +196,8 @@ export function tasksPaths(guri) {
 
   return {
     "POST /tasks": {
-      by: "bot", params: ["goal", "text", "agent?", "name?", "waits?"], help: "open a task for an agent",
-      call: '{goal, text, agent?, name?, waits?}: opens a task for an agent, or for yourself without one, in a channel of its own that the person who asks sees. goal is what has to be true to end it, in one sentence. text is all that it needs to know: whoever does it is new there and knows nothing of this conversation. name is of two or three words. waits has the ids of the tasks that have to end before, like [12]. Its result comes back here as a message when it ends, so end your answer and do not wait for it.',
+      by: "bot", params: ["goal", "text", "agent?", "name?", "waits?", "host?"], help: "open a task for an agent",
+      call: '{goal, text, agent?, name?, waits?, host?}: opens a task for an agent, or for yourself without one, in a channel of its own that the person who asks sees. goal is what has to be true to end it, in one sentence. text is all that it needs to know: whoever does it is new there and knows nothing of this conversation. name is of two or three words. waits has the ids of the tasks that have to end before, like [12]. host is where its commands run, if you have more than one place: without it, where yours do. Its result comes back here as a message when it ends, so end your answer and do not wait for it.',
       run(input, who) {
         const { channel, path } = guri.tasks.open(input, who);
         return `Opened ${path}, with the id ${channel}.`;
@@ -206,14 +211,14 @@ export function tasksPaths(guri) {
       run: ending(({ questions }) => ({ questions: questionsOf(questions) })),
     },
     "POST /channels/:channel/answers": {
-      by: "person", params: ["channel", "id", "answers"], help: "answer what the agent of a task asks. id is the one in needs, and answers has one for each question, in order: a text, a list of them, or null to skip it",
-      run({ channel: named, id, answers }, { person }) {
+      by: "person", params: ["channel", "id", "answers", "host?"], help: "answer what the agent of a task asks. id is the one in needs, and answers has one for each question, in order: a text, a list of them, or null to skip it",
+      run({ channel: named, id, answers, host }, { person }) {
         const channel = taskOf(named, person);
         const { needs } = guri.tasks.rowOf(channel);
         if (needs?.id !== Number(id)) throw new Fatal("it does not ask that anymore", 409);
         const text = answerOf(needs.questions, [answers].flat());
         if (needs.failed && text === SKIP) return guri.tasks.archive(channel, person) ?? {};
-        return { id: guri.send(text, { channel, author: person }).id };
+        return { id: guri.send(text, { channel, author: person, host }).id };
       },
     },
     "POST /channels/:channel/archive": { by: "person", params: ["channel"], help: "archive a task, and stop it if it was working. What waited for it starts. Writing in it opens it again", run: ({ channel }, { person }) => guri.tasks.archive(taskOf(channel, person), person) ?? {} },

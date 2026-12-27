@@ -48,10 +48,11 @@ test("each path of the core says who can reach it", () => {
     "agent/forget | person bot /clear clear", "agent/compact | person bot /compact compact", "agent/model | bot model", "agent/color | bot color", "GET /config | person bot config",
     "GET /settings | person /settings", "PATCH /config | owner", "PUT /keys | person", "config/save | code", "PUT /plugins/:name | owner", "POST /links | person", "DELETE /links/:bridge | person",
     "POST /tasks | bot", "task/done | bot", "task/failed | bot", "task/ask | bot", "POST /channels/:channel/answers | person", "POST /channels/:channel/archive | person",
+    "program/run | code", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | code", "agent/place | code", "host/here/run | code", "host/here/place | code",
     "GET /channels | person bot", "GET /channels/:channel | person", "PUT /channels/:channel/members/:name | person bot", "POST /channels | person bot", "PATCH /channels/:channel | person bot", "GET /channels/:channel/log | person bot", "PUT /channels/:channel/alerts | person bot",
     "GET /statuses | person", "PUT /statuses/:name | person bot", "DELETE /statuses/:name | person",
     "session/quit | person bot /quit quit",
-    "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "program/run | code", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | code", "agent/place | code", "model/ask | code",
+    "message/recall | bot recall", "message/read | bot read", "bash/run | bot bash", "model/ask | code",
   ]);
 });
 

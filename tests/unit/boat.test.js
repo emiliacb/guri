@@ -241,10 +241,10 @@ test("a bot knows that it is in another machine", async () => {
   const guri = createOn();
   provider.answers = [[["config", {}]], "done"];
   await say(guri, "@guri where are you?");
-  const [{ system, tools }] = provider.requests;
+  const [{ system }] = provider.requests;
   expect(system).toContain("a Linux machine of your own");
   for (const wrong of [guri.dir, "chat.db", "SKILL.md"]) expect(system).not.toContain(wrong);
-  expect(tools.find(({ name }) => name === "bash").description).toContain("it ends when the machine stops");
+  expect(system).toContain("the programs that you left running end");
   expect(lastRead()).toContain("in the machine that guri has in boat");
   close(guri);
 });

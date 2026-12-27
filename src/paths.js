@@ -10,14 +10,14 @@
  * A path without `by` spends or gives what is not of who asks, like a key or an account, so only code can run it.
  */
 import { existsSync } from "node:fs";
-import { userInfo } from "node:os";
 import { join } from "node:path";
 import { FIELDS } from "./db.js";
-import { keep, runProgram } from "./gateway.js";
+import { keep } from "./gateway.js";
 import { Fatal, cut, label, need } from "./guri.js";
+import { hostsPaths } from "./hosts.js";
 import { isKept, read, save } from "./kept.js";
 import { loginPaths } from "./logins.js";
-import { readMachines, seenBy } from "./rows.js";
+import { seenBy } from "./rows.js";
 import { withoutSpaces } from "./secrets.js";
 import { settingsPaths } from "./settings.js";
 import { tasksPaths } from "./tasks.js";
@@ -117,8 +117,6 @@ export function createPaths(guri) {
     } finally { save(guri, person, name, secret); }
   }
 
-  const workspace = join(guri.dir, "workspace");
-
   return {
     "GET /paths": {
       by: "guest person bot", slash: "help", as: "help", params: ["under?"], help: "this list, or only what has a word in its path, like channels",
@@ -214,12 +212,12 @@ export function createPaths(guri) {
       },
     },
     "POST /messages": {
-      by: "person bot", params: ["channel", "text"], help: "write in a channel. From a person, what starts with / is a command",
+      by: "person bot", params: ["channel", "text", "host?"], help: "write in a channel. From a person, what starts with / is a command, and host is where what it asks for runs, of the ones in their row of GET /agents",
       call: "{channel, text}: writes in another channel. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
-      run({ channel, text }, who) {
+      run({ channel, text, host }, who) {
         if (!who.tool) {
           guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person));
-          return { id: guri.send(String(text), { channel, author: who.person }).id };
+          return { id: guri.send(String(text), { channel, author: who.person, host }).id };
         }
         const id = channelOf(channel, who);
         const { author, person } = askedIn(who.work.rows);
@@ -235,7 +233,9 @@ export function createPaths(guri) {
       by: "person bot", params: ["id", "text", "from?"], help: "change a message, also one of somebody else. What it said before is kept, and nobody is told. from is how many versions it had when you read it, 1 if nobody had changed it: if there are more now, yours is not saved",
       call: "{id, text, from?}: changes the whole text of a message of anybody, in a channel that you can use. read gives its id, and its version if it changed, which goes in from. It wakes nobody.",
       run({ id, text, from = 1 }, who) {
-        const changed = guri.edit(messageOf(id, who), { text: String(text), from: Number(from), by: actorOf(who) });
+        const message = messageOf(id, who);
+        if (who.tool) guri.hosts.keepOut(guri.hosts.ofMessage(message), who); // a routine is a message, and what it says is what is done
+        const changed = guri.edit(message, { text: String(text), from: Number(from), by: actorOf(who) });
         return who.tool ? "Changed." : { id: changed.id, edited: changed.edited };
       },
     },
@@ -364,6 +364,7 @@ export function createPaths(guri) {
 
     ...settingsPaths(guri),
     ...tasksPaths(guri),
+    ...hostsPaths(guri),
 
     "GET /channels": {
       by: "person bot", help: "the channels that you are in and your private conversations, in the order of the sidebar, with what each one has",
@@ -476,31 +477,6 @@ export function createPaths(guri) {
 
     /** A plugin that replaces it adds its own to what `before` gives. The other programs of a bot, which can have the account of a person, do not get it. */
     "bash/env": { help: "what the commands of a bot get in their environment, in env, and in secrets which of its values must not be in what they print", run: () => ({ env: {}, secrets: [] }) },
-    "program/run": {
-      params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot: its commands, and an agent that is a program",
-      /** `Program` in gateway.js says what it takes. */
-      run(program, who) {
-        // Everything here can be read by any program, so two people never share it.
-        if ((who.starter ?? who.person) !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here. For more people, turn on a plugin that gives each one another machine`);
-        const secrets = [...guri.paths.values()].flatMap(({ secrets: own = [], key }) => [...own, key?.env ?? ""]);
-        return runProgram(program, { signal: who.signal, folder: workspace, secrets });
-      },
-    },
-    /** Nothing waits for it. */
-    "agent/wake": { help: "a bot starts a turn, so a plugin can get ready the place where it runs", run() {} },
-    "agent/machines": { help: "what the machine of each bot does, in each channel and for each person. Machine in rows.js says what each one has", run: () => [] },
-    "agent/machines/refresh": { help: "say that what agent/machines returns changed, so the screens get it", run: () => readMachines(guri) },
-    "agent/place": {
-      help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",
-      /** It must not change during a turn. */
-      run: () => ({
-        text: [
-          `You run on ${process.platform}-${process.arch}. ${guri.plugins.packed ? `You are a binary, ${process.execPath}: your code cannot change, your plugins can.` : `Your code is in ${import.meta.dir}, and there is no need to open you again: when it changes, guri tries the new version with a copy of the data and goes on with it after the step you are in. If it fails, the one before goes on, and you see the error with ${process.execPath} ${join(import.meta.dir, "main.js")} check.`} Your data is in ${guri.dir}: the messages in chat.db, with the tables that ${join(guri.plugins.root, "src", "schema.sql")} says, the images they attach in images and the settings in config.json, which is read with each message. Your commands run as the user who opened guri, in ${workspace}: leave your files there. Everything that you do is a path, and a plugin adds its own or replaces one: the interfaces, the providers and the agents are plugins, and yours go in ${guri.plugins.own}. To change an included one, copy its folder from ${guri.plugins.included} to yours with the same name and edit the copy: it replaces it. What you change in an interface applies on its own. No file can have more than 500 lines of code.`,
-          `Before you do something of this list, read its guide with bash:\n${guri.skills}`,
-        ].join("\n\n"),
-        commands: `as ${userInfo().username}, in ${workspace}`,
-      }),
-    },
 
     "model/ask": {
       params: ["model", "system", "messages", "tools", "effort", "maxTokens", "seconds"], help: "the next step of a bot, from the provider or the agent that has its model",

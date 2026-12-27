@@ -26,7 +26,7 @@
  *
  * Security:
  *   - Whoever can write to a bot can make it run commands as the user who opened the gateway, so with their files, their
- *     keychain and all the messages, unless a plugin runs the programs of the bots somewhere else.
+ *     keychain and all the messages, unless the programs of the bots run somewhere else. Only the owner can choose the computer of the gateway, and a bot that is not in it cannot.
  *   - With a bridge on, whoever controls the linked account of a person in that service can write as them. Whoever is not linked gets no answer.
  *   - Whoever can write in the folder plugins decides which code runs as you, in the gateway and in the page of the browser.
  *   - Every person who can log in can write to a bot, so the owner invites only who could have this computer. What each one reads is
@@ -41,6 +41,7 @@ import { Bridges } from "./bridges.js";
 import { DEFAULTS, isOff, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING } from "./db.js";
 import { Logins } from "./logins.js";
+import { createHosts } from "./hosts.js";
 import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
 import { createScreens } from "./server.js";
@@ -73,6 +74,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `system`: comes with the `text` that answers a command, or that says what went wrong. The bot saves it, but it is not the bot who speaks.
  *   - `failed`: comes with a `system` text when what a person asked for did not end well, or with a `result`.
  *   - `by`: comes with a `failed` text. The person who stopped the bot.
+ *   - `host`: comes with the `text` of a person, or with a `task`. Where the programs that it needs run, as hosts.js says.
  *   - `asked`: the id of the message that made a bot write this one, which can be in another channel. In one of a person, they did not write it now: a plugin did, in their name.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
@@ -104,6 +106,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [result]
  * @property {boolean} [failed]
  * @property {string} [by]
+ * @property {string} [host]
  * @property {number} [asked]
  * @property {number[]} [open]
  * @property {After} [after]
@@ -130,7 +133,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 
 /** @typedef {{ join: (channel: number) => void, quit: () => void }} Screen */
-/** @typedef {{ own: boolean, asks: boolean, direct: boolean, starter?: string }} Role `own`: this bot wrote it. `asks`: this bot has to attend it, for the person in `starter`. `direct`: in a private conversation */
+/** @typedef {{ own: boolean, asks: boolean, direct: boolean, starter?: string, host?: string }} Role `own`: this bot wrote it. `asks`: this bot has to attend it, for the person in `starter`. `direct`: in a private conversation. `host`: where what it asks runs */
 /** @typedef {Message & Role} Seen a message as one bot sees it */
 /** @typedef {{ id?: number, channel: number, author: string, content: Content, read?: number }} Draft with `id` it updates that message */
 
@@ -178,6 +181,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [starter] the person who asked for the first of the things that led to the turn, also when `person` is a bot that gave a part of it to another one
  * @property {string} [bot] the one that attends the command or uses the tool
  * @property {boolean} [tool] it is the bot who asks
+ * @property {string} [host] where the programs of the turn run
  * @property {number | null} [channel] where the turn is
  * @property {Work} [work] the turn of the command or the tool
  * @property {{ id: number, person: string, token: string }} [screen] the session of the request
@@ -297,6 +301,7 @@ export class Guri extends Db {
     this.logins = new Logins(this);
     Object.assign(this, createScreens(this));
     this.attention = createAttention(this);
+    this.hosts = createHosts(this);
     this.tasks = createTasks(this);
     this.bridges = new Bridges(this);
     Object.assign(this, createWork(this));
@@ -680,7 +685,7 @@ export class Guri extends Db {
     const direct = Boolean(this.pair(message.path));
     if (!own && !asks) return;
     const starter = asks ? this.attention.starterOf(message) : undefined;
-    this.states.set(stateKey(bot, message.channel), reduce(this.stateOf(bot, message.channel), { ...message, own, asks, direct, starter }));
+    this.states.set(stateKey(bot, message.channel), reduce(this.stateOf(bot, message.channel), { ...message, own, asks, direct, starter, host: asks ? this.hosts.ofMessage(message) : undefined }));
     if (own) this.pass(bot, message);
   }
 
@@ -760,17 +765,17 @@ export class Guri extends Db {
 
   /**
    * @param {string} text
-   * @param {{ channel: string | number, author: string, via?: Content["via"] }} from
+   * @param {{ channel: string | number, author: string, via?: Content["via"], host?: string }} from `host` is the one that they chose
    * @returns {Message}
    */
-  send(text, { channel: target, author, via }) {
+  send(text, { channel: target, author, via, host }) {
     this.readConfig(); // it may have been edited by hand
     const channel = this.enter(target, author);
     const path = this.channelPath(channel);
     const stranger = text.startsWith("/") && mentionsOf(text).find((name) => !this.botsIn(path).includes(name));
     if (stranger) throw new Fatal(`there is no bot called ${stranger} in ${path}`);
     this.needAccounts(author, this.wakes(text, path, author));
-    const message = this.dispatch({ channel, author, content: { text, via } });
+    const message = this.dispatch({ channel, author, content: { text, via, host: host ? this.hosts.check(String(host), author) : this.hosts.inChannel(author, { id: channel, path }) } });
     this.pump();
     return message;
   }
@@ -800,7 +805,7 @@ export class Guri extends Db {
     const [message] = this.find("m.id = ?", id);
     const bots = [...this.states].filter(([, { bot, channel }]) => message?.author === person && message.channel === channel && message.content.text && this.asks(bot, message));
     if (!bots.length || !bots.every(([key, { waiting }]) => id > (this.reading.get(key) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
-    this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text'), log = NULL WHERE id = ?", id);
+    this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text', '$.host'), log = NULL WHERE id = ?", id);
     this.attention.forget();
     for (const [key, state] of bots) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
     this.refreshViewOf(message.path);

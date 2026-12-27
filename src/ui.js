@@ -40,6 +40,7 @@ const RECONNECT_MS = 1_000;
  */
 export function createApp(where, { state, quit }) {
   const gateway = connect(where);
+  state.hosts ??= {}; // the place to run it that the person chose in each channel
   const rows = { channel: new Map(), agent: new Map(), status: new Map(), work: new Map(), view: new Map() }; // what the gateway said last, by id
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were taken back, which an answer on its way can still bring
@@ -210,10 +211,11 @@ export function createApp(where, { state, quit }) {
     move(join);
   }
 
-  async function submit(text, channel, before) {
+  async function submit(text, channel, before, host) {
     try {
       const place = readPlace(text);
-      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: moves === before ? channel : state.channel, text }))); // what was typed after "@guri" is for guri
+      const to = moves === before ? channel : state.channel;
+      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: to, text, host: to === channel ? host : state.hosts[to] }))); // what was typed after "@guri" is for guri
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel);
       else tell(error.message);
@@ -257,7 +259,28 @@ export function createApp(where, { state, quit }) {
       return work?.bot ? { ...work, machine, color: colorOf(work.bot) } : undefined;
     },
     /** What the machines of the agents do there for this person, as `Machine` in rows.js says. */
-    machines: (channel) => rows.channel.get(channel)?.machines ?? [],
+    machines: (channel) => (rows.channel.get(channel)?.machines ?? []).filter(({ state: is, host }) => is !== "asleep" || !host || host === (app.host(channel)?.name ?? host)),
+    /**
+     * Where what is written in a channel runs: the place that the person chose there, or the one that the gateway says. Nothing if there is only one.
+     * @returns {{ name: string, title: string, missing?: string } | undefined} `missing` is why it cannot be used now
+     */
+    host(channel) {
+      const name = state.hosts[channel] ?? rows.channel.get(channel)?.host;
+      const { hosts = [] } = app.me();
+      const found = hosts.find((one) => one.name === name);
+      return !name || (found && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
+    },
+    /** All of them, as options to choose one. */
+    hosts(channel) {
+      const now = app.host(channel);
+      if (!now) return [];
+      const { hosts } = app.me();
+      return [...hosts, ...(hosts.includes(now) ? [] : [now])].map((one) => ({ title: one.title, key: one.missing ? "cannot be used now" : "", checked: one === now, run() {
+        if (one.missing) return tell(`${one.title} cannot be used now: ${one.missing}`);
+        state.hosts[channel] = one.name;
+        tell("");
+      } }));
+    },
     views: () => sorted("view"),
     view: listOf,
     refresh,
@@ -283,7 +306,8 @@ export function createApp(where, { state, quit }) {
     /** @returns {Promise<void>} when it was attended */
     send: (text, channel) => {
       const before = moves;
-      return turn = turn.then(() => submit(text, channel, before));
+      const host = state.hosts[channel];
+      return turn = turn.then(() => submit(text, channel, before, host));
     },
   };
   return app;

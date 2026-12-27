@@ -7,7 +7,7 @@ import { isNew } from "./keep.js";
 
 /** @param {any} place the channel of the task */
 function lineNode({ name, task }, app, act) {
-  const says = task.state === "working" ? "Working now" : plainText(lineOf(task));
+  const says = plainText(lineOf(task, task.state === "working" ? "Working now" : undefined));
   return button(act, `task-line ${task.state}`, avatar(app, task.agent), element("b", "", name.split("/").at(-1)), element("small", "", says));
 }
 

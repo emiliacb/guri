@@ -8,7 +8,7 @@ import { sizesIn } from "./gateway.js";
 
 /**
  * What a machine of a bot does: `starting` is a new one, and `waking` one that starts again with its files. `at` is since when, `text` why it
- * waits, why it failed or that its files are gone, and `again` when it tries again, or when the person can if it `failed`. The times are in milliseconds.
+ * waits, why it failed or that its files are gone, and `again` when it tries again, or when the person can if it `failed`. The times are in milliseconds, and `host` is where it is.
  * @typedef {{ bot: string, channel: number, person: string, state: "starting" | "waking" | "on" | "asleep" | "failed", at?: number, text?: string, again?: number }} Machine
  */
 
@@ -20,7 +20,7 @@ export function placeName(guri, path, person) {
 }
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
-const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "open", "task", "archived", "end"];
+const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "open", "task", "archived", "end", "host"];
 function shownOf(guri, content) {
   const images = sizesIn(content.text, guri.images);
   return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(Object.keys(images).length && { images }) };
@@ -38,7 +38,7 @@ export async function readMachines(guri) {
 function machinesOf(guri, person, { id, path }) {
   const bots = guri.botsIn(path);
   const mine = guri.machines.filter((one) => one.channel === id && one.person === person && bots.includes(one.bot));
-  return mine.length ? { machines: mine.map(({ bot, state, at, text, again }) => ({ bot, state, at, text, again })) } : {};
+  return mine.length ? { machines: mine.map(({ bot, state, at, text, again, host }) => ({ bot, state, at, text, again, host })) } : {};
 }
 
 /**
@@ -77,12 +77,17 @@ export function seenBy(guri, person) {
     const task = guri.tasks.rowOf(row.id);
     if (task) row.task = { ...task, from: mine.has(task.from) ? task.from : null, waits: task.waits.filter((id) => mine.has(id)) };
   }
+  const hosts = guri.hosts.of(person);
+  for (const row of channel) {
+    const host = guri.hosts.inChannel(person, row);
+    if (hosts.length > 1 || !guri.hosts.find(host)) row.host = host;
+  }
   const accounts = guri.accountsFor(person);
 
   return {
     rows: {
       channel,
-      agent: guri.agents().map(({ name, model, color, profile, status, password }, order) => ({ id: name, name, model, color, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { keys: keysOf(guri.config, person), away: guri.attention.away.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
+      agent: guri.agents().map(({ name, model, color, profile, status, password }, order) => ({ id: name, name, model, color, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, keys: keysOf(guri.config, person), away: guri.attention.away.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       status: guri.statuses().map((one, order) => ({ id: one.name, ...one, busy: one.name === WORKING, order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: guri.views().map((view, order) => ({ id: view.path, ...view, order })),

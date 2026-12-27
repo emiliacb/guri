@@ -295,6 +295,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
     try {
       const place = readPlace(text);
+      const { title, missing } = app.host(state.channel) ?? {};
+      if (missing && text && !place && !text.startsWith("/")) throw new Error(`${title} cannot be used now: ${missing}. Choose another place to run it`);
       if (text && !place && !text.startsWith("/") && question.submit(text)) return redraw();
       if (state.channel === null && text && !place) throw new Error("go to a channel first, with # or @");
       if (text) app.send(text, state.channel);

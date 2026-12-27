@@ -1,12 +1,7 @@
 {
-  "about": { "title": "boat", "help": "A Linux machine of its own for the commands of each agent" },
-  "program/run": { "function": "run", "when": "boat", "key": { "name": "boat-api-key", "title": "boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
-  "agent/wake": { "function": "wake", "when": "boat", "key": { "name": "boat-api-key", "title": "boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
-  "agent/machines": { "function": "list", "when": "boat" },
-  "agent/place": { "function": "place", "when": "boat" },
-  "bash/run": {
-    "function": "bash",
-    "when": "boat",
-    "help": "Runs a bash command in your machine and returns its output. Each call starts from scratch in the same folder: a cd does not last until the next one. It is stopped after the seconds that bash_seconds says in the settings, up to 590. What takes longer can go in the background with its output to a file, but it ends when the machine stops, when you have been idle for a while."
-  }
+  "about": { "title": "boat", "help": "A Linux machine of its own for the commands of each agent", "loses": "The agents run their commands on the computer of the gateway, as you, and only for you. What was asked to run in boat does not go on." },
+  "host/boat/run": { "function": "run", "title": "boat", "help": "run a program for a bot in its machine", "when": "boat", "key": { "name": "boat-api-key", "title": "boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
+  "host/boat/wake": { "function": "wake", "help": "get the machine of a bot ready", "when": "boat", "key": { "name": "boat-api-key", "title": "boat API key", "url": "https://boat.dev/dashboard?tab=api-keys", "env": "BOAT_API_KEY" } },
+  "host/boat/list": { "function": "list", "help": "what the machine of each bot does", "when": "boat" },
+  "host/boat/place": { "function": "place", "help": "what a bot has to know of its machine", "when": "boat" }
 }

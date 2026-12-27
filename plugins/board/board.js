@@ -3,9 +3,9 @@ import { inTurn } from "guri/ui";
 /** The tasks of the person who looks, as cards in columns. The core has all that there is to know of them, in the `task` of each channel. */
 const COLUMNS = { waiting: "Waiting", working: "Working now", needs: "Needs attention", done: "Archived" }; // in the order in which a task goes on
 
-function cardOf({ id, path, goal, task: { agent, state, step, since, needs, result } }) {
+function cardOf({ id, path, goal, task: { agent, state, step, since, needs, result, host } }) {
   return {
-    id, agent, since, title: path.split("/").slice(2).join("/"), text: goal, note: needs?.text ?? (step || result),
+    id, agent, since, title: path.split("/").slice(2).join("/"), text: goal, note: needs?.text ?? ([step, step && host].filter(Boolean).join(" · ") || result),
     mark: state === "needs", live: state === "working",
     actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: id } }],
   };

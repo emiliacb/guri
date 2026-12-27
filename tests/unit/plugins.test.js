@@ -89,7 +89,7 @@ test("the rows of a view go in one list, with a key for each action, and what is
 
 test("a view keeps the keys in it when what was inside a row is gone", () => {
   let inside = [{ id: "b", title: "b" }];
-  const app = { state: { channel: null }, views: () => [{ path: "x/y", title: "X" }], view: () => readView({ rows: [{ id: "a", title: "a", inside }, { id: "c", title: "c" }] }), me: () => ({}), places: () => [], placeName: () => "", unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {} };
+  const app = { state: { channel: null }, views: () => [{ path: "x/y", title: "X" }], view: () => readView({ rows: [{ id: "a", title: "a", inside }, { id: "c", title: "c" }] }), me: () => ({}), places: () => [], placeName: () => "", unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [] };
   const sides = createSidebars({ app, go() {}, edit: async () => {} });
   const seen = () => { const { rows, chosen } = sides.sidebar("left"); return rows.map(({ title }, i) => chosen === i ? `>${title}` : title).join(); };
   sides.choose("left", "x/y");
@@ -107,7 +107,7 @@ test("a sidebar has what is inside a row below it, and the way to the conversati
   const state = { channel: 3 };
   const names = { 1: "#a", 2: "#a/b", 3: "#a/b/c", 4: "#z" };
   const places = () => Object.entries(names).map(([id, name]) => ({ id: Number(id), name, usual: "mentions" }));
-  const app = { state, views: () => [], me: () => ({}), agents: () => [{ name: "guri", model: "one" }, { name: "ana", model: null }], places, placeName: (id) => names[id] ?? "", work() {}, unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {} };
+  const app = { state, views: () => [], me: () => ({}), agents: () => [{ name: "guri", model: "one" }, { name: "ana", model: null }], places, placeName: (id) => names[id] ?? "", work() {}, unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [] };
   const sides = createSidebars({ app, go() {}, edit: async () => {} });
   const seen = () => sides.sidebar("left").rows.filter(({ name }) => name.startsWith("#")).map(({ title, depth }) => "·".repeat(depth) + title).join();
   expect(seen()).toBe("#a,·b,··c,#z");

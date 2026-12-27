@@ -50,14 +50,14 @@ export function personOf({ person, starter, tool, work }, changing = false) {
 }
 
 /**
- * Whether what is only for this computer can be added: a program runs here, as who opened the gateway, so it is for the owner. When a
- * plugin runs the commands of the bots somewhere else they are not trusted with this computer, and then the owner has to do it without them.
+ * Whether what is only for this computer can be added: a program runs here, as who opened the gateway, so it is for the owner. A bot
+ * that runs its commands somewhere else is not trusted with this computer, and then the owner has to do it without it.
  */
 export async function needsThisComputer(who, what) {
   if (who.person !== who.owner) throw new Fatal(`${what} is on the computer of the gateway, so only ${who.owner} can add it`, 403);
   if (!who.tool) return;
-  const { paths } = await who.call("GET /paths", { under: "program/run" });
-  if (paths.some(({ plugin }) => plugin)) throw new Fatal(`${what} is on the computer of the gateway, and the bots work in another one, so no bot can add it. ${who.owner} can, from a script, with POST /mcp/servers`, 403);
+  const { paths } = await who.call("GET /paths", { under: "/run" });
+  if (who.host !== "here" || paths.some(({ path, plugin }) => plugin && ["program/run", "host/here/run"].includes(path))) throw new Fatal(`${what} is on the computer of the gateway, and the bots work in another one, so no bot can add it. ${who.owner} can, from a script, with POST /mcp/servers`, 403);
 }
 
 /** The address of a server, which stays in the messages and in mcp.json: it cannot have a secret. */

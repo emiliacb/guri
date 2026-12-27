@@ -80,7 +80,7 @@ export function createWork(guri) {
   /** Who a turn is for, as a Who has it. */
   function askers(rows) {
     const asked = askedIn(rows);
-    return { person: asked?.author, starter: asked?.starter };
+    return { person: asked?.author, starter: asked?.starter, host: asked?.host };
   }
 
   /** With a `row` it updates that message. */
