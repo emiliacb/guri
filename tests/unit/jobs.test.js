@@ -58,6 +58,11 @@ test("what waits has the next one to start first, whatever the order of its chan
   expect(titles({ only: "guri" })).toEqual(["outline", "rubric"]);
 });
 
+test("what waits for a time says it in the clock of who looks, and the next one is first", () => {
+  const until = (id, day) => place(id, `@guri/${id}`, { state: "waiting", step: "Waits until", until: new Date(2040, 0, day, 9, 5).getTime() });
+  expect(workOf([until(1, 31), until(2, 30)], agents).rows.map(({ text }) => text)).toEqual([expect.stringMatching(/^Waits until 30 Jan.* 09:05$/), expect.stringMatching(/^Waits until 31 Jan.* 09:05$/)]);
+});
+
 test("the subchannels with a goal are at the right, also without a task, and no other one", () => {
   const all = [
     { id: 1, name: "@guri/emilia/ideas" }, { ...place(2, "@guri/emilia/chat", { state: "needs" }), goal: "" },

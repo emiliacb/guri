@@ -4,13 +4,14 @@
  * channel where it was asked, and whoever opened it sends one to the task.
  *
  * There is nothing to keep of a task but its messages. The first one, with `task`, is what it was asked, and what each state is comes
- * from there and from the last thing that its agent said: with `end` it said how it ended.
+ * from there and from the last thing that its agent said: with `end` it said how it ended, or until when it waits.
  */
 import { MAX_CHAIN } from "./attention.js";
 import { Fatal } from "./db.js";
 import { stateKey } from "./guri.js";
 import { askedIn, decide, isCommand } from "./turns.js";
 
+const CHECK_MS = 60_000; // the longest timer: one does not count while the computer sleeps
 const AGAIN = "Try again";
 const SKIP = "Archive and skip it";
 const ANYWAY = "Go on anyway";
@@ -18,14 +19,14 @@ const COLUMN = { needs: "blocked", working: "in progress", waiting: "blocked", d
 const COLUMNS = ["to do", "in progress", "blocked", "done"];
 
 /** @typedef {{ text: string, why?: string, many?: boolean, options: { title: string, note?: string }[] }} Question */
-/** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] }} End how an agent said that its task ended */
+/** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number }} End how an agent said that its task ended, or the time that it waits for */
 /** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Task `rows` are its messages with a text */
 /**
- * What a screen shows of a task. `step` is a line of what happens with it, `since` when that state started, and `waits` the tasks that it waits for.
+ * What a screen shows of a task. `step` is a line of what happens with it, `since` when that state started, `waits` the tasks that it waits for, and `until` the time.
  * One is done when its goal was met, and archived when it was put away, met or not, with the agent that did it in `step`: it has a `result`, which can be empty, only if it was met.
- * `column` is the one of a board: to do until its agent has worked, and blocked while it waits for the person or for another task. A status with the
+ * `column` is the one of a board: to do until its agent has worked, and blocked while it waits for the person, for another task or for a time. A status with the
  * name of one puts it there until something new happens. In done, a person says that its goal was met, and taking a done one out opens it again.
- * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, since: number, waits: number[], result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
+ * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, since: number, waits: number[], until?: number, result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
  */
 
 /** The path of a new channel inside another one, whose name is the first words of a text. */
@@ -40,6 +41,7 @@ export function pathFrom(guri, above, text, other = "task") {
 export function createTasks(guri) {
   /** @type {Map<number, Task>} by channel */
   const known = new Map();
+  let timer;
 
   /** Reads again the messages of a channel, if it is a task. */
   function read(channel) {
@@ -64,12 +66,16 @@ export function createTasks(guri) {
     return stop && !rows.some((row) => goesOn(row) || (row.id > stop.id && row.content.end)) ? stop : undefined;
   }
 
-  /** The last thing that the agent said to end a turn. What it answers in one that is done leaves it done, unless it says another end. */
-  function lastWord({ agent, rows }) {
+  /** The time that a word says that the task waits for, until the agent is woken or a person archives it. */
+  const untilOf = ({ channel, opening, rows }, word) => word?.id > (opening.content.archived?.id ?? 0) && !rows.some(({ id, content }) => id > word.id && content.from === channel) ? word.content.end?.until : undefined;
+
+  /** The last thing that the agent said to end a turn. What it answers in one that is done, or that waits for a time, leaves it so, unless it says another end. */
+  function lastWord(task) {
+    const { agent, rows } = task;
     const said = rows.filter(({ author, content }) => author === agent && !content.sent && !content.child && (!content.system || content.failed || content.end));
     const end = said.findLast(({ content }) => content.end || content.failed);
     const last = said.at(-1);
-    return last && end?.content.end?.done !== undefined ? end : last;
+    return last && (end?.content.end?.done !== undefined || untilOf(task, end)) ? end : last;
   }
 
   /** Whether the goal of a task was met. */
@@ -128,6 +134,8 @@ export function createTasks(guri) {
     const { text, failed, end } = word.content;
     if (end?.done !== undefined) return row("done", "", word.at, { result: end.done });
     if (end?.reopened) return row("waiting", "Open again", word.at, { column: "in progress" });
+    const until = untilOf(task, word);
+    if (until) return row("waiting", "Waits until", word.at, { until });
     const opened = openedIn(task);
     if (!failed && !end && opened.length) return after(opened, word.at);
 
@@ -293,8 +301,21 @@ export function createTasks(guri) {
     guri.onChange();
   }
 
+  /** Wakes the agents of the tasks whose time came, also while the gateway was closed. The ones that work are looked at when they end. */
+  function wake() {
+    clearTimeout(timer);
+    const now = Date.now();
+    const waiting = [...known.values()].filter((task) => !isArchived(task) && !decide(guri.stateOf(task.agent, task.channel)))
+      .map((task) => ({ ...task, word: lastWord(task), until: untilOf(task, lastWord(task)) })).filter(({ until }) => until);
+    for (const { channel, agent, word, until } of waiting) {
+      if (until <= now) guri.dispatch({ channel, author: agent, content: { text: "The time that this task waited for came. Go on with it.", sent: true, asked: word.read, from: channel } }); // from the agent, so it counts for MAX_CHAIN
+    }
+    const next = Math.min(...waiting.map(({ until }) => until).filter((until) => until > now));
+    if (next < Infinity) timer = setTimeout(() => guri.stopped || guri.pump(), Math.min(next - now, CHECK_MS));
+  }
+
   return {
-    next, rowOf, put, start, open, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf,
+    next, rowOf, put, start, open, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
     has: (channel) => known.has(channel),
     /** How each task that one waited for is, for its agent. */
     waitedBy: (channel) => Object.fromEntries((known.get(channel)?.opening.content.task.waits ?? []).map((one) => [guri.channelPath(one), isDone(one) ? "done" : isArchived(known.get(one)) ? "archived, and not done" : "not done yet"])),
@@ -322,6 +343,14 @@ function questionsOf(given) {
   return questions;
 }
 
+/** A time that a bot wrote, in UTC if it does not say another zone. */
+function timeOf(text) {
+  const [, day, hour, zone = "Z"] = String(text).match(/^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d(?::\d\d)?)(Z|[+-]\d\d:\d\d)?$/) ?? [];
+  const at = Date.parse(`${day}T${hour}${zone}`);
+  if (!(at > Date.now())) throw new Error(`write a time that has not passed, in UTC, like 2027-01-31T09:00. Now it is ${new Date().toISOString().slice(0, 16)}`);
+  return at;
+}
+
 /** What a person answered, as they would write it. Only one that they write in the field can be a command. */
 function answerOf(questions, answers) {
   const given = questions.map(({ text }, i) => ({ text, answer: [answers?.[i] ?? []].flat().join(", ").trim() })).filter(({ answer }) => answer);
@@ -333,9 +362,10 @@ function answerOf(questions, answers) {
 /** The paths of the tasks, which createPaths() adds to the others. */
 export function tasksPaths(guri) {
   /** An end is of the task where the bot is, and it counts when its answer ends. */
-  const ending = (end) => (input, { channel }) => {
+  const ending = (read) => (input, { channel, work }) => {
     if (!guri.tasks.has(channel)) throw new Error("this channel is not a task: say it in your answer");
-    return { text: "Saved.", end: end(input) };
+    const end = read(input, work);
+    return { text: end.until ? `Saved: it goes on at ${new Date(end.until).toLocaleString("sv")} in the clock of this computer.` : "Saved.", end };
   };
   const taskOf = (named, person) => {
     const channel = guri.enter(named, person);
@@ -363,6 +393,14 @@ export function tasksPaths(guri) {
       by: "bot", params: ["questions"], help: "ask the person something in a task",
       call: "{questions: [{text, why?, many?, options: [{title, note?}]}]}: in a task, asks the person what you need to go on. Give options when you can: they can always write another answer. many lets them choose more than one. End your answer after it.",
       run: ending(({ questions }) => ({ questions: questionsOf(questions) })),
+    },
+    "task/wait": {
+      by: "bot", params: ["until"], help: "wait for a time in a task, and go on then",
+      call: "{until}: in a task that cannot go on before a time, waits for it, and then you are woken in this same channel to go on. until is in UTC, like 2027-01-31T09:00: turn the time of the person into it. The person has nothing to do meanwhile. End your answer after it.",
+      run: ending(({ until }, { rows }) => {
+        guri.tasks.checkChain(askedIn(rows).id);
+        return { until: timeOf(until) };
+      }),
     },
     "POST /channels/:channel/answers": {
       by: "person", params: ["channel", "id", "answers"], help: "answer what the agent of a task asks. id is the one in needs, and answers has one for each question, in order: a text, a list of them, or null to skip it",

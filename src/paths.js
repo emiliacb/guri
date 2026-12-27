@@ -230,10 +230,10 @@ export function createPaths(guri) {
         }
         const isNear = guri.tasks.isNear(guri.pathOf(channel, personOf(who)), who);
         const id = isNear ? guri.enter(channel, personOf(who)) : channelOf(channel, who);
-        const { id: asked, author, person } = askedIn(who.work.rows);
+        const { id: asked, author, person, content: { from } } = askedIn(who.work.rows);
         if (!String(text ?? "").trim()) throw new Error("text is missing");
         if (id === who.channel) throw new Error("to write in this channel just answer");
-        if (!isNear && !person && author === who.bot) throw new Error("a task cannot send another one");
+        if (!isNear && !person && author === who.bot && from !== who.channel) throw new Error("a task cannot send another one");
         guri.tasks.checkOpen(id);
         guri.tasks.checkChain(asked);
         guri.dispatch({ channel: id, author: who.bot, content: { text: String(text), sent: true, asked, from: isNear ? who.channel : undefined } });
