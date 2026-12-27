@@ -137,8 +137,7 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
     const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };
     return { row, index, rows: row.part === "chat" ? [talkRow(row, how, width, does(row, index))] : isJob ? taskRows({ ...row, color }, how, width, does(row, index)) : [itemRow({ ...row, color }, how, width, does(row, index))] };
   });
-  const folds = items.filter(({ row }) => row.part && row.header);
-  const isFoot = (item) => ["search", "me"].includes(item.row.apart) || (folds.includes(item) && folds.every(({ row }) => row.folded)); // with one open they go in the list, in their order
+  const isFoot = (item) => ["search", "me"].includes(item.row.apart);
   const isHead = ({ row }) => row.link || row.part === "chat";
   const middle = items.filter((item) => !isHead(item) && !isFoot(item));
 
