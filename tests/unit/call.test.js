@@ -8,7 +8,7 @@ test("a bot opens subchannels as itself, each one with a goal and what to do", a
   provider.at = { "guri/emilia/one": ["a tree"] };
   provider.answers.push([call("POST /channels", { channel: "@guri/one" }), chatWith({ name: "one", goal: "it is drawn", text: "draw it" })], "done");
   expect(await say(guri, "do it", "@guri")).toBe("done");
-  expect(JSON.stringify(provider.requests.map(({ messages }) => messages))).toContain("a chat with an agent needs a goal");
+  expect(JSON.stringify(provider.requests.map(({ messages }) => messages))).toContain("a chat inside a private conversation needs a goal");
   const inside = guri.find("c.path = ?", "guri/emilia/one").filter((row) => row.content.text);
   expect(inside.map((row) => [row.author, row.content.text])).toEqual([["guri", "draw it"], ["guri", "a tree"]]);
   expect(guri.find("m.content ->> '$.child' IS NOT NULL")[0].author).toBe("guri");

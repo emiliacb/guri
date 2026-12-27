@@ -517,7 +517,7 @@ export class Guri extends Db {
     const given = { ...changes, ...(!other && { status }) };
     const clean = Object.fromEntries(FIELDS.filter((field) => given[field] !== undefined).map((field) => [field, String(given[field] ?? "").trim()]));
     const { deadline, goal } = clean;
-    if (goal === "" && this.tasks.has(id)) throw new Fatal("a chat with an agent needs a goal", 400);
+    if (goal === "" && path.split("/").length > 2 && this.pair(path)) throw new Fatal("a chat inside a private conversation needs a goal", 400);
     const isColumn = this.tasks.has(id) && this.tasks.isColumn(clean.status);
     if (isColumn) this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
@@ -708,7 +708,7 @@ export class Guri extends Db {
   }
 
   /**
-   * One inside the private conversation with an agent needs a goal, and the agent starts with it.
+   * One inside a private conversation needs a goal. An agent there starts with it.
    * @returns {number} the id of a new channel
    */
   create(target, author, by = author, goal = "", host = undefined) {
@@ -718,13 +718,15 @@ export class Guri extends Db {
     if (inside) this.enter(parentOf(path), author);
     else if (this.agent(path)) throw new Fatal(`${path} is the name of an agent`, 409);
     if (this.exists(path)) throw new Fatal(`#${path} already exists`, 409);
-    if (this.pair(path)?.some(({ model }) => model)) {
-      this.needAccounts(author, this.botsIn(path));
-      if (!goal.trim()) throw Object.assign(new Fatal("a chat with an agent needs a goal: what has to be true to end it", 400), { needs: "goal" });
+    const pair = this.pair(path);
+    if (pair) this.needAccounts(author, this.botsIn(path));
+    if (pair && !goal.trim()) throw Object.assign(new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it", 400), { needs: "goal" });
+    if (pair?.some(({ model }) => model)) {
       return this.tasks.start(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host: this.hosts.choose(host, author, { path }) }); // it is not a command
     }
     this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
+    if (goal.trim()) this.sql("UPDATE channels SET goal = ? WHERE id = ?", goal.trim(), id);
     if (inside) this.dispatch({ channel: this.channelId(parentOf(path)), author: by, content: { text: "opened a subchannel", child: id } });
     return id;
   }

@@ -466,10 +466,10 @@ test("whoever opens a channel inside the conversation with an agent says its goa
   expect(texts(guri, "helper/emilia/trip").at(-1)).toBe("opened a chat"); // its result stays there
   expect(() => post("@helper/trip", "again")).toThrow("already exists");
 
-  expect(() => guri.call("PATCH /channels/:channel", { channel: join, goal: "" }, person)).toThrow("a chat with an agent needs a goal");
+  expect(() => guri.call("PATCH /channels/:channel", { channel: join, goal: "" }, person)).toThrow("a chat inside a private conversation needs a goal");
   const [opening] = guri.find("c.id = ?", join);
   expect(() => guri.take(opening.id, "emilia")).toThrow("Archive it");
-  for (const path of ["terminal/x", "#new", "@ana/x"]) expect(guri.exists(guri.channelPath(guri.create(path, "emilia")))).toBe(true);
+  for (const path of ["terminal/x", "#new"]) expect(guri.exists(guri.channelPath(guri.create(path, "emilia")))).toBe(true);
   close(guri);
 });
 

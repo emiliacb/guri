@@ -59,7 +59,7 @@ export function createQuotes(guri) {
       }
       const path = pathFrom(guri, above, words, "thread");
       guri.needAccounts(author, guri.wakes(said, path, author, id));
-      const made = guri.db.transaction(() => guri.dispatch({ channel: guri.create(path, author), author, content: { text: said, quote: id, host: chosen } }).channel)();
+      const made = guri.db.transaction(() => guri.dispatch({ channel: guri.create(path, author, author, guri.pair(path) ? words || "Look at the image" : ""), author, content: { text: said, quote: id, host: chosen } }).channel)();
       guri.pump();
       return made;
     },

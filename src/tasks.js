@@ -228,7 +228,7 @@ export function createTasks(guri) {
   function open({ channel, goal, text = goal, waits = [], host: wanted }, who) {
     const { bot, starter, channel: from, work } = who;
     if (!starter) throw new Fatal("only what a person asked for can have chats");
-    if (!String(goal ?? "").trim()) throw new Fatal("a chat with an agent needs a goal: what has to be true to end it");
+    if (!String(goal ?? "").trim()) throw new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it");
     const { above, name } = placeIn(channel, starter);
     guri.enter(above, starter);
     guri.needAccounts(starter, guri.botsIn(above));
