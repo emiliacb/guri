@@ -269,19 +269,16 @@ test("Ctrl+O has the options of the page that the arrows chose", async () => {
   await until(() => guri.exists(`${guri.channelPath(Number(chosen.slice("row ".length)))}/notes`));
 });
 
-test("[[ completes the name of a page, with the keys and with the mouse", async () => {
+test("the program is told once what completes the links, and gets the pages for both fields", async () => {
   await press("Wiki");
   await press("Lisbon trip");
-  await writes();
-  await write(" [[lisb");
-  await until(() => desktop.nodes().some(({ key: name }) => name === "fits 0"), "the page that fits");
-  await key("enter");
-  await write(" and [[lisb");
-  await until(() => desktop.nodes().some(({ key: name }) => name === "fits 0"), "the page that fits again");
-  await press("fits 0");
-  await until(() => !desktop.nodes().some(({ key: name }) => name === "fits 0"), "nothing else to choose");
-  await saves();
-  expect(guri.find("m.content ->> '$.text' LIKE '%[[Lisbon trip]] and [[Lisbon trip]]'")).toHaveLength(1);
+  const links = desktop.sent.filter(({ plugin }) => plugin?.name === "links");
+  expect(links.map(({ plugin }) => plugin.draft)).toEqual([false, true]);
+  for (const draft of [false, true]) {
+    await desktop.hear({ asks: { number: "7", path: "/links/find?q=lisb", draft } });
+    await until(() => desktop.said("answer")?.draft === draft, "its answer");
+    expect(desktop.said("answer")).toMatchObject({ number: "7", card: { options: [{ title: "Lisbon trip" }] } });
+  }
 });
 
 test("the text from before is not verified while somebody else saves the page", async () => {

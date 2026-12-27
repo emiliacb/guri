@@ -1,12 +1,12 @@
 /** The conversation: its messages, the work of who answers, and the last question while its answer is read. */
-import { answersOf, blocksOf, dayName, isAgent, machineLines, plainText, threadOf, when, withChats, writtenBy } from "/ui.js";
+import { answersOf, blocksOf, dayName, isAgent, machineLines, pagesOf, pagesPath, plainText, threadOf, when, withChats, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
 import { drawQuoted } from "./quoting.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
-import { messageNodes } from "./markdown.js";
+import { linkPages, messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { drawTogether } from "./chats.js";
 import { createPagePreviews } from "./previews.js";
@@ -58,8 +58,13 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
   drawQuoted(quoted, quote);
   answers.hidden = !thread;
   if (thread && isNew(node, "thread", thread.count)) answers.replaceChildren(icon("message", { size: 13 }), answersOf(thread));
+  const isLinked = !child && text?.includes("[[") && pagesPath(app);
+  const pages = isLinked ? pagesOf(app) : undefined;
   if (together) drawTogether(words, together, app);
-  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker }, previews)));
+  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker, pages?.map(({ link }) => link)])) {
+    words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker }, previews)));
+    if (isLinked) linkPages(words, pages);
+  }
 }
 
 /**
@@ -252,6 +257,9 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     else if (pressed.act === "together") {
       const { id } = pressed.closest(".message").message;
       if (!unfolded.delete(id)) unfolded.add(id);
+      on.redraw();
+    } else if (pressed.act === "run" && pressed.to !== undefined) {
+      navigation.center.follow(pressed.to);
       on.redraw();
     } else if (pressed.act === "say") on.say(pressed.textContent);
   });

@@ -215,6 +215,11 @@ fn has_field(node: &Value, name: &str) -> bool {
 }
 
 impl Ui {
+    /// Whether a key is for the list of the field, which has it before the plugin.
+    pub fn is_choosing(&self, name: &str) -> bool {
+        matches!(name, "escape" | "enter" | "tab" | "up" | "down") && options::is_seen(self.field())
+    }
+
     /// A name of the theme, a #color or a "#light|#dark", with "/12" after it for its opacity in percent.
     pub fn color(&self, name: &str, dark: bool) -> Color {
         let (name, percent) = name.split_once('/').map_or((name, None), |(name, percent)| (name, percent.parse::<f32>().ok()));
@@ -339,7 +344,7 @@ impl Ui {
                     self.is = value.get("is").and_then(Value::as_u64).unwrap_or(0);
                     self.edits = 0;
                 }
-                "plugin" if HAS_CORE => if let Err(error) = options::add_plugin(&mut self.note, &value.to_string()) {
+                "plugin" if HAS_CORE => if let Err(error) = options::add_plugin(if value.get("draft").and_then(Value::as_bool) == Some(true) { &mut self.draft } else { &mut self.note }, &value.to_string()) {
                     eprintln!("the plugin of the field: {error}");
                 },
                 "answer" => if let Ok(number) = string(value, "number").parse() {
