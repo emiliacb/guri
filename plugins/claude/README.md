@@ -13,6 +13,14 @@ A way for each person to talk to their own Claude from a chat, like `@Claude` in
 - It never uses the login of the computer where the gateway runs.
 - Other bots cannot make it work.
 
+Its machine needs the program `claude`, and a user that is not root, because Claude Code does not work alone as root. An image for a plugin of containers:
+
+```dockerfile
+FROM node:24
+RUN npm install -g @anthropic-ai/claude-code
+USER node
+```
+
 ## Connecting an account
 
 Write `@claude` and guri asks for the token of `claude setup-token`. The accounts of your settings change it or disconnect it.

@@ -84,7 +84,7 @@ function up(who) {
         // The first process takes the ones that nobody waits for, or a turn that ended would look alive. /tmp has the turns that run, so it cannot stay when it stops.
         const made = await ask(who, ["run", "-d", "--init", "--name", name, ...labels, "--tmpfs", "/tmp", image, "sleep", "infinity"]);
         who.signal?.throwIfAborted();
-        if (made.code !== 0) throw new Fatal(`the container of ${bot} did not start: ${cut(made.stopped ? `it took more than ${made.stopped} s` : [made.errors, started.errors].map((text) => text.trim()).join("\n"), MAX_ERRORS)}`);
+        if (made.code !== 0) throw new Fatal(`the container of ${bot} did not start: ${cut(made.stopped ? `it took more than ${made.stopped} s` : [...new Set([made.errors, started.errors].map((text) => text.trim()))].join("\n"), MAX_ERRORS)}`);
         container.gone = saved && DELETED;
       }
       remember(who.dir, key, "on");
