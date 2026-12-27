@@ -257,7 +257,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * Something to do with a row: the first one is what Enter or a click does. It runs `path` for the person who is looking, so it has to be
  * a route that they can reach, and if it returns the id of a channel in `join` their screen goes there. `key` is one character, and
  * `confirm` what to ask them before. With `fields` the screen asks for them first, and only what was changed goes in the input. One with
- * a `time` is written in the clock of the person and arrives in UTC.
+ * a `time` is written in the clock of the person and arrives in UTC, and one of `kind` long takes several lines.
  * @typedef {{ title: string, path: string, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
  */
 

@@ -170,8 +170,9 @@ export async function change({ id, text, first, every: written, paused }, who) {
   if (every !== undefined) checkEvery(every);
   // One that is on again, or that runs every other time, does not do at once a time that has passed.
   const often = every ?? content.every;
-  const moved = often !== "once" && (often !== content.every || (content.paused && paused === false));
-  const start = first !== undefined ? startOf(first, now, "write a time that has not passed") : moved ? timesOf({ ...content, every: often }, now).next : undefined;
+  const moved = often !== content.every || (content.paused && paused === false);
+  const { next } = timesOf({ ...content, every: often === "once" ? content.every : often }, now); // once, it does the next one that it had
+  const start = first !== undefined ? startOf(first, now, "write a time that has not passed") : moved && next < Infinity ? next : undefined;
   await who.call("later/change", { id, text, every, paused, first: start === undefined ? undefined : new Date(start).toISOString() });
   wake(who);
   return {};
