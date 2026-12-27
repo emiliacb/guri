@@ -17,6 +17,8 @@ const STOP_MS = 500;
 const MAX_ERRORS = 1_000;
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 const MISSING = /no such container|no container with|not found/i; // as docker, podman and the one of Apple say it
+const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const OUTSIDE = "GURI_ENV_"; // before each variable until it is inside, because the program of containers would obey a DOCKER_HOST or a PATH
 const DELETED = "the one before was deleted, with its files";
 
 /**
@@ -124,6 +126,9 @@ function rest(who, key) {
 
 /** Runs a script in the container of a bot. If it has to end before its time `stop` runs there, because the one that waits for it here can end alone. */
 async function runThere(who, { script, stop }, { env = {}, input, seconds, maxChars, heard }) {
+  const names = Object.keys(env);
+  const wrong = names.find((name) => !NAME.test(name)); // they go in the script
+  if (wrong !== undefined) throw new Fatal(`${JSON.stringify(wrong)} cannot be the name of a variable`);
   const key = keyOf(who);
   const container = containerOf(who.dir, key);
   container.running++;
@@ -135,10 +140,11 @@ async function runThere(who, { script, stop }, { env = {}, input, seconds, maxCh
     end = async () => { for (; !ended; await Bun.sleep(STOP_MS)) await ask({ ...who, signal: undefined }, ["exec", name, "/bin/bash", "-c", stop], { seconds: SPARE_SECONDS }).catch(() => {}); }; // again, because it can be about to start
     who.signal?.addEventListener("abort", end);
     if (who.signal?.aborted) end();
-    const names = Object.keys(env).flatMap((each) => ["-e", each]); // the values are not in the command, which anybody in the computer can read
-    const command = ["exec", ...(input === undefined ? [] : ["-i"]), ...names, name, "/bin/bash", "-c", script];
+    const restore = names.map((each) => `export ${each}="$${OUTSIDE}${each}"; unset ${OUTSIDE}${each}; `).join("");
+    // The values are not in the command, which anybody in the computer can read.
+    const command = ["exec", ...(input === undefined ? [] : ["-i"]), ...names.flatMap((each) => ["-e", OUTSIDE + each]), name, "/bin/bash", "-c", restore + script];
     const began = Date.now();
-    return { began, ...await ask({ ...who, signal: undefined }, command, { env, input, seconds: seconds && seconds + SPARE_SECONDS, maxChars, heard }) };
+    return { began, ...await ask({ ...who, signal: undefined }, command, { env: Object.fromEntries(Object.entries(env).map(([each, value]) => [OUTSIDE + each, value])), input, seconds: seconds && seconds + SPARE_SECONDS, maxChars, heard }) };
   } finally {
     ended = true;
     if (end) who.signal?.removeEventListener("abort", end);
