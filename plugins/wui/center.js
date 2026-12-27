@@ -63,6 +63,7 @@ export function createCenterPage({ node, app, navigation, on }) {
   createCarry(node, center);
   node.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
+    center.forget();
     if (!pressed && getSelection().isCollapsed && !target.closest("form, .writer, .late")) on.close();
     if (pressed?.act === "back") {
       center.leave();
@@ -99,7 +100,8 @@ export function createCenterPage({ node, app, navigation, on }) {
       note.classList.toggle("problem", view.failed);
       const chosen = center.chosen();
       for (const one of node.querySelectorAll(".stop")) one.classList.toggle("chosen", one.stop === chosen);
-      if (isNew(node, "chosen", chosen)) reveal(chosen);
+      const seen = center.seen();
+      if (isNew(node, "chosen", seen)) reveal(seen);
     },
   };
 }

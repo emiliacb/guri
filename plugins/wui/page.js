@@ -6,6 +6,7 @@ import { createCenterPage } from "./center.js";
 import { createComposer } from "./composer.js";
 import { createDialogs } from "./dialog.js";
 import "./drag.js";
+import { createDraft } from "./draft.js";
 import { createEditor } from "./editor.js";
 import { button, element } from "./element.js";
 import { createFilters } from "./filters.js";
@@ -35,7 +36,7 @@ import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 
 const KEPT = ["channel", "to", "scroll", "draft", "quoting", "history", "half", "token", "folded", "unfolded", "tabs", "only"]; // of the state, when the page is loaded again
-const [chat, page, door, field] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
+const [chat, page, door, area] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
 
@@ -89,6 +90,7 @@ function openChat(app) {
   let channel; // the one on the screen
   let shown; // the address of what is on the screen, and its `channel` and `center`
 
+  const field = createDraft(area);
   const editor = createEditor(field, state, {
     press(key) {
       if (taken) release();
@@ -102,7 +104,7 @@ function openChat(app) {
         redraw();
         return true;
       }
-      if (!side && ["enter", "e"].includes(key) && changeChosen()) return true;
+      if (!side && (key === "enter" || (key === "e" && navigation.center.takesLetters())) && changeChosen()) return true;
       if (key === "?" && (phone.matches || (!side && touch.matches))) { // it is only written
         if (side) release();
         return false;
@@ -385,7 +387,7 @@ function openChat(app) {
 
   addEventListener("mousedown", (event) => { // the keys stay in the field, but where a text is written or selected
     const { target } = event;
-    if (!target.closest("input, textarea, #thread, .part > :not(.about), #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
+    if (!target.closest("input, textarea, #field, #thread, .part > :not(.about), #page, ui-dialog-content") && !document.activeElement?.matches(".small")) event.preventDefault();
   });
   thread.addEventListener("pointerdown", ({ target, pointerType, button: pressed }) => { selecting = pointerType === "mouse" && !pressed && !target.closest("form"); });
   addEventListener("pointerup", () => {
@@ -396,7 +398,7 @@ function openChat(app) {
   });
   addEventListener("copy", (event) => {
     const selection = getSelection();
-    if (selection.isCollapsed || event.target.closest?.("input, textarea") || !selection.getRangeAt(0).intersectsNode(thread)) return;
+    if (selection.isCollapsed || event.target.closest?.("input, textarea, #field") || !selection.getRangeAt(0).intersectsNode(thread)) return;
     const range = selection.getRangeAt(0).cloneRange();
     event.clipboardData.setData("text/plain", selectedText(selection, conversation.messages()));
     selection.removeAllRanges();
@@ -405,7 +407,7 @@ function openChat(app) {
   });
   addEventListener("keydown", (event) => { // what is selected has no keys, and they are for the field: it gets this one too
     const { key, target } = event;
-    if (target.closest("input, textarea, button, a") || getSelection().isCollapsed || !page.hidden || ["Shift", "Control", "Alt", "Meta"].includes(key) || ((event.metaKey || event.ctrlKey) && ["a", "c", "insert"].includes(key.toLowerCase()))) return;
+    if (target.closest("input, textarea, #field, button, a") || getSelection().isCollapsed || !page.hidden || ["Shift", "Control", "Alt", "Meta"].includes(key) || ((event.metaKey || event.ctrlKey) && ["a", "c", "insert"].includes(key.toLowerCase()))) return;
     focusField();
     if (!field.dispatchEvent(new KeyboardEvent("keydown", event))) event.preventDefault();
   });
@@ -414,13 +416,14 @@ function openChat(app) {
   document.addEventListener("visibilitychange", redraw);
   scroll.addEventListener("click", ({ target }) => {
     if (target.closest("button, a, form")) return;
+    navigation.center.forget();
     navigation.close();
     if (getSelection().isCollapsed) focusField();
   });
   addEventListener("keydown", (event) => { // when nothing has the keys, or a button or the page does. What had them is the target, because a dialog is already closed here
     const { key, target } = event;
     if (key !== "Escape") return;
-    if (chat.contains(target) && !target.matches("input, textarea")) focusField();
+    if (chat.contains(target) && !target.closest("input, textarea, #field")) focusField();
     else if (target !== document.body && !page.contains(target)) return;
     else if (page.hidden) leave();
     else pages[address.at().name].escape();

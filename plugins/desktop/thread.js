@@ -1,5 +1,5 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, threadOf, when, withChats, workTexts, writtenBy } from "guri/ui";
+import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, plainText, threadOf, when, withChats, workTexts, writtenBy } from "guri/ui";
 import { around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { chatsNode } from "./chats.js";
@@ -36,7 +36,7 @@ const isAsked = ({ person, content }) => person && !content.child;
 function pinnedNode(app, { id, author, content: { text: said } }) {
   return row({ key: "pinned", pin: [0, 0, null, 0], h: 38, px: 20, pb: 1, center: true, group: true, fill: "back", sides: [0, 0, 1, 0], role: "button", label: `${author}: ${said}`, do: ["center message", id] },
     col({ pin: [38, 0, null, 0], h: 24, fading: "back" }), // the fade of what scrolls, which here begins below it
-    row({ maxw: WIDE, wide: true, gap: 10 }, avatar(app, author), text(said.replace(/\s+/g, " "), { size: 13, color: "quiet", lit: "text", cut: true, shrink: true })));
+    row({ maxw: WIDE, wide: true, gap: 10 }, avatar(app, author), text(plainText(said), { size: 13, color: "quiet", lit: "text", cut: true, shrink: true })));
 }
 
 function messageNode(app, message, again, { picked, chosen, edits, peek, chats, passed, top }) {
