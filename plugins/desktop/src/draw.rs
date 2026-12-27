@@ -17,6 +17,9 @@ const PULSE: Cycle = Cycle { period: 1.6, phase: 0.0, stops: &[(0.0, 1.000), (0.
 /// What a code has at each side, for each point of its letter.
 const CODE_SIDE: f32 = 0.3045;
 
+/// How far out of the window something is asked for, in points.
+const NEAR: f32 = 1000.0;
+
 struct Drawing<'a> {
     ui: &'a Ui,
     /// The field of Rubric, until the node that it goes in is drawn.
@@ -497,6 +500,15 @@ impl Drawing<'_> {
                 let far = at.max[1] - at.offset[1] > at.viewport[1] / 2.0;
                 if was.replace(far) != far {
                     say(json!({ "act": what.clone(), "far": far }));
+                }
+                tx.live_only();
+            });
+        }
+        if let Some(what) = node.get("nears").cloned() {
+            let was = Cell::new(false);
+            made = made.on_drawn_layout_tx(move |ui: &mut Ui, [_, y, _, high], tx| {
+                if y < ui.seen[1] + NEAR && y + high > -NEAR && !was.replace(true) {
+                    act(&what);
                 }
                 tx.live_only();
             });

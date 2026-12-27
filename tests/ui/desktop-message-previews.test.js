@@ -1,0 +1,44 @@
+/** What the addresses of a message show in the window, with its program where somebody built it. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { findProgram } from "../../plugins/desktop/window.js";
+import { createDesktop } from "../desktop.js";
+import { addPreviews, asked, at } from "../previews.js";
+import { createGateway, until } from "../setup.js";
+
+const guri = createGateway();
+const isBuilt = Boolean(findProgram());
+const desktop = createDesktop(guri, undefined, isBuilt ? ["1000", "900"] : undefined);
+const { hear, nodes, sees } = desktop;
+const say = (text) => guri.send(text, { channel: "sales", author: "ana" });
+const pictures = () => nodes().filter(({ t, name }) => t === "image" && name?.startsWith("preview "));
+const waiting = () => nodes().filter(({ nears }) => nears).map(({ nears }) => nears[1]);
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  addPreviews(guri);
+  guri.create("sales", "emilia");
+  guri.join("sales", "ana");
+  for (let i = 0; i < 40; i++) say(`![one](${at(`/file/16-9.png?${i}`)})`);
+  say(`${at("/card/wide.png")} and ![the pot](${at("/card/16-9.png")}) and ![tall](${at("/file/9-16.png")}) and ![gone](${at("/nowhere")})`);
+  await desktop.open();
+  await desktop.login();
+  await sees("sales");
+  await desktop.write("#sales");
+  await desktop.key("enter");
+}, 60_000);
+afterAll(() => desktop.stop());
+
+test("a message has its card and its picture, in the space that was kept, and an address alone is a link", async () => {
+  if (!isBuilt) for (const address of waiting().slice(-3)) await hear({ act: ["preview", address] });
+  await until(() => pictures().some(({ name }) => name.includes("9-16")), "the picture");
+  await until(() => nodes().some(({ runs }) => runs?.some(({ s, do: does }) => s === "gone" && does)), "the link");
+  expect(pictures().find(({ name }) => name.includes("9-16"))).toMatchObject({ maxh: 236 });
+  expect(nodes().filter(({ t }) => t === "card").map(({ words, target }) => [words, target])).toEqual([["the pot", at("/card/16-9.png")]]);
+  expect(nodes().find(({ runs }) => runs?.some(({ s }) => s === at("/card/wide.png"))).runs[0].do).toEqual(["open", at("/card/wide.png")]);
+  expect(asked.some(({ path }) => path === "/card/wide.png")).toBe(false);
+});
+
+test("what is far from the screen waits, with its space", () => {
+  expect(waiting().length).toBeGreaterThan(20);
+  expect(nodes().find(({ nears }) => nears)).toMatchObject({ h: 236 });
+});

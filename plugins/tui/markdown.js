@@ -26,16 +26,16 @@ const withAddresses = (spans) => spans.flatMap((span, i) => {
   return [span, ...(span.href.replace(/^mailto:/, "") === label.replace(/^mailto:/, "") ? [] : [{ text: ` (${span.href})` }])];
 });
 
-/** The spans of a page, where an address alone is a text, and a preview says what its address is called. */
-const ofPage = (spans, titleOf) => partsOf(spans).flatMap(({ address, spans: all }) => {
+/** The spans of a page, where an address alone is a text, and a preview says what its address is called. In a message it is a link. */
+const ofPage = (spans, titleOf, inMessage) => partsOf(spans).flatMap(({ address, spans: all }) => {
   const title = address && titleOf(address);
-  return title ? [{ text: title, href: address }] : all.map(({ bare, href, ...span }) => bare ? span : { ...span, href });
+  return title ? [{ text: title, href: address }] : all.map(({ bare, href, ...span }) => bare && !inMessage ? span : { ...span, href });
 });
 
-/** @param {((address: string) => string | undefined) | undefined} titleOf of a page, what each address is called if that is known */
-function blocksOf(text, titleOf) {
+/** @param {((address: string) => string | undefined) | undefined} titleOf of a page or a message, what each address is called if that is known */
+function blocksOf(text, titleOf, inMessage = false) {
   const change = (block) => ({
-    ...block, ...(block.spans && { spans: ofPage(block.spans, titleOf) }), ...(block.rows && { rows: block.rows.map((row) => row.map((cell) => ofPage(cell, titleOf))) }),
+    ...block, ...(block.spans && { spans: ofPage(block.spans, titleOf, inMessage) }), ...(block.rows && { rows: block.rows.map((row) => row.map((cell) => ofPage(cell, titleOf, inMessage))) }),
     ...(block.blocks && { blocks: block.blocks.map(change) }), ...(block.items && { items: block.items.map((item) => ({ ...item, blocks: item.blocks.map(change) })) }),
   });
   return titleOf ? parseMarkdown(text).map(change) : parseMarkdown(text);
@@ -134,7 +134,8 @@ export function headingsAt(text, width, titleOf) {
  * @param {string} text without control characters
  * @param {number} width
  * @param {boolean} [gray] all of it
- * @param {(address: string) => string | undefined} [titleOf] of a page, as blocksOf() takes it
+ * @param {(address: string) => string | undefined} [titleOf] as blocksOf() takes it
+ * @param {boolean} [inMessage]
  * @returns {string[]} each one with HANG or SOFT where what can be copied starts
  */
-export const markdownRows = (text, width, gray = false, titleOf) => rowsOf(blocksOf(text, titleOf), width, gray).map(({ lead, body, soft }) => lead + (soft ? SOFT : HANG) + body);
+export const markdownRows = (text, width, gray = false, titleOf, inMessage) => rowsOf(blocksOf(text, titleOf, inMessage), width, gray).map(({ lead, body, soft }) => lead + (soft ? SOFT : HANG) + body);

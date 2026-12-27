@@ -6,6 +6,11 @@ export const PREVIEWS = { name: "previews", address: "/previews", card: [{ start
 export const previewPath = (address) => PATH + encodeURIComponent(address);
 export const addressIn = (path) => decodeURIComponent(path.slice(PATH.length));
 
+/** The largest picture of an address in a message, and the space that one has before it arrives. */
+export const PICTURE = { width: 420, height: 236 };
+/** Whether an address looks like one of a picture, to keep its space before anything is asked. */
+export const leadsToPicture = (address) => /\.(?:png|jpe?g|gif|webp|avif|svg)(?:[?#]|$)/i.test(address);
+
 const isHttp = (address) => /^https?:\/\//i.test(address);
 
 /**
