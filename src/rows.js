@@ -3,7 +3,7 @@
  * time that one changes. Every row has an `id`, and none is of a channel that the person is not in.
  */
 import { keysOf } from "./config.js";
-import { SAVED, WORKING } from "./db.js";
+import { SAVED, WORKING, opens } from "./db.js";
 import { sizesIn } from "./gateway.js";
 import { CLOSED } from "./sealed.js";
 import { titleOf } from "./view.js";
@@ -50,14 +50,14 @@ function machinesOf(guri, person, { id, path }) {
 }
 
 /**
- * What the bots owe in each channel: the first one that works there, the tool that it uses, or why it is `queued`, and the messages that still wait.
+ * What the bots owe in each channel: the first one that works there, the tool that it uses, or why it is `queued`, and the messages that still wait, without the one that opened a chat, which is what the chat is.
  * @returns {{ id: number, bot?: string, type?: string, tool?: string, queued?: import("./machines.js").Queued, busy?: boolean, waiting: number[] }[]} by channel
  */
 function workRows(guri) {
   const rows = new Map();
   const rowOf = (channel) => rows.get(channel) ?? rows.set(channel, { id: channel, waiting: [] }).get(channel);
   for (const [key, state] of guri.states) {
-    for (const { id, asks, channel } of state.waiting) if (asks && id > (guri.reading.get(key) ?? 0)) rowOf(channel).waiting.push(id);
+    for (const { id, asks, channel, content } of state.waiting) if (asks && !opens({ content }) && id > (guri.reading.get(key) ?? 0)) rowOf(channel).waiting.push(id);
     const work = guri.chats.next(state);
     if (!work) continue;
     const row = rowOf(work.channel);
