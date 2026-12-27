@@ -224,7 +224,7 @@ test("everything can be done with the keys", async () => {
   await focused("field");
   await value('location.hash = "#/settings"');
   await focused("Profile");
-  for (const name of ["Accounts", "Notifications", "Shortcuts", "Agents"]) {
+  for (const name of ["Accounts", "Notifications", "Shortcuts", "Sidebars", "Agents"]) {
     await press("ArrowDown");
     await has("#page h1", name);
   }

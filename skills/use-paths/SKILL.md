@@ -63,7 +63,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PUT /agents/:name/away | person, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
 | GET /config | person, bot | The settings, which names of config.json nobody reads, the channels, the agents and where everything is. The tool config |
 | GET /settings | person | section. /settings on a screen. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
-| PATCH /config | owner | Any of host, effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
+| PATCH /config | owner | Any of host, in_machine, effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
 | PUT /keys | person | name, keys. Changes a shortcut of theirs, or the main key with `main`, which is ctrl, cmd or option. keys is like main+k or alt+up. Without it that one is the usual one again, and without a name all of them are. The ones that they changed are the `keys` of their own row in GET /agents |
 | PUT /plugins/:name | owner | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | config/save | plugin | values. What `plugins` of config.json has under the name of the plugin. An empty value is taken away |
@@ -115,18 +115,21 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | plugin | What the plugin of a way to log in uses, only for its own way |
 | program/run | plugin | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses. It runs in the host of its turn |
-| host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/list | code | A place where the bots can run programs: `here` is the computer of the gateway. program/run and the four below use the one of the turn |
+| host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/turn, host/<name>/list | code | A place where the bots can run programs: `here` is the computer of the gateway. program/run and the four below use the one of the turn |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
 | agent/machines | code | What the machine of each bot does |
 | agent/machines/refresh | plugin | That it changed |
 | agent/stops | plugin | seconds, again?, bot?, channel?, person?. The computer of a bot stops in these seconds, or now with 0, after agent/closing. A host says it, and has `host/<name>/stop` and `host/<name>/stay` |
 | agent/closing | plugin | last?. A computer is going to stop. A plugin replaces it to do something first, and answers `done` or `failed` |
+| agent/heard | plugin | listener, line. A line that the program of a turn wrote in its machine, for who runs that turn |
 | agent/working | plugin | The agents that are in a turn, each with its channel |
 | plugin/notice | plugin | text, mine?. Tells the owner of something that they have to know of, or with mine, whoever it works for, in that channel |
-| model/ask | plugin | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model. A plugin can only ask the models that spend a key of guri |
+| model/ask | plugin | model, system, messages, tools, effort, maxTokens, seconds, whole. The next step, from the provider or the agent that has the model. A plugin can only ask the models that spend a key of guri |
 | model/offered | plugin | The models that spend a key of guri, each with whether guri has it |
 | chat/read, chat/summary | plugin | channels; opening, key, text. The last messages of those chats and the one that opened each, of the ones that who asks can read, and keeping there the sentence that says what the chat does |
+| model/read | code | model, line, said. What a line that the program of a whole turn wrote says |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
+| agent/<name>/turn, agent/<name>/read | code | How to run the program of an agent once for a whole turn, in its machine, with tools of its own, and what each line that it writes says. `Whole` in src/guri.js says what they return |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
 | bridge/<name>/open, /send, /typing | code | What connects another service, as skills/make-plugin says |
 | <ui>/ui/open | code | It runs in the screen, not in the gateway |
