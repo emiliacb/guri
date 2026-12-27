@@ -18,6 +18,7 @@ nav { display: flex; flex-direction: column; min-width: 0; min-height: 0; height
 
 nav .top { display: flex; flex: none; align-items: center; justify-content: space-between; height: 52px; padding: 0 10px 0 18px; }
 nav .top b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
+.start { margin-left: -8px; padding: 4px 8px; border-radius: 8px; }
 nav:not(.drawer > nav) .hide { display: none; }
 :root:not([data-phone]) #right .top b { visibility: hidden; }
 
@@ -133,7 +134,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   .row.channel:hover:not(.current), .view-link:hover:not(.current), .me:hover { background: var(--hover); color: var(--text); }
   .status .open:hover { color: var(--text); }
-  .act:hover { background: var(--hover); color: var(--text); }
+  :is(.act, .start):hover { background: var(--hover); color: var(--text); }
   .find:hover { border-color: var(--strong); }
   .tab:hover { color: var(--text); }
 }
@@ -148,6 +149,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .row, .view-link, .open, .nested .open, .find { height: 44px; }
   .status, .status .open { height: 40px; }
   .act { width: 40px; height: 40px; }
+  .start { min-width: 40px; min-height: 40px; }
   .tab { height: 40px; }
   .me { padding: 9px 8px; }
   nav { font-size: 15px; }

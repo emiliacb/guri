@@ -24,10 +24,13 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
   command.addEventListener("querychange", ({ detail }) => navigation.type(detail.value));
   command.addEventListener("action", ({ detail }) => navigation.pick(navigation.drawer().items.findIndex((item) => keyOf(item) === detail.value)));
   input.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
+    const isEarly = event.key === "Enter" && !event.isComposing && input.value !== typed; // the list on the screen is still the one of before
+    if (event.key !== "Escape" && !isEarly) return;
     event.stopPropagation(); // the first one closes it, even with something written
     event.preventDefault();
-    navigation.leave();
+    if (!isEarly) return navigation.leave();
+    navigation.type(input.value);
+    navigation.pick(navigation.drawer().chosen);
   }, { capture: true });
 
   return {

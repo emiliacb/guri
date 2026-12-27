@@ -36,8 +36,8 @@ function channelRow(app, item, { current, chosen }) {
   return depth ? row({ key: `inside ${id}`, enter: "line", pl: depth * 14, wide: true }, node) : node;
 }
 
-/** @param {any} app @param {any} list what navigation.sidebar() says @param {number} width @param {boolean} moves whether it is the same list as before */
-export function leftTree(app, { rows, current, chosen }, width, moves) {
+/** @param {any} app @param {any} list what navigation.sidebar() says @param {number} width @param {boolean} moves whether it is the same list as before @param {string} home the keys that go to the start screen */
+export function leftTree(app, { rows, current, chosen }, width, moves, home) {
   const places = rows.filter(({ apart }) => !apart);
   const isDirect = ({ name }) => name.startsWith("@");
   const at = places.findIndex(isDirect) < 0 ? places.length : places.findIndex(isDirect);
@@ -45,7 +45,7 @@ export function leftTree(app, { rows, current, chosen }, width, moves) {
   const draw = (item) => channelRow(app, item, how(item));
   const isChosen = (apart) => rows[chosen]?.apart === apart && { ring: true };
   return col({ key: "left", w: width, tall: true, pr: 1, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Channels" },
-    row({ h: 52, pl: LIGHTS, pr: 10, wide: true, drag: true }, text("guri", { size: 15, weight: 650, track: -0.01 })),
+    row({ h: 52, pl: LIGHTS - 8, pr: 10, wide: true, drag: true }, row({ key: "home", h: 28, px: 8, radius: 8, hover: "hover", role: "button", label: "guri", help: "Go to the start screen", helpkeys: [home], do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 }))),
     col({ px: 10, pb: 10, wide: true }, rows.filter(({ apart }) => apart === "link").map((item) => linkRow(item, how(item)))),
     col({ key: "channels", moves, scroll: "y", grow: 1, basis: 0, px: 10, pb: 10, wide: true }, section("channels"), places.slice(0, at).map(draw), col({ h: 14 }), section("direct"), places.slice(at).map(draw)),
     row({ px: 10, wide: true }, row({ key: "search", h: 32, px: 10, gap: 8, radius: 8, wide: true, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Go to or create…", do: ["seek", "", "search"], ...isChosen("search") },

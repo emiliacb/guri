@@ -290,12 +290,12 @@ test("the routines open in the center from their link, with an address, and are 
   await seesEntries("@guri check the mail,check-mail-1");
   expect(await value('[document.querySelector("#view").checkVisibility(), document.querySelector("#header .last").textContent, location.hash].join()')).toBe("false,Routines,#/routines");
   await press("Escape");
-  expect(await value('document.querySelector("#view").checkVisibility() + location.hash')).toBe("true");
+  expect(await value('document.querySelector("#view").checkVisibility() + location.hash')).toBe("true#/channels/sales");
   await value("history.back()");
   await seesEntries("@guri check the mail,check-mail-1");
   await clickOn("#center .open", "check-mail-1");
   await opens("#routines/check-mail-1");
-  expect(await value('document.querySelector("#view").checkVisibility() + location.hash')).toBe("true");
+  expect(await value('document.querySelector("#view").checkVisibility() + location.hash')).toBe("true#/channels/routines/check-mail-1");
   await press("ArrowLeft");
   while (!await value('Boolean(document.querySelector(".view-link.chosen")?.textContent.includes("Routines"))')) await press("ArrowUp");
   await press("Enter", "\r");

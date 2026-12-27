@@ -160,7 +160,14 @@ test("the arrows go from one card to another and Enter opens it, and so does a c
   await click(".view-link", "Board");
   await click(".task-card", "prices");
   await opens("#sales");
+  await click(".view-link", "Board");
+  await has(".task-card", "prices");
+  await value("globalThis.isOld = true");
+  await cdp("Page.reload");
+  await until(() => value('!globalThis.isOld && Boolean(document.querySelector(".task-card"))'), "the board again");
+  await press("Escape");
+  await opens("#sales");
   await has("#right", "header");
-  await until(() => value('!location.hash'), "no address");
+  await until(() => value('location.hash === "#/channels/sales"'), "its address");
   expect(errors).toEqual([]);
 });
