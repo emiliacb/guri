@@ -8,6 +8,8 @@ import { stateKey, label } from "./guri.js";
 import { askedIn, callsOf } from "./turns.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
+const TURN_CHARS = 400_000; // of what the tools of a turn say: with more it is cut, because it could fill the model
+const CUT_CHARS = 200_000; // of a turn that was cut, for the next one, which has to fit too
 const RETRY_MS = [5_000, 30_000, 120_000];
 
 /** @typedef {import("./guri.js").Work} Work */
@@ -118,25 +120,41 @@ export function createWork(guri) {
   }
 
   async function step(bot, work, signal) {
-    const limit = guri.setting("max_steps", guri.channelPath(work.channel));
-    if (work.steps >= limit) throw new Fatal(`reached the limit of ${limit} steps without finishing`);
+    const size = work.rows.reduce((sum, { content }) => sum + (content.result?.length ?? 0), 0);
+    const isCut = work.steps >= guri.setting("max_steps", guri.channelPath(work.channel)) || size >= TURN_CHARS;
+    const isTask = guri.tasks.has(work.channel);
     const who = { ...askers(work.rows), bot, channel: work.channel };
     if (!work.steps) Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
     const first = work.rows.find((row) => row.content.blocks);
     const began = first ? first.content.began ?? first.at : Date.now();
-    const { content, stop, text } = await ask(bot, work.channel, work.rows, signal, began);
+    const { content, stop, text } = await (isCut ? lastWords(bot, work, signal, began, isTask) : ask(bot, work.channel, work.rows, signal, began));
     signal.throwIfAborted();
-    if (stop === "tool_use") return void say(bot, work, { blocks: content, began: first ? undefined : began });
+    if (stop === "tool_use" && !isCut) return void say(bot, work, { blocks: content, began: first ? undefined : began });
 
     const endings = { end_turn: text, refusal: `${bot} cannot answer this request.` };
-    const reply = endings[stop] ?? `${text}\n[the reply was cut off: ${stop}]`.trim();
+    const reply = isCut ? text : endings[stop] ?? `${text}\n[the reply was cut off: ${stop}]`.trim();
     /** @type {After} */
     const after = Object.assign({}, ...work.rows.map((row) => row.content.after));
     // A summary was made without this turn, so what was said in it goes at the end.
     const said = [...work.rows.filter((row) => !row.own).map((row) => label(guri.quotes.whole(row))), `[${bot}] ${reply}`].join("\n");
-    const { start, end } = after;
-    say(bot, work, { text: reply, start: start && `${start}\n\n${said}`, end });
+    const goOn = isCut && isTask ? { questions: [{ text: "It did as many steps as one answer can have, and something is left. Go on from there?", options: [{ title: "Go on" }] }] } : undefined;
+    const { start, end = goOn } = after;
+    say(bot, work, { text: reply, start: start && `${start}\n\n${said}`, end, ...(isCut && { cut: true, ...(!isTask && { system: true, failed: true }) }) }); // out of a task, like in a routine, nobody has to look at it
     move(work, after);
+  }
+
+  /** What a bot says of a turn that cannot have more steps, although its model does not answer. What asks for it is not saved. */
+  async function lastWords(bot, { rows, channel }, signal, began, isTask) {
+    const text = `[Added by guri: you did as many steps as one answer can have, and you cannot use more tools in it. Say in one short message what is done and what is left.${isTask ? " You go on from there when they tell you to" : ""}]`;
+    const { stop, text: words } = await ask(bot, channel, [...rows, { ...askedIn(rows), asks: false, edited: undefined, content: { text } }], signal, began).catch((error) => {
+      signal.throwIfAborted();
+      const { person, starter } = askers(rows);
+      guri.onNotice(channel, `${bot}: ${error.message}`, starter ?? person);
+      return { stop: "error", text: "" };
+    });
+    const why = "it did as many steps as one answer can have";
+    if (!isTask) return { text: [`${bot} could not finish: ${why}.`, words].filter(Boolean).join("\n\n") };
+    return { text: [words, (!words || stop !== "end_turn") && `${bot} stopped, because ${why}. Write to it to go on.`].filter(Boolean).join("\n\n") };
   }
 
   async function tool(bot, work, signal) {
@@ -237,8 +255,14 @@ export function createWork(guri) {
     return request;
   }
 
+  /** A turn that was cut, with its last steps only if all of them are too much. */
+  function endOf(turn) {
+    let size = 0;
+    return turn.toReversed().filter((row) => !row.content.blocks || (size += JSON.stringify([row.content.blocks, callsOf(row, turn).map((one) => one.row.content.result)]).length) <= CUT_CHARS).reverse();
+  }
+
   /**
-   * The summary, the previous turns that fit, which only a private conversation has, and what the channel has. The last one always goes if it was stopped: it is what has to go on.
+   * The summary, the previous turns that fit, which only a private conversation has, and what the channel has. The last one always goes if it was stopped or cut: it is what has to go on.
    * @param {string} bot
    * @param {number} channel
    * @param {Seen[]} rows the current turn
@@ -252,9 +276,10 @@ export function createWork(guri) {
     let size = 0;
 
     for (const turn of past.toReversed()) {
-      const messages = toChat(turn.map((row) => wholeAt(row, began)), true, guri.images);
+      const isCut = turn === past.at(-1) && turn.at(-1).content.cut;
+      const messages = toChat((isCut ? endOf(turn) : turn).map((row) => wholeAt(row, began)), true, guri.images);
       size += JSON.stringify(messages, (_, value) => value?.type === "image" ? "x".repeat(IMAGE_CHARS) : value).length;
-      if (size > guri.setting("history_chars", guri.channelPath(channel)) && !(turn === past.at(-1) && turn.at(-1).content.by)) break;
+      if (size > guri.setting("history_chars", guri.channelPath(channel)) && !isCut && !(turn === past.at(-1) && turn.at(-1).content.by)) break;
       turns.unshift(messages);
     }
     if (summary) turns.unshift([{ role: "user", content: `[Summary of what came before, added by guri]\n${summary}` }]);
