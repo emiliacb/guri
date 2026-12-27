@@ -3,7 +3,7 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, the last conversations in home.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, the last conversations in home.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
@@ -24,6 +24,7 @@ export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
+export { FIRST, WEEK, checkedOf } from "./filters.js";
 export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withChats } from "./jobs.js";
 export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { HOLD_MS, canPin, optionsHere } from "./options.js";

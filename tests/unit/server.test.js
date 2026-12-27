@@ -122,6 +122,7 @@ const ROUTES = {
   "PUT /statuses/doing": [{}, 401, 200, 200],
   "DELETE /statuses/doing": [undefined, 401, 200, 200],
   "GET /board": [undefined, 401, 200, 200],
+  "PUT /board/filters": [{ needs: true }, 401, 200, 200],
   "GET /board/settings": [undefined, 401, 403, 200],
   "PATCH /board/settings": [{ summaries: "sonnet" }, 401, 403, 200],
   "GET /github/apps/guri": [undefined, 401, 403, 200],

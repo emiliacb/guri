@@ -1,4 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
+import { linkSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { chatWith, client, close, createGateway, createGuri, provider, settle, until } from "../setup.js";
 
 const guri = createGateway();
@@ -13,7 +15,7 @@ const call = (path, input) => [["call", { path, input: JSON.stringify(input) }]]
 const chats = (input) => [chatWith(input)];
 
 test("the chats of a person are cards, in the column of what happens with them, and nobody else has them", async () => {
-  const empty = { kind: "board", title: "Board", columns: ["To do", "In progress", "Blocked", "Done"].map((title) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: title.toLowerCase() }, as: "channel" }, cards: [] })) };
+  const empty = { kind: "board", title: "Board", filters: { chosen: { agents: [], active: "any", needs: false, sort: "last", hand: [] }, path: "PUT /board/filters" }, columns: ["To do", "In progress", "Blocked", "Done"].map((title) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: title.toLowerCase() }, as: "channel" }, cards: [] })) };
   expect(await emilia.ask("GET /board")).toEqual(empty);
   const chat = (name, more) => chats({ goal: `${name} is right`, text: "do it", name, ...more })[0];
   provider.at = {
@@ -26,7 +28,7 @@ test("the chats of a person are cards, in the column of what happens with them, 
   const has = async (all) => { let seen; await until(async () => Bun.deepEquals(seen = await titles(), all), () => `${JSON.stringify(all)}, and not ${JSON.stringify(seen)}`); };
   await has([[], ["slow"], ["check"], ["page"]]);
   const { cards } = (await emilia.ask("GET /board")).columns[2];
-  expect(cards).toEqual([{ id: idOf("check"), title: "check", text: "check is right", note: "Is it blue?", agent: "guri", live: false, since: expect.any(Number), actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: idOf("check") } }] }]);
+  expect(cards).toEqual([{ id: idOf("check"), title: "check", text: "check is right", note: "Is it blue?", agent: "guri", live: false, needs: true, since: expect.any(Number), last: expect.any(Number), actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: idOf("check") } }] }]);
 
   provider.at["guri/emilia/trip"] = [[chat("after", { waits: [idOf("slow")] })], "I asked for it"];
   provider.at["guri/emilia/trip/hotel"] = [call("chat/failed", { why: "no rooms" }), "ok"];
@@ -52,6 +54,19 @@ test("the chats of a person are cards, in the column of what happens with them, 
   await emilia.ask(`POST /channels/${idOf("page")}/archive`);
   await has([["after", "colors"], [], ["slow", "trip"], []]);
   await settle(guri);
+});
+
+test("what a person chooses to see is kept, and nobody else has it", async () => {
+  const chosen = async (who) => (await who.ask("GET /board")).filters.chosen;
+  const before = await chosen(ana);
+  await emilia.ask("PUT /board/filters", { agents: ["guri"], active: { from: "2027-01-31" } });
+  linkSync(join(guri.dir, "board.json"), join(guri.dir, "before.json"));
+  const whole = readFileSync(join(guri.dir, "board.json"), "utf8");
+  await emilia.ask("PUT /board/filters", { needs: true, sort: "hand", hand: [3, 1] });
+  expect(readFileSync(join(guri.dir, "before.json"), "utf8")).toBe(whole); // another file takes its place, so none is ever half written
+  expect(await chosen(emilia)).toEqual({ agents: ["guri"], active: { from: "2027-01-31" }, needs: true, sort: "hand", hand: [3, 1] });
+  expect(await chosen(ana)).toEqual(before);
+  expect(await emilia.status("PUT /board/filters", { active: "2027" })).toBe(400);
 });
 
 test("in a chain of chats that wait, the next one to start is the first", async () => {
