@@ -15,12 +15,12 @@ beforeEach(() => {
 const who = { bot: "guri", channel: 1, person: "emilia" };
 
 /** A computer: a home, and what was sent to it. */
-function computer(dir, { skel, pause = false, first = "" } = {}) {
+function computer(dir, { skel, pause = false, first = "", change = (script) => script } = {}) {
   const home = newFolder();
   const said = [];
   const run = async ({ command: [, flag, script], input }) => {
     said.push(input);
-    const program = Bun.spawn([process.execPath, flag, first + script], { env: { ...process.env, HOME: home, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
+    const program = Bun.spawn([process.execPath, flag, first + change(script)], { env: { ...process.env, HOME: home, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" }, stdin: new Blob([input]), stdout: "pipe", stderr: "pipe" });
     const [output, errors, code] = await Promise.all([new Response(program.stdout).text(), new Response(program.stderr).text(), program.exited]);
     return { code, output, errors };
   };
@@ -99,6 +99,20 @@ test("what changes while it is read is read again, with the programs stopped", a
   const other = next();
   await other.back(who);
   expect(other.read("db")).toBe("written last");
+});
+
+test("a read that goes on after the programs were let go is not a copy, and the last one stays", async () => {
+  const { dir, first, next } = await start();
+  first.put("notes", "the good one");
+  await first.copy(who);
+  // The limit is one second less than it says, so with one it is past at once. No program is stopped here.
+  const slow = computer(dir, { pause: true, first: 'const disk = require("node:fs"); const is = disk.existsSync; disk.existsSync = (path) => path !== "/proc/self/stat" && is(path);\n', change: (script) => script.replace("STOPPED_AT_MOST = 20", "STOPPED_AT_MOST = 1") });
+  await slow.back(who);
+  slow.put("notes", "half read");
+  await expect(slow.copy(who)).rejects.toThrow("while the programs were stopped");
+  const other = next();
+  await other.back(who);
+  expect(other.read("notes")).toBe("the good one");
 });
 
 test("a file that a new computer is born with gives way to the one of the copy", async () => {
