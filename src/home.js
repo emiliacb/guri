@@ -1,4 +1,5 @@
 /** The last conversations, for the screen where none is open. The browser loads this file too. */
+import { previewOf } from "./quoting.js";
 import { dayName, when } from "./thread.js";
 import { viewOf } from "./view.js";
 
@@ -15,7 +16,7 @@ export function recentOf(app, peek) {
   const talks = app.places().filter(({ name, count, task }) => count && !task && !viewOf(app.views(), name)).sort((a, b) => b.last - a.last);
   return Object.entries(GROUPS).map(([mark, title]) => ({ title, rows: talks.filter(({ name }) => name.startsWith(mark)).slice(0, MOST).map((talk) => {
     const { author, text = "" } = peek(talk);
-    const words = text.replace(/\[image \w+\.\w+\]/g, "[image]").replace(/\s+/g, " ");
+    const words = previewOf(text);
     return { id: talk.id, name: talk.name, text: author && `@${author}` !== talk.name ? `${author}: ${words}` : words, when: dayName(talk.last) === "Today" ? when(talk.last) : dayName(talk.last) };
   }) }));
 }

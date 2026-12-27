@@ -128,7 +128,7 @@ test("some names cannot be changed, or used", () => {
 
 test("a bot can rename the channel where it answers, and the answer goes there", async () => {
   const guri = createGuri();
-  const id = guri.create("@guri/hello", "emilia");
+  const id = guri.channelId("guri/emilia/hello");
   provider.answers = [[["call", { path: "PATCH /channels/:channel", input: '{"name":"testing"}' }]], "done"];
   guri.send("another name for this", { channel: id, author: "emilia" });
   await settle(guri);

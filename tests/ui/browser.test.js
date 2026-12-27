@@ -209,7 +209,8 @@ test("Up takes back the messages that wait, and Escape stops the bot", async () 
 });
 
 test("the private conversations have what is inside below them too", async () => {
-  guri.create("@guri/plan", "emilia");
+  guri.channelId("guri/emilia/plan");
+  guri.onChange();
   await write("@guri");
   await shows("direct", "ana,guri,·plan,helper");
   await press("ArrowLeft");
