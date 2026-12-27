@@ -1,5 +1,5 @@
 /** The copies of the computers, against the S3 of tests/bucket.js, with a folder as the home of each computer. */
-import { afterAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { filesOf, masterOf } from "../../plugins/files/files.js";
@@ -200,4 +200,60 @@ test("the copy of one person or agent is not given to another", async () => {
     await other.back(another);
     expect(existsSync(join(other.home, "notes"))).toBe(false);
   }
+});
+
+test("only the last copies and the last of each day stay, with what they need of the older ones", async () => {
+  const { first, next } = await start();
+  first.put("stays", "written once, in the first copy. ".repeat(100));
+  for (let n = 0; n < 6; n++) {
+    first.put("changes", `number ${n}`);
+    if (n < 5) setSystemTime(new Date(Date.now() - (n < 2 ? 2 * 86_400_000 : 2 * 3_600_000))); // only what is not recent is deleted
+    await first.copy(who);
+    setSystemTime();
+  }
+  const names = [...bucket.objects.keys()];
+  const under = (kind) => names.filter((name) => name.split("/")[1] === kind);
+  expect([under("records").length, under("index").length, new Set(under("packs").map((name) => name.split("/")[2])).size]).toEqual([4, 4, 5]); // the last three, and the last of the day before
+  const other = next();
+  await other.back(who);
+  expect([other.read("changes"), other.read("stays").length]).toEqual(["number 5", 3_300]);
+});
+
+test("a copy is made though what is old cannot be deleted", async () => {
+  const { first, next } = await start();
+  bucket.fail = { method: "DELETE", kind: "500" };
+  for (let n = 0; n < 5; n++) {
+    first.put("changes", `number ${n}`);
+    expect(await first.copy(who)).toBeDefined();
+  }
+  const other = next();
+  await other.back(who);
+  expect(other.read("changes")).toBe("number 4");
+});
+
+test("what another gateway is still sending is not deleted", async () => {
+  const { first } = await start();
+  first.put("changes", "number 0");
+  await first.copy(who);
+  const folder = [...bucket.objects.keys()].find((name) => name.includes("/records/")).split("/")[0];
+  const sending = `${folder}/packs/${new Date(Date.now() - 60_000).toISOString().replace(/[:.]/g, "-")}-0badcafe/0`;
+  bucket.objects.set(sending, { bytes: Buffer.from("part"), at: new Date().toISOString() });
+  for (let n = 1; n < 5; n++) {
+    first.put("changes", `number ${n}`);
+    await first.copy(who);
+  }
+  expect([...bucket.objects.keys()]).toContain(sending);
+});
+
+test("the last copy is the last one that was made, though the clock of the one before was ahead", async () => {
+  const { first, next } = await start();
+  first.put("changes", "made with the clock ahead");
+  setSystemTime(new Date(Date.now() + 30 * 60_000)); // the bucket of the test refuses a link that is an hour away
+  await first.copy(who);
+  setSystemTime();
+  first.put("changes", "made after");
+  await first.copy(who);
+  const other = next();
+  await other.back(who);
+  expect(other.read("changes")).toBe("made after");
 });
