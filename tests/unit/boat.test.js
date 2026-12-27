@@ -1,6 +1,6 @@
 /** The plugin boat, against the one of tests/boat.js. It never reaches boat.dev. */
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
 import { readMachines } from "../../src/rows.js";
@@ -76,7 +76,7 @@ test("each agent that runs something gets a machine, and only those", async () =
   close(guri);
 });
 
-test("a task that another bot sends starts the machine of who gets it", async () => {
+test("a chat that another bot sends starts the machine of who gets it", async () => {
   boat = openBoat();
   const guri = createOn();
   provider.answers = [RUN, "@helper look for a hotel", RUN, "found"];
@@ -318,6 +318,44 @@ test("a turn runs whole in the machine, and goes on without doing anything twice
   const [ran, config] = provider.requests.at(-1).messages.at(-1).content;
   expect([ran.content, config.content.includes("bash_seconds")]).toEqual(["x", true]);
   expect(provider.requests).toHaveLength(3);
+  close(guri);
+});
+
+test("the files that a machine has where the agent worked before go to where it works now, and none is lost", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  await wake(guri);
+  const [{ home }] = boat.boxes;
+  const [old, now] = [join(home, "guri", "workspace"), join(home, "workspace")];
+  rmSync(now, { recursive: true });
+  mkdirSync(old, { recursive: true });
+  writeFileSync(join(old, "note"), "kept");
+  expect(await Promise.all([runs(guri, "cat note"), runs(guri, "cat note")])).toEqual(["kept", "kept"]);
+  expect(existsSync(old)).toBe(false);
+
+  mkdirSync(old);
+  writeFileSync(join(old, "note"), "another");
+  expect(await runs(guri, "cat note; ls")).toBe("keptnote");
+  expect(readFileSync(join(old, "note"), "utf8")).toBe("another");
+  close(guri);
+});
+
+test("nothing of a turn that lost its machine goes on, neither there nor here", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  await wake(guri);
+  const step = Promise.withResolvers();
+  provider.answers = [step.promise];
+  const said = say(guri, "@guri run it");
+  await until(() => provider.requests.length);
+  boat.fail = ({ path }) => path.endsWith("/stream") ? { status: 400, code: "invalid", message: "broken" } : undefined;
+  boat.cut();
+  await until(() => provider.signal.aborted);
+  expect(boat.requests.some(({ method }) => method === "DELETE")).toBe(true);
+  step.resolve([["bash", { command: "echo late > late" }]]);
+  expect(await said).toBe("guri could not finish: boat: broken (invalid)");
+  expect(guri.find("m.content ->> '$.blocks' IS NOT NULL")).toEqual([]);
+  expect(await runs(guri, "ls")).toBe("(no output)");
   close(guri);
 });
 

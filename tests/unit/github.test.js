@@ -194,7 +194,7 @@ test("what an agent asks for has to be of its app", async () => {
 });
 
 /** The one that the last command got in its machine. */
-const tokenIn = ({ commands }) => commands.map(({ env, stdin }) => env?.GH_TOKEN ?? (stdin?.includes("GH_TOKEN") && JSON.parse(stdin).value.env.GH_TOKEN)).findLast(Boolean);
+const tokenIn = ({ commands }) => commands.map(({ env, stdin }) => env?.GH_TOKEN ?? (stdin?.includes("GH_TOKEN") && JSON.parse(stdin).next.program.env.GH_TOKEN)).findLast(Boolean);
 
 /** The same data, with a machine for each agent. */
 async function withMachines(work) {
@@ -213,7 +213,7 @@ async function withMachines(work) {
   }
 }
 
-test("in a machine of its own it is the same, only for the owner, also when another agent gives the task", async () => {
+test("in a machine of its own it is the same, only for the owner, also when another agent gives the chat", async () => {
   await withMachines(async (boat) => {
     const print = bash('git config --get-all credential.$0.helper; echo "$GH_TOKEN" | cut -c1-5; echo "$GITHUB_PROBLEM"'.replace("$0", github.url));
     const [, mine] = await uses([needs("site"), print]);

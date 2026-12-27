@@ -22,7 +22,7 @@ export { answeredIn, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, keepHalf, saveText, tellUnsaved } from "./editing.js";
-export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withTasks } from "./jobs.js";
+export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withChats } from "./jobs.js";
 export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { HOLD_MS, canPin, optionsHere } from "./options.js";
 export { titleOf } from "./view.js";
@@ -211,17 +211,24 @@ export function createApp(where, { state, quit }) {
     if (typeof state.channel !== "number") state.channel = null;
   }
 
+  /** To subscribe to the channel where the person is not, or what went wrong. */
+  function offer(error) {
+    if (!error.join || !app.onJoin) throw error;
+    app.onJoin(error.join);
+    return {};
+  }
+
   /** Goes to a place, which it creates if it is not there. An @name alone is an agent, and nobody is created by writing it. Without the `goal` that a new one needs, it is asked for, and nothing is created yet. */
   async function visit(place, goal, stays) {
     try {
       return await gateway.call("GET /channels/:channel", { channel: place });
     } catch (error) {
-      if (error.status !== 404 || /^@[^/]*$/.test(place)) throw error;
+      if (error.status !== 404 || /^@[^/]*$/.test(place)) return offer(error);
     }
     try {
       return await gateway.call("POST /channels", { channel: place, goal, host: app.host(state.channel ?? state.to)?.name });
     } catch (error) {
-      if (error.needs !== "goal" || !app.onGoal) throw error;
+      if (error.needs !== "goal" || !app.onGoal) return offer(error);
       app.onGoal(place, stays);
       return {};
     }
@@ -275,7 +282,7 @@ export function createApp(where, { state, quit }) {
       return other;
     },
     call: gateway.call,
-    /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a task. It throws what the gateway says. */
+    /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
     visit: async (place, { goal, stays } = {}) => follow(await visit(place, goal, stays), stays),
     messages: messagesOf,
     reach,

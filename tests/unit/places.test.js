@@ -84,16 +84,16 @@ test("a channel is private also if config.json has its name with other character
 
 test("a name is found with its accents and without them", () => {
   const places = ["#ano", "#reunión", "#terminal"].map((name, id) => ({ id, name }));
-  const app = { state: {}, places: () => places, commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "" };
+  const app = { state: {}, places: () => places, commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "", call: async () => [] };
   const seeker = createSeeker({ app, go() {}, redraw() {} });
   seeker.open("");
-  const found = (text) => { seeker.type(text); return seeker.drawer().items.map(({ title }) => title); };
+  const found = (text) => { seeker.type(text); return seeker.drawer().items.filter(({ header }) => !header).map(({ title }) => title); };
   expect([found("reunion"), found("REUNIÓN"), found(APART)]).toEqual([["#reunión", "Create #reunion"], ["#reunión", "Create #REUNIÓN"], ["#ano", `Create #${ONE}`]]);
   expect(wordsFor(app, { text: () => "#reunio", before: () => "#reunio" }).items.map(({ word }) => word)).toEqual(["#reunión"]);
 });
 
-test("an agent goes before what is inside it, also while its name is half written and when a task inside needs the person", () => {
-  const places = ["#guri-notes/x", "@guri/a", "@guri/b/c", "@guri", "#guri-notes"].map((name, id) => ({ id, name, ...(name === "@guri/a" && { task: { state: "needs" } }) }));
+test("an agent goes before what is inside it, also while its name is half written and when a chat inside needs the person", () => {
+  const places = ["#guri-notes/x", "@guri/a", "@guri/b/c", "@guri", "#guri-notes"].map((name, id) => ({ id, name, ...(name === "@guri/a" && { progress: { state: "needs" } }) }));
   const app = { state: {}, places: () => places, commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "" };
   const seeker = createSeeker({ app, go() {}, redraw() {} });
   seeker.open("");

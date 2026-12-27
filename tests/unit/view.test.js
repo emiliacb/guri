@@ -18,7 +18,7 @@ test("a board has its cards in columns, and an empty column stays", () => {
   ] });
   expect([kind, items, columns.map(({ title, cards }) => [title, cards.length])]).toEqual(["board", [], [["Needs attention", 1], ["Waiting", 0]]]);
   expect(columns[0].cards[0]).toMatchObject({ title: "prices", text: "the plans", note: "", agent: "claude", mark: true, live: false, actions: [{ key: "1", input: { channel: 31 } }] });
-  expect(readView({ kind: "board", columns: [{ title: "a", cards: [{ id: 1, title: "b", note: "Waits until", at: new Date(2040, 0, 31, 9, 5).getTime() }] }] }).columns[0].cards[0].note).toMatch(/^Waits until 31 Jan.* 09:05$/);
+  expect(readView({ kind: "board", columns: [{ title: "a", cards: [{ id: 1, title: "b", note: "Waiting until", at: new Date(2040, 0, 31, 9, 5).getTime() }] }] }).columns[0].cards[0].note).toMatch(/^Waiting until 31 Jan.* 09:05$/);
   expect(() => readView({ kind: "board", columns: [{ title: "a", cards: [{ id: 1 }] }] })).toThrow("each card needs an id and a title");
 });
 
@@ -30,7 +30,7 @@ test("a page is read by its title, and any other channel by its name", () => {
 test("the tree of the pages is one list with the depth of each one, next to the page that is open", () => {
   const { pages, page } = readView({ kind: "pages", pages: [{ name: "Home", title: "Wiki", channel: 50, link: "wiki" }, { name: "trip", channel: 51, inside: [{ name: "Museums", channel: 52 }] }], page: { channel: 51, title: "Trip", body: { id: 1, text: "a" } } });
   expect(pages.map(({ name, title, link, depth }) => [name, title, link, depth])).toEqual([["Home", "Wiki", "wiki", 0], ["trip", "trip", "trip", 0], ["Museums", "Museums", "museums", 1]]);
-  expect(page).toEqual({ channel: 51, title: "Trip", body: { id: 1, text: "a" }, tasks: [], outline: [], lists: [] });
+  expect(page).toEqual({ channel: 51, title: "Trip", body: { id: 1, text: "a" }, chats: [], outline: [], lists: [] });
   expect(readView({ kind: "pages" })).toMatchObject({ pages: [], page: undefined });
   expect(() => readView({ kind: "map" })).toThrow("no screen can show a view of the kind map");
 });

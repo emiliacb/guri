@@ -3,7 +3,7 @@
  * since before the gateway closed: then it begins with the last thing that it asked.
  */
 import { spawn } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -38,8 +38,4 @@ for (let alive = true; alive; await sleep(LOOK_MS)) {
   alive = lives();
   for (let size; (size = readSync(from, chunk, 0, chunk.length, seen)); seen += size) process.stdout.write(Buffer.from(chunk.subarray(0, size)));
 }
-closeSync(from);
-if (!existsSync(join(folder, "over"))) {
-  process.stderr.write(readFileSync(errors));
-  process.exitCode = 1;
-}
+if (existsSync(errors)) process.stderr.write(readFileSync(errors)); // it did not get to its end, where it takes the folder away
