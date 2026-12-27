@@ -3,7 +3,7 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, the last conversations in home.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, what a plugin shows in view.js, what opens in the center in center.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, the last conversations in home.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
@@ -18,11 +18,12 @@ export { machineLines, machineText } from "./machines.js";
 export { KEYS } from "./keys.js";
 export { parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
+export { answeredIn, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { PARTS, headOf, inTurn, lasted, lineOf, withTasks } from "./jobs.js";
-export { activityOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
+export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { optionsHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { colorOf, isAgent } from "./who.js";
@@ -91,6 +92,19 @@ export function createApp(where, { state, quit }) {
     }).then(changed);
   }
 
+  /** Asks for the messages before the ones that are here until one of them is. @returns {Promise<boolean>} whether it is there */
+  async function reach(channel, id) {
+    await load(channel);
+    const { messages } = threads.get(channel) ?? {};
+    while (messages && !messages.has(id)) {
+      const found = await gateway.call("GET /messages", { channel, before: Math.min(...messages.keys()) });
+      if (!found.length || found.at(-1).id < id) break;
+      for (const message of found) messages.set(message.id, message);
+      changed();
+    }
+    return Boolean(messages?.has(id));
+  }
+
   function messagesOf(channel) {
     if (channel !== looking && live) {
       looking = channel;
@@ -99,9 +113,11 @@ export function createApp(where, { state, quit }) {
     if (live) load(channel);
     return memo(`messages ${channel}`, () => {
       const waiting = new Set(rows.work.get(channel)?.waiting);
-      return [...threads.get(channel)?.messages.values() ?? []].sort((a, b) => a.id - b.id)
-        .filter(({ content }) => !content.ended && (!content.child || rows.channel.has(content.child)))
-        .map((message) => ({ ...message, color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
+      const messages = threads.get(channel)?.messages ?? new Map();
+      const started = new Map([...rows.channel.values()].filter(({ source }) => messages.has(source)).map((row) => [row.source, row]));
+      return [...messages.values()].sort((a, b) => a.id - b.id)
+        .filter(({ content }) => !content.ended && (!content.child || (rows.channel.has(content.child) && !messages.has(rows.channel.get(content.child).source)))) // a thread is seen in its message
+        .map((message) => ({ ...message, thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
     });
   }
 
@@ -152,7 +168,7 @@ export function createApp(where, { state, quit }) {
       const { messages } = threads.get(data.channel) ?? {};
       if (data.gone) taken.add(data.id);
       if (data.gone) messages?.delete(data.id);
-      else messages?.set(data.id, data);
+      else if (messages && (!messages.size || data.id >= Math.min(...messages.keys()))) messages.set(data.id, data); // one before all that is loaded would leave a gap, and reach() would stop at it
       alerts.add(data);
     } else if (data.gone) {
       rows[event]?.delete(data.id);
@@ -194,12 +210,20 @@ export function createApp(where, { state, quit }) {
     if (typeof state.channel !== "number") state.channel = null;
   }
 
-  /** Goes to a place, which it creates if it is not there. An @name alone is an agent, and nobody is created by writing it. */
-  function visit(place) {
-    return gateway.call("GET /channels/:channel", { channel: place }).catch((error) => {
+  /** Goes to a place, which it creates if it is not there. An @name alone is an agent, and nobody is created by writing it. Without the `goal` that a new one needs, it is asked for, and nothing is created yet. */
+  async function visit(place, goal, stays) {
+    try {
+      return await gateway.call("GET /channels/:channel", { channel: place });
+    } catch (error) {
       if (error.status !== 404 || /^@[^/]*$/.test(place)) throw error;
-      return gateway.call("POST /channels", { channel: place });
-    });
+    }
+    try {
+      return await gateway.call("POST /channels", { channel: place, goal });
+    } catch (error) {
+      if (error.needs !== "goal" || !app.onGoal) throw error;
+      app.onGoal(place, stays);
+      return {};
+    }
   }
 
   async function follow({ join, id }, stays) {
@@ -211,12 +235,12 @@ export function createApp(where, { state, quit }) {
     move(join);
   }
 
-  async function submit(text, channel, before) {
+  async function submit(text, channel, before, quoted) {
     try {
       const place = readPlace(text);
-      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: moves === before ? channel : state.channel, text }))); // what was typed after "@guri" is for guri
+      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: quoted || moves === before ? channel : state.channel, text, quote: quoted?.id, thread: quoted?.thread }))); // what was typed after "@guri" is for guri
     } catch (error) {
-      if (error.account && app.onAccount) app.onAccount(error.account, text, channel);
+      if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
       else tell(error.message);
     }
   }
@@ -238,7 +262,8 @@ export function createApp(where, { state, quit }) {
     ways: [], // the other ways to log in, as waysOf() gives them
     /** @type {(path: string, input: object, on?: { show: (where: { url: string, give: (address: string) => void }) => void, signal: AbortSignal }) => Promise<any>} takes the person to the browser for one of those ways, and gives what it answered when they come back. A UI says how */
     goOut: undefined,
-    onAccount: undefined, // gets the account that a message needs, and the message, which was not sent
+    onGoal: undefined, // gets the place that needs a goal to be created, and whether the screen stays where it is
+    onAccount: undefined, // gets the account that a message needs, and the message, which was not sent, with its channel and what it quotes
     /** Another createApp takes its place, with the same session and the same state. */
     async replace(createOther) {
       const other = createOther(where, { state, quit });
@@ -248,9 +273,10 @@ export function createApp(where, { state, quit }) {
       return other;
     },
     call: gateway.call,
-    /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. It throws what the gateway says. */
-    visit: async (place, stays) => follow(await visit(place), stays),
+    /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a task. It throws what the gateway says. */
+    visit: async (place, { goal, stays } = {}) => follow(await visit(place, goal, stays), stays),
     messages: messagesOf,
+    reach,
     /** What a bot is doing in a channel: who, the `type` of step, the `tool` that it uses, and its `machine` while it starts. */
     work(channel) {
       const work = rows.work.get(channel);
@@ -282,9 +308,9 @@ export function createApp(where, { state, quit }) {
     master: () => hello.master,
     isOwner: () => Boolean(hello.owner),
     /** @returns {Promise<void>} when it was attended */
-    send: (text, channel) => {
+    send: (text, channel, quoted) => {
       const before = moves;
-      return turn = turn.then(() => submit(text, channel, before));
+      return turn = turn.then(() => submit(text, channel, before, quoted));
     },
   };
   return app;

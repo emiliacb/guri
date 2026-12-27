@@ -30,7 +30,7 @@ function work(all) {
   for (const [name, task] of Object.entries(all)) {
     const path = `${task.agent}/emilia/${name}`;
     tasks[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: at, waits: [], result: "", ...task };
-    const child = guri.exists(path) ? guri.channelId(path) : guri.create(path, "emilia", task.agent);
+    const child = guri.channelId(path);
     guri.editChannel(child, { goal: `${name} is ready` });
   }
   guri.onChange();

@@ -39,14 +39,14 @@ export function createSecrets({ app, field, edit, copy, redraw }) {
 
   /** What the person gave for the account. The message that was waiting for it goes after. */
   async function connect(written) {
-    const { model, bot, pending, channel, heading } = asking;
+    const { model, bot, pending, channel, quoted, heading } = asking;
     const secret = heading ? written : withoutSpaces(written);
     if (!secret) return cancel();
     try {
       await (heading ? app.call("PUT /sessions/current/password", { password: secret }) : app.call("PUT /agents/:name/accounts/:model", { name: state.person, model, secret }));
       asking = undefined;
       state.notice = pending || heading ? "" : `@${bot} can use your account now`;
-      if (pending) app.send(pending, channel);
+      if (pending) app.send(pending, channel, quoted);
     } catch (error) { if (asking) asking.problem = error.message; }
     redraw();
     return asking?.problem;
@@ -64,12 +64,13 @@ export function createSecrets({ app, field, edit, copy, redraw }) {
   /** The message goes back to where it was written. */
   function cancel() {
     field.set(asking.pending);
+    state.quoting = asking.quoted ?? state.quoting;
     asking = undefined;
     redraw();
   }
 
-  app.onAccount = (account, pending, channel) => {
-    asking = { ...account, ...(account.locked && locked(account)), pending, channel, problem: "" };
+  app.onAccount = (account, pending, channel, quoted) => {
+    asking = { ...account, ...(account.locked && locked(account)), pending, channel, quoted, problem: "" };
     redraw();
   };
 

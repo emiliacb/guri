@@ -256,6 +256,45 @@ test("in the terminal the field of a new channel finds the ones that there are, 
   expect(guri.exists("terminal/old")).toBe(false);
 });
 
+test("in the two screens a channel inside the conversation with an agent asks for its goal, and the agent starts", async () => {
+  const taskOf = (path) => guri.tasks.rowOf(guri.channelId(path));
+  await browser.press("Escape"); // a sidebar had the keys
+  await browser.write("@guri/plan");
+  await browser.has(".dialog", "The goal of @guri/plan");
+  await shot("goal");
+  await browser.press("Escape");
+  await isClosed();
+  expect(guri.exists("guri/emilia/plan")).toBe(false);
+  await browser.clickOn("#where .place", "#sales");
+  await browser.has(".places .option");
+  await browser.write("@guri/plan");
+  await browser.has(".dialog", "The goal of @guri/plan");
+  await browser.cdp("Input.insertText", { text: "the plan is written" });
+  await browser.has(".option", "the plan is written");
+  await browser.press("Enter", "\r");
+  await browser.opens("plan");
+  expect(taskOf("guri/emilia/plan")).toMatchObject({ by: "emilia", agent: "guri" });
+
+  await terminal.press("@guri/trip\r");
+  await terminal.sees("The goal of @guri/trip");
+  await terminal.press("the hotel is booked");
+  await terminal.sees("Create @guri/trip");
+  await terminal.press("\r");
+  await until(() => terminal.shown().split("\n").at(-1).includes("@guri/trip"), terminal.shown);
+  expect(taskOf("guri/emilia/trip")).toMatchObject({ by: "emilia", agent: "guri" });
+});
+
+test("in the browser the plus of an agent asks for a name, and then for the goal", async () => {
+  await browser.clickOn("#left .row:not(.plain) .name", "guri", "right");
+  await browser.click(".menu .item", "inside");
+  await browser.has("#left .naming .small");
+  await browser.write("menu");
+  await browser.has(".dialog", "The goal of @guri/menu");
+  await browser.write("the menu is chosen");
+  await browser.opens("menu");
+  expect(guri.tasks.has(guri.channelId("guri/emilia/menu"))).toBe(true);
+});
+
 test("in a narrow page a long name leaves room for where it is, and nothing goes under the buttons", async () => {
   const long = "a very long name of a page that somebody wrote without thinking of the phones";
   for (const path of ["wiki", `wiki/${long}`, "sales/north", "sales/north/a client", "sales/north/a client/the order of march"]) guri.create(path, "emilia");

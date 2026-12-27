@@ -27,7 +27,7 @@ afterAll(() => terminal.screen.kill());
 function work(name, task) {
   const path = `guri/emilia/${name}`;
   tasks[path] = { by: "guri", agent: "guri", from: guri.channelId("sales"), step: "", since: Date.now(), waits: [], result: "", ...task };
-  guri.create(path, "emilia", "guri");
+  guri.channelId(path);
   guri.onChange();
 }
 
