@@ -30,21 +30,31 @@ export function listTree({ title, rows, ...view }, chosen) {
     groups.map((group) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: 22, pb: 6 }), col({ key: `group ${group.name}`, wide: true, border: "line", radius: 12, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen)))])));
 }
 
-function cardNode(app, { id, title, text: about, note, agent, mark, since, live, held, image, link, actions }, isChosen, isDone, moves) {
-  return col({ key: `card ${id}`, enter: "card", wide: true, px: 13, pt: 11, pb: 12, gap: 6, radius: 12, fill: "raised", border: "line", edge: "strong", ring: isChosen, shadow: held ? FLOATING : LOW, ...(moves && { carries: id }), role: "button", label: title, ...(actions.length && { do: ["center", "run", id, 0] }) },
+function cardNode(app, { id, title, text: about, note, agent, mark, since, live, held, image, link, actions }, isChosen, isDone, carries) {
+  return col({ key: `card ${id}`, wide: true, px: 13, pt: 11, pb: 12, gap: 6, radius: 12, fill: "raised", border: "line", edge: "strong", ring: isChosen, shadow: held ? FLOATING : LOW, ...(carries && { carries }), role: "button", label: title, ...(actions.length && { do: ["center", "run", id, 0] }) },
     row({ gap: 8, wide: true }, agent && avatar(app, agent, 20, isDone && { opacity: 0.55 }), text(title, { line: 19.6, weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(isDone && { color: "quiet" }) }), live && since ? text(lasted(Date.now() - since), { size: 12, line: 16.8, tabular: true, color: "quiet" }) : mark && dot("accent", { label: "It needs you", role: "status" })),
     about && text(about, { size: 13, line: 18.2, color: "quiet", wrap: true, anywhere: true, pretty: true }),
     note && text(plainText(note), { size: 13, line: 18.2, wrap: true, anywhere: true, pretty: true, lines: 3 }),
     image && imageNode(app, image.name, image.size, `image ${id}`, PICTURE), link && text(link, { size: 13, line: 18.2, color: "quiet", cut: true }));
 }
 
-/** @param {number} room how wide the place where it goes is @param {boolean} moves whether it is the same board as before */
-export function boardTree(app, { columns, ...view }, chosen, room, moves) {
-  if (view.note) return col({ grow: 1, wide: true, px: 20, py: 18 }, said(view));
+/**
+ * Where a card can be left among the ones of a column, with what is drawn there. It goes before the one that is `at` that place, or after it when it is left in the lower half, and `side` is where the line is if that does not count.
+ * @param {{ i: number, title: string, isByHand: boolean }} column by its number. In an order that is not by hand, only its own cards have a place in it
+ */
+const placeNode = ({ i, title, isByHand }, at, { side, ...props }, ...inside) => col({ wide: true, ...props, takes: ["center", "move", i], place: { column: i, in: `column ${title}`, at, any: isByHand, side } }, inside);
+
+/** @param {number} room how wide the place where it goes is @param {boolean} moves whether it is the same board as before @param {any} [clear] the button after what is said when it has no cards */
+export function boardTree(app, { columns, filters, ...view }, chosen, room, moves, clear) {
+  if (view.note) return col({ grow: 1, wide: true, px: 20, py: 18 }, row({ gap: 10 }, said(view), clear));
   const fits = room >= columns.length * (COLUMN + 14) + 26;
-  return row({ key: "board", moves, middle: false, gap: 14, px: 20, pt: 18, pb: 18, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, columns.map(({ title, cards, drop }, i) => col({ key: `column ${title}`, whole: true, radius: 14, ...(drop && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: COLUMN, minw: COLUMN }), gap: 8 },
-    row({ gap: 6, px: 4, baseline: true, middle: false }, text(title, { size: 13, weight: 600, color: "quiet", role: "heading" }), cards.length > 0 && text(cards.length, { size: 10.8333, tabular: true, color: "quiet" })),
-    col({ key: `cards ${title}`, wide: true, gap: 8 }, cards.length ? cards.map((card) => cardNode(app, card, card.id === chosen, i === columns.length - 1, drop)) : text("Nothing", { size: 13, color: "quiet", px: 4 })))));
+  return row({ key: "board", moves, middle: false, gap: 14, px: 20, pt: 18, pb: 14, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, columns.map(({ title, cards, drop }, i) => {
+    const place = (at, props, inside) => filters ? placeNode({ i, title, isByHand: filters.sort === "hand" }, at, props, inside) : col({ wide: true, ...props }, inside);
+    return col({ key: `column ${title}`, whole: true, radius: 14, ...((drop || filters) && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: COLUMN, minw: COLUMN }) },
+      place(0, { pb: 4, side: "under" }, row({ gap: 6, px: 4, baseline: true, middle: false }, text(title, { size: 13, weight: 600, color: "quiet", role: "heading" }), cards.length > 0 && text(cards.length, { size: 10.8333, tabular: true, color: "quiet" }))),
+      col({ key: `cards ${title}`, wide: true }, cards.length ? cards.map((card, at) => place(at, { key: `place ${card.id}`, enter: "card", py: 4 }, cardNode(app, card, card.id === chosen, i === columns.length - 1, (drop || filters) && { id: card.id, column: i, at }))) : text("Nothing", { size: 13, color: "quiet", px: 4, py: 4 })),
+      cards.length > 0 && place(cards.length, { grow: 1, side: "over" }));
+  }));
 }
 
 export function profileTree(app, { name, role, about }) {

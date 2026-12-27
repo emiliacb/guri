@@ -1,12 +1,10 @@
 /** What is above the conversation: where it is, what it is for and what can be done with it. */
 import { channelText, headOf, titleOf } from "/ui.js";
-import { createAgents } from "./agents.js";
 import { avatar } from "./avatar.js";
 import { button, element, named } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
-import { phone } from "./phone.js";
 import { signs } from "./shortcuts.js";
 import { newsDot } from "./sidebar.js";
 
@@ -16,9 +14,10 @@ import { newsDot } from "./sidebar.js";
  * @param {HTMLElement} options.goal where the goal and the date of the channel go
  * @param {any} options.app
  * @param {any} options.navigation
- * @param {{ side: (where: string) => void, menu: (id: number, from: Element) => void, only: (agent?: string) => void, search: (from: Element) => void, redraw: () => void }} options.on
+ * @param {HTMLElement} options.filters the ones of what is in the center
+ * @param {{ side: (where: string) => void, menu: (id: number, from: Element) => void, search: (from: Element) => void, redraw: () => void }} options.on
  */
-export function createHeader({ header, goal, app, navigation, on }) {
+export function createHeader({ header, goal, app, navigation, filters, on }) {
   const { state } = app;
   const title = element("h1");
   const about = element("p");
@@ -31,10 +30,9 @@ export function createHeader({ header, goal, app, navigation, on }) {
   const find = named(button("search", "icon-button", icon("search", { size: 22 })), "Search"); // where there is no room for the field
   find.classList.add("short");
   const field = button("search", "find", icon("search", { size: 15 }), element("span", "", "Search…"), element("kbd"));
-  const agents = createAgents(app, on.only);
   const naming = createNaming(on.redraw);
 
-  header.append(sides[0].press, title, about, agents.node, field, element("div", "joined", find, more, sides[1].press));
+  header.append(sides[0].press, title, about, filters, field, element("div", "joined", find, more, sides[1].press));
 
   /** Each part of the name goes to its channel, and the last one is the one on the screen. */
   function names(name) {
@@ -72,7 +70,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
     },
     /**
      * @param {{ left: boolean, right: boolean }} visible which sidebars are on the screen
-     * @param {{ title: string, tabs?: any[] }} [page] what is over the conversation, with whose work it can show
+     * @param {{ title: string }} [page] what is over the conversation
      */
     update(visible, page) {
       const channel = page ? undefined : app.places().find(({ id }) => id === state.channel);
@@ -96,9 +94,6 @@ export function createHeader({ header, goal, app, navigation, on }) {
         title.replaceChildren(...(small ? [small] : page ? [element("span", "last", name)] : name ? names(name) : [element("span", "nowhere", "guri")]));
         if (small) attend(small);
       }
-      if (isNew(agents.node, "place", phone.matches)) (phone.matches ? header : about).after(agents.node);
-      agents.node.hidden = !page?.tabs || visible.right; // the right sidebar has them
-      agents.update(page?.tabs ?? [], navigation.center.chosen() === "tabs");
       about.textContent = about.title = renaming ? "" : description ?? "";
       const { goal: wanted, asked } = channel ? headOf(app.places(), state.channel, app.views()) : {};
       const wants = [wanted, channelText({ deadline })].filter(Boolean).join(" · ");

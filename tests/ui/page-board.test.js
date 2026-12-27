@@ -6,6 +6,7 @@ import { addPlugin, addChats, createGateway, until } from "../setup.js";
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, still, value, write } = createBrowser(guri);
 const columnOf = globalThis.columnsForTests = { 1: 0, 2: 1 }; // where each card is, for the plugin
+globalThis.chosenForTests = { agents: [], active: "any", needs: false, sort: "last", hand: [] };
 const isIn = (card, column, name) => until(async () => columnOf[card] === column && await value(`document.querySelectorAll(".board section")[${column}].textContent.includes("${name}") && !document.querySelector(".carried")`), () => `${name} in the column ${column}, and not in ${columnOf[card]}`);
 /** Where to take a card, and where to leave it in the column of that number. */
 const placeOf = (name) => value(`(({ x, y }) => ({ x: x + 60, y: y + 15 }))([...document.querySelectorAll(".goal-card")].find((one) => one.textContent.includes("${name}")).getBoundingClientRect())`);
@@ -16,8 +17,9 @@ beforeAll(async () => {
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   const opens = (channel) => `actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "${channel}" } }]`;
   addPlugin(guri.dir, "board", `const cards = [{ id: 1, title: "prices", text: "the page of the prices", note: "Which one do people see first?", agent: "helper", mark: true, ${opens("sales")} }, { id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, ${opens("terminal")} }];
-    export const read = () => ({ kind: "board", title: "Board", columns: ["Needs attention", "Working now", "Waiting", "Archived"].map((title, i) => ({ title, drop: { path: "POST /moves", input: { column: i }, as: "card" }, cards: cards.filter(({ id }) => globalThis.columnsForTests[id] === i) })) });
-    export const move = ({ card, column }) => { if (column === 3) throw new Error("not there"); globalThis.columnsForTests[card] = column; return {}; };`, { "POST /moves": { function: "move", by: "person", params: ["card", "column"], help: "moves one" }, "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
+    export const read = () => ({ kind: "board", title: "Board", filters: { chosen: globalThis.chosenForTests, path: "PUT /chosen" }, columns: ["Needs attention", "Working now", "Waiting", "Archived"].map((title, i) => ({ title, drop: { path: "POST /moves", input: { column: i }, as: "card" }, cards: cards.filter(({ id }) => globalThis.columnsForTests[id] === i) })) });
+    export const move = ({ card, column }) => { if (column === 3) throw new Error("not there"); globalThis.columnsForTests[card] = column; return {}; };
+    export const choose = (change) => { Object.assign(globalThis.chosenForTests, change); return {}; };`, { "PUT /chosen": { function: "choose", by: "person", params: ["agents?", "active?", "needs?", "sort?", "hand?"], help: "keeps what is chosen" }, "POST /moves": { function: "move", by: "person", params: ["card", "column"], help: "moves one" }, "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
   addChats(guri, { "guri/emilia/header": { agent: "guri", by: "emilia", from: null, state: "working", step: "Thinking", since: Date.now(), waits: [], result: "" } });
   guri.channelId("guri/emilia/header");
   await open();
@@ -44,17 +46,82 @@ test("the right sidebar that the person hid stays hidden in the board", async ()
   await click(".view-link", "Board");
   await has(".board section", "Which one do people see first?");
   await gone("#right");
-  await has("#header .agent", "All");
+  await gone("#header .agent");
   await click("#header [aria-label='Show the right sidebar']");
   await has("#right", "header");
 });
 
-test("the agents at the right leave the work of one, and are over the board only without that sidebar", async () => {
-  await gone("#header .agent", "All");
-  await click("#right .agent[title='guri']");
-  await gone(".goal-card", "prices");
+test("the agents at the right leave the work of one there, and not in the board", async () => {
+  await click("#right .agent[title='helper']");
+  await gone("#right", "header");
+  await has(".goal-card", "header");
   await click("#right .agent", "All");
-  await has(".goal-card", "prices");
+  await has("#right", "header");
+});
+
+test("the filters open beside the columns, say how many are on, and are the ones of the person", async () => {
+  await click(".filter-button", "Filters");
+  await click("#filters .choice", "helper");
+  await gone(".goal-card", "header");
+  await has(".filter-bar .seen", "1 of 2");
+  await click("#filters .choice", "Between two dates");
+  await has(".date:not(.out)", "10");
+  await value('[...document.querySelectorAll(".date:not(.out)")].find((one) => one.textContent === "10").focus()');
+  await click(".date:not(.out)", "10");
+  await has(".note-center", "No chat fits these filters.");
+  expect(await value('document.activeElement.matches(".date.limit") && document.activeElement.textContent')).toBe("10");
+  await until(async () => Bun.deepEquals(globalThis.chosenForTests.agents, ["helper"]) && typeof globalThis.chosenForTests.active === "object", "they are kept");
+  await click(".note-center .button", "Clear");
+  await has(".goal-card", "header");
+  await gone(".filter-bar .badge");
+  await click(".filter-button", "Filters");
+  await gone("#filters");
+});
+
+test("a card is ordered by hand inside its column", async () => {
+  columnOf[2] = 0;
+  guri.onRefresh("GET /board");
+  await has(".board section:nth-child(1)", "header");
+  await still();
+  const order = () => value('[...document.querySelectorAll(".board section:nth-child(1) .goal-card b")].map((one) => one.textContent).join()');
+  expect(await order()).toBe("prices,header");
+  const [from, to] = [await placeOf("header"), await placeOf("prices")];
+  await mouse("mousePressed", from);
+  await mouse("mouseMoved", { ...from, y: from.y - 20 });
+  await mouse("mouseMoved", { ...to, y: to.y - 5 });
+  await has(".goal-card.line-over", "prices");
+  await mouse("mouseReleased", { ...to, y: to.y - 5 });
+  await until(async () => await order() === "header,prices", "the other order");
+  await until(() => globalThis.chosenForTests.sort === "hand", "it is kept");
+  Object.assign(globalThis.chosenForTests, { sort: "last" });
+  columnOf[2] = 1;
+  guri.onRefresh("GET /board");
+  await has(".board section:nth-child(2)", "header");
+});
+
+test("a card that an event moves while it is dragged is still the same one", async () => {
+  Object.assign(globalThis.chosenForTests, { sort: "hand", hand: [2, 1] });
+  guri.onRefresh("GET /board");
+  await still();
+  const from = await placeOf("header");
+  await mouse("mousePressed", from);
+  await mouse("mouseMoved", { ...from, y: from.y - 20 });
+  columnOf[2] = 0;
+  guri.onRefresh("GET /board");
+  await has(".board section:nth-child(1)", "header");
+  await still();
+  const over = await placeOf("prices"); // where the card already is, right before this one
+  await mouse("mouseMoved", over);
+  await gone(".line-over");
+  await mouse("mouseReleased", over);
+  await gone(".carried");
+  expect(await value('[...document.querySelectorAll(".board section:nth-child(1) .goal-card b")].map((one) => one.textContent).join()')).toBe("header,prices");
+  expect(await value('document.querySelectorAll(".taken, .line-under").length')).toBe(0);
+  expect(globalThis.chosenForTests.hand).toEqual([2, 1]);
+  Object.assign(globalThis.chosenForTests, { sort: "last" });
+  columnOf[2] = 1;
+  guri.onRefresh("GET /board");
+  await has(".board section:nth-child(2)", "header");
 });
 
 test("a card goes to another column from where it was, and only that one", async () => {
@@ -105,7 +172,7 @@ test("a card is dragged to another column, also an empty one, and that does not 
   const [from, to] = [await placeOf("prices"), await placeIn(2)];
   await mouse("mousePressed", from);
   for (const part of [0.1, 0.5, 1]) await mouse("mouseMoved", { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part });
-  await has(".board section.over", "Waiting");
+  await has(".board section.aimed", "Waiting");
   await mouse("mouseReleased", to);
   await isIn(1, 2, "prices");
   expect(await value("location.hash")).toBe("#/board");
@@ -170,7 +237,7 @@ test("the arrows go from one card to another and Enter opens it, and so does a c
   await press("ArrowLeft");
   await has(".goal-card.chosen", "prices");
   await press("ArrowUp");
-  await has("#right .agent.chosen", "All");
+  await has(".filter-button.chosen");
   await press("ArrowDown");
   await has(".goal-card.chosen", "prices");
   await press("ArrowRight");
