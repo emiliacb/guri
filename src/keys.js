@@ -50,6 +50,9 @@ export const KEYS = {
     { keys: "enter", does: "opens" },
     { keys: "e", does: "changes a message" },
     { keys: "c", does: "copies it" },
+    { keys: "q", does: "quotes it" },
+    { keys: "t", does: "opens its thread" },
+    { keys: "g", does: "goes to the one that it quotes" },
     { keys: "h", does: "shows its changes" },
   ],
 };

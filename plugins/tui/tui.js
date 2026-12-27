@@ -14,7 +14,7 @@ import { attachImages, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
-import { labelOf, loading, messageRows, pinnedRows, tasksRows } from "./message.js";
+import { labelOf, loading, messageRows, pinnedRows, quoteRow, tasksRows } from "./message.js";
 import { nameOf } from "./pressed.js";
 import { recentRows } from "./recent.js";
 import { selectedParts, selectedText } from "./selection.js";
@@ -308,14 +308,19 @@ function openScreen(app, attach, { saved, save }) {
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
     const writing = !asking && writesPage() && { text: written, at: editor.cursor, save: () => editing.save(editor.line.replaceAll(NEWLINE, "\n").trim()), cancel: () => editing.cancel() };
     const box = (!hasInput() || writing) && !small?.place ? { rows: [], place: { row: 0, column: 0 } } : inputRows(label, written, editor.cursor, width);
+    const quoting = asking || view ? undefined : navigation.quoting.now();
+    const quoted = quoting && !navigation.editing.now() ? [rowOf(quoteRow(quoting, width - 2), { text: paint(90, " ✕"), run: () => { navigation.quoting.leave(); redraw(); } })] : [];
     const size = Math.min(box.rows.length, Math.max(1, Math.floor(height / 2)));
     const first = Math.max(0, Math.min(box.place.row, box.rows.length - size));
     const { items, chosen } = navigation.drawer();
     const asks = navigation.question.shown();
-    const options = asking ? accountRows(asking, width, navigation.press).slice(0, Math.max(0, height - size - 3)) : items.length ? drawerRows(items, chosen, height - size - 3, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : asks && !view ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : [];
+    const free = Math.max(0, height - size - 3 - quoted.length);
+    const options = asking ? accountRows(asking, width, navigation.press).slice(0, free) : items.length ? drawerRows(items, chosen, free, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : asks && !view ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : [];
+    options.push(...quoted);
     const room = Math.max(0, height - size - 2 - options.length);
 
     const chosenId = view ? undefined : center.chosen();
+    const following = `${chosenId} ${center.found()}`;
     if (stale || thread.width !== width || thread.busy !== Boolean(work) || thread.chosenId !== chosenId) {
       const rows = [];
       const asked = []; // where the messages of people are
@@ -330,13 +335,13 @@ function openScreen(app, attach, { saved, save }) {
           rows.push(...tasksRows(item, width, app.colorOf, navigation.picked()));
           item.tasks.forEach(({ id, content: { child } }, i, { length }) => opened.push({ id, channel: child.id, start: rows.length - length + i, end: rows.length - length + i + 1 }));
         } else {
-          const { id, person, content: { child } } = message;
-          if (person && !child) asked.push({ start: rows.length + 1, rows: messageRows(message, width).slice(1) }); // always with the name
+          const { id, person, content: { child, quote } } = message;
+          if (person && !child) asked.push({ start: rows.length + 1, rows: messageRows({ ...message, thread: undefined, content: { ...message.content, quote: undefined } }, width).slice(1) }); // always with the name
           const start = rows.length + 1;
           const isChosen = id === navigation.picked() || `message ${id}` === chosenId;
           rows.push(...messageRows(message, width, again && !isChosen, isChosen));
           if (child) opened.push({ id, channel: child.id, start, end: rows.length });
-          if (message.content.text && !child) written.push({ id: `message ${id}`, start, end: rows.length, edited: Boolean(message.edited), text: safe(message.content.text) });
+          if (message.content.text && !child) written.push({ id: `message ${id}`, quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), text: safe(message.content.text) });
         }
       }
       thread = { rows, asked, opened, written, split, busy: Boolean(work), width, chosenId, followed: thread?.followed, total: thread?.width === width ? thread.total : undefined };
@@ -351,12 +356,12 @@ function openScreen(app, attach, { saved, save }) {
     const asked = thread.asked.map((one) => one.start > thread.split ? { ...one, start: one.start + extra.length } : one);
     if (state.scroll && thread.total !== undefined) state.scroll += all.length - thread.total; // what is being read stays still
     thread.total = all.length;
-    const followed = chosenId !== thread.followed && thread.written.find(({ id }) => id === chosenId);
+    const followed = following !== thread.followed && thread.written.find(({ id }) => id === chosenId);
     if (followed) { // so all of it is seen, under what the top can have over it
       const by = all.length - (followed.start > thread.split ? extra.length : 0);
       state.scroll = Math.max(Math.min(state.scroll, by - followed.end), by - room - followed.start + 1 + PINNED);
     }
-    thread.followed = chosenId;
+    thread.followed = following;
     state.scroll = Math.max(0, Math.min(state.scroll, all.length - room));
     const end = all.length - state.scroll;
     const top = Math.max(0, end - room);
@@ -384,9 +389,10 @@ function openScreen(app, attach, { saved, save }) {
     });
     const messages = texts.filter((one) => one.start >= covered && one.end <= room + 1);
     const across = { from: left, to: left + width };
-    const presses = texts.filter((one) => one.end > covered && one.start <= room).flatMap(({ id, start, end: last, edited }) => [
+    const presses = texts.filter((one) => one.end > covered && one.start <= room).flatMap(({ id, start, end: last, edited, quote, thread: answers }) => [
+      ...(quote?.channel && start > covered ? [{ top: start - 1, bottom: start, ...across, run: () => navigation.find(quote) }] : []),
       { top: Math.max(start, covered), bottom: Math.min(last, room + 1), ...across, run: () => { navigation.close(); center.choose(id); } },
-      ...(edited && last <= room + 1 ? [{ top: last - 1, bottom: last, ...across, run: () => center.run(id, "h") }] : []),
+      ...[answers && (() => center.run(id, "t")), edited && (() => center.run(id, "h"))].filter(Boolean).map((run, i) => ({ top: last - 1 - i, bottom: last - i, ...across, run })).filter(({ bottom }) => bottom > covered && bottom <= room + 1),
     ]);
     const header = headerRow(app.places(), state.channel, width, {
       sides: ["left", "right"].map((where) => ({ where, news: news[where] && !isBeside(where) })),

@@ -194,6 +194,14 @@ test("in the page each conversation has its address, which opens it again, and w
     await has(".toasts", "There is nothing at that address");
     expect([await isHome(), await at()]).toEqual([true, ""]);
   }
+  const { id, channel } = guri.send("the plan", { channel: "sales", author: "emilia" });
+  guri.quotes.thread("why this one", { channel, author: "emilia", quote: id });
+  await click("#left .channel .open", "sales");
+  await click("#left .nested .open", "why this one");
+  await opens("#sales/why this one");
+  expect(await at()).toBe("#/channels/sales/why%20this%20one");
+  await goes("0");
+  await opens("#sales/why this one");
   await value('location.hash = "/@ana"');
   await opens("@ana");
   await click("#left .start");

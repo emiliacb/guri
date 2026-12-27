@@ -215,12 +215,18 @@ export function createPaths(guri) {
       },
     },
     "POST /messages": {
-      by: "person bot", params: ["channel", "text"], help: "write in a channel. From a person, what starts with / is a command",
+      by: "person bot", params: ["channel", "text", "quote?", "thread?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers. With thread true it goes to a channel inside that one, where that message is answered, and the screen goes there",
       call: "{channel, text}: writes in another channel. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
-      run({ channel, text }, who) {
+      run({ channel, text, quote, thread }, who) {
+        if (!who.tool && thread) {
+          const above = guri.enter(channel, who.person);
+          guri.sessions.needOpen(who, guri.wakes(` ${text}`, guri.channelPath(above), who.person, quote));
+          const join = guri.quotes.thread(String(text), { channel: above, author: who.person, quote });
+          return { join, id: guri.lastId() };
+        }
         if (!who.tool) {
-          guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person));
-          return { id: guri.send(String(text), { channel, author: who.person }).id };
+          guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person, quote));
+          return { id: guri.send(String(text), { channel, author: who.person, quote }).id };
         }
         const id = channelOf(channel, who);
         const { author, person } = askedIn(who.work.rows);
@@ -391,11 +397,16 @@ export function createPaths(guri) {
       },
     },
     "POST /channels": {
-      by: "person bot", params: ["channel"], help: "create a channel, or one inside another like terminal/trip or @guri/trip",
-      call: "{channel, move?}: creates a channel like terminal/trip or @guri/trip, in your name. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there.",
-      run({ channel, move }, who) {
+      by: "person bot", params: ["channel", "goal?"], help: "create a channel, or one inside another like terminal/trip or @guri/trip. One inside the conversation with an agent is a task, which needs a goal, and the agent starts with it",
+      tool: { params: ["channel"] },
+      call: "{channel, move?}: creates a channel like terminal/trip, in your name. Inside a private conversation use POST /tasks. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there.",
+      run({ channel, move, goal }, who) {
         if (!who.tool || move) checkScreen(who);
-        const id = guri.create(channel, personOf(who), actorOf(who));
+        if (!who.tool) {
+          const path = guri.pathOf(channel, who.person);
+          guri.sessions.needOpen(who, guri.pair(path) ? guri.botsIn(path) : []);
+        }
+        const id = guri.create(channel, personOf(who), actorOf(who), String(goal ?? ""));
         return !who.tool || move ? moving(id) : `Created ${guri.channelPath(id)}.`;
       },
     },
@@ -451,7 +462,7 @@ export function createPaths(guri) {
           .filter((row) => visible.includes(row.path))
           .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
 
-        return found.slice(-20).map((row) => cut(label(row, true), 500)).join("\n") || "Nothing.";
+        return found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.";
       },
     },
     "message/read": {

@@ -13,7 +13,8 @@ async function asks(guri, inputs, channel = "guri/emilia", person = "emilia") {
 
 test("a private conversation starts with everything and a channel with what is for the person, and what is inside does the same", () => {
   const guri = createGuri();
-  for (const path of ["terminal/trip", "terminal/trip/hotel", "@guri/plan"]) guri.create(path, "emilia");
+  for (const path of ["terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
+  guri.channelId("guri/emilia/plan");
   const set = (channel, level) => guri.call(ALERTS, { channel, level }, { person: "emilia" });
   expect(["terminal", "terminal/trip/hotel", "guri/emilia", "guri/emilia/plan"].map((path) => levelOf(guri, path))).toEqual(["mentions", "mentions", "all", "all"]);
 

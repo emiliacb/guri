@@ -1,11 +1,13 @@
 /** The conversation: its messages, the work of who answers, and the last question while its answer is read. */
-import { blocksOf, dayName, isAgent, machineLines, threadOf, when, withTasks, writtenBy } from "/ui.js";
+import { answersOf, blocksOf, dayName, isAgent, machineLines, threadOf, when, withTasks, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
+import { drawQuoted } from "./quoting.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { messageNodes } from "./markdown.js";
+import { openMenu } from "./menu.js";
 import { drawTogether } from "./tasks.js";
 import { workNode } from "./work.js";
 
@@ -13,8 +15,13 @@ const AT_END = 1; // pixels
 
 const timeOf = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
+const ACTS = { Edit: "edit", Copy: "copy", Quote: "reply", Thread: "message", Changes: "clock", Save: "plus" }; // the icon of what can be done with a message
+
+const actNode = (act, title, image, more = {}) => Object.assign(button(act, `icon-button ${act}`, icon(image, { size: 14 })), { ariaLabel: title, title, ...more });
+
 function messageNode() {
-  return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), element("div", "text"), editsNode()));
+  const acts = element("div", "message-acts", actNode("quote", "Quote", ACTS.Quote), actNode("thread", "Thread", ACTS.Thread), actNode("more", "What to do with it", "more", { ariaHasPopup: "menu" }));
+  return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), button("find-quoted", "quoted"), element("div", "text"), button("thread", "answers"), acts, editsNode()));
 }
 
 /** A subchannel, hanging from the message that opened it: who is there, how much was said and the last thing. */
@@ -29,9 +36,9 @@ function cardNode({ name, status, count, last }, { who = [], opened = 0, author,
 
 /** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string, together?: any }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, and `together` the tasks that it is the first one of */
 function updateMessage(node, message, { again, picked, peek, doing, together }, app) {
-  const { person, author, at, color, content: { system, child, text, images, sticker } } = message;
+  const { person, author, at, color, thread, content: { system, child, text, images, sticker, quote } } = message;
   const [side, body] = node.children;
-  const [who, words] = body.children;
+  const [who, quoted, words, answers, acts] = body.children;
   const alone = system && !person;
 
   node.message = message;
@@ -43,6 +50,10 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
     who.replaceChildren(...(again ? [] : [element("b", "", alone ? "guri" : author), time, ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])]));
     who.hidden = again;
   }
+  acts.hidden = Boolean(child);
+  drawQuoted(quoted, quote);
+  answers.hidden = !thread;
+  if (thread && isNew(node, "thread", thread.count)) answers.replaceChildren(icon("message", { size: 13 }), answersOf(thread));
   if (together) drawTogether(words, together, app);
   else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker })));
 }
@@ -57,7 +68,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
  * @param {any} options.navigation
  * @param {any} options.work what followWork() gives
  * @param {(child: any) => any} options.peek what createPeeks() gives
- * @param {{ stop: () => void, say: (text: string) => void, redraw: () => void, close: () => void }} options.on `close` gives the keys back to the field
+ * @param {{ stop: () => void, say: (text: string) => void, redraw: () => void, close: () => void, write: () => void }} options.on `close` gives the keys back to the field, and `write` too, although it opens the keyboard of a phone
  */
 export function createThread({ scroll, thread, pinned, latest, app, navigation, work, peek, on }) {
   const { state } = app;
@@ -69,6 +80,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   const unfolded = new Set(); // the first message of the tasks that are seen one by one
   let shown; // the channel on the screen
   let working;
+  let found = navigation.center.found();
 
   thread.append(empty, messages, machines);
 
@@ -148,8 +160,33 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     if (place?.node.isConnected) scroll.scrollTop += place.node.getBoundingClientRect().top - place.at;
     else scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight - (state.scroll ?? 0);
     shown = state.channel;
-    if (isNew(messages, "chosen", chosen)) messages.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
+    if (found !== navigation.center.found()) showFound(messages.querySelector(".chosen"));
+    else if (isNew(messages, "chosen", chosen)) messages.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
     follow();
+  }
+
+  function showFound(node) {
+    found = navigation.center.found();
+    node?.scrollIntoView({ block: "center" });
+    node?.querySelector(".body").animate([{ background: "var(--selected)" }, { background: "var(--selected)", offset: 0.4 }, { background: "transparent" }], 1_400);
+  }
+
+  /** The same that the keys do with a message, but it is changed in its place. */
+  function showActs(from, node) {
+    const { id, author } = node.message;
+    const does = navigation.center.stops().find((one) => one.id === `message ${id}`)?.does ?? [];
+    const run = (key) => {
+      navigation.center.run(`message ${id}`, key);
+      on.redraw();
+    };
+    openMenu(author, [does.filter(({ name }) => name).map(({ name, key }) => ({ title: name, image: ACTS[name], run: () => key === "e" ? node.querySelector(".edit").click() : key === "q" || key === "t" ? answer(id, key) : run(key) }))], from, { from, close: () => {} });
+  }
+
+  /** Quotes a message, or answers it in a thread, which opens if it is there. The field gets the keys, also on a phone: what comes next is to write. */
+  function answer(id, key) {
+    navigation.center.run(`message ${id}`, key);
+    on.redraw();
+    if (navigation.quoting.now()) on.write();
   }
 
   function tick() {
@@ -186,7 +223,10 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   thread.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     if (!pressed || clickEdits(pressed, pressed.closest(".message")?.message)) return;
-    if (pressed.act === "card") navigation.open(pressed.closest(".message").message.content.child.id);
+    if (pressed.act === "quote" || pressed.act === "thread") answer(pressed.closest(".message").message.id, pressed.act[0]);
+    else if (pressed.act === "find-quoted") navigation.find(pressed.closest(".message").message.content.quote);
+    else if (pressed.act === "more") showActs(pressed, pressed.closest(".message"));
+    else if (pressed.act === "card") navigation.open(pressed.closest(".message").message.content.child.id);
     else if (pressed.act === "task") navigation.open(pressed.channel);
     else if (pressed.act === "together") {
       const { id } = pressed.closest(".message").message;

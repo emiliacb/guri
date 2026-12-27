@@ -31,7 +31,7 @@ function work(all) {
     const path = `${task.agent}/emilia/${name}`;
     tasks[path] = { by: "guri", from: guri.channelId("sales"), step: "", since: at, waits: [], result: "", ...task };
     const isNew = !guri.exists(path);
-    const child = isNew ? guri.create(path, "emilia", task.agent) : guri.channelId(path);
+    const child = guri.channelId(path);
     guri.editChannel(child, { goal: `${name} is ready` });
     if (isNew) guri.dispatch({ channel: guri.channelId("sales"), author: "guri", content: { text: "opened a task", child } });
   }

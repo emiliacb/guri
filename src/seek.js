@@ -89,7 +89,7 @@ export function createSeeker({ app, go, redraw, known = app.places }) {
       state.notice = "";
       try {
         mine.sent = true;
-        if (place) await app.visit(place, mine.stays);
+        if (place) await app.visit(place, { stays: mine.stays });
         else if (mine.stays) state.to = id;
         else go(id);
         if (seeking === mine) seeking = undefined;
