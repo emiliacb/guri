@@ -45,7 +45,7 @@ a.value { text-decoration-color: var(--strong); text-underline-offset: 3px; }
 .writes .buttons { margin: 0; }
 .saves { display: flex; flex: none; gap: 8px; }
 .writes textarea { width: 100%; padding: 0; border: 0; outline: 0; resize: vertical; field-sizing: content; background: none; color: var(--text); font: inherit; caret-color: var(--accent); }
-.writes textarea { --most: calc(14lh + 20px); min-height: min(calc(var(--rows) * 1lh + 20px), var(--most)); padding: 9px 11px; border: 1px solid var(--strong); border-radius: 9px; background: var(--back); }
+.writes textarea { --most: calc(14lh + 20px); min-height: min(calc(var(--rows) * 1lh + 20px), var(--most)); padding: 9px 11px; border: 1px solid var(--strong); border-radius: var(--corner); background: var(--back); }
 @supports (field-sizing: content) { /* it grows with what is written */
   .writes textarea { resize: none; }
   .writes textarea { max-height: var(--most); }
@@ -55,11 +55,11 @@ a.value { text-decoration-color: var(--strong); text-underline-offset: 3px; }
 
 /* One of a list, with its options below. */
 .item-box + :is(.item-box, .setting), .setting + .item-box { border-top: 1px solid var(--line); }
-.item-box > button.setting { width: 100%; gap: 12px; border-radius: 12px; }
+.item-box > button.setting { width: 100%; gap: 12px; border-radius: var(--corner-large); }
 button.setting > .icon { color: var(--quiet); transition: transform 150ms var(--ease-out); }
 button.setting[aria-expanded="true"] > .icon { transform: rotate(90deg); }
 [data-by="keys"] button.setting > .icon { transition: none; }
-.inside-item { margin: 0 12px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--back); }
+.inside-item { margin: 0 12px 12px; border: 1px solid var(--line); border-radius: var(--corner); background: var(--back); }
 @media (hover: hover) and (pointer: fine) { button.setting:hover { background: var(--hover); } }
 
 @media (max-width: 759.98px) {

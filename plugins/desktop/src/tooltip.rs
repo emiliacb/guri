@@ -9,7 +9,7 @@ pub fn tooltip(ui: &Ui, dark: bool, less: bool) -> HelpLook {
         .fill(color("raised"))
         .ink(color("text"))
         .ring(1.0, color("line"))
-        .radius(7.0)
+        .radius(6.0)
         .padding(10.0, 5.0)
         .font(TextStyle::new(12.5, 400.0).lh(18.0))
         .max_width(Some(320.0))

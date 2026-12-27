@@ -26,6 +26,14 @@ function timeOf(written) {
   return at.getTime();
 }
 
+/** A written time with one of its parts moved, like Date or Hours, for the pickers of the terminal and the window. As it is if it is no time. */
+export function stepped(written, part, by) {
+  const at = new Date(timeOf(written.trim()));
+  if (Number.isNaN(at.getTime())) return written;
+  at[`set${part}`](at[`get${part}`]() + by);
+  return at.toLocaleString("sv").slice(0, 16);
+}
+
 /** What the form of an action gives to its path: what was changed, with the times in UTC. */
 export const givenBy = ({ input, fields }, values) => ({ ...input, ...Object.fromEntries(fields.flatMap(({ name, value, time, kind }) => {
   const said = kind === "long" ? (text) => String(text ?? "").trim() : line; // of a long one, its lines are part of it

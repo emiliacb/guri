@@ -168,8 +168,7 @@ export function createSidebars({ navs, app, navigation, sides, byKeys, on }) {
   // ─── What the mouse does ──────────────────────────────────────────────────────────────────────────
 
   function open(where, row) {
-    const isView = row.link && row.folded === undefined;
-    if (isView || ["page", "favorite"].includes(row.apart) || row.id === app.state.channel) on.close(); // nothing else would take the drawer away
+    if (row.says === "opens it" || ["page", "favorite"].includes(row.apart) || row.id === app.state.channel) on.close(); // nothing else would take the drawer away
     navigation.click(where, row.id);
   }
 
