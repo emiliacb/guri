@@ -1,7 +1,7 @@
 /** A routine that is open in the terminal, only with the keys. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { addRoutine, createGateway, until } from "../setup.js";
-import { ESCAPE, LEFT, UP, createTerminal } from "../terminal.js";
+import { DOWN, ESCAPE, LEFT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
@@ -70,4 +70,21 @@ test("where there is no room beside, the data scrolls with the page keys, and th
   await sees("now");
   await press(ESCAPE);
   expect(routine().content.text).toBe(text);
+});
+
+test("the whole channel opens with the keys and with the mouse, and the data is gone", async () => {
+  terminal.screen.terminal.resize(130, 34);
+  const openIt = async () => {
+    await press(ESCAPE, ESCAPE);
+    await terminal.click("Routines");
+    await sees("Every day at");
+    await terminal.click("water");
+    await sees("Show the whole channel");
+  };
+  await openIt();
+  await press("\t", "\t", DOWN, "\r");
+  await until(() => !seen().includes("Last runs"), () => seen());
+  await openIt();
+  await terminal.click("Show the whole channel");
+  await until(() => !seen().includes("Last runs"), () => seen());
 });
