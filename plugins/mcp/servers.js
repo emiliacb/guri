@@ -1,9 +1,8 @@
 /**
  * Which MCP servers there are, whose each one is, and who can add what. They are in mcp.json, in the folder of the data, without any secret.
  */
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal } from "guri";
+import { Fatal, readJson, writeWhole } from "guri";
 import { isNear } from "./remote.js";
 
 const NAME = /^[a-z0-9_-]{1,40}$/;
@@ -19,11 +18,8 @@ const SECRET_VALUE = /^(sk|pk|rk|gh[a-z]|github_pat|glpat|xox[a-z]|AKIA|eyJ)[-_A
 
 const fileOf = (dir) => join(dir, "mcp.json");
 /** @returns {Server[]} */
-const read = (dir) => existsSync(fileOf(dir)) ? JSON.parse(readFileSync(fileOf(dir), "utf8")) : [];
-function write(dir, servers) {
-  writeFileSync(`${fileOf(dir)}.new`, `${JSON.stringify(servers, null, 2)}\n`, { mode: 0o600 });
-  renameSync(`${fileOf(dir)}.new`, fileOf(dir));
-}
+const read = (dir) => readJson(fileOf(dir), []);
+const write = (dir, servers) => writeWhole(fileOf(dir), `${JSON.stringify(servers, null, 2)}\n`, 0o600);
 
 export const serversOf = (dir, person) => read(dir).filter((server) => server.person === person);
 export const keep = (dir, server) => write(dir, [...read(dir), server]);
