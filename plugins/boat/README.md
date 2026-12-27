@@ -22,7 +22,7 @@ Add this to `config.json`, and open the gateway again:
 "boat": { "type": "small", "idle_seconds": 1800 }
 ```
 
-Both are optional, so `"boat": {}` is enough. `type` is the size of the new machines. The gateway asks for the API key, or reads it from `BOAT_API_KEY`, which is the way on a server without a keychain. The key only has to be able to create, start, stop, change and run commands in its own sandboxes, and to read the limits of the account (`account.read`).
+Both are optional, so `"boat": {}` is enough. `type` is the size of the new machines. The gateway asks for the API key, or reads it from `BOAT_API_KEY`, which is the way on a server without a keychain. The key only has to be able to create, start, stop, change and run commands in its own sandboxes, and to read the limits of the account (`account.read`). Without that right the machines start all the same, but guri cannot see how many starts are left, so boat can charge the ones over the plan. The owner is told once each time that the gateway opens.
 
 Without `"boat"` in `config.json` the plugin does nothing and asks for nothing. Who used boat last goes on with it when they write, and nothing runs in another place by itself: guri says it, and the person chooses one, or the owner in Advanced.
 
@@ -34,7 +34,7 @@ Not in boat: its smallest machine has 4 GB, and the gateway needs much less. A s
 
 At the prices of December 2026, a `small` machine (2 vCPU, 4 GB) is $0.018 per hour while it is on, and nothing while it is stopped: about $13 a month if it never stops. The plans start at $20 a month, which come back as machine time.
 
-A plan also limits how many machines start: 12 per minute, 60 per hour and 200 per day in the one of $20. To wake one up counts as much as a new one. Before each start the plugin asks boat how many are left. With none, nobody asks again until there is one: a command waits up to three minutes, the ones of a person before the ones that a bot asked for, and after that it fails and the screens say when to try again. boat sells more starts, and the plugin never makes one of those. Each new channel where an agent runs something is one more start, also the one that a routine opens each time. A short `idle_seconds` saves hours and spends starts.
+A plan also limits how many machines start: 12 per minute, 60 per hour and 200 per day in the one of $20. To wake one up counts as much as a new one. Before each start the plugin asks boat how many are left. With none, nobody asks again until there is one: a command waits up to three minutes, the ones of a person before the ones that a bot asked for, and after that it fails and the screens say when to try again. boat sells more starts, and the plugin never makes one of those if its key can read the limits. Each new channel where an agent runs something is one more start, also the one that a routine opens each time. A short `idle_seconds` saves hours and spends starts.
 
 ## Who can read what
 

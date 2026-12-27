@@ -21,7 +21,6 @@ const MAX_INPUT = 5_000_000; // bytes that boat takes for a program
 const START_MS = 180_000;
 const REQUEST_MS = 60_000;
 const POLL_MS = 500;
-const NO_LIMITS = "the API key of boat cannot read how many starts are left. Make one that has account.read too, and open the gateway again with --key";
 const REFUSED_MS = 15_000; // before boat is asked for a start again, if it does not say when
 const RESUMING_MS = 30_000; // that boat can say that a machine is archived after it was told to start it
 const DAY_MS = 86_400_000;
@@ -32,6 +31,7 @@ const UP = ["ready", "idle", "running"];
 const PASSING = ["machine_not_running", "sandbox_not_ready", "sandbox_stopping", "sandbox_resuming"]; // nothing was done, and it can be once the machine is there
 
 const DASHBOARD = "https://boat.dev/dashboard";
+const NO_LIMITS = `guri cannot see how many starts are left in boat, because its API key does not have account.read, and boat could charge the ones over the plan. Make a key that has it at ${DASHBOARD}?tab=api-keys and open the gateway again with --key, or make those starts fail at ${DASHBOARD}?tab=billing`;
 /** What a person is told of the errors of boat that they can do something about, by their code. */
 const REASONS = {
   billing_required: `there is no money left in boat. Whoever has the account has to add some at ${DASHBOARD}`,
@@ -51,8 +51,8 @@ const DELETED = "the one before was deleted in boat, with its files";
  */
 const machines = new Map();
 /**
- * The starts that wait for each account of boat. They go one after another, and when it has none left all of them wait `until` it has.
- * @type {Map<string, { queue: any[], going?: boolean, refused?: { error: Error & { code: string }, until: number } }>}
+ * The starts that wait for each account of boat. They go one after another, and when it has none left all of them wait `until` it has. `blind` if its key cannot read how many are left.
+ * @type {Map<string, { queue: any[], going?: boolean, blind?: boolean, refused?: { error: Error & { code: string }, until: number } }>}
  */
 const accounts = new Map();
 const timers = new Map(); // by the folder of the data, the one of the next machine that goes to sleep
@@ -225,8 +225,11 @@ async function startAll(account) {
     }
     const one = queue.find(({ who }) => !who.starter || who.starter === who.person) ?? queue[0]; // what a person wrote goes before what a bot asked for
     try {
-      const limits = await ask(one.who, "GET", "/limits").catch((error) => {
-        throw error.status === 403 ? Object.assign(new Fatal(NO_LIMITS), { reason: NO_LIMITS }) : error;
+      const limits = account.blind ? {} : await ask(one.who, "GET", "/limits").catch((error) => {
+        if (error.status !== 403) throw error;
+        account.blind = true;
+        one.who.guri.onNotice(undefined, NO_LIMITS, one.who.guri.owner());
+        return {};
       });
       checkStarts(limits);
       if (limits.activeSandboxes >= limits.maxActiveSandboxes) throw Object.assign(new Error("boat: too many machines at once (limit_reached)"), { code: "limit_reached", passing: true, reason: REASONS.limit_reached });
