@@ -534,7 +534,7 @@ export class Guri extends Db {
     this.settled = channels;
   }
 
-  /** The character that takes a channel or a status of the sidebars, to move it with the arrows. */
+  /** The character that takes a row of the sidebars, to move it with the arrows. */
   master = () => this.config.shortcuts?.move_key ?? "m";
 
   /**
@@ -629,20 +629,14 @@ export class Guri extends Db {
   /**
    * Changes a status, or creates it if there is none with that name.
    * @param {string} name
-   * @param {{ pinned?: boolean, collapsed?: boolean, key?: string, rename?: string, remove?: boolean, before?: string | null }} changes
+   * @param {{ rename?: string, remove?: boolean, before?: string | null }} changes
    */
-  editStatus(name, { pinned, collapsed, key, rename, remove, before }) {
-    if (key && key === this.master()) throw new Fatal("the key of a status cannot be the one that moves the rows");
+  editStatus(name, { rename, remove, before }) {
     if (![name, rename ?? name].every((one) => /^[^\s/@#][^\n/]{0,29}$/.test(one))) throw new Fatal("a status needs a name, of up to 30 characters and without /");
     if (name === WORKING && (remove || (rename && rename !== name))) throw new Fatal(`${WORKING} is always there, with that name`);
-    if (key && [...key].length !== 1) throw new Fatal("the key of a status is one character");
     if (rename && rename !== name && this.statuses().some((one) => one.name === rename)) throw new Fatal(`there is already a status called ${rename}`);
     if (remove) this.sql("DELETE FROM statuses WHERE name = ?", name);
     else this.sql("INSERT OR IGNORE INTO statuses (name, position) SELECT ?, coalesce(max(position), 0) + 1 FROM statuses", name);
-
-    if (key) this.sql("UPDATE statuses SET key = NULL WHERE key = ?", key);
-    const flag = (value) => value === undefined ? null : Number(Boolean(value));
-    this.sql("UPDATE statuses SET pinned = coalesce(?, pinned), collapsed = coalesce(?, collapsed), key = nullif(coalesce(?, key), '') WHERE name = ?", flag(pinned), flag(collapsed), key === null ? "" : key ?? null, name);
     if (before !== undefined) this.place("statuses", name, before);
     if (rename) this.sql("UPDATE statuses SET name = ? WHERE name = ?", rename, name);
     this.onChange();

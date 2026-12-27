@@ -41,7 +41,7 @@ const RECONNECT_MS = 1_000;
  */
 export function createApp(where, { state, quit }) {
   const gateway = connect(where);
-  const rows = { channel: new Map(), agent: new Map(), status: new Map(), work: new Map(), view: new Map() }; // what the gateway said last, by id
+  const rows = { channel: new Map(), agent: new Map(), work: new Map(), view: new Map() }; // what the gateway said last, by id
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were taken back, which an answer on its way can still bring
   const lists = new Map(); // what each view of a plugin returned, by its path

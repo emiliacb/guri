@@ -33,21 +33,13 @@ test("a bot knows what its channel has, and can change it", async () => {
   expect(row(guri, "b").goal).toBe("START");
 });
 
-test("the statuses have an order, a key and a pin", async () => {
+test("the statuses have an order", async () => {
   const guri = createChannels();
-  for (const input of [{ name: "todo" }, { name: "doing", key: "d" }, { name: "done", collapsed: true }]) await ask(guri, "PUT /statuses/:name", input);
+  for (const input of [{ name: "todo" }, { name: "doing" }, { name: "done" }]) await ask(guri, "PUT /statuses/:name", input);
   guri.editStatus("done", { before: "todo" });
   expect(names(guri)).toBe("done,todo,doing");
-  await ask(guri, "PUT /statuses/:name", { name: "doing", pinned: true });
-  expect(names(guri)).toBe("doing,done,todo");
-  await ask(guri, "PUT /statuses/:name", { name: "todo", key: "d" });
-  expect(guri.statuses().map(({ key }) => key)).toEqual([null, null, null, "d"]);
-  await ask(guri, "PUT /statuses/:name", { name: "doing", key: null, pinned: null });
-  await ask(guri, "PUT /statuses/:name", { name: "todo", collapsed: true });
-  expect(guri.statuses().map(({ name, key, pinned }) => [name, key, pinned])).toEqual([["working", null, 1], ["done", null, 0], ["todo", "d", 0], ["doing", null, 0]]);
-  await ask(guri, "PUT /statuses/:name", { name: "todo", key: null });
-  expect(guri.statuses().every(({ key }) => key === null)).toBe(true);
-  expect(() => guri.editStatus("todo", { key: "m" })).toThrow("moves the rows");
+  await ask(guri, "PUT /statuses/:name", { name: "doing", before: "todo" });
+  expect(guri.statuses().map(({ name }) => name)).toEqual(["working", "done", "doing", "todo"]);
 });
 
 test("deleting a status keeps its channels", async () => {

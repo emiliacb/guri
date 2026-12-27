@@ -68,7 +68,7 @@ export function createPaths(guri) {
     const row = guri.channelsOf(person).find(({ id }) => id === channel);
     return FIELDS.map((field) => `${field}: ${row[field] ?? "-"}`).join("\n");
   };
-  const listStatuses = () => guri.statuses().map(({ name, key, pinned, collapsed }) => [name, key && `key ${key}`, pinned && "pinned", collapsed && "collapsed"].filter(Boolean).join(", ")).join("\n");
+  const listStatuses = () => guri.statuses().map(({ name }) => name).join("\n");
   /** What is of a person, like their accounts, only they change. */
   const own = (name, { person }) => {
     if (name !== person) throw new Fatal(`only ${name} can do that`, 403);
@@ -468,10 +468,10 @@ export function createPaths(guri) {
         return `@${name} in ${path}: ${guri.attention.agentsIn(path)[name]}`;
       },
     },
-    "GET /statuses": { by: "person", help: "the statuses that group the channels and the agents in the sidebars, in their order", run: (_, { person }) => seenBy(guri, person).rows.status },
+    "GET /statuses": { by: "person", help: "the statuses that a channel or an agent can have, in their order", run: () => guri.statuses() },
     "PUT /statuses/:name": {
-      by: "person bot", params: ["name", "pinned?", "collapsed?", "key?", "rename?", "before?"], help: "create a status for the channels and the agents, or change it",
-      call: "{name, pinned?, collapsed?, key?, rename?, remove?}: creates or changes a status.",
+      by: "person bot", params: ["name", "rename?", "before?"], help: "create a status for the channels and the agents, or change it",
+      call: "{name, rename?, remove?}: creates or changes a status.",
       run({ name, ...changes }) {
         guri.editStatus(name, changes);
         return listStatuses();

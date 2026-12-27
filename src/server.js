@@ -6,7 +6,7 @@
  * A request is the route of a path, with what it takes in the query of a GET or in a JSON body otherwise, and the token of the
  * session in Authorization. The answer is JSON, and an error is { error } with its status. GET /events is a stream of server-sent
  * events: first `hello`, then every row that the person sees and `ready`, and from then on a row each time that one changes, by the
- * name of its list (`channel`, `agent`, `status`, `work`) and with `gone` when it is not there anymore, the `message` rows with
+ * name of its list (`channel`, `agent`, `work`) and with `gone` when it is not there anymore, the `message` rows with
  * their id, and `notice`, `move` and `quit`. A screen that comes back says the last id that it got in Last-Event-ID, and gets what
  * it missed before `ready`. connect() in client.js is the other end.
  */
