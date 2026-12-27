@@ -18,7 +18,7 @@ const rest = () => Bun.sleep(100);
 function create(dir) {
   const guri = createGuri(dir);
   if (!guri.agent("helper")) guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, bots: ["guri", "helper"] } });
   return guri;
 }
 /** Writes to guri, which opens chats and ends its turn. */
