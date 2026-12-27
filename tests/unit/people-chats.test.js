@@ -1,7 +1,7 @@
 /** The chats between two people, where one of them is in charge. */
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { seenBy } from "../../src/rows.js";
-import { addPlugin, chatWith, client, close, createData, createGateway, createGuri, provider, settle } from "../setup.js";
+import { addPlugin, chatWith, client, close, createData, createGateway, createGuri, provider, settle, until } from "../setup.js";
 
 const PATH = "ana/emilia/contract";
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
@@ -104,6 +104,30 @@ test("when its time comes it is to do again", () => {
   guri.chats.wake();
   guri.chats.wake();
   expect([shown, ...stateNow()]).toEqual([1, "todo", "ana", "to do"]);
+});
+
+test("the time that a person says comes by itself, and what an agent left waiting for their chat starts when it is done", async () => {
+  create();
+  const id = start({ offered: "helper" });
+  const says = (is, more) => guri.paths.get("POST /channels/:channel/progress").run({ channel: id, is, ...more }, { person: "ana" });
+  setSystemTime(new Date("2030-01-01T08:59:59.900Z"));
+  says("waits", { until: "2030-01-01T09:00" });
+  let shown = 0;
+  const { onChange } = guri;
+  guri.onChange = (...given) => { shown++; return onChange.call(guri, ...given); };
+  setSystemTime(new Date("2030-01-01T09:00Z"));
+  await until(() => shown);
+  expect(stateNow()).toEqual(["todo", "ana", "to do"]);
+  setSystemTime();
+
+  provider.at.terminal = [[chatWith({ agent: "helper", name: "after", goal: "it is filed", text: "file it", waits: [id] })], "ok"];
+  guri.send("@helper go", { channel: "terminal", author: "emilia" });
+  await settle(guri);
+  const after = guri.channelId("helper/emilia/after");
+  expect(guri.chats.rowOf(after)).toMatchObject({ state: "todo", waits: [id] });
+  says("done");
+  await settle(guri);
+  expect(guri.chats.rowOf(after).state).toBe("needs"); // its agent answered
 });
 
 test("in one with an agent the person is who has to act, only when it needs them", async () => {

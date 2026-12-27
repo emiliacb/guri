@@ -136,6 +136,14 @@ test("after the gateway opens again the bots go on alone, and a channel with no 
   expect(textsOf(guri.find("c.path = 'terminal/plans'")).at(-1)).toBe("the regatta moved to June");
 });
 
+test("a chat between two people is there again when one of them comes back", async () => {
+  const { join } = await ana.ask("POST /channels", { channel: "@emilia/sails", goal: "the sails are dry" });
+  await emilia.ask(`POST /channels/${join}/progress`, { is: "started" });
+  reopen();
+  expect(guri.chats.has(join)).toBe(false);
+  expect((await ana.ask("GET /channels")).find(({ id }) => id === join).progress).toMatchObject({ agent: "emilia", state: "working" });
+});
+
 test("who loses their access holds nothing, and who comes back with another password is named in the channel", async () => {
   const root = guri.channelId("ana/emilia");
   const had = Buffer.from(guri.locks.open.get(root));
@@ -145,7 +153,7 @@ test("who loses their access holds nothing, and who comes back with another pass
   expect(guri.locks.rowOf("ana").keys).toEqual({});
   expect(guri.locks.open.get(root)).not.toEqual(had);
   await invite("ana", "another password");
-  expect(textsOf(talk())).toEqual(["the anchor is only ours", "a second anchor", "has a new key to read this: an invitation gave them another password"]);
+  expect(textsOf(talk())).toEqual(["the anchor is only ours", "a second anchor", "opened a chat", "has a new key to read this: an invitation gave them another password"]);
   await invite("ana", "a third password");
   expect(talk().at(-1)).toMatchObject({ author: "ana", content: { text: "has a new key to read this: an invitation gave them another password", system: true } });
 });

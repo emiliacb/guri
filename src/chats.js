@@ -30,7 +30,7 @@ const COLUMNS = ["to do", "in progress", "blocked", "done"];
  * One is done when its goal was met, and archived when it was put away, met or not, with the agent that did it in `step`: it has a `result`, which can be empty, only if it was met.
  * `column` is the one of a board: to do until its agent has worked, and blocked while it needs the person, waits or was stopped. A status with the
  * name of one puts it there until something new happens. In done, a person says that its goal was met, and taking a done one out opens it again.
- * `on` is who has to do something for it to go on, if somebody has to, and `offered` the agent that proposed one between people, which gets its result.
+ * `on` is who has to do something for it to go on, if somebody has to, and `offered` the agent that proposed one between people.
  * @typedef {{ agent: string, by: string, on?: string, offered?: string, from: number, state: "needs" | "working" | "todo" | "waiting" | "stopped" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, host?: string, since: number, waits: number[], until?: number, queued?: import("./machines.js").Queued, result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} Progress
  */
 
@@ -216,7 +216,9 @@ export function createChats(guri) {
   function move(channel, person, how) {
     const chat = known.get(channel);
     if (!chat.asker) throw new Fatal(`${chat.agent} says how this chat is. Write to it`, 400);
-    return guri.dispatch({ channel, author: person, content: moveOf(chat, person, how) }).id;
+    const { id } = guri.dispatch({ channel, author: person, content: moveOf(chat, person, how) });
+    guri.pump(); // for what waits for this chat, and for the time that it waits for
+    return id;
   }
 
   /** What was put in a column goes where what happens says. */
@@ -396,7 +398,12 @@ export function createChats(guri) {
   }
 
   return {
-    next, startOf, rowOf, put, move, start, ask, make, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake, load,
+    next, startOf, rowOf, put, move, start, ask, make, stop, question, archive, archiveOwn, ownOf, startAnyway, placesOf, wake,
+    /** For when some channels opened. */
+    load() {
+      load();
+      guri.pump();
+    },
     has: (channel) => known.has(channel),
     isByBot: (channel) => byBots.has(channel),
     /** Where it runs now. Nothing if the channel is not a chat with an agent. */
