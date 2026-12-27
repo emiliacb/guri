@@ -59,13 +59,38 @@ test("where nono does not start, it says why", async () => {
   await expect(protect(release, newFolder())).rejects.toThrow("nono does not start: no Landlock here");
 });
 
-test("where it ran before and does not now, nothing runs", async () => {
+test("where it ran before and does not now, it says that it is broken", async () => {
   const { release, break: breaks } = open();
   await protect(release, newFolder());
   breaks();
-  const guard = await protect(release, newFolder());
-  expect(guard.broken).toContain("nono ran in this machine before and does not now");
-  expect(() => guard.wrap(["true"], {})).toThrow("no Landlock here");
+  await expect(protect(release, newFolder())).rejects.toMatchObject({ broken: true, message: expect.stringContaining("no Landlock here") });
+});
+
+test("a command cannot put a program before the ones of the system", async () => {
+  const { release } = open();
+  const { PATH } = process.env;
+  try {
+    for (const path of [`${process.env.HOME}/bin:/usr/bin`, "bin:/usr/bin"]) {
+      process.env.PATH = path;
+      await expect(protect(release, newFolder())).rejects.toThrow("which the agent can write");
+    }
+    process.env.PATH = `/usr/bin:/bin:${process.env.HOME}/bin`;
+    await protect(release, newFolder());
+  } finally {
+    process.env.PATH = PATH;
+  }
+});
+
+test("the proxy ends when who started it is killed", async () => {
+  const { release, ran, proxying } = open();
+  const script = `const { protect } = await import("${join(import.meta.dir, "../../src/nono.js")}");
+const guard = await protect(${JSON.stringify(release)}, "${newFolder()}");
+await guard.proxy({ upstream: "https://api.example.com", header: "Authorization", format: "Bearer {}" }, "real-key");
+setInterval(() => {}, 1_000);`;
+  const holder = Bun.spawn([process.execPath, "-e", script], { env: process.env });
+  await until(() => ran().includes("pid=") && proxying());
+  holder.kill("SIGKILL");
+  await until(() => !proxying());
 });
 
 test("a proxy that does not listen yet ends too", async () => {
@@ -77,6 +102,19 @@ test("a proxy that does not listen yet ends too", async () => {
   await expect(starting).rejects.toThrow("does not start");
   await until(() => !proxying());
 });
+
+test("a turn of a machine where nono stopped working ends once, and says why", async () => {
+  nono = openNono();
+  boat = openBoat();
+  const guri = turnOn(boat);
+  Object.assign(RELEASE, nono.release);
+  provider.answers = ["done"];
+  await say(guri, "@guri hello");
+  nono.break();
+  provider.answers = ["not this"];
+  expect(await say(guri, "@guri again")).toContain("could not finish: nono ran in this machine before");
+  close(guri);
+}, 30_000);
 
 test("the commands of a turn run under it, and the machine says when they cannot", async () => {
   nono = openNono();
@@ -93,7 +131,5 @@ test("the commands of a turn run under it, and the machine says when they cannot
   expect(JSON.stringify(seen)).toContain("The keys are not hidden from this agent here");
   Object.assign(RELEASE, nono.release);
   expect(await ran()).toBe("wrapped=1");
-  nono.break();
-  expect(await ran()).toContain("nono ran in this machine before and does not now");
   close(guri);
 }, 30_000);

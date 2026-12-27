@@ -50,10 +50,13 @@ const kill = ({ pid }) => { try { process.kill(-pid, "SIGKILL"); } catch {} }; /
 async function protection() {
   try {
     const guard = await protect(JSON.parse(readFileSync(join(folder, "..", "nono.json"), "utf8")), folder);
-    tellNote(guard.broken);
+    tellNote();
     return guard;
   } catch (error) {
     tellNote(error.message);
+    if (!error.broken) return;
+    process.stdout.write(`${JSON.stringify({ fatal: error.message })}\n`); // the turn ends with it, and it is not tried again
+    end(1);
   }
 }
 

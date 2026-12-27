@@ -33,6 +33,26 @@ test.skipIf(!real)("a command cannot read a key, and the program of a model reac
     const left = (await run("sleep 60 > /dev/null 2>&1 & echo $!")).out.trim();
     expect((await run(`kill ${left}`)).code).toBe(0);
 
+    // A forced stop, of all the group as in-machine.js does it, and a polite one, which lets a program end what it runs in a group of its own.
+    const started = (script) => {
+      const { command: [name, ...args], env } = guard.wrap(["bash", "-c", script], process.env);
+      return spawn(name, args, { env, cwd: home, stdio: "ignore", detached: true });
+    };
+    const alive = (what) => spawnSync("pgrep", ["-f", what]).status === 0;
+    const forced = started("sleep 71.5 & sleep 71.5");
+    await Bun.sleep(1_000);
+    expect(alive("sleep 71.5")).toBe(true);
+    process.kill(-forced.pid, "SIGKILL");
+    await Bun.sleep(500);
+    expect(alive("sleep 71.5")).toBe(false);
+
+    const polite = started(`exec node -e 'const c=require("child_process").spawn("sleep",["72.5"],{detached:true,stdio:"ignore"});process.on("SIGTERM",()=>setTimeout(()=>{process.kill(-c.pid,"SIGKILL");process.exit()},300))'`);
+    await Bun.sleep(1_000);
+    expect(alive("sleep 72.5")).toBe(true);
+    process.kill(-polite.pid, "SIGTERM");
+    await Bun.sleep(3_000);
+    expect(alive("sleep 72.5")).toBe(false);
+
     // A socket of a program that is outside of the sandbox is how to leave it.
     const socket = Bun.listen({ unix: `${dir}/outside.sock`, socket: { data() {} } });
     expect((await run(`node -e 'require("net").connect("${dir}/outside.sock").on("connect", () => process.exit(0)).on("error", () => process.exit(1))'`)).code).toBe(1);
@@ -46,6 +66,15 @@ test.skipIf(!real)("a command cannot read a key, and the program of a model reac
     expect(asked).toEqual([["/v1/messages", `Bearer ${key}`]]);
     expect((await run(`${post}/api/oauth/profile`, env)).out).toBe("403");
     expect((await run(`${post}/v1/messages`, { ...env, SUBSTITUTE: "guess" })).out).toBe("401");
+    // The real Claude Code, if it is here: its requests arrive with the real key, which it does not have.
+    if (Bun.which("claude")) {
+      const sse = [["message_start", { message: { id: "m", type: "message", role: "assistant", model: "claude-sonnet-5-6", content: [], stop_reason: null, usage: { input_tokens: 1, output_tokens: 1 } } }], ["content_block_start", { index: 0, content_block: { type: "text", text: "" } }], ["content_block_delta", { index: 0, delta: { type: "text_delta", text: "fake answer" } }], ["content_block_stop", { index: 0 }], ["message_delta", { delta: { stop_reason: "end_turn" }, usage: { output_tokens: 2 } }], ["message_stop", {}]];
+      model.reload({ fetch: (request) => (asked.push([new URL(request.url).pathname, request.headers.get("authorization")]), new Response(sse.map(([type, data]) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`).join(""), { headers: { "content-type": "text/event-stream" } })) });
+      asked.length = 0;
+      const claude = await run("claude -p hi < /dev/null", { CLAUDE_CODE_OAUTH_TOKEN: substitute, ANTHROPIC_BASE_URL: url, CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" });
+      expect(claude.out).toContain("fake answer");
+      expect(asked[0]).toEqual(["/v1/messages", `Bearer ${key}`]);
+    }
     guard.close();
     await Bun.sleep(200);
     expect(spawnSync("pgrep", ["-f", "nono proxy"]).status).not.toBe(0);

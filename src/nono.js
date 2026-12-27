@@ -7,13 +7,14 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { createServer, connect } from "node:net";
-import { join, sep } from "node:path";
+import { delimiter, isAbsolute, join, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 /** The one release that runs, with what each of its files has to be. */
 export const RELEASE = {
   url: "https://github.com/nolabs-ai/nono/releases/download/v0.84.0/",
   dir: "/var/tmp/guri-nono", // outside what a command can write
+  writable: ["/tmp", "/dev/shm"], // what a command can write, besides its home
   files: {
     "linux-x64": ["nono-v0.84.0-x86_64-unknown-linux-musl.tar.gz", "f7266b859dc3c5856788782c4ebbe5d2babd9b81c3acac60568633bae91c196a"],
     "linux-arm64": ["nono-v0.84.0-aarch64-unknown-linux-gnu.tar.gz", "537361bf7d6d442e393f7879c7dd0867a451141a0f7523857c5da068fe7a5d11"],
@@ -24,6 +25,20 @@ const PROXY_MS = 10_000;
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const isIn = (path, folder) => `${path}${sep}`.startsWith(`${folder}${sep}`);
+// The proxy, which ends also when who started it is killed: what tells it is that its input closes.
+const WATCHED = 'const p=require("child_process").spawn(process.argv[1],process.argv.slice(2),{stdio:"ignore"});p.on("error",()=>process.exit(1)).on("exit",()=>process.exit(1));process.stdin.on("end",()=>p.kill("SIGKILL")).resume()';
+
+/** The programs that run outside of the sandbox are not ones that a command can put there. */
+function check(home, writable) {
+  const theirs = [home, realpathSync(home), ...writable];
+  const isTheirs = (path) => !isAbsolute(path) || theirs.some((folder) => isIn(path, folder));
+  const real = (path) => existsSync(path) ? realpathSync(path) : path;
+  if (isTheirs(realpathSync(process.execPath))) throw new Error("node is in a folder that the agent can write");
+  const path = process.env.PATH.split(delimiter);
+  const system = path.indexOf("/usr/bin"); // what comes after it cannot take the place of a program of the system
+  const first = path.slice(0, system < 0 ? path.length : system).find((folder) => isTheirs(folder) || isTheirs(real(folder)));
+  if (first !== undefined) throw new Error(`PATH has "${first}", which the agent can write, before the programs of the system`);
+}
 
 /** A port that is free now. */
 const freePort = () => new Promise((done, fail) => {
@@ -65,11 +80,10 @@ async function take({ url, dir, files }, out) {
 /** Throws why this machine cannot be protected. */
 async function start(release, folder) {
   const home = process.env.HOME;
+  check(home, release.writable);
   const nono = await take(release, join(folder, "bin"));
   const own = join(folder, "home"); // nono reads its own settings in its home, which a command cannot write
   mkdirSync(own, { recursive: true });
-  const node = realpathSync(process.execPath);
-  if (isIn(node, realpathSync(home)) || isIn(node, "/tmp")) throw new Error("node is in a folder that the agent can write");
   const profile = (name, rest) => {
     const path = join(folder, `${name}.json`);
     writeFileSync(path, JSON.stringify({ meta: { name: `guri-${name}`, version: "1.0.0" }, extends: "default", ...rest }));
@@ -80,7 +94,7 @@ async function start(release, folder) {
   // Its list of commands that it refuses, like rm, is not wanted, and a command has to stop what one before started. A socket of a
   // service that is not inside of the sandbox, like the one of systemd, would run a command outside of it.
   const files = profile("commands", {
-    filesystem: { allow: [home, "/tmp", "/dev/shm"], read: ["/usr", "/etc", "/opt", "/proc", "/sys", "/var/lib"], unix_socket_subtree_bind: [home, "/tmp"] },
+    filesystem: { allow: [home, ...release.writable], read: ["/usr", "/etc", "/opt", "/proc", "/sys", "/var/lib"], unix_socket_subtree_bind: [home, ...release.writable] },
     linux: { af_unix_mediation: "pathname" },
     groups: { exclude: ["dangerous_commands", "dangerous_commands_linux"] },
     security: { signal_mode: "allow_all" },
@@ -108,26 +122,26 @@ async function start(release, folder) {
       const port = await freePort();
       const substitute = `guri-${randomBytes(24).toString("hex")}`;
       // In the group of this program, so what kills all of it kills this too.
-      const proxy = spawn(nono, ["proxy", "--profile", path, "--port", String(port)], { env: { ...env, GURI_MODEL_KEY: key, NONO_PROXY_PASS: substitute }, stdio: "ignore" });
+      const proxy = spawn(process.execPath, ["-e", WATCHED, nono, "proxy", "--profile", path, "--port", String(port)], { env: { ...env, GURI_MODEL_KEY: key, NONO_PROXY_PASS: substitute }, stdio: ["pipe", "ignore", "ignore"] });
       proxy.on("error", () => {});
       proxies.add(proxy);
       for (const end = Date.now() + PROXY_MS; !await listens(port); await sleep(50)) {
         if (proxy.exitCode === null && proxy.signalCode === null && Date.now() < end) continue;
-        proxy.kill("SIGKILL");
+        proxy.stdin.destroy();
         throw new Error("the proxy of nono does not start");
       }
       return { url: `http://127.0.0.1:${port}/model`, substitute };
     },
     /** Ends the proxies, which have keys. */
     close() {
-      for (const proxy of proxies) proxy.kill("SIGKILL");
+      for (const proxy of proxies) proxy.stdin.destroy();
     },
   };
 }
 
 /**
- * What protects the commands of a turn, with its files in `folder`. Where nono cannot run it throws why. Where it did run before, something
- * stopped it, maybe the agent itself: then nothing runs, and each thing that is asked says it.
+ * What protects the commands of a turn, with its files in `folder`. It throws why this machine cannot have it. Where it did run before,
+ * something stopped it, maybe the agent itself: then what it throws says `broken`, and nothing has to run.
  * @param {typeof RELEASE} release
  */
 export async function protect(release, folder) {
@@ -138,8 +152,6 @@ export async function protect(release, folder) {
     return guard;
   } catch (error) {
     if (!existsSync(worked)) throw error;
-    const broken = `nono ran in this machine before and does not now, so nothing runs in it until it starts again: ${error.message}`;
-    const refuse = () => { throw new Error(broken); };
-    return { broken, wrap: refuse, proxy: refuse, close() {} };
+    throw Object.assign(new Error(`nono ran in this machine before and does not now, so nothing runs in it until it starts again: ${error.message}`), { broken: true });
   }
 }

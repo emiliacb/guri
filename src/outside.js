@@ -30,12 +30,14 @@ export async function turnInside(guri, path, id, open, who) {
   let last = Promise.resolve();
   const failed = Promise.withResolvers();
   let [began, ended, listened] = [false, false, false];
+  let fatal; // why the program says that the turn cannot be done, and that to try again cannot help
 
   async function heard(line) {
     if (guri.stopped) return;
     const { n, done, ...news } = JSON.parse(line);
     if (news.began) began = true;
     if (news.over) ended = true;
+    if (news.fatal) fatal = new Fatal(news.fatal);
     // It is said in the state of the machine, if its host has where.
     const note = path.replace(/turn$/, "note");
     if (news.note !== undefined && guri.paths.has(note)) await guri.call(note, { text: news.note }, inside).catch(() => {});
@@ -63,6 +65,7 @@ export async function turnInside(guri, path, id, open, who) {
   listening.set(listener, (line) => void heard(line).catch(failed.reject));
   try {
     const { code, errors } = await Promise.race([guri.call(path, { command, listener }, inside), failed.promise, closing]);
+    if (fatal) throw fatal;
     if (!ended) throw new Error(`the program of the turn ended with ${code}: ${errors.trim()}`);
   } finally {
     listening.delete(listener);
