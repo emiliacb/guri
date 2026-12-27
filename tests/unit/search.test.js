@@ -1,5 +1,6 @@
 /** What is found with some words: the messages, and what each plugin finds. */
 import { afterAll, expect, test } from "bun:test";
+import { dayOf } from "../../src/operators.js";
 import { createSeeker } from "../../src/seek.js";
 import { addChats, addPlugin, client, createGateway, until } from "../setup.js";
 
@@ -64,6 +65,21 @@ test("is: has the chats in that state, an unknown value finds nothing, and an im
   expect((await titles("has:image from:emilia"))[0]).toBe("[image]");
 });
 
+test("a day is the one where the person is, also across a change of the clock", () => {
+  const hours = (value, zone) => (dayOf(value, zone, 1) - dayOf(value, zone)) / 3_600_000;
+  expect([hours("2026-03-29", "Europe/Madrid"), hours("2026-10-25", "Europe/Madrid"), hours("2026-07-01", "Europe/Madrid")]).toEqual([23, 25, 24]);
+  expect(new Date(dayOf("2026-01-10", "Europe/Madrid")).toISOString()).toBe("2026-01-09T23:00:00.000Z");
+  expect(new Date(dayOf("2026-09-06", "America/Santiago")).toISOString()).toBe("2026-09-06T04:00:00.000Z"); // the clock skips that midnight
+});
+
+test("in:wiki takes who wrote, what it has and the day", async () => {
+  await guri.call("POST /wiki/pages", { name: "maps", text: "see https://example.com/maps" }, { person: "emilia" });
+  const pages = async (q) => (await kinds(q, "emilia")).Pages?.map(({ title }) => title) ?? [];
+  expect([await pages("in:wiki from:@emilia has:link"), await pages("in:wiki from:ana")]).toEqual([["Maps"], []]);
+  expect(await pages("in:wiki has:link on:today")).toEqual(["Maps"]);
+  expect([await pages("in:wiki from:emilia before:today"), await pages("in:wiki after:today"), await pages("in:wiki is:open")]).toEqual([[], [], []]);
+});
+
 test("in:wiki has only pages, and without words all of them, the last opened first", async () => {
   for (const name of ["zoos", "bars"]) await guri.call("POST /wiki/pages", { name, text: "a quiet place" }, { person: "emilia" });
   const pages = async (q) => (await kinds(q, "emilia")).Pages?.map(({ title }) => title);
@@ -72,7 +88,7 @@ test("in:wiki has only pages, and without words all of them, the last opened fir
   expect((await pages("in:wiki"))[0]).toBe("Zoos");
   expect(await pages("in:wiki quiet zoos")).toEqual(["Zoos"]);
   expect(Object.keys(await kinds("in:wiki quiet", "emilia"))).toEqual(["Pages"]);
-  expect(await kinds("in:wiki from:guri", "emilia")).toEqual({});
+  expect(await kinds("in:wiki from:guri", "emilia")).toEqual({}); // guri wrote no page
 });
 
 test("an operator that is written becomes a piece, is completed from what is offered, and can be taken away", async () => {

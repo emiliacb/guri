@@ -74,7 +74,6 @@
 /* The operators are a row of pieces over what is found, and not one more list after it. */
 .options:has(.operator) { display: flex; flex-wrap: wrap; align-content: start; column-gap: 4px; }
 .options:has(.operator) > * { width: 100%; }
-.options > :is(.operators, .operator) { order: -1; }
 .places .options > .operator { width: auto; }
 .operator :is(.icon, small) { display: none; }
 .options mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; }

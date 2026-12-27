@@ -6,7 +6,11 @@ import { bare, byLevel, whole } from "./places.js";
 import { when } from "./thread.js";
 import { titleOf, viewOf } from "./view.js";
 
-const firstOf = (items) => Math.max(0, items.findIndex(({ header }) => !header));
+/** The first choice is not one that only writes an operator, unless there is nothing else. */
+const firstOf = (items) => {
+  const at = items.findIndex(({ header, writes }) => !header && !writes);
+  return Math.max(0, at < 0 ? items.findIndex(({ header }) => !header) : at);
+};
 
 /** What was written, without quotes: here a name has its spaces as they are. */
 const nameOf = (text) => text.replace(/['"]/g, "").trim();
@@ -57,7 +61,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   async function ask(mine) {
     while (seeking === mine && mine.asked !== queryOf(mine)) {
       const q = mine.asked = queryOf(mine);
-      const found = await (q ? app.call("GET /search", { q, zone: new Date().getTimezoneOffset() }).catch(({ message }) => { state.notice = message; }) : undefined);
+      const found = await (q ? app.call("GET /search", { q, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }).catch(({ message }) => { state.notice = message; }) : undefined);
       const before = seeking === mine ? items() : [];
       const { id, title } = before[mine.chosen] ?? {};
       const isFirst = mine.chosen === firstOf(before);
@@ -83,10 +87,10 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     return fit.map((one) => ({ id: `operator ${name}:${one}`, title: textOf({ name, value: one }), help: OPERATORS[name], icon: "search", piece: { name, value: one } }));
   }
   /** The operators whose name is being written, or all of them while nothing is. */
-  function nameItems(text) {
+  function nameItems(text, but = []) {
     const word = bare(lastWord(text)).replace(/^@/, "");
     if (text.trim() && word.length < 2) return [];
-    const all = Object.entries(OPERATORS).filter(([name]) => name.startsWith(word));
+    const all = Object.entries(OPERATORS).filter(([name]) => name.startsWith(word) && !but.includes(name));
     return group("Filters", "filters", all.map(([name, help]) => ({ id: `operator ${name}`, title: `${name}:`, help, icon: "search", writes: `${name}:` })));
   }
 
@@ -101,9 +105,9 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   function narrowed() {
     const { text, pieces } = seeking;
     const values = valueItems(text);
-    const names = keptBy(pieces) || operatorOf(lastWord(text)) || !pieces.length ? [] : nameItems(text);
-    const words = nameOf(parseQuery(text).words);
     const view = keptBy(pieces);
+    const names = operatorOf(lastWord(text)) || !pieces.length ? [] : nameItems(text, view ? ["in", "is"] : []); // a view has no other place, and no chats
+    const words = nameOf(parseQuery(text).words);
     const found = foundItems();
     const name = view ? words : words && whole(words);
     const full = !view && name && (/^[@#]/.test(name) ? name : `#${name}`);
@@ -111,7 +115,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const created = !name || values.length || exists || (!view && /^(#|@[^/]*|.*\/)$/.test(full)) ? []
       : view ? [{ id: `create page ${name}`, title: `Create ${name}`, help: "", icon: "plus", run: () => app.call(`${view.path.replace("GET", "POST")}/pages`, { name }).then(({ join }) => go(join)).catch(({ message }) => { state.notice = message; }).finally(redraw) }]
         : [{ place: full, title: `Create ${full}`, help: "" }];
-    return [...group("Filters", "filters", values), ...found, ...(values.length ? [] : nothing()), ...names, ...created];
+    return [...group("Filters", "filters", values), ...names, ...found, ...(values.length ? [] : nothing()), ...created];
   }
 
   /** All of them until something is written, then the ones that have it, and at the end the one that would be created. */
@@ -122,7 +126,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const places = placesFor(stays);
     const name = whole(nameOf(text));
     const operators = stays ? [] : nameItems(text);
-    if (!name) return [...places.toSorted((a, b) => urgency(a) - urgency(b)).map(itemOf), ...operators];
+    if (!name) return [...operators, ...places.toSorted((a, b) => urgency(a) - urgency(b)).map(itemOf)];
     if (text === start && !seeking.turn && !/[@#/]$/.test(name)) return places.map(itemOf);
 
     const word = bare(name);
@@ -134,7 +138,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     if (!queryOf(seeking)) return [...found.map(itemOf), ...operators, ...created];
     const kinds = Map.groupBy(found.filter((one) => viewOf(app.views(), one.name)?.kind !== "pages"), kindOf); // the plugin of the pages finds them, with what they say
     const results = [...[...kinds].flatMap(([title, all]) => group(title, title, all.map(itemOf))), ...foundItems()];
-    return [...results, ...operators, ...(results.length || operators.length ? [] : nothing()), ...created];
+    return [...operators, ...results, ...(results.length || operators.length ? [] : nothing()), ...created];
   }
 
   /** Asks again if what is looked for changed, and chooses the first one. */
@@ -176,6 +180,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     open(start = app.titleOf(here()) === app.placeName(here()) ? app.placeName(here()) : "", { stays, missing, pieces = [] } = {}) {
       const chosen = !start || /[@#/]$/.test(start) ? 0 : placesFor(stays).findIndex(({ id }) => id === here());
       begin({ start, text: start, stays, missing, pieces, ...(missing ? { heading: "A channel is missing", hint: "#" } : { hint: "channel or @agent" }), chosen });
+      if (!start || /[@#/]$/.test(start)) seeking.chosen = firstOf(items());
       if (pieces.length) seeking.asking = ask(seeking);
     },
     /** Takes away one of the operators, or the last one. */
@@ -200,6 +205,15 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       }
       const all = step ? items() : [];
       if (!all.every(({ header }) => header)) do seeking.chosen = (Math.max(seeking.chosen, step > 0 ? -1 : 0) + step + all.length) % all.length; while (all[seeking.chosen].header);
+    },
+    /** What Tab does: it completes the operator that is chosen, or the first one that is offered for what is being written. @returns {boolean} whether there was one */
+    complete() {
+      if (!seeking) return false;
+      const all = items();
+      const isOffered = ({ piece, writes } = {}) => Boolean(piece || writes);
+      const at = isOffered(all[seeking.chosen]) ? seeking.chosen : lastWord(seeking.text) ? all.findIndex(isOffered) : -1;
+      if (at >= 0) this.finish(at);
+      return at >= 0;
     },
     near(index) { if (seeking && !items()[index]?.header) seeking.chosen = index; },
     drawer: () => seeking && { items: items(), chosen: seeking.chosen },

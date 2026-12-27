@@ -22,7 +22,6 @@ export function excerptOf(words, text) {
   return from ? `…${text.slice(from, at + AROUND * 2).replace(/^\S*\s/, "")}` : text.slice(0, at + AROUND * 2);
 }
 
-const DAY_MS = 86_400_000;
 const LINK = /https?:\/\/\S/i;
 const IMAGE = /\[image [^\]]*\]/;
 
@@ -32,16 +31,20 @@ const isOpen = (state) => !["done", "archived"].includes(state);
 
 /** Whether a message is what the operators ask for, but not where it is. */
 function testOf(pieces, zone) {
-  const tests = pieces.map(({ name, value }) => {
-    if (name === "from") return ({ author }) => plain(author) === plain(value);
-    if (name === "has") return ({ content }) => (value.toLowerCase() === "link" ? LINK : IMAGE).test(content.text);
-    const start = ["before", "after", "on"].includes(name) ? dayOf(value, zone) : undefined;
-    if (name === "before") return ({ at }) => at < start;
-    if (name === "after") return ({ at }) => at >= start + DAY_MS;
-    if (name === "on") return ({ at }) => at >= start && at < start + DAY_MS;
-    return () => true;
-  });
-  return (message) => tests.every((test) => test(message));
+  const { from, has, since = 0, until = Infinity } = askedBy(pieces, zone);
+  return ({ author, at, content }) => from.every((name) => plain(author) === name) && has.every((what) => (what === "link" ? LINK : IMAGE).test(content.text)) && at >= since && at < until;
+}
+
+/** What the operators ask of what was written, but not where it is: by whom, with what, and between which instants. */
+function askedBy(pieces, zone) {
+  const asked = { from: [], has: [] }; // `since` and `until` only if a day is asked for: a plugin gets it as JSON
+  for (const { name, value } of pieces) {
+    if (name === "from") asked.from.push(plain(value));
+    if (name === "has") asked.has.push(value.toLowerCase());
+    if (name === "after" || name === "on") asked.since = Math.max(asked.since ?? 0, dayOf(value, zone, name === "after" ? 1 : 0));
+    if (name === "before" || name === "on") asked.until = Math.min(asked.until ?? Infinity, dayOf(value, zone, name === "on" ? 1 : 0));
+  }
+  return asked;
 }
 
 /**
@@ -66,9 +69,9 @@ function messagesWith(guri, places, words, test) {
 }
 
 /** What one plugin finds, which fails alone. */
-async function foundBy({ path, finds, run }, q, who) {
+async function foundBy({ path, finds, run }, q, who, asked) {
   try {
-    return { title: finds, items: (await run({ q }, who)).slice(0, q ? MOST : Infinity) }; // without words it is the list of all of them
+    return { title: finds, items: (await run({ q, ...asked }, who)).slice(0, q ? MOST : Infinity) }; // without words it is the list of all of them
   } catch (error) {
     console.error(`${path}: ${error.message}`);
     return { title: finds, items: [] };
@@ -79,7 +82,7 @@ async function foundBy({ path, finds, run }, q, who) {
  * @param {import("./guri.js").Guri} guri
  * @param {string} q words, and operators of operators.js
  * @param {import("./guri.js").Who} who
- * @param {number} [zone] what getTimezoneOffset() gives where the person is, for the days of the operators
+ * @param {string} [zone] the one of the person, like Europe/Madrid, for the days of the operators
  * @returns {Promise<{ title: string, items: { channel: number, message?: number, title: string, text?: string, where?: string, at?: number }[] }[]>} by kind, without the ones that have nothing
  */
 export async function search(guri, q, who, zone) {
@@ -88,10 +91,12 @@ export async function search(guri, q, who, zone) {
   if (unknown || !words.length && !pieces.length) return [];
   const finders = [...guri.paths.values()].filter(({ finds }) => finds);
   const kept = pieces.find(({ name, value }) => name === "in" && guri.views().some((view) => view.in === plain(value)));
-  if (kept) { // only what the plugin of that view finds: it knows no other operator
+  if (kept) { // only what the plugin of that view finds: it has no other place, and no state of a chat
     const { path } = guri.views().find((view) => view.in === plain(kept.value));
     const finder = finders.find((one) => one.path === `${path}/search`);
-    return pieces.length > 1 || !finder ? [] : [await foundBy(finder, written, who)].filter(({ items }) => items.length);
+    const others = pieces.filter((one) => one !== kept);
+    if (!finder || others.some(({ name }) => name === "in" || name === "is")) return [];
+    return [await foundBy(finder, written, who, others.length ? askedBy(others, zone) : {})].filter(({ items }) => items.length);
   }
   const found = pieces.length ? [] : await Promise.all(finders.map((one) => foundBy(one, written, who)));
   const places = await placesFor(guri, who, pieces);

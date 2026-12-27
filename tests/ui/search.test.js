@@ -39,5 +39,12 @@ test("an operator becomes a piece that can be removed, and the wiki is searched 
   await until(async () => (await found()).some((one) => one.startsWith("Museums")), "the pages are there");
   await press("Backspace");
   await gone(".places .piece");
+  await type("fr");
+  await until(async () => (await found()).includes("from:who wrote it"), "it is offered");
+  await press("Tab");
+  await until(async () => await written() === "from:", "Tab completes the name");
+  await has(".places .option", "from:@emilia");
+  await press("Tab");
+  await has(".places .piece", "from:");
   expect(errors).toEqual([]);
 });

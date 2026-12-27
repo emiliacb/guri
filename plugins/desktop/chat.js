@@ -306,6 +306,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     found: () => navigation.finish(window.field("find").text),
     leave: () => navigation.leave(),
     unpiece: (at) => navigation.drop(at),
+    complete: () => navigation.complete() || navigation.type(window.field("find").text, 1), // without an operator to complete, Tab goes down
     name: () => navigation.finish(window.field("naming").text),
     unname: () => navigation.leave(),
     word: (i) => navigation.pick(i),

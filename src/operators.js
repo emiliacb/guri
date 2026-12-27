@@ -11,15 +11,37 @@ const TOKENS = /(?:[^\s'"]+|'[^']*'?|"[^"]*"?)+/g;
 /** Some keyboards put an @ before what follows it, so @from: is the same as from:. */
 const OPERATOR = new RegExp(`^@?(${Object.keys(OPERATORS).join("|")}):(.*)$`, "i");
 
+/** What the clocks of a zone say at an instant, as if it was of UTC. Without a zone, or with one that is not there, the one of this computer. */
+function clockIn(zone) {
+  const how = { hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" };
+  let format;
+  try {
+    format = new Intl.DateTimeFormat("en-US", { ...how, timeZone: zone });
+  } catch {
+    format = new Intl.DateTimeFormat("en-US", how);
+  }
+  return (at) => {
+    const { year, month, day, hour, minute, second } = Object.fromEntries(format.formatToParts(at).map(({ type, value }) => [type, Number(value)]));
+    return Date.UTC(year, month - 1, day, hour, minute, second);
+  };
+}
+
 /**
- * When a day starts, or nothing if it is not one. `zone` is what getTimezoneOffset() gives where the person is.
+ * When a day starts where the person is, or nothing if it is not one. A change of the clock makes some days shorter or longer than others.
  * @param {string} value like 2026-03-09, today or yesterday
+ * @param {string} [zone] the one of the person, like Europe/Madrid
+ * @param {number} [later] how many days after that one
  */
-export function dayOf(value, zone = new Date().getTimezoneOffset(), now = Date.now()) {
+export function dayOf(value, zone, later = 0, now = Date.now()) {
   const word = value.toLowerCase();
-  const today = Math.floor((now - zone * 60_000) / DAY_MS) * DAY_MS;
-  const at = word === "today" ? today : word === "yesterday" ? today - DAY_MS : /^\d{4}-\d\d-\d\d$/.test(word) ? Date.parse(word) : NaN;
-  return Number.isNaN(at) ? undefined : at + zone * 60_000;
+  const clock = clockIn(zone);
+  const today = Math.floor(clock(now) / DAY_MS) * DAY_MS;
+  const named = word === "today" ? today : word === "yesterday" ? today - DAY_MS : /^\d{4}-\d\d-\d\d$/.test(word) ? Date.parse(word) : NaN;
+  if (Number.isNaN(named)) return undefined;
+  const midnight = named + later * DAY_MS; // as if it was of UTC
+  // The offset of the zone at that instant, and not the one of today. Where the clock skips midnight, the day starts after it.
+  const found = [-DAY_MS, DAY_MS].map((near) => midnight - (clock(midnight + near) - (midnight + near))).filter((at) => clock(at) >= midnight);
+  return Math.min(...found);
 }
 
 /** The operator that a word is, also while its value is not written. */

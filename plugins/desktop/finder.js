@@ -3,7 +3,7 @@ import { marked, operatorText } from "guri/ui";
 import { FLOATING, away, choiceNode, col, dialog, icon, row, text } from "./elements.js";
 import { signs } from "./keys.js";
 
-const KEYS = { up: ["step", -1], down: ["step", 1], tab: ["step", 1], escape: ["leave"] };
+const KEYS = { up: ["step", -1], down: ["step", 1], tab: ["complete"], escape: ["leave"] };
 const findField = ({ start }, hint, props) => ({ t: "field", key: "find", value: start, picked: !/[@#/]$/.test(start), color: "text", line: 17, pt: 1, grow: 1, basis: 0, hint, label: hint, submit: ["found"], keys: KEYS, ...props });
 /** An operator of the search that is complete, which a click takes away. */
 const pieceNode = (piece, at) => row({ key: `piece ${at}`, h: 24, pl: 8, pr: 6, gap: 4, radius: 6, fill: "hover", hover: "selected", role: "button", label: `Remove ${operatorText(piece)}`, do: ["unpiece", at] }, text(operatorText(piece), { size: 13, cut: true, shrink: true }), icon("x", { size: 12 }));

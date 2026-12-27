@@ -3,11 +3,11 @@ import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, canPin, createApp, createNavigation, createPreviews, machineLines, operatorText, pagesOf, pagesPath, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
+import { MODES, canPin, createApp, createNavigation, createPreviews, machineLines, pagesOf, pagesPath, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { areasAt, centerRows, linkRows, markLinks, roomOf } from "./center.js";
 import { createDrag } from "./drag.js";
-import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
+import { accountRows, drawerRows, inputRows, pieceRows, questionRows } from "./drawer.js";
 import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
 import { hitsOf, rowOf, textOf } from "./hits.js";
@@ -184,6 +184,7 @@ function openScreen(app, attach, { saved, save }) {
     if (key === "up" || key === "down") navigation.type(line.text, key === "up" ? -1 : 1);
     else if ((part === "\x7f" || part === "\b") && !line.text && small.pieces?.length) navigation.drop();
     else if (key === "enter") navigation.finish(line.text);
+    else if (key === "tab") navigation.complete();
     else if (key === "escape") navigation.leave();
     else if (key.includes("+") && navigation.shortcuts.read(key)) navigation.press(key);
     else {
@@ -272,8 +273,8 @@ function openScreen(app, attach, { saved, save }) {
     center.seen(); // it goes to the heading of the link that was followed
     const view = center.shown();
     const field = small?.place && lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint);
-    const pieces = small?.pieces?.map((piece) => `${paint(7, ` ${operatorText(piece)} `)} `).join("") ?? "";
-    const label = field ? `${pieces}${small.missing ? paint("4;31", field) : field}  ` : labelOf(asking ? "token" : app.titleOf(state.channel ?? state.to));
+    const pieces = pieceRows(small?.pieces ?? [], width, (at) => { navigation.drop(at); redraw(); });
+    const label = field ? `${small.missing ? paint("4;31", field) : field}  ` : labelOf(asking ? "token" : app.titleOf(state.channel ?? state.to));
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
     const writing = !asking && writesPage() && { text: written, at: editor.cursor, save: () => editing.save(editor.line.replaceAll(NEWLINE, "\n")), cancel: () => editing.cancel() };
@@ -285,9 +286,9 @@ function openScreen(app, attach, { saved, save }) {
     const { items, chosen } = navigation.drawer();
     const marked = selection.text();
     const asks = navigation.question.shown();
-    const free = Math.max(0, height - size - 3 - quoted.length);
+    const free = Math.max(0, height - size - 3 - quoted.length - pieces.length);
     const options = asking ? accountRows(asking, width, navigation.press).slice(0, free) : items.length ? drawerRows(items, chosen, free, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : asks && !view ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : [];
-    options.push(...quoted);
+    options.push(...quoted, ...pieces);
     const room = Math.max(0, height - size - 2 - options.length);
 
     const chosenId = view ? undefined : center.chosen();

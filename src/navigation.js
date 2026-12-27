@@ -438,6 +438,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   const api = {
     ...drawn,
+    /** Tab in the search. @returns {boolean} whether it completed an operator */
+    complete() {
+      const isDone = seeker.complete();
+      if (isDone) redraw();
+      return isDone;
+    },
     /**
      * @param {string} pressed up, down, left, right, enter, tab, escape, a combination like ctrl+k, or anything else for what is typed
      * @returns {boolean} false if it is for the text

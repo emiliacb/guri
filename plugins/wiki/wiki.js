@@ -98,8 +98,15 @@ function linksTo(read, pages, { id }) {
   return read.filter(({ page, text }) => page.id !== id && isTo(text)).map(({ page, text }) => ({ title: page.title, text: oneLine(text.replace(/^ *```[\s\S]*?^ *```/gm, "").split("\n").find(isTo) ?? ""), link: page.link }));
 }
 
-/** The pages that have all those words, first the ones that have them in their name. Without words, all of them, the ones that the person opened last first. */
-export async function search({ q }, who) {
+/**
+ * The pages that have all those words, first the ones that have them in their name. Without words, all of them, the ones that the person opened
+ * last first. The operators of a search also ask who wrote a part of it (`from`), what it has (`has`) and when it last changed.
+ */
+export async function search({ q, from = [], has = [], since, until }, who) {
+  /** Whether a page is what they ask for. */
+  const fits = ({ text, parts, changed }) => [from].flat().every((name) => parts.some(({ author }) => author.toLowerCase() === name))
+    && [has].flat().every((what) => (what === "link" ? /https?:\/\/\S/i : /\[image [^\]]*\]/).test(text))
+    && !(since && !(changed?.at >= since)) && !(until !== undefined && !(changed?.at < until));
   const words = wordsIn(q);
   if (!words.length && q !== "") return []; // only a search with its operator and nothing else asks for all of them
   const { opened } = keptOf(who);
@@ -107,8 +114,9 @@ export async function search({ q }, who) {
   const pages = inUse(await pagesFor(who));
   return (words.length ? pages : pages.filter(({ path }) => path !== ROOT).sort((a, b) => rank(a) - rank(b))).flatMap((page) => {
     const { id: channel, path, title } = page;
-    const text = oneLine(bodyOf(page).text);
-    if (!hasAll(words, `${path}\n${text}`)) return [];
+    const body = bodyOf(page);
+    const text = oneLine(body.text);
+    if (!hasAll(words, `${path}\n${text}`) || !fits(body)) return [];
     return [{ channel, path, title, where: path === ROOT ? "" : titleOf(path.slice(0, path.lastIndexOf("/"))), text: excerptOf(words, text) }];
   }).sort((a, b) => words.length && hasAll(words, b.title) - hasAll(words, a.title));
 }

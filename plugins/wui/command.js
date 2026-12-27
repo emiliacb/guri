@@ -38,11 +38,7 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
       event.preventDefault();
       return navigation.drop();
     }
-    const { items, chosen } = navigation.drawer();
-    if (event.key === "Tab" && !event.shiftKey && (items[chosen]?.piece || items[chosen]?.writes)) { // it completes an operator
-      event.preventDefault();
-      return navigation.pick(chosen);
-    }
+    if (event.key === "Tab" && !event.shiftKey && navigation.complete()) return event.preventDefault(); // otherwise it goes on as always
     const isEarly = event.key === "Enter" && !event.isComposing && input.value !== typed; // the list on the screen is still the one of before
     if (event.key !== "Escape" && !isEarly) return;
     event.stopPropagation(); // the first one closes it, even with something written
