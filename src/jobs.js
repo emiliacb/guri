@@ -17,8 +17,11 @@ export const isOver = (task) => ["done", "archived"].includes(task?.state);
 export const isMet = (task) => isOver(task) && task.result !== undefined;
 const endOf = (task) => task.state === "done" ? "Goal met" : [isMet(task) ? "Goal met, archived" : "Archived", task.step].filter(Boolean).join(" ");
 
-/** The second line of a task: what it asks, what is being done or how it ended. */
-export const lineOf = (task) => (isOver(task) ? endOf(task) : task.state === "needs" ? task.needs?.text : task.until ? `${task.step} ${when(task.until)}` : task.step) ?? "";
+/** The second line of a task: what it asks, how it ended, or what is being done and where. A screen can say the `step` its own way. */
+export function lineOf(task, said = task.until ? `${task.step} ${when(task.until)}` : task.step) {
+  if (isOver(task)) return endOf(task);
+  return task.state === "needs" ? task.needs?.text ?? "" : [said, task.host].filter(Boolean).join(" · ");
+}
 
 /**
  * What goes over a conversation: its name in `parts`, each one with the channel that it opens, its `goal`, and where a task was `asked`.
@@ -33,7 +36,7 @@ export function headOf(places, channel, views = []) {
     return { title: title === path ? last : title, id: places.find((one) => one.name === path)?.id };
   });
   const from = task && byId(places, task.from);
-  return { parts, goal: goal && `${task && isOver(task) ? endOf(task) : "Goal"}: ${line(goal)}`, asked: from && { id: from.id, title: `Asked in ${titleOf(views, from.name)}` } };
+  return { parts, goal: goal && [`${task && isOver(task) ? endOf(task) : "Goal"}: ${line(goal)}`, task?.host && `Runs in ${task.host}`].filter(Boolean).join(" · "), asked: from && { id: from.id, title: `Asked in ${titleOf(views, from.name)}` } };
 }
 
 /**

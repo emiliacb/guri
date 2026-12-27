@@ -315,7 +315,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     } else if (key === "ctrl+x") center.pick();
     else if (key === "ctrl+o" && !covers) {
       if (menu) menu();
-      else sides.menu(undefined, center.page() ?? state.channel);
+      else sides.menu(undefined, center.page() ?? state.channel ?? state.to);
     } else return pressText(key);
     return true;
   }
@@ -351,6 +351,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
     try {
       const place = readPlace(text);
+      const { title, missing } = (state.hosts[state.channel ?? state.to] && app.host(state.channel ?? state.to)) || {};
+      if (missing && text && !place && !text.startsWith("/")) throw new Error(`${title} cannot be used now: ${missing}. Choose another place to run it`);
       const quoted = text && !place && !text.startsWith("/") ? quoting.take() : undefined;
       if (state.channel === null && text && !place) {
         if (!app.placeName(state.to)) {

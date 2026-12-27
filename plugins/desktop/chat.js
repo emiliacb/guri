@@ -299,6 +299,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       if (message || what !== "start") edits.act(what, message);
     },
     me: () => menu.open(state.person, () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
+    host: () => menu.open("Run it in", () => [app.hosts(state.channel ?? state.to)], { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {
       navigation.choose("right", path || undefined);
