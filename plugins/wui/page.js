@@ -354,8 +354,7 @@ function openChat(app) {
     work.follow();
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused()));
     const { left, right } = sidebars;
-    const isDouble = view?.kind === "board" && !right.focused(); // the right one has the same as a board
-    top.update(sides.update({ left, right }, isDouble), covers ? view : undefined);
+    top.update(sides.update({ left, right }), covers ? view : undefined);
     waiting.update();
     question.update();
     quoting.update();

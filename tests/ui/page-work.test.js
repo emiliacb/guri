@@ -136,6 +136,12 @@ test("one that failed says it and how to go on", async () => {
   expect(answers.pop()).toEqual({ id: 79, answers: ["Try again"] });
 });
 
+test("one that waits for a time says it, and nothing has to be done with it", async () => {
+  work({ mail: { agent: "guri", state: "waiting", step: "Waits until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
+  await has("#right .job", "Waits until 31 Jan");
+  expect(await value('document.querySelector("#right").innerText.match(/Needs attention[^]*?Waiting/)[0].includes("mail")')).toBe(false);
+});
+
 test("the one that works is stopped or archived in its row", async () => {
   await click("#right .job .open", "header");
   await click("#right .job.current [aria-label='What to do with it']");
