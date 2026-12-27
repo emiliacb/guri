@@ -26,8 +26,8 @@
 
 @media (max-width: 759.98px), (pointer: coarse) { .kind { height: 40px; } }
 @media (max-width: 759.98px) { /* where the title goes with the text */
-  .page-bar { position: sticky; z-index: 1; top: calc(8px - var(--over)); margin: 0 0 6px; }
-  .wiki header:has(~ .writing) .page-bar { top: calc(56px - var(--over)); }
+  :root:not([data-phone]) .page-bar { position: sticky; z-index: 1; top: calc(8px - var(--over)); margin: 0 0 6px; box-shadow: 0 0 0 8px var(--back); }
+  :root:not([data-phone]) .wiki header:has(~ .writing) .page-bar { top: calc(56px - var(--over)); }
   .of-pages:has(.writable) { scroll-padding-top: 116px; }
 }
 [data-phone] .page-bar { position: fixed; z-index: 2; inset: auto 0 calc(100dvh - var(--height) + var(--low)); margin: 0; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
