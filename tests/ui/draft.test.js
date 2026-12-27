@@ -70,6 +70,33 @@ test("a name is completed in the middle of a text, and that can be undone", asyn
   await put("");
 });
 
+test("a link to a page is completed, with its headings and the text that is shown, and Enter does not send it", async () => {
+  const { join } = await guri.call("POST /wiki/pages", { name: "Kitchen" }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel: join, text: "# Pots\n\n# Knives" }, { person: "emilia" });
+  const listed = (text) => until(async () => (await value('document.querySelector(".rubric-options:popover-open")?.innerText'))?.includes(text), `${text} is offered`);
+  await type("see ");
+  for (const letter of "[[kit") await type(letter);
+  expect(await draft()).toBe("see [[kit]]");
+  await listed("Kitchen");
+  await press("Enter", "\r");
+  expect(await draft()).toBe("see [[Kitchen]]");
+  await press("ArrowLeft");
+  await press("ArrowLeft");
+  for (const letter of "#kn") await type(letter);
+  await listed("Knives");
+  await press("Enter", "\r");
+  await press("ArrowLeft");
+  await press("ArrowLeft");
+  await type("|");
+  await listed("Text shown");
+  await type("the sharp ones");
+  await press("Enter", "\r");
+  await type(".");
+  await press("Enter", "\r");
+  await sent("see [[Kitchen#Knives|the sharp ones]].");
+  await until(() => value('[...document.querySelectorAll("#thread .page-link")].some((one) => one.textContent === "the sharp ones")'), "only the words");
+});
+
 test("where nothing can be written, no key changes the draft", async () => {
   await type("one");
   await type(" two");
@@ -127,5 +154,16 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.ask({ do: "key", key: "backspace" });
   await desktop.ask({ do: "key", key: "enter" });
   await sent("@guri h");
+  const letters = async (text) => { for (const letter of text) await desktop.ask({ do: "write", text: letter }); };
+  await letters("[[kit");
+  await until(() => desktop.said("answer")?.card?.options?.[0]?.title === "Kitchen", () => `the page is offered: ${JSON.stringify(desktop.sent.filter(({ answer, plugin }) => answer || plugin))} ${desktop.text("draft")}`);
+  await desktop.ask({ do: "key", key: "enter" });
+  await desktop.ask({ do: "key", key: "left" });
+  await desktop.ask({ do: "key", key: "left" });
+  await letters("#po");
+  await until(() => desktop.said("answer").card.options?.[0]?.title === "Pots", "the heading is offered");
+  await desktop.ask({ do: "key", key: "enter" });
+  await desktop.ask({ do: "key", key: "enter" });
+  await sent("[[Kitchen#Pots]]");
   desktop.close();
 });
