@@ -3,6 +3,7 @@ import { createPanel, isLink, saidApart, when } from "guri/ui";
 import { LOW, avatar, button, col, icon, iconButton, linkText, longField, row, text } from "./elements.js";
 import { signs } from "./keys.js";
 import { LIGHTS } from "./left.js";
+import { WIDTH } from "./views.js";
 
 const ICONS = { profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 const LINE = { sides: [1, 0, 0, 0], pt: 13, minh: 51 };
@@ -236,7 +237,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
             row({ key: `section ${name}`, h: 32, px: 8, gap: 8, radius: 8, wide: true, group: true, hover: name === section?.name ? "selected" : "hover", role: "button", label: title, do: ["set", "section", name], ...(name === section?.name && { fill: "selected" }) }, row({ w: 20, center: true }, icon(ICONS[name] ?? "sliders", { size: 15, color: "faint" })), text(title, { weight: name === section?.name ? 500 : 400, color: name === section?.name ? "text" : "quiet", lit: "text" })),
           ]))),
         col({ key: `settings ${section?.name}`, scroll: "y", grow: 1, basis: 0, tall: true, middle: true, pl: 21, pr: 20, pt: 44, pb: 44 },
-          col({ maxw: 640, wide: true },
+          col({ maxw: WIDTH, wide: true },
             error && text(error, { size: 13, color: "bad", wrap: true, role: "status" }),
             section && [text(section.title, { size: 22, line: 29.7, weight: 600, track: -0.02, role: "heading" }), section.help && text(section.help, { color: "quiet", wrap: true }), section.groups.map((group, i) => groupNodes(section, group, i))])));
     },
