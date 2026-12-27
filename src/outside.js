@@ -40,7 +40,7 @@ export async function turnInside(guri, path, id, open, who) {
     if (news.fatal) fatal = new Fatal(news.fatal);
     // It is said in the state of the machine, if its host has where.
     const note = path.replace(/turn$/, "note");
-    if (news.note !== undefined && guri.paths.has(note)) await guri.call(note, { text: news.note }, inside).catch(() => {});
+    if (news.note !== undefined && guri.paths.has(note)) await guri.call(note, { text: news.note, ran: news.ran }, inside).catch((error) => { if (news.ran) throw error; }); // the host has to keep that it ran
     if (!n) return;
     if (answers.has(n) && Bun.peek.status(answers.get(n)) === "pending") return; // it asks again while it waits
     // A request to the API does not wait for the step that is being asked. One that comes again to a gateway that opened in the middle may have been done.
@@ -56,7 +56,8 @@ export async function turnInside(guri, path, id, open, who) {
 
   const files = SENT.map((name) => `echo ${Buffer.from(readFileSync(join(guri.plugins.root, "src", name))).toString("base64")} | base64 -d > ${folder}/${name}`);
   files.push(`echo ${Buffer.from(JSON.stringify(RELEASE)).toString("base64")} | base64 -d > ${folder}/nono.json`);
-  const command = sh([`mkdir -p ${folder}`, `chmod 700 ${folder}`, ...files, `exec node ${folder}/${SENT[0]}`].join(" && "));
+  const clean = 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:"$PATH"; unset NODE_OPTIONS'; // no program here is one that an agent put somewhere
+  const command = sh(`${clean}; ${[`mkdir -p ${folder}`, `chmod 700 ${folder}`, ...files, `exec node ${folder}/${SENT[0]}`].join(" && ")}`);
   const closing = guri.stopping.promise.then(async () => {
     await Promise.allSettled(answers.values()); // a step that is on its way is saved
     throw new Error("the gateway is closing");

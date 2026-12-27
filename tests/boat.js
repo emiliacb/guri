@@ -51,7 +51,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     look(box);
   }
 
-  const start = (box, command, env, more) => Bun.spawn(["/bin/bash", "-c", TOOLS + command.replaceAll("/home/user", box.home).replaceAll("/home/guri", `${box.home}/guri`)], { cwd: box.home, env: { ...env, PATH: `${join(root, "bin")}:/usr/bin:/bin` }, stdout: "pipe", stderr: "pipe", ...more });
+  const start = (box, command, env, more) => Bun.spawn(["/bin/bash", "-c", TOOLS + command.replaceAll("/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", `${join(root, "bin")}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`).replaceAll("/home/*|/tmp/*|/var/tmp/*|/dev/shm/*", `${box.home}/*`).replaceAll("/home/user", box.home).replaceAll("/home/guri", `${box.home}/guri`)], { cwd: box.home, env: { ...env, PATH: `${join(root, "bin")}:/usr/bin:/bin` }, stdout: "pipe", stderr: "pipe", ...more });
 
   /** One in the background, which keeps all that it writes. */
   function detach(box, { command, env }) {

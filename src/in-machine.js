@@ -49,7 +49,7 @@ const kill = ({ pid }) => { try { process.kill(-pid, "SIGKILL"); } catch {} }; /
 /** nono if this machine can have it, which is told once: without it the turn goes on as without it. */
 async function protection() {
   try {
-    const guard = await protect(JSON.parse(readFileSync(join(folder, "..", "nono.json"), "utf8")), folder);
+    const guard = await protect(JSON.parse(readFileSync(join(folder, "..", "nono.json"), "utf8")), folder, process.env.GURI_NONO === "ran");
     tellNote();
     return guard;
   } catch (error) {
@@ -62,7 +62,7 @@ async function protection() {
 
 /** Says in the state of the machine whether the keys are hidden from the agent, or why not. */
 function tellNote(why) {
-  process.stdout.write(`${JSON.stringify({ note: why ? `The keys are not hidden from this agent here: ${why}` : "" })}\n`);
+  process.stdout.write(`${JSON.stringify({ note: why ? `The keys are not hidden from this agent here: ${why}` : "", ran: !why })}\n`);
 }
 
 /** The same as runProgram() in gateway.js. */

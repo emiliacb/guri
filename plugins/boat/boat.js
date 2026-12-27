@@ -82,7 +82,7 @@ function remember(who, id, until) {
   const memory = memoryOf(who.dir);
   const key = keyOf(who);
   const before = memory.machines[key];
-  const now = id && { id, until: until ?? (before?.id === id ? before.until : undefined) };
+  const now = id && { ...(before?.id === id && before), id, until: until ?? (before?.id === id ? before.until : undefined) };
   if (before?.id !== now?.id || before?.until !== now?.until) writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: now } }));
 }
 
@@ -446,9 +446,13 @@ export async function wake(_, who) {
   await sayStop(who);
 }
 
-/** host/boat/note: what a turn says of its machine, which is shown while it is on. */
-export async function note({ text }, who) {
+/** host/boat/note: what a turn says of its machine, which is shown while it is on, and whether nono runs in it, which is kept. */
+export async function note({ text, ran }, who) {
   const machine = machineOf(who);
+  const memory = memoryOf(who.dir);
+  const key = keyOf(who);
+  const saved = memory.machines[key];
+  if (ran && saved && !saved.nono) writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: { ...saved, nono: true } } }));
   machine.note = text || machine.note; // a turn without nono can leave a program that runs, so it is said until the machine stops
   if (machine.now?.state === "on") await tell(who, machine, "on", { text: machine.gone ?? machine.note });
 }
@@ -469,7 +473,12 @@ export function list(_, { dir }) {
 
 const OLD = "/home/guri/workspace"; // where the machines that are there since before the whole turns have the files of the agent
 const MOVE = `[ -e ${HOME}/workspace ] || ! sudo test -d ${OLD} || { sudo chown -R user: ${OLD} && sudo mv -n ${OLD} ${HOME}/workspace; } || [ -e ${HOME}/workspace ] || { echo "the files of ${OLD} could not be moved" >&2; exit 1; }`;
-const IN_WORKSPACE = `export HOME=${HOME}; ${MOVE}; mkdir -p ${HOME}/workspace && cd ${HOME}/workspace || exit 1`;
+// The programs that run outside of the sandbox of a turn, with its keys, are the ones of the system, not ones that an agent put somewhere.
+const CLEAN = "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:\"$PATH\"; unset NODE_OPTIONS BASH_ENV";
+const WRITABLE = "/home/*|/tmp/*|/var/tmp/*|/dev/shm/*"; // by the agent
+/** Leaves in `bin` the whole path of a program that gets a key, or ends if the agent could have put it there. */
+const safe = (name) => `bin=$(command -v ${quote(name)}) && for one in "$bin" "$(readlink -f "$bin")"; do case $one in ${WRITABLE}) false ;; /*) ;; *) false ;; esac || { echo "$one can be written by the agent, so it gets no key" >&2; exit 1; }; done || { echo ${quote(`${name} is not there to run`)} >&2; exit 1; }`;
+const IN_WORKSPACE = `${CLEAN}; export HOME=${HOME}; ${MOVE}; mkdir -p ${HOME}/workspace && cd ${HOME}/workspace || exit 1`;
 const quote = (word) => `'${word.replaceAll("'", "'\\''")}'`;
 
 /** host/boat/run. `Program` in src/gateway.js says what it takes and returns. */
@@ -487,11 +496,11 @@ async function runThere({ command, env, input, seconds, maxChars, home }, who) {
   if (Buffer.byteLength(input ?? "") > MAX_INPUT) throw new Fatal("Boat takes 5 MB for a program, and this conversation with its images is bigger");
   const limit = Math.min(seconds, MAX_SECONDS);
   const place = home
-    ? `umask 077; home=$(mktemp -d) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`
+    ? `${CLEAN}; ${safe(command[0])}; umask 077; home=$(mktemp -d) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`
     : IN_WORKSPACE;
   const mark = `run-${crypto.randomUUID()}`;
   // The inner cat waits for whoever still has the output, and timeout stops them all. The machine keeps only the end of it, in bytes.
-  const program = `timeout -s KILL ${limit} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' ${mark} ${command.map(quote).join(" ")}${input === undefined ? " </dev/null" : ""}`;
+  const program = `timeout -s KILL ${limit} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' ${mark} ${command.map((word, at) => home && !at ? '"$bin"' : quote(word)).join(" ")}${input === undefined ? " </dev/null" : ""}`;
   const script = `/bin/bash -c ${quote(`${place}; ${maxChars ? `${program} | tail -c ${maxChars * 4}; exit \${PIPESTATUS[0]}` : program}`)}`;
 
   for (let tries = 1; ; tries++) {
@@ -519,7 +528,8 @@ export async function turn({ command, listener }, who) {
   const id = await up(who, TURN_SECONDS, true);
   who.signal?.throwIfAborted();
   const machine = machineOf(who);
-  const { processId } = await ask(who, "POST", `/sandboxes/${id}/commands`, { command: `/bin/bash -c ${quote(`${IN_WORKSPACE}; exec ${command.map(quote).join(" ")}`)}`, detached: true });
+  const ran = memoryOf(who.dir).machines[keyOf(who)]?.nono; // then a turn does not go on without it, whatever fails
+  const { processId } = await ask(who, "POST", `/sandboxes/${id}/commands`, { command: `/bin/bash -c ${quote(`${IN_WORKSPACE}; export GURI_NONO=${ran ? "ran" : ""}; exec ${command.map(quote).join(" ")}`)}`, detached: true });
   const program = `/sandboxes/${id}/commands/${processId}`;
   const next = { stdoutOffset: 0, stderrOffset: 0 };
   let [line, errors, cuts, ended, asked, code] = ["", "", 0, false, Date.now()];

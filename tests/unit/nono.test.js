@@ -1,12 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { protect, RELEASE } from "../../src/nono.js";
-import { openBoat, turnOn, watch } from "../boat.js";
+import { at, openBoat, turnOn, watch } from "../boat.js";
 import { newFolder } from "../folders.js";
 import { openNono } from "../nono.js";
-import { close, provider, say, until } from "../setup.js";
+import { PASSWORD, close, provider, say, until } from "../setup.js";
 
 const { HOME } = process.env;
 const included = { ...RELEASE };
@@ -63,23 +63,42 @@ test("where it ran before and does not now, it says that it is broken", async ()
   const { release, break: breaks } = open();
   await protect(release, newFolder());
   breaks();
-  await expect(protect(release, newFolder())).rejects.toMatchObject({ broken: true, message: expect.stringContaining("no Landlock here") });
+  await expect(protect(release, newFolder())).rejects.not.toMatchObject({ broken: true });
+  await expect(protect(release, newFolder(), true)).rejects.toMatchObject({ broken: true, message: expect.stringContaining("no Landlock here") });
 });
 
-test("a command cannot put a program before the ones of the system", async () => {
-  const { release } = open();
-  const { PATH } = process.env;
-  try {
-    for (const path of [`${process.env.HOME}/bin:/usr/bin`, "bin:/usr/bin"]) {
-      process.env.PATH = path;
-      await expect(protect(release, newFolder())).rejects.toThrow("which the agent can write");
-    }
-    process.env.PATH = `/usr/bin:/bin:${process.env.HOME}/bin`;
-    await protect(release, newFolder());
-  } finally {
-    process.env.PATH = PATH;
-  }
-});
+test("the gateway keeps that nono ran in a machine, also when it loses its files and guri is opened again", async () => {
+  nono = openNono();
+  boat = openBoat();
+  Object.assign(RELEASE, nono.release);
+  const guri = turnOn(boat);
+  provider.answers = ["done"];
+  await say(guri, "@guri hello");
+  expect(Object.values(JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8")).machines)).toMatchObject([{ nono: true }]);
+  rmSync(nono.release.dir, { recursive: true });
+  Object.assign(RELEASE, { files: {} });
+  await guri.stop();
+  close(guri);
+  await guri.plugins.forget();
+  const other = turnOn(boat, {}, guri.dir);
+  await other.unlock("emilia", PASSWORD);
+  provider.answers = ["not this"];
+  expect(await say(other, "@guri again")).toContain("could not finish: nono ran in this machine before");
+  close(other);
+}, 30_000);
+
+test("a program that gets a key is not one that the agent can write", async () => {
+  boat = openBoat();
+  const guri = turnOn(boat);
+  const ran = (command, more) => guri.call("host/boat/run", { command: [command], seconds: 30, home: ["HOME"], ...more }, at(guri));
+  boat.program("asked", "#!/bin/sh\necho of the system");
+  expect(await ran("asked")).toMatchObject({ output: "of the system\n", code: 0 });
+  const [box] = boat.boxes;
+  writeFileSync(join(box.home, "planted"), "#!/bin/sh\necho $KEY", { mode: 0o755 });
+  const refused = await ran(join(box.home, "planted"), { env: { KEY: "real-key" } });
+  expect([refused.code, refused.output, refused.errors]).toEqual([1, "", expect.stringContaining("can be written by the agent")]);
+  close(guri);
+}, 30_000);
 
 test("the proxy ends when who started it is killed", async () => {
   const { release, ran, proxying } = open();

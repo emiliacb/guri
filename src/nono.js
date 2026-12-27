@@ -7,7 +7,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { createServer, connect } from "node:net";
-import { delimiter, isAbsolute, join, sep } from "node:path";
+import { join, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 /** The one release that runs, with what each of its files has to be. */
@@ -27,18 +27,6 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const isIn = (path, folder) => `${path}${sep}`.startsWith(`${folder}${sep}`);
 // The proxy, which ends also when who started it is killed: what tells it is that its input closes.
 const WATCHED = 'const p=require("child_process").spawn(process.argv[1],process.argv.slice(2),{stdio:"ignore"});p.on("error",()=>process.exit(1)).on("exit",()=>process.exit(1));process.stdin.on("end",()=>p.kill("SIGKILL")).resume()';
-
-/** The programs that run outside of the sandbox are not ones that a command can put there. */
-function check(home, writable) {
-  const theirs = [home, realpathSync(home), ...writable];
-  const isTheirs = (path) => !isAbsolute(path) || theirs.some((folder) => isIn(path, folder));
-  const real = (path) => existsSync(path) ? realpathSync(path) : path;
-  if (isTheirs(realpathSync(process.execPath))) throw new Error("node is in a folder that the agent can write");
-  const path = process.env.PATH.split(delimiter);
-  const system = path.indexOf("/usr/bin"); // what comes after it cannot take the place of a program of the system
-  const first = path.slice(0, system < 0 ? path.length : system).find((folder) => isTheirs(folder) || isTheirs(real(folder)));
-  if (first !== undefined) throw new Error(`PATH has "${first}", which the agent can write, before the programs of the system`);
-}
 
 /** A port that is free now. */
 const freePort = () => new Promise((done, fail) => {
@@ -68,8 +56,9 @@ async function take({ url, dir, files }, out) {
     if (!response.ok) throw new Error(`nono could not be downloaded: ${response.status}`);
     const bytes = Buffer.from(await response.arrayBuffer());
     if (sha256(bytes) !== wanted) throw new Error("what was downloaded is not the nono that was expected");
-    writeFileSync(`${archive}.new`, bytes);
-    renameSync(`${archive}.new`, archive);
+    const partial = `${archive}.${process.pid}.new`; // two turns can download it at once
+    writeFileSync(partial, bytes);
+    renameSync(partial, archive);
   }
   mkdirSync(out, { recursive: true }); // one of each turn: two can run at once
   const { status, stderr } = spawnSync("tar", ["-xzf", archive, "-C", out], { encoding: "utf8" });
@@ -80,7 +69,8 @@ async function take({ url, dir, files }, out) {
 /** Throws why this machine cannot be protected. */
 async function start(release, folder) {
   const home = process.env.HOME;
-  check(home, release.writable);
+  const node = realpathSync(process.execPath);
+  if ([realpathSync(home), ...release.writable].some((folder) => isIn(node, folder))) throw new Error("node is in a folder that the agent can write");
   const nono = await take(release, join(folder, "bin"));
   const own = join(folder, "home"); // nono reads its own settings in its home, which a command cannot write
   mkdirSync(own, { recursive: true });
@@ -140,18 +130,16 @@ async function start(release, folder) {
 }
 
 /**
- * What protects the commands of a turn, with its files in `folder`. It throws why this machine cannot have it. Where it did run before,
+ * What protects the commands of a turn, with its files in `folder`. It throws why this machine cannot have it. Where it `ran` before,
  * something stopped it, maybe the agent itself: then what it throws says `broken`, and nothing has to run.
  * @param {typeof RELEASE} release
+ * @param {boolean} [ran] as the gateway keeps it, because the machine loses its files of `/var/tmp` when it stops
  */
-export async function protect(release, folder) {
-  const worked = join(release.dir, "worked");
+export async function protect(release, folder, ran) {
   try {
-    const guard = await start(release, folder);
-    writeFileSync(worked, "");
-    return guard;
+    return await start(release, folder);
   } catch (error) {
-    if (!existsSync(worked)) throw error;
-    throw Object.assign(new Error(`nono ran in this machine before and does not now, so nothing runs in it until it starts again: ${error.message}`), { broken: true });
+    if (!ran) throw error;
+    throw Object.assign(new Error(`nono ran in this machine before and does not now, so nothing runs in it: ${error.message}`), { broken: true });
   }
 }
