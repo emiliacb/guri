@@ -1,4 +1,6 @@
 /** What a person is notified of, as the screens say it, and what a screen tells the gateway of what is in front of them. The browser loads this file too, so it cannot use anything of Bun. */
+import { withoutLinks } from "./links.js";
+import { parseMarkdown } from "./markdown.js";
 
 /** What a person can choose for each channel, and how it is called. */
 export const LEVELS = { all: "All messages", mentions: "Only what is for me", nothing: "Nothing" };
@@ -37,6 +39,23 @@ export const levelOptions = ({ alerts = "", usual }, choose) => Object.entries({
 export const awayOptions = ({ away = "", ways = [] }, choose) => (ways.length ? ["", ...ways] : [])
   .map((bridge) => ({ title: bridge ? `In ${bridge}` : "Nowhere", checked: bridge === away, run: () => choose(bridge) }));
 
+const named = (text) => text.replace(/!\[([^[\]\n]*)\]\([^()\n]*\)/g, (_, name) => name.trim() || "Image").replace(/\[image [0-9a-f]+\.jpg\]/g, "Image");
+
+/** The spans of one line as they are said. What a code has stays as it is, and a mark can go over several of the other spans. */
+function readOf(spans) {
+  const runs = [];
+  for (const { code, preview, text, href } of spans) {
+    if (!runs.length || runs.at(-1).code !== code) runs.push({ code, said: "" });
+    runs.at(-1).said += preview && text === href ? "Image" : text;
+  }
+  return runs.map(({ code, said }) => code ? said : withoutLinks(named(said))).join("");
+}
+
+// The number of an item can be what somebody wrote, like a year.
+const linesOf = (blocks) => blocks.flatMap(({ spans, rows, items, blocks, text }) => spans ? readOf(spans) : rows ? rows.flat().map(readOf) : items ? items.flatMap((item) => [...(/\d/.test(item.mark) ? [item.mark] : []), ...linesOf(item.blocks)]) : blocks ? linesOf(blocks) : text ?? []);
+/** What a message says without its marks, and the name of each image. */
+const saidIn = (text) => linesOf(parseMarkdown(text)).join(" ");
+
 /** What to say of a message that notifies, by its reason in `notify`. It has nothing of the message: only who and where. */
 const REASONS = { answer: "answered in", failed: "could not finish in", mention: "named you in", new: "wrote in" };
 export const sayOf = ({ author, notify, place }) => `${author} ${REASONS[notify]} ${place}`;
@@ -64,7 +83,7 @@ export function createAlerts({ call, placeName, notify }) {
     const places = [...new Set(messages.map((message) => placeName(message.channel)))];
     arrived = [];
     if (messages.length > 1) return notify({ channel, title: `${messages.length} new messages`, text: places.join(", ").slice(0, MAX_TEXT) });
-    const text = `${content.sticker ? "Sticker " : ""}${content.text}`.replace(/\s+/g, " ").trim();
+    const text = (content.sticker ? `Sticker ${content.text}` : saidIn(content.text)).replace(/\s+/g, " ").trim();
     notify({ channel, title: sayOf({ author, notify: reason, place: places[0] }), text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text });
   }
 

@@ -304,7 +304,7 @@ test("in a narrow page a long name leaves room for where it is, and nothing goes
   await until(() => browser.value("innerWidth === 390 && !document.querySelector('#left').offsetWidth"), "it is narrow");
   for (const [place, title] of [["#sales/north/'a client'/'the order of march'", "the order of march"], [`#wiki/'${long}'`, `A${long.slice(1)}`]]) {
     await browser.write(place);
-    await until(() => browser.value(`document.querySelector("#header .last")?.textContent === ${JSON.stringify(title)}`), title);
+    await until(() => browser.value(`document.querySelector("#header .last .said")?.textContent === ${JSON.stringify(title)}`), title);
     const [isInside, isWhole, least] = await browser.value(`(() => {
       const all = [...document.querySelectorAll("#header h1 > *")];
       const [first] = all.filter((one) => one.matches(".up"));

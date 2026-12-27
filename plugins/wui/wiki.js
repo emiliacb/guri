@@ -117,9 +117,7 @@ export function createWiki(app, navigation, on) {
 
   function pageNode() {
     const saves = element("div", "saves", Object.assign(plain("button small-button", "Cancel"), { act: "cancel" }), wrapped("ui-button", Object.assign(plain("button small-button primary", "Save"), { act: "save" })));
-    const mode = button("mode", "button small-button mode", element("span"), icon("chevron-down", { size: 12 }));
-    mode.setAttribute("aria-haspopup", "menu");
-    const acts = element("div", "page-acts stop", saves, mode);
+    const acts = element("div", "page-acts stop", saves, button("mode", "button small-button mode"));
     const late = element("div", "late", Object.assign(element("p", "problem"), { role: "alert" }));
     const body = element("section", "stop part body", element("div", "text"), element("div", "writer"), element("div", "about", Object.assign(button("run", "changed"), { key: "h" }), Object.assign(button("run", "changed verify", "Verify"), { key: "v" })), late);
     body.write = writing.start;
@@ -146,7 +144,9 @@ export function createWiki(app, navigation, on) {
     writer.toggleAttribute("data-empty", !content.text);
     if (isNew(late, "problem", problem)) late.firstChild.textContent = problem;
     top.querySelector(".saves").classList.toggle("needed", isHalf);
-    top.querySelector(".mode span").textContent = center.modes.find(({ name }) => name === mode).title;
+    const turn = top.querySelector(".mode");
+    turn.textContent = mode === "preview" ? "Edit" : "Done";
+    turn.hidden = Boolean(gone); // an archived page is not saved
     top.firstChild.textContent = title;
     top.bar.node.classList.toggle("away", mode === "preview");
     if (mode !== "preview") top.bar.update();
@@ -161,12 +161,6 @@ export function createWiki(app, navigation, on) {
     says.disabled = !edited;
     verify.hidden = !canVerify;
     place();
-  }
-
-  function openModes(from) {
-    const { page } = center.shown();
-    const modes = center.modes.map(({ name, title }) => ({ title, checked: name === page.mode, run() { center.show(name); on.redraw(); } }));
-    openMenu("How you see this page", [[{ inside: modes, flat: true }]], from, { from, close: on.close });
   }
 
   return {
@@ -202,9 +196,13 @@ export function createWiki(app, navigation, on) {
         return true;
       }
       if (["mode", "save", "cancel"].includes(pressed.act)) {
-        if (pressed.act === "mode") openModes(pressed);
+        const done = pressed.act === "mode" && center.shown().page.mode !== "preview";
+        if (done) {
+          center.show("preview");
+          on.redraw();
+        } else if (pressed.act === "mode") writing.start();
         else writing[pressed.act](center.shown().page.text);
-        if (pressed.act === "cancel") on.close();
+        if (pressed.act === "cancel" || done) on.close();
         return true;
       }
       return false;

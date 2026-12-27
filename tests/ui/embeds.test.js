@@ -35,7 +35,7 @@ beforeAll(async () => {
 afterAll(close);
 
 const mode = async (name) => {
-  await click(".mode");
+  await click("#header .more");
   await click(".menu .item", name);
   await gone(".menu");
 };
@@ -133,7 +133,7 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.press("Menu");
   for (const words of ["Milk and ", "Of wheat", "“Recipes#Cake” was not found"]) await desktop.sees(words);
   expect(desktop.shown()).not.toContain("![[");
-  await desktop.press("mode");
+  await desktop.press("channel options");
   await desktop.press("Live preview");
   const trees = () => desktop.sent.filter(({ embed }) => embed).map(({ embed }) => embed);
   await until(() => ["Milk and ", "Of wheat", "Cake” was not found"].every((words) => trees().some(({ draft, tree }) => !draft && JSON.stringify(tree).includes(words))), "the field has them");
