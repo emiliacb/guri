@@ -1,16 +1,21 @@
 /** A routine that is open in the terminal, only with the keys. */
-import { afterAll, beforeAll, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { addRoutine, createGateway, until } from "../setup.js";
-import { ESCAPE, LEFT, UP, createTerminal } from "../terminal.js";
+import { DOWN, ESCAPE, LEFT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
 const { chooses, press, seen, sees } = terminal;
 
+const routine = () => guri.find("c.path = ?", "routines").findLast(({ content }) => content.every);
+const text = "@guri water the plants\nand feed the cat";
+
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   guri.create("sales", "emilia");
   await addRoutine(guri);
+  await addRoutine(guri, { text: "water the plants" });
+  guri.amend(routine(), "emilia", { text });
   await terminal.open();
 });
 afterAll(() => terminal.screen.kill());
@@ -30,4 +35,39 @@ test("Enter opens it with its data, the arrows reach its actions, and Escape goe
   await press(ESCAPE);
   await until(() => !seen().includes("Last runs"), () => seen());
   await sees("Paused");
+});
+
+test("its fields keep what they had: lines are not lost, how often is said in words, and Enter through them changes nothing", async () => {
+  const { first } = routine().content;
+  await until(async () => { await press(UP); return terminal.chosen().includes("water"); }, () => seen());
+  await press("\r");
+  await sees("Not all of this channel");
+  await press("\t", "\t", "e");
+  await sees("What it asks");
+  await sees("and feed the cat");
+  await press("\r");
+  await sees("Next time");
+  await press("\r");
+  await sees("How often");
+  await sees("every day");
+  await press("\r");
+  await until(() => !seen().includes("How often"), () => seen());
+  expect(routine().content).toMatchObject({ text, first, every: "1d" });
+});
+
+test("where there is no room beside, the data scrolls with the page keys, and the field being written is in sight", async () => {
+  await press(ESCAPE); // from the one that is open to the list
+  terminal.screen.terminal.resize(60, 16);
+  await until(async () => { await press(UP); return terminal.chosen().includes("water"); }, () => seen());
+  await press("\r");
+  await sees("↓ more");
+  await press("\t", "\t");
+  for (let i = 0; i < 4; i++) await press("\x1b[6~");
+  await sees("Last runs");
+  await press("e");
+  await sees("and feed the cat");
+  await press("\x1b\r", "now");
+  await sees("now");
+  await press(ESCAPE);
+  expect(routine().content.text).toBe(text);
 });

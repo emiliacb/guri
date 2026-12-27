@@ -5,7 +5,7 @@ import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { MODES, canPin, createApp, createNavigation, createPreviews, machineLines, pagesOf, pagesPath, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
-import { placeBeside } from "./beside.js";
+import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, linkRows, markLinks, roomOf } from "./center.js";
 import { createDrag } from "./drag.js";
 import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
@@ -173,18 +173,19 @@ function openScreen(app, attach, { saved, save }) {
   function followSmall() {
     if (small === navigation.small()) return;
     small = navigation.small();
-    line = lineOf(small?.start);
+    line = small?.long ? { ...lineOf(small.start), selected: false } : lineOf(small?.start);
   }
 
   /** What is typed while a small field is open. */
   function typeSmall(part) {
     const key = nameOf(part);
-    if (key === "up" || key === "down") navigation.type(line.text, key === "up" ? -1 : 1);
+    if (small.long && (key === "up" || key === "down")) line = moveField(center, line, key === "up" ? -1 : 1);
+    else if (key === "up" || key === "down") navigation.type(line.text, key === "up" ? -1 : 1);
     else if (key === "enter") navigation.finish(line.text);
     else if (key === "escape") navigation.leave();
     else if (key.includes("+") && navigation.shortcuts.read(key)) navigation.press(key);
     else {
-      line = typeIn(line, part);
+      line = typeIn(line, part, small.long);
       navigation.type(line.text);
     }
     redraw();
@@ -476,7 +477,7 @@ function openScreen(app, attach, { saved, save }) {
       if (all === "\t") return pasting ? "  " : all;
       else if (all === "\r") return pasting ? NEWLINE : all;
       else if (!button && !page) return NEWLINE; // Shift+Enter, Alt+Enter or Ctrl+J
-      if (page) scroll((page === "5" ? 1 : -1) * Math.floor((stdout.rows || 24) / 2));
+      if (page) ((rows) => scrollBeside(center, rows) ? redraw() : scroll(rows))((page === "5" ? 1 : -1) * Math.floor((stdout.rows || 24) / 2));
       else if (button === "64" || button === "65") wheel(button === "64" ? -1 : 1, Number(x), Number(y));
       else if (button) mouse(Number(button), Number(x), Number(y), kind === "m");
       return "";
