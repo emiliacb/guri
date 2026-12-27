@@ -12,7 +12,7 @@ const names = async (text) => {
   await write(text);
 };
 const mode = async (name) => {
-  await click(".mode");
+  await click("#header .more");
   await click(".menu .item", name);
   await gone(".menu");
 };
@@ -50,7 +50,7 @@ test("a page is written in its place, and is read with its links", async () => {
   expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
   await type("lost"); // there is nowhere to write
   expect(await value('document.querySelector("#field").value')).toBe("");
-  await has(".mode", "Preview");
+  await has(".mode", "Edit");
   await adds("We go to [[Lisbon trip]] in `[[code]]`");
   await has(".part", "We go to Lisbon trip in [[code]]");
   await gone(".wiki .quiet", "Nothing here yet");
@@ -171,6 +171,41 @@ test("the headings of a page go to their place, and below it is who links to it"
   await title("Where to eat");
 });
 
+test("the titles of a page are at its side, or behind a button, and the read one is marked", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await click("#left .links .row .open", "Prices");
+  await has(".outline h2", "On this page");
+  const reading = (name) => until(async () => await value('document.querySelector(".outline .reading")?.textContent') === name, `${name} is marked`);
+  await reading("Flights");
+  await value('document.querySelector(".wiki").closest(".page").scrollTop = 1e6');
+  await reading("Hotel");
+  await click(".outline-title", "Flights");
+  await reading("Flights");
+  for (const how of ["Live preview", "Source"]) {
+    await mode(how);
+    await click(".outline-title", "Hotel");
+    await reading("Hotel");
+    await click(".outline-title", "Flights");
+    await reading("Flights");
+  }
+  await writes();
+  await type("\n\n# Salt");
+  await has(".outline-title", "Salt"); // before it is saved
+  await click(".page-acts button", "Cancel");
+  await gone(".outline-title", "Salt");
+  await mode("Preview");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 900, height: 700, deviceScaleFactor: 1, mobile: false });
+  await click(".outline-button");
+  await has(".menu .item", "Hotel");
+  await press("Escape");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await click("#left .links .row .open", "Lisbon trip");
+  await title("Lisbon trip");
+  expect(await value('document.querySelector(".outline").hidden')).toBe(true);
+  await click("#left .links .row .open", "Where to eat");
+  await title("Where to eat");
+});
+
 test("the pages are found by what they say", async () => {
   await press("/");
   await has(".places .small");
@@ -220,7 +255,7 @@ test("the keys are in the page", async () => {
   await press("e", "e");
   await press("c", "c");
   await Bun.sleep(100);
-  await has(".mode", "Preview");
+  await has(".mode", "Edit");
   expect(await value('document.activeElement.matches(".writer > .rubric")')).toBe(false);
   await mode("Source");
   await click(".wiki h1");
@@ -350,7 +385,7 @@ test("what is read of a page that is scrolled stays where it was when it is writ
     return all.filter(([name, at]) => name && at >= top + height / 4 - 2)[0]; // the first that the title and the bar will not cover
   })()`);
   const before = await placed();
-  await value('document.querySelector(".mode").click()'); // the mouse would scroll to it
+  await value('document.querySelector("#header .more").click()'); // the mouse would scroll to it
   await has(".menu .item", "Live preview");
   await value('[...document.querySelectorAll(".menu .item")].find((one) => one.textContent.includes("Live preview")).click()');
   await gone(".menu");

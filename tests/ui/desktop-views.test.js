@@ -18,7 +18,7 @@ const desktop = createDesktop(guri);
 const { focus, key, press, sees, shown, write } = desktop;
 
 const mode = async (name) => {
-  await press("mode");
+  await press("channel options");
   await press(name);
 };
 /** Gives the keys to the field of the page that is open. */
@@ -190,14 +190,23 @@ test("a page is verified with the mouse and with v, by who did not edit it", asy
 
 test("the headings of a page go to their place, and below it is who links to it", async () => {
   const channel = guri.channelId("wiki/food");
-  await guri.call("PATCH /wiki/pages", { channel, text: "# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
+  await guri.call("POST /wiki/pages", { name: "recipes", text: "## Soup\n\nhot\n\n## Cake\n\nsweet" }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: "![[recipes]]\n\n# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
   await press("Food");
   await sees("Grilled");
+  await sees("Soup");
   for (const _ of [1, 2]) {
     desktop.sent.splice(0, desktop.sent.length, ...desktop.sent.filter((line) => !line.top));
     await desktop.hear({ act: ["center", "follow", "heading 1"] });
     await until(() => desktop.said("top") === "heading 1");
   }
+  const titles = () => desktop.nodes().filter(({ key: name }) => name?.startsWith("outline "));
+  expect(titles().map(({ label }) => label)).toEqual(["Fish", "Bread"]);
+  desktop.sent.splice(0, desktop.sent.length, ...desktop.sent.filter((line) => !line.top));
+  await press("outline 0");
+  await until(() => desktop.said("top") === "heading 0");
+  await desktop.hear({ act: ["center", "read", 1, false, true] });
+  expect(titles().map((node) => node.in[1].color)).toEqual(["quiet", "text"]);
   await press("Lisbon trip");
   await sees("Links to this page");
   await desktop.hear({ act: desktop.nodes().find(({ key: name }) => name === "row 0 0").do });
@@ -210,13 +219,13 @@ test("a letter does nothing on a page, and nothing is framed until an arrow choo
   await press("Food");
   await sees("Grilled");
   await desktop.hear({ act: ["center", "follow", "heading 1"] });
-  expect(framed().filter((name) => name?.startsWith("heading"))).toEqual([]);
+  expect(framed().filter((name) => /^(heading|outline) /.test(name))).toEqual([]);
   await key("down");
-  expect(framed()).toContain("heading 1"); // where the click went
+  expect(framed()).toContain("outline 1"); // where the click went
   expect(letters()).toEqual([]);
   await press("channel options"); // a click somewhere else
   await sees("Copy the page");
-  expect(framed()).not.toContain("heading 1");
+  expect(framed()).not.toContain("outline 1");
   await key("escape");
   await press("Lisbon trip");
 });
@@ -319,7 +328,7 @@ test("a window without Rubric has Source and Preview, and its own field", async 
   await mode("Preview");
   const { SPEAKS } = await import("../../plugins/desktop/window.js");
   await desktop.hear({ ready: true, speaks: SPEAKS, rubric: false });
-  await press("mode");
+  await press("channel options");
   expect(desktop.nodes().some(({ label }) => label === "Live preview")).toBe(false);
   await press("Source");
   await key("ctrl+x");

@@ -220,7 +220,7 @@ test("the profile of whoever wrote a message covers the conversation, and the on
 test("a link goes to its heading when its page is there, also from a message", async () => {
   const wiki = data["GET /wiki"];
   data["GET /wiki/pages"] = { ...wiki, page: undefined };
-  data["GET /wiki"] = { ...wiki, page: { ...wiki.page, outline: [{ title: "Plan", depth: 0 }, { title: "Food", depth: 0 }], body: { ...wiki.page.body, text: "# Plan\n\n# Food\n\n[[#plan]]" } } };
+  data["GET /wiki"] = { ...wiki, page: { ...wiki.page, body: { ...wiki.page.body, text: "# Plan\n\n# Food\n\n[[#plan]]" } } };
   const seen = () => { center.seen(); return center.seen(); };
   center.follow("wiki#food|eat");
   expect(did).toEqual(["go 5"]);

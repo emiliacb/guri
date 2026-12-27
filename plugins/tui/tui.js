@@ -164,7 +164,7 @@ function openScreen(app, attach, { saved, save }) {
 
   const { mouse, wheel } = createMouse({
     selection, drag, navigation, redraw, widenTo, save, asked, scroll,
-    screen: () => shown, width: () => stdout.columns || 80, inSettings: () => settings.isOpen(), small: () => small,
+    screen: () => shown, width: () => stdout.columns || 80, inSettings: () => settings.isOpen(), small: () => small, leave: () => { if (small.title) navigation.finish(line.text); navigation.leave(); }, // a click outside keeps another name
   });
 
   function followSmall() {
@@ -360,7 +360,7 @@ function openScreen(app, attach, { saved, save }) {
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const does = { chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); } };
     const visible = view ? centerRows(view, width, room, {
-      ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, titleOf, extra, writing, dragged: drag.in("center"),
+      ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, titleOf, extra, writing, dragged: drag.in("center"),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.some(({ list }) => list.focused);
@@ -376,7 +376,7 @@ function openScreen(app, attach, { saved, save }) {
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });
     const header = headerRow(app.places(), state.channel, width, {
       sides: ["left", "right"].map((where) => ({ where, news: news[where] && !isBeside(where) })),
-      view: center.covers() ? view : undefined, filters: does, views: app.views(), go: navigation.open, seek: () => navigation.seek(), search: () => navigation.seek(""), menu: () => navigation.menu(undefined, state.channel), toggle,
+      view: center.covers() ? view : undefined, filters: does, views: app.views(), go: navigation.open, rename: () => navigation.retitle(state.channel), field: small?.title ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined, search: () => navigation.seek(""), menu: () => navigation.menu(undefined, state.channel), toggle,
     });
     const body = [header, ...over, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || asking || small ? row : rowOf({ text: label, run: () => navigation.seek() }, row.slice(label.length), written ? "" : paint(90, short(navigation.placeholder(), Math.max(1, width - Bun.stringWidth(row) - 1)))))];
     const rows = body.map(textOf);

@@ -245,7 +245,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @typedef {{ id: string | number, title: string, text?: string, note?: string, at?: number, agent?: string, mark?: boolean, live?: boolean, since?: number, last?: number, needs?: boolean, image?: { name: string, size: [number, number] }, link?: string, actions?: ViewAction[] }} Card
  */
 /** @typedef {{ channel: number | null, name: string, title: string, link: string, also?: string[], inside: PageRow[] }} PageRow a page is a channel, or null while nothing is in it. `link` is what goes between [[ and ]] to name it, and `also` has other names that go to it */
-/** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], outline?: { title: string, depth: number }[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, `outline` each heading of the text that is not inside something else, in its order, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
+/** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, chats: number[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `chats` has the channels of the ones asked there, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */
 /**
  * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it. A `text`
  * can be a list of parts, where { at }, { time } and { day } are times in milliseconds, which each screen writes in its own clock.
@@ -552,7 +552,8 @@ export class Guri extends Db {
     const given = { ...changes, ...(!other && { status }) };
     const clean = Object.fromEntries(FIELDS.filter((field) => given[field] !== undefined).map((field) => [field, String(given[field] ?? "").trim()]));
     const { deadline, goal } = clean;
-    if (goal === "" && path.split("/").length > 2 && this.pair(path)) throw new Fatal("a chat inside a private conversation needs a goal", 400);
+    if (goal === "" && this.pair(path) && path.split("/").length > 2) throw new Fatal("a chat inside a private conversation needs a goal", 400);
+    if (goal === "" && !this.pair(path) && path.includes("/") && this.agent(by)?.model) throw new Fatal(`only a person can leave ${path} without a goal`, 400);
     const isColumn = this.chats.has(id) && this.chats.isColumn(clean.status);
     if (isColumn || clean.status === "archived") this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");

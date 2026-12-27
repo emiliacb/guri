@@ -1,8 +1,24 @@
 /** What can be done with a row of a sidebar, which createSidebars() makes. Each screen shows the same options its own way. The browser loads this file too. */
-import { viewOf } from "./view.js";
+import { titleOf, viewOf } from "./view.js";
 
 /** A private conversation has the name of its agent, what a view shows is not a channel, and the name is written in its row, which a chat in its part has no room for. */
 export const canRename = ({ view, header, part, name, listed = true }) => !view && !header && !part && listed && (name.startsWith("#") || name.includes("/"));
+
+/** Whether the channel on the screen gets another name. A channel that a view keeps never does, because the view needs its name. */
+export const renamesHere = (name, views) => /^#|\//.test(name) && !views.some(({ channel }) => `#${channel}` === name);
+
+/**
+ * What the field of another name of the channel on the screen asks. A page is read by its title, and its name is in lowercase.
+ * @param {(path: string, input: object) => Promise<any>} edit asks the gateway for the change
+ */
+export function renameOf(app, id, edit) {
+  const path = app.placeName(id);
+  const title = titleOf(app.views(), path);
+  const isPage = title !== path;
+  const start = isPage ? title : path.split("/").at(-1).replace(/^[@#]/, "");
+  const save = async (text) => (isPage ? text.toLowerCase() === start.toLowerCase() : text === start) || edit("PATCH /channels/:channel", { channel: id, name: isPage ? text.toLowerCase() : text });
+  return { id, start, hint: "new name", save };
+}
 
 /** How long a row is held over the title of the private conversations to pin it. */
 export const HOLD_MS = 500;
@@ -19,7 +35,7 @@ export const canPin = ({ view, header, part, empty, name }) => !view && !header 
 export const inGroups = (groups) => groups.map((group) => group.filter(Boolean)).filter((group) => group.length);
 
 /**
- * The ones of the channel on the screen. A page and a chat get another name only there. A channel that a view keeps never does, because the view needs its name.
+ * The ones of the channel on the screen. A page and a chat get another name only there.
  * @param {Option[][]} groups all the ones that it has
  * @param {{ name: string, views: any[], rename: () => void, create?: boolean }} on `rename` opens the field of its name, and a page gets one inside from its own row
  * @returns {Option[][]}
@@ -29,6 +45,6 @@ export function optionsHere(groups, { name, views, rename }) {
   const here = groups.map((group) => group.filter(({ is }) => !taken.includes(is)));
   const last = here.at(-1);
   const at = last?.findIndex(({ is }) => is === "changes" || is === "archive") ?? -1;
-  if (/^#|\//.test(name) && !views.some(({ channel }) => `#${channel}` === name)) last?.splice(at < 0 ? last.length : at, 0, { title: "Rename…", is: "rename", run: rename });
+  if (renamesHere(name, views)) last?.splice(at < 0 ? last.length : at, 0, { title: "Rename…", is: "rename", run: rename });
   return inGroups(here);
 }

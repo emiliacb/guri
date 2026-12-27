@@ -100,7 +100,7 @@ export function readView({ kind = "list", title, rows = [], columns = [], filter
   const read = {
     list: () => ({ items: rowsOf(rows) }),
     board: () => ({ items: [], columns: columnsOf(columns), filters }),
-    pages: () => ({ items: [], pages: pagesOf(pages, line(title)), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, chats: page.chats ?? [], outline: page.outline ?? [], lists: (page.lists ?? []).map(({ rows: links, ...list }) => ({ ...list, rows: links.map(({ text, at, ...link }) => ({ ...link, text: [text, at && when(at)].filter(Boolean).join(", ") })) })) } }),
+    pages: () => ({ items: [], pages: pagesOf(pages, line(title)), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, chats: page.chats ?? [], lists: (page.lists ?? []).map(({ rows: links, ...list }) => ({ ...list, rows: links.map(({ text, at, ...link }) => ({ ...link, text: [text, at && when(at)].filter(Boolean).join(", ") })) })) } }),
   };
   if (!Object.hasOwn(read, kind)) throw new Error(`no screen can show a view of the kind ${line(kind)}`);
   return { kind, title: line(title), ...read[kind]() };

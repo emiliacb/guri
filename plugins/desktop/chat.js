@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath } from "guri/ui";
+import { MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
 import { titled } from "./views.js";
@@ -96,6 +96,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   let reached; // what the arrows chose the last time
   let found = navigation.center.found();
   let only = "all"; // the agent whose work is seen
+  const rows = []; // the ones of a long menu and of the titles of a page that were asked to be seen
   let attaching = Promise.resolve();
   let slides = 0; // until when a sidebar comes or goes because the person asked for it. Two drawings can be one for the program, so the next ones say it too
   let list = ""; // which lists the sidebars and the board have
@@ -234,6 +235,10 @@ export function createChat({ app, window, image, address, saved, save }) {
     [reached, found] = [next, navigation.center.found()];
     const agent = navigation.sidebar("right").tabs.find(({ current }) => current)?.path ?? "all";
     if (agent !== only) window.send({ reveal: `agent ${only = agent}` });
+    for (const [i, row] of [menu.seen(), center.titleRow()].entries()) {
+      if (row && row !== rows[i]) window.send({ reveal: row });
+      rows[i] = row;
+    }
   }
 
   /** What changes each second, apart from the rest. */
@@ -278,7 +283,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   /** The options of a row, or of the channel that is open. What is inside is seen with a button of its own. */
   function openOptions(id, where, place) {
     const known = app.places().find((one) => one.id === id);
-    const rename = () => naming.ask({ at: "header", start: known.name.split("/").at(-1).replace(/^[@#]/, ""), hint: "new name", save: (name) => navigation.edit("PATCH /channels/:channel", { channel: id, name }) });
+    const rename = () => actions.rename(id);
     const groups = () => (where ? navigation.options(where, id) : optionsHere(navigation.options(undefined, id), { name: known.name, views: app.views(), rename })).map((group) => group.filter(({ is }) => is !== "inside").map((option) => where && option.is === "rename" ? { ...option, key: "⌃R" } : option)).filter((group) => group.length);
     if (known) navigation.changes.ask(navigation.changes.placeOf(known)); // they are one more option when they come
     menu.open((known && app.titleOf(id)) ?? navigation.sidebar(where).rows.find((one) => one.id === id).title, groups, place);
@@ -286,19 +291,23 @@ export function createChat({ app, window, image, address, saved, save }) {
 
   /** The ones of the channel on the screen. */
   function openHere() {
-    if (app.placeName(state.channel)) openOptions(state.channel, undefined, { key: "channel options", align: "end" });
+    if (app.placeName(state.channel)) openOptions(state.channel, undefined, { key: "channel options", align: "start" });
   }
 
   /** Who goes to the channel where they are sees its end. */
   const again = (id) => { if (id === state.channel) window.send({ end: `thread ${id}` }); };
 
   const actions = {
+    rename: (id) => naming.ask({ at: "header", ...renameOf(app, id, navigation.edit) }),
     row(id, where = "left") {
       again(id);
       navigation.click(where, id);
     },
-    options: (id, key, where) => openOptions(id, where, { key, align: where ? "start" : "end" }),
-    menu: (...what) => menu.act(...what),
+    options: (id, key, where) => openOptions(id, where, { key, align: "start" }),
+    menu: (...what) => {
+      if (["pick", "enter"].includes(what[0])) reached = undefined; // as center below: what it chooses can be chosen already
+      menu.act(...what);
+    },
     naming: (what) => naming[what](),
     unfold: (id) => navigation.unfold("left", id),
     grow: navigation.grow,
@@ -328,6 +337,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     set: (...what) => settings.act(...what),
     form: (...what) => form.act(...what),
     format: (...what) => format.act(...what),
+    read: (...what) => center.act("read", ...what),
     edit(what, id) {
       if (what === "start" && (center.isAlone() || settings.isOpen() || form.isOpen() || menu.isOpen())) return; // the message is not on the screen
       const message = what !== "start" ? id : app.messages(channel).findLast((one) => (id === undefined ? one.author === state.person && !one.waiting : one.id === id) && canEdit(one));
@@ -448,6 +458,12 @@ export function createChat({ app, window, image, address, saved, save }) {
     return true;
   }
 
+  /** Doing anything else while the name is written saves it. */
+  function keepName() {
+    naming.finish();
+    naming.leave();
+  }
+
   function hear(said, isFocused) {
     focused = isFocused !== false;
     if (said.rubric === false) modes.splice(0, modes.length, ...modesHere()); // the program can say it when the navigation has the list already
@@ -457,13 +473,15 @@ export function createChat({ app, window, image, address, saved, save }) {
     if (said.typed === NOTE) writing.wrote();
     if (said.within !== undefined) writer.keys(said.within);
     if (said.typed === "draft") {
+      keepName();
       keys.wrote();
       navigation.center.rest();
       navigation.press("typed");
     }
     const [name, ...given] = said.act ?? [];
     if (name && !takeMore(said, given[0]) && Object.hasOwn(actions, name)) {
-      if (!["press", "center", "near", "early"].includes(name)) navigation.center.forget(); // the rest are clicks
+      if (!["press", "near", "early", "naming", "read"].includes(name)) keepName();
+      if (!["press", "center", "near", "early", "read"].includes(name)) navigation.center.forget(); // the rest are clicks
       actions[name](...given);
     }
     redraw();

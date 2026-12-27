@@ -11,7 +11,7 @@ const place = () => seen().split("\n").at(-1);
 const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
 
 /** A page has its title over it, with what can be done. */
-const reads = (title) => until(() => new RegExp(`│ ${title} +Preview  Edit`).test(seen()), () => `the page ${title}:\n${seen()}`);
+const reads = (title) => until(() => new RegExp(`│ ${title} +Edit`).test(seen()), () => `the page ${title}:\n${seen()}`);
 
 /** To a row of the left sidebar, with the keys. */
 async function opens(link) {
@@ -195,7 +195,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await press("Tiles\r");
   await reads("Tiles");
   await until(() => !seen().includes("Museums"));
-  await press("\x0f", DOWN, DOWN);
+  await press("\x0f", DOWN, DOWN, DOWN, DOWN); // under the two ways to see it
   await chooses("New page inside…");
   await press("\r");
   await sees("Enter creates it");
@@ -203,7 +203,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await until(() => seen().includes("Wiki/Tiles/Blue"));
   await click("Tiles", { after: "Board" });
   await reads("Tiles");
-  await press("\x0f", DOWN, DOWN, DOWN);
+  await press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN);
   await chooses("Rename…");
   await press("\r", "museums\r");
   await reads("Museums");
@@ -219,7 +219,7 @@ test("a page gets another name, and one inside it, from its options", async () =
 
 test("a page is found by its title, and nothing says that it is a channel", async () => {
   expect(seen()).toMatch(/Wiki\/Museums/);
-  await click("Museums", { after: "◧" });
+  await click("⌕ Search");
   await sees("channel or @agent");
   await press("museu");
   await chooses("Museums");
@@ -260,6 +260,41 @@ test("the headings of a page go to their place, and below it is who links to it"
   expect(seen()).not.toContain("flight 39.");
   await press("#wiki/museums\r");
   await sees("museums 0.");
+});
+
+test("the titles of a page are at its right, or behind a row over its text, and the read one is marked", async () => {
+  const channel = guri.channelId("wiki/museums");
+  /** Saves it from outside, and comes back to it. */
+  const save = async (text) => {
+    await press("#sales\r");
+    await goes("#sales");
+    await guri.call("PATCH /wiki/pages", { channel, text, from: (await guri.call("GET /wiki", { channel }, { person: "emilia" })).page.body.from }, { person: "emilia" });
+    await press("#wiki/museums\r");
+  };
+  const before = (await guri.call("GET /wiki", { channel }, { person: "emilia" })).page.body.text;
+  const lines = (name) => Array.from({ length: 30 }, (_, i) => `${name} ${i}.`).join("\n\n");
+  await save("# Alone\n\nmuseums 0.");
+  await sees("Alone");
+  expect(seen()).not.toContain("On this page");
+  await save(`# Old\n\n${lines("old")}\n\n# New\n\n${lines("new")}`);
+  await sees("On this page");
+  await click("Old", { after: "On this page" });
+  await sees("▎Old");
+  await click("New", { after: "▎Old" });
+  await sees("▎New");
+  await sees("new 3.");
+  terminal.screen.terminal.resize(70, 24);
+  await sees("≡ On this page");
+  expect(seen()).not.toContain("▎New");
+  await click("≡ On this page");
+  await sees("▎New");
+  await press(UP);
+  await press("\r");
+  await until(() => !seen().includes("▎Old")); // the list is not needed any more
+  await sees("old 3.");
+  terminal.screen.terminal.resize(160, 24);
+  await sees("▎Old");
+  await save(before);
 });
 
 test("a link goes to its heading, from a page and from a message, and the copy of one that stays at the top has only its words", async () => {

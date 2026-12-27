@@ -9,7 +9,7 @@ import { handWith, placeOf, seenOf, sorted } from "./filters.js";
 import { isOver } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
-import { headingAt, isMissing, linkOf, linksIn, pagesOf, pagesPath } from "./links.js";
+import { headingAt, isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath } from "./links.js";
 import { threadOf, when } from "./thread.js";
 import { byId, channelIn, givenBy, line, pageOf, readView, viewOf } from "./view.js";
 
@@ -54,10 +54,11 @@ function aboutOf({ changed, verified }) {
  * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false }) {
+export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles = false }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
+  let went; // the title that was gone to, until the arrows move again
   let marked; // where the arrows chose, when it is not the conversation and the screen is `pointed` at with a mouse: there nothing is chosen until they do
   let naming; // the field for the name of a new page
   let held; // the `id` of the card that the arrows move, the column `to` where they took it, and the place `at` there if they chose one
@@ -78,6 +79,9 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     const name = state.mode?.channel === channel ? state.mode.name : mode;
     return modes.some((one) => one.name === name) ? name : modes.at(-1).name;
   }
+
+  /** Where Edit takes: the way that the person chose to open pages, or else Live preview if the screen has it. */
+  const writesOf = ({ mode }) => mode !== "source" && modes.some(({ name }) => name === "live") ? "live" : "source";
 
   let isStale = (_message) => false; // whether the field has a text from before the one that is saved
 
@@ -217,7 +221,9 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     pages({ path, pages, page }) {
       if (page?.channel !== state.channel) return [{ pages, page: undefined }]; // the one of another channel can be there until this one comes
       const chats = page.chats.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.progress));
-      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), text: textOf(path, page), chats } }, page.body.text.length];
+      const text = textOf(path, page);
+      const outline = outlineOf(state.half?.[text.id]?.written ?? text.content.text);
+      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), writes: writesOf(page), text, outline, chats } }, page.body.text.length];
     },
   };
 
@@ -265,7 +271,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     }
     const i = headingAt(page.body.text, wanted.heading);
     wanted = undefined;
-    if (i >= 0) [at, marked] = [`heading ${i}`, undefined];
+    if (i >= 0) [at, went, marked] = [`heading ${i}`, `heading ${i}`, undefined];
   }
 
   /** To a page by its id, when its name can be the one of another. */
@@ -320,7 +326,8 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   /** What there is to choose in the page that is open. */
   const stopsIn = ({ channel, title, text, body, mode, outline, chats, lists, archived }, path) => [
     ...(archived ? [stop("restore", "brings it back", () => edit("PATCH /channels/:channel", { channel: archived, status: "" }))] : []),
-    ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; marked = undefined; })),
+    ...(listsTitles && outline.length ? [stop("outline", "goes to the titles", () => { at = "heading 0"; by = "keys"; })] : []),
+    ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = went = `heading ${i}`; marked = undefined; })),
     { id: TEXT, message: text, does: [
       { title: "edits", key: "e", run: () => change(text) },
       ((next) => ({ title: `shows its ${next.title}`, key: "m", run: () => show(next.name) }))(modes[(modes.findIndex(({ name }) => name === mode) + 1) % modes.length]),
@@ -422,6 +429,12 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     hasKeys,
     stops,
     chosen: () => chosen()?.id,
+    went: () => went,
+    /** The title that is read, from the last one that `passed` the top of the screen. At the end of the page, where the ones below cannot go up, it is the one that was asked for, or the last. */
+    reading(passed, count, isEnd, isScrolled) {
+      const asked = String(at).startsWith("heading ") ? Number(at.slice("heading ".length)) : -1;
+      return !isEnd ? passed : asked >= passed && asked < count ? asked : isScrolled ? count - 1 : passed;
+    },
     /** What has to be on the screen: the chosen one, or the heading that was asked for, which is not chosen by that. */
     seen() {
       reach();
@@ -521,6 +534,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
         return true;
       }
       if (STEP[key] || ACROSS[key]) {
+        went = undefined;
         const base = from ?? byId(all, at) ?? first(all);
         const to = !from && (STEP[key] || base?.column !== undefined) ? base : base && next(all, base, key);
         if (!to && !hasInput() && ACROSS[key]) return; // for the sidebars

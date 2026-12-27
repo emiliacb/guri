@@ -270,12 +270,16 @@ impl Ui {
         stays.map_or_else(|| key.to_string(), |key| format!("place {key}"))
     }
 
-    /// The key of the line of a heading of the note.
-    fn heading(&self, at: usize) -> Option<String> {
+    /// The lines of the note that are headings.
+    pub fn headings(&self) -> impl Iterator<Item = usize> {
         let note = &self.note.note;
         let is_heading: u32 = styles().iter().enumerate().filter(|(_, name)| name.starts_with("heading")).map(|(bit, _)| 1 << bit).sum();
-        let line = (0..note.lines.len()).filter(|line| note.look(*line, None).style & is_heading != 0).nth(at)?;
-        Some(format!("{NOTE}/lines/{}", note.lines[line].id))
+        (0..note.lines.len()).filter(move |line| note.look(*line, None).style & is_heading != 0)
+    }
+
+    /// The key of the line of a heading of the note.
+    fn heading(&self, at: usize) -> Option<String> {
+        Some(format!("{NOTE}/lines/{}", self.note.note.lines[self.headings().nth(at)?].id))
     }
 
     /// Tells the plugin which formats has what is selected in the field, when that changes.
