@@ -1,4 +1,4 @@
-// Rubric e24e8e3, MIT (LICENSE). Made by build.js
+// Rubric e24e8e32f18cc239eb8e8bd502a92da3e4a631a9, MIT (LICENSE). Made by build.js
 //! The pictures that are pasted or dropped. The app keeps them, and says what is written for them.
 use std::path::{Path, PathBuf};
 
