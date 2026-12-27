@@ -79,7 +79,7 @@ export function createMenu({ redraw, focus }) {
 
 const BAR = [
   { title: "Settings…", keys: "cmd+,", do: ["settings"] },
-  { menu: "File", title: "Go to or Create…", name: "search" },
+  { menu: "File", title: "Search…", name: "search" },
   { menu: "File", title: "New Channel…", keys: "cmd+n", do: ["seek", "#", ""] },
   { menu: "File", title: "Attach Images…", keys: "cmd+shift+a", do: ["images"] },
   { menu: "View", title: "Left Sidebar", name: "sidebar" },

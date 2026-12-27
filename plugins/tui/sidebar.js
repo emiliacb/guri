@@ -88,15 +88,20 @@ function channelLines(items, width, seek, hold) {
   return [section(SECTIONS.channels), ...items.slice(0, cut), { rows: [""] }, section({ ...SECTIONS.direct, ...(hold && { title: hold.pins ? "Let go to pin" : "Hold to pin…" }) }), ...items.slice(cut)];
 }
 
-/** The tasks below the name of their part. The first part is always there, to say that nothing needs the person. */
+/** The tasks below the name of their part, or below the row that folds it. */
 function taskLines(items, width) {
-  const parts = Object.keys(PARTS).map((part) => ({ part, inside: items.filter(({ row }) => row.part === part) })).filter(({ part, inside }) => part === "needs" || inside.length);
-  return parts.flatMap(({ part, inside }, i) => [
-    ...(i ? [{ rows: [""] }] : []),
-    ...(part === "archived" ? [] : [{ rows: [heading(PARTS[part], width)] }]), // that one has a row that folds it
-    ...inside,
-    ...(inside.length ? [] : [{ rows: [paint(90, fit(" Nothing needs you.", width - 1))] }]),
-  ]);
+  const parts = Object.keys(PARTS).map((part) => ({ part, inside: items.filter(({ row }) => row.part === part) })).filter(({ inside }) => inside.length);
+  return parts.flatMap(({ part, inside }, i) => [...(i ? [{ rows: [""] }] : []), ...(inside[0].row.header ? [] : [{ rows: [heading(PARTS[part], width)] }]), ...inside]);
+}
+
+/** The conversation with an agent, in one line. */
+function talkRow({ title, text, unseen }, { chosen, current }, width, on) {
+  const marks = `${unseen > 0 ? ` ${NEWS}` : ""}${current || chosen ? ` ${OPTIONS}` : ""} `;
+  const room = width - 1 - Bun.stringWidth(marks);
+  const name = ` ${short(clean(title), Math.floor(room / 2))}  `;
+  const said = fit(clean(text).replace(/\n/g, " "), Math.max(1, room - Bun.stringWidth(name)));
+  const does = { run: on.open, menu: on.menu };
+  return rowOf(...(chosen ? [{ text: paint(7, name + said), ...does }] : [{ text: paint(1, name), ...does }, { text: paint(90, said), ...does }]), { text: paint(chosen ? 7 : 39, marks), ...does, ...((current || chosen) && { run: on.menu }) });
 }
 
 /** The part of some lines that fits. It follows what is chosen, or else what is open, and stays where the wheel left it until that changes. */
@@ -130,15 +135,16 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
     const isJob = row.part && !row.header;
     const color = isJob ? row.agent && colorOf(row.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;
     const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };
-    return { row, index, rows: isJob ? taskRows({ ...row, color }, how, width, does(row, index)) : [itemRow({ ...row, color }, how, width, does(row, index))] };
+    return { row, index, rows: row.part === "chat" ? [talkRow(row, how, width, does(row, index))] : isJob ? taskRows({ ...row, color }, how, width, does(row, index)) : [itemRow({ ...row, color }, how, width, does(row, index))] };
   });
-  const isFoot = ({ row }) => ["search", "me"].includes(row.apart) || (row.part && row.header && row.folded);
-  const isHead = ({ row }) => row.link;
+  const isFoot = ({ row }) => row.apart === "me";
+  const isHead = ({ row }) => row.link || row.part === "chat";
   const middle = items.filter((item) => !isHead(item) && !isFoot(item));
 
   const head = [
     ...(where === "left" ? [rowOf({ text: paint(1, " guri "), run: home }, " ".repeat(Math.max(0, inner - 6))), ...items.filter(isHead).flatMap((item) => item.rows), ""] : []),
     ...(tabs.length ? [tabsRow(tabs, onBar, held && onBar, inner, tab), paint(90, "─".repeat(inner))] : []),
+    ...(where === "right" ? items.filter(isHead).flatMap((item) => [...item.rows, paint(90, "─".repeat(inner))]) : []),
     ...(note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, inner))) : []),
   ];
   const bottom = items.filter(isFoot).flatMap((item) => item.rows);

@@ -27,8 +27,8 @@ beforeAll(async () => {
 });
 afterAll(() => desktop.stop());
 
-test("the right says that nothing needs the person until there is a task", () => {
-  expect(shown()).toContain("Nothing needs you.");
+test("a part without tasks is not at the right", () => {
+  expect(shown()).not.toContain("Needs attention");
 });
 
 test("each task is in its part, and not at the left", async () => {
@@ -145,13 +145,14 @@ test("the ones that were asked for together say how many are done", async () => 
 });
 
 test("one that is over says so, and how to open it again", async () => {
+  await press("work done");
   await press("photos: Goal met");
   await sees("Goal met: six photos");
   expect(desktop.nodes().find((node) => node.key === "draft").hint).toBe("Write to open it again");
 });
 
 test("a channel inside the conversation with an agent asks for its goal", async () => {
-  await press("Go to or create…");
+  await press("search");
   await write("@guri/menu");
   await key("enter");
   await sees("The goal of @guri/menu");
