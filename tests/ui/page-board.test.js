@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addPlugin, addTasks, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   guri.create("sales", "emilia");
@@ -12,8 +12,8 @@ beforeAll(async () => {
   const opens = (channel) => `actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "${channel}" } }]`;
   addPlugin(guri.dir, "board", `export const read = () => ({ kind: "board", title: "Board", columns: [
     { title: "Needs attention", cards: [{ id: 1, title: "prices", text: "the page of the prices", note: "Which one do people see first?", agent: "helper", mark: true, ${opens("sales")} }] },
-    { title: "Working now", cards: [{ id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, ${opens("terminal")} }] },
-    { title: "Waiting" }, { title: "Archived" }] });`, { "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
+    { title: "Working now", cards: globalThis.isWaitingForTests ? [] : [{ id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, ${opens("terminal")} }] },
+    { title: "Waiting", cards: globalThis.isWaitingForTests ? [{ id: 2, title: "header" }] : [] }, { title: "Archived" }] });`, { "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
   addTasks(guri, { "guri/emilia/header": { agent: "guri", by: "emilia", from: null, state: "working", step: "Thinking", since: Date.now(), waits: [], result: "" } });
   guri.channelId("guri/emilia/header");
   await open();
@@ -38,6 +38,47 @@ test("the tabs of the header leave the work of one agent", async () => {
   await gone(".task-card", "prices");
   await click("#header .agent", "All");
   await has(".task-card", "prices");
+});
+
+test("a card goes to another column from where it was, and only that one", async () => {
+  await value(`(() => {
+    globalThis.moved = [];
+    const { animate } = Element.prototype;
+    Element.prototype.animate = function (...given) { moved.push([this.stop, new DOMMatrix(given[0][0].transform).e < -100]); return animate.apply(this, given); };
+  })()`);
+  await Bun.sleep(1000); // or it would be what the board had when it opened
+  guri.dispatch({ channel: guri.channelId("sales"), author: "ana", content: { text: "hello" } });
+  await has("#left .row.unseen", "sales");
+  expect(await value("moved")).toEqual([]);
+  globalThis.isWaitingForTests = true;
+  guri.onRefresh("GET /board");
+  await has(".board section:nth-child(3)", "header");
+  expect(await value("moved")).toEqual([[2, true]]);
+  delete globalThis.isWaitingForTests;
+  guri.onRefresh("GET /board");
+  await has(".board section:nth-child(2)", "header");
+});
+
+test("nothing moves when the page is loaded, nor in a board that changed while it was not seen", async () => {
+  await cdp("Page.enable");
+  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: "globalThis.moved = []; const { animate } = Element.prototype; Element.prototype.animate = function (...given) { moved.push(this.textContent); return animate.apply(this, given); };" });
+  await cdp("Page.reload");
+  await has(".board section:nth-child(2)", "header");
+  await click("#left .row .open", "sales");
+  await has("#right .job", "header");
+  await cdp("Page.reload");
+  await has("#right .job", "header");
+  globalThis.isWaitingForTests = true;
+  await click(".view-link", "Board");
+  await has(".board section:nth-child(3)", "header");
+  await click("#left .row .open", "sales");
+  await gone(".board");
+  delete globalThis.isWaitingForTests;
+  guri.onRefresh("GET /board");
+  await click(".view-link", "Board");
+  await has(".board section:nth-child(2)", "header");
+  await Bun.sleep(300);
+  expect(await value("moved")).toEqual([]);
 });
 
 test("the arrows go from one card to another and Enter opens it, and so does a click", async () => {

@@ -6,6 +6,7 @@ import { when } from "./thread.js";
 /** What is not changed but done, by what it had before. */
 const DOES = {
   archived: (was) => was ? "opened it again" : "archived it",
+  skipped: () => "archived it by skipping it",
   access: (was) => was ? "took its access away" : "gave it access",
   stopped: (was) => was ? "started it again" : "stopped it",
 };

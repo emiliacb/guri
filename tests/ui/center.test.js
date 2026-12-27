@@ -75,7 +75,7 @@ test("a board has its columns, a tab for each agent, and the arrows go from one 
   await goes("#terminal");
 });
 
-test("a page is written in the input, which is only there meanwhile, and its links go to other pages, or make them", async () => {
+test("a page is written where it is read, and its links go to other pages, or make them", async () => {
   await opens("Wiki");
   await sees("Nothing here yet.");
   await reads("Wiki");

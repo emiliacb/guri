@@ -44,6 +44,7 @@ test("the port only answers to its own address, and to nobody for being in a bro
   expect(await status(guri.url, { host: `evil.com:${host.split(":")[1]}` })).toBe(403);
   expect(await status(`${guri.url}/health`, { origin: "http://evil.com" })).toBe(403);
   expect(await status(`${guri.url}/health`, { origin: guri.url })).toBe(200);
+  expect(await status(`${guri.url}/health`, { host: "healthcheck.example.com" })).toBe(200);
   const emilia = await client(guri.url).login("emilia");
   expect(await emilia.status("GET /channels")).toBe(200);
   expect(await status(`${guri.url}/channels`, { cookie: `token=${emilia.token}` })).toBe(401);
@@ -76,6 +77,19 @@ test("only the file of the gateway and a server that the owner named say for who
   const behind = gatewayWith({ proxies: ["127.0.0.1"] });
   expect(await wrong(`http://${behind.config.listen}`, { "x-forwarded-for": "10.1.1.1, 10.9.9.9" })).toBe(401);
   expect(waitsOf(behind)).toBe("address 10.9.9.9");
+});
+
+test("behind a proxy that nobody named, wrong passwords make only their name wait, and its header is not believed", async () => {
+  process.env.GURI_PROXIED = "1";
+  try {
+    const behind = gatewayWith({});
+    const to = `http://${behind.config.listen}`;
+    expect(await wrong(to, { "x-forwarded-for": "10.1.1.1" })).toBe(401);
+    for (let i = 0; i < 5; i++) expect(await wrong(to, { "x-forwarded-for": `10.1.1.${i}` })).toBe(429);
+    expect([...behind.sessions.waits.keys()]).toEqual(["name nobody"]);
+    expect((await client(to).login("emilia")).token).toBeString();
+    expect(await client(to).ask("GET /health")).toEqual({ ok: true });
+  } finally { delete process.env.GURI_PROXIED; }
 });
 
 test("the web on a server apart passes on the login, the messages, the images and the stream of two people, and goes on when either opens again", async () => {

@@ -23,7 +23,7 @@ export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { createPeeks } from "./peeks.js";
 export { canEdit, halfOf, keepHalf, saveText, tellUnsaved } from "./editing.js";
-export { PARTS, headOf, lasted, lineOf, withTasks } from "./jobs.js";
+export { PARTS, headOf, inTurn, lasted, lineOf, withTasks } from "./jobs.js";
 export { EMPTY, activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { optionsHere } from "./options.js";
 export { titleOf } from "./view.js";

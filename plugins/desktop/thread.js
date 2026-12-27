@@ -40,7 +40,7 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, tasks, 
   const { id, person, author, at, thread, content: { system, child, text: said, images, quote } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
-  const ring = key === chosen && around(7, 11);
+  const ring = key === chosen && !edits.isOn(message) && around(7, 11);
   const quoted = quote && row({ maxw: 600, pt: 2, pb: 3 }, quoteNode(quote, quote.channel ? { key: `quoted ${id}`, role: "button", label: `Go to what ${author} quotes`, do: ["find", quote.id, quote.channel] } : {}));
   const change = canEdit(message) && iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { help: null, size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` });
   const acts = row({ pin: [-4, 0, null, null], hovered: true }, iconButton("reply", "Quote", ["answer", id, "q"], { size: 14, w: 26, h: 26, fill: "back", key: `quote ${id}` }), iconButton("message", "Thread", ["answer", id, "t"], { size: 14, w: 26, h: 26, fill: "back", key: `thread ${id}` }), change);
@@ -72,7 +72,7 @@ function emptyNode(app) {
   const name = app.placeName(state.channel);
   const who = name.startsWith("@") && name.slice(1).split("/")[0];
   const { task } = app.places().find(({ id }) => id === state.channel) ?? {};
-  const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), !task && row({ gap: 8, pt: 14, flow: true, center: true }, choices));
+  const page = (lead, title, about, ...choices) => col({ grow: 1, wide: true, middle: true, center: true, gap: 6, py: 20 }, lead, text(title, { size: 17, weight: 600, track: -0.01 }), text(about, { color: "quiet", wrap: true, mid: true, maxw: 370 }), choices.length > 0 && row({ gap: 8, pt: 14, flow: true, center: true }, choices));
   const say = (words) => button(words, ["say", words]);
   if (state.channel === null) {
     const agents = app.places().filter((place) => /^@[^/]+$/.test(place.name) && isAgent(app, place.name.slice(1))).slice(0, 3);
@@ -81,7 +81,7 @@ function emptyNode(app) {
   }
   if (task) return page(avatar(app, task.agent, 34), name.split("/").at(-1), `Here you see how ${task.agent} does this\ntask. What you write below, it reads.`);
   if (who) return page(avatar(app, who, 34), name.slice(1), isAgent(app, who) ? "This conversation is private.\nWrite below and it answers here." : "Only the two of you read this conversation.", ...(isAgent(app, who) && !name.includes("/") ? [say("What can you do?"), say("What did you do today?")] : []));
-  return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.", button("Name an agent", ["mention"], "", { icon: "at-sign" }));
+  return page(undefined, `This is the start of ${name}`, "Everybody in the channel reads what is\nwritten here. Name an agent and it answers.");
 }
 
 /**

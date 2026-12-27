@@ -49,7 +49,8 @@ test("everything can be done with only the mouse", async () => {
   await until(async () => await value('document.querySelector("#header .last").textContent') === "terminal", "it goes up");
 
   provider.answers = ["hello, person"];
-  await click('#tools [aria-label="Name somebody"]');
+  await click("#field");
+  await type("@");
   await click(".option", "guri");
   await type("hi");
   await click("#tools .send");
@@ -172,8 +173,8 @@ test("a hidden sidebar is still hidden after the page is loaded again", async ()
 });
 
 test("on a phone everything to press is big enough, and nothing is out of the page", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
   await gone("#left");
   const small = () => value('[...document.querySelectorAll("button")].filter((one) => one.checkVisibility({ visibilityProperty: true }) && !one.closest(".message")).map((one) => [one.className, one.offsetWidth, one.offsetHeight]).filter(([, width, height]) => Math.min(width, height) < 40).join(" · ")');
   expect(await small()).toBe("");

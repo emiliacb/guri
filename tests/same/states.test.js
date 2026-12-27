@@ -27,7 +27,7 @@ const STATES = {
   "a conversation": [(page) => page.click(LEFT, "ideas"), (window) => window.press("#ideas")],
   "a message that is changed": [(page) => page.click(".message .edit"), (window) => window.press(`change ${first(window)}`)],
   "what a message said before": [(page) => page.click(".changed"), (window) => window.press(`versions ${first(window)}`)],
-  "the names that fit": [(page) => page.click("#tools button[aria-label^=\"Name\"]"), (window) => window.press("Name somebody")],
+  "the names that fit": [async (page) => { await page.click("#field"); await page.press("@", "@"); }, (window) => window.write("@")],
   "a place that is found": [async (page) => { await page.press("Backspace"); await page.click("button.place"); await page.still(); await Bun.sleep(100); await type(page, "wi"); }, async (window) => { await window.key("backspace"); await window.press("place"); await window.write("wi"); }],
   "a new channel": [(page) => page.click("#left .plain button"), (window) => window.press("new channels")],
   "a text that is picked": [async (page) => { for (const [type, x, y] of [["mousePressed", 400, 379], ["mouseMoved", 700, 402], ["mouseReleased", 700, 402]]) await page.mouse(type, { x, y }); }, (window) => window.ask({ do: "drag", x: 400, y: 379, tox: 700, toy: 402 })],
