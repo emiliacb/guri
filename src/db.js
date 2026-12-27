@@ -153,13 +153,13 @@ export class Db {
    * @param {{ after?: number, before?: number, most?: number }} [which]
    * @returns {Message[]} oldest first
    */
-  search(wanted, channels, { after = 0, before = Number.MAX_SAFE_INTEGER, most = 50 } = {}) {
+  search(wanted, channels, { after = 0, before = Number.MAX_SAFE_INTEGER, most = 50, test } = {}) {
     const words = String(wanted).toLowerCase();
     const isFound = typeof wanted === "function" ? wanted : ({ text }) => text.toLowerCase().includes(words);
     const found = [];
     for (const row of this.db.query(`${MESSAGES} WHERE m.channel IN (SELECT value FROM json_each(?)) AND m.id > ? AND m.id < ? AND m.content ->> '$.text' <> '' ORDER BY m.id DESC`).iterate(JSON.stringify(channels), after, before)) {
       const message = this.messageOf(row);
-      if (!message.content.closed && isFound(message.content) && found.push(message) === most) break;
+      if (!message.content.closed && isFound(message.content) && (!test || test(message)) && found.push(message) === most) break;
     }
     return found.reverse();
   }

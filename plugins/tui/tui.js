@@ -1,13 +1,13 @@
 /** The full-screen terminal UI. openUi() loads it again when it changes, and `state` survives. */
-import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { MODES, canPin, createApp, createNavigation, createPreviews, machineLines, pagesOf, pagesPath, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { areasAt, centerRows, linkRows, markLinks, roomOf } from "./center.js";
+import { copy } from "./clipboard.js";
 import { createDrag } from "./drag.js";
-import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
+import { accountRows, drawerRows, inputRows, pieceRows, questionRows } from "./drawer.js";
 import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
 import { hitsOf, rowOf, textOf } from "./hits.js";
@@ -37,15 +37,6 @@ const PINNED = 4; // rows that the last question can have over the conversation
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
 
 const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
-
-// ─── The mouse and the clipboard ────────────────────────────────────────────────────────────────────
-
-/** @returns {Promise<void>} */
-const copy = (text) => new Promise((done, fail) => {
-  const child = execFile("pbcopy", { env: { ...process.env, LC_ALL: "en_US.UTF-8" } }, (error) => error ? fail(error) : done());
-  child.stdin?.on("error", () => {}); // the callback already tells
-  child.stdin?.end(text);
-});
 
 // ─── The screen ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -93,6 +84,7 @@ function openScreen(app, attach, { saved, save }) {
   let busy = 0;
   let failed = 0; // images
   let small; // the small field that is open, as navigation.small() says it
+  let turn;
   let line = lineOf(); // what is written in it
   const navigation = createNavigation({
     app,
@@ -170,22 +162,23 @@ function openScreen(app, attach, { saved, save }) {
 
   const { mouse, wheel } = createMouse({
     selection, drag, navigation, redraw, widenTo, save, asked, scroll,
-    screen: () => shown, width: () => stdout.columns || 80, inSettings: () => settings.isOpen(), small: () => small,
-    // a click outside keeps what was written as another name
-    leave: () => { if (small.title) navigation.finish(line.text); navigation.leave(); },
+    screen: () => shown, width: () => stdout.columns || 80, inSettings: () => settings.isOpen(), small: () => small, leave: () => { if (small.title) navigation.finish(line.text); navigation.leave(); }, // a click outside keeps another name
   });
 
   function followSmall() {
-    if (small === navigation.small()) return;
-    small = navigation.small();
-    line = lineOf(small?.start);
+    if (small === navigation.small() && turn === small?.turn) return;
+    const next = navigation.small();
+    line = small === next ? { text: next.start, at: next.start.length } : lineOf(next?.start); // written again while it is open: nothing is selected
+    [small, turn] = [next, next?.turn];
   }
 
   /** What is typed while a small field is open. */
   function typeSmall(part) {
     const key = nameOf(part);
     if (key === "up" || key === "down") navigation.type(line.text, key === "up" ? -1 : 1);
+    else if ((part === "\x7f" || part === "\b") && !line.text && small.pieces?.length) navigation.drop();
     else if (key === "enter") navigation.finish(line.text);
+    else if (key === "tab") navigation.complete();
     else if (key === "escape") navigation.leave();
     else if (key.includes("+") && navigation.shortcuts.read(key)) navigation.press(key);
     else {
@@ -274,6 +267,7 @@ function openScreen(app, attach, { saved, save }) {
     center.seen(); // it goes to the heading of the link that was followed
     const view = center.shown();
     const field = small?.place && lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint);
+    const pieces = pieceRows(small?.pieces ?? [], width, (at) => { navigation.drop(at); redraw(); });
     const label = field ? `${small.missing ? paint("4;31", field) : field}  ` : labelOf(asking ? "token" : app.titleOf(state.channel ?? state.to));
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
@@ -286,9 +280,9 @@ function openScreen(app, attach, { saved, save }) {
     const { items, chosen } = navigation.drawer();
     const marked = selection.text();
     const asks = navigation.question.shown();
-    const free = Math.max(0, height - size - 3 - quoted.length);
+    const free = Math.max(0, height - size - 3 - quoted.length - pieces.length);
     const options = asking ? accountRows(asking, width, navigation.press).slice(0, free) : items.length ? drawerRows(items, chosen, free, width, { pick: navigation.pick, move: (step) => moveChosen(chosen, step) }) : asks && !view ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : [];
-    options.push(...quoted);
+    options.push(...quoted, ...pieces);
     const room = Math.max(0, height - size - 2 - options.length);
 
     const chosenId = view ? undefined : center.chosen();
