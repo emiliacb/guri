@@ -330,6 +330,21 @@ test("the goal and the description are sealed too, with what they were, and nobo
   close(again);
 });
 
+test("a goal goes to the key of its channel when it becomes private, and waits for the one of before", () => {
+  const db = create(undefined, { quiet: PEOPLE });
+  db.locks.unlock("emilia", passes.emilia);
+  const id = db.channelId("quiet/plans");
+  db.startGoal(id, "find the walruses");
+  close(db);
+  const again = create(db.dir, { quiet: PEOPLE });
+  again.fenced = (path) => path === "quiet/plans";
+  expect(() => again.startGoal(id, "mine")).toThrow("closed");
+  again.locks.unlock("emilia", passes.emilia);
+  expect(again.locks.rootOf("quiet/plans")).toBe(id);
+  expect(again.channelRows().find((row) => row.id === id).goal).toBe("find the walruses");
+  close(again);
+});
+
 test("a field inside another one is taken away, as in a database in clear", () => {
   const db = create();
   const { id } = db.save({ channel: db.channelId("home"), author: "guri", content: { text: "ok", end: { done: "it is met" } } });

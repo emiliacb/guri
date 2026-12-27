@@ -259,7 +259,8 @@ export class Locks {
   }
 
   /** Whether some channels have something sealed. */
-  hasSealed = (channels) => this.db.sql("SELECT 1 FROM messages WHERE channel IN (SELECT value FROM json_each(?)) LIMIT 1", JSON.stringify(channels)).length > 0;
+  hasSealed = (channels) => this.db.sql(`SELECT 1 FROM json_each(?) JOIN channels c ON c.id = value
+    WHERE coalesce(c.goal, c.description, c.log) IS NOT NULL OR EXISTS (SELECT 1 FROM messages WHERE channel = c.id) LIMIT 1`, JSON.stringify(channels)).length > 0;
 
   /**
    * Channels became private, or stopped being so: what is in them goes to the key of the channel that decides now. While one of the
