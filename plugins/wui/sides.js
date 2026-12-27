@@ -4,6 +4,7 @@ import { element } from "./element.js";
 import { isNew } from "./keep.js";
 import { isCalm, rest, shift, slide } from "./motion.js";
 import { ON_ITS_SIDE } from "./phone.js";
+import { createReach } from "./reach.js";
 import "./sdk.js";
 
 const NARROW = { left: 760, right: 1100 }; // pixels of the page, below which each one is a drawer
@@ -100,9 +101,23 @@ export function createSides({ chat, nodes, on }) {
 
   let seen = {}; // the ones beside the conversation
 
-  const isVisible = ({ where, narrow, open }, focused) => focused || (narrow.matches ? open : !hidden[where]);
+  let drawn; // the sidebars of the last update()
 
-  return {
+  const isVisible = ({ where, narrow, open }, focused, isEmpty) => focused || (narrow.matches ? open : !hidden[where] && !isEmpty);
+  const wideOf = (where) => nodes[where].offsetWidth || parseFloat(chat.style.getPropertyValue(`--${where}`));
+  const reach = createReach({ chat, nodes, wideOf, settled(where, isOut) {
+    if (isOut) show(where);
+    sides[where].is = isOut;
+    api.update(drawn);
+  } });
+
+  function show(where) {
+    if (!hidden[where]) return;
+    hidden[where] = false;
+    localStorage.setItem(KEPT, JSON.stringify(hidden));
+  }
+
+  const api = {
     /** Shows one that is not on the screen, or takes it away. */
     toggle(where) {
       const side = sides[where];
@@ -116,6 +131,24 @@ export function createSides({ chat, nodes, on }) {
       on.redraw();
     },
     widen: edges.widen,
+    wideOf, step: reach.step, areStill: reach.areStill,
+    isDrawer: (where) => sides[where].narrow.matches,
+    /** One that has nothing, or is hidden, comes out when a part is carried near it. @param {{ x: number, side: string }} hand the `side` is the one where it would go */
+    carry({ x, side: to }) {
+      for (const side of Object.values(sides)) {
+        const { where, narrow } = side;
+        if (!narrow.matches) reach.go(where, { isOut: Boolean(side.is), isWanted: to === where || (!hidden[where] && !drawn[where].isEmpty()), away: where === "left" ? x : innerWidth - x });
+        else if (side.open !== (to === where)) {
+          side.open = to === where;
+          on.redraw();
+        }
+      }
+    },
+    /** The part was left in a sidebar, which stays there. */
+    leave(to) {
+      if (!sides[to].narrow.matches) show(to);
+      for (const { where, narrow, is } of Object.values(sides)) if (!narrow.matches) reach.go(where, { isOut: Boolean(is), isWanted: !hidden[where] && (to === where || !drawn[where].isEmpty()), away: Infinity });
+    },
     /** Takes away the drawers. @returns {boolean} whether there was one */
     close() {
       const open = Object.values(sides).filter((side) => side.open);
@@ -123,18 +156,24 @@ export function createSides({ chat, nodes, on }) {
       return open.length > 0;
     },
     /**
-     * @param {Record<string, { focused: () => boolean, asks: () => boolean }>} sidebars the one that has the keys, or a field, has to be seen
+     * @param {Record<string, { focused: () => boolean, asks: () => boolean, isEmpty: () => boolean }>} sidebars the one that has the keys, or a field, has to be seen
      */
     update(sidebars) {
       const visible = {};
-      const goes = Object.values(sides).some((side) => side.goes && !side.narrow.matches);
+      drawn = sidebars;
+      for (const side of Object.values(sides)) { // the last part left it, or the first one came
+        const isEmpty = sidebars[side.where].isEmpty();
+        if (side.isEmpty !== undefined && side.isEmpty !== isEmpty && !on.byKeys() && !isCalm()) side.goes = true;
+        side.isEmpty = isEmpty;
+      }
+      const goes = Object.values(sides).some((side) => side.goes && !side.narrow.matches && !reach.has(side.where));
       const follow = goes ? shift([...[...chat.querySelectorAll(BETWEEN)].flatMap(boxesIn), ...chat.querySelectorAll("#thread, #latest, #recent")].filter((node) => node.checkVisibility())) : undefined;
       for (const side of Object.values(sides)) {
         const { where, node, content, drawer, narrow } = side;
-        const is = visible[where] = isVisible(side, sidebars[where].focused() || sidebars[where].asks());
+        const is = visible[where] = reach.has(where) ? side.is : isVisible(side, sidebars[where].focused() || sidebars[where].asks(), side.isEmpty);
         if (!narrow.matches && is !== side.is) (side.goes ? go : stop)(side, is);
         [side.is, side.goes] = [is, false];
-        node.hidden = !narrow.matches && !is && !node.classList.contains("leaving");
+        node.hidden = !narrow.matches && !is && !reach.has(where) && !node.classList.contains("leaving");
         chat.classList.toggle(`with-${where}`, !narrow.matches && is);
         if (!narrow.matches || is === drawer.api.isOpen()) continue;
         drawer.physics = on.byKeys() ? INSTANT : undefined;
@@ -150,6 +189,7 @@ export function createSides({ chat, nodes, on }) {
       if (isNew(chat, "sides", Object.values(sides).map(({ where, narrow }) => [visible[where], narrow.matches]))) on.redraw(); // what they have was drawn before they had this width
       return seen;
     },
-    isVisible: (where, focused) => isVisible(sides[where], focused),
+    isVisible: (where, focused) => reach.has(where) || isVisible(sides[where], focused, false),
   };
+  return api;
 }

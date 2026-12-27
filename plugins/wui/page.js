@@ -16,7 +16,7 @@ import { icon } from "./icon.js";
 import { attachImages } from "./images.js";
 import { login } from "./login.js";
 import { selectedText } from "./markdown.js";
-import { openMenu } from "./menu.js";
+import { imageFor, openMenu } from "./menu.js";
 import { askToNotify, notifyState, showNotifications } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
@@ -24,7 +24,7 @@ import { createQuestionCard } from "./question.js";
 import { createQuotingBar } from "./quoting.js";
 import { createRecent } from "./recent.js";
 import { createSettings } from "./settings.js";
-import { createSidebar } from "./sidebar.js";
+import { createSidebars } from "./sidebar.js";
 import { createStickers } from "./stickers.js";
 import { MAIN, followShortcuts, signs } from "./shortcuts.js";
 import { createSides } from "./sides.js";
@@ -96,7 +96,7 @@ function openChat(app) {
   const editor = createEditor(field, state, {
     press(key) {
       if (taken) release();
-      const side = Object.values(sidebars).find((one) => one.focused());
+      const side = both().find((one) => one.focused());
       if (side?.row()?.apart === "me" && ["enter", " ", "right"].includes(key)) {
         navigation.close();
         nodes.left.querySelector(".me").click();
@@ -117,7 +117,7 @@ function openChat(app) {
       if (taken) release();
       if (key === "ctrl+x" && field.selectionStart !== field.selectionEnd) return false; // it cuts
       if (key === "ctrl+t" || key === "ctrl+x") return navigation.press(key);
-      const side = Object.values(sidebars).find((one) => one.focused());
+      const side = both().find((one) => one.focused());
       if (key === "ctrl+o" && !side) return navigation.press(key);
       if (key !== "ctrl+o") return side && navigation.press(key);
       const row = side.chosen();
@@ -140,7 +140,14 @@ function openChat(app) {
     setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden]) button"))?.click());
   }
 
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined) });
+  const both = () => [sidebars.left, sidebars.right];
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, redraw, whole: true, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told });
+
+  /** What was done with the sidebars, which can be taken back for a while. */
+  function told({ part, ...did }) {
+    if (part) sidebars.moved(part);
+    toasts.tell(did);
+  }
 
   followShortcuts(field, navigation.shortcuts, (combination, shortcut) => {
     if (shortcut === "?" && phone.matches) return;
@@ -187,9 +194,10 @@ function openChat(app) {
       create: ({ run }) => ({ run: own.create ?? run }),
       rename: ({ run }) => own.rename ? { run: own.rename } : { key: "⌃R", run },
     };
+    const isPart = String(id).startsWith("part ");
     const channel = app.places().find((one) => one.id === id);
     const options = own.where ? navigation.options(own.where, id) : optionsHere(navigation.options(undefined, id), { name: app.placeName(id), views: app.views(), ...own });
-    const groups = options.map((group) => group.filter(({ is }) => is !== "inside").map((option) => ({ ...option, ...ways[option.is]?.(option) }))).filter((group) => group.length);
+    const groups = options.map((group) => group.filter(({ is }) => is !== "inside").map((option) => ({ ...option, ...(isPart && { image: imageFor(option) }), ...ways[option.is]?.(option) }))).filter((group) => group.length);
     const menu = openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
     const changes = (all) => all.flat().find(({ is }) => is === "changes");
     if (!menu || !channel || changes(options)) return;
@@ -278,14 +286,23 @@ function openChat(app) {
       release();
     },
   } });
-  const sidebars = Object.fromEntries(Object.entries(nodes).map(([where, node]) => [where, createSidebar({
-    where, app, navigation, tabs: node.querySelector(".tabs"), list: node.querySelector(".list"),
-    on: { menu: (row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
-  })]));
+  const sidebars = createSidebars({
+    navs: nodes, app, navigation, sides, byKeys: keys.are,
+    on: { menu: (where, row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
+  });
+  /** What can go in a sidebar that has nothing. */
+  function showDoor(where, from) {
+    const images = navigation.parts.door(where).map((group) => group.map((option) => ({ ...option, image: imageFor(option) })));
+    openMenu("", [...images, [{ title: "Settings", image: "sliders", run: () => address.go("settings") }]], from, { from, close: focusField });
+  }
+
   const top = createHeader({
     header, goal, app, navigation, filters: filters.bar,
     on: {
-      side: sides.toggle,
+      side(where, from) {
+        if (sidebars[where].isEmpty()) showDoor(where, from);
+        else sides.toggle(where);
+      },
       search: (from) => goTo(from, ""),
       menu(id, from) {
         showMenu(app.titleOf(id), id, from, from, { rename: () => top.rename(id) });
@@ -361,9 +378,9 @@ function openChat(app) {
     over.update(view);
     filters.update(view);
     work.follow();
-    for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused() || sidebar.asks()));
     const { left, right } = sidebars;
-    top.update(sides.update({ left, right }), covers ? view : undefined);
+    sidebars.update(Object.fromEntries(Object.entries({ left, right }).map(([where, one]) => [where, sides.isVisible(where, one.focused() || one.asks())])));
+    top.update(sides.update({ left, right }), covers ? view : undefined, { left: left.isEmpty(), right: right.isEmpty() });
     waiting.update();
     question.update();
     quoting.update();
