@@ -44,7 +44,7 @@ import { Logins } from "./logins.js";
 import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
 import { Sessions } from "./sessions.js";
-import { NAMES, isPath } from "./places.js";
+import { NAMES, isPath, whole } from "./places.js";
 import { createStickers } from "./stickers.js";
 import { createTasks } from "./tasks.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
@@ -393,7 +393,7 @@ export class Guri extends Db {
 
   /** @param {Member} agent */
   saveAgent({ name, model, password }) {
-    if (!isPath(name) || /[/ ]/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
+    if (!/^[a-z0-9_-]+$/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
     if (!this.agent(name) && this.channels().some((path) => path.split("/")[0] === name)) throw new Fatal(`there is already a channel called ${name}`, 409);
     this.checkModel(model);
     this.sql("INSERT INTO agents (name, model, password) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password);
@@ -481,6 +481,7 @@ export class Guri extends Db {
     try {
       this.config = { master_key: "m", ...JSON.parse(readFileSync(join(this.dir, "config.json"), "utf8")) };
     } catch (error) { throw new Fatal(`could not read config.json: ${error.message}`); }
+    this.config.channels &&= Object.fromEntries(Object.entries(this.config.channels).map(([path, settings]) => [whole(path), settings])); // or one written by hand with other characters would not be private
   }
 
   /** The character that takes a channel or a status of the sidebars, to move it with the arrows. */
@@ -514,8 +515,9 @@ export class Guri extends Db {
   }
 
   /** Changes the last name of a channel. Its settings are by path, so they go with it. */
-  rename(id, name, by) {
+  rename(id, wanted, by) {
     this.readConfig();
+    const name = whole(wanted);
     const [from, before] = [this.channelPath(id), this.config];
     const to = from.includes("/") ? `${parentOf(from)}/${name}` : name;
 
@@ -597,7 +599,7 @@ export class Guri extends Db {
     const [name, ...inside] = target.startsWith("@") ? target.slice(1).toLowerCase().split("/") : [""];
     const pairs = [`${name}/${author}`, `${author}/${name}`];
     const pair = pairs.find((candidate) => this.channels().some((path) => `${path}/`.startsWith(`${candidate}/`))) ?? pairs[0];
-    const path = name ? [pair, ...inside].join("/") : target.replace(/^#/, "");
+    const path = name ? whole([pair, ...inside].join("/")) : whole(target.replace(/^#/, ""));
 
     if (!isPath(path)) throw new Fatal(`"${target}" is not a valid channel. A name can only have ${NAMES}`);
     if (name && !this.agent(name)) throw new Fatal(`there is nobody called ${name}`, 404);
@@ -614,9 +616,10 @@ export class Guri extends Db {
     const path = this.pathOf(target, author);
     const inside = this.isIn(author, path);
 
-    const isHidden = !inside && this.isPrivate(path);
-    if (isHidden && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
-    if (isHidden || !this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
+    if (!inside && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
+    const hidden = path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).find((one) => this.isPrivate(one) && !this.isIn(author, one)); // the one above, or it would say what is inside
+    if (!inside && hidden && this.exists(hidden)) throw new Fatal(`${/^\d+$/.test(target) ? "that channel" : `#${hidden}`} is private. Only the owner of guri can open it to others, in config.json`, 403); // an id does not say its name
+    if (!this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
     if (!inside && !joining) throw new Fatal(`you are not in #${path}. Ask an agent to get you in`, 403);
     if (!inside) this.addMember(path, author);
     if (!this.channels().includes(path)) queueMicrotask(() => this.onChange()); // a private conversation that no screen knows until it is opened

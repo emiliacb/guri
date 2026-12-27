@@ -21,7 +21,7 @@ const inside = (children) => children.flat(Infinity).filter(Boolean);
 
 export const row = (props, ...children) => ({ t: "row", middle: true, ...props, in: inside(children) });
 export const col = (props, ...children) => ({ t: "col", ...props, in: inside(children) });
-export const text = (s, props) => ({ t: "text", s: String(s ?? ""), color: "text", ...props });
+export const text = (s, props) => ({ t: "text", s: String(s ?? ""), color: "text", ...(props?.wrap && { anywhere: true }), ...props });
 /** A link that is said as it is. */
 export const linkText = (href, { under, ...props }) => ({ t: "text", runs: [{ s: href, under, do: ["open", href] }], ...props });
 export const icon = (name, props) => ({ t: "icon", name, size: 16, color: "quiet", ...props });

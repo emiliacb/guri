@@ -23,7 +23,7 @@ const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, c
 
 const lineOf = (app) => isPage(app) ? 24 : 22.5;
 
-const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), size: SIZE, line: lineOf(app), color: "text", wrap: true, pretty: true, select: true, wide: true, ...props });
+const written = (app, spans, props) => ({ t: "text", runs: runsOf(app, spans), size: SIZE, line: lineOf(app), color: "text", wrap: true, anywhere: true, pretty: true, select: true, wide: true, ...props });
 
 const MAX_COLUMNS = 50; // each row has a cell in every column, so without it a short message with one very wide row takes all the memory
 
@@ -35,7 +35,7 @@ function tableNode(app, { rows, align }, key) {
     const anywhere = i > 0 && spans.some(({ code }) => code); // a long code is cut, and not as wide as it is
     return col({ pt: 5, pb: 5, pr: 20, minw: anywhere ? 165 : 75, ...(i < rows.length - 1 && { pb: 6, sides: [0, 0, 1, 0] }) }, written(app, spans, { ...(!i && { weight: 650 }), anywhere, mid: align[column] === "center", right: align[column] === "right" }));
   };
-  return { ...col({ scroll: "x", key: `${key} table`, wide: true }, rows.flatMap((cells, i) => Array.from({ length: columns }, (_, column) => cell(cells[column], i, column)))), t: "table", columns };
+  return { ...col({ scroll: "x", drags: true, key: `${key} table`, wide: true }, rows.flatMap((cells, i) => Array.from({ length: columns }, (_, column) => cell(cells[column], i, column)))), t: "table", columns };
 }
 
 function blockNode(app, block, key) {
@@ -48,7 +48,7 @@ function blockNode(app, block, key) {
   if (block.type === "quote") return row({ middle: false, gap: 12, wide: true }, col({ w: 2, fill: "line" }), col({ grow: 1, basis: 0, shrink: true, gap: 8 }, nodesOf(app, block.blocks, key)));
   if (block.type === "code") return col({ wide: true, fill: "raised", border: "line", radius: 10, py: 1 },
     block.language && text(block.language, { size: 12, line: 15.6, color: "quiet", px: 13, pt: 7 }),
-    col({ scroll: "x", key: `${key} code`, wide: true, px: 13, py: 9 }, text(block.text, { mono: true, size: 13.05, line: 20.2275, select: true })));
+    col({ scroll: "x", drags: true, key: `${key} code`, wide: true, px: 13, py: 9 }, text(block.text, { mono: true, size: 13.05, line: 20.2275, select: true })));
   if (block.type === "list") return col({ wide: true }, block.items.map((item, i) => row({ middle: false, wide: true, ...(item.apart && { pt: 6 }) },
     text(item.mark, { size: SIZE, line: lineOf(app), tabular: true, color: "quiet", minw: block.ordered ? 24 : 18.75 }),
     col({ grow: 1, basis: 0, shrink: true }, nodesOf(app, item.blocks, `${key}.${i}`).map((node, at) => item.blocks[at].apart ? col({ pt: 6, wide: true }, node) : node)))));
