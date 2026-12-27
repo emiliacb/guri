@@ -55,7 +55,7 @@ export function messageRows({ person, author, content, waiting, color, edited, t
 export function tasksRows({ message, tasks, text }, width, colorOf, picked) {
   const [, first] = messageRows({ ...message, content: { text } }, width);
   return ["", first, ...tasks.map(({ id, content: { child: { name, task } } }) => {
-    const says = task.state === "working" ? "Working now" : lineOf(task);
+    const says = lineOf(task, task.state === "working" ? "Working now" : undefined);
     const title = `${isMet(task) ? "✓ " : ""}${clean(name.split("/").at(-1))}`;
     return `${margin} ${face(task.agent, colorOf(task.agent))}${paint(id === picked ? 7 : task.state === "needs" ? 1 : 39, ` ${title} `)} ${paint(90, fit(clean(says).replace(/\n/g, " "), Math.max(1, width - margin.length - 7 - Bun.stringWidth(title))).trimEnd())}`;
   })];

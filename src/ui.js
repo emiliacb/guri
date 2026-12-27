@@ -24,7 +24,7 @@ export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withTasks } from "./jobs.js";
 export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
-export { optionsHere } from "./options.js";
+export { HOLD_MS, canPin, optionsHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { colorOf, isAgent } from "./who.js";
 export { PIXELS, widthsOf } from "./widths.js";
@@ -207,6 +207,7 @@ export function createApp(where, { state, quit }) {
     }
     await listen();
     Object.assign(state, { person: hello.person, token: gateway.token });
+    state.hosts ??= {}; // the place to run it that the person chose in each channel. Not before: a page that has to log in forgets its state
     if (typeof state.channel !== "number") state.channel = null;
   }
 
@@ -218,7 +219,7 @@ export function createApp(where, { state, quit }) {
       if (error.status !== 404 || /^@[^/]*$/.test(place)) throw error;
     }
     try {
-      return await gateway.call("POST /channels", { channel: place, goal });
+      return await gateway.call("POST /channels", { channel: place, goal, host: app.host(state.channel ?? state.to)?.name });
     } catch (error) {
       if (error.needs !== "goal" || !app.onGoal) throw error;
       app.onGoal(place, stays);
@@ -235,10 +236,11 @@ export function createApp(where, { state, quit }) {
     move(join);
   }
 
-  async function submit(text, channel, before, quoted) {
+  async function submit(text, channel, before, quoted, host) {
     try {
       const place = readPlace(text);
-      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: quoted || moves === before ? channel : state.channel, text, quote: quoted?.id, thread: quoted?.thread }))); // what was typed after "@guri" is for guri
+      const to = quoted || moves === before ? channel : state.channel;
+      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: to, text, quote: quoted?.id, thread: quoted?.thread, host: to === channel ? host : state.hosts[to] }))); // what was typed after "@guri" is for guri
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
       else tell(error.message);
@@ -284,7 +286,28 @@ export function createApp(where, { state, quit }) {
       return work?.bot ? { ...work, machine, color: colorOf(work.bot) } : undefined;
     },
     /** What the machines of the agents do there for this person, as `Machine` in rows.js says. */
-    machines: (channel) => rows.channel.get(channel)?.machines ?? [],
+    machines: (channel) => (rows.channel.get(channel)?.machines ?? []).filter(({ state: is, host }) => is !== "asleep" || !host || host === (app.host(channel)?.name ?? host)),
+    /**
+     * Where what is written in a channel runs: the place that the person chose there, or the one that the gateway says. Nothing if there is only one.
+     * @returns {{ name: string, title: string, missing?: string } | undefined} `missing` is why it cannot be used now
+     */
+    host(channel) {
+      const name = state.hosts[channel] ?? rows.channel.get(channel)?.host;
+      const { hosts = [] } = app.me();
+      const found = hosts.find((one) => one.name === name);
+      return !name || (found && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
+    },
+    /** All of them, as options to choose one. */
+    hosts(channel) {
+      const now = app.host(channel);
+      if (!now) return [];
+      const { hosts } = app.me();
+      return [...hosts, ...(hosts.includes(now) ? [] : [now])].map((one) => ({ title: one.missing ? `${one.title} · cannot be used now` : one.title, checked: one === now, run() {
+        if (one.missing) return tell(`${one.title} cannot be used now: ${one.missing}`);
+        state.hosts[channel] = one.name;
+        tell("");
+      } }));
+    },
     views: () => sorted("view"),
     view: listOf,
     refresh,
@@ -310,7 +333,8 @@ export function createApp(where, { state, quit }) {
     /** @returns {Promise<void>} when it was attended */
     send: (text, channel, quoted) => {
       const before = moves;
-      return turn = turn.then(() => submit(text, channel, before, quoted));
+      const host = state.hosts[channel];
+      return turn = turn.then(() => submit(text, channel, before, quoted, host));
     },
   };
   return app;

@@ -92,7 +92,7 @@ export function createAttention(guri) {
     away: createAway(guri),
     /** Whether a screen of a person has a channel in front of them. */
     isLooking: (person, channel) => guri.screens(person).some(({ looking }) => looking === channel),
-    reasonFor,
+    reasonFor, causesOf,
     /** Whether agents led to a message so many times, without a person in between, that it wakes nobody. */
     isTooLong: (message) => [...causesOf(message).filter(({ person }) => !person).take(MAX_CHAIN)].length === MAX_CHAIN,
     /** The person who asked for the first of the things that led to a message. */

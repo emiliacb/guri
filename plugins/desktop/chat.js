@@ -19,6 +19,7 @@ import { questionKeys, questionTree } from "./questions.js";
 import { HOME, recentTree, underTop } from "./recent.js";
 import { rightTree } from "./right.js";
 import { createSettings } from "./settings.js";
+import { createShift } from "./shift.js";
 import { createStickers } from "./stickers.js";
 import { PAGE, machinesTree, threadTree, workTree } from "./thread.js";
 
@@ -46,6 +47,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   };
   const copier = (words) => window.send({ copy: words });
   const navigation = createNavigation({ app, field, cards, copier, redraw, whole: true, main: "cmd", keys: "browser", menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section) });
+  const shift = createShift({ navigation, redraw });
   const work = createWork(app, redraw);
   const edges = createEdges({ window, saved, save });
   const images = createImages(app, window, address, image);
@@ -174,7 +176,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     const isHome = !shownView && channel === null;
     const composer = navigation.center.hasInput() && composerTree(app, { ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked && questionTree(app, asked), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, busyWith: work.busyWith, far, away: sidebar.focused, ...(isHome && { wide: HOME }) });
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
-      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves(), keysOf("home")), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
+      row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves(), keysOf("home"), shift.now()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, news: navigation.news(), center: shownView, naming: naming.at("header"), tabs: navigation.sidebar("right").tabs, onTabs: navigation.center.chosen() === "tabs", keys: keysOf("sidebar"), room }),
         goal,
         isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : [shownView ? center.tree(shownView, room, moves()) : threadTree(app, messages.filter(({ id }) => !queue.some((one) => one.id === id)), { picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer]),
@@ -297,6 +299,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       if (message || what !== "start") edits.act(what, message);
     },
     me: () => menu.open(state.person, () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }], [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
+    host: () => menu.open("Run it in", () => [app.hosts(state.channel ?? state.to)], { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {
       navigation.choose("right", path || undefined);
@@ -379,6 +382,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       if (!navigation.small()) focus = "draft"; // the text took the keys
     } else if (name === "paste") attach(() => images.paste(data));
     else if (name === "width") edges.pull(id, more);
+    else if (name === "shift") shift.move(id, more);
     else if (name === "scrolled") far = Boolean(isFar);
     else if (name === "passed") passed[above ? "add" : "delete"](id);
     else return false;
