@@ -264,7 +264,7 @@ test("a private conversation does not get to anybody else", async () => {
 
 test("a bot moves only the screens of who asked, and they know from where", async () => {
   const [here, there, other] = [await enter("emilia"), await enter("emilia"), await enter("ana")];
-  provider.answers = [[["call", { path: "POST /channels", input: '{"channel":"terminal/trip","move":true}' }]], "done"];
+  provider.answers = [[["call", { path: "POST /channels", input: '{"channel":"terminal/trip","goal":"it is booked","move":true}' }]], "done"];
   await emilia.ask("POST /messages", { channel: "terminal", text: "@guri open one for the trip" });
   await until(() => here.of("move").length && there.of("move").length);
   expect([here.of("move"), there.of("move")]).toEqual(Array(2).fill([{ from: idOf("terminal"), to: idOf("terminal/trip") }]));

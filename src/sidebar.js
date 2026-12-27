@@ -73,8 +73,10 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   let last; // the conversation that was on the screen when the list was drawn
 
   const isNew = ({ id }) => app.unseen(id) > 0;
-  /** A chat that is at the right, and so not with the conversations. */
-  const isChat = (place) => hasProgress(place) && hasGoal(place);
+  /** A chat with an agent, or a subchannel with a goal that one opened, which is only at the right, and so not with the conversations. */
+  const isChat = (place) => hasGoal(place) && (hasProgress(place) || Boolean(place.byBot)) && !keeperOf(place);
+  /** Whether one at the right has something for the person: only a chat with an agent says it by its state. */
+  const calls = (one) => hasProgress(one) ? one.progress.state === "needs" : isNew(one);
   const isCenter = ({ place: at }) => Boolean(view) && at === "center";
   /** A list whose place is the centre is also a tab, while the channel that it keeps is there. */
   const isTab = ({ kind = "list", place, channel }) => kind === "list" && (place !== "center" || app.places().some(({ name }) => name === `#${channel}`));
@@ -185,7 +187,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
 
   /** The right of a whole screen: the chats of the agent of a tab, which is in `state.only`, and over them its conversation. Each row says its `part`. */
   function work() {
-    const { tabs, rows } = workOf(app.places(), app.agents(), { only: state.only, isFolded: (part) => state.folded[part] ?? true });
+    const { tabs, rows: all } = workOf(app.places(), app.agents(), { only: state.only, isFolded: (part) => state.folded[part] ?? true });
+    const rows = all.map((row) => row.part === "goals" && isChat(row) ? { ...row, news: isNew(row) } : row);
     const agent = tabs.find(({ current }) => current).path;
     return { tabs, rows: agent ? [talkWith(agent), ...rows] : rows, note: rows.length ? "" : agent ? `${agent} has no chats with a goal yet` : "No chats with a goal yet", failed: false, isOpen: ({ id }) => !state.center && id === state.channel };
   }
@@ -238,10 +241,10 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   function near(step, waits) {
     const { items, isOpen } = channels(waits);
     const seen = tree(items, waits ? () => true : opensWith(isOpen));
-    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { isFolded: () => false }).rows.filter(hasProgress)] : seen;
+    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { isFolded: () => false }).rows.filter(isChat)] : seen;
     const at = all.findIndex(({ id }) => id === state.channel);
     const others = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))];
-    return (step > 0 ? others : others.reverse()).find((one) => !one.empty && !one.header && !one.does && (!waits || (hasProgress(one) ? one.progress.state === "needs" : isNew(one))))?.id;
+    return (step > 0 ? others : others.reverse()).find((one) => !one.empty && !one.header && !one.does && (!waits || calls(one)))?.id;
   }
 
   // ─── What is done with it ──────────────────────────────────────────────────────────────────────
@@ -527,7 +530,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     /** Whether there is something new at each side, for a UI that hides it. */
     news() {
       const at = app.places().filter((one) => isNew(one) && !(whole && isChat(one))).map((one) => state.sides[keeperOf(one)?.path] ?? "left");
-      return { left: at.includes("left"), right: at.includes("right") || (whole && app.places().some((one) => isChat(one) && one.progress.state === "needs")) };
+      return { left: at.includes("left"), right: at.includes("right") || (whole && app.places().some((one) => isChat(one) && calls(one))) };
     },
     press,
     choose,

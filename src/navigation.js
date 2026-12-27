@@ -72,8 +72,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     },
     /** The ways to see the page that is open, for the options of its channel. */
     modesOf(id) {
-      const { page } = (menu && id === state.channel && center.shown()) || {}; // the terminal shows them with m
-      return page ? [center.modes.map(({ name, title }) => ({ title, checked: name === page.mode, run() { center.show(name); redraw(); } }))] : [];
+      const { page } = (id === state.channel && center.shown()) || {};
+      return page && !page.archived ? [center.modes.map(({ name, title }) => ({ title, checked: name === page.mode, run() { center.show(name); redraw(); } }))] : [];
     },
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });

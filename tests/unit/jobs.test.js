@@ -71,5 +71,6 @@ test("the subchannels with a goal are at the right, also without a chat, and no 
   const { tabs, rows } = workOf(all, agents);
   expect(rows.map(({ title, part, text, agent }) => [title, part, text, agent])).toEqual([["trip", "goals", "all is booked", "guri"], ["campaign", "goals", "it is live", undefined]]);
   expect(tabs.some(({ news }) => news)).toBe(false);
-  expect(workOf(all, agents, { only: "guri" }).rows.map(({ title }) => title)).toEqual(["trip"]);
+  const inTab = (only) => workOf([...all, { id: 6, name: "@ana/lunch", goal: "it is booked" }], agents, { only }).rows.map(({ title }) => title);
+  expect([inTab("guri"), inTab("claude")]).toEqual([["trip", "campaign", "lunch"], ["campaign", "lunch"]]); // the ones of no agent are in every tab
 });
