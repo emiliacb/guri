@@ -105,7 +105,8 @@ export async function useDraft(guri, name, version) {
     const { title, help } = pluginsOf(guri).find((one) => one.name === name); // the settings need it, and it throws with what they cannot read
     if (!Array.isArray(plugins.about(name).fields ?? [])) throw new Error("the fields of its about have to be a list");
     if (typeof title !== "string" || typeof help !== "string") throw new Error("the title and the help of its about have to be texts");
-  }, () => (same(draft), guri.programs.check(name, join(draft, `${name}.js`))));  const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
+  }, () => (same(draft), guri.programs.check(name, join(draft, `${name}.js`))));
+  const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
   if (!on) return `${title} is there, but off. Turn it on here.`;
   return [`${title} is on.`, keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, (waited || waitsFor(guri, name)) && "Part of it changes only when the gateway opens again."].filter(Boolean).join(" ");
 }
