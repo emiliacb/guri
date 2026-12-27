@@ -121,13 +121,13 @@ export function createSides({ chat, nodes, on }) {
       return open.length > 0;
     },
     /**
-     * @param {Record<string, { focused: () => boolean }>} sidebars the one that has the keys has to be seen
+     * @param {Record<string, { focused: () => boolean, asks: () => boolean }>} sidebars the one that has the keys, or a field, has to be seen
      */
     update(sidebars) {
       const visible = {};
       for (const side of Object.values(sides)) {
         const { where, node, content, drawer, narrow } = side;
-        const is = visible[where] = isVisible(side, sidebars[where].focused());
+        const is = visible[where] = isVisible(side, sidebars[where].focused() || sidebars[where].asks());
         if (!narrow.matches && is !== side.is) (side.goes ? go : stop)(side, is);
         [side.is, side.goes] = [is, false];
         node.hidden = !narrow.matches && !is && !node.classList.contains("leaving");

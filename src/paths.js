@@ -15,6 +15,7 @@ import { commandOf } from "./bash.js";
 import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { keep } from "./gateway.js";
+import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { isKept, read, save } from "./kept.js";
@@ -210,8 +211,11 @@ export function createPaths(guri) {
     "GET /messages": {
       by: "person", params: ["channel?", "after?", "before?", "q?"], help: `the messages that you can read, of a channel or of all of them, oldest first: the last ${PAGE}, or the ones after or before an id, or the ones that have q in their text`,
       run({ channel, after, before, q }, { person }) {
-        const wanted = [["c.id = ?", channel && guri.enter(channel, person)], ["m.id > ?", after && Number(after)], ["m.id < ?", before && Number(before)], ["instr(lower(m.content ->> '$.text'), lower(?)) > 0", q]].filter(([, value]) => value !== undefined && value !== "");
-        const rows = seenBy(guri, person).messages(wanted.map(([where]) => where).join(" AND ") || "TRUE", ...wanted.map(([, value]) => value));
+        const id = channel && guri.enter(channel, person);
+        const seen = seenBy(guri, person);
+        if (q) return seen.search(q, { channel: id, after: Number(after) || undefined, before: Number(before) || undefined, most: PAGE });
+        const wanted = [["c.id = ?", id], ["m.id > ?", after && Number(after)], ["m.id < ?", before && Number(before)]].filter(([, value]) => value !== undefined && value !== "");
+        const rows = seen.messages(wanted.map(([where]) => where).join(" AND ") || "TRUE", ...wanted.map(([, value]) => value));
         return after ? rows.slice(0, PAGE) : rows.slice(-PAGE);
       },
     },
@@ -275,7 +279,7 @@ export function createPaths(guri) {
     "GET /images/:name": {
       by: "person", params: ["name"], help: "an image that a message that you can read names, or a sticker that it has or that is yours",
       run({ name }, { person }) {
-        const seen = () => guri.stickers.has(person, name) || seenBy(guri, person).messages("instr(m.content ->> '$.text', ?) > 0 OR m.content ->> '$.sticker' = ?", `[image ${name}]`, name).length;
+        const seen = () => guri.stickers.has(person, name) || seenBy(guri, person).search(`[image ${name}]`, { most: 1 }).length || seenBy(guri, person).messages("m.content ->> '$.sticker' IS NOT NULL").some(({ content }) => content.sticker === name);
         if (!IMAGE.test(name) || !existsSync(join(guri.images, name)) || !seen()) throw new Fatal("there is no image with that name", 404);
         return Bun.file(join(guri.images, name));
       },
@@ -384,6 +388,7 @@ export function createPaths(guri) {
     },
 
     ...settingsPaths(guri),
+    ...draftsPaths(guri),
     ...chatsPaths(guri),
     ...hostsPaths(guri),
 
