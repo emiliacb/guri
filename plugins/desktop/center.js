@@ -1,6 +1,6 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
 import { pagesTree } from "./pages.js";
-import { boardTree, listTree, logTree } from "./views.js";
+import { boardTree, listTree, logTree, profileTree } from "./views.js";
 
 const titled = (words) => words.charAt(0).toUpperCase() + words.slice(1);
 
@@ -29,6 +29,7 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
 
   const does = {
     leave: () => center.leave(),
+    profile: (name) => center.openProfile(name),
     /** What changed in a message. */
     log(id) {
       const { author } = app.messages(state.channel).find((one) => one.id === id);
@@ -65,7 +66,7 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
     /** What is there, with the facts of its view, or nothing. */
     now() {
       const view = center.shown();
-      if (view?.kind === "log") return { path: view.title, title: view.title, view };
+      if (view?.kind === "log" || view?.kind === "profile") return { path: view.title, title: view.title, view };
       const known = view && app.views().find(({ path }) => path === view.path);
       if (view && !known) state.center = undefined; // its plugin was taken away
       return known && { ...known, view };
@@ -87,6 +88,7 @@ export function createCenter({ app, navigation, menu, form, edits, redraw }) {
     tree({ view, title }, room, moves) {
       if (view.kind === "pages") return pagesTree(app, view, { edits, naming: center.naming(), chosen: center.chosen() });
       if (view.kind === "log") return logTree(app, view, center.chosen());
+      if (view.kind === "profile") return profileTree(app, view);
       return (view.kind === "board" ? boardTree(app, view, center.chosen(), room, moves) : listTree(view, center.chosen()));
     },
   };

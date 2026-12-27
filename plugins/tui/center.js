@@ -33,6 +33,12 @@ function itemLines({ id, title, text, actions, header, news }, width, { chosen, 
   ] };
 }
 
+const profileLines = ({ name, role, about }, width, { colorOf, leave }) => [{ rows: [
+  rowOf({ text: paint(4, " ‹ Back"), run: leave }), "",
+  ` ${face(name, colorOf(name))} ${paint(1, short(clean(name), width - 6))}`, paint(90, ` ${clean(role)}`), "",
+  ...about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${row}`),
+] }];
+
 /** A change, with what there was before it below when it is open. */
 function changeLines({ id, title, open, versions, restores }, width, { chosen, run }) {
   const name = { text: paint(id === chosen ? 7 : 1, fit(` ${versions.length ? open ? "▾" : "▸" : " "} ${clean(title)}`, width - 1)), ...(versions.length && { run: () => run(id) }) };
@@ -172,6 +178,7 @@ export function centerRows(view, width, height, on) {
   const lines = {
     list: () => [...said(view, width), ...view.rows.map((row) => itemLines(row, width, on))],
     log: () => [...said(view, width), ...view.rows.map((row) => changeLines(row, width, on))],
+    profile: () => profileLines(view, width, on),
     board: () => view.note ? said(view, width) : boardLines(view.columns, width, on),
     pages: () => [...(isWide ? [] : [...treeLines(view, width, on), { rows: [""] }]), ...pageLines(view, isWide ? width - TREE : width, on)],
   }[view.kind]();
