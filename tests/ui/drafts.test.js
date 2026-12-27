@@ -16,7 +16,7 @@ beforeAll(async () => {
   guri.create("sales", "emilia");
   mkdirSync(draft, { recursive: true });
   writeFileSync(join(draft, "weather.js"), "export const read = () => ({ rows: [] });");
-  writeFileSync(join(draft, "plugin.json"), JSON.stringify({ about: { title: "Weather", help: "The weather of each city" }, "GET /weather": { function: "read", by: "person", help: "the weather", view: "Weather" } }));
+  writeFileSync(join(draft, "plugin.json"), JSON.stringify({ about: { title: "Weather", help: "The weather of each city" }, "GET /weather": { function: "read", by: "member", help: "the weather", view: "Weather" } }));
   await page.open();
   await page.login();
   await terminal.open();

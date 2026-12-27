@@ -16,11 +16,12 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "./client.js";
 import { isOff, ownOf } from "./config.js";
+import { allows } from "./roles.js";
 import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-export const NEVER = /password|\/(invites|sessions|links|plugins|drafts|encryption|code$)/; // what no plugin can ask for, whatever its "uses" says
+export const NEVER = /password|\/(role|members|invites|sessions|links|plugins|drafts|encryption|code$)/; // what no plugin can ask for, whatever its "uses" says
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
 const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
@@ -55,7 +56,7 @@ export function pluginPaths(guri, paths) {
     const before = paths.get(path);
     if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
     const { view, by } = { ...before, ...facts };
-    if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
+    if (view && !(allows("owner", by) && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs a role in "by", like "member", and a route, like "GET /${plugin}"`);
     const run = async (input, who = {}) => guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url, origins: guri.origins });
     if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
     paths.set(path, { ...before, ...facts, path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
@@ -80,7 +81,8 @@ export function createPrograms(guri) {
     const { path, plugin, replaces } = found;
     const before = path === one.path ? one.before : undefined;
     const { by = "", run } = before ?? found;
-    const can = /plugin|guest/.test(by) || (who.person && guri.can(who.person, by)) || (who.tool && by.includes("bot"));
+    // For a bot it can also do what the person behind the turn can.
+    const can = by.split(" ").includes("plugin") || guri.can(who, by) || guri.can({ person: who.tool ? who.starter ?? who.person : who.person }, by);
     // One that it replaced is not its own, or it would reach any path only by replacing it. One without a method was asked for by guri.
     const has = plugin === one.plugin && !replaces;
     const may = before ? can || !path.includes(" ") : can && one.uses.includes(path);

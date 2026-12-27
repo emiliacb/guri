@@ -17,6 +17,8 @@ export function createLater(guri) {
   const isBusy = (id) => [...guri.states.values()].some(({ turn, waiting }) => [...turn, ...waiting].some(({ content }) => content.asked === id));
   // Some have the id only in `routine`. People's own messages can have `asked` true, which SQLite reads as 1.
   const WRITTEN = (m = "") => `(json_type(${m}content, '$.asked') = 'integer' AND ${m}content ->> '$.asked' = $id OR ${m}content ->> '$.routine' = $id)`;
+  /** Who left it can still ask for it. */
+  const canRun = ({ author }) => guri.can({ person: author }, "member");
   const doersOf = (text) => mentionsOf(text).filter((name) => guri.agent(name)?.model);
 
   /** The bots that one of a person can have in a channel: none if they are not in it. */
@@ -58,7 +60,7 @@ export function createLater(guri) {
 
   return {
     /** The ones of a person, with their `runs`, or of everybody for a plugin that nobody asks. */
-    list: (plugin, { person }) => find(plugin, "coalesce(?, m.author) = m.author", person ?? null).map((message) => ({ ...message, place: placeOf(message) ?? message.channel, agents: doersOf(message.content.text), ...(person && { runs: runsOf(message, person) }) })),
+    list: (plugin, { person }) => find(plugin, "coalesce(?, m.author) = m.author", person ?? null).filter(canRun).map((message) => ({ ...message, place: placeOf(message) ?? message.channel, agents: doersOf(message.content.text), ...(person && { runs: runsOf(message, person) }) })),
 
     /**
      * The bot that asks does it if the text names nobody, and it cannot make work one that it could not write to.
@@ -104,7 +106,7 @@ export function createLater(guri) {
      */
     again(plugin, { id, name, since }) {
       const [message] = find(plugin, "m.id = ?", Number(id));
-      if (!message || isBusy(message.id) || guri.find(`${WRITTEN("m.")} AND m.at >= $since`, { id: message.id, since: Number(since) }).length) return false;
+      if (!message || !canRun(message) || isBusy(message.id) || guri.find(`${WRITTEN("m.")} AND m.at >= $since`, { id: message.id, since: Number(since) }).length) return false;
       const { path, channel, author, content: { text, host } } = message;
       try {
         guri.readConfig(); // it may have been edited by hand

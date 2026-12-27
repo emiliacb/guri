@@ -25,7 +25,7 @@ beforeAll(async () => {
   guri.create("sales", "emilia");
   addPlugin(guri.dir, "board", `const cards = [{ id: 1, title: "prices", text: "the page", note: "Which one do people see first?", agent: "claude", mark: true, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "sales" } }] }, { id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "terminal" } }] }];
     export const read = () => ({ kind: "board", title: "Board", columns: ["Needs attention", "Working now", "Waiting", "Archived"].map((title, i) => ({ title, drop: { path: "POST /moves", input: { column: i }, as: "card" }, cards: cards.filter(({ id }) => globalThis.columnsForTests[id] === i) })) });
-    export const move = ({ card, column }) => { globalThis.columnsForTests[card] = column; return {}; };`, { "POST /moves": { function: "move", by: "person", params: ["card", "column"], help: "moves one" }, "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
+    export const move = ({ card, column }) => { globalThis.columnsForTests[card] = column; return {}; };`, { "POST /moves": { function: "move", by: "member", params: ["card", "column"], help: "moves one" }, "GET /board": { function: "read", by: "member", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
   guri.readPaths();
   await terminal.open();
 });

@@ -27,85 +27,87 @@ await call("PATCH /channels/:channel", { channel: join, status: "doing", deadlin
 await call("DELETE /sessions/:id", { id: "current" });
 ```
 
-Who asks is who logged in, never something in the input, and each path checks what they can do. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs the paths of its `uses`, as skills/make-plugin says.
+Who asks is who logged in, never something in the input, and each path says in `by` the lowest role that can use it: `anyone` who did not log in, `guest`, `member`, `admin` or `owner`. A `bot` does for a person only what their role lets them, and with only that word they have to be a member. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs the paths of its `uses`, as skills/make-plugin says.
 
 `GET /paths` returns every path that there is now, also the ones of the plugins, with its `path`, `by`, `slash`, `as`, `params`, `help` and `plugin`. A bot gets the same with the tool help, or with `call`. `under` leaves only the ones that have it in their path. These are the ones of the core, with more detail:
 
 | Path | Who | Input, and how else it is reached |
 |---|---|---|
-| GET /paths | guest, person, bot | under. Before logging in, only the ones of a guest. /help |
-| GET /health | guest | Nothing. The gateway is running. `empty`: it has no owner yet |
-| POST /sessions | guest | name, password, and device, a name for where you are. Returns the token |
-| GET /sessions | person | Where they are logged in |
-| DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others` |
-| PUT /sessions/current/password | person | password. In a session that began without it, opens the accounts that they connected. Without it, a request that needs one answers 403 with `account.locked` |
-| DELETE /logins/:way | person | Stops logging in with that service. Their other sessions are closed |
-| POST /logins/<way> | guest, person | Of a plugin, as skills/make-plugin says. Logs in with another service, or links it to who is logged in |
-| POST /invites | owner | name, or nothing for somebody new. Returns the `code`, the `link` that carries it, and `expires`. It works once |
-| PUT /agents/:name/password | guest, person | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed, and the accounts that they log in with are taken away |
-| DELETE /agents/:name/password | owner | That person cannot log in anymore, and what they linked ends |
-| GET /events | person | The stream below |
-| PUT /screens/:screen | person | channel and message: what that screen has in front of them, while it has the focus, up to that message, which is not new anymore on any screen. Without a channel, nothing. The number is in `hello` |
-| GET /messages | person | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first. `images` has the width and the height of the ones that its text names, and `quote` who wrote the message that it answers and the start of what it says now, or only its id if it is not there or you cannot read it |
-| POST /messages | person, bot | channel, text, and from a person maybe host, where what it asks for runs: one of the `hosts` in their row of GET /agents. From a person, a text that starts with / is a command, and quote has the id of the message of that channel that it answers: if a bot wrote it, it answers. With quote and thread true it goes to a channel inside, which has the id of that message in `source` and is made with the first answer. In the conversation with an agent it is a chat whose goal is that answer. From a bot, the bot there does what it says |
-| PATCH /messages/:id | person, bot | text, and in from how many versions it had when they read it, 1 without `edited`. It changes a message of anybody in a channel that they are in. If there are more by now it is a 409 and nothing is saved. It wakes no bot and notifies nobody |
-| GET /messages/:id/log | person, bot | Each change of a message, oldest first: `at`, `by` and in `was` what the fields that changed had before |
-| DELETE /messages/:id | person | Takes back a message of theirs that no bot has read, and returns its text |
-| DELETE /channels/:channel/turn | person | Stops what the bots do there |
-| POST /images | person | data, in base64. Returns the mark that names it in a message |
-| GET /images/:name | person | The image, if a message that they can read names it |
-| GET /agents | person | Everybody, with the account that each bot needs from them |
-| POST /agents | person, bot | name, model for a bot, and profile. The tool agent |
-| PATCH /agents/:name | person, bot | Any of profile, model, color, status, before. A person only changes their own profile, and anybody the profile and the model of a bot. Each one only changes their own color. An empty profile removes it. The tool profile |
-| GET /agents/:name/log | person, bot | As the one of a message. In `access`, whether they could log in |
-| PUT, DELETE /agents/:name/accounts/:model | person | secret. Their own account for the bots with that model, or a secret that a plugin asked for |
+| GET /paths | anyone, bot | under. Before logging in, and for a guest, only the ones that they can use. /help |
+| GET /health | anyone | Nothing. The gateway is running. `empty`: it has no owner yet |
+| POST /sessions | anyone | name, password, and device, a name for where you are. Returns the token |
+| GET /sessions | guest | Where they are logged in |
+| DELETE /sessions/:id | guest | The id of one of theirs, `current` for this one, or `others` |
+| PUT /sessions/current/password | guest | password. In a session that began without it, opens the accounts that they connected. Without it, a request that needs one answers 403 with `account.locked` |
+| DELETE /logins/:way | guest | Stops logging in with that service. Their other sessions are closed |
+| POST /logins/<way> | anyone, member | Of a plugin, as skills/make-plugin says. Logs in with another service, or links it to who is logged in |
+| POST /invites | admin | name, or nothing for somebody new, and role, `admin`, `member` or `guest`, below the one of who invites: a member without it. Returns the `code`, the `link` that carries it, and `expires`. It works once. Only the owner gives a new password to somebody who had one |
+| PUT /agents/:name/role | admin | role, as in an invitation, for somebody below who asks. It counts at once |
+| PUT /agents/:name/password | anyone | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed, and the accounts that they log in with are taken away |
+| DELETE /agents/:name/password | admin | That person, who is below who asks, cannot log in anymore, and what they linked ends |
+| DELETE /channels/:channel/members/:name | admin | Takes somebody below who asks out of a channel, and of the ones inside it |
+| GET /events | guest | The stream below |
+| PUT /screens/:screen | guest | channel and message: what that screen has in front of them, while it has the focus, up to that message, which is not new anymore on any screen. Without a channel, nothing. The number is in `hello` |
+| GET /messages | guest | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first. `images` has the width and the height of the ones that its text names, and `quote` who wrote the message that it answers and the start of what it says now, or only its id if it is not there or you cannot read it |
+| POST /messages | guest, bot | channel, text, and from a person maybe host, where what it asks for runs: one of the `hosts` in their row of GET /agents. From a person, a text that starts with / is a command, and quote has the id of the message of that channel that it answers: if a bot wrote it, it answers. With quote and thread true it goes to a channel inside, which has the id of that message in `source` and is made with the first answer. In the conversation with an agent it is a chat whose goal is that answer. From a bot, the bot there does what it says |
+| PATCH /messages/:id | guest, bot | text, and in from how many versions it had when they read it, 1 without `edited`. It changes a message of anybody in a channel that they are in, or for a guest only their own. If there are more by now it is a 409 and nothing is saved. It wakes no bot and notifies nobody |
+| GET /messages/:id/log | guest, bot | Each change of a message, oldest first: `at`, `by` and in `was` what the fields that changed had before |
+| DELETE /messages/:id | guest | Takes back a message of theirs that no bot has read, and returns its text |
+| DELETE /channels/:channel/turn | guest, bot | Stops what the bots do there |
+| POST /images | guest | data, in base64. Returns the mark that names it in a message |
+| GET /images/:name | guest | The image, if a message that they can read names it |
+| GET /agents | guest | Everybody, with the account that each bot needs from them |
+| POST /agents | admin, bot | name, model for a bot, and profile. The tool agent |
+| PATCH /agents/:name | guest, bot | Any of profile, model, color, status, before. A person only changes their own profile, and an admin the profile, the model, the status and the place of a bot. Each one only changes their own color. An empty profile removes it. The tool profile |
+| GET /agents/:name/log | member, bot | As the one of a message. In `access`, whether they could log in |
+| PUT, DELETE /agents/:name/accounts/:model | member | secret. Their own account for the bots with that model, or a secret that a plugin asked for |
 | secret/read, secret/save | plugin | name, like `<plugin>/<what>`, secret, and owner. What a plugin keeps for the person who asks, or with owner for the first person. Only its own. |
-| PUT /agents/:name/away | person, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
-| GET /config | person, bot | The settings, which names of config.json nobody reads, the channels, the agents and where everything is. The tool config |
-| GET /settings | person | section. /settings on a screen. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
-| PATCH /config | owner | Any of host, effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
-| PUT /keys | person | name, keys. Changes a shortcut of theirs, or the main key with `main`, which is ctrl, cmd or option. keys is like main+k or alt+up. Without it that one is the usual one again, and without a name all of them are. The ones that they changed are the `keys` of their own row in GET /agents |
-| PUT /plugins/:name | owner | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
+| PUT /agents/:name/away | member, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
+| GET /config | admin, bot | The settings, which names of config.json nobody reads, the channels, the agents and where everything is. The tool config |
+| GET /settings | guest | section. /settings on a screen. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
+| PATCH /config | admin | Any of host, effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
+| PUT /keys | guest | name, keys. Changes a shortcut of theirs, or the main key with `main`, which is ctrl, cmd or option. keys is like main+k or alt+up. Without it that one is the usual one again, and without a name all of them are. The ones that they changed are the `keys` of their own row in GET /agents |
+| PUT /plugins/:name | admin | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | config/save | plugin | values. What `plugins` of config.json has under the name of the plugin. An empty value is taken away |
 | PUT /drafts/:name | owner | version, the one that its option in `GET /settings` has. It is the yes to a plugin of the folder drafts, which goes to plugins and runs. If its files changed since then, or it does not load, it is a 409 and nothing changes |
 | GET /guides/:name | bot | The text of one of these guides, for a bot that runs in another machine |
 | GET /drafts/:name/files | bot | path, and from, a character, for one that is long. The names of the files of a draft, or of the plugin with that name if there is no draft, or the text of one. Only when the owner asks |
 | PATCH /drafts/:name/files | bot | files, by their path, each one with its text or `{ old, new }`, and copy, to start from the plugin that is used. Only when the owner asks. It never runs what it writes |
 | DELETE /plugins/:name | owner | Stops using a plugin of the folder of the data, which goes back to drafts |
-| POST /links | person | bridge, channel. Returns the `code` to send from that service, which is not said again |
-| DELETE /links/:bridge | person | Ends their link with it |
+| POST /links | member | bridge, channel. Returns the `code` to send from that service, which is not said again |
+| DELETE /links/:bridge | guest | Ends their link with it |
 | chat/done | bot | result, in a chat whose goal is met |
 | chat/failed | bot | why it cannot be |
 | chat/ask | bot | questions, each with its text, why, many and options with a title and a note |
 | chat/wait | bot | until, in UTC, like 2027-01-31T09:00. The chat waits, and its agent is woken there at that time |
-| POST /channels/:channel/answers | person | id, the one in `needs`, and answers, one for each question: a text, a list, or null. Maybe host, as in POST /messages. A 409 if it asks another thing by now |
-| POST /channels/:channel/archive | person, bot | Puts a chat away, done or not, and stops it. One that is not done takes the open chats that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again. A bot only does it with the ones that it opened, when a person asks: channel is then a list of ids, all or none |
-| GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. `byBot` is true in the ones that a bot opened inside another. For a bot, with the statuses |
-| GET /channels/:channel | person | Returns its id in `join` |
-| POST /channels | person, bot | channel, and goal, what has to be true to end it. A chat inside a private conversation needs it, like @guri/trip, and from a bot any channel inside another, like terminal/trip: without it, it is a 400. A person can leave the ones of the common channels without one. One that a bot opens inside another is shown only at the right while it has its goal, and one of a person in a common channel stays at the left too. host is where the chat runs, as in POST /messages. A bot creates a channel in its own name, and the screen goes there only with move. To open a chat it also gives text, what its agent has to do, and maybe in waits the ids of the chats that have to be done before, and host, without it where the bot runs. It is for the person who asks, and nothing comes back by itself: its agent sends it with POST /messages to the channel where it was asked, which wakes who opened it |
-| PUT /channels/:channel/members/:name | person, bot | Only themselves |
-| PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before. A bot cannot take the goal out of a channel inside another. For a chat with an agent the status `to do`, `in progress`, `blocked` or `done` puts it in that column of the board until something new happens in it, and an empty one takes that away. `done` says that its goal was met: its agent stops, and what waits for it starts. Another column opens again one that was done, without starting its agent |
-| GET /channels/:channel/log | person, bot | As the one of a message |
-| PUT /channels/:channel/subscription | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one. With agent it is which messages that agent gets there, for everybody: `all`, `mentions`, the ones that name it, which is what it has without a level, or `nothing`. In a private channel a bot cannot do it, only a person in its options. `agents` has the one of each agent |
-| GET /statuses | person | The ones that a channel or an agent can have |
-| PUT /statuses/:name | person, bot | Any of rename, before |
-| DELETE /statuses/:name | person | |
-| path/call | bot | path, and input as JSON. The tool call: any path that says bot here |
-| GET /routines | person | Their routines, and the channels of their own that some have. Of the plugin routines, like the next two |
-| POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in the conversation where it is asked for, or stop, the number of one. Nothing to see them |
-| DELETE /routines/:id | person | Stops one |
-| GET /board | person | All their chats with agents that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `progress` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
-| GET /board/settings | owner | Which model writes those summaries, and the ones that can |
-| PATCH /board/settings | owner | summaries, the name of a model, or off |
-| GET /wiki | person | channel, the one of a page. The tree of the pages and that one, or the first. Of the plugin wiki, like the next three |
-| POST /wiki/pages | person, bot | name, and inside, the page where it goes, and its text. Returns its channel in `join` |
-| PATCH /wiki/pages | person, bot | channel, without it the first page, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |
+| POST /channels/:channel/answers | member | id, the one in `needs`, and answers, one for each question: a text, a list, or null. Maybe host, as in POST /messages. A 409 if it asks another thing by now |
+| POST /channels/:channel/archive | member, bot | Puts a chat away, done or not, and stops it. One that is not done takes the open chats that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again. A bot only does it with the ones that it opened, when a person asks: channel is then a list of ids, all or none |
+| GET /channels | guest, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. `byBot` is true in the ones that a bot opened inside another. For a bot, with the statuses |
+| GET /channels/:channel | guest | Returns its id in `join` |
+| POST /channels | member, bot | channel, and goal, what has to be true to end it. A chat inside a private conversation needs it, like @guri/trip, and from a bot any channel inside another, like terminal/trip: without it, it is a 400. A person can leave the ones of the common channels without one. One that a bot opens inside another is shown only at the right while it has its goal, and one of a person in a common channel stays at the left too. host is where the chat runs, as in POST /messages. A bot creates a channel in its own name, and the screen goes there only with move. To open a chat it also gives text, what its agent has to do, and maybe in waits the ids of the chats that have to be done before, and host, without it where the bot runs. It is for the person who asks, and nothing comes back by itself: its agent sends it with POST /messages to the channel where it was asked, which wakes who opened it |
+| PUT /channels/:channel/members/:name | member, bot | Themselves, or for an admin somebody else, in a channel where the admin is |
+| PATCH /channels/:channel | member, bot | Any of name, status, goal, description, deadline, before. A bot cannot take the goal out of a channel inside another. For a chat with an agent the status `to do`, `in progress`, `blocked` or `done` puts it in that column of the board until something new happens in it, and an empty one takes that away. `done` says that its goal was met: its agent stops, and what waits for it starts. Another column opens again one that was done, without starting its agent |
+| GET /channels/:channel/log | member, bot | As the one of a message |
+| PUT /channels/:channel/subscription | guest, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one. With agent it is which messages that agent gets there, for everybody: `all`, `mentions`, the ones that name it, which is what it has without a level, or `nothing`. In a private channel a bot cannot do it, only a person in its options. `agents` has the one of each agent |
+| GET /statuses | guest | The ones that a channel or an agent can have |
+| PUT /statuses/:name | admin, bot | Any of rename, before |
+| DELETE /statuses/:name | admin | |
+| path/call | guest, bot | path, and input as JSON. The tool call: any path that says bot here |
+| GET /routines | member | Their routines, and the channels of their own that some have. Of the plugin routines, like the next two |
+| POST /routines | member, bot | first, in UTC, every and text, to write that text at that time in the conversation where it is asked for, or stop, the number of one. Nothing to see them |
+| DELETE /routines/:id | member | Stops one |
+| GET /board | member | All their chats with agents that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `progress` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
+| GET /board/settings | admin | Which model writes those summaries, and the ones that can |
+| PATCH /board/settings | admin | summaries, the name of a model, or off |
+| GET /wiki | member | channel, the one of a page. The tree of the pages and that one, or the first. Of the plugin wiki, like the next three |
+| POST /wiki/pages | member, bot | name, and inside, the page where it goes, and its text. Returns its channel in `join` |
+| PATCH /wiki/pages | member, bot | channel, without it the first page, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |
 | wiki/read | bot | channel, or q, some words, or nothing for all the pages. The text of a page with its from, or where the words are |
 | browser/open | bot | url, and steps, the commands of Blood Browser to run on that page. Without steps, its text as Markdown. Of the plugin blood-browser |
-| agent/forget, agent/compact | person, bot | Only as /clear and /compact, in the channel, and the tools with those names |
-| agent/model | bot | model. Its own. The tool model |
+| agent/forget, agent/compact | member, bot | Only as /clear and /compact, in the channel, and the tools with those names |
+| agent/model | admin, bot | model. Its own. The tool model |
 | agent/color | bot | color, and name for the person who asks. The tool color |
-| session/quit | person, bot | /quit, and the tool quit |
+| session/quit | guest, bot | /quit, and the tool quit |
 | message/read, message/recall, bash/run | bot | channel, words, command. The tools read, recall and bash |
 | pass/keep | plugin | Returns in `text` a pass for the same person that lasts 15 minutes, for what comes after the request |
 | bridge/receive | plugin | bridge, id, from, name, text, images, to, refuse. What arrived in a bridge of the plugin. When it answers, it is saved |
@@ -139,7 +141,7 @@ A message whose text changed has in `edited` the `author` and the `at` of the la
 
 A chat with an agent that has a goal says how it is in `progress`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `todo`, `waiting`, `stopped`, `done` or `archived`, the `step` where it is, `since` when, the chats that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. Progress in src/chats.js says it.
 
-`GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
+`GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, their `role`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
 
 - `channel`, `agent`, `work` and `view`: a row that changed, whole, as the GET of its list gives it, or `{ id, gone: true }` when it is not there anymore. `work` is what the bots owe in a channel. A `channel` has `machines` if a plugin gives the bots one: only the ones for that person, each with its `bot`, its `state`, `starting`, `waking`, `on`, `asleep` or `failed`, and maybe `at`, since when, `text`, why, and `again`, when it can be tried again
 - `message`: a new one, or one that changed, with the same id, with its id as the id of the event, and in `notify` why the person has to be told of it, `answer`, `failed`, `mention` or `new`, if they have to: it is already decided, with what they chose for the channel and what their other screens have in front. Or `{ id, channel, gone: true }` for one that was taken back

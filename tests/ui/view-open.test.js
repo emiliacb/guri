@@ -16,7 +16,7 @@ const terminal = createTerminal(guri);
 beforeAll(() => {
   const folder = join(guri.dir, "plugins", "reports");
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, "plugin.json"), JSON.stringify({ "GET /reports": { function: "list", by: "person", help: "reports", view: "Reports", place: "center", order: 0 } }));
+  writeFileSync(join(folder, "plugin.json"), JSON.stringify({ "GET /reports": { function: "list", by: "member", help: "reports", view: "Reports", place: "center", order: 0 } }));
   writeFileSync(join(folder, "reports.js"), `export const list = () => ({ rows: [{ id: 1, title: "the report", actions: [{ title: "open it", open: ${JSON.stringify(ADDRESS)} }] }] });`);
   guri.readPaths();
   guri.create("sales", "emilia");

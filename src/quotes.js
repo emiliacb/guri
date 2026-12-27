@@ -20,9 +20,9 @@ export function createQuotes(guri) {
     return message.id;
   }
 
-  /** Whether everybody who is in a channel can read a message, because a bot can repeat there what it says. */
+  /** Whether everybody who is in a channel can read a message, because a bot can repeat there what it says. A guest only gets into the ones where they are. */
   function isForAll({ path }, where) {
-    return path === where || !guri.isPrivate(path) || guri.agents().every(({ name, model }) => model || !guri.isIn(name, where) || guri.isIn(name, path));
+    return path === where || guri.agents().every(({ name, model }) => model || !(guri.isPrivate(path) || guri.people.isGuest(name)) || !guri.isIn(name, where) || guri.isIn(name, path));
   }
 
   return {
@@ -44,6 +44,7 @@ export function createQuotes(guri) {
     sourceOf: (channel) => sources.get(channel),
     /** Writes in the thread of a message of a channel, which is made with its first answer. In the conversation with an agent it is a chat, and that answer is its goal. @returns {number} its channel */
     thread(text, { channel, author, quote, host }) {
+      if (guri.people.isGuest(author)) throw new Fatal("a guest cannot start a thread: answer in the channel", 403);
       const id = check(quote, channel);
       const [known] = [...sources].find(([thread, source]) => source === id && guri.isIn(author, guri.channelPath(thread))) ?? [];
       const said = text.replace(/^\//, " /"); // it is not a command

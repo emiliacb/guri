@@ -15,7 +15,7 @@ description: Change config.json by hand, with what each field is, of guri and of
 }
 ```
 
-Nothing takes away a name that guri does not use. The gateway says which ones there are when it opens, and so do the tool `config` and Advanced, in the settings of the owner.
+Nothing takes away a name that guri does not use. The gateway says which ones there are when it opens, and so do the tool `config` and Advanced, in the settings of an admin.
 
 ## server
 
@@ -57,6 +57,10 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 ## sidebars
 
 `sidebars` has, by person, where each part of their sidebars is and their favorites. guri writes it: there is nothing to edit by hand.
+
+## roles
+
+`roles` has, by person, what they can do: `"admin"`, `"member"` or `"guest"`. Who is not there is a member, any other word is a guest, and the owner is always who opened guri first. Better in People of the settings, which checks who gives each one, and closes at once what the person cannot do anymore.
 
 ## plugins
 

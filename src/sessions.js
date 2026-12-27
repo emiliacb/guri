@@ -3,6 +3,7 @@
  * a code that works once: schema.sql says what is kept of each one, and why the bots, who can read it, cannot use it.
  */
 import { randomBytes } from "node:crypto";
+import { setRole } from "./config.js";
 import { Fatal } from "./db.js";
 import { seal, unseal } from "./vault.js";
 
@@ -13,6 +14,8 @@ const MAX_WAIT_MS = 30_000; // after many wrong passwords
 const FORGET_MS = 15 * 60_000; // without another wrong one, and the wait starts short again
 const MAX_IN_LINE = 20; // checks of a password that wait for their turn
 export const MIN_PASSWORD = 8;
+
+const INVITED = /^(guest|admin)-[\w-]{43}$/;
 
 const hashOf = (secret) => new Bun.CryptoHasher("sha256").update(String(secret)).digest("hex");
 /** The key that encrypts what a session keeps. It is not the hash of the token: whoever reads the database must not be able to compute it. */
@@ -148,10 +151,11 @@ export class Sessions {
 
   /**
    * @param {string} [name] who it is for. Without it, whoever uses it chooses a name that nobody has
+   * @param {string} [role] what they will be, if it is not a member. Without a name it goes in the code, which is saved whole, so nobody can change it
    * @returns {{ code: string, expires: number }} the code is not saved, so it cannot be shown again
    */
-  invite(name) {
-    const code = newSecret();
+  invite(name, role = "member") {
+    const code = name || role === "member" ? newSecret() : `${role}-${newSecret()}`;
     const expires = Date.now() + INVITE_MS;
     if (name && this.guri.agent(name)?.model) throw new Fatal(`${name} is a bot`, 409);
     if (name && !this.guri.agent(name)) this.guri.saveAgent({ name, model: null, password: null });
@@ -176,7 +180,8 @@ export class Sessions {
       if (!invite || (invite.name ?? name) !== name) throw new Fatal("that invitation is not valid anymore. Ask for another one", 403);
       if (!invite.name && guri.agent(name)) throw new Fatal("that name already exists", 409);
       if (!invite.name) guri.saveAgent({ name, model: null, password: null });
-      guri.sql("DELETE FROM invites WHERE code = ?", invite.code);
+      if (!invite.name) setRole(guri, name, String(code).match(INVITED)?.[1] ?? "member");
+      guri.sql("DELETE FROM invites WHERE code = ? OR agent = ?", invite.code, name);
       guri.unlocked.delete(name);
     } else {
       if (who.person !== name) throw new Fatal("a password is chosen with an invitation, or changed by its person", 403);
@@ -199,6 +204,8 @@ export class Sessions {
     if (name === guri.owner()) throw new Fatal("the owner cannot lose their access", 409);
     guri.editPassword(name, null, by);
     guri.sql("DELETE FROM invites WHERE agent = ?", name);
+    guri.people.leaves(guri.people.givenTo(name));
+    guri.people.stopFor(name, by);
     guri.bridges.forget(name);
     guri.unlocked.delete(name);
     this.close(name); // first: whatever fails after, they are out

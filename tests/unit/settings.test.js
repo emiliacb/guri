@@ -22,9 +22,9 @@ addPlugin(dir, "dice", `
   export const lucky = ({ agent }) => { if (agent === "helper") throw new Error("no luck"); return { options: [{ name: "lucky", title: "Lucky", type: "text", value: agent }] }; };
   export const secret = () => ({ options: [{ name: "key", title: "Key", type: "secret", value: "SECRET", fields: [{ name: "key" }], change: { path: "PUT /dice" } }] });`, {
   "agent/wake": facts("roll"),
-  "PUT /dice": facts("change", { by: "person" }),
-  "GET /dice/options": facts("options", { by: "person", settings: "accounts" }),
-  "GET /dice/bad": facts("bad", { by: "person", settings: "accounts" }),
+  "PUT /dice": facts("change", { by: "member" }),
+  "GET /dice/options": facts("options", { by: "member", settings: "accounts" }),
+  "GET /dice/bad": facts("bad", { by: "member", settings: "accounts" }),
   "GET /dice/lucky/:agent": facts("lucky", { by: "owner", settings: "agent" }),
   "GET /dice/secret": facts("secret", { by: "owner", settings: "plugins" }),
 });
@@ -71,7 +71,7 @@ test("each one gets their sections, and every option is one that they can use", 
       expect(one.title, one.name).toBeTruthy();
       const changes = [one.change, one.remove?.change].filter(Boolean);
       expect(changes.length > 0, one.name).toBe(!["text", "list"].includes(one.type));
-      for (const { path: route } of changes) expect(guri.can(person, guri.paths.get(route).by), route).toBe(true);
+      for (const { path: route } of changes) expect(guri.can({ person }, guri.paths.get(route).by), route).toBe(true);
     }
   }
 });

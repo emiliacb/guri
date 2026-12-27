@@ -89,7 +89,7 @@ export async function search(guri, q, who, zone) {
   const { pieces, words: written, unknown } = parseQuery(q);
   const words = wordsIn(written);
   if (unknown || !words.length && !pieces.length) return [];
-  const finders = [...guri.paths.values()].filter(({ finds }) => finds);
+  const finders = [...guri.paths.values()].filter(({ finds, by }) => finds && guri.can(who, by));
   const kept = pieces.find(({ name, value }) => name === "in" && guri.views().some((view) => view.in === plain(value)));
   if (kept) { // only what the plugin of that view finds: it has no other place, and no state of a chat
     const { path } = guri.views().find((view) => view.in === plain(kept.value));

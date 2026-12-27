@@ -33,7 +33,7 @@ setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const name of ["sales", ...Array.from({ length: 12 }, (_, i) => `place-${i}`)]) guri.create(name, "emilia");
   addChats(guri, chats);
-  addPlugin(guri.dir, "dates", `export const read = () => ({ title: "Dates", rows: [{ id: 1, title: "check the mail", text: "1d · next 2026-12-25 09:00 UTC (2026-12-25 06:00 here)", actions: [] }] });`, { "GET /dates": { function: "read", by: "person", help: "the dates", view: "Dates", place: "center", channel: "dates" } });
+  addPlugin(guri.dir, "dates", `export const read = () => ({ title: "Dates", rows: [{ id: 1, title: "check the mail", text: "1d · next 2026-12-25 09:00 UTC (2026-12-25 06:00 here)", actions: [] }] });`, { "GET /dates": { function: "read", by: "member", help: "the dates", view: "Dates", place: "center", channel: "dates" } });
   await open();
 }, 30_000);
 afterAll(close);

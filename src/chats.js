@@ -433,7 +433,7 @@ export function chatsPaths(guri) {
       }),
     },
     "POST /channels/:channel/answers": {
-      by: "person", params: ["channel", "id", "answers", "host?"], help: "answer what the agent of a chat asks. id is the one in needs, and answers has one for each question, in order: a text, a list of them, or null to skip it",
+      by: "member", params: ["channel", "id", "answers", "host?"], help: "answer what the agent of a chat asks. id is the one in needs, and answers has one for each question, in order: a text, a list of them, or null to skip it",
       run({ channel: named, id, answers, host }, { person }) {
         const channel = chatOf(named, person);
         const { needs } = guri.chats.rowOf(channel);
@@ -445,7 +445,7 @@ export function chatsPaths(guri) {
       },
     },
     "POST /channels/:channel/archive": {
-      by: "person bot", params: ["channel"], help: "put a chat away, done or not, and stop it if it was working. One that is not done takes the open chats that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again",
+      by: "member bot", params: ["channel"], help: "put a chat away, done or not, and stop it if it was working. One that is not done takes the open chats that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again",
       call: "{channel}: cancels chats that you opened, only when a person asks you to. channel has their ids, like [12, 13], which GET /channels says: to cancel a chain send all of them at once, and none starts. Only the person can open them again.",
       run: ({ channel }, who) => who.tool ? guri.chats.archiveOwn([channel].flat(), who) : guri.chats.archive([chatOf(channel, who.person)], who.person) ?? {},
     },

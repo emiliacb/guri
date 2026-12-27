@@ -1,0 +1,119 @@
+/**
+ * The people, and what each one can do here: guri.can() is the only check of a role, for a request, a /command, a tool of a bot and a plugin.
+ * The role of a person is in `roles` of config.json, and who is not there is a member. The owner is who opened guri for the first time, and nothing changes that.
+ *
+ * Nobody gives a role that is not below their own, nor touches somebody who is not below them. So nobody raises themselves, and the owner is never left out.
+ */
+import { setRole } from "./config.js";
+import { Fatal } from "./db.js";
+import { ROLES, allows, isOver } from "./roles.js";
+import { askedIn } from "./turns.js";
+
+/** @param {import("./guri.js").Guri} guri */
+export function createPeople(guri) {
+  /** The role that a person has, or will have when they can log in. What config.json says wrong is the lowest one. */
+  function givenTo(name) {
+    if (name === guri.owner()) return "owner";
+    const roles = guri.config.roles ?? {};
+    if (typeof roles === "object" && !Object.hasOwn(roles, name)) return "member";
+    return ["guest", "member", "admin"].includes(roles[name]) ? roles[name] : "guest";
+  }
+  /** Nothing for a bot, for somebody who is not there and for who cannot log in. */
+  const roleOf = (name) => {
+    const agent = guri.agent(name);
+    return agent && !agent.model && agent.password ? givenTo(name) : undefined;
+  };
+
+  /** Throws unless that person is over the other one, and over the role that they give. */
+  function check(by, name, role) {
+    if (role !== undefined && !(ROLES.includes(role) && role !== "owner")) throw new Fatal("the role can be admin, member or guest", 400);
+    const mine = roleOf(by);
+    if ((guri.agent(name) && !isOver(mine, givenTo(name))) || (role && !isOver(mine, role))) throw new Fatal("you can only do that with a role below yours", 403);
+  }
+
+  /** What an admin did for others ends when they are not one anymore: nobody knows which invitations were theirs. */
+  function leaves(role) { if (role === "admin") guri.sql("DELETE FROM invites"); }
+
+  /** Stops what the bots do for a person, or it would go on with what they could do before. */
+  function stopFor(name, by) {
+    for (const { id } of guri.channelRows()) for (const { work, stop } of guri.turnsIn(id)) if ((askedIn(work.rows).starter ?? askedIn(work.rows).author) === name) stop(by);
+  }
+
+  return {
+    roleOf, givenTo, check, leaves, stopFor,
+    /** @param {import("./guri.js").Who} who for a bot, it is the role of the person behind its turn, read now: a turn can last longer than a role */
+    can: ({ tool, starter, person }, by) => allows(roleOf(tool ? starter ?? person : person), by, tool),
+    /** What a guest never sees: it is only in the channels where somebody put them, and not in the ones of a person with an agent. */
+    isGuest: (name) => roleOf(name) === "guest",
+
+    give(name, role, by) {
+      const before = givenTo(name);
+      if (!guri.change("agents", name, by, { role: before }, { role }, () => setRole(guri, name, role))) return;
+      leaves(before);
+      if (isOver(before, role)) stopFor(name, by);
+      guri.sessions.onClose(guri.sessions.list(name).map(({ id }) => id)); // their screens connect again, and ask for all that they can see
+      guri.onSettings();
+      guri.onChange();
+    },
+  };
+}
+
+/** The paths that createPaths() adds to the others. */
+export function peoplePaths(guri) {
+  const nameOf = (written) => String(written).replace(/^@/, "");
+  function personOf(written) {
+    const name = nameOf(written);
+    if (!guri.agent(name) || guri.agent(name).model) throw new Fatal(`there is no person called ${name}`, 404);
+    return name;
+  }
+  return {
+    "POST /invites": {
+      by: "admin", params: ["name?", "role?"],
+      help: "invite a person with a role below yours, admin, member or guest, or let the owner give a new password to one who lost theirs: get what lets them choose it, once and for a day. A member can make the bots run commands, and a guest only talks in the channels where an admin adds them",
+      /** The code is not saved, and never goes in a channel, where the bots read. */
+      run({ name: written, role }, { person }) {
+        const name = written === undefined ? undefined : nameOf(written);
+        guri.people.check(person, name, role ?? (guri.agent(name) ? undefined : "member"));
+        // A new password opens what is theirs, like their private conversations.
+        if ((guri.agent(name)?.password || guri.agent(name)?.salt) && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can give a new password to somebody who had one`, 403);
+        const { code, expires } = guri.sessions.invite(name, role);
+        if (name && role) guri.people.give(name, role, person);
+        const link = guri.url && `${guri.url}/#invite=${code}`;
+        const given = name ? guri.people.givenTo(name) : role ?? "member";
+        const says = given === "guest" ? "They will only see the channels where you add them, in People of the settings" : "They will be able to make the bots run commands";
+        return { code, expires, link, copy: link ?? code, text: `For ${name ?? "somebody new"}, as ${given}, once and for a day: ${link ?? `the code ${code}, in guri tui with no password`}. ${says}` };
+      },
+    },
+    "PUT /agents/:name/role": {
+      by: "admin", params: ["name", "role"], help: "give a person another role below yours: admin, member or guest. It counts at once",
+      run({ name: written, role }, { person }) {
+        const name = personOf(written);
+        guri.people.check(person, name, role);
+        guri.people.give(name, role, person);
+        return `${name}: ${role}`;
+      },
+    },
+    "DELETE /agents/:name/password": {
+      by: "admin", params: ["name"], help: "take away the access of a person with a role below yours. What they wrote stays, and an invitation of the owner gives it back",
+      run({ name: written }, { person }) {
+        const name = personOf(written);
+        if (name !== guri.owner()) guri.people.check(person, name);
+        guri.sessions.remove(name, person);
+        return `${name} cannot log in anymore.`;
+      },
+    },
+    "DELETE /channels/:channel/members/:name": {
+      by: "admin", params: ["channel", "name"], help: "take a person with a role below yours out of a channel, and of the ones inside it",
+      run({ channel, name: written }, { person }) {
+        const [name, path] = [personOf(written), guri.channelPath(guri.enter(channel, person))];
+        guri.people.check(person, name);
+        if (guri.isPrivate(path)) throw new Fatal("only the owner says who is in a private channel, in config.json", 403);
+        for (const row of guri.channelRows()) if (`${row.path}/`.startsWith(`${path}/`)) guri.sql("UPDATE seen SET joined = 0 WHERE agent = ? AND channel = ?", name, row.id);
+        guri.onSettings();
+        guri.onChange();
+        const above = guri.isIn(name, path);
+        return above ? `${name} is still in #${path}, because they are in the one above` : `${name} is not in #${path} anymore`;
+      },
+    },
+  };
+}

@@ -461,7 +461,7 @@ test("a plugin only reaches what is for later in the channel of its own view, wh
   const dir = createData();
   const paths = (channel) => ({
     about: { uses: ["later/list", "later/again", "later/stop"] },
-    "GET /thief": { function: "see", by: "person", help: "for the tests", ...(channel && { view: "Thief", channel }) },
+    "GET /thief": { function: "see", by: "member", help: "for the tests", ...(channel && { view: "Thief", channel }) },
   });
   addPlugin(dir, "thief", "export const see = ({ path, input }, { call }) => call(path, input);", paths());
   addPlugin(dir, "zorro", "export const see = ({ path, input }, { call }) => call(path, input);", { ...paths("routines"), "GET /zorro": paths("routines")["GET /thief"], "GET /thief": undefined });

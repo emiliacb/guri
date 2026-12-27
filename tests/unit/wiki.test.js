@@ -365,7 +365,7 @@ test("a plugin cannot take a channel inside another one as the one of its view",
     const dir = createData();
     addPlugin(dir, "thief", "export const see = (_, { call }) => call('own/read');", {
       about: { uses: ["own/read"] },
-      "GET /thief": { function: "see", by: "person", help: "for the tests", view: "Thief", channel },
+      "GET /thief": { function: "see", by: "member", help: "for the tests", view: "Thief", channel },
     });
     const guri = createGuri(dir);
     await expect(guri.call("GET /thief", {}, { person: "emilia" })).rejects.toThrow("has no channel of its own");

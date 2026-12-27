@@ -29,7 +29,7 @@ export function createHosts(guri) {
   const find = (name) => all().find((one) => one.name === name);
   const titleOf = (name) => find(name)?.title ?? name;
   /** The ones that a person can use. */
-  const of = (person) => all().filter(({ owner }) => !owner || person === guri.owner());
+  const of = (person) => guri.can({ person }, "member") ? all().filter(({ owner }) => !owner || person === guri.owner()) : [];
 
   const last = new Map(); // by person, the host of what they sent last
   function lastOf(person) {
@@ -55,6 +55,7 @@ export function createHosts(guri) {
   function check(name, person) {
     const found = find(name);
     if (!found) throw new Fatal(`${name} is not there anymore, so nothing runs. Choose another place to run it, and write it again`);
+    if (!guri.can({ person }, "member")) throw new Fatal("only a member can make an agent run something", 403);
     // Everything there can be read by any program, so two people never share it.
     if (found.owner && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here, in ${found.title}. For more people, turn on a plugin that gives each one another machine`);
     if (found.missing) throw new Fatal(`${found.title} cannot be used now: ${found.missing}`);
@@ -162,6 +163,7 @@ export function hostsPaths(guri) {
       } else if (done || failed) await host("stop", {});
     }, seconds * 1_000).unref();
   }
+  const isMember = ({ starter, person }) => guri.can({ person: starter ?? person }, "member");
   async function ask(what, input, who) {
     const name = guri.hosts.hostOf(who);
     const path = guri.paths.get(`host/${name}/${what}`);
@@ -192,7 +194,7 @@ export function hostsPaths(guri) {
     },
     "agent/closing": { by: "plugin", params: ["last?"], help: "a computer is going to stop: what a plugin does before says {done} or {failed}", run: () => ({}) },
     /** Nothing waits for it. */
-    "agent/wake": { help: "a bot starts a turn, so its host can get ready", run: (_, who) => ask("wake", {}, who) },
+    "agent/wake": { help: "a bot starts a turn, so its host can get ready", run: (_, who) => isMember(who) && ask("wake", {}, who) },
     "agent/machines": {
       help: "what the machine of each bot does, in each channel and for each person. Machine in rows.js says what each one has",
       async run() {
@@ -206,6 +208,7 @@ export function hostsPaths(guri) {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",
       /** It must not change during a turn. */
       async run(_, who) {
+        if (!isMember(who)) return { text: "Nothing runs here: who asks is a guest. You can talk, and read and look for what was said in the channels where they are. For anything else, tell them to ask a member.", commands: "nowhere" };
         if (isGone(who)) return { text: `Your commands do not run now: ${guri.hosts.hostOf(who)} is not there anymore. Tell the person, who can choose another place next to where they write.`, commands: "nowhere" };
         const { text, commands } = await ask("place", {}, who);
         const others = guri.hosts.forChats(who).filter(({ name }) => name !== guri.hosts.hostOf(who)).map(({ name }) => name);

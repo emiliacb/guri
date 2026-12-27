@@ -8,6 +8,7 @@
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
 import { readPlace } from "./places.js";
+import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
 export { pageOf } from "./view.js";
@@ -133,7 +134,7 @@ export function createApp(where, { state, quit }) {
       const started = new Map([...rows.channel.values()].filter(({ source }) => messages.has(source)).map((row) => [row.source, row]));
       return [...messages.values()].sort((a, b) => a.id - b.id)
         .filter(({ content }) => (!content.child || (rows.channel.has(content.child) && !messages.has(rows.channel.get(content.child).source)))) // a thread is seen in its message
-        .map((message) => ({ ...message, thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
+        .map((message) => ({ ...message, ...(!app.can("member") && message.author !== state.person && { locked: true }), thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
     });
   }
 
@@ -189,9 +190,9 @@ export function createApp(where, { state, quit }) {
       app.onSettings();
       for (const known of Object.values(rows)) known.clear();
       gateway.call("GET /paths").then(({ paths }) => {
-        const direct = paths.filter(({ direct, by }) => direct && (data.owner || by.includes("person"))).map(({ direct, help, path }) => ({ name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
+        const direct = paths.filter(({ direct, by }) => direct && app.can(by)).map(({ direct, help, path }) => ({ name: direct.split(" ")[0], params: direct.split(" ").slice(1), help, route: path }));
         app.ways = waysOf(paths);
-        commands = [...paths.filter(({ slash, by }) => slash && by?.includes("person")).map(({ slash, params, help }) => ({ name: slash, params, help })), ...direct];
+        commands = [...paths.filter(({ slash, by }) => slash && app.can(by)).map(({ slash, params, help }) => ({ name: slash, params, help })), ...direct];
         changed();
       }, () => {});
       return;
@@ -360,6 +361,8 @@ export function createApp(where, { state, quit }) {
         tell("");
       } }));
     },
+    /** Whether the person can use what has that `by`, to hide what the gateway would refuse. */
+    can: (by) => allows(hello.role, by),
     last: () => last ?? 0,
     views: () => sorted("view"),
     view: listOf,
