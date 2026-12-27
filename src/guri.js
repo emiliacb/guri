@@ -73,7 +73,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 
 // ─── Types ───────────────────────────────────────────────────────────────────────────────────────
 
-/** @typedef {{ name: string, model: string | null, password: string | null, profile?: string | null, color?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot */
+/** @typedef {{ name: string, model: string | null, password: string | null, profile?: string | null, color?: string | null, picture?: string | null, creator?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot */
 
 /**
  * What a message holds. A field that is not here is of a plugin, and the screens get it as it is. Without its text when the person took it back before any bot read it:
@@ -448,12 +448,12 @@ export class Guri extends Db {
     if (model && !models.includes(model)) throw new Fatal(`the model can be ${models.join(", ")}`);
   }
 
-  /** @param {Member} agent */
-  saveAgent({ name, model, password }) {
+  /** @param {Member} agent the `creator` is only written when it is new */
+  saveAgent({ name, model, password, creator = null }) {
     if (!/^[a-z0-9_-]+$/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
     if (!this.agent(name) && this.channels().some((path) => path.split("/")[0] === name)) throw new Fatal(`there is already a channel called ${name}`, 409);
     this.checkModel(model);
-    this.sql("INSERT INTO agents (name, model, password) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password);
+    this.sql("INSERT INTO agents (name, model, password, creator) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password, creator);
     this.attention.start(name);
     if (model) this.load(name);
     this.onSettings();

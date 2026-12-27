@@ -11,7 +11,7 @@
  * An image has its `name`, what is seen `instead` if it cannot be read, and in `maxw` and `maxh` how large it is, or smaller where it does not fit.
  * A text has `s`, or `runs` of texts, each one with its weight, italic, mono, strike, color, fill, do, help, and the color of the line `under` it, which can be `dashed`. `select` lets the mouse take it, and `together` all the ones inside.
  */
-import { answeredIn, colorOf, critterOf, isAgent, quotedText } from "guri/ui";
+import { answeredIn, colorOf, critterOf, isAgent, pictureOf, quotedText } from "guri/ui";
 
 /** The radii of the corners, which are the ones of page.css. What is inside of another thing has its radius less the space between them. */
 export const CORNER = { mark: 4, small: 6, medium: 8, large: 12, huge: 16, avatar: 0.25 };
@@ -101,13 +101,16 @@ export const lateNode = (key, { problem, fits, chosen }) => (problem || fits.len
 
 const mixed = (color, other, much) => `#${[1, 3, 5].map((at) => Math.round([color, other].reduce((sum, one, i) => sum + parseInt(one.slice(at, at + 2), 16) * (i ? 1 - much : much), 0)).toString(16).padStart(2, "0")).join("")}`;
 
-/** The little animal of somebody: in a circle for a person and in a square for an agent. `svg` goes to the window apart, in the pixels that it has on the screen: the window would shrink a bigger one, and the eyes lose their black. */
+/** The picture of somebody, or their little animal: in a circle for a person and in a square for an agent. `svg` goes to the window apart, in the pixels that it has on the screen: the window would shrink a bigger one, and the eyes lose their black. */
 export function avatar(app, name, size = 20, props) {
   const known = name.replace(/^@/, "").split("/")[0];
   const color = colorOf(app, known);
   const shape = isAgent(app, known) ? { radius: size * CORNER.avatar } : { radius: size / 2, round: true };
+  const box = { w: size, h: size, maxw: size, maxh: size, ...shape };
+  const animal = { t: "image", name: `critter ${color} ${known} ${size}`, svg: critterOf(known, color).replace('width="136" height="136"', `width="${2 * size}" height="${2 * size}"`), ...box };
+  const picture = pictureOf(app, known);
   return row({ w: size, h: size, ...shape, fill: `${mixed(color, "#ffffff", 0.16)}|${mixed(color, "#191816", 0.4)}`, ...props },
-    { t: "image", name: `critter ${color} ${known} ${size}`, svg: critterOf(known, color).replace('width="136" height="136"', `width="${2 * size}" height="${2 * size}"`), w: size, h: size, maxw: size, maxh: size, ...shape });
+    picture ? { t: "image", name: picture, instead: animal, ...box } : animal);
 }
 
 /** What a sticker is on the screen, or its name between colons if it cannot be read. */

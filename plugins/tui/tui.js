@@ -12,7 +12,7 @@ import { accountRows, drawerRows, inputRows, pieceRows, questionRows } from "./d
 import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
 import { hitsOf, rowOf, textOf } from "./hits.js";
-import { attachImages, makeSticker } from "./images.js";
+import { attachImages, imagePaths, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
@@ -59,10 +59,10 @@ export async function open({ url, unix, image, goOut, openTerminal, state, saved
     state.app = app;
   } else if (state.createApp !== createApp) state.app = ready(await state.app.replace(createApp)); // ui.js changed
   state.createApp = createApp;
-  return openScreen(state.app, async (path) => (await state.app.call("POST /images", { data: image(path) })).text, { saved, save });
+  return openScreen(state.app, async (path) => (await state.app.call("POST /images", { data: image(path) })).text, { saved, save, image });
 }
 
-function openScreen(app, attach, { saved, save }) {
+function openScreen(app, attach, { saved, save, image }) {
   const { state } = app;
   const { stdin, stdout } = process;
   const keys = new PassThrough();
@@ -117,6 +117,11 @@ function openScreen(app, attach, { saved, save }) {
       save({ widths: asked });
     },
     openSettings: (section) => settings.open(section),
+    readPicture(written) {
+      const [path] = imagePaths(written);
+      if (!path) throw new Error("there is no image there");
+      return image(path);
+    },
     told: undo.told,
     resize: (part, step) => drag.resize(part, places[focusedSide()].parts?.[part]?.count ?? 0, step),
   });
@@ -344,7 +349,7 @@ function openScreen(app, attach, { saved, save }) {
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const does = { chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); } };
     const visible = view ? centerRows(view, width, room, {
-      ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
+      ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.find(({ list }) => list.focused);

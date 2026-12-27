@@ -33,6 +33,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  *   A UI without it copies the address
  * @param {boolean} [options.whole] for createSidebars()
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
+ * @param {(path: string) => string} [options.readPicture] the image of a file, in base64, for a UI where a file is chosen by its path
  * @param {any[]} [options.modes] for createCenter()
  * @param {boolean} [options.showsHalf] for createCenter()
  * @param {() => boolean} [options.titles] shows or hides the titles of a page where the keys can, for createCenter() as `listsTitles`
@@ -45,7 +46,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(part: string, step: 1 | -1) => void} [options.resize] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, titles }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, titles, readPicture }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -88,7 +89,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     return channel === id && body.text ? () => copy(body.text, copier) : undefined;
   }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles });
+  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
