@@ -146,6 +146,27 @@ check("a word that is longer than its line goes on in the next one, but not in a
   expect((await heights(markdownNodes({}, { text: `| ${word} |\n|---|\n| x |` }, "two")))[0]).toBeLessThan(30);
 });
 
+check("the mouse drags a code and a table from where they have no text, which it selects", async () => {
+  const cells = (text) => `|${`${text}|`.repeat(12)}`;
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  const lefts = async () => all((await act({ tree: true })).at(-1).tree).filter(({ name }) => /^long|^cell/.test(name)).map(({ bounds }) => bounds[0]);
+  const draw = async () => {
+    window.show("root", col({}));
+    await act({});
+    window.show("root", col({ w: 500, together: true, selected: ["selected"], key: "texts" }, markdownNodes({}, { text: `\`\`\`\n${"long ".repeat(90)}\n\`\`\`\n\n${cells("cell")}\n${cells("---")}` }, "one")));
+    await act({});
+  };
+  for (const [y, i, text, blank] of [[20, 0, 200, { x: 200, y: 4 }], [62, 1, 170, { x: 145, y: 62 }]]) {
+    await draw();
+    const before = await lefts();
+    expect((await act({ do: "drag", ...blank, tox: blank.x - 60, toy: blank.y })).filter((said) => said.text)).toEqual([]);
+    expect(Math.round((await lefts())[i] - before[i])).toBe(-60);
+    await draw();
+    expect((await act({ do: "drag", x: text, y, tox: text - 60, toy: y })).some((said) => said.text)).toBe(true);
+    expect(await lefts()).toEqual(before);
+  }
+});
+
 check("an image has its place before it arrives, is never wider than the text, and is its name if it cannot be read", async () => {
   const names = ["1", "2", "3"].map((one) => `${one.repeat(16)}.jpg`);
   const text = names.map((name) => `[image ${name}]`).join(" and ");
