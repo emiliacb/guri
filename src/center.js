@@ -157,7 +157,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     canEdit(message) && { title: "changes it", name: "Edit", key: "e", run: () => change(message) },
     { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
     { title: "quotes it", name: "Quote", key: "q", run: () => quote(message) },
-    { title: message.thread ? "opens its thread" : "answers it in a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
+    { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
     message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },
     message.edited && { title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) },
   ].filter(Boolean) });

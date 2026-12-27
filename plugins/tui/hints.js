@@ -3,7 +3,7 @@ import { rowOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, short } from "./text.js";
 
-const KEYS = 4; // that it says of a part
+const KEYS = 5; // that it says of a part
 const GAP = " · ";
 
 /**

@@ -48,7 +48,7 @@ export const KEYS = {
     { keys: "e", does: "changes a message" },
     { keys: "c", does: "copies it" },
     { keys: "q", does: "quotes it" },
-    { keys: "t", does: "answers it in a thread" },
+    { keys: "t", does: "opens its thread" },
     { keys: "g", does: "goes to the one that it quotes" },
     { keys: "h", does: "shows its changes" },
   ],
