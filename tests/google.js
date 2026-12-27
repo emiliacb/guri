@@ -67,9 +67,9 @@ export function createGoogle() {
   return google;
 }
 
-/** The data of a guri that believes that Google. */
+/** The data of a guri that believes that Google, or that has nothing of it if `more` is null. */
 export function dataWith(google, more = {}, config = {}) {
   const dir = createData();
-  writeFileSync(join(dir, "config.json"), JSON.stringify({ channels: { "/": { bots: ["guri"] } }, "oauth-google": { client_id: CLIENT, issuer: google.url, ...more }, ...config }));
+  writeFileSync(join(dir, "config.json"), JSON.stringify({ defaults: { bots: ["guri"] }, plugins: more ? { "oauth-google": { client_id: CLIENT, issuer: google.url, ...more } } : undefined, server: config }));
   return dir;
 }

@@ -21,11 +21,11 @@ export const inGroups = (groups) => groups.map((group) => group.filter(Boolean))
 /**
  * The ones of the channel on the screen. A page and a chat get another name only there. A channel that a view keeps never does, because the view needs its name.
  * @param {Option[][]} groups all the ones that it has
- * @param {{ name: string, views: any[], rename: () => void, create?: boolean }} on `rename` opens the field of its name, and with `create` a page can get one inside
+ * @param {{ name: string, views: any[], rename: () => void, create?: boolean }} on `rename` opens the field of its name, and a page gets one inside from its own row
  * @returns {Option[][]}
  */
-export function optionsHere(groups, { name, views, rename, create = false }) {
-  const taken = ["open", "rename", ...(viewOf(views, name)?.kind === "pages" && !create ? ["create"] : [])];
+export function optionsHere(groups, { name, views, rename }) {
+  const taken = ["open", "rename", ...(viewOf(views, name)?.kind === "pages" ? ["create"] : [])];
   const here = groups.map((group) => group.filter(({ is }) => !taken.includes(is)));
   const last = here.at(-1);
   const at = last?.findIndex(({ is }) => is === "changes" || is === "archive") ?? -1;
