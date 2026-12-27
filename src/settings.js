@@ -191,7 +191,7 @@ function shortcuts(guri, { person }) {
 async function agents(guri, who) {
   const models = guri.models.map(({ name }) => ({ value: name, title: name }));
   const bots = guri.agents().filter(({ model }) => model);
-  return [{ options: [list("agents", "Agents", await Promise.all(bots.map(async ({ name, model, color, profile: about }) => {
+  return [{ options: [who.person === guri.owner() && defaultOption(guri, "host")] }, { options: [list("agents", "Agents", await Promise.all(bots.map(async ({ name, model, color, profile: about }) => {
     const to = (field) => change("PATCH /agents/:name", { name }, field);
     return { name, title: `@${name}`, help: model, color: color ?? undefined, options: [
       choice(`agent.${name}.model`, "Model", "The one that answers, for everybody", { value: model, choices: withNow(models, model, `${model}, which is not there now`), change: to("model") }),
@@ -235,18 +235,21 @@ function plugins(guri) {
   }) }, { title: "Made for this guri", options: own }];
 }
 
+/** What a channel has if it does not say another thing. There is no option to choose where to run with only one place. */
+function defaultOption(guri, name) {
+  const { title, help, choices, min, max } = DEFAULTS[name];
+  const count = Object.values(guri.config.channels).filter((settings) => settings?.[name] !== undefined).length;
+  const isHost = name === "host";
+  const value = isHost ? guri.hosts.usual(guri.owner()) : guri.setting(name, "/");
+  const all = (isHost ? choices(guri) : choices)?.map((one) => ({ value: one, title: isHost ? guri.hosts.titleOf(one) : one }));
+  const facts = choices ? { choices: withNow(all, value, `${value}${isHost ? ", which is not there now" : ""}`) } : { kind: "number", min, max };
+  if (isHost && facts.choices.length < 2) return undefined;
+  return (choices ? choice : write)(`default.${name}`, title, help, { ...facts, value, change: change("PATCH /config", undefined, name), note: count ? `${count === 1 ? "1 channel has its own" : `${count} channels have their own`} in config.json, which stays` : undefined });
+}
+
 function advanced(guri) {
-  const own = (name) => Object.entries(guri.config.channels).filter(([, settings]) => settings?.[name] !== undefined).length;
   const unknown = unknownIn(guri.config, guri);
-  return [{ options: [unknown.length && text("config.unknown", "Not used in config.json", "Nothing uses these names now. They stay there until you take them out", { value: unknown.join(", ") })] }, { options: Object.entries(DEFAULTS).map(([name, { title, help, choices, min, max }]) => {
-    const count = own(name);
-    const isHost = name === "host";
-    const value = isHost ? guri.hosts.usual(guri.owner()) : guri.setting(name, "/");
-    const all = (isHost ? choices(guri) : choices)?.map((one) => ({ value: one, title: isHost ? guri.hosts.titleOf(one) : one }));
-    const facts = choices ? { choices: withNow(all, value, `${value}${isHost ? ", which is not there now" : ""}`) } : { kind: "number", min, max };
-    if (isHost && facts.choices.length < 2) return undefined;
-    return (choices ? choice : write)(`default.${name}`, title, help, { ...facts, value, change: change("PATCH /config", undefined, name), note: count ? `${count === 1 ? "1 channel has its own" : `${count} channels have their own`} in config.json, which stays` : undefined });
-  }) }];
+  return [{ options: [unknown.length && text("config.unknown", "Not used in config.json", "Nothing uses these names now. They stay there until you take them out", { value: unknown.join(", ") })] }, { options: Object.keys(DEFAULTS).filter((name) => name !== "host").map((name) => defaultOption(guri, name)) }];
 }
 
 /** The owner sees what it protects and what not, gets a code, and writes it again: only then the messages are encrypted. */

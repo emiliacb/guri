@@ -47,7 +47,7 @@ export function composerTree(app, { written, words, waiting, busyWith, far, hint
         row({ wide: true, gap: 2, px: 8, pt: 4, pb: 8 },
           iconButton("image", "Attach images", ["images"], { help: "Attach images. They can be pasted or dropped too" }),
           iconButton("sticker", "Stickers", ["stickers", "toggle"], { key: "stickers" }),
-          host && row({ key: "host", h: 32, gap: 4, radius: 8, px: 6, hover: "hover", role: "button", label: `Where it runs: ${host.title}`, help: "Where it runs", do: ["host"] }, text(host.title, { size: 13, color: "quiet" }), icon("chevron-down", { size: 13 })),
+          host && iconButton("computer", host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`, ["host"], { key: "host", ...(host.missing && { color: "bad" }) }),
           space(),
           waits && text("Waits until the work ends", { size: 12, color: "quiet", pr: 8 }),
           row({ key: "send", w: 32, h: 32, radius: 9, center: true, sinks: !off, role: "button", label, help: label, helpkeys: [stops ? "Esc" : "Enter"], fill: off ? "selected" : stops ? "text" : "accent", off, do: stops ? ["stop"] : ["send"] },

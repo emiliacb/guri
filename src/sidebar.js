@@ -30,7 +30,7 @@ export function withPeople(app) {
 
 /** The rows of some items, each one with what it has inside below it if it `opens`. */
 const tree = (items, opens, parent, depth = 0) => items.filter((one) => one.parent === parent).flatMap((one) => {
-  const below = tree(items, opens, one.id, one.header && !one.bottom ? depth : depth + 1);
+  const below = tree(items, opens, one.id, one.header ? depth : depth + 1);
   const more = below.length > 0;
   const unfolded = more && opens(one);
   const news = below.some(isFresh);

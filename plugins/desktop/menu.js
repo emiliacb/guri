@@ -73,7 +73,7 @@ export function createMenu({ redraw, focus }) {
       const inside = all()[chosen[0]]?.inside;
       let count = 0;
       return [x !== undefined && col({ key, pin: [y, null, null, x], w: 1, h: 0 }), away(key, ["menu", "close"]),
-        col({ key: "menu", ...BOX, over: { key, side, align, gap: 4 }, label: title }, text(title, { size: 12.5, color: "quiet", px: 9, pt: 4, pb: 5, wrap: true }),
+        col({ key: "menu", ...BOX, over: { key, side, align, gap: 4 }, label: title || "Choices" }, title && text(title, { size: 12.5, color: "quiet", px: 9, pt: 4, pb: 5, wrap: true }),
           groups().map((group, i) => [i > 0 && col({ h: 11, px: 4, py: 5, wide: true }, col({ h: 1, fill: "line", wide: true })), group.map((option) => lineNode(option, [count++]))])),
         inside && col({ key: "menu inside", ...BOX, over: { key: `beside ${chosen[0]}`, side: "right", align: "start", gap: 0 } }, inside.map((option, i) => lineNode(option, [chosen[0], i])))];
     },
