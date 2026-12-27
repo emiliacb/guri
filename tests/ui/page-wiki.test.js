@@ -15,7 +15,7 @@ const names = async (text) => {
 const adds = async (text) => {
   await click(".part-edit");
   await type(text);
-  await click(".part button", "Save");
+  await click(".page-acts button", "Save");
   await gone(".part textarea");
 };
 const title = (text) => has(".wiki h1", text);
@@ -87,7 +87,7 @@ test("a page is changed where it is, with its changes", async () => {
   await click(".part-edit", "Edit");
   await type(", open on Mondays");
   await press("Enter"); // a line more
-  await click(".part button", "Save");
+  await click(".page-acts button", "Save");
   await has(".part .text", "Two places near the river, open on Mondays");
   await click(".part .changed", "Changed by emilia");
   await click(".change .open", "emilia changed the text");
@@ -105,7 +105,7 @@ test("what is half written in a page waits there while another one is open", asy
   await click(".pages .row", "Where to eat");
   await title("Where to eat");
   await click(".part-edit");
-  await click(".part button", "Save");
+  await click(".page-acts button", "Save");
   await has(".part .text", "Closed in autumn");
 });
 
@@ -115,9 +115,9 @@ test("who saves over a page that somebody else changed is told, and nothing is l
   await type(" and in winter");
   const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel, text: "By ana", from: page.body.from }, { person: "emilia" });
-  await click(".part button", "Save");
+  await click(".page-acts button", "Save");
   await has(".part .problem", "changed it while you were writing");
-  await click(".part button", "Save");
+  await click(".page-acts button", "Save");
   await has(".part .text", "and in winter");
   await click(".part .changed", "Changed by emilia");
   await until(() => value('document.querySelectorAll(".change .open").length === 5'), "all the changes");
@@ -192,7 +192,6 @@ test("the keys are in the page", async () => {
   expect(errors).toEqual([]);
 });
 
-
 test("[[ completes the name of a page, with the keys and with the mouse", async () => {
   await click(".pages .row", "Lisbon trip");
   await title("Lisbon trip");
@@ -212,6 +211,67 @@ test("[[ completes the name of a page, with the keys and with the mouse", async 
   for (const _ of "[[pri") await press("ArrowRight");
   await click(".fits button", "Prices");
   expect(await value('document.querySelector(".part textarea").value')).toContain("See [[Where to eat]] and [[Prices]]");
-  await click(".part button", "Save");
+  await click(".page-acts button", "Save");
   await has(".part .page-link:not(.missing)", "Prices");
+});
+
+/** Where the title and the first line of the page are, how that line looks, and what has a frame around the field. */
+const seen = () => value(`(() => {
+  const area = document.querySelector(".part textarea");
+  const line = area ?? document.querySelector(".part .text p");
+  const box = (one) => (({ x, y, width }) => [x, y, width])(one.getBoundingClientRect());
+  const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, color, padding, borderWidth } = getComputedStyle(line);
+  const frames = [];
+  for (let one = area; one?.closest(".part"); one = one.parentElement) {
+    const { outlineStyle, boxShadow, borderWidth, backgroundColor } = getComputedStyle(one);
+    if (outlineStyle !== "none" || boxShadow !== "none" || borderWidth !== "0px" || backgroundColor !== "rgba(0, 0, 0, 0)") frames.push(one.className || one.localName);
+  }
+  return { title: box(document.querySelector(".wiki h1")), line: box(line), look: { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, color, padding, borderWidth }, frames };
+})()`);
+
+test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read, in a window of %d", async (width, height) => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  const name = `${width} ${"places to see near the river ".repeat(3)}`.slice(0, 80).trim();
+  const { join: channel } = await guri.call("POST /wiki/pages", { name, text: "The first night is near the river. ".repeat(9).trim() }, { person: "emilia" });
+  await has(".pages .row", String(width));
+  await until(async () => { await press("ArrowDown"); return value(`document.querySelector(".pages .chosen")?.textContent.startsWith("${width}")`); }, "the page is chosen");
+  await press("Enter");
+  await title(String(width));
+  await has(".part.chosen");
+  const read = await seen();
+  await press("e");
+  await has(".part textarea");
+  expect(await seen()).toEqual(read);
+  await type(" More.");
+  const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: "By ana", from: page.body.from }, { person: "emilia" });
+  await click(".page-acts button", "Save");
+  await has(".part .problem", "changed it while you were writing");
+  expect(await seen()).toEqual(read);
+  await type(" [[");
+  await has(".fits button");
+  expect(await value(`document.querySelector(".part .problem").textContent`)).toBe("");
+  await click(".page-acts button", "Save");
+  await has(".part .text", "More.");
+  expect(await seen()).toEqual(read);
+});
+
+test("the names that fit do not move a long page", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  await guri.call("POST /wiki/pages", { name: "many lines", text: "a line\n".repeat(200) }, { person: "emilia" });
+  await has(".pages .row", "Many lines");
+  await until(async () => { await press("ArrowDown"); return value(`document.querySelector(".pages .chosen")?.textContent.startsWith("Many")`); }, "the page is chosen");
+  await press("Enter");
+  await title("Many lines");
+  await press("e");
+  await has(".part textarea");
+  await value(`document.querySelector(".part textarea").setSelectionRange(350, 350)`);
+  await type("[");
+  const top = () => value(`document.querySelector(".part textarea").getBoundingClientRect().top`);
+  const before = await top();
+  await type("[");
+  await has(".fits button");
+  expect(await top()).toBe(before);
+  await press("Escape");
+  await press("Escape");
 });

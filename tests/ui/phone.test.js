@@ -70,7 +70,7 @@ test("with the keyboard open the lists fit above it, with what is written in sig
   await tap("#header h1");
   await gone(".places");
   await tap("#field");
-  await tap('#tools [aria-label="Name somebody"]');
+  await cdp("Input.insertText", { text: "@" });
   await has(".words .option");
   expect((await boxOf(".popup.words")).top).toBeGreaterThanOrEqual(0);
   await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
@@ -210,7 +210,8 @@ test("the bar of the phone has the color of the header", async () => {
 });
 
 test("the names fill their list, and a menu does not say keys that a finger does not have", async () => {
-  await tap('#tools [aria-label="Name somebody"]');
+  await tap("#field");
+  await cdp("Input.insertText", { text: "@" });
   await has(".words .option");
   const [list, option] = [await boxOf(".popup.words"), await boxOf(".words .option")];
   expect(list.right - option.right).toBeLessThan(20);

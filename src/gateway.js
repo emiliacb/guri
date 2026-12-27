@@ -74,7 +74,7 @@ export function toChat(rows, finished, images) {
  * @returns {Promise<Ran>}
  */
 export async function runProgram({ command, env, input, seconds, maxChars = Infinity, home }, { folder, secrets, signal }) {
-  if (!Bun.which(command[0])) throw new Fatal(`${command[0]} is not installed where the gateway runs`);
+  if (!Bun.which(command[0], { PATH: process.env.PATH })) throw new Fatal(`${command[0]} is not installed where the gateway runs`);
   const { USER, TMPDIR, LANG, PATH } = process.env;
   const empty = home && mkdtempSync(join(tmpdir(), "guri-home-"));
   const given = home ? { USER, TMPDIR, LANG, PATH, ...Object.fromEntries(home.map((name) => [name, empty])) } : Object.fromEntries(Object.entries(process.env).filter(([name]) => !secrets.includes(name)));
@@ -136,7 +136,6 @@ function openTerminal() {
  * @returns {Promise<string>} their name
  */
 async function signUp(guri, ask, given) {
-  if (!given && !process.stdin.isTTY) throw new Fatal("there are no users yet. Open guri in a terminal to create yours, or with yours in GURI_NAME and GURI_PASSWORD");
   if (!given) console.log("This is the first time. Choose your username and password.");
   const name = given?.name ?? (await ask("Username: ")).trim();
   const password = given ? given.password ?? "" : await ask("Password: ", true);
@@ -199,7 +198,7 @@ export async function openGateway(guri, changeKey) {
   const { GURI_NAME: name, GURI_PASSWORD: password } = process.env;
 
   delete process.env.GURI_PASSWORD; // the commands of the bots get the environment
-  if (!guri.owner()) await signUp(guri, terminal.ask, name && { name, password });
+  if (!guri.owner() && (name || process.stdin.isTTY)) await signUp(guri, terminal.ask, name && { name, password });
   for (const { key } of guri.paths.values()) if (key) guri.keys[key.name] ??= await findKey(key, terminal.ask, changeKey);
   terminal.close();
   guri.opened = guri.config;
@@ -209,6 +208,11 @@ export async function openGateway(guri, changeKey) {
   guri.grants.clean();
   guri.attention.away.open();
   openServices(guri);
+  if (!guri.owner()) {
+    guri.sql("DELETE FROM invites"); // only the last one that was printed is good
+    const { code } = guri.sessions.invite();
+    console.log(`There is no owner yet: it is who opens this first, and chooses any username and a password. It works once and for a day. Opening the gateway again gives another. ${guri.url ? `${guri.url}/#invite=${code}` : `the code ${code}, in guri tui with no password`}`);
+  }
   console.log(`The gateway is running. Leave it open, and in another terminal: guri tui${guri.url ? `. Or open ${guri.url}` : ""}`);
   return guri;
 }

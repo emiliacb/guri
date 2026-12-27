@@ -12,7 +12,7 @@ afterAll(async () => {
 const call = (path, input) => [["call", { path, input: JSON.stringify(input) }]];
 
 test("the tasks of a person are cards, in the column of their state, and nobody else has them", async () => {
-  const empty = { kind: "board", title: "Board", columns: ["Needs attention", "Working now", "Waiting", "Archived"].map((title) => ({ title, cards: [] })) };
+  const empty = { kind: "board", title: "Board", columns: ["Waiting", "Working now", "Needs attention", "Archived"].map((title) => ({ title, cards: [] })) };
   expect(await emilia.ask("GET /board")).toEqual(empty);
   provider.at = {
     terminal: [[...call("POST /tasks", { goal: "it is there", text: "do it", name: "page" }), ...call("POST /tasks", { goal: "it is right", text: "check it", name: "check" })], "on its way"],
@@ -21,10 +21,26 @@ test("the tasks of a person are cards, in the column of their state, and nobody 
   await emilia.ask("POST /messages", { channel: "terminal", text: "@guri do it" });
   await settle(guri);
   const { columns } = await emilia.ask("GET /board");
-  expect(columns.map(({ cards }) => cards.map(({ title }) => title))).toEqual([["check"], [], [], ["page"]]);
+  expect(columns.map(({ cards }) => cards.map(({ title }) => title))).toEqual([[], [], ["check"], ["page"]]);
   const id = guri.channelId("guri/emilia/check");
-  expect(columns[0].cards).toEqual([{ id, title: "check", text: "it is right", note: "Is it blue?", agent: "guri", mark: true, live: false, since: expect.any(Number), actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: id } }] }]);
+  expect(columns[2].cards).toEqual([{ id, title: "check", text: "it is right", note: "Is it blue?", agent: "guri", mark: true, live: false, since: expect.any(Number), actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: id } }] }]);
   expect(await ana.ask("GET /board")).toEqual(empty);
+});
+
+test("in a chain of tasks that wait, the next one to start is the first", async () => {
+  const open = (name, waits) => call("POST /tasks", { goal: name, text: name, name, waits });
+  provider.at = { terminal: [open("first"), "ok"], "guri/emilia/first": ["Which one?"] };
+  const chain = async (text) => {
+    await emilia.ask("POST /messages", { channel: "terminal", text });
+    await settle(guri);
+  };
+  await chain("@guri first");
+  for (const [name, before] of [["second", "first"], ["third", "second"]]) {
+    provider.at.terminal = [open(name, [guri.channelId(`guri/emilia/${before}`)]), "ok"];
+    await chain(`@guri ${name}`);
+  }
+  const [waiting] = (await emilia.ask("GET /board")).columns;
+  expect(waiting.cards.map(({ title }) => title)).toEqual(["second", "third"]);
 });
 
 test("the screens ask again when a task changes, and not for each message", async () => {
