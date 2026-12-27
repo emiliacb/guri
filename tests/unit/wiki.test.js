@@ -49,10 +49,13 @@ test("an archived page, and the ones inside it, are only in the list of archived
   await emilia.ask(`PATCH /channels/${old}`, { status: "archived" });
   const home = await read();
   expect(home.pages.map(({ name }) => name)).not.toContain("old plans");
-  expect(home.page.lists.find(({ title }) => title === "Archived").rows).toEqual([{ title: "Old plans", link: "old plans" }]);
+  expect(home.page.lists.find(({ title }) => title === "Archived").rows).toEqual([{ title: "Old plans", link: "old plans", channel: old }]);
   expect(await emilia.ask("GET /wiki/search?q=walrus")).toEqual([]);
   expect((await read(inside)).page).toMatchObject({ archived: old, body: { text: "the secret word is walrus" } });
-  expect([await create("old plans"), await create("notes")]).toEqual([old, inside]); // a link to one opens it, and makes no other one
+  expect(await create("old plans")).toBe(old); // a link to it opens it, and makes no other one
+  await expect(call("PATCH /wiki/pages", { channel: "wiki/old plans/notes", text: "over it" })).rejects.toThrow("the page wiki/old plans is archived. Bring it back first");
+  await expect(call("POST /wiki/pages", { name: "more", inside: "wiki/old plans/notes" })).rejects.toThrow("the page wiki/old plans is archived");
+  expect(await call("POST /wiki/pages", { name: "notes" })).toBe("The page wiki/notes is made."); // the archived one with that name is inside another
   expect(await call("wiki/read", {})).toContain("Archived: wiki/old plans");
   expect(await call("wiki/read", { channel: "wiki/old plans/notes" })).toStartWith("It is archived.");
   await expect(call("POST /wiki/pages", { name: "old plans" })).rejects.toThrow("Bring it back first");

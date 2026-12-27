@@ -136,7 +136,7 @@ export async function read({ channel }, { call, ...who }) {
   const { message, parts, changed, ...body } = open ? bodyOf(guri, open) : { text: "", images: {}, from: "0.0", edited: false };
   const isHome = open === home;
   if (!isHome) openedBy(who.dir, who.person, open.id);
-  const archived = all.filter((page) => page.gone === page.id).map(({ title, link }) => ({ title, link }));
+  const archived = all.filter((page) => page.gone === page.id).map(({ id, title, link }) => ({ title, link, channel: id })); // by its id: in use, another one can have its name
   const lists = isHome ? [...lately(who, pages.filter((page) => page !== home)), { title: "Archived", rows: archived }] : [{ title: "Links to this page", rows: linksTo(linking(guri, pages).map((page) => ({ page, ...bodyOf(guri, page) })), pages, open) }];
   const children = open ? guri.find("c.id = ? AND m.content ->> '$.child' IS NOT NULL", open.id).map(({ content }) => content.child) : [];
   return {
@@ -164,6 +164,9 @@ export function look({ channel, q }, who) {
   return [...inUse(all).map(({ path }) => path), ...(archived.length ? [`Archived: ${archived.join(", ")}`] : [])].join("\n") || "There is no page with that.";
 }
 
+/** Why an agent cannot write in an archived page, or make one in it. */
+const refused = (guri, { gone }) => new Fatal(`the page ${guri.channelPath(gone)} is archived. Bring it back first`, 409);
+
 /** Saves the whole text of a page, over the one that was read with `from`. */
 export function save({ channel, text, from = "0.0" }, who) {
   const { guri, bot, tool } = who;
@@ -172,6 +175,7 @@ export function save({ channel, text, from = "0.0" }, who) {
   const by = tool ? bot : person;
   if (!channel && !guri.exists(ROOT)) guri.create(ROOT, person);
   const page = pageFor(channel ?? ROOT, who);
+  if (page.gone && tool) throw refused(guri, page);
   const { message, parts } = bodyOf(guri, page);
   if (!String(text).trim()) throw new Fatal("text is missing", 400);
   if (message) {
@@ -192,10 +196,9 @@ export function create({ name, inside, text }, who) {
   const above = guri.channelPath(inside ? guri.enter(inside, person) : home);
   if (!`${above}/`.startsWith(`${ROOT}/`)) throw new Fatal("a page is inside another one", 400);
   const path = `${above}/${String(name).trim().toLowerCase()}`;
-  const all = pagesFor(who);
-  const archived = all.filter(({ gone }) => gone);
-  const hidden = archived.find((page) => page.path === path) ?? (!inside && !inUse(all).some((page) => page.path === path) ? pageOf(archived, String(name)) : undefined) ?? archived.find((page) => page.path === above);
-  if (hidden && tool) throw new Fatal(`the page ${hidden.path} is archived. Bring it back first`, 409);
+  const archived = pagesFor(who).filter(({ gone }) => gone);
+  const hidden = archived.find((page) => page.path === path) ?? archived.find((page) => page.path === above);
+  if (hidden && tool) throw refused(guri, hidden);
   if (hidden) return { join: guri.join(hidden.path, person) };
   const isThere = guri.exists(path);
   const id = isThere ? guri.join(path, person) : guri.create(path, person, tool ? bot : person);
