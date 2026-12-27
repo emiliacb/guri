@@ -3,7 +3,7 @@
  * time that one changes. Every row has an `id`, and none is of a channel that the person is not in.
  */
 import { keysOf } from "./config.js";
-import { WORKING } from "./db.js";
+import { SAVED, WORKING } from "./db.js";
 import { sizesIn } from "./gateway.js";
 import { titleOf } from "./view.js";
 
@@ -24,7 +24,7 @@ export function placeName(guri, path, person) {
 export const placeTitle = (guri, path, person) => titleOf(guri.views(), placeName(guri, path, person));
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
-const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "cut", "open", "task", "archived", "end", "from", "host"];
+const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "cut", "open", SAVED, "archived", "end", "from", "host"];
 function shownOf(guri, content, reads) {
   const images = sizesIn(content.text, guri.images);
   return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(Object.keys(images).length && { images }) };
@@ -59,7 +59,7 @@ function workRows(guri) {
   const rowOf = (channel) => rows.get(channel) ?? rows.set(channel, { id: channel, waiting: [] }).get(channel);
   for (const [key, state] of guri.states) {
     for (const { id, asks, channel } of state.waiting) if (asks && id > (guri.reading.get(key) ?? 0)) rowOf(channel).waiting.push(id);
-    const work = guri.tasks.next(state);
+    const work = guri.chats.next(state);
     if (!work) continue;
     const row = rowOf(work.channel);
     if (!row.bot) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name });
@@ -83,8 +83,8 @@ export function seenBy(guri, person) {
     .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, unseen: 0, failed: 0, ...counts.get(row.id), ...guri.attention.levels(person, row.path), agents: guri.attention.agentsIn(row.path), ...machinesOf(guri, person, row), source: guri.quotes.sourceOf(row.id), order }));
   const mine = new Set(channel.map(({ id }) => id));
   for (const row of channel) {
-    const task = guri.tasks.rowOf(row.id);
-    if (task) row.task = { ...task, from: mine.has(task.from) ? task.from : null, waits: task.waits.filter((id) => mine.has(id)) };
+    const progress = guri.chats.rowOf(row.id);
+    if (progress) row.progress = { ...progress, from: mine.has(progress.from) ? progress.from : null, waits: progress.waits.filter((id) => mine.has(id)) };
   }
   const hosts = guri.hosts.of(person);
   for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {

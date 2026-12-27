@@ -5,7 +5,7 @@ import { addPlugin, client, createData, createGateway, provider, settle, until }
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const call = (path, input) => [["call", { path, input: JSON.stringify(input) }]];
 const long = (text) => `${text} ${"x".repeat(100)}`; // a result that needs a summary
-const done = (text) => [call("task/done", { result: long(text) }), "ok"];
+const done = (text) => [call("chat/done", { result: long(text) }), "ok"];
 const said = (text, stop = "end_turn") => ({ content: [{ type: "thinking", thinking: "" }, { type: "text", text }], stop });
 let guri;
 let asked; // what the model that writes them got
@@ -70,7 +70,7 @@ test("it is written again only when there is something new, and never twice at o
   expect(dataOf(asked[1]).messages.map(({ text }) => text).slice(1)).toEqual(["ok", "the blue one", "ok"]);
   await cards(emilia);
   expect(asked).toHaveLength(2);
-  expect(guri.logOf("messages", guri.tasks.openingOf(guri.channelId("guri/emilia/trip")).id)).toEqual([]);
+  expect(guri.logOf("messages", guri.chats.openingOf(guri.channelId("guri/emilia/trip")).id)).toEqual([]);
 });
 
 test("a few at a time, and the screens ask for the board again when one is there", async () => {
@@ -119,22 +119,22 @@ test("without the key nothing is asked", async () => {
   expect(asked).toEqual([]);
 });
 
-test("a task that asks shows its question, and not a summary of before", async () => {
+test("a chat that asks shows its question, and not a summary of before", async () => {
   const emilia = await start();
   await add("trip", done("The hotel is booked"));
   await says(emilia, "trip", "a summary");
-  await write("trip", "and the flight?", [call("task/ask", { questions: [{ text: "Which day?" }] }), "ok"]);
+  await write("trip", "and the flight?", [call("chat/ask", { questions: [{ text: "Which day?" }] }), "ok"]);
   for (let again = 0; again < 3; again++) expect(await noteOf(emilia, "trip")).toBe("Which day?");
   expect(asked).toHaveLength(1);
 });
 
 test("one without anything said, or with a short result, needs no model", async () => {
   const emilia = await start();
-  await add("logo", [call("task/done", { result: "logo.svg" }), "ok"]);
+  await add("logo", [call("chat/done", { result: "logo.svg" }), "ok"]);
   expect(await noteOf(emilia, "logo")).toBe("logo.svg");
   expect(asked).toEqual([]);
 
-  await add("page", [call("task/done", { result: "a long result ".repeat(20) }), "ok"]);
+  await add("page", [call("chat/done", { result: "a long result ".repeat(20) }), "ok"]);
   await says(emilia, "page", "a summary");
   expect(dataOf(asked[0]).now).toStartWith("done: a long result");
 
