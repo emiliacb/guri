@@ -1,7 +1,7 @@
 /**
  * The programs that have the plugins, and how the gateway asks them for what they do: over HTTP, on a file of the folder of the data.
- * One has all the included plugins, and each plugin of the folder of the data has its own, away from the keys of the others. A plugin
- * without "uses" is still imported in the gateway, except its providers.
+ * One has all the included plugins, and each plugin of the folder of the data has its own, away from the keys of the others. The gateway
+ * imports none of them.
  *
  * A request is POST /<plugin>/<function> with { input, who, gateway } in JSON, and the answer is what the function returns, or { error, fatal, badAccount }.
  * DELETE / with the pass in that header, or closing the request, stops the function, whose answer still counts. A program opens with the first request, and again with the next one if it died: that is an error
@@ -39,7 +39,7 @@ function askedBy(guri, { tool, work, channel, starter }) {
 }
 
 /**
- * Puts in `paths`, which has the ones of the core, what the plugins do. The function of a provider, or of a plugin with `uses`, runs in its program.
+ * Puts in `paths`, which has the ones of the core, what the plugins do. Their functions run in their programs.
  * @param {import("./guri.js").Guri} guri
  * @returns the variables of the environment that only a plugin can read, with its plugin, also of the ones that are off
  */
@@ -56,12 +56,7 @@ export function pluginPaths(guri, paths) {
     if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
     const { view, by } = { ...before, ...facts };
     if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
-    const run = async (input, who = {}) => {
-      const given = { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url };
-      if (facts.uses || path.startsWith("provider/")) return guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { ...given, origins: guri.origins }); // the others are still imported here
-      const run = await guri.plugins.functionOf(plugin, name);
-      return run(input, { ...who, ...given, guri, call: (other, more, as = who) => guri.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
-    };
+    const run = async (input, who = {}) => guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url, origins: guri.origins });
     if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
     paths.set(path, { ...before, ...facts, path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
   }
@@ -88,8 +83,8 @@ export function createPrograms(guri) {
     const can = /plugin|guest/.test(by) || (who.person && guri.can(who.person, by)) || (who.tool && by.includes("bot"));
     // One that it replaced is not its own, or it would reach any path only by replacing it. One without a method was asked for by guri.
     const has = plugin === one.plugin && !replaces;
-    const may = before ? can || !path.includes(" ") : can && one.uses?.includes(path);
-    if (!has && (!may || NEVER.test(path))) throw new Fatal(`the plugin ${one.plugin} cannot ask for ${path}`, 403);
+    const may = before ? can || !path.includes(" ") : can && one.uses.includes(path);
+    if (!has && (!may || NEVER.test(path))) throw new Fatal(`the plugin ${one.plugin} cannot ask for ${path}${!before && can && !NEVER.test(path) ? ': write it in "uses", in the "about" of its plugin.json' : ""}`, 403);
     return { who, run };
   }
 
@@ -116,17 +111,28 @@ export function createPrograms(guri) {
     // Its input closes however the gateway ends, and a program that never stops working would not know it. The others have a second to end what they opened.
     const guard = Bun.spawn(["sh", "-c", `read _; sleep 1; kill -9 ${program.pid}`], { stdin: "pipe", stdout: "ignore", stderr: "ignore", detached: true });
     programs.set(name, promise);
-    processes.set(name, program);
+    processes.set(name, () => { program.kill(); guard.stdin.end(); }); // a loop does not hear the first, and the guard ends it
     return promise;
   }
 
   const me = {
     /** @returns {Promise<{ unix: string, token: string }>} where the program of a plugin answers */
-    open: async (plugin) => programs.get(programOf(plugin)) ?? start(programOf(plugin)),
+    open: async (plugin, name = programOf(plugin)) => programs.get(name) ?? start(name),
     /** The next request to a plugin of the folder of the data opens its program again, which reads its files again. */
     forget(plugin) {
-      processes.get(plugin)?.kill();
+      processes.get(plugin)?.();
       programs.delete(plugin);
+    },
+    /** @returns the names of the functions of a file, loaded in a program of its own */
+    async check(plugin, file) {
+      const name = `check of ${plugin}`;
+      try {
+        const { unix, token } = await me.open(plugin, name);
+        const response = await fetch(`http://guri/?${new URLSearchParams({ file })}`, { unix, headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5_000) }).catch(() => { throw new Error("its code did not end loading"); });
+        const output = await response.json();
+        if (!response.ok) throw new Error(output.error);
+        return output;
+      } finally { me.forget(name); }
     },
     /** Another pass for who has this one, that does not end with the request. */
     keep(token) {
@@ -203,12 +209,15 @@ export function servePlugins(plugins, unix) {
           running.get(request.headers.get("pass"))?.abort();
           return Response.json({});
         }
-        const [, plugin, name] = new URL(request.url).pathname.split("/");
+        const { pathname, searchParams } = new URL(request.url);
+        if (request.method === "GET") return Response.json(Object.entries(await import(searchParams.get("file"))).flatMap(([name, one]) => typeof one === "function" ? [name] : []));
+        const [, plugin, name] = pathname.split("/");
         const pass = request.headers.get("pass");
         const stopped = new AbortController();
         running.set(pass, stopped); // before any await, or a stop that comes meanwhile is lost
         try {
-          const run = await plugins.functionOf(plugin, name);
+          const { [name]: run } = await plugins.load(plugin);
+          if (typeof run !== "function") throw new Fatal(`the plugin ${plugin} does not export ${name}`);
           const { input, who, gateway } = await request.json();
           stopped.signal.throwIfAborted();
           const call = (path, more, token = gateway.token) => Object.assign(connect(gateway), { token }).call(path.includes(" ") ? path : `POST /${path}`, more);
