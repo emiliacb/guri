@@ -15,7 +15,7 @@ export const keyModels = (guri) => guri.models.filter(({ agent, account }) => !a
 export function channelOf(guri, plugin) {
   const paths = guri.plugins.paths().filter(({ channel }) => channel);
   const mine = paths.find((one) => one.plugin === plugin)?.channel;
-  if (!mine || mine.includes("/") || paths.find(({ channel }) => channel === mine).plugin !== plugin) throw new Fatal(`the plugin ${plugin} has no channel of its own`, 403);
+  if (typeof mine !== "string" || mine.includes("/") || paths.find(({ channel }) => channel === mine).plugin !== plugin) throw new Fatal(`the plugin ${plugin} has no channel of its own`, 403);
   return mine;
 }
 
