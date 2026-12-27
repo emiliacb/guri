@@ -9,6 +9,6 @@ All the tasks that you have with your agents, whoever opened them, in four colum
 
 Drag a card to another column with the mouse or, on a phone, hold it first. With the keys, `m` takes the chosen card, ← → move it and Enter leaves it there. An agent moves its own when you ask in your conversation with it. It stays there until something new happens in the one of the task: you write in it, or its agent answers. Moving a card never starts an agent nor stops one, not even to Done: one that was working goes on, and its card has the clock until it ends.
 
-The link Board opens it, and a card opens its task. The newest are first.
+The link Board opens it, and a card opens its task. The newest are first, and one that waits goes after the ones that it waits for.
 
 You open a task with a name and a goal, like `@guri/trip`, and any agent opens one when you ask it for something that takes work. With the plugin off the tasks go on as always, and only the columns are not there.

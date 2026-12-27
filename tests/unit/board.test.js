@@ -35,9 +35,8 @@ test("the tasks of a person are cards, in the column of what happens with them, 
   guri.create("terminal/talk", "emilia");
   guri.channelId("guri/emilia/old");
   await has([[], ["slow"], ["after", "check", "trip", "trip/hotel"], ["page"]]);
-  const waits = (await emilia.ask("GET /board")).columns[2].cards;
-  expect(waits.map(({ note }) => note).sort()).toEqual(["After after", "After slow", "Is it blue?", "no rooms"]);
-  expect(waits.map(({ since }) => since)).toEqual(waits.map(({ since }) => since).sort((a, b) => b - a)); // the newest first
+  // The newest first, but what waits is after what it waits for.
+  expect((await emilia.ask("GET /board")).columns[2].cards.map(({ note }) => note)).toEqual(["no rooms", "After slow", "Is it blue?", "After after"]);
   expect(await titles(ana)).toEqual([[], [], ["secret"], []]);
 
   await emilia.ask(`POST /channels/${idOf("trip/hotel")}/archive`);
@@ -49,6 +48,22 @@ test("the tasks of a person are cards, in the column of what happens with them, 
   await emilia.ask(`PATCH /channels/${idOf("colors")}`, (await emilia.ask("GET /board")).columns[0].drop.input);
   await has([["colors"], ["slow"], ["after", "trip"], ["page", "trip/hotel"]]);
   await settle(guri);
+});
+
+test("in a chain of tasks that wait, the next one to start is the first", async () => {
+  const open = (name, waits) => call("POST /tasks", { goal: name, text: name, name, waits });
+  provider.at = { terminal: [open("first"), "ok"], "guri/emilia/first": ["Which one?"] };
+  const chain = async (text) => {
+    await emilia.ask("POST /messages", { channel: "terminal", text });
+    await settle(guri);
+  };
+  await chain("@guri first");
+  for (const [name, before] of [["second", "first"], ["third", "second"]]) {
+    provider.at.terminal = [open(name, [guri.channelId(`guri/emilia/${before}`)]), "ok"];
+    await chain(`@guri ${name}`);
+  }
+  const [, , { cards }] = (await emilia.ask("GET /board")).columns;
+  expect(cards.map(({ title }) => title).filter((title) => ["first", "second", "third"].includes(title))).toEqual(["first", "second", "third"]);
 });
 
 test("the screens ask again when a task changes, and not for each message", async () => {

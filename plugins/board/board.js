@@ -1,3 +1,5 @@
+import { inTurn } from "guri/ui";
+
 /** The tasks of the person who looks, as cards in columns. The core has all that there is to know of them, in the `task` of each channel. */
 const COLUMNS = { "to do": "To do", "in progress": "In progress", blocked: "Blocked", done: "Done" };
 
@@ -10,5 +12,5 @@ function cardOf({ id, path, goal, task: { agent, state, column, step, since, nee
 
 export async function board(_, { call }) {
   const tasks = (await call("GET /channels")).filter(({ task }) => task).sort((a, b) => b.task.since - a.task.since || b.id - a.id);
-  return { kind: "board", title: "Board", columns: Object.entries(COLUMNS).map(([column, title]) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: column }, as: "channel" }, cards: tasks.filter(({ task }) => task.column === column).map(cardOf) })) };
+  return { kind: "board", title: "Board", columns: Object.entries(COLUMNS).map(([column, title]) => ({ title, drop: { path: "PATCH /channels/:channel", input: { status: column }, as: "channel" }, cards: inTurn(tasks.filter(({ task }) => task.column === column)).map(cardOf) })) };
 }
