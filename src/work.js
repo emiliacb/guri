@@ -79,14 +79,14 @@ export function createWork(guri) {
     pump();
   }
 
-  /** Ends a turn that a person stopped. Every tool that it asked for needs a result, or no provider takes the conversation again. */
-  function cutShort(bot, work, person) {
+  /** Ends a turn that a person, or the agent that opened the task, stopped. Every tool that it asked for needs a result, or no provider takes the conversation again. */
+  function cutShort(bot, work, by) {
     const { turn } = guri.stateOf(bot, work.channel);
     for (const { call, row } of turn.filter((one) => one.content.blocks).flatMap((step) => callsOf(step, turn))) {
-      if (row?.content.result === undefined) say(bot, work, { call: call.id, result: `Error: ${person} stopped it${row ? " halfway, and it may have been done" : " before it started"}`, failed: true }, row);
+      if (row?.content.result === undefined) say(bot, work, { call: call.id, result: `Error: ${by} stopped it${row ? " halfway, and it may have been done" : " before it started"}`, failed: true }, row);
     }
-    if (guri.turns.get(stateKey(bot, work.channel)).met) say(bot, { ...work, read: guri.lastId() }, met(person));
-    else say(bot, work, { text: `${person} stopped ${bot}.`, system: true, failed: true, by: person });
+    if (guri.turns.get(stateKey(bot, work.channel)).met) say(bot, { ...work, read: guri.lastId() }, met(by));
+    else say(bot, work, { text: `${by} stopped ${bot}.`, system: true, failed: true, by });
   }
 
   /** Who a turn is for, as a Who has it. */
@@ -133,7 +133,7 @@ export function createWork(guri) {
     /** @type {After} */
     const after = Object.assign({}, ...work.rows.map((row) => row.content.after));
     // A summary was made without this turn, so what was said in it goes at the end.
-    const said = [...work.rows.filter((row) => !row.own).map((row) => label(row)), `[${bot}] ${reply}`].join("\n");
+    const said = [...work.rows.filter((row) => !row.own).map((row) => label(guri.quotes.whole(row))), `[${bot}] ${reply}`].join("\n");
     const { start, end } = after;
     say(bot, work, { text: reply, start: start && `${start}\n\n${said}`, end });
     move(work, after);
@@ -195,7 +195,7 @@ export function createWork(guri) {
   async function ask(bot, channel, rows, signal, began) {
     const who = { ...askers(rows), bot, channel, signal };
     const { history, ...request } = await requestOf(bot, channel, rows, began, who);
-    const now = toChat(rows.map((row) => textAt(row, began, row.author)), false, guri.images); // it does what each one asked in their own words, not in the ones of who changed them
+    const now = toChat(rows.map((row) => wholeAt(row, began, row.author)), false, guri.images); // it does what each one asked in their own words, not in the ones of who changed them
     const { content, stop } = await guri.call("model/ask", { ...request, messages: [...history, ...now] }, who);
     return { content, stop, text: content.map((block) => block.type === "text" ? block.text : "").join("").trim() };
   }
@@ -207,6 +207,12 @@ export function createWork(guri) {
     const all = guri.versions(row);
     const { text, author } = all.findLast(isIt) ?? all[0]; // the clock of a computer can go back
     return { ...row, content: { ...row.content, text }, edited: { ...row.edited, author } };
+  }
+
+  /** What a provider gets of a message: also the one that it answers, as it was then. */
+  function wholeAt(row, time, by) {
+    const { quoted, ...message } = guri.quotes.whole(textAt(row, time, by));
+    return quoted ? { ...message, quoted: textAt(quoted, time) } : message;
   }
 
   /**
@@ -232,7 +238,7 @@ export function createWork(guri) {
   }
 
   /**
-   * The summary, the previous turns that fit, which only a private conversation has, and what the channel has.
+   * The summary, the previous turns that fit, which only a private conversation has, and what the channel has. The last one always goes if it was stopped: it is what has to go on.
    * @param {string} bot
    * @param {number} channel
    * @param {Seen[]} rows the current turn
@@ -246,9 +252,9 @@ export function createWork(guri) {
     let size = 0;
 
     for (const turn of past.toReversed()) {
-      const messages = toChat(turn.map((row) => textAt(row, began)), true, guri.images);
+      const messages = toChat(turn.map((row) => wholeAt(row, began)), true, guri.images);
       size += JSON.stringify(messages, (_, value) => value?.type === "image" ? "x".repeat(IMAGE_CHARS) : value).length;
-      if (size > guri.setting("history_chars", guri.channelPath(channel))) break;
+      if (size > guri.setting("history_chars", guri.channelPath(channel)) && !(turn === past.at(-1) && turn.at(-1).content.by)) break;
       turns.unshift(messages);
     }
     if (summary) turns.unshift([{ role: "user", content: `[Summary of what came before, added by guri]\n${summary}` }]);

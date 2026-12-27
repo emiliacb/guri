@@ -82,6 +82,29 @@ test("a code fades to the side, and the mouse selects its text", async () => {
   expect(await left("#thread .wide")).toBe(0);
 });
 
+test("the mouse drags a code and a table from where they have no text", async () => {
+  await value('Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (text) => { (window.copied ??= []).push(text); return Promise.resolve(); } } })');
+  guri.send(`\`\`\`\nshort\n${"long(); ".repeat(60)}\n\`\`\`\n\n| ${Array.from({ length: 30 }, (_, i) => `column ${i}`).join(" | ")} |\n|${"---|".repeat(30)}`, { channel: guri.channelId("sales"), author: "emilia" });
+  await has("#thread table", "column 29");
+  const last = (what) => `[...document.querySelectorAll("#thread ${what}")].at(-1).closest(".wide")`;
+  const [code, table] = [last("pre"), last("table")];
+  await value(`${code}.scrollIntoView({ block: "center" })`);
+  const inCode = await value(`(({ x, y }) => ({ x: x + 300, y: y + 18 }))(${code}.getBoundingClientRect())`); // at the right of the short line
+  const inTable = await value(`(({ right, y, height }) => ({ x: right - 10, y: y + height / 2 }))(${table}.querySelectorAll("th")[4].getBoundingClientRect())`);
+  for (const [box, at] of [[code, inCode], [table, inTable]]) {
+    await mouse("mouseMoved", at, "none");
+    expect(await value(`getComputedStyle(${box}).cursor`)).toBe("grab");
+    await drag(at, -80);
+    expect(await value(`${box}.scrollLeft`)).toBe(80);
+    expect(await value("String(getSelection())")).toBe("");
+  }
+  await value(`${code}.scrollTo({ left: 0 })`);
+  await drag({ x: inCode.x, y: inCode.y + 20 }, -80);
+  expect(await value(`[${code}.scrollLeft, ${code}.classList.contains("draggable")].join()`)).toBe("0,false");
+  expect(await value("window.copied?.length")).toBe(1);
+  expect(await value("window.copied[0]")).toContain("long");
+});
+
 test("the left sidebar of a phone fades under its bar, and at the top when it goes down", async () => {
   const both = () => value('(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return [getComputedStyle(document.querySelector("#left")).getPropertyValue("--fade-start"), getComputedStyle(document.querySelector("#left .foot"), "::before").getPropertyValue("--fade-end")]; })()');
   const phone = (is) => until(() => value(`document.documentElement.hasAttribute("data-phone") === ${is}`), "a phone or not");

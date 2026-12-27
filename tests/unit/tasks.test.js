@@ -213,14 +213,15 @@ test("one that failed can be tried again or skipped, and what waited for it goes
   const one = idOf(guri, "helper/emilia/one");
   await open(guri, [{ name: "two", waits: [one] }]);
   const failed = taskOf(guri, "helper/emilia/one");
-  expect(failed).toMatchObject({ state: "needs", needs: { failed: true, text: "no network", questions: [{ options: [{ title: "Try again" }, { title: "Skip it" }] }] } });
-  expect(await guri.call("POST /channels/:channel/answers", { channel: one, id: failed.needs.id, answers: ["Skip it"] }, person)).toEqual({});
+  expect(failed).toMatchObject({ state: "needs", needs: { failed: true, text: "no network", questions: [{ options: [{ title: "Try again" }, { title: "Archive and skip it" }] }] } });
+  expect(await guri.call("POST /channels/:channel/answers", { channel: one, id: failed.needs.id, answers: ["Archive and skip it"] }, person)).toEqual({});
   await settle(guri);
   expect(taskOf(guri, "helper/emilia/one").state).toBe("archived");
   expect(taskOf(guri, "helper/emilia/one").result).toBeUndefined();
   expect(taskOf(guri, "helper/emilia/two").needs.text).toBe("two started");
   expect(JSON.stringify(provider.requests)).toContain("archived, and not done");
   expect(texts(guri, "terminal").at(-1)).toBe("I asked for it"); // it woke nobody
+  expect(guri.logOf("channels", one)).toEqual([{ at: expect.any(Number), by: "emilia", was: { skipped: false } }]);
   close(guri);
 });
 
@@ -319,7 +320,7 @@ test("an agent that waits for the tasks that it opened says it, and one that a p
   await until(() => taskOf(guri, "guri/emilia/part")?.state === "working" && taskOf(guri, "helper/emilia/big").state === "waiting");
   expect(taskOf(guri, "helper/emilia/big")).toMatchObject({ step: "After part", waits: [idOf(guri, "guri/emilia/part")] });
   guri.call("DELETE /channels/:channel/turn", { channel: idOf(guri, "guri/emilia/part") }, person);
-  await until(() => taskOf(guri, "guri/emilia/part").step === "Stopped");
+  await until(() => taskOf(guri, "guri/emilia/part").step === "Stopped by emilia");
   close(guri);
 });
 
@@ -436,7 +437,12 @@ test("an agent sends nothing where the person cannot read, or to a task that the
   provider.at.terminal = [[send("helper/emilia/old", "x")], "no"];
   write(guri, "@guri go on");
   await settle(guri);
-  expect(lastRead()).toContain("a person archived helper/emilia/old");
+  expect(lastRead()).toContain("helper/emilia/old is archived");
+  provider.at["helper/emilia"] = [[send("helper/emilia/old", "UNREAD")], "no"]; // it did not open it
+  write(guri, "go on", "helper/emilia");
+  await settle(guri);
+  expect(lastRead()).toContain("helper/emilia/old is archived");
+  expect(texts(guri, "helper/emilia/old")).not.toContain("UNREAD");
   close(guri);
 });
 

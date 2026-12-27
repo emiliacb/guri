@@ -34,7 +34,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | Path | Who | Input, and how else it is reached |
 |---|---|---|
 | GET /paths | guest, person, bot | under. Before logging in, only the ones of a guest. /help |
-| GET /health | guest | Nothing. The gateway is running |
+| GET /health | guest | Nothing. The gateway is running. `empty`: it has no owner yet |
 | POST /sessions | guest | name, password, and device, a name for where you are. Returns the token |
 | GET /sessions | person | Where they are logged in |
 | DELETE /sessions/:id | person | The id of one of theirs, `current` for this one, or `others` |
@@ -46,8 +46,8 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | DELETE /agents/:name/password | owner | That person cannot log in anymore, and what they linked ends |
 | GET /events | person | The stream below |
 | PUT /screens/:screen | person | channel and message: what that screen has in front of them, while it has the focus, up to that message, which is not new anymore on any screen. Without a channel, nothing. The number is in `hello` |
-| GET /messages | person | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first. `images` has the width and the height of the ones that its text names |
-| POST /messages | person, bot | channel, text. From a person, a text that starts with / is a command. From a bot it is a task for the bot there |
+| GET /messages | person | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first. `images` has the width and the height of the ones that its text names, and `quote` who wrote the message that it answers and the start of what it says now, or only its id if it is not there or you cannot read it |
+| POST /messages | person, bot | channel, text. From a person, a text that starts with / is a command, and quote has the id of the message of that channel that it answers: if a bot wrote it, it answers. With quote and thread true it goes to a channel inside, which has the id of that message in `source` and is made with the first answer. In the conversation with an agent it is a task, and that answer its goal. From a bot it is a task for the bot there |
 | PATCH /messages/:id | person, bot | text, and in from how many versions it had when they read it, 1 without `edited`. It changes a message of anybody in a channel that they are in. If there are more by now it is a 409 and nothing is saved. It wakes no bot and notifies nobody |
 | GET /messages/:id/log | person, bot | Each change of a message, oldest first: `at`, `by` and in `was` what the fields that changed had before |
 | DELETE /messages/:id | person | Takes back a message of theirs that no bot has read, and returns its text |
@@ -75,7 +75,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | task/ask | bot | questions, each with its text, why, many and options with a title and a note |
 | task/wait | bot | until, in UTC, like 2027-01-31T09:00. The task waits, and its agent is woken there at that time |
 | POST /channels/:channel/answers | person | id, the one in `needs`, and answers, one for each question: a text, a list, or null. A 409 if it asks another thing by now |
-| POST /channels/:channel/archive | person | Puts a task away, done or not, and stops it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again |
+| POST /channels/:channel/archive | person, bot | Puts a task away, done or not, and stops it. One that is not done takes the open tasks that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again. A bot only does it with the ones that it opened, when a person asks: channel is then a list of ids, all or none |
 | GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. For a bot, with the statuses |
 | GET /channels/:channel | person | Returns its id in `join` |
 | POST /channels | person, bot | channel, and goal for one inside a private conversation with an agent, like @guri/trip, which is a task: without it, it is a 400. A bot opens those with POST /tasks. A bot creates it in its own name, and the screen goes there only with move |

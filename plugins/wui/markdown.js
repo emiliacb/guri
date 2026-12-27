@@ -1,7 +1,7 @@
 /** The nodes of a text with Markdown. */
 import { parseMarkdown } from "/ui.js";
 import { element } from "./element.js";
-import { pictureNode } from "./images.js";
+import { pictureNode, stickerNode } from "./images.js";
 
 const STYLES = { code: "code", strike: "s", italic: "em", bold: "strong" };
 
@@ -39,8 +39,9 @@ export const markdownNodes = (content) => (typeof content === "string" ? parseMa
   return node;
 });
 
-/** A message, with the images that the gateway says that it has. */
-export function messageNodes(app, { text, images = {} }) {
+/** A message, with the images that the gateway says that it has, or its sticker. */
+export function messageNodes(app, { text, images = {}, sticker }) {
+  if (sticker) return [stickerNode(app, text, sticker)];
   const names = Object.keys(images);
   if (!names.length) return markdownNodes(text);
   return text.split(new RegExp(`\\[image (${names.join("|")})\\]`)).flatMap((piece, i) => i % 2 ? pictureNode(app, piece, images[piece]) : markdownNodes(piece.trim()));

@@ -20,6 +20,11 @@ export function openTelegram({ token = "123:SECRET-token" } = {}) {
       if (entities.some(({ offset, length }) => length < 1 || offset + length > text.length)) return refuse("wrong entity");
       return { result: { message_id: ++last } };
     },
+    async sendSticker({ chat_id, sticker }) {
+      if (!chat_id || !(sticker instanceof Blob)) return refuse("there is no sticker in the request");
+      const { width, height, format } = await new Bun.Image(await sticker.bytes()).metadata();
+      return format === "webp" && Math.max(width, height) === 512 ? { result: { message_id: ++last } } : refuse("STICKER_DIMENSIONS_INVALID");
+    },
     sendChatAction: () => ({ result: true }),
     getFile: ({ file_id }) => files.has(file_id) ? { result: { file_id, file_path: `photos/${file_id}` } } : refuse("invalid file_id"),
   };
@@ -42,7 +47,7 @@ export function openTelegram({ token = "123:SECRET-token" } = {}) {
       const file = pathname.split(`/file/bot${token}/photos/`)[1];
       if (file) return new Response(files.get(file));
       const method = pathname.split(`/bot${token}/`)[1];
-      const row = { method, body: await request.json(), at: Date.now() };
+      const row = { method, body: request.headers.get("content-type").startsWith("multipart/") ? Object.fromEntries(await request.formData()) : await request.json(), at: Date.now() };
       requests.push(row);
       if (!method) return failure({ error_code: 401, description: "Unauthorized" });
       const answer = server.fail(row) ?? await methods[method](row.body, request.signal);
