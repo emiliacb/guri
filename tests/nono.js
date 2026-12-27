@@ -1,6 +1,6 @@
 /** A release of nono that is a script, from a server on this computer. It writes down how it was run, and runs what it is asked without a sandbox. */
 import { createHash } from "node:crypto";
-import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RELEASE } from "../src/nono.js";
 import { newFolder } from "./folders.js";
@@ -23,6 +23,7 @@ if [ "$1" = run ]; then
 fi
 echo "$* key=$GURI_MODEL_KEY pass=$NONO_PROXY_PASS pid=$$" >> "${log}"
 ${slow ? "exec sleep 30" : ":"}
+[ -e "${join(folder, "no-proxy")}" ] && exit 1
 exec "${process.execPath}" -e "require('net').createServer().listen($5, '127.0.0.1')"
 `);
   chmodSync(join(folder, "nono"), 0o755);
@@ -38,6 +39,7 @@ exec "${process.execPath}" -e "require('net').createServer().listen($5, '127.0.0
     /** Whether a proxy that it started still runs. */
     proxying: () => [...readFileSync(log, "utf8").matchAll(/pid=(\d+)/g)].some(([, pid]) => Bun.spawnSync(["kill", "-0", pid]).exitCode === 0),
     break: () => writeFileSync(join(folder, "broken"), ""),
+    breakProxy: (broken = true) => broken ? writeFileSync(join(folder, "no-proxy"), "") : rmSync(join(folder, "no-proxy")),
     close: () => server.stop(true),
   };
 }

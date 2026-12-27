@@ -8,7 +8,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, LOAD, LOAD_MS, WORKSPACE, cut, loadOf, quote, ranOf, readJson, runProgram, scriptOf, writeWhole } from "guri";
+import { CLEAN, Fatal, LOAD, LOAD_MS, WORKSPACE, cut, loadOf, quote, ranOf, readJson, runProgram, scriptOf, writeWhole } from "guri";
 
 /** What "plugins.containers" can change in config.json. */
 const SETTINGS = { program: "docker", image: "node:24", idle_seconds: 1_800 };
@@ -21,11 +21,25 @@ const MISSING = /no such container|no container with|not found/i; // as docker, 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const OUTSIDE = "GURI_ENV_"; // before each variable until it is inside, because the program of containers would obey a DOCKER_HOST or a PATH
 const DELETED = "the one before was deleted, with its files";
+/**
+ * What makes a user other than root to run what is of an agent, which as root could read any key of its container: the one of the image if it has
+ * `node`, or one that is made. It gets the home of root with all that is there, once, so what a container already had goes on at the same paths.
+ * It prints the user and the home, or nothing if the image already runs as another user.
+ */
+const OWNER = `${CLEAN}; [ "$(id -u)" = 0 ] || exit 0
+user=node
+[ "$(id -u "$user" 2>/dev/null || echo 0)" != 0 ] || { user=guri; id -u "$user" >/dev/null 2>&1 || useradd -M -d "$HOME" -s /bin/bash "$user" >&2 || adduser -D -H -h "$HOME" "$user" >&2 || exit 1; }
+[ -e /var/tmp/guri-owned ] || {
+  mkdir -p "$HOME/workspace" && chown -R "$user:" "$HOME" || exit 1
+  for one in /var/tmp/guri-*; do [ ! -e "$one" ] || chown -R "$user:" "$one" || exit 1; done
+  : > /var/tmp/guri-owned
+}
+printf '%s\\n%s\\n' "$user" "$HOME"`;
 
 /**
  * What this process knows of each container, by the folder of the data and its place. `last` ends when nothing is starting or stopping it, `running`
  * counts its programs, `idle` is the timer that stops it, at `stopsAt`, `now` what was said last of it, and `gone` what happened to its files.
- * @type {Map<string, { last: Promise<any>, running: number, idle?: any, stopsAt?: number, gone?: string, note?: string, now?: { state: string, at: number, text?: string } }>}
+ * @type {Map<string, { last: Promise<any>, running: number, idle?: any, stopsAt?: number, gone?: string, note?: string, as?: { user: string, home: string } | null, now?: { state: string, at: number, text?: string } }>}
  */
 const containers = new Map();
 const settingsOf = ({ settings }) => ({ ...SETTINGS, ...settings });
@@ -96,8 +110,10 @@ function up(who) {
         container.gone = saved && DELETED;
         if (saved) save(who.dir, memoryOf(who.dir), key, { ...saved, nono: undefined }); // another one, where it did not run yet
         container.note = undefined;
+        container.as = undefined;
       }
-      remember(who.dir, key, "on");
+      remember(who.dir, key, "on"); // also if what comes next fails, so it is stopped when nobody uses it
+      if (container.as === undefined) container.as = await userOf(who, name);
       await tell(who, container, "on", container.gone ?? container.note);
       return name;
     } catch (error) {
@@ -110,6 +126,14 @@ function up(who) {
   };
   container.last = container.last.then(next, next);
   return container.last;
+}
+
+/** @returns {Promise<{ user: string, home: string } | null>} who runs what is of the agent in a container whose own user is root, or nothing */
+async function userOf(who, name) {
+  const { code, errors, output } = await ask(who, ["exec", name, "/bin/bash", "-c", OWNER]);
+  if (code !== 0) throw new Fatal(`the container could not get a user other than root: ${cut(errors.trim(), MAX_ERRORS)}`);
+  const [user, home] = output.trim().split("\n");
+  return user ? { user, home } : null;
 }
 
 /** Counts the idle time of a container from now, and stops it after that. */
@@ -147,12 +171,14 @@ async function runThere(who, { script, stop }, { env = {}, input, seconds, maxCh
   const over = heard ? who.signal?.stopped : who.signal; // a turn goes on in its container while the gateway is closed
   try {
     const name = await up(who);
-    end = async () => { for (; !ended; await Bun.sleep(STOP_MS)) await ask({ ...who, signal: undefined }, ["exec", name, "/bin/bash", "-c", stop], { seconds: SPARE_SECONDS }).catch(() => {}); }; // again, because it can be about to start
+    const { as } = container;
+    const user = as ? ["-u", as.user] : [];
+    end = async () => { for (; !ended; await Bun.sleep(STOP_MS)) await ask({ ...who, signal: undefined }, ["exec", ...user, name, "/bin/bash", "-c", stop], { seconds: SPARE_SECONDS }).catch(() => {}); }; // again, because it can be about to start
     over?.addEventListener("abort", end);
     if (over?.aborted) end();
     const restore = names.map((each) => `export ${each}="$${OUTSIDE}${each}"; unset ${OUTSIDE}${each}; `).join("");
     // The values are not in the command, which anybody in the computer can read.
-    const command = ["exec", ...(input === undefined ? [] : ["-i"]), ...names.flatMap((each) => ["-e", OUTSIDE + each]), name, "/bin/bash", "-c", restore + script];
+    const command = ["exec", ...(input === undefined ? [] : ["-i"]), ...user, ...names.flatMap((each) => ["-e", OUTSIDE + each]), name, "/bin/bash", "-c", (as ? `export HOME=${quote(as.home)}; ` : "") + restore + script];
     const began = Date.now();
     return { began, ...await ask({ ...who, signal: undefined }, command, { env: Object.fromEntries(Object.entries(env).map(([each, value]) => [OUTSIDE + each, value])), input, seconds: seconds && seconds + SPARE_SECONDS, maxChars, heard }) };
   } finally {
@@ -237,7 +263,7 @@ export async function status({ load }, who) {
   const places = [{ missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
   if (!load || missing) return { places };
   const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
-    const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, `${bot}/${channel}/${person}`), "/bin/bash", "-c", LOAD], { seconds: LOAD_MS / 1_000 }).catch(() => ({}));
+    const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, `${bot}/${channel}/${person}`), "/bin/bash", "-c", `${CLEAN}\n${LOAD}`], { seconds: LOAD_MS / 1_000 }).catch(() => ({}));
     return { bot, channel, person, ...loadOf(ran.output) };
   }));
   return { places, loads };
@@ -273,7 +299,7 @@ export async function saveSettings({ program, image, idle_seconds: chosen }, who
 /** host/containers/place */
 export const place = (_, { bot, settings }) => ({
   text: [
-    `Your commands run in a Linux container of your own, only for this channel and the person who asks, made from the image ${settingsOf({ settings }).image}, in the folder workspace of your home: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. It starts with your first command and stops when you have been idle for a while: the programs that you left running end, /tmp is emptied and the rest of its disk stays.`,
+    `Your commands run in a Linux container of your own, only for this channel and the person who asks, made from the image ${settingsOf({ settings }).image}, in the folder workspace of your home: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. It starts with your first command and stops when you have been idle for a while: the programs that you left running end, /tmp is emptied and the rest of its disk stays. You are not root and there is no sudo, so apt does not work: install what you need in your home.`,
     "guri itself runs outside of it, where you cannot reach: its code, its data and its settings are not here. Use your other tools for that.",
   ].join("\n\n"),
   commands: `in a container of ${bot}`,

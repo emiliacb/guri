@@ -94,7 +94,7 @@ async function start(release, folder) {
   const wrap = (command) => [nono, "-s", "run", "--profile", files, "--", "/usr/bin/env", "-u", "XDG_CONFIG_HOME", `HOME=${home}`, ...command];
 
   const [name, ...args] = wrap(["true"]);
-  const tried = spawnSync(name, args, { env, encoding: "utf8" });
+  const tried = spawnSync(name, args, { env, encoding: "utf8", timeout: PROXY_MS * 3 });
   if (tried.status !== 0) throw new Error(`nono does not start: ${String(tried.stderr ?? tried.error?.message).trim().split("\n").at(-1).slice(0, 200)}`);
 
   const proxies = new Set();
@@ -130,12 +130,14 @@ async function start(release, folder) {
 }
 
 /**
- * What protects the commands of a turn, with its files in `folder`. It throws why this machine cannot have it. Where it `ran` before,
- * something stopped it, maybe the agent itself: then what it throws says `broken`, and nothing has to run.
+ * What protects the commands of a turn, with its files in `folder`. It throws why this machine cannot have it. What it throws says
+ * `broken` if nothing has to run: as root, and where it `ran` before, because something stopped it, maybe the agent itself.
  * @param {typeof RELEASE} release
  * @param {boolean} [ran] as the gateway keeps it, because the machine loses its files of `/var/tmp` when it stops
  */
 export async function protect(release, folder, ran) {
+  // Root reads the environment and the memory of any process, also from inside of nono.
+  if (process.getuid?.() === 0) throw Object.assign(new Error("this turn runs as root, which can read any key of the machine, so it gets none: run it as another user"), { broken: true });
   try {
     return await start(release, folder);
   } catch (error) {

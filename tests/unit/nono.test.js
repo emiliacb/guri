@@ -73,7 +73,7 @@ test("the gateway keeps that nono ran in a machine, also when it loses its files
   boat = openBoat();
   Object.assign(RELEASE, nono.release);
   const guri = turnOn(boat);
-  provider.answers = ["done"];
+  provider.answers = [[["bash", { command: "true" }]], "done"];
   await say(guri, "@guri hello");
   expect(Object.values(JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8")).machines)).toMatchObject([{ nono: true }]);
   rmSync(nono.release.dir, { recursive: true });
@@ -130,7 +130,7 @@ test("a turn of a machine where nono stopped working ends once, and says why", a
   boat = openBoat();
   const guri = turnOn(boat);
   Object.assign(RELEASE, nono.release);
-  provider.answers = ["done"];
+  provider.answers = [[["bash", { command: "true" }]], "done"];
   await say(guri, "@guri hello");
   nono.break();
   provider.answers = ["not this"];
@@ -143,7 +143,7 @@ test("a container keeps that nono ran in it too", async () => {
   Object.assign(RELEASE, nono.release);
   const there = openContainers();
   const guri = containers(there);
-  provider.answers = ["done"];
+  provider.answers = [[["bash", { command: "true" }]], "done"];
   await say(guri, "@guri hello");
   expect(Object.values(JSON.parse(readFileSync(join(guri.dir, "containers.json"), "utf8")).containers)).toMatchObject([{ state: "on", nono: true }]);
   nono.break();

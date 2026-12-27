@@ -17,6 +17,7 @@ export function openContainers() {
   add("containers", `#!/bin/bash\nexec "${process.execPath}" "${join(import.meta.dir, "container-program.js")}" "${root}" "$@"`);
   return {
     root,
+    add,
     program: join(root, "bin", "containers"),
     calls: (verb) => readFileSync(join(root, "calls"), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter(([first]) => !verb || first === verb),
     boxes: () => readdirSync(join(root, "boxes")),

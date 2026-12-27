@@ -107,6 +107,20 @@ test("one that was on when the gateway closed is stopped by the next one", async
   close(other);
 });
 
+test("where the user of the image is root, what is of an agent runs as another one, which gets the home once", async () => {
+  const there = openContainers();
+  there.add("id", '#!/bin/sh\n[ "$2" = node ] && echo 1000 || echo 0\n');
+  there.add("chown", `#!/bin/sh\necho "$*" >> "${there.root}/chowned"\n`);
+  const guri = turnOn(there);
+  expect(await runs(guri, 'echo "$HOME"')).toMatch(/\/boxes\/guri-[0-9a-f]+\/home$/);
+  await runs(guri, "true");
+  const [first, ...rest] = there.calls("exec");
+  expect(first).not.toContain("-u");
+  expect(rest.map((call) => call[call.indexOf("-u") + 1])).toEqual(["node", "node"]);
+  expect(readFileSync(join(there.root, "chowned"), "utf8").split("\n").filter((line) => line.endsWith("/home"))).toHaveLength(1);
+  close(guri);
+});
+
 test("a turn runs whole in the container, goes on while the gateway is closed, and ends when somebody stops it", async () => {
   const there = openContainers();
   const guri = turnOn(there);

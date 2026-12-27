@@ -8,12 +8,17 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { protect } from "../../src/nono.js";
 import { REAL } from "../nono.js";
 
-const real = process.platform === "linux" && Boolean(process.env.GURI_REAL_NONO);
+const isRoot = process.getuid?.() === 0;
+const real = process.platform === "linux" && !isRoot && Boolean(process.env.GURI_REAL_NONO);
+
+test.skipIf(process.platform !== "linux" || !isRoot)("as root no turn gets a key, whatever nono does", async () => {
+  await expect(protect(REAL, "/var/tmp/guri-test-root")).rejects.toMatchObject({ broken: true, message: expect.stringContaining("runs as root") });
+});
 
 test.skipIf(!real)("a command cannot read a key, and the program of a model reaches it through the proxy", async () => {
   const [home, dir] = ["home", "dir"].map((name) => mkdtempSync(`/var/tmp/guri-test-${name}-`)); // outside /tmp, which a command can write
-  const { HOME } = process.env;
-  process.env.HOME = home;
+  const { HOME, NO_PROXY, no_proxy } = process.env;
+  Object.assign(process.env, { HOME: home, NO_PROXY: "localhost,127.0.0.1", no_proxy: "localhost,127.0.0.1" }); // a proxy of the computer is not for the fake model
   const key = "made-up-real-key";
   const asked = [];
   const model = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (request) => (asked.push([new URL(request.url).pathname, request.headers.get("authorization")]), new Response("ok")) });
@@ -82,7 +87,10 @@ test.skipIf(!real)("a command cannot read a key, and the program of a model reac
   } finally {
     holder.kill();
     model.stop(true);
-    process.env.HOME = HOME;
+    for (const [name, value] of Object.entries({ HOME, NO_PROXY, no_proxy })) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
     for (const folder of [home, dir]) rmSync(folder, { recursive: true, force: true });
   }
 }, 180_000);

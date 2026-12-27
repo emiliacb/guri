@@ -84,6 +84,7 @@ test("where the machine can, the program gets a substitute of the account, and o
     const guri = await openWith(`
 end([process.env.CLAUDE_CODE_OAUTH_TOKEN.slice(0, 5), /^http:.*model$/.test(process.env.ANTHROPIC_BASE_URL), process.env.GURI_WRAPPED].join());`);
     expect(await say(guri, "who am I", "claude/emilia")).toBe("guri-,true,1");
+    expect(JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8")).machines).toMatchObject(Object.fromEntries(Object.keys(JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8")).machines).map((key) => [key, { nono: true }])));
     expect(nono.ran()).toContain(`key=${TOKEN}`);
     await until(() => !nono.proxying());
 
@@ -101,6 +102,41 @@ end([process.env.CLAUDE_CODE_OAUTH_TOKEN.slice(0, 5), /^http:.*model$/.test(proc
     nono.close();
   }
 }, 20_000);
+
+test("where nono never worked, a turn that fails under it runs as without it, and after it worked it does not", async () => {
+  const nono = openNono();
+  const included = { ...RELEASE };
+  Object.assign(RELEASE, nono.release);
+  try {
+    const guri = await openWith(`
+if (process.env.GURI_WRAPPED && !asked.includes("now it works")) { console.error("cannot run in a sandbox"); process.exit(1); }
+if (asked.includes("works")) bash("true");
+end(process.env.GURI_WRAPPED ? "protected" : "as before");`);
+    const notes = [];
+    const { run } = guri.paths.get("program/note");
+    guri.paths.get("program/note").run = (said, who) => (notes.push(said), run(said, who));
+    expect(await say(guri, "it breaks", "claude/emilia")).toBe("as before");
+    expect(notes).toEqual([{ text: expect.stringContaining("cannot run in a sandbox"), ran: false }]);
+
+    nono.breakProxy();
+    expect(await say(guri, "hello", "claude/emilia")).toBe("as before");
+    expect(notes.at(-1)).toMatchObject({ ran: false, text: expect.stringContaining("the proxy of nono does not start") });
+
+    nono.breakProxy(false);
+    expect(await say(guri, "now it works", "claude/emilia")).toBe("protected");
+    nono.breakProxy();
+    const failed = [];
+    guri.onNotice = (_, text) => failed.push(text);
+    const waiting = say(guri, "again", "claude/emilia");
+    await until(() => failed.some((text) => text.includes("the proxy of nono does not start")));
+    await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
+    expect(await waiting).not.toBe("as before");
+    close(guri);
+  } finally {
+    Object.assign(RELEASE, included);
+    nono.close();
+  }
+}, 30_000);
 
 test("its own tools count in the steps that one answer can have", async () => {
   const guri = await openWith(`

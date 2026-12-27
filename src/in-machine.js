@@ -46,12 +46,20 @@ async function stop(program) {
 
 const kill = ({ pid }) => { try { process.kill(-pid, "SIGKILL"); } catch {} }; // the minus sign includes its children, and they can have ended
 
-/** nono if this machine can have it, which is told once: without it the turn goes on as without it. */
+let ran = process.env.GURI_NONO === "ran"; // nono worked in this machine before, and the gateway keeps it
+let stopping = false;
+
+/** Told once, when something did its work under nono: from then on nothing runs here without it. */
+function worked() {
+  if (ran) return;
+  ran = true;
+  tellNote();
+}
+
+/** nono if this machine can have it: where it never worked, the turn goes on as without it. */
 async function protection() {
   try {
-    const guard = await protect(JSON.parse(readFileSync(join(folder, "..", "nono.json"), "utf8")), folder, process.env.GURI_NONO === "ran");
-    tellNote();
-    return guard;
+    return await protect(JSON.parse(readFileSync(join(folder, "..", "nono.json"), "utf8")), folder, ran);
   } catch (error) {
     tellNote(error.message);
     if (!error.broken) return;
@@ -82,6 +90,7 @@ function run({ command, env, seconds, maxChars }) {
     program.on("close", (code) => {
       clearTimeout(late);
       running.delete(program);
+      if (guard) worked();
       done({ ...ran, code: code ?? 137 });
     });
   });
@@ -115,8 +124,21 @@ async function serveApi() {
   };
 }
 
-/** Runs the program of an agent that does the whole turn, and tells the gateway each line of the ones that it reads. */
-async function runWhole({ command, env, input, only, hide, maxChars, credential }) {
+/**
+ * Runs the program of an agent that does the whole turn, and tells the gateway each line of the ones that it reads. Where nono never worked, the
+ * program can still fail under it: then nothing of it was told or done, and it runs again as where there is no nono.
+ */
+async function runWhole(program) {
+  if (!guard || ran) return attempt(program, guard);
+  const held = []; // its lines, until one shows that it works under nono
+  const first = await attempt(program, guard, held).catch(({ message }) => ({ output: message }));
+  if (ran || stopping) return first;
+  guard.close(); // its proxy, which has the key
+  tellNote(String(held.at(-1)?.result ?? (first.output.trim() || "the program did nothing under it")).slice(-300));
+  return attempt(program);
+}
+
+async function attempt({ command, env, input, only, hide, maxChars, credential }, guard, held) {
   const own = { ...process.env, ...env };
   if (guard && credential) {
     const { url, substitute } = await guard.proxy(credential, own[credential.env]);
@@ -130,12 +152,21 @@ async function runWhole({ command, env, input, only, hide, maxChars, credential 
   let output = "";
   program.stderr.setEncoding("utf8").on("data", (text) => { output = (output + text).slice(-maxChars); });
   program.stdin.on("error", () => {}).end(input);
-  for await (const text of createInterface({ input: program.stdout })) {
+  reading: for await (const text of createInterface({ input: program.stdout })) {
     const line = text.startsWith("{") ? readClean(text, hide) : {};
     if (!only.includes(line.type)) continue;
-    if (!(await ask({ line })).stop) continue;
-    await stop(program);
-    break;
+    let told = [line];
+    if (held && !ran) {
+      held.push(line);
+      if (!(line.type === "user" || (line.type === "result" && !line.is_error))) continue; // a command of it ran, or it ended well
+      worked();
+      told = held;
+    }
+    for (const one of told) {
+      if (!(await ask({ line: one })).stop) continue;
+      await stop(program);
+      break reading;
+    }
   }
   try { return { output, code: await ended }; } catch ({ message }) {
     return { output: `${name} could not start in this machine: ${message}`, code: 127 };
@@ -151,6 +182,7 @@ function end(code) {
 
 let guard;
 process.on("SIGTERM", async () => {
+  stopping = true;
   await Promise.all([...running].map((program) => program.stdin ? stop(program) : kill(program)));
   end(143);
 });
