@@ -29,8 +29,7 @@ export function createHeader({ header, goal, app, navigation, on }) {
   });
   const more = withHint(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with it", "⌃O");
   more.classList.add("more");
-  const search = button("search", "icon-button look", icon("search", { size: 22 }));
-  const find = withHint(search, "Go to or create…");
+  const find = withHint(button("search", "icon-button", icon("search", { size: 22 })), "Go to or create…");
   const agents = createAgents(app, on.only);
   const naming = createNaming(on.redraw);
 
