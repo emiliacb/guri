@@ -79,4 +79,9 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
   answers.shift()([]);
   await until(() => !titles().includes("Messages"));
   expect(seeker.drawer().items[seeker.drawer().chosen].title).toBe("#river");
+
+  places.push({ id: 3, name: "@guri/river trip", progress: { state: "working" } });
+  seeker.open("");
+  seeker.type("river");
+  expect(titles().slice(0, 4)).toEqual(["Channels", "#river", "Chats", "@guri/river trip"]);
 });

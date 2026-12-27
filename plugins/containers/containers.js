@@ -106,7 +106,7 @@ function up(who) {
 function rest(who, key) {
   const container = containerOf(who.dir, key);
   const stop = async () => {
-    if (container.running) return;
+    if (container.running || memoryOf(who.dir).containers[key]?.state !== "on") return;
     await ask({ ...who, signal: undefined }, ["stop", nameOf(who.dir, key)]).catch((error) => console.error(`containers: ${error.message}`)); // it starts again with the next command, also if this failed
     Object.assign(container, { now: undefined, gone: undefined });
     remember(who.dir, key, "asleep");
