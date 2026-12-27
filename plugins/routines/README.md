@@ -6,7 +6,7 @@ Ask any agent for it in your own words, like "check my mail each day at nine". I
 
 - A routine is a message in the channel `#routines`, and there is nothing else to keep. Whoever is in that channel can read what it asks.
 - It has a channel of its own inside `#routines`, the same one each time, if it was not asked for in a conversation, or if you are not in that one anymore. One that was asked for in a chat with a goal writes in the private conversation that has the chat.
-- Whoever is in the conversation reads the answers. With Google, "Also in what I scheduled" lets a routine use your account in a shared channel too. There its agent does not get what the others wrote, only what the same routine asked and what it answered before. It can still read another channel, if the routine asks for it.
+- Whoever is in the conversation reads the answers. Where others write, its agent does not get what they wrote, only what the same routine asked and what it answered before. It can still read another channel, if the routine asks for it.
 - A time that passed while the gateway was closed is done once when it opens again, however many there were.
 - A routine works in the name of who asked for it, and it cannot make others.
 - With the plugin off no routine is written, and the ones that you have wait there: when it is on again they go on.
