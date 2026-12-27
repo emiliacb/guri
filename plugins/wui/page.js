@@ -257,7 +257,7 @@ function openChat(app) {
     on: { place: (from) => goTo(from), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop },
   });
   const places = createPlaces({ app, navigation, anchor: () => composer.place.offsetWidth ? composer.place : header, close: focusField });
-  const stickers = createStickers({ app, close: focusField });
+  const stickers = createStickers({ app, send: navigation.sendSticker, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
   const toasts = createToasts(state, navigation);

@@ -295,6 +295,18 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       }
       redraw();
     },
+    /** A sticker from the picker goes alone, and what is half written stays. While no conversation is open it goes to the place over the field, as a message does. */
+    sendSticker(text) {
+      Object.assign(state, { notice: "", scroll: 0 });
+      if (state.channel === null) {
+        if (!field.text()) return api.submit(text);
+        if (!app.placeName(state.to)) return api.seek(undefined, true);
+        go(state.to);
+        if (question.shown()) return redraw();
+      }
+      app.send(text, state.channel);
+      redraw();
+    },
     /** Copies with the function of the plugin, if there is one, and says so for a moment. */
     async copy(text, run) {
       if (!text.trim() || !run) return;

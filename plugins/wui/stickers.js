@@ -6,8 +6,8 @@ import { stickerNode } from "./images.js";
 import { keep } from "./keep.js";
 import "./sdk.js";
 
-/** @param {{ app: any, close: () => void }} options `close` gives the keys back to the field */
-export function createStickers({ app, close }) {
+/** @param {{ app: any, send: (text: string) => void, close: () => void }} options `close` gives the keys back to the field */
+export function createStickers({ app, send, close }) {
   const { state } = app;
   const files = Object.assign(element("input"), { type: "file", accept: "image/*", hidden: true });
   const empty = element("p", "quiet", "None yet. Make one from an image, or save the ones that others send.");
@@ -16,12 +16,13 @@ export function createStickers({ app, close }) {
   const popover = element("ui-popover", "", content);
   let from;
 
-  for (const [name, value] of Object.entries({ side: "top", align: "start", "initial-focus": "none", "final-focus": "none", "aria-label": "Stickers" })) content.setAttribute(name, value);
+  for (const [name, value] of Object.entries({ align: "start", "initial-focus": "none", "final-focus": "none", "aria-label": "Stickers" })) content.setAttribute(name, value);
   document.body.append(files, popover);
 
   function open(anchor) {
     from = anchor;
     update(true);
+    content.setAttribute("side", state.channel === null ? "bottom" : "top");
     popover.api.open({ anchor });
     if (document.documentElement.dataset.by === "keys") grid.firstElementChild.focus();
   }
@@ -57,8 +58,7 @@ export function createStickers({ app, close }) {
     if (!pressed) return;
     leave();
     if (pressed.act === "new") return files.click();
-    state.scroll = 0;
-    app.send(pressed.text, state.channel);
+    send(pressed.text);
   });
   popover.addEventListener("openchange", ({ detail }) => { if (!detail.value && detail.reason !== "imperative") close(); });
 
