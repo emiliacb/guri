@@ -4,19 +4,16 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, mentionsOf, sizesIn } from "guri";
+import { Fatal, excerptOf, hasAll, mentionsOf, sizesIn, wordsIn } from "guri";
 import { linksIn, pageOf, parseMarkdown, plainText } from "guri/ui";
 
 const ROOT = "wiki";
 const LATEST = 5;
 const KEPT = 20; // some of them can be gone, or not be for that person any more
-const AROUND = 60; // characters at each side of what a search found
 const nameOf = (path) => path.slice(path.lastIndexOf("/") + 1);
 const titleOf = (path) => path === ROOT ? "Wiki" : nameOf(path)[0].toUpperCase() + nameOf(path).slice(1);
 /** The text as it is read, in one line and without marks. */
 const oneLine = (text) => plainText(text).replace(/\[\[|\]\]/g, "");
-/** So that case and accents of Latin letters do not matter in a search. It has as many characters as the text. */
-const bare = (text) => text.replace(/[À-ɏ]/g, (letter) => letter.normalize("NFD")[0]).toLowerCase();
 /** The person who asks, or the one behind the work of a bot. */
 const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
 
@@ -95,17 +92,13 @@ function linksTo(read, pages, { id }) {
 
 /** The pages that have all those words, first the ones that have them in their name. */
 export function search({ q }, who) {
-  const words = bare(String(q)).split(/\s+/).filter(Boolean);
+  const words = wordsIn(q);
   if (!words.length) return [];
-  const isNamed = ({ title }) => words.every((word) => bare(title).includes(word));
-  return pagesFor(who).flatMap((page) => {
-    const text = oneLine(bodyOf(who.guri, page).text);
-    const has = bare(text);
-    if (!words.every((word) => has.includes(word) || bare(page.title).includes(word))) return [];
-    const at = Math.max(0, has.indexOf(words.join(" ")), has.indexOf(words.find((word) => has.includes(word))));
-    const from = Math.max(0, at - AROUND);
-    return [{ title: page.title, path: page.path, link: page.link, text: from ? `…${text.slice(from, at + AROUND * 2).replace(/^\S*\s/, "")}` : text.slice(0, at + AROUND * 2) }];
-  }).sort((a, b) => isNamed(b) - isNamed(a));
+  return pagesFor(who).flatMap(({ id: channel, path, title }) => {
+    const text = oneLine(bodyOf(who.guri, { id: channel, path }).text);
+    if (!hasAll(words, `${path}\n${text}`)) return [];
+    return [{ channel, path, title, where: path === ROOT ? "" : titleOf(path.slice(0, path.lastIndexOf("/"))), text: excerptOf(words, text) }];
+  }).sort((a, b) => hasAll(words, b.title) - hasAll(words, a.title));
 }
 
 /** The pages that each person opened, the last one first: {"emilia": [51, 40]}. */

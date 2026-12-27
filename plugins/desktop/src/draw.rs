@@ -391,13 +391,6 @@ impl Drawing<'_> {
         if is(node, "together") {
             made = made.selection_group(true);
         }
-        if let Some(what) = node.get("selected").cloned() {
-            made = made.on_selection_change(move |_: &mut Ui, change, _| {
-                let Some(selection) = change.selection().filter(|_| !change.dragging()) else { return };
-                let texts: Vec<Value> = selection.texts().iter().filter(|one| one.is_selected()).map(|one| json!({ "path": one.path(), "text": one.text(), "whole": one.is_whole() })).collect();
-                say(json!({ "act": what.clone(), "text": selection.text(), "texts": Value::Array(texts) }));
-            });
-        }
         if is(node, "group") {
             made = made.hover_group_pointer();
         }

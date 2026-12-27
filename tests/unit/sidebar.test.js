@@ -20,8 +20,8 @@ beforeEach(() => {
 const titles = (where = "left") => sides.sidebar(where).rows.map(({ title }) => title);
 const chosen = () => { const { rows, chosen: at } = sides.sidebar("left"); return rows[at]?.title; };
 
-test("the views of the center are links over the channels, and the search and the person are below them", () => {
-  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "Go to or create…", "emilia"]);
+test("the views of the center are links over the channels, and the person is below them", () => {
+  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
   expect(sides.sidebar("left").tabs.map(({ title }) => title)).toEqual(["Channels", "Notes"]);
   const { rows, current } = sides.sidebar("left");
   expect(rows[current].title).toBe("#zoo");
@@ -47,7 +47,7 @@ test("the chats are at the right by their part, and not with the conversations",
   expect(sides.where()).toBe("right");
   sides.close();
   app.known.push(...withGoals({ id: 7, name: "@guri/publish it", usual: "all", progress: chat("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", progress: chat("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", progress: chat("guri", "archived", { result: "ready" }) }));
-  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "Go to or create…", "emilia"]);
+  expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
   expect(titles("right")).toEqual(["prices", "Waiting", "Archived"]);
   app.fresh.add(7);
   expect(sides.news()).toEqual({ left: false, right: true });
@@ -93,17 +93,13 @@ test("a chat can be stopped while it works, and archived until it is", () => {
   expect(sides.options("right", "/archived").flat().map(({ title }) => title)).toEqual(["Fold"]);
 });
 
-test("the arrows go through the links, the search and the person, and Enter opens each one", () => {
+test("the arrows go through the links and the person, and Enter opens each one", () => {
   sides.enter("left");
   expect(chosen()).toBe("#zoo");
   for (const key of ["up", "up", "up"]) sides.press(key);
   expect(chosen()).toBe("Wiki");
   sides.press(" ");
   expect([did.join(), sides.isOpen()]).toEqual(["view GET /wiki", true]);
-  sides.enter("left", "me");
-  sides.press("up");
-  sides.press("enter");
-  expect([did.at(-1), sides.isOpen()]).toEqual(["seek ", false]);
   sides.enter("left", 1);
   sides.press("up");
   expect(sides.sidebar("left").onBar).toBe(true); // the tabs are between the links and the channels
@@ -126,8 +122,7 @@ test("a channel moves only among the ones of its level", () => {
 
 test("a click does the same, and the keys stay in the text", () => {
   sides.click("left", "link GET /board");
-  sides.click("left", "search");
-  expect(did).toEqual(["view GET /board", "seek "]);
+  expect(did).toEqual(["view GET /board"]);
   sides.click("left", "me");
   sides.pick(0);
   expect([did.at(-1), sides.isOpen()]).toEqual(["settings", false]);

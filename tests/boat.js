@@ -4,7 +4,10 @@
  */
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { machineLines } from "../src/machines.js";
+import { seenBy } from "../src/rows.js";
 import { newFolder } from "./folders.js";
+import { createData, createGuri } from "./setup.js";
 
 const TIMEOUT = `#!/usr/bin/perl
 my (undef, undef, $seconds, @command) = @ARGV;
@@ -24,16 +27,19 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
   const made = new Map(); // by idempotency key
   const root = newFolder();
   /** What the next requests get: it returns nothing, or an error like { status, code, message, retryable, after }, or "lost" to do it and not answer. */
-  const server = { boxes, requests, commands, root, startMs, fail: () => undefined };
+  const server = { boxes, requests, commands, root, startMs, room: 100, limits: {}, lateMs: 0, fail: () => undefined }; // `room` is how many can be on at once, `limits` what goes over the usual ones, and `lateMs` how long it goes on saying that one that starts again is archived
 
   const failure = ({ status, code, message = code, retryable = false, after }) => Response.json({ ok: false, type: "sandbox.error", status, code, message, error: { code, message, status, details: { retryable } } }, { status, headers: after ? { "retry-after": String(after) } : {} });
-  const shown = ({ stopsAt, readyAt, home, ...box }) => box;
+  const shown = ({ stopsAt, readyAt, home, lateUntil, ...box }) => ({ ...box, state: Date.now() < lateUntil ? "archived" : box.state });
 
   function look(box) {
     if (box.state === "provisioning" && Date.now() >= box.readyAt) box.state = "ready";
     if (box.state === "ready" && Date.now() >= box.stopsAt) box.state = "archived";
     return box;
   }
+
+  const active = () => boxes.filter((box) => ["provisioning", "ready"].includes(look(box).state)).length;
+  const full = () => active() >= server.room && failure({ status: 429, code: "limit_reached", message: "too many at once" });
 
   function begin(box, seconds) {
     Object.assign(box, { state: "provisioning", ttlSeconds: seconds, readyAt: Date.now() + server.startMs, stopsAt: Date.now() + seconds * 1_000 });
@@ -69,6 +75,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
   function answer(method, url, body, headers) {
     const [, , , , id, action] = url.pathname.split("/");
     if (headers.get("authorization") !== `Bearer ${key}`) return failure({ status: 401, code: "unauthorized" });
+    if (url.pathname.endsWith("/limits")) return Response.json({ ok: true, activeSandboxes: active(), maxActiveSandboxes: server.room, nextStartDollars: 0, starts: { day: { limit: 200, used: 0, remaining: 200 } }, ...server.limits });
     if (method === "GET" && !id) {
       const unknown = [...url.searchParams.keys()].find((name) => !QUERY.includes(name));
       if (unknown) return failure({ status: 400, code: "invalid_query" });
@@ -79,6 +86,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
       const once = headers.get("idempotency-key");
       const box = made.get(once) ?? { id: `bx_${String(boxes.length + 2).repeat(8).slice(0, 8)}`, name: body.name, type: body.type, labels: body.labels, monitoring: body.monitoring, noEnv: body.noEnv, createdAt: new Date().toISOString() };
       if (!boxes.includes(box)) {
+        if (full()) return full();
         boxes.push(box);
         box.home = join(root, box.id);
         mkdirSync(box.home);
@@ -97,8 +105,14 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     }
     if (action === "resume") {
       if (box.expired) return failure({ status: 409, code: "snapshot_data_expired" });
+      if (full()) return full();
       begin(box, body.ttlSeconds);
+      box.lateUntil = Date.now() + server.lateMs;
       return Response.json({ ok: true, type: "sandbox.resuming", sandbox: shown(box) }, { status: 202 });
+    }
+    if (action === "stop") {
+      Object.assign(box, { state: "archived", stopsAt: 0 });
+      return Response.json({ ok: true, type: "sandbox.stopping", sandbox: { ...shown(box), state: "archiving" } }, { status: 202 });
     }
     if (action === "commands") return box.state === "ready" ? run(box, body) : failure({ status: 409, code: "sandbox_not_ready" });
     return failure({ status: 404, code: "not_found" });
@@ -116,7 +130,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     idleTimeout: 0,
     async fetch(request) {
       const url = new URL(request.url);
-      const body = request.method === "GET" ? undefined : await request.json();
+      const body = request.method === "GET" ? undefined : await request.json().catch(() => undefined);
       requests.push({ method: request.method, path: url.pathname.replace("/api/v1", ""), body });
       const failed = server.fail(requests.at(-1));
       if (failed && failed !== "lost") return failure(failed);
@@ -128,3 +142,38 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
   server.close = () => http.stop(true);
   return server;
 }
+
+// ─── A guri that uses it ─────────────────────────────────────────────────────────────────────────
+
+/** With the plugin on, and a second bot, helper. */
+export function turnOn(boat, options = {}, dir = createData()) {
+  const guri = createGuri(dir);
+  if (!guri.agent("helper")) guri.saveAgent({ name: "helper", model: "sonnet", password: null });
+  guri.config.plugins = { boat: { url: boat.url, ...options } };
+  guri.config.defaults.bots = ["guri", "helper"];
+  guri.saveConfig(guri.config);
+  guri.keys["boat-api-key"] = "boat_test";
+  guri.readPaths();
+  return guri;
+}
+
+export const at = (guri, bot = "guri", channel = "terminal", person = "emilia") => ({ bot, person, channel: guri.channelId(channel) });
+/** What the core says when a turn starts. */
+export const renew = (guri, ...who) => guri.call("agent/wake", {}, at(guri, ...who));
+/** What a command writes in the machine of an agent for somebody. */
+export const runs = (guri, command, ...who) => guri.call("bash/run", { command }, at(guri, ...who));
+export const wake = (guri, ...who) => runs(guri, "true", ...who);
+export const RUN = [["bash", { command: "true" }]];
+
+/** What a person sees of the machines of a channel, each time that it changes. */
+export function watch(guri, person = "emilia", channel = "terminal") {
+  const seen = [];
+  const { onChange } = guri;
+  guri.onChange = () => {
+    onChange();
+    const { machines = [] } = seenBy(guri, person).rows.channel.find(({ id }) => id === guri.channelId(channel));
+    if (JSON.stringify(machines) !== JSON.stringify(seen.at(-1) ?? [])) seen.push(machines);
+  };
+  return seen;
+}
+export const lines = (seen) => machineLines(seen.at(-1)).map(({ text }) => text);

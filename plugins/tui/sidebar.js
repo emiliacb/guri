@@ -137,7 +137,7 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
     const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };
     return { row, index, rows: row.part === "chat" ? [talkRow(row, how, width, does(row, index))] : isJob ? jobRows({ ...row, color }, how, width, does(row, index)) : [itemRow({ ...row, color }, how, width, does(row, index))] };
   });
-  const isFoot = (item) => ["search", "me"].includes(item.row.apart);
+  const isFoot = ({ row }) => row.apart === "me";
   const isHead = ({ row }) => row.link || row.part === "chat";
   const middle = items.filter((item) => !isHead(item) && !isFoot(item));
 

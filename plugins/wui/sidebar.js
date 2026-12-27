@@ -162,7 +162,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
         node.lastChild.hidden = !row.news;
       },
     });
-    for (const node of [...links.children, ...list.parentNode.querySelectorAll(".find, .me")]) node.classList.toggle("chosen", (node.row?.id ?? { find: "search", me: "me" }[node.act]) === all[chosen]?.id);
+    for (const node of [...links.children, list.parentNode.querySelector(".me")]) node?.classList.toggle("chosen", (node.row?.id ?? "me") === all[chosen]?.id);
   }
 
   /** The rows, with the ones that only the page has: the titles, and the field for a new channel. */

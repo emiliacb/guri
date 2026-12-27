@@ -27,22 +27,6 @@ nav:not(.drawer > nav) .hide { display: none; }
 .view-link .open { flex: 1; padding-left: 8px; }
 .view-link .news { margin-right: 8px; }
 
-.find {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  margin: 0 10px;
-  padding: 0 8px 0 9px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--raised);
-  color: var(--quiet);
-  box-shadow: var(--shadow);
-}
-.find span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
 .bar { display: flex; gap: 2px; margin: 0 10px 10px; padding: 2px; overflow-x: auto; scrollbar-width: none; border-radius: 9px; background: var(--hover); }
 .tab { flex: 1 0 auto; max-width: 120px; height: 26px; padding: 0 9px; overflow: hidden; border-radius: 7px; color: var(--quiet); font-size: 13px; font-weight: 500; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .tab.current { background: light-dark(#fff, #34312c); color: var(--text); box-shadow: var(--shadow); }
@@ -130,7 +114,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 @keyframes hold { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 
 /* Only who uses the keys needs to know which one they are on. */
-[data-by="keys"] :is(.row, .tab, .agent, .view-link, .find, .me, .here).chosen { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
+[data-by="keys"] :is(.row, .tab, .agent, .view-link, .me, .here).chosen { box-shadow: inset 0 0 0 2px var(--accent); color: var(--text); }
 [data-by="keys"] .row.chosen { background: var(--hover); }
 [data-by="keys"] .row.chosen.current { background: var(--selected); }
 [data-by="keys"] :is(.row, .tab).held { background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent), var(--floating); }
@@ -147,7 +131,6 @@ nav:not(.drawer > nav) .hide { display: none; }
   .row:is(.channel, .chat-line):hover:not(.current), .view-link:hover:not(.current), .me:hover { background: var(--hover); color: var(--text); }
   .status .open:hover { color: var(--text); }
   :is(.act, .start):hover { background: var(--hover); color: var(--text); }
-  .find:hover { border-color: var(--strong); }
   .tab:hover { color: var(--text); }
 }
 [data-by="pointer"] .row.chosen:not(:hover, :focus-within) .extra { display: none; }
@@ -158,7 +141,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .drawer #right { padding-right: env(safe-area-inset-right); }
 
 @media (max-width: 759.98px), (pointer: coarse) {
-  .row, .view-link, .open, .nested .open, .find { height: 44px; }
+  .row, .view-link, .open, .nested .open { height: 44px; }
   .status, .status .open { height: 40px; }
   .act { width: 40px; height: 40px; }
   .start { min-width: 40px; min-height: 40px; }
@@ -202,9 +185,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 
   .foot { position: sticky; bottom: 0; z-index: 1; display: flex; flex: none; justify-content: center; gap: 8px; margin-top: auto; padding: 10px 14px max(20px, var(--low)); border: 0; pointer-events: none; }
   .foot > * { display: flex; flex: none; align-items: center; justify-content: center; width: 52px; height: 52px; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 26px; background: var(--raised); color: var(--text); box-shadow: 0 2px 12px rgb(0 0 0 / 0.12); pointer-events: auto; }
-  .foot :is(.find span, .me .name, .me .icon) { display: none; }
+  .foot :is(.me .name, .me .icon) { display: none; }
   .foot .avatar { width: 32px; height: 32px; border-radius: 50%; }
-  .foot .find { margin-left: auto; }
   .foot .here { flex: 1; gap: 10px; min-width: 0; padding: 0 16px; font-weight: 600; }
   .here .name { flex: 1; }
   @media (max-width: 380px) { .foot .here { gap: 6px; padding: 0 12px; } .here .lead { width: 20px; } }

@@ -17,6 +17,9 @@ const timeOf = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit
 
 const ACTS = { Edit: "edit", Copy: "copy", Quote: "reply", Thread: "message", Changes: "clock", Save: "plus" }; // the icon of what can be done with a message
 
+/** The picture or the name of who wrote, which opens their profile. */
+const faceNode = (name, ...children) => Object.assign(button("profile", "face", ...children), { who: name, title: `Profile of ${name}` });
+
 const actNode = (act, title, image, more = {}) => Object.assign(button(act, `icon-button ${act}`, icon(image, { size: 14 })), { ariaLabel: title, title, ...more });
 
 function messageNode() {
@@ -46,8 +49,8 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
   for (const [kind, is] of Object.entries({ person, again, system: alone, picked })) node.classList.toggle(kind, Boolean(is));
   if (isNew(node, "who", [author, at, color, again, alone])) {
     const time = Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
-    side.replaceChildren(again ? time : alone ? "" : avatar(app, author, "big"));
-    who.replaceChildren(...(again ? [] : [element("b", "", alone ? "guri" : author), time, ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])]));
+    side.replaceChildren(again ? time : alone ? "" : faceNode(author, avatar(app, author, "big")));
+    who.replaceChildren(...(again ? [] : [alone ? element("b", "", "guri") : faceNode(author, element("b", "", author)), time, ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])]));
     who.hidden = again;
   }
   acts.hidden = Boolean(child);
@@ -150,8 +153,8 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
           updateEdits(node.querySelector(".edits"), message, app);
         }
         if (type !== "reply" || !isNew(node, "who", [doing.bot, doing.color])) return;
-        node.children[0].replaceChildren(avatar(app, doing.bot, "big"));
-        node.querySelector(".who").replaceChildren(element("b", "", doing.bot));
+        node.children[0].replaceChildren(faceNode(doing.bot, avatar(app, doing.bot, "big")));
+        node.querySelector(".who").replaceChildren(faceNode(doing.bot, element("b", "", doing.bot)));
       },
     });
     tick();
@@ -168,6 +171,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   function showFound(node) {
     found = navigation.center.found();
     node?.scrollIntoView({ block: "center" });
+    state.scroll = Math.max(0, scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop); // when it comes from home the thread gets its height after this, and goes where this says
     node?.querySelector(".body").animate([{ background: "var(--selected)" }, { background: "var(--selected)", offset: 0.4 }, { background: "transparent" }], 1_400);
   }
 
@@ -223,7 +227,10 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   thread.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     if (!pressed || clickEdits(pressed, pressed.closest(".message")?.message)) return;
-    if (pressed.act === "quote" || pressed.act === "thread") answer(pressed.closest(".message").message.id, pressed.act[0]);
+    if (pressed.act === "profile") {
+      navigation.center.openProfile(pressed.who);
+      on.redraw();
+    } else if (pressed.act === "quote" || pressed.act === "thread") answer(pressed.closest(".message").message.id, pressed.act[0]);
     else if (pressed.act === "find-quoted") navigation.find(pressed.closest(".message").message.content.quote);
     else if (pressed.act === "more") showActs(pressed, pressed.closest(".message"));
     else if (pressed.act === "card") navigation.open(pressed.closest(".message").message.content.child.id);

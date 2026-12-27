@@ -134,10 +134,11 @@ test("in the browser a click on the place finds another one, or creates it", asy
   await browser.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "g", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: 2 });
   await Bun.sleep(100);
   await isClosed(); // it has no shortcut
-  await browser.clickOn(".find", "Go to or create");
+  await browser.clickOn(".find", "Search");
   await fieldHas("");
   await browser.cdp("Input.insertText", { text: "terminal/a new place" });
   await lists(">Create #terminal/a new place");
+  await Bun.sleep(200); // an Enter before the search answers creates nothing
   await browser.press("Enter", "\r");
   await browser.opens("#terminal/a new place");
   expect([guri.exists("terminal/a new place"), await field()]).toEqual([true, "a draft"]);
