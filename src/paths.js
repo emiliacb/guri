@@ -199,7 +199,7 @@ export function createPaths(guri) {
       run: ({ screen, channel, message }, { person }) => guri.look(person, Number(screen), channel ? guri.enter(channel, person) : undefined, message),
     },
 
-    "plugin/notice": { by: "plugin", params: ["text"], help: "telling the owner of something that they have to know of", run: ({ text }) => guri.onNotice(undefined, String(text), guri.owner()) },
+    "plugin/notice": { by: "plugin", params: ["text", "mine?"], help: "telling the owner of something that they have to know of, or with mine, whoever it works for, in that channel", run: ({ text, mine }, who) => guri.onNotice(mine ? who.channel : undefined, String(text), mine ? who.starter ?? who.person : guri.owner()) },
     "pass/keep": { by: "plugin", help: "go on for some minutes after it answers, for the same person", run: (_, { pass }) => guri.programs.keep(pass) },
     "view/refresh": { by: "plugin", params: ["path"], help: "tell the screens that what a view shows changed", run: ({ path }) => guri.onRefresh(path) },
     "path/call": {

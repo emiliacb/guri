@@ -1,4 +1,5 @@
 {
-  "about": { "title": "Files", "help": "Keeps a copy of the computer of each agent in a bucket, and brings it back to a new one", "needs": ["endpoint", "bucket", "access_key_id"], "fields": ["endpoint", "bucket", "access_key_id", "region", "pause", "seconds"] },
+  "about": { "title": "Files", "help": "Keeps a copy of the computer of each agent in a bucket, and brings it back to a new one", "needs": ["endpoint", "bucket", "access_key_id"], "uses": ["pass/keep", "plugin/notice"], "loses": "The computers of the agents are not copied, and a new one starts empty.", "fields": ["endpoint", "bucket", "access_key_id", "region", "pause", "seconds"] },
+  "program/run": { "function": "run", "help": "run a program for a bot in its computer, with the files that it had", "when": "files", "key": { "name": "files-secret-key", "title": "Secret access key of the bucket", "url": "https://dash.cloudflare.com/?to=/:account/r2/api-tokens", "env": "FILES_SECRET_KEY" } },
   "GET /files": { "function": "settings", "by": "owner", "help": "where the key of the copies of the computers is", "settings": "plugins", "when": "files" }
 }

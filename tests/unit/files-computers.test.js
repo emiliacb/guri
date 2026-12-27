@@ -1,0 +1,82 @@
+/** The copies of the computers that the agents use, with the computers of tests/boat.js and the S3 of tests/bucket.js. */
+import { afterEach, expect, test } from "bun:test";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { at, openBoat, turnOn } from "../boat.js";
+import { openBucket } from "../bucket.js";
+import { close, createGuri, until } from "../setup.js";
+
+let boat;
+let bucket;
+afterEach(() => {
+  boat?.close();
+  bucket.close();
+  boat = undefined;
+});
+
+function filesOn(guri) {
+  bucket = openBucket();
+  guri.config.plugins = { ...guri.config.plugins, files: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false, seconds: 0.1 } };
+  guri.saveConfig(guri.config);
+  guri.keys["files-secret-key"] = bucket.secret;
+  guri.readPaths();
+  const told = [];
+  guri.onNotice = (channel, text, person) => told.push({ channel, text, person });
+  return told;
+}
+
+function start() {
+  boat = openBoat();
+  boat.program("node", `#!/bin/sh\nBUN_RUNTIME_TRANSPILER_CACHE_PATH=0 exec ${process.execPath} "$@"\n`);
+  const guri = turnOn(boat);
+  const told = filesOn(guri);
+  const who = { ...at(guri), host: "boat" };
+  const runs = (command) => guri.call("bash/run", { command }, who);
+  const records = () => [...bucket.objects.keys()].filter((name) => name.includes("/records/")).length;
+  /** Boat gives another disk. */
+  const loseDisk = () => {
+    const home = join(boat.boxes[0].home, "guri");
+    rmSync(home, { recursive: true });
+    mkdirSync(join(home, "workspace"), { recursive: true });
+  };
+  return { guri, told, who, runs, records, loseDisk };
+}
+
+test("a computer is copied after its commands, and one that lost its disk gets its files before the next command", async () => {
+  const { guri, told, runs, records, loseDisk } = start();
+  expect(await runs("echo hello > note; cat note")).toBe("hello");
+  await until(() => records() === 1);
+  loseDisk();
+  expect(await runs("cat note")).toBe("hello");
+  expect(told).toEqual([]);
+  close(guri);
+});
+
+test("without the bucket the commands run all the same, its person reads one line, and nothing is replaced", async () => {
+  const { guri, told, who, runs, records, loseDisk } = start();
+  await runs("echo hello > note");
+  await until(() => records() === 1);
+  loseDisk();
+  bucket.fail = { kind: "500" };
+  expect(await runs("echo still here")).toBe("still here");
+  expect(await runs("ls")).toBe("(no output)");
+  expect(told).toHaveLength(1);
+  expect(told[0]).toMatchObject({ channel: who.channel, person: "emilia" });
+  expect(told[0].text).toStartWith("Files: the files of the computer of guri were not brought back:");
+  expect(told[0].text).not.toContain("http");
+  await Bun.sleep(300);
+  bucket.fail = undefined;
+  expect(records()).toBe(1);
+  expect(await runs("cat note")).toBe("hello");
+  close(guri);
+});
+
+test("the computer of the gateway is not copied", async () => {
+  const guri = createGuri();
+  filesOn(guri);
+  expect(await guri.call("bash/run", { command: "echo hi" }, { ...at(guri), host: "here" })).toBe("hi");
+  await Bun.sleep(300);
+  expect(bucket.objects.size).toBe(0);
+  expect(existsSync(join(guri.dir, "workspace", ".guri-files"))).toBe(false);
+  close(guri);
+});
