@@ -5,9 +5,7 @@ import { markdownNodes } from "./markdown.js";
 import { chatsNode } from "./chats.js";
 
 export const WIDE = 760;
-export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page
-/** That line, in what is this wide. */
-export const insetOf = (room) => Math.max(20, (room - WIDE) / 2);
+export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page and WORDS in places.rs
 export const PAGE = 150; // how many messages are drawn, and how many more when the person gets near the first one
 
 const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -113,9 +111,9 @@ function sections(nodes) {
 /**
  * @param {any} app
  * @param {any[]} messages the ones to draw
- * @param {{ picked?: number, chosen?: string, size: number, far: boolean, top: number, edits: any, open: (key: string) => boolean, peek: (child: any) => any }} how the subchannel and the message that the arrows chose, how many are drawn, whether the end is far, where the screen begins, what createEdits() gives, whether a group of chats is open, and what createPeeks() gives
+ * @param {{ wide: number, picked?: number, chosen?: string, size: number, far: boolean, top: number, edits: any, open: (key: string) => boolean, peek: (child: any) => any }} how `wide` it can be, the subchannel and the message that the arrows chose, how many are drawn, whether the end is far, where the screen begins, what createEdits() gives, whether a group of chats is open, and what createPeeks() gives
  */
-export function threadTree(app, messages, { picked, chosen, size, far, top, edits, open, peek, busyWith }) {
+export function threadTree(app, messages, { wide, picked, chosen, size, far, top, edits, open, peek, busyWith }) {
   const work = app.work(app.state.channel);
   const items = withChats(threadOf(messages, Boolean(work)));
   const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, chats, at }) => {
@@ -129,6 +127,6 @@ export function threadTree(app, messages, { picked, chosen, size, far, top, edit
   const machines = quietOf(app).length > 0 && part("machines");
   return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: "end", grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], far, ...(items.length > size && { early: ["before"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
     col({ whole: true, wide: true, middle: true, end: !isEmpty, px: 20, pt: 24, pb: 12 },
-      isEmpty ? [emptyNode(app), machines] : col({ maxw: WIDE, wide: true, together: true, key: "messages" },
+      isEmpty ? [emptyNode(app), machines] : col({ maxw: wide, wide: true, together: true, key: "messages" },
         sections(nodes), machines))));
 }

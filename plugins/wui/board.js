@@ -5,7 +5,7 @@ import { button, element } from "./element.js";
 import { pictureNode } from "./images.js";
 import { isNew, keep } from "./keep.js";
 import { glide } from "./motion.js";
-import { newsDot } from "./sidebar.js";
+import { newsDot } from "./news.js";
 import { sinceNode } from "./since.js";
 
 const PICTURE = { width: 420, height: 150 }; // of a card, at most

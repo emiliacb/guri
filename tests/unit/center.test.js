@@ -155,6 +155,13 @@ test("a channel that a view of pages keeps is a page", () => {
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
 });
 
+test("a page can be asked for while something else is in the center", async () => {
+  center.open("GET /board");
+  center.ask();
+  await center.naming().save("Food");
+  expect(did).toContain('POST /wiki/pages {"name":"Food"}');
+});
+
 test("a page says who edited it and who verified it, and v verifies it", () => {
   const { page } = data["GET /wiki"];
   const saysOf = (changed, verified) => {
