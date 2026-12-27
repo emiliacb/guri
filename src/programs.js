@@ -111,7 +111,7 @@ export function createPrograms(guri) {
     // Its input closes however the gateway ends, and a program that never stops working would not know it. The others have a second to end what they opened.
     const guard = Bun.spawn(["sh", "-c", `read _; sleep 1; kill -9 ${program.pid}`], { stdin: "pipe", stdout: "ignore", stderr: "ignore", detached: true });
     programs.set(name, promise);
-    processes.set(name, program);
+    processes.set(name, () => { program.kill(); guard.stdin.end(); }); // a loop does not hear the first, and the guard ends it
     return promise;
   }
 
@@ -120,9 +120,10 @@ export function createPrograms(guri) {
     open: async (plugin, name = programOf(plugin)) => programs.get(name) ?? start(name),
     /** The next request to a plugin of the folder of the data opens its program again, which reads its files again. */
     forget(plugin) {
-      processes.get(plugin)?.kill(9); // a loop hears no other one
+      processes.get(plugin)?.();
       programs.delete(plugin);
     },
+    /** @returns the names of the functions of a file, loaded in a program of its own */
     async check(plugin, file) {
       const name = `check of ${plugin}`;
       try {

@@ -347,11 +347,23 @@ test("a draft whose code never ends loading goes back, and leaves no program beh
   const guri = new Guri(dir);
   guris.push(guri);
   const who = { person: "emilia" };
-  const { sections } = await guri.call("GET /settings", { section: "plugins" }, who);
-  const { version } = sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "draft.loop").change.input;
+  const use = async () => {
+    const { sections } = await guri.call("GET /settings", { section: "plugins" }, who);
+    const { version } = sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "draft.loop").change.input;
+    return guri.call("PUT /drafts/:name", { name: "loop", version }, who);
+  };
   const programs = () => Bun.spawnSync(["pgrep", "-f", `run-plugins .*${dir}`]).stdout.toString();
+  await guri.call("GET /settings", {}, who); // which opens the program of the included plugins
   const before = programs();
-  await expect(guri.call("PUT /drafts/:name", { name: "loop", version }, who)).rejects.toThrow("loop stays as it was: its code did not end loading");
+  await expect(use()).rejects.toThrow("loop stays as it was: its code did not end loading");
   expect([existsSync(join(folder, "loop.js")), guri.paths.has("loop/run"), (await guri.call("GET /health")).ok]).toEqual([true, false, true]);
   await until(() => programs() === before, "its program ends");
+
+  for (const says of ["one", "two"]) { // the second one takes the place of a program that runs
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "loop.js"), `export const run = () => "${says}";`);
+    writeFileSync(join(folder, "plugin.json"), JSON.stringify({ "loop/run": { function: "run", help: "says a word" } }));
+    await use();
+    expect(await guri.call("loop/run", {}, who)).toBe(says);
+  }
 }, 20_000);
