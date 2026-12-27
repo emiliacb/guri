@@ -46,8 +46,10 @@ export function createPlaces({ app, navigation, anchor, close }) {
       if (now && now !== asked) {
         const place = from?.offsetWidth && !from.closest(".drawer") ? from : anchor(); // a drawer leaves, and it would close with it
         const { stays, missing, heading } = now;
-        content.setAttribute("side", place.classList.contains("place") && app.state.channel !== null ? "top" : "bottom");
-        content.setAttribute("side-offset", stays ? -place.offsetHeight : 4); // its field goes over the place
+        const isOver = !stays && place.matches(".find"); // its field goes where the button is, and what is written does not move
+        content.classList.toggle("over", isOver);
+        content.setAttribute("side", isOver || place.matches(".place") && app.state.channel !== null ? "top" : "bottom");
+        content.setAttribute("side-offset", String(stays || isOver ? -place.offsetHeight : 4)); // when it stays its field goes over the place
         content.classList.toggle("stays", Boolean(stays));
         content.classList.toggle("missing", Boolean(missing));
         input.ariaInvalid = missing ? "true" : null;

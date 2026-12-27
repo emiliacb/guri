@@ -52,7 +52,7 @@ const places = () => listed().filter((row) => !AROUND.some((one) => row.startsWi
 
 test("the sidebar has the channels, with what they have inside below them, and the people before the agents", async () => {
   const is = (...wanted) => until(() => places().join() === wanted.join(), `${wanted} in the sidebar, and not ${places()}`);
-  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Board", "Wiki", "Routines", "Go to or create", "Channels", "Direct messages", "emilia"]);
+  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Board", "Wiki", "Routines", "Channels", "Direct messages", "Go to or create", "emilia"]);
   await is("#sales", "#terminal", "trip", "@ana", "@guri", "@helper");
   await press("#sales\r");
   await is("#sales", "#terminal", "@ana", "@guri", "@helper");
@@ -72,11 +72,11 @@ test("the sidebar has the channels, with what they have inside below them, and t
 });
 
 test("the search and the person are rows of the sidebar", async () => {
-  await press(LEFT, UP, UP);
+  await press(LEFT, UP, UP, UP, UP, UP, UP);
   await chooses("Go to or create");
   await press("\r");
   await sees("Enter goes");
-  await press(ESCAPE, LEFT, UP, UP, UP, UP, UP, UP);
+  await press(ESCAPE, LEFT, UP, UP, UP, UP, UP);
   await chooses("emilia");
   await press("\r");
   await chooses("Settings");
