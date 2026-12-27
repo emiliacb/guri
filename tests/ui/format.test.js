@@ -22,7 +22,7 @@ const on = (bar) => value(`[...document.querySelectorAll("${bar} [aria-pressed=t
 const written = () => value('[...document.querySelectorAll(".writer > .rubric > div > div")].map((line) => line.textContent).join("\\n")');
 const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`);
 const mode = async (name) => {
-  await click(".mode");
+  await click("#header .more");
   await click(".menu .item", name);
   await gone(".menu");
 };
@@ -117,7 +117,7 @@ test("where nothing can be written there is no bar, and no key gives a format", 
 
 test("a page has all of them under its title while it is written, and they stay there", async () => {
   await click("#left .view-link .open", "Wiki");
-  await has(".mode", "Preview");
+  await has(".mode", "Edit");
   const isSeen = () => value('document.querySelector(".page-bar").checkVisibility({ visibilityProperty: true })');
   expect(await isSeen()).toBe(false);
   await mode("Live preview");
@@ -222,7 +222,7 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await key("cmd+b");
   await sees("Direct messages");
   await push("Wiki");
-  await push("mode");
+  await push("channel options");
   await push("Live preview");
   await until(() => bar("formats"), "the bar is there before the text has the keys");
   const ends = (words) => until(() => typed.note?.split("\n").at(-1) === words, () => `${words}, and not ${typed.note}`);
@@ -236,7 +236,7 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await push("Small title");
   await ask({ do: "write", text: "?" }); // the menu gives the keys back too
   await ends("> ## line 39!?");
-  await push("mode");
+  await push("channel options");
   await push("Source");
   const signs = typed.note.split("**").length;
   await key("ctrl+x");
@@ -244,7 +244,7 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await key("alt+shift+left");
   await key("cmd+b");
   await until(() => typed.note.split("**").length > signs, () => typed.note);
-  await push("mode");
+  await push("channel options");
   await push("Preview");
   await until(() => !bar("formats"), "no bar where it is only read");
   desktop.close();

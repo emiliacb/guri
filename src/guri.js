@@ -271,7 +271,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * a route that they can reach, and if it returns the id of a channel in `join` their screen goes there. `key` is one character, and
  * `confirm` what to ask them before. With `fields` the screen asks for them first, and only what was changed goes in the input. One with
  * a `time` is written in the clock of the person and arrives in UTC, and one of `kind` long takes several lines.
- * @typedef {{ title: string, path: string, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
+ * With `open` it runs nothing: the screen opens that address of the web, or the terminal copies it.
+ * @typedef {{ title: string, path?: string, open?: string, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
  */
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────

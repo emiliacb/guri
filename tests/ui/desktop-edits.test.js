@@ -22,6 +22,7 @@ afterAll(() => desktop.stop());
 test("a message is changed in its place, and the one from before is kept", async () => {
   await press(`change ${id}`);
   expect([desktop.focus(), text()]).toEqual(["edit", "the first price"]);
+  expect(desktop.nodes().some(({ key }) => key === `exchange around message ${id}`)).toBe(true); // else it is mounted again, and can jump
   await write(" is ten");
   await key("cmd+enter");
   await sees("edited by emilia, ");

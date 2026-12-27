@@ -49,7 +49,7 @@ test("everything can be done with only the mouse", async () => {
   await click(".card", "trip");
   await opens("#terminal/trip");
   await click("#header .up", "terminal");
-  await until(async () => await value('document.querySelector("#header .last").textContent') === "terminal", "it goes up");
+  await until(async () => await value('document.querySelector("#header .last .said").textContent') === "terminal", "it goes up");
 
   provider.answers = ["hello, person"];
   await click("#field");

@@ -18,7 +18,7 @@ const desktop = createDesktop(guri);
 const { focus, key, press, sees, shown, write } = desktop;
 
 const mode = async (name) => {
-  await press("mode");
+  await press("channel options");
   await press(name);
 };
 /** Gives the keys to the field of the page that is open. */
@@ -328,7 +328,7 @@ test("a window without Rubric has Source and Preview, and its own field", async 
   await mode("Preview");
   const { SPEAKS } = await import("../../plugins/desktop/window.js");
   await desktop.hear({ ready: true, speaks: SPEAKS, rubric: false });
-  await press("mode");
+  await press("channel options");
   expect(desktop.nodes().some(({ label }) => label === "Live preview")).toBe(false);
   await press("Source");
   await key("ctrl+x");

@@ -54,7 +54,7 @@ function aboutOf({ changed, verified }) {
  * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles = false }) {
+export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, opens, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles = false }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -79,6 +79,9 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     const name = state.mode?.channel === channel ? state.mode.name : mode;
     return modes.some((one) => one.name === name) ? name : modes.at(-1).name;
   }
+
+  /** Where Edit takes: the way that the person chose to open pages, or else Live preview if the screen has it. */
+  const writesOf = ({ mode }) => mode !== "source" && modes.some(({ name }) => name === "live") ? "live" : "source";
 
   let isStale = (_message) => false; // whether the field has a text from before the one that is saved
 
@@ -116,6 +119,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
 
   /** Does an action of a view, after asking for its fields. */
   function perform(path, action, stays = true) {
+    if (action.open) return opens(action.open);
     if (!action.fields) return act(path, action, stays);
     const save = (values) => app.call(action.path, givenBy(action, values)).then(() => app.refresh(path), ({ message }) => message);
     if (form) return void form({ title: action.title, fields: action.fields, save });
@@ -220,7 +224,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
       const chats = page.chats.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.progress));
       const text = textOf(path, page);
       const outline = outlineOf(state.half?.[text.id]?.written ?? text.content.text);
-      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), text, outline, chats } }, page.body.text.length];
+      return [{ pages, page: { ...page, about: aboutOf(page), mode: modeOf(page), writes: writesOf(page), text, outline, chats } }, page.body.text.length];
     },
   };
 

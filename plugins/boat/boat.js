@@ -11,18 +11,15 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, cut } from "guri";
+import { Fatal } from "guri";
+import { DASHBOARD, KILLED, REASONS, SPARE_SECONDS, ask, execute, kill, linesOf, send, settingsOf } from "./api.js";
 
-/** What "plugins.boat" can change in config.json. */
-const SETTINGS = { url: "https://boat.dev/api/v1", type: "small", idle_seconds: 1_800 };
 const HOME = "/home/user"; // boat saves all of /home when a machine stops
 const MAX_SECONDS = 590; // boat gives a command 600 at most, and the machine has to stop it before
-const SPARE_SECONDS = 10;
 const MAX_INPUT = 5_000_000; // bytes that boat takes for a program
 const START_MS = 180_000;
 const STOP_LEAD_S = 120; // before boat stops a machine, what is done first begins
 const STOP_AGAIN_S = 300;
-const REQUEST_MS = 60_000;
 const POLL_MS = 500;
 const STREAM_MS = 660_000; // boat ends the stream of a program after 10 minutes, and it is opened again
 const TURN_SECONDS = 60; // that a machine has left at least while a turn runs in it: boat says something each 15 s
@@ -32,22 +29,10 @@ const REFUSED_MS = 15_000; // before boat is asked for a start again, if it does
 const RESUMING_MS = 30_000; // that boat can say that a machine is archived after it was told to start it
 const DAY_MS = 86_400_000;
 const OTHERS = 0.9; // of the starts of a day, what can go to what no person just wrote
-const LATE_MS = 1_000; // what the news of the start of a command can take
-const KILLED = 137; // how a program ends when it is stopped by force
 const UP = ["ready", "idle", "running"];
 const KEEP_MS = 15_000; // between two looks at the machine of a turn that writes
-const PASSING = ["machine_not_running", "sandbox_not_ready", "sandbox_stopping", "sandbox_resuming"]; // nothing was done, and it can be once the machine is there
 
-const DASHBOARD = "https://boat.dev/dashboard";
 const NO_LIMITS = `guri cannot see how many starts are left in Boat, because its API key does not have account.read, and Boat could charge the ones over the plan. Make a key that has it at ${DASHBOARD}?tab=api-keys and open the gateway again with --key, or make those starts fail at ${DASHBOARD}?tab=billing`;
-/** What a person is told of the errors of boat that they can do something about, by their code. */
-const REASONS = {
-  billing_required: `there is no money left in Boat. Whoever has the account has to add some at ${DASHBOARD}`,
-  trial_compute_limit_reached: `the trial of Boat ended. Whoever has the account has to choose a plan at ${DASHBOARD}`,
-  limit_reached: "too many computers are on at the same time for the plan of Boat",
-  rate_limited: "the starts of the plan of Boat are used up for now",
-  kept: "the last starts of the day in Boat are only for what a person just wrote",
-};
 const EXPIRED = "the files of the one before are gone, because nobody used it for weeks";
 const DELETED = "the one before was deleted in Boat, with its files";
 
@@ -64,7 +49,6 @@ const machines = new Map();
  * @type {Map<string, { queue: any[], going?: boolean, blind?: boolean, room?: number, refused?: { error: Error & { code: string }, until: number } }>}
  */
 const accounts = new Map();
-const settingsOf = ({ settings }) => ({ ...SETTINGS, ...settings });
 
 /** What makes a machine another one, as boat keeps it: the channel by its id, because its name can change. */
 const labelsOf = ({ dir, bot, channel, starter, person }) => ({ guri: memoryOf(dir).guri, agent: bot, channel: String(channel), person: starter ?? person });
@@ -108,68 +92,6 @@ async function tell(who, machine, state, more) {
   if (JSON.stringify(now) === JSON.stringify(machine.now)) return;
   machine.now = now;
   await who.call("agent/machines/refresh", {}, who.pass).catch(() => {}); // a machine starts also if the screens cannot be told
-}
-
-// ─── The API ─────────────────────────────────────────────────────────────────────────────────────
-
-/** @returns {Error} with `passing` if nothing was done and it can be sent again, after `wait` milliseconds */
-function problem({ status, code, message, retryable, after }) {
-  if (status === 401) return new Fatal("Boat rejected the API key. Open the gateway again with --key to change it");
-  const passing = Boolean(retryable) || (status === 429 && code !== "trial_compute_limit_reached") || PASSING.includes(code); // 429: too many machines, or too many starts for the plan
-  const text = `Boat: ${cut(String(message ?? "something I do not understand"), 300)} (${code ?? status})`;
-  return Object.assign(new (passing || status >= 500 ? Error : Fatal)(text), { status, code, passing, reason: REASONS[code], wait: after ? after * 1_000 : undefined });
-}
-
-/** @returns {Promise<Response>} one that is not an error */
-async function send(who, method, path, body, { headers = {}, ms = REQUEST_MS } = {}) {
-  if (!who.key) throw new Fatal("the Boat API key is missing. Open the gateway again with --key, or with it in BOAT_API_KEY");
-  const response = await fetch(settingsOf(who).url + path, {
-    method,
-    redirect: "error", // the key is only for boat
-    timeout: false, // Bun cuts at five minutes by default
-    signal: AbortSignal.any([AbortSignal.timeout(ms)]), // with the one of timeout() alone, Bun can leave the answer without an end
-    headers: { authorization: `Bearer ${who.key}`, "content-type": "application/json", ...headers },
-    body: body && JSON.stringify(body),
-  }).catch((error) => { throw Object.assign(new Error(`Boat does not answer: ${error.message}`), { lost: true, reason: "Boat does not answer" }); });
-  if (response.ok) return response;
-
-  const { error = {} } = await response.json().catch(() => ({}));
-  throw problem({ status: response.status, code: error.code, message: error.message, retryable: error.details?.retryable, after: Number(response.headers.get("retry-after")) });
-}
-
-const ask = async (...request) => (await send(...request)).json();
-
-/** What boat says while something runs, which comes in lines. */
-async function* linesOf(response) {
-  let rest = "";
-  for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
-    const lines = (rest + chunk).split("\n");
-    rest = lines.pop();
-    for (const line of lines.filter(Boolean)) yield JSON.parse(line);
-  }
-}
-
-/** Runs a command in a machine and waits for it. */
-async function execute(who, id, { command, env, input, seconds, maxChars = Infinity }) {
-  const body = { command, env, stdin: input, timeoutSeconds: seconds + SPARE_SECONDS, stream: true };
-  const response = await send(who, "POST", `/sandboxes/${id}/commands`, body, { ms: (seconds + SPARE_SECONDS) * 1_000 + 2 * REQUEST_MS });
-  const ran = { output: "", errors: "" };
-  let began = Date.now();
-
-  for await (const { type, data, exitCode, error, message, retryable } of linesOf(response)) {
-    if (type === "started") began = Date.now();
-    if (type === "stdout") ran.output = (ran.output + data).slice(-maxChars);
-    if (type === "stderr") ran.errors = (ran.errors + data).slice(-maxChars);
-    if (type === "error") throw problem({ code: error, message, retryable });
-    if (type === "exit") return (exitCode ?? KILLED) === KILLED && Date.now() - began >= seconds * 1_000 - LATE_MS ? { ...ran, stopped: seconds } : { ...ran, code: exitCode ?? KILLED };
-  }
-  throw new Error("Boat cut the connection before the command ended. It may have been done: check it before you do it again");
-}
-
-/** Ends a program with its children, by the `mark` in its arguments. Boat goes on with a command that nobody listens to, and its API only stops the ones that it runs in the background. */
-async function kill(who, id, mark) {
-  const groups = `ps -ewwo pgid=,args= | awk '/^ *[0-9]+ \\/bin\\/bash -c "[$]@".* ${mark} / { print $1 }'`;
-  await execute(who, id, { command: `for group in $(${groups}); do kill -KILL -- "-$group"; done`, seconds: SPARE_SECONDS });
 }
 
 // ─── The starts ──────────────────────────────────────────────────────────────────────────────────
@@ -473,6 +395,29 @@ async function up(asker, seconds, again) {
 }
 
 // ─── The paths ───────────────────────────────────────────────────────────────────────────────────
+
+const WAITS = [300, 900, 1_800, 3_600, 7_200]; // seconds, that a screen offers
+const said = (seconds) => seconds % 3_600 ? `${Math.round(seconds / 60)} minutes` : `${seconds / 3_600} hour${seconds > 3_600 ? "s" : ""}`;
+
+/** GET /boat/settings, in the settings of the owner. */
+export function settings(_, who) {
+  const { idle_seconds: idle } = settingsOf(who);
+  return {
+    options: [{
+      name: "idle_seconds", type: "choice", title: "Waiting time of the computers", value: String(idle),
+      choices: [...new Set([...WAITS, idle])].sort((a, b) => a - b).map((seconds) => ({ value: String(seconds), title: said(seconds) })),
+      help: "How long the computer of an agent stays on when nobody writes to it, before it stops. A longer one costs more, and a shorter one spends more of the starts of the day",
+      change: { path: "PATCH /boat/settings", field: "idle_seconds" },
+    }],
+  };
+}
+
+export async function saveSettings({ idle_seconds: chosen }, who) {
+  const seconds = Number(chosen);
+  if (seconds !== settingsOf(who).idle_seconds && !WAITS.includes(seconds)) throw new Fatal(`the waiting time can be ${WAITS.join(", ")} seconds`, 400);
+  await who.call("config/save", { values: { idle_seconds: seconds } });
+  return {};
+}
 
 /** host/boat/room: what boat said last, and nothing before the first start. A tenth of the starts of a day is only for what a person just wrote. */
 export function room(_, who) {

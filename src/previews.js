@@ -14,8 +14,9 @@ export const leadsToPicture = (address) => /\.(?:png|jpe?g|gif|webp|avif|svg)(?:
 const isHttp = (address) => /^https?:\/\//i.test(address);
 
 /**
- * With `isPicture` the address leads to a picture, and otherwise the picture is of its card.
- * @typedef {{ title: string, text?: string, picture?: { type: string, data: string, width?: number, height?: number }, isPicture?: boolean, isVideo?: boolean }} Card
+ * With `isPicture` the address leads to a picture, and otherwise the picture is of its card. With `plays` it leads to a video.
+ * A picture that moves has one of its pictures in `still`, for who asked for less motion and where it cannot move.
+ * @typedef {{ title: string, text?: string, picture?: { type: string, data: string, still?: string, width?: number, height?: number }, isPicture?: boolean, isVideo?: boolean, plays?: boolean }} Card
  */
 
 /**
