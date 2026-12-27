@@ -4,6 +4,7 @@ import { createChanges } from "./changes.js";
 import { createEditing } from "./editing.js";
 import { recentOf } from "./home.js";
 import { ACROSS, STEP, createShortcuts, hints, moves } from "./keys.js";
+import { withOpened } from "./opened.js";
 import { createPeeks } from "./peeks.js";
 import { readPlace } from "./places.js";
 import { createQuestion } from "./question.js";
@@ -26,12 +27,11 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {any} options.app
  * @param {{ text: () => string, before: () => string, replace: (typed: string, word: string) => void, set: (text: string) => void }} options.field where the
  *   person writes: all the text, the part before the cursor, and how to put a word where there was the start of one
- * @param {() => { id: number, channel: number }[]} options.cards the messages that can be seen and opened a subchannel
+ * @param {() => import("./opened.js").Opened[]} options.cards what opened() gives that can be seen, from top to bottom
  * @param {(text: string) => any} options.copier copies a text
  * @param {() => void} options.redraw everything
  * @param {() => (address?: string) => void} [options.opens] starts to open an address out of guri, which it takes then, or nothing if there is none.
  *   A UI without it copies the address
- * @param {boolean} [options.whole] for createSidebars()
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
  * @param {(path: string) => string} [options.readPicture] the image of a file, in base64, for a UI where a file is chosen by its path
  * @param {any[]} [options.modes] for createCenter()
@@ -47,11 +47,12 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {boolean} [options.parts] whether the screen asks for more of a conversation as the person goes up and down it
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, titles, readPicture, parts }) {
+export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, titles, readPicture, parts }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
-  let picked; // the id of the message of a subchannel, selected with the arrows
+  let picked; // the id of what withOpened() gives, or of a conversation of home, selected with the arrows
+  const unfolded = new Set(); // the ones of withOpened() that show what they opened
   let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
   let titled; // the field of another name over the conversation, in a UI that has no one of its own
@@ -70,7 +71,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, adds, told, resize, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() } }),
+    app, go, edit, redraw, adds, told, resize, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek,view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() },
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -193,14 +194,33 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   // ─── What the keys do with the text ────────────────────────────────────────────────────────────
 
+  function turnOpened(id) {
+    if (!unfolded.delete(id)) unfolded.add(id);
+    else if (String(picked).startsWith(`${id} `)) picked = id;
+  }
+
+  function pressOpened({ id, channel }) {
+    if (channel === undefined) turnOpened(id);
+    else go(channel);
+  }
+
+  /** Right opens the chosen one in its place, and Left closes it. */
+  function turnPicked(key) {
+    const one = state.channel === null || field.text() ? undefined : byId(cards(), picked);
+    if (one?.open !== { left: true, right: false }[key]) return false;
+    turnOpened(one.id);
+    return true;
+  }
+
   /** What a key does with the subchannels on the screen, or with the last conversations, which are below the text. Up selects one when nothing is typed, or Down. False if it is for the text. */
   function pressCard(key) {
     const isBelow = state.channel === null;
     const shown = isBelow ? recentOf(app, peek).flatMap(({ rows }) => rows.map(({ id }) => ({ id, channel: id }))) : cards();
     const at = shown.findIndex(({ id }) => id === picked);
     if (at < 0 && (key !== (isBelow ? "down" : "up") || field.text() || !shown.length)) return false;
+    if (key === "enter" && shown[at].channel === undefined) return turnPicked(shown[at].open ? "left" : "right");
     picked = { up: at < 0 ? shown.at(-1) : shown[isBelow ? at - 1 : Math.max(0, at - 1)], down: shown[at + 1] }[key]?.id;
-    if (key === "enter") go(shown[at].channel);
+    if (key === "enter") pressOpened(shown[at]);
     return ["up", "down", "enter"].includes(key);
   }
 
@@ -352,6 +372,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     const attended = center.press(key);
     if (attended !== undefined) return attended;
     if (ACROSS[key]) {
+      if (turnPicked(key)) return true;
       if (field.text() && center.hasInput()) return false;
       release();
       sides.enter(key);
@@ -467,6 +488,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       release();
       go(channel);
     },
+    /** A click on what opened() gives: it goes to the channel of one that has it, and opens or closes the others in their place. */
+    pressOpened(one) {
+      release();
+      pressOpened(one);
+    },
+    turnOpened,
     /** A click on one of the things in the drawer: an option of a row, a place, or a word to complete. */
     pick(index) { if (index >= 0) openList().pick(index); },
     /** What is written in the small field now, or a step up or down in what fits. */
@@ -508,8 +535,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     cancel: secrets.cancel,
     done: () => done?.text,
     picked: () => picked,
-    /** What createPeeks() gives. */
-    peek,
+    /** What withOpened() says of what threadOf() gives. */
+    opened: (items) => withOpened(items, app.places(), (id) => unfolded.has(id)),
     /** What there is while no conversation is open, as recentOf() says. */
     recent: () => recentOf(app, peek),
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */

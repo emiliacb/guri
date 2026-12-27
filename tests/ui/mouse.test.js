@@ -65,7 +65,7 @@ test("what is over the conversation goes up, finds a channel and shows or hides 
   await click("#terminal", { after: "◧" });
   await until(() => place().includes("#terminal") && !place().includes("trip"));
   await click("#terminal", { after: "◧" });
-  await sees("Enter goes · ↑ ↓ choose · Escape cancels");
+  await sees("Enter renames it · Escape cancels");
   await press(ESCAPE);
   expect(place()).not.toContain("@emilia"); // it is always the same person
   await click("#terminal", { after: "▴" });
@@ -94,7 +94,7 @@ test("a narrow terminal shows a sidebar with a click, and a click out of it hide
   await click("Notify me of"); // the sidebar leaves room for the options
   await sees("All messages");
   await press(ESCAPE, ESCAPE, ESCAPE, LEFT);
-  await click("yet"); // out of it
+  await press("\x1b[<0;60;10M", "\x1b[<0;60;10m"); // out of it
   await until(() => !seen().includes("Direct messages"));
   terminal.rows.clear();
   terminal.screen.terminal.resize(160, 24);
@@ -110,14 +110,14 @@ test("a channel that is dragged goes where it is left", async () => {
 
 test("a click on a subchannel goes in", async () => {
   await press("#terminal\r");
-  await sees("opened a subchannel");
-  await click("no messages yet");
+  await sees("trip ›");
+  await click("trip ›");
   await until(() => seen().split("\n").at(-1).includes("#terminal/trip"));
 });
 
 test("what a key does while an account is asked for is done with a click too", async () => {
   await press("#terminal\r");
-  await sees("opened a subchannel");
+  await sees("trip ›");
   await press("@helper do it\r");
   await sees("Connect your Mine account");
   await click("Tab copies");

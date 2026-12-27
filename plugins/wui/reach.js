@@ -1,4 +1,4 @@
-/** How a sidebar without a place beside the conversation comes out to a part that is carried, and goes back. What is between the two only takes its new width when it is still. */
+/** How a sidebar without a place beside the conversation comes out over it to a part that is carried, and goes back. Nothing below it moves meanwhile. */
 import { isCalm } from "./motion.js";
 import { Spring, moveOf, within } from "./spring.js";
 
@@ -7,27 +7,13 @@ const NEAR = 420; // pixels from the edge of the page
 
 /**
  * @param {object} options
- * @param {HTMLElement} options.chat
  * @param {Record<string, HTMLElement>} options.nodes
  * @param {(where: string) => number} options.wideOf
- * @param {(where: string, isOut: boolean) => void} options.settled it stays out, or in its edge
+ * @param {() => void} options.settled one stays out, or in its edge
  */
-export function createReach({ chat, nodes, wideOf, settled }) {
+export function createReach({ nodes, wideOf, settled }) {
   const outs = new Map(); // by side, how much of it is seen
-  const isIn = {}; // whether it had a place beside the conversation when it began to move
-  const header = chat.querySelector("#header");
-  const middle = [...chat.querySelectorAll("#goal, #center, #view, footer, #recent")];
-
-  function clear() {
-    for (const node of [header, ...middle]) node.style.transform = "";
-  }
-
-  /** The bar goes with the left one, and what is in the middle of the page stays in the middle. */
-  function shift() {
-    const [left, right] = ["left", "right"].map((where) => outs.has(where) ? outs.get(where).x - (isIn[where] ? wideOf(where) : 0) : 0);
-    header.style.transform = left ? moveOf(left, 0) : "";
-    for (const node of middle) node.style.transform = left - right ? moveOf((left - right) / 2, 0) : "";
-  }
+  let isHeld = false; // a part is in the hand, and until it is left no sidebar takes its place
 
   function put(where) {
     const node = nodes[where];
@@ -40,6 +26,7 @@ export function createReach({ chat, nodes, wideOf, settled }) {
   return {
     has: (where) => outs.has(where),
     areStill: () => [...outs.values()].every(({ still }) => still),
+    hold(is) { isHeld = is; },
     /** @param {{ isOut: boolean, isWanted: boolean, away: number }} how `isOut` is whether it is beside the conversation now, and `away` how far the hand is from its edge */
     go(where, { isOut, isWanted, away }) {
       const near = within(1 - away / NEAR);
@@ -48,7 +35,6 @@ export function createReach({ chat, nodes, wideOf, settled }) {
       if (!out) {
         if (isWanted === isOut && (isOut || !to)) return;
         outs.set(where, out = new Spring(isOut ? wideOf(where) : 0));
-        isIn[where] = isOut;
       }
       if (out.to !== to) out.go(to, { now: isCalm() });
       put(where);
@@ -60,14 +46,12 @@ export function createReach({ chat, nodes, wideOf, settled }) {
         isOn ||= moved;
         put(where);
         const isWhole = out.to === wideOf(where);
-        if (moved || (out.to && !isWhole)) continue;
+        if (moved || isHeld || (out.to && !isWhole)) continue;
         outs.delete(where);
         Object.assign(nodes[where].style, { transform: "" });
         nodes[where].classList.remove("reaching");
-        settled(where, isWhole);
+        settled();
       }
-      if (outs.size) shift();
-      else if (header.style.transform || middle.some(({ style }) => style.transform)) clear();
       return isOn;
     },
   };

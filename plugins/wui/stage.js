@@ -17,8 +17,9 @@ const LONGEST = 0.05; // seconds of a frame, or a page that was busy would jump
  * @param {() => boolean} options.byKeys what the keys do is there at once
  * @param {(part: any, group: any, coming?: string) => void} options.draw what a part has inside: its `head` and the `content` of its `body`
  * @param {(seconds: number) => boolean} options.also something else that goes with the frames. Whether it still moves
+ * @param {() => void} options.still nothing moves anymore
  */
-export function createStage({ navs, byKeys, draw, also }) {
+export function createStage({ navs, byKeys, draw, also, still }) {
   const sides = Object.fromEntries(Object.entries(navs).map(([where, nav]) => {
     const scroller = nav.querySelector(".list");
     const end = element("i", "parts-end"); // covers what is below the last part, which can be taller than what is seen of it
@@ -236,7 +237,10 @@ export function createStage({ navs, byKeys, draw, also }) {
     last = time;
     for (const step of stage.before) step(seconds); // they can draw, which puts all in its place with frame()
     if (frame(seconds)) requestAnimationFrame(loop);
-    else asked = false;
+    else {
+      asked = false;
+      still();
+    }
   }
 
   function frame(seconds) {

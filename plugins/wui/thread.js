@@ -1,15 +1,15 @@
 /** The conversation: its messages and the work of who answers. */
-import { answersOf, blocksOf, dayName, isAgent, machineLines, pagesOf, pagesPath, threadOf, when, withChats, writtenBy } from "/ui.js";
+import { answersOf, blocksOf, dayName, isAgent, machineLines, pagesOf, pagesPath, threadOf, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
-import { button, element } from "./element.js";
+import { button, element, hide } from "./element.js";
 import { linkAndEmbed, shownIn } from "./embeds.js";
 import { drawQuoted } from "./quoting.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
-import { drawTogether } from "./chats.js";
+import { drawOpened } from "./chats.js";
 import { createDrawn } from "./drawn.js";
 import { createPagePreviews } from "./previews.js";
 import { createTurns } from "./turns.js";
@@ -31,26 +31,15 @@ function messageNode() {
   return element("article", "message", element("div", "side"), element("div", "body", element("div", "who"), button("find-quoted", "quoted"), element("div", "text"), button("thread", "answers"), acts, editsNode(), element("span", "unseen-text", "Waits")));
 }
 
-/** A subchannel, hanging from the message that opened it: who is there, how much was said and the last thing. */
-function cardNode({ name, status, count, last }, { who = [], opened = 0, author, text } = {}, doing, app) {
-  const said = count - opened; // what opened the ones inside is not a message of anybody
-  const about = [element("strong", "", name.split("/").at(-1)), element("span", "stack", ...who.map((one) => avatar(app, one)))];
-  if (said) about.push(element("small", "", `${said} message${said === 1 ? "" : "s"} · ${when(last)}`));
-  if (status) about.push(element("small", "tag", status));
-  const below = doing ? [element("span", "pulse"), `${doing} is working`] : [author ? `${author}: ${text}` : said ? "" : "Nobody wrote yet"];
-  return button("card", "card", element("span", "elbow"), element("span", "inside", element("span", "line-one", ...about), element("span", "line-two", ...below)), icon("chevron-right", { size: 15 }));
-}
-
-/** @param {{ again: boolean, asks?: boolean, picked: boolean, peek?: any, doing?: string, together?: any, takes?: boolean, where?: string }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, `together` the chats that it is the first one of, `takes` whether it waits and can be taken back, and `where` who it waits for */
-function updateMessage(node, message, { again, asks, picked, peek, doing, together, takes, where }, app, previews) {
+/** @param {{ again: boolean, asks?: boolean, opened?: any[], picked?: any, takes?: boolean, where?: string }} how `opened` is the line and the rows of the channels that it is the first one of, `picked` the one that the keys chose, `takes` whether it waits and can be taken back, and `where` who it waits for */
+function updateMessage(node, message, { again, asks, opened, picked, takes, where }, app, previews) {
   const { person, author, at, color, thread, content: { system, child, text, images, sticker, quote } } = message;
   const [side, body] = node.children;
   const [who, quoted, words, answers, acts] = body.children;
   const alone = system && !person;
 
   node.message = message;
-  node.className = "message";
-  for (const [kind, is] of Object.entries({ person, again, system: alone, picked, waiting: message.waiting })) node.classList.toggle(kind, Boolean(is));
+  for (const [kind, is] of Object.entries({ person, again, system: alone, waiting: message.waiting, changing: node.querySelector(":scope > .body.writing") })) node.classList.toggle(kind, Boolean(is));
   const headed = !again || asks; // one that stays at the top says who wrote it, also after another one of the same person
   if (isNew(node, "who", [author, at, color, again, alone, headed])) {
     const timeNode = () => Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
@@ -59,16 +48,16 @@ function updateMessage(node, message, { again, asks, picked, peek, doing, togeth
     who.replaceChildren(...(headed ? [alone ? element("b", "", "guri") : faceNode(author, element("b", "", author)), timeNode(), ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])] : []));
     who.hidden = !headed;
   }
-  acts.hidden = Boolean(child) || (message.waiting && !takes);
-  body.querySelector(":scope > .unseen-text").hidden = !message.waiting; // the gray says it only to who sees
+  hide(acts, Boolean(child || (message.waiting && !takes)));
+  hide(body.querySelector(":scope > .unseen-text"), !message.waiting); // the gray says it only to who sees
   drawQuoted(quoted, quote);
-  answers.hidden = !thread;
+  hide(answers, !thread);
   if (thread && isNew(node, "thread", thread.count)) answers.replaceChildren(icon("message", { size: 13 }), answersOf(thread));
   const isLinked = !child && text?.includes("[[") && pagesPath(app);
   const pages = isLinked ? pagesOf(app) : undefined;
-  if (together) drawTogether(words, together, app);
-  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker, where, pages?.map(({ link }) => link), isLinked && shownIn(app, text)])) {
-    words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker }, previews)), ...(where ? [element("small", "quiet", where)] : []));
+  if (opened) drawOpened(words, opened, picked);
+  else if (isNew(node, "text", [text, images, sticker, where, pages?.map(({ link }) => link), isLinked && shownIn(app, text)])) {
+    words.replaceChildren(...messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker }, previews), ...(where ? [element("small", "quiet", where)] : []));
     if (isLinked) linkAndEmbed(app, words, previews);
   }
 }
@@ -81,17 +70,15 @@ function updateMessage(node, message, { again, asks, picked, peek, doing, togeth
  * @param {any} options.app
  * @param {any} options.navigation
  * @param {any} options.work what followWork() gives
- * @param {(child: any) => any} options.peek what createPeeks() gives
  * @param {{ stop: () => void, say: (text: string) => void, redraw: () => void, close: () => void, write: () => void, takeBack: (id: number, edits: boolean) => void }} options.on `close` gives the keys back to the field, and `write` too, although it opens the keyboard of a phone
  */
-export function createThread({ scroll, thread, latest, app, navigation, work, peek, on }) {
+export function createThread({ scroll, thread, latest, app, navigation, work, on }) {
   const { state } = app;
   const empty = element("div", "empty");
   const messages = element("div", "messages");
   const machines = element("div", "machines");
   const line = workNode(on.stop);
   const clickEdits = createEdits({ app, navigation, redraw: on.redraw, close: on.close });
-  const unfolded = new Set(); // the first message of the chats that are seen one by one
   let shown; // the channel on the screen
   let working;
   let found = navigation.center.found();
@@ -117,7 +104,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     ] : name.startsWith("@") ? [
       avatar(app, name, "big"),
       element("h2", "", name.slice(1)),
-      answers ? element("div", "choices", ...["What can you do?", "What did you do today?"].map((text) => button("say", "button", text))) : element("p", "", "Only the two of you read this conversation."),
+      ...(answers ? [element("div", "choices", ...["What can you do?", "What did you do today?"].map((text) => button("say", "button", text)))] : []),
     ] : [
       element("h2", "", `This is the start of ${name}`),
       element("p", "", "Everybody in the channel reads what is\nwritten here. Name an agent and it answers."),
@@ -150,15 +137,10 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
   }
   const previews = createPagePreviews(app).inMessages(scroll, hold);
 
-  function howOf({ message, again, asks, chats, text }) {
-    const { child } = message.content;
-    if (chats) {
-      const picked = chats.find(({ id }) => id === navigation.picked())?.id;
-      return { again, asks, picked: false, together: { chats, text, picked, open: picked !== undefined || unfolded.has(message.id) } };
-    }
-    const doing = child && app.work(child.id);
+  function howOf({ message, again, asks, line: opens, rows }) {
+    if (opens) return { again, asks, opened: [opens, ...rows], picked: navigation.picked() };
     const where = message.waiting && !app.work(state.channel) ? work.busyWith(message) : undefined;
-    return { again, asks, picked: message.id === navigation.picked(), peek: child && peek(child), doing: doing?.bot, takes: message.author === state.person, where };
+    return { again, asks, takes: message.author === state.person, where };
   }
 
   /** @param {any} [lost] the key to draw around, when the bar was taken to where nothing is drawn */
@@ -175,9 +157,9 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     working = doing;
     const queued = new Set(work.queued(state.channel).map(({ id }) => id));
     const list = app.messages(state.channel).map((message) => ({ ...message, waiting: queued.has(message.id) })); // one that is read at once is never seen as waiting
-    const blocks = blocksOf(withChats(threadOf(list, Boolean(doing))), Boolean(doing));
+    const blocks = blocksOf(navigation.opened(threadOf(list, Boolean(doing))), Boolean(doing));
     drawEmpty(!app.loading(state.channel) && !blocks.length);
-    const keyOf = (id) => id === undefined ? undefined : blocks.find(({ message, chats }) => message?.id === id || chats?.some((one) => one.id === id))?.key;
+    const keyOf = (id) => id === undefined ? undefined : blocks.find(({ message }) => message?.id === id)?.key;
     const target = keyOf(picked);
     // One that left the screen, and the keys went to another, moves nothing.
     const moved = target !== undefined && (isFound || (messages.picked !== picked && (messages.picked === undefined || keyOf(messages.picked) !== undefined)));
@@ -185,15 +167,14 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     turns.draw(drawn.of(blocks, moved ? target : lost ?? place?.node.key, [target]), {
       make: ({ key, type, at }) => drawn.node(key, () => {
         if (type === "gap") return element("div", "gap");
-        if (type === "message" || type === "chats") return messageNode();
+        if (type === "message" || type === "opened") return messageNode();
         if (type === "reply") return element("article", "message reply", element("div", "side"), element("div", "body", element("div", "who"), line.node));
         return type === "day" ? element("div", "day", element("span", "", dayName(at))) : element("div", "day cleared", element("span", "", "Agents start fresh from here"));
       }),
       update(node, block) {
-        const { type, message, chats, height } = block;
+        const { type, message, height } = block;
         if (type === "gap") node.style.height = `${height}px`;
         if (message) {
-          node.chats = chats;
           updateMessage(node, message, howOf(block), app, previews);
           updateEdits(node.querySelector(".edits"), message, app);
         }
@@ -248,7 +229,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
 
   /** The message that stays at the top, and the way to the end below. What comes near is drawn, and asked for if it is not here. */
   function follow() {
-    latest.hidden = !(state.scroll > scroll.clientHeight / 2 || app.hasNewer(state.channel));
+    hide(latest, !(state.scroll > scroll.clientHeight / 2 || app.hasNewer(state.channel)));
     turns.follow();
     if (!scroll.clientHeight) return;
     if (!navigation.center.beside() && drawn.isNearTop() && app.hasOlder(state.channel)) app.older(state.channel);
@@ -298,11 +279,10 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     else if (pressed.act === "quote" || pressed.act === "thread") answer(pressed.closest(".message").message.id, pressed.act[0]);
     else if (pressed.act === "find-quoted") navigation.find(pressed.closest(".message").message.content.quote);
     else if (pressed.act === "more") showActs(pressed, pressed.closest(".message"));
-    else if (pressed.act === "card") navigation.open(pressed.closest(".message").message.content.child.id);
-    else if (pressed.act === "chat") navigation.open(pressed.channel);
-    else if (pressed.act === "together") {
-      const { id } = pressed.closest(".message").message;
-      if (!unfolded.delete(id)) unfolded.add(id);
+    else if (pressed.act === "opened" || pressed.act === "turn") {
+      const { one } = pressed.closest(".opened");
+      if (pressed.act === "turn") navigation.turnOpened(one.id);
+      else navigation.pressOpened(one);
       on.redraw();
     } else if (pressed.act === "run" && pressed.to !== undefined) {
       navigation.center.follow(pressed.to);
@@ -316,13 +296,13 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     update,
     /** The messages on the screen, as selectedText() wants them. */
     messages: () => nodes().map((node) => ({ message: node.message, node })),
-    /** The subchannels that can be seen. */
+    /** The lines and the rows of the channels that were opened that can be seen. */
     cards() {
       const { top, bottom } = scroll.getBoundingClientRect();
-      return nodes().filter((node) => {
+      return [...messages.querySelectorAll(".opened")].filter((node) => {
         const box = node.getBoundingClientRect();
-        return node.message.content.child && box.top + 20 > top && box.top < bottom;
-      }).flatMap(({ message, chats = [message] }) => chats).map(({ id, content }) => ({ id, channel: content.child.id }));
+        return box.top + 20 > top && box.top < bottom;
+      }).map(({ one }) => one);
     },
     page: (direction) => scroll.scrollBy(0, direction * scroll.clientHeight / 2),
   };

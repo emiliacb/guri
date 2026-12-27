@@ -1,12 +1,12 @@
 /** The message that is answered: over the field until what quotes it is sent, and then over its text. */
 import { answeredIn, quotedText } from "/ui.js";
-import { button, element } from "./element.js";
+import { button, element, hide } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 
 /** What a message quotes, or nothing. A click goes to it, if it is there. */
 export function drawQuoted(node, quote) {
-  node.hidden = !quote;
+  hide(node, !quote);
   if (!quote || !isNew(node, "quote", quote)) return;
   node.disabled = !quote.channel;
   node.replaceChildren(...(quote.author ? [element("b", "", answeredIn(quote)), " "] : []), quotedText(quote));

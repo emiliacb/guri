@@ -71,12 +71,14 @@ test("a click opens a channel, with its Markdown", async () => {
   expect(said("end")).toBe(`thread ${guri.channelId("terminal")}`); // it is open already, so it goes to what was said last
 });
 
-test("who is in a channel inside, and what was said last there, are in its card", async () => {
+test("a channel inside is a row with its name below the message that opened it, and a press opens it", async () => {
   const trip = guri.channelId("terminal/trip");
-  guri.dispatch({ channel: trip, author: "ana", content: { text: "we **leave** at nine" } });
   guri.dispatch({ channel: guri.channelId("terminal"), author: "emilia", content: { text: "opened a channel", child: trip } });
-  await sees("ana: we leave at nine");
-  expect(shown()).toContain("1 message · ");
+  const row = await until(() => desktop.nodes().find((node) => node.do?.[0] === "opened" && node.do[2] === trip));
+  expect(row.in[0].in[0].s).toBe("trip");
+  await press(row.key);
+  await until(() => said("title") === "#terminal/trip", () => said("title"));
+  await press("#terminal");
 });
 
 test("a message after another of the same person says its time only with the mouse over it", async () => {
