@@ -65,6 +65,9 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.boat.type` | The size of the new machines, `"small"` |
 | `plugins.boat.idle_seconds` | How long an agent does nothing before its machine stops, 1800 |
 | `plugins.boat.url` | The address of the API of boat |
+| `plugins.containers.program` | The program of containers: `"docker"`, `podman`, `container`, or the path of one |
+| `plugins.containers.image` | What a new container is made from, `"node:24"` |
+| `plugins.containers.idle_seconds` | How long an agent does nothing before its container stops, 1800 |
 | `plugins.email.address` | The address of guri. It is needed |
 | `plugins.email.imap`, `plugins.email.smtp` | The servers that its mail arrives to and goes out from. They are needed |
 | `plugins.email.authserv` | The name of the server that checks who wrote, or a list. It is needed |
