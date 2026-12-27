@@ -248,7 +248,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
       group.rows.splice(at < 0 ? group.rows.length : at, 1, { id: NAMING, name: "", title: "", depth: group.rows[at]?.depth, naming: side.naming });
     }
     const rows = [...groups.flatMap((group) => [...group.heads, ...group.rows]), ...(where === "left" ? [person()] : [])];
-    const current = rows.indexOf(openIn(groups));
+    const current = rows.indexOf(openIn(groups, () => groupsAt(where === "left" ? "right" : "left", false)));
     const found = rows.findIndex(({ id }) => id === side?.id);
     const chosen = focused ? [found, current, 0].find((one) => one >= 0 && one < rows.length) ?? -1 : -1;
     return {

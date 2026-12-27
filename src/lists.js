@@ -119,14 +119,18 @@ export function createLists({ app, parts, channels, tree, work, isNew, go, view,
     });
   };
 
-  /** The row that is marked as the open one: the favorite that was opened, or the channel itself, or what it is inside of. */
-  function openIn(groups) {
+  /** The row that is marked as the open one: the favorite that was opened, or the channel itself, or what it is inside of. `others` gives the groups of the other side, where the favorite, or its channel, can be the one that is marked. */
+  function openIn(groups, others) {
     const rows = groups.flatMap((group) => [...group.heads, ...group.rows]);
-    const favorite = rows.find(({ apart, channel }) => apart === "favorite" && channel === state.channel);
-    if (favorite && !state.center && state.favorite === state.channel) return favorite;
+    const isFavorite = ({ apart, channel }) => apart === "favorite" && channel === state.channel;
+    const isThere = (check) => others().some((group) => group.rows.some(check));
+    const favorite = rows.find(isFavorite);
+    const isByFavorite = !state.center && state.favorite === state.channel;
+    if (favorite && isByFavorite) return favorite;
     const center = centerOpen();
     if (center) return rows.findLast((row) => row.link === center || (row.apart === "page" && row.id === state.channel));
-    return rows.find(({ id }) => id === state.channel) ?? groups.flatMap(({ rows: all, isOpen }) => all.filter((row) => !row.header && !row.naming && !row.apart && isOpen(row))).at(-1) ?? favorite;
+    if (isByFavorite && isThere(isFavorite)) return undefined;
+    return rows.find(({ id }) => id === state.channel) ?? groups.flatMap(({ rows: all, isOpen }) => all.filter((row) => !row.header && !row.naming && !row.apart && isOpen(row))).at(-1) ?? (favorite && !isThere(({ id }) => id === state.channel) ? favorite : undefined);
   }
 
   return { groupsAt, openIn };
