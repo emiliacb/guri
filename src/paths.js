@@ -228,10 +228,10 @@ export function createPaths(guri) {
         }
         const isNear = guri.tasks.isNear(guri.pathOf(channel, personOf(who)), who);
         const id = isNear ? guri.enter(channel, personOf(who)) : channelOf(channel, who);
-        const { id: asked, author, person } = askedIn(who.work.rows);
+        const { id: asked, author, person, content: { from } } = askedIn(who.work.rows);
         if (!String(text ?? "").trim()) throw new Error("text is missing");
         if (id === who.channel) throw new Error("to write in this channel just answer");
-        if (!isNear && !person && author === who.bot) throw new Error("a task cannot send another one");
+        if (!isNear && !person && author === who.bot && from !== who.channel) throw new Error("a task cannot send another one");
         guri.tasks.checkOpen(id);
         guri.tasks.checkChain(asked);
         guri.dispatch({ channel: id, author: who.bot, content: { text: String(text), sent: true, asked, from: isNear ? who.channel : undefined } });
@@ -256,8 +256,10 @@ export function createPaths(guri) {
     },
     /** It has no name: a /command waits for the turn to end. */
     "DELETE /channels/:channel/turn": {
-      by: "person", params: ["channel"], help: "stop what the bots are doing in a channel. What another person asked for, only the owner",
+      by: "person bot", params: ["channel"], help: "stop what the bots are doing in a channel. What another person asked for, only the owner, and a bot only a task that it opened",
+      call: "{channel}: stops a task that you opened, also in the middle of a command. It keeps its messages and its files. Ask it what you want to know with POST /channels/:channel/questions, and to let it go on send it a message.",
       run({ channel }, who) {
+        if (who.tool) return guri.tasks.stop(channel, who);
         const id = channelOf(channel, who);
         const here = [...guri.turns.values()].filter(({ work }) => work.channel === id).map(({ work, stop }) => ({ stop, ...askedIn(work.rows) }));
         const mine = here.filter(({ author, person }) => !person || [author, guri.owner()].includes(who.person));
@@ -379,8 +381,14 @@ export function createPaths(guri) {
 
     "GET /channels": {
       by: "person bot", help: "the channels that you are in and your private conversations, in the order of the sidebar, with what each one has",
-      call: "{}: the channels with what they have, and the statuses.",
-      run: (_, { person, starter = person, bot, channel, tool }) => tool ? JSON.stringify({ statuses: listStatuses(), channels: guri.channelsOf(starter).filter(({ path }) => guri.visible(bot, guri.channelPath(channel)).includes(path)).map((row) => ({ ...row, notifies: guri.attention.levelOf(starter, row.path) })) }) : seenBy(guri, person).rows.channel,
+      call: "{}: the channels with what they have, and the statuses. Also the tasks that you opened, each with its state and the ones that it waits for in task.",
+      run(_, who) {
+        const { person, starter = person, bot, channel, tool } = who;
+        if (!tool) return seenBy(guri, person).rows.channel;
+        const visible = guri.visible(bot, guri.channelPath(channel));
+        const channels = guri.channelsOf(starter).map((row) => ({ ...row, task: guri.tasks.ownOf(row.id, who), notifies: guri.attention.levelOf(starter, row.path) })).filter(({ path, task }) => task || visible.includes(path));
+        return JSON.stringify({ statuses: listStatuses(), channels });
+      },
     },
     "GET /channels/:channel": {
       by: "person", params: ["channel"], help: "a channel that you are in, or your private conversation with an agent, as @name: its id is in join",

@@ -2,6 +2,7 @@
  * The work of the agents, as the right sidebar shows it: the subchannels with a goal. A task is a channel with `task`, which the gateway
  * computes: here it is only put in its part, and the others with a goal have one of their own. The browser loads this file too.
  */
+import { when } from "./thread.js";
 import { byId, line, titleOf } from "./view.js";
 
 /** The parts by the state of what is in them, in their order. */
@@ -14,10 +15,10 @@ export const hasGoal = ({ name, goal }) => Boolean(goal) && name.includes("/");
 export const isOver = (task) => ["done", "archived"].includes(task?.state);
 /** Whether the goal of a task was met, also in one that was archived later. */
 export const isMet = (task) => isOver(task) && task.result !== undefined;
-const endOf = (task) => task.state === "done" ? "Goal met" : isMet(task) ? "Goal met, archived" : "Archived";
+const endOf = (task) => task.state === "done" ? "Goal met" : [isMet(task) ? "Goal met, archived" : "Archived", task.step].filter(Boolean).join(" ");
 
 /** The second line of a task: what it asks, how it ended, or what is being done and where. A screen can say the `step` its own way. */
-export function lineOf(task, said = task.step) {
+export function lineOf(task, said = task.until ? `${task.step} ${when(task.until)}` : task.step) {
   if (isOver(task)) return endOf(task);
   return task.state === "needs" ? task.needs?.text ?? "" : [said, task.host].filter(Boolean).join(" · ");
 }
@@ -98,7 +99,7 @@ export function workOf(places, agents, { only, folded = true } = {}) {
   const current = bots.includes(only) ? only : undefined;
   const needy = (name) => all.some(({ task }) => task.agent === name && task.state === "needs");
   const rowsIn = (part) => inTurn(all.filter(({ task }) => task.state === part)
-    .sort((a, b) => part === "waiting" ? a.id - b.id : isOver({ state: part }) ? b.task.since - a.task.since : a.task.since - b.task.since))
+    .sort((a, b) => part === "waiting" ? (a.task.until ?? 0) - (b.task.until ?? 0) || a.id - b.id : isOver({ state: part }) ? b.task.since - a.task.since : a.task.since - b.task.since))
     .filter(({ task }) => !current || task.agent === current)
     .map((place) => ({ ...place, agent: place.task.agent, title: titleIn(place), text: lineOf(place.task), part, news: part === "needs" }));
   const others = goals.filter((place) => !hasTask(place))

@@ -41,7 +41,6 @@ const RECONNECT_MS = 1_000;
  */
 export function createApp(where, { state, quit }) {
   const gateway = connect(where);
-  state.hosts ??= {}; // the place to run it that the person chose in each channel
   const rows = { channel: new Map(), agent: new Map(), status: new Map(), work: new Map(), view: new Map() }; // what the gateway said last, by id
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were taken back, which an answer on its way can still bring
@@ -208,6 +207,7 @@ export function createApp(where, { state, quit }) {
     }
     await listen();
     Object.assign(state, { person: hello.person, token: gateway.token });
+    state.hosts ??= {}; // the place to run it that the person chose in each channel. Not before: a page that has to log in forgets its state
     if (typeof state.channel !== "number") state.channel = null;
   }
 

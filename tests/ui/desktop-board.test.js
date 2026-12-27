@@ -82,3 +82,13 @@ test("a card goes to another column with the mouse and with the keys, and starts
   await until(() => inColumn("Blocked").includes("people can buy"));
   expect(provider.requests).toHaveLength(count);
 });
+
+test("one that waits for a time is in Blocked and in Waiting, with its time", async () => {
+  provider.at = { terminal: [[call("POST /tasks", { goal: "it was sent", text: "send it", name: "mail" })], "on its way"], "guri/emilia/mail": [[call("task/wait", { until: "2040-01-31T12:05" })], "later"] };
+  await press("#terminal");
+  await write("@guri send it");
+  await key("enter");
+  await sees("Waits until 31 Jan");
+  await press("Board");
+  await until(() => /mail.*Waits until 31 Jan/.test(inColumn("Blocked")));
+});

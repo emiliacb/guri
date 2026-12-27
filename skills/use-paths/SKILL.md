@@ -73,8 +73,9 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | task/done | bot | result, in a task whose goal is met |
 | task/failed | bot | why it cannot be |
 | task/ask | bot | questions, each with its text, why, many and options with a title and a note |
+| task/wait | bot | until, in UTC, like 2027-01-31T09:00. The task waits, and its agent is woken there at that time |
 | POST /channels/:channel/answers | person | id, the one in `needs`, and answers, one for each question: a text, a list, or null. Maybe host, as in POST /messages. A 409 if it asks another thing by now |
-| POST /channels/:channel/archive | person | Puts a task away, done or not, and stops it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again |
+| POST /channels/:channel/archive | person, bot | Puts a task away, done or not, and stops it. One that is not done takes the open tasks that it opened with it. What waits for one that is not done asks the person before it goes on. Writing in it opens it again. A bot only does it with the ones that it opened, when a person asks: channel is then a list of ids, all or none |
 | GET /channels | person, bot | The channels that they are in, with what each one has, and in `unseen` how many messages of others they have not seen, and in `failed` how many of those say that something could not be done. For a bot, with the statuses |
 | GET /channels/:channel | person | Returns its id in `join` |
 | POST /channels | person, bot | channel, and goal for one inside a private conversation with an agent, like @guri/trip, which is a task: without it, it is a 400. host is where the task runs, as in POST /messages. A bot opens those with POST /tasks. A bot creates it in its own name, and the screen goes there only with move |
@@ -118,7 +119,7 @@ A channel can be its id, its path, or @name for the private conversation with th
 
 A message whose text changed has in `edited` the `author` and the `at` of the last change, and how many `versions` there are.
 
-A channel that is a task has it in `task`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `waiting` or `done`, the `step` where it is, `since` when, the tasks that it `waits` for, its `result`, and what it `needs` from the person. TaskRow in src/tasks.js says it.
+A channel that is a task has it in `task`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `waiting` or `done`, the `step` where it is, `since` when, the tasks that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. TaskRow in src/tasks.js says it.
 
 `GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
 
