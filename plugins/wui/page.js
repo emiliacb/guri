@@ -1,5 +1,5 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { createApp, createNavigation, optionsHere } from "/ui.js";
+import { LINKS, createApp, createNavigation, optionsHere, pagesPath } from "/ui.js";
 import { addressOf, createAddress } from "./address.js";
 import { avatar } from "./avatar.js";
 import { createCenterPage } from "./center.js";
@@ -20,6 +20,7 @@ import { openMenu } from "./menu.js";
 import { askToNotify, notifyState, showNotifications } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
+import { createPagePreviews } from "./previews.js";
 import { createQuestionCard } from "./question.js";
 import { createQuotingBar } from "./quoting.js";
 import { createRecent } from "./recent.js";
@@ -346,6 +347,7 @@ function openChat(app) {
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
     channel = state.channel;
+    if (pagesPath(app)) field.completeWith(LINKS, createPagePreviews(app).options.request);
     const view = full ? undefined : navigation.center.shown();
     const covers = navigation.center.covers();
     [page.hidden, chat.hidden] = [!full, Boolean(full)];
@@ -433,7 +435,10 @@ function openChat(app) {
   });
   field.addEventListener("input", leave); // who writes wants to see it
   addEventListener("pagehide", save);
-  app.onReconnect = () => location.reload(); // the code of the page may be another one
+  app.onReconnect = async () => {
+    const now = await code();
+    if (now !== null && now !== await loaded) location.reload(); // without an answer it would be lost, and the next time it looks again
+  };
   app.onChange = () => {
     clearRead();
     redraw();
@@ -449,6 +454,8 @@ function openChat(app) {
 
 followKeyboard();
 document.addEventListener("touchstart", () => {}, { passive: true }); // without one, Safari on a phone does not apply :active
+const code = () => fetch("/").then(({ headers }) => headers.get("etag"), () => null);
+const loaded = code(); // of what was loaded, and not of what is there after a long login
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
 const back = comeBack(app.call);

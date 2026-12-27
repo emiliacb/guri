@@ -1,12 +1,12 @@
 /** The conversation: its messages and the work of who answers. */
-import { answersOf, blocksOf, dayName, isAgent, machineLines, threadOf, when, withChats, writtenBy } from "/ui.js";
+import { answersOf, blocksOf, dayName, isAgent, machineLines, pagesOf, pagesPath, threadOf, when, withChats, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
 import { drawQuoted } from "./quoting.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
-import { messageNodes } from "./markdown.js";
+import { linkPages, messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { drawTogether } from "./chats.js";
 import { createPagePreviews } from "./previews.js";
@@ -61,8 +61,13 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
   drawQuoted(quoted, quote);
   answers.hidden = !thread;
   if (thread && isNew(node, "thread", thread.count)) answers.replaceChildren(icon("message", { size: 13 }), answersOf(thread));
+  const isLinked = !child && text?.includes("[[") && pagesPath(app);
+  const pages = isLinked ? pagesOf(app) : undefined;
   if (together) drawTogether(words, together, app);
-  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker }, previews)));
+  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker, pages?.map(({ link }) => link)])) {
+    words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker }, previews)));
+    if (isLinked) linkPages(words, pages);
+  }
 }
 
 /**
@@ -155,7 +160,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     const queued = new Set(work.queued(state.channel).map(({ id }) => id));
     const list = app.messages(state.channel).filter(({ id }) => !queued.has(id)).map((message) => ({ ...message, waiting: false }));
     const blocks = blocksOf(withChats(threadOf(list, Boolean(doing))), Boolean(doing));
-    drawEmpty(!blocks.length && !queued.size);
+    drawEmpty(!app.loading(state.channel) && !blocks.length && !queued.size);
     turns.draw(blocks, {
       make({ type, at }) {
         if (type === "message" || type === "chats") return messageNode();
@@ -255,6 +260,9 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     else if (pressed.act === "together") {
       const { id } = pressed.closest(".message").message;
       if (!unfolded.delete(id)) unfolded.add(id);
+      on.redraw();
+    } else if (pressed.act === "run" && pressed.to !== undefined) {
+      navigation.center.follow(pressed.to);
       on.redraw();
     } else if (pressed.act === "say") on.say(pressed.textContent);
   });
