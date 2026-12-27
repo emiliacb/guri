@@ -1,5 +1,5 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { EMBEDS, LINKS, createApp, createNavigation, optionsHere, pagesPath } from "/ui.js";
+import { EMBEDS, LINK, LINKS, createApp, createNavigation, optionsHere, pagesPath } from "/ui.js";
 import { addressOf, createAddress } from "./address.js";
 import { avatar } from "./avatar.js";
 import { createBeside } from "./beside.js";
@@ -363,6 +363,7 @@ function openChat(app) {
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
   const toasts = createToasts(state, navigation);
+  const away = Object.assign(element("div", "did", element("span"), Object.assign(element("button", "", "Retry"), { type: "button" })), { role: "status", hidden: true });
 
   function fillSidebars() {
     const home = button("start", "start", element("b", "", "guri"));
@@ -434,7 +435,10 @@ function openChat(app) {
     stickers.update();
     places.update();
     dialogs.update();
-    toasts.update(Boolean(navigation.small()?.place));
+    toasts.update(Boolean(app.link || navigation.small()?.place));
+    away.hidden = !app.link;
+    away.firstChild.textContent = LINK[app.link] ?? "";
+    away.lastChild.hidden = app.link !== "lost";
     full?.update(of);
     if (changes && full) full.focus();
     else if (!navigation.small() && (changes || (!full && hadKeys && (document.activeElement === document.body || !document.activeElement.checkVisibility())))) focusField(); // what had them is not there anymore
@@ -503,6 +507,8 @@ function openChat(app) {
     redraw();
   };
 
+  document.body.append(away);
+  away.lastChild.addEventListener("click", () => app.retry());
   door.remove();
   addTooltip();
   fillSidebars();

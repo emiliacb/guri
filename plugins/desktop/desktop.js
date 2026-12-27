@@ -3,15 +3,17 @@ import { hostname } from "node:os";
 import { createApp, invitationOf, waysOf } from "guri/ui";
 import { createChat } from "./chat.js";
 import { COLORS } from "./colors.js";
+import { col, row, text } from "./elements.js";
 import { ICONS } from "./icons.js";
 import { doorTree } from "./login.js";
 import { createSession } from "./session.js";
-import { startWindow } from "./window.js";
+import { SPEAKS, buildProgram, startWindow } from "./window.js";
 
 /**
  * @param {object} host what openUi() gives, and what the tests change: the keychain, the window and what to do when it closes
  */
-export async function open({ url, unix, plugins, image, goOut, saved, save, state: kept, secrets = Bun.secrets, start = startWindow, leave = () => process.exit(0) }) {
+export async function open({ url, unix, plugins, image, goOut, saved, save, state: kept, secrets = Bun.secrets, start = startWindow, build = buildProgram, leave = () => process.exit(0) }) {
+  if (kept.updating || (kept.window && kept.window.speaks !== SPEAKS && !await update())) return () => {};
   const window = kept.window ??= start({ root: plugins?.root });
   const session = createSession(secrets, unix ?? url);
   let chat;
@@ -20,6 +22,23 @@ export async function open({ url, unix, plugins, image, goOut, saved, save, stat
   let code; // of an invitation
   let empty; // there is no owner yet
   let trying = new AbortController(); // the last login, which another one takes the place of while it waits for the browser
+
+  /**
+   * The program that is open is the one of other code, and would draw what it does not know: it only says that it is updating, and another
+   * one takes its place with what was half written.
+   */
+  async function update() {
+    const old = kept.window;
+    const say = (words) => old.show("over", col({ pin: [0, 0, 0, 0] }, row({ pin: [60, 0, null, 0], center: true }, row({ px: 14, py: 9, radius: 11, fill: "raised", border: "line", role: "status", label: words }, text(words, { size: 13.5, color: "quiet", wrap: true, maxw: 420 })))));
+    say("Updating guri…");
+    kept.updating = true; // a change that arrives while it builds does not build again
+    try { await build(); } catch (error) { return say(`Could not update guri: ${error.message}`); } finally { delete kept.updating; }
+    kept.draft = old.field("draft");
+    old.onEnd = () => {};
+    old.close();
+    kept.window = undefined;
+    return true;
+  }
 
   function showDoor(how = {}) {
     door = how;
@@ -136,6 +155,8 @@ export async function open({ url, unix, plugins, image, goOut, saved, save, stat
   };
   window.send({ theme: COLORS, icons: ICONS });
   await comeBack();
+  if (kept.draft?.text && chat) window.write("draft", kept.draft.text, kept.draft.before);
+  delete kept.draft;
 
   return () => {
     trying.abort();

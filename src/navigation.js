@@ -384,6 +384,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     return author && !center.covers() ? [{ text: title ? `Writing ${title}` : `Changing what ${author === state.person ? "you" : author} wrote` }, ...hints({ enter: "saves", escape: "leaves it as it was" })] : center.ways();
   }
 
+  /** What did not reach the gateway goes back to the field. */
+  const send = (text, quoted) => app.send(text, state.channel, quoted).then((sent) => {
+    if (sent === false) field.set([text, field.text()].filter(Boolean).join("\n"));
+    if (sent === false && quoted) state.quoting = quoted;
+  });
+
   /** What was written goes to who has asked for it, or to the conversation. */
   function submit(text) {
     if (!secrets.asking()) Object.assign(state, { notice: "", scroll: 0 });
@@ -391,6 +397,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (editing.now()) return void editing.save(text);
     if (text === "/quit") return app.quit();
     if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
+    if (app.link && text) return void (field.set(text), redraw()); // it waits in the field for the gateway
     try {
       const place = readPlace(text);
       const { title, missing } = (state.hosts[state.channel ?? state.to] && app.host(state.channel ?? state.to)) || {};
@@ -405,7 +412,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
         if (question.shown()) return void (field.set(text), redraw()); // nobody answers what they have not seen
       }
       if (text && !place && !text.startsWith("/") && !quoted && question.submit(text)) return redraw();
-      if (text) app.send(text, state.channel, quoted);
+      if (text) send(text, quoted);
     } catch (error) {
       field.set(text);
       warn(error);
@@ -422,7 +429,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       go(state.to);
       if (question.shown()) return redraw();
     }
-    app.send(text, state.channel, field.text() ? undefined : quoting.take());
+    send(text, field.text() ? undefined : quoting.take());
     redraw();
   }
 

@@ -438,6 +438,7 @@ export async function openUi(name, dir, url) {
   let stop = await open();
 
   async function reload() {
+    try { await connect(host).call("GET /health"); } catch { return changed(); } // the screen stays as it is until there is a gateway
     try {
       await plugins.forget();
       const next = await prepare();
