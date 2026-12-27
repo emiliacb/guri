@@ -124,7 +124,7 @@ export function scrolled(lines, height, followed, place) {
   if (at >= 0 && place.id !== followed.id) {
     const start = lines.slice(0, at).flatMap(({ rows: before }) => before).length;
     const end = lines.slice(0, lines.findLastIndex(({ index }) => index === followed.index) + 1).flatMap(({ rows: inside }) => inside).length;
-    place.top = Math.min(at <= 1 ? 0 : start, Math.max(place.top ?? 0, end - height));
+    place.top = String(followed.index).startsWith("heading ") ? start : Math.min(at <= 1 ? 0 : start, Math.max(place.top ?? 0, end - height)); // a title of a page goes to the top
   }
   place.id = followed.id;
   place.top = Math.max(0, Math.min(place.top ?? 0, rows.length - height));
@@ -153,8 +153,7 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
     const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };
     if (row.back) return { row, index, rows: [rootRow(row, how, width, does(row, index), seek)] };
     if (row.bottom) return { row, index, rows: [itemRow(row, how, width, { ...does(row, index), wheel: (step) => { below.top += step * 3; } })] };
-    const starts = row.starts ? [paint(90, fit(` ${row.starts}`, inner))] : [];
-    return { row, index, rows: row.part === "chat" ? [talkRow(row, how, width, does(row, index))] : isJob ? jobRows({ ...row, color }, how, width, does(row, index)) : [...starts, itemRow({ ...row, color }, how, width, does(row, index))] };
+    return { row, index, rows: row.part === "chat" ? [talkRow(row, how, width, does(row, index))] : isJob ? jobRows({ ...row, color }, how, width, does(row, index)) : [itemRow({ ...row, color }, how, width, does(row, index))] };
   });
   const isFoot = ({ row }) => row.apart === "me";
   const hasPages = rows.some(({ apart }) => apart === "page"); // and then the links move with the list, to have the pages below theirs

@@ -1,13 +1,13 @@
-footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; }
+footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 4px; }
 
-#where { display: flex; align-items: center; height: 24px; margin: 0 0 6px -4px; color: var(--quiet); font-size: 13px; white-space: nowrap; }
-.place { display: flex; align-items: center; gap: 4px; min-width: 0; height: 24px; padding: 0 6px; border-radius: 6px; color: var(--text); font-weight: 500; }
+#where { display: flex; align-items: center; height: 24px; margin-left: -6px; color: var(--quiet); font-size: 13px; white-space: nowrap; }
+.place { display: flex; align-items: center; gap: 4px; min-width: 0; height: 24px; padding: 0 6px; border-radius: 6px 6px 0 0; color: var(--text); font-weight: 500; } /* it rests on the straight corner of the field */
 .place span { overflow: hidden; text-overflow: ellipsis; }
 .place .icon { color: var(--quiet); }
 .place.none { color: var(--quiet); font-weight: 400; }
-#tools [hidden] { display: none; }
-:is(#where, #tools) ui-tooltip-trigger { min-width: 0; }
-.ways { overflow: hidden; margin-left: 8px; font-size: 12px; text-overflow: ellipsis; }
+#under [hidden] { display: none; }
+#under ui-tooltip-trigger { min-width: 0; }
+.ways { overflow: hidden; text-overflow: ellipsis; }
 [data-by="pointer"] .ways { display: none; }
 
 /* ─── While no conversation is open ─── */
@@ -65,36 +65,25 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; 
   #question .option span { white-space: normal; }
 }
 
-#waiting { max-height: calc(var(--height) * 0.3); margin: 0 10px -1px; overflow: hidden auto; border: 1px solid var(--line); border-radius: 10px 10px 0 0; background: var(--side); color: var(--quiet); font-size: 13px; scrollbar-width: thin; }
-.wait { display: flex; align-items: center; gap: 2px; min-height: 36px; padding: 0 6px 0 4px; }
-.wait + .wait { border-top: 1px solid var(--line); }
-.wait small { flex: none; padding: 0 6px; font-size: 12px; }
-.wait small:empty, .wait .words b:empty { display: none; }
-.wait .words { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; min-height: 36px; padding: 0 6px; border-radius: 6px; }
-.wait .words small { flex: none; font-size: 12px; }
-.wait .words .said { color: var(--text); }
-.wait .words b { flex: none; font-weight: 600; }
-.said { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wait .words[aria-expanded="true"] { align-items: start; padding-block: 8px; }
-.wait .words[aria-expanded="true"] .said { overflow-wrap: anywhere; white-space: pre-wrap; }
-
-#box { position: relative; border: 1px solid var(--strong); border-radius: 14px; background: var(--raised); box-shadow: 0 1px 3px rgb(0 0 0 / 0.06); transition: border-color 150ms ease; }
+#box { position: relative; display: grid; grid-template-columns: calc(var(--words) - 1px) minmax(0, 1fr) auto; align-items: end; border: 1px solid var(--strong); border-radius: 0 14px 14px; background: var(--raised); box-shadow: 0 1px 3px rgb(0 0 0 / 0.06); transition: border-color 150ms ease; }
 #box:focus-within { border-color: color-mix(in srgb, var(--faint) 45%, var(--strong)); }
-#quoting { display: flex; align-items: center; gap: 4px; padding: 8px 8px 0 14px; }
+#quoting { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; padding: 8px 8px 0 calc(var(--words) - 1px); }
 #quoting .quoted { flex: 1; min-width: 0; max-width: none; margin: 0; }
 #quoting .icon-button { flex: none; --icon-button: 26px; }
 #quoting[hidden] { display: none; }
-@media (max-width: 759.98px), (pointer: coarse) { #quoting .icon-button { --icon-button: 40px; } #quoting { padding: 8px 4px 0 14px; } }
-#field { display: block; width: 100%; min-height: 24px; max-height: min(var(--height) * 0.4, 320px); padding: 12px 14px 4px; border: 0; outline: 0; resize: none; background: none; color: inherit; font: inherit; font-size: 15px; line-height: 1.5; caret-color: var(--accent); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
+@media (max-width: 759.98px), (pointer: coarse) { #quoting .icon-button { --icon-button: 40px; } #quoting { padding-right: 4px; } }
+#field { position: relative; grid-column: 2; display: block; width: 100%; min-height: 46px; max-height: min(var(--height) * 0.4, 320px); padding: 11.75px 6px 11.75px 0; border: 0; outline: 0; resize: none; background: none; color: inherit; font: inherit; font-size: 15px; line-height: 1.5; caret-color: var(--accent); scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 #field.rubric { overflow: hidden auto; --rubric-accent: var(--accent); --rubric-quiet: var(--quiet); --rubric-fill: color-mix(in srgb, var(--text) 8%, transparent); --rubric-line: var(--line); --markdown-heading-1: 1.13em; --markdown-heading-2: 1.13em; --markdown-heading-3: 1em; --markdown-heading-4: 1em; --markdown-heading-6: 1em; }
-#field.rubric-empty::before { float: none; position: absolute; right: 14px; left: 14px; overflow: hidden; height: auto; text-overflow: ellipsis; white-space: nowrap; }
+#field.rubric-empty::before { float: none; position: absolute; right: 6px; left: 0; overflow: hidden; height: auto; text-overflow: ellipsis; white-space: nowrap; }
 #field::placeholder { overflow: hidden; color: var(--quiet); opacity: 1; text-overflow: ellipsis; white-space: nowrap; }
 [data-by="keys"] nav:has(.chosen) ~ #conversation #field { caret-color: transparent; }
 
-#tools { position: relative; display: flex; align-items: center; gap: 2px; padding: 4px 8px 8px; }
-#tools .host.missing { color: var(--bad); }
-.space { flex: 1; }
-.later { margin-right: 8px; color: var(--quiet); font-size: 12px; }
+#box .add { grid-column: 1; grid-row: 2; margin: 0 0 calc((46px - var(--icon-button)) / 2) 7px; }
+#box .send { grid-column: 3; grid-row: 2; margin: 0 7px 7px 0; }
+#box #field { grid-row: 2; }
+#under { position: relative; display: flex; align-items: center; gap: 8px; min-height: 28px; margin-top: 2px; color: var(--quiet); font-size: 12px; white-space: nowrap; }
+#under > :first-child:not([hidden]) > * { margin-left: calc((17px - var(--icon-button)) / 2); } /* the icon, and not its button, is on the left line */
+#under .host.missing { color: var(--bad); }
 .send { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: var(--on); }
 .send.stops { background: var(--text); color: var(--back); }
 .send[aria-disabled="true"] { background: var(--selected); color: var(--quiet); }
@@ -104,12 +93,12 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; 
   .send:not([aria-disabled="true"], .stops):hover { background: color-mix(in srgb, var(--accent) 90%, var(--text)); }
 }
 @media (max-width: 759.98px), (pointer: coarse) {
-  .wait, .wait :is(.words, .link) { min-height: 40px; }
-  footer { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 4px 0 max(0px, 10px - var(--low)); }
+  footer { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; padding: 4px 0 max(0px, 4px - var(--low)); }
   footer > :not(#question) { flex: none; }
   #where, .place { height: 40px; }
-  #where { margin-bottom: 0; }
   .send { width: 40px; height: 40px; border-radius: 11px; }
-  #field { font-size: 16px; }
-  #tools { padding: 2px 6px 6px; }
+  #field { padding-block: 11px; font-size: 16px; }
+  #box .add { margin-left: 3px; }
+  #box .send { margin: 0 3px 3px 0; }
+  #under { min-height: 40px; }
 }

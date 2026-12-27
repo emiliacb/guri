@@ -1,4 +1,4 @@
-/* Rubric 2e368ffcf218096e9fb0dc2dfccfde61a05bdab8, MIT (rubric/LICENSE). Made by rubric/build.js */
+/* Rubric 50f003f95a3d8e0f005139e8e96b9976c0b97a3a, MIT (rubric/LICENSE). Made by rubric/build.js */
 .rubric {
   --rubric-accent: light-dark(#2563eb, #7aa7ff);
   --rubric-quiet: light-dark(#8a8a8a, #8c8c8c);
@@ -81,6 +81,8 @@
   transition: scale var(--rubric-time-press) cubic-bezier(0.23, 1, 0.32, 1);
 }
 .rubric-card:active { scale: 0.98; }
+/* What the program draws is as high as it is. */
+.rubric-card.rubric-drawn { display: block; width: auto; height: auto; overflow: visible; scale: 1; border: 0; border-radius: 0; background: none; cursor: auto; }
 .rubric-card::part(words) { flex: 1; min-width: 0; padding: 0.6em 0.9em; line-height: 1.4; }
 .rubric-card::part(title), .rubric-card::part(text) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; }
 .rubric-card::part(title) { -webkit-line-clamp: 1; font-weight: 600; }
@@ -139,9 +141,13 @@
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
   cursor: default;
 }
-.rubric-options > div { display: flex; gap: 1em; justify-content: space-between; padding: 0.15em 0.6em; border-radius: 5px; }
-.rubric-options > div > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rubric-options small { flex: none; max-width: 40%; color: var(--rubric-quiet); }
+.rubric-options > div { padding: 0.2em 0.6em; border-radius: 5px; line-height: 1.4; }
+.rubric-options > div > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rubric-options :is(small, p) { color: var(--rubric-quiet); font-size: 0.8em; }
+.rubric-options > .rubric-said > span { color: var(--rubric-quiet); font-size: 0.8em; }
+.rubric-options > .rubric-said > small { color: inherit; font-size: inherit; }
+/* It stays below the ones that scroll. */
+.rubric-options > p { position: sticky; bottom: -4px; margin: 4px -4px -4px; padding: 0.5em 0.9em; border-top: 1px solid var(--rubric-line); background: var(--rubric-back); line-height: 1.4; }
 .rubric-options > [aria-selected="true"] { background: var(--rubric-fill); }
 @media (hover: hover) { .rubric-options > div:hover { background: var(--rubric-fill); } }
 /* The size goes on the line and not on its words, so the line keeps its height when its marks hide. */

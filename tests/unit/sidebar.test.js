@@ -131,11 +131,24 @@ test("a click does the same, and the keys stay in the text", () => {
   expect(sides.isOpen()).toBe(false);
 });
 
-test("a subchannel without a goal is with the conversations, also if it was a chat, and one with a goal is at the right too", () => {
-  app.known.push({ id: 7, name: "@guri/chat", usual: "all", progress: chat("guri", "needs") }, { id: 8, name: "#sales/june", goal: "it is sold" });
+test("a subchannel without a goal is with the conversations, also if it was a chat, and one with a goal is at the right too, or only there with its news if a bot opened it", () => {
+  app.known.push({ id: 7, name: "@guri/chat", usual: "all", progress: chat("guri", "needs") }, { id: 8, name: "#sales/june", goal: "it is sold", byBot: true }, { id: 9, name: "#sales/july", usual: "all", goal: "it is sold" });
   app.state.channel = 8;
-  expect(titles("right")).toEqual(["june"]);
-  expect(titles()).toContain("june");
+  expect(titles("right")).toEqual(["june", "july"]);
+  app.state.channel = 9;
+  expect(titles()).toContain("july");
+  expect(titles()).not.toContain("june");
+  expect(sides.options("left", 9).flat().map(({ is }) => is)).toContain("rename");
+  app.fresh.add(9);
+  expect([sides.news(), sides.sidebar("right").rows[1].news]).toEqual([{ left: true, right: false }, undefined]);
+  app.fresh.delete(9);
+  app.state.channel = 8;
+  app.fresh.add(8);
+  expect([sides.news(), sides.sidebar("right").rows[0].news]).toEqual([{ left: false, right: true }, true]);
+  app.state.channel = 7;
+  expect(sides.near(1, true)).toBe(8);
+  app.fresh.delete(8);
+  app.state.channel = 8;
   sides.click("left", 6); // the row of @guri
   sides.enter("left", 6);
   sides.press("right");
@@ -243,16 +256,16 @@ test("the options of a channel with others inside look for one of them", () => {
 test("the pages of an open wiki are rows with a parent, which the arrows go in and out of", () => {
   app.known.push({ id: 10, name: "#wiki/trip/food", usual: "all" });
   const pages = [{ channel: 3, title: "Wiki", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }, { channel: 10, title: "Food", depth: 1 }];
-  app.view = (path) => (path === "GET /wiki" ? { pages, page: { channel: 4, outline: [{ title: "Flights", depth: 0 }] }, loaded: true } : { items: [], loaded: true });
+  app.view = (path) => (path === "GET /wiki" ? { pages, loaded: true } : { items: [], loaded: true });
   app.state.unfolded = {};
   app.state.channel = 4;
   let naming;
-  sides = createSidebars({ app, go() {}, view() {}, whole: true, mine: () => [], pages: { add() {}, naming: () => naming, run() {} } });
+  sides = createSidebars({ app, go() {}, view() {}, whole: true, mine: () => [], pages: { add() {}, naming: () => naming } });
   sides.enter("left");
   const goes = (key) => { sides.press(key); return chosen(); };
   expect(chosen()).toBe("Trip");
   expect([goes("right"), goes("left"), goes("left"), goes("left")]).toEqual(["Food", "Trip", "Trip", "Wiki"]);
-  expect([goes("down"), goes("right"), goes("right"), goes("down"), goes("left")]).toEqual(["Trip", "Trip", "Food", "Flights", "Trip"]); // a heading is in the page that is open
+  expect([goes("down"), goes("right"), goes("right")]).toEqual(["Trip", "Trip", "Food"]);
   expect(sides.sidebar("left").asks).toBe(false);
   naming = { inside: 4 };
   expect(sides.sidebar("left").asks).toBe(true);

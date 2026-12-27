@@ -64,7 +64,7 @@ test("a page is written in its place, and is read with its links", async () => {
 });
 
 test("a page is made from the list, alone or inside another one, and gets another name", async () => {
-  await click("#left .links ui-tooltip-trigger button");
+  await click("#left .links .act");
   await names("prices");
   await title("Prices");
   await click("#left .links .row .open", "Lisbon trip");
@@ -155,10 +155,13 @@ test("the headings of a page go to their place, and below it is who links to it"
   const lines = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n\n");
   await save("wiki/prices", `# Flights\n\n${lines}\n\n## Hotel\n\nFor the [[Lisbon trip]]\n\n${lines}`);
   await click("#left .links .row .open", "Prices");
-  await click("#left .links .row .open", "Hotel");
+  await has(".wiki .text h2", "Hotel");
+  await press("ArrowDown"); // the text
+  await press("ArrowUp"); // the last heading
+  await press("Enter", "\r");
   const top = 'Math.round(document.querySelector(".wiki .text h2").getBoundingClientRect().top - document.querySelector(".wiki").closest(".page").getBoundingClientRect().top)';
   await until(async () => { const at = await value(top); return at >= 0 && at < 60; }, "the heading is at the top");
-  await press("c", "c"); // a click went there, so nothing is chosen
+  await press("c", "c"); // it went there, so nothing is chosen
   await gone(".wiki .stop.chosen");
   await click("#left .links .row .open", "Lisbon trip");
   await click(".linked", "For the Lisbon trip");
@@ -168,17 +171,52 @@ test("the headings of a page go to their place, and below it is who links to it"
   await title("Where to eat");
 });
 
+test("the titles of a page are at its side, or behind a button, and the read one is marked", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await click("#left .links .row .open", "Prices");
+  await has(".outline h2", "On this page");
+  const reading = (name) => until(async () => await value('document.querySelector(".outline .reading")?.textContent') === name, `${name} is marked`);
+  await reading("Flights");
+  await value('document.querySelector(".wiki").closest(".page").scrollTop = 1e6');
+  await reading("Hotel");
+  await click(".outline-title", "Flights");
+  await reading("Flights");
+  for (const how of ["Live preview", "Source"]) {
+    await mode(how);
+    await click(".outline-title", "Hotel");
+    await reading("Hotel");
+    await click(".outline-title", "Flights");
+    await reading("Flights");
+  }
+  await writes();
+  await type("\n\n# Salt");
+  await has(".outline-title", "Salt"); // before it is saved
+  await click(".page-acts button", "Cancel");
+  await gone(".outline-title", "Salt");
+  await mode("Preview");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 900, height: 700, deviceScaleFactor: 1, mobile: false });
+  await click(".outline-button");
+  await has(".menu .item", "Hotel");
+  await press("Escape");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await click("#left .links .row .open", "Lisbon trip");
+  await title("Lisbon trip");
+  expect(await value('document.querySelector(".outline").hidden')).toBe(true);
+  await click("#left .links .row .open", "Where to eat");
+  await title("Where to eat");
+});
+
 test("the pages are found by what they say", async () => {
   await press("/");
   await has(".places .small");
   await type("for the lisbon");
-  await has(".option", "Prices");
+  await until(() => value('[...document.querySelectorAll(".places .option:has(mark)")].map((one) => one.children[1].textContent).join() === "Prices"'), "only that page is found"); // all of them are listed before
   await press("Enter");
   await title("Prices");
   await click(".find");
   await has(".places .option");
   await type("nowhere at all");
-  await until(() => value('[...document.querySelectorAll(".places .options > *")].map((one) => one.textContent).join() === "Create #nowhere at all"'), "there is none");
+  await until(() => value('[...document.querySelectorAll(".places .options > *")].map((one) => one.textContent).join() === "No results,Create nowhere at all"'), "there is none, and with the wiki open it would be a page");
   await press("Escape");
   await click("#left .links .row .open", "Lisbon trip");
   await click("#left .links .row .open", "Where to eat");
@@ -266,19 +304,19 @@ test("[[ completes the name of a page, with the keys and with the mouse", async 
   await writes();
   await cmd("selectAll");
   await type("See [[wher");
-  await has(".fits [aria-selected=true]", "Where to eat");
+  await has(".rubric-options [aria-selected=true]", "Where to eat");
   await press("Enter", "\r");
-  await gone(".fits button");
+  await gone(".rubric-options [role=option]");
   await type(" and [[");
-  await has(".fits button", "Prices");
+  await has(".rubric-options [role=option]", "Prices");
   await press("Escape");
-  await gone(".fits button");
+  await gone(".rubric-options [role=option]");
   await type("pri");
-  await has(".fits button", "Prices");
   for (const _ of "[[pri") await press("ArrowLeft");
-  await gone(".fits button");
   for (const _ of "[[pri") await press("ArrowRight");
-  await click(".fits button", "Prices");
+  await gone(".rubric-options [role=option]");
+  await type("c");
+  await click(".rubric-options [role=option]", "Prices");
   expect(await written()).toBe("See [[Where to eat]] and [[Prices]]");
   await saves();
   await mode("Preview");
@@ -326,7 +364,7 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   await has(".part .problem", "changed it while you were writing");
   expect(await seen()).toEqual(read);
   await type(" [[");
-  await has(".fits button");
+  await has(".rubric-options [role=option]");
   expect(await seen()).toEqual(read);
   await saves();
   await mode("Preview");
@@ -364,7 +402,7 @@ test("a narrow window shows the drawer while a new page gets its name in it", as
   await click('#header [aria-label="Show the left sidebar"]');
   await until(() => value('Math.round(document.querySelector("#left").getBoundingClientRect().left) === 0'), "the drawer is in its place");
   await Bun.sleep(300); // the drawer takes no click while it comes
-  await click("#left .links ui-tooltip-trigger button");
+  await click("#left .links .act");
   await has("#left .links .small");
   await names("in a drawer");
   await title("In a drawer");
@@ -382,7 +420,7 @@ test("the names that fit do not move a long page", async () => {
   const top = () => value(`document.querySelector(".writer").getBoundingClientRect().top`);
   const before = await top();
   await type("[");
-  await has(".fits button");
+  await has(".rubric-options [role=option]");
   expect(await top()).toBe(before);
   await press("Escape");
   await click(".page-acts button", "Cancel");

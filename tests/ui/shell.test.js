@@ -56,7 +56,7 @@ test("everything can be done with only the mouse", async () => {
   await type("@");
   await click(".option", "guri");
   await type("hi");
-  await click("#tools .send");
+  await click("#box .send");
   await until(async () => (await thread()).includes("hello, person"), "the answer");
 
   await click('#header [aria-label^="What to do"]');
@@ -74,14 +74,21 @@ test("the button stops the work, and what waits can be written again or removed"
   await write("@guri slow");
   await has("#thread .work", "bash");
   await write("@guri one more");
-  await has("#waiting", "one more");
-  await click("#waiting button", "Edit");
+  await has("#thread .message.waiting", "one more"); // below what the agent does, and gray
+  expect(await value('Boolean(document.querySelector("#thread .work").compareDocumentPosition(document.querySelector("#thread .message.waiting")) & 4)')).toBe(true);
+  await click("#thread .message.waiting .take");
   await until(() => value('document.querySelector("#field").value === "@guri one more"'), "it is in the field");
   await press("Enter", "\r");
-  await has("#waiting", "one more");
-  await click("#waiting button", "Remove");
-  await gone("#waiting button");
-  await click("#tools .send");
+  await has("#thread .message.waiting", "one more");
+  await write("@guri and another");
+  await has("#thread", "and another");
+  await until(() => value('document.querySelectorAll("#thread .message.waiting .message-acts:not([hidden]) .remove").length === 2'), "each one can be taken back");
+  await until(() => value('document.querySelectorAll("#thread .message.waiting .unseen-text:not([hidden])").length === 2'), "a screen reader hears that they wait");
+  await click("#thread .message.waiting .remove");
+  await until(() => value('document.querySelectorAll("#thread .message.waiting").length === 1'), "the first one is gone");
+  await click("#thread .message.waiting .remove");
+  await gone("#thread .message.waiting");
+  await click("#box .send");
   await gone("#thread .work");
 });
 

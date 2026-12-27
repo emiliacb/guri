@@ -74,7 +74,7 @@ test("the changes of a channel are in its options, only when there is one", asyn
 test("the keys choose a message, change it and show its changes", async () => {
   await control("x", 88);
   await has(".message.chosen", "the plan is short");
-  await has("#where .ways", "Enter changes it");
+  await has("#under .ways", "Enter changes it");
   await press("h", "h");
   await has(".change", "ana changed the text");
   await press("Escape");

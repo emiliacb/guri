@@ -2,7 +2,7 @@
 import { HOLD_MS, canPin } from "/ui.js";
 import { createAgents } from "./agents.js";
 import { avatar } from "./avatar.js";
-import { button, element } from "./element.js";
+import { button, element, named } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { createFoot } from "./foot.js";
 import { icon } from "./icon.js";
@@ -35,8 +35,8 @@ const allNode = () => element("div", "row channel nested all", button("open", "o
 /** The channel that has all the list, over it. */
 function rootNode() {
   const back = button("unfold", "act back", icon("chevron-left", { size: 16 }), newsDot());
-  return element("div", "row root", withHint(back, "Back", "←"), button("open", "open", element("span", "name")), element("span", "acts",
-    withHint(button("find", "act", icon("search", { size: 15 })), "Search inside"), withHint(button("create", "act", icon("plus", { size: 15 })), "New subchannel"), withHint(button("menu", "act", icon("more", { size: 15 })), "What to do with it", "⌃O")));
+  return element("div", "row root", named(back, "Back"), button("open", "open", element("span", "name")), element("span", "acts",
+    named(button("find", "act", icon("search", { size: 15 })), "Search inside"), named(button("create", "act", icon("plus", { size: 15 })), "New subchannel"), named(button("menu", "act", icon("more", { size: 15 })), "What to do with it")));
 }
 
 function updateRoot(node, { title, alert, unseen }) {
@@ -64,11 +64,11 @@ function updateHeader(node, { title, folded, count }) {
 const linkNode = ({ icon: name, title }) => element("div", "view-link", button("open", "open", element("span", "lead", icon(name, { size: 16 })), element("span", "name", title)), newsDot());
 
 /** The button that makes a page, on the link that has the pages below. */
-const addNode = () => withHint(button("adds", "act", icon("plus", { size: 15 })), "New page");
+const addNode = () => named(button("adds", "act", icon("plus", { size: 15 })), "New page");
 
 /** Gives the link its button, or takes it away. */
 function updateAdd(node, adds) {
-  const add = node.querySelector("ui-tooltip-trigger");
+  const add = node.querySelector(".act");
   if (!adds) add?.remove();
   else if (!add) node.append(addNode());
 }
@@ -77,7 +77,7 @@ function updateAdd(node, adds) {
 function sectionNode({ section, title, hint, start }, on) {
   const write = button("seek", "act", icon("plus", { size: 15 }));
   write.addEventListener("click", () => on.seek(write, start));
-  return Object.assign(element("div", "row plain", element("h2", "", title), withHint(write, hint)), { section });
+  return Object.assign(element("div", "row plain", element("h2", "", title), named(write, hint)), { section });
 }
 const SECTIONS = [
   { id: "page/channels", page: true, section: "channels", title: "Channels", hint: "Go to or create a channel", start: "#" },
@@ -109,8 +109,8 @@ function updateChannel(node, row, app) {
   dot.hidden = !hasNews;
   if (isNew(node, "acts", [actions, view, more, row.empty, phone.matches])) acts.replaceChildren(
     ...(phone.matches ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
-    ...(row.empty ? [] : [withHint(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it", "⌃O")]),
-    ...(more ? [withHint(button("unfold", "act turn", icon("chevron-right", { size: 15 })), "What is inside", "→")] : []),
+    ...(row.empty ? [] : [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")]),
+    ...(more ? [named(button("unfold", "act turn", icon("chevron-right", { size: 15 })), "What is inside")] : []),
   );
   acts.querySelector(".turn")?.setAttribute("aria-expanded", String(Boolean(unfolded)));
 }
@@ -216,8 +216,6 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
         if (row.apart === "page") {
           updateChannel(node, row, app);
           node.classList.toggle("chosen", at === chosen);
-          if (row.starts) node.dataset.starts = row.starts;
-          else delete node.dataset.starts;
           return;
         }
         node.querySelector(".news").hidden = !row.news;

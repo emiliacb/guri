@@ -1,0 +1,112 @@
+/**
+ * Where each part of the sidebars is for a person: at the left, at the right or hidden, in what order, and which ones are together, as tabs of one place.
+ * A part is a view of a plugin, by its path, or one of OWN. The gateway keeps it by person, and the browser loads this file too.
+ */
+
+/** The parts that guri has without any plugin. A `list` starts unfolded. */
+const OWN = [
+  { id: "favorites", title: "Favorites", icon: "star", list: true, side: "left" },
+  { id: "channels", title: "Channels", icon: "hash", list: true, side: "left" },
+  { id: "direct", title: "Direct messages", icon: "users", list: true, side: "left" },
+  { id: "agents", title: "Agents", icon: "bot", list: true, side: "right" },
+];
+export const LEAST_ROWS = 2;
+export const PLACES = ["left", "right", "hidden"];
+
+/**
+ * @typedef {{ left: string[][], right: string[][], hidden: string[][], on: string[], folded: Record<string, boolean>, rows: Record<string, number> }} Places the groups of each side, from the top. `on` has the tabs that are in front, and `rows` how many are seen of a part that does not show them all
+ * @typedef {{ side: string, i: number, join?: boolean }} Spot before the group at `i`, or with it. The part that goes there is not counted
+ * @typedef {{ part: string, side?: string, before?: string | null, with?: string, front?: boolean, folded?: boolean, rows?: number | null }} Change a spot says what it is next to and not its number, because another screen can have moved the rest
+ */
+
+/** Every part that there is, in the order that they have at first. */
+export const sidePartsOf = (views) => [...views.map(({ path, title, icon, kind = "list", short }) => ({ id: path, title, icon, kind, view: path, short: short ?? (kind === "board" ? undefined : path), list: false, side: "left" })), ...OWN];
+
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const listOf = (value) => Array.isArray(value) ? value : [];
+
+/**
+ * What a person has, with every part once. A new one goes next to the ones that are around it at first, and one that is not there now is left out.
+ * @param {any} saved a person can have written anything in config.json
+ * @param {{ id: string, side: string }[]} parts
+ * @returns {Places}
+ */
+export function arranged(saved, parts) {
+  const left = new Set(parts.map(({ id }) => id));
+  const kept = (check) => (value) => Object.fromEntries(Object.entries(isObject(value) ? value : {}).filter(([id, one]) => parts.some((part) => part.id === id) && check(one)));
+  const places = Object.fromEntries(PLACES.map((side) => [side, listOf(saved?.[side]).map((ids) => listOf(ids).filter((id) => left.delete(id))).filter((ids) => ids.length)]));
+  for (const [i, { id, side }] of parts.entries()) {
+    if (!left.has(id)) continue;
+    const [over, under] = [parts.slice(0, i), parts.slice(i + 1)].map((some) => some.map((one) => places[side].findIndex((ids) => ids.includes(one.id))).filter((at) => at >= 0));
+    places[side].splice(over.length ? over.at(-1) + 1 : under[0] ?? places[side].length, 0, [id]);
+  }
+  return {
+    ...places, on: listOf(saved?.on).filter((id) => parts.some((part) => part.id === id)),
+    folded: kept((one) => typeof one === "boolean")(saved?.folded), rows: kept((one) => Number.isInteger(one) && one >= LEAST_ROWS)(saved?.rows),
+  };
+}
+
+/** Each id that something saved has and its side, also the ones of a plugin that is off. */
+export const idsIn = (saved) => PLACES.flatMap((side) => listOf(saved?.[side]).flat().filter((id) => typeof id === "string").map((id) => ({ id, side })));
+
+export const frontOf = (ids, { on }) => ids.find((id) => on.includes(id)) ?? ids[0];
+export const isFolded = ({ id, list }, { folded }) => folded[id] ?? !list;
+
+/** @returns {Spot} */
+export function spotOf(places, id) {
+  const side = PLACES.find((one) => places[one].some((ids) => ids.includes(id)));
+  const i = places[side].findIndex((ids) => ids.includes(id));
+  return places[side][i].length > 1 ? { side, i, join: true } : { side, i };
+}
+
+export const without = (places, id) => ({
+  ...places, on: places.on.filter((one) => one !== id),
+  ...Object.fromEntries(PLACES.map((side) => [side, places[side].map((ids) => ids.filter((one) => one !== id)).filter((ids) => ids.length)])),
+});
+
+/** @param {Spot} spot @returns {Places} */
+export function moved(places, id, { side, i, join }) {
+  const next = without(places, id);
+  next[side] = join ? next[side].map((ids, at) => at === i ? [...ids, id] : ids) : next[side].toSpliced(i, 0, [id]);
+  return next;
+}
+
+/** Every spot that a part can go to, from the top of the left to the end of the right. */
+export const spotsFor = (places, id) => ["left", "right"].flatMap((side) => {
+  const rest = without(places, id)[side];
+  return [...rest.flatMap((_, i) => [{ side, i }, { side, i, join: true }]), { side, i: rest.length }];
+});
+
+/** What takes a part to a spot. @returns {Change} */
+export function changeTo(places, id, { side, i, join }) {
+  const [near = null] = without(places, id)[side][i] ?? [];
+  return join ? { part: id, with: near } : { part: id, side, before: near };
+}
+
+/** Does a change of a person. What a spot was next to can be somewhere else now: a tab goes with it, and the rest to the end of the side. */
+export function changed(places, { part, side, before, with: near, front, folded, rows }) {
+  let next = places;
+  if (near !== undefined) {
+    const { side: there, i } = spotOf(without(places, part), near);
+    next = moved(places, part, { side: there, i, join: true });
+  } else if (side) {
+    const at = without(places, part)[side].findIndex((ids) => ids.includes(before));
+    next = moved(places, part, { side, i: at < 0 ? without(places, part)[side].length : at });
+  }
+  if (front) {
+    const { side: there, i } = spotOf(next, part);
+    next = { ...next, on: [...next.on.filter((id) => !next[there][i].includes(id)), part] };
+  }
+  if (folded !== undefined) next = { ...next, folded: { ...next.folded, [part]: folded } };
+  if (rows !== undefined) next = { ...next, rows: Object.fromEntries(Object.entries({ ...next.rows, [part]: rows }).filter(([, count]) => count !== null)) };
+  return next;
+}
+
+/** Where a spot is, in words. */
+export function saysOf(places, id, { side, i, join }, titleOf) {
+  if (side === "hidden") return "hidden";
+  const rest = without(places, id)[side];
+  if (join) return `together with ${titleOf(rest[i][0])}${rest[i].length > 1 ? ` and ${rest[i].length - 1} more` : ""}`;
+  if (i < rest.length) return `above ${rest[i].map(titleOf).join(" and ")} in the ${side} sidebar`;
+  return rest.length ? `at the end of the ${side} sidebar` : `in the ${side} sidebar`;
+}
