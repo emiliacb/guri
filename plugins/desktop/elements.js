@@ -96,6 +96,8 @@ export const longField = (key, { problem, ...what }, save, cancel) => col({ key:
 export const pageField = (key, { problem, ...what }, save, cancel) => ({ ...longText(key, what, save, cancel), maxw: 600, minh: 3 * what.line, hint: "Write…" });
 export const lateNode = (key, { problem, ...what }) => col({ key: `late ${key}`, wide: true, gap: 8, minh: 26 }, problemNode(problem), what.fits.length > 0 && row({ gap: 8 }, fitNodes(key, what)));
 
+const mixed = (color, other, much) => `#${[1, 3, 5].map((at) => Math.round([color, other].reduce((sum, one, i) => sum + parseInt(one.slice(at, at + 2), 16) * (i ? 1 - much : much), 0)).toString(16).padStart(2, "0")).join("")}`;
+
 const AVATARS = { 16: 5, 18: 6, 20: 6, 26: 8, 34: 9 }; // the radius of each size
 
 /** The little animal of somebody: in a circle for a person and in a square for an agent. `svg` goes to the window apart. */
