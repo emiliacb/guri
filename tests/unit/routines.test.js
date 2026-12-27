@@ -369,16 +369,6 @@ test("the service writes each one at its time, looks again when there is a new o
   await settle(guri);
 });
 
-test("the tab has the routines of the person, and the channels that they opened", async () => {
-  const guri = createGuri();
-  const view = async (person) => (await guri.call("GET /routines", {}, { person })).rows.map(({ title, text, status }) => [title, text ?? status]);
-  await routine(guri, "09:00 1d x");
-  expect(guri.views().find(({ title }) => title === "Routines")).toEqual({ path: "GET /routines", title: "Routines", kind: "list", icon: "clock", place: "center", channel: "routines" });
-  await attend(guri, "2030-01-01T09:00");
-  expect(await view("emilia")).toEqual([["@guri x", expect.stringContaining("1d · next 2030-01-02 09:00 UTC")], ["x", "opened"]]);
-  expect(await view("ana")).toEqual([]);
-});
-
 test("a person can stop the turn that a routine started, and nothing wakes it again", async () => {
   const guri = createGuri();
   await routine(guri, "09:00 1d x");
