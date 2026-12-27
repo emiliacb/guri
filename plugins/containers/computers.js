@@ -1,5 +1,5 @@
 /**
- * The computers of the people, as the gateway sees them. The gateway cannot reach one, so `guri computer`, in computer.js, opens all the connections: a
+ * The computers of the people, as the gateway sees them. The gateway cannot reach one, so `guri join`, in computer.js, opens all the connections: a
  * stream where the gateway writes each job, and requests with what happened to them. A job is only a program, a turn or its end, and whose container it
  * is for: what the containers are like is said by the computer.
  *
@@ -70,7 +70,7 @@ export function addCode(_, { dir, person, url }) {
   const letters = [...crypto.getRandomValues(new Uint8Array(10))].map((byte) => LETTERS[byte % LETTERS.length]).join("");
   const code = `${letters.slice(0, 5)}-${letters.slice(5)}`;
   codes.set(code, { dir, person, until: Date.now() + CODE_MS });
-  const command = `guri computer --url ${url ?? "<the address of this gateway>"}`;
+  const command = `guri join ${url ?? "<the address of this gateway>"}`;
   return { code, copy: command, text: `${code} is the code, which works once, in ${CODE_MS / 60_000} minutes. It is asked for when you run this on the other computer, which needs guri, and docker, podman or the container of Apple: ${command}` };
 }
 
@@ -236,7 +236,7 @@ async function reach(who) {
         return link;
       }
       const left = end - Date.now();
-      if (left <= 0) throw new Fatal(`${computer.name} is away, so nothing ran. Open it and run guri computer there, or choose another place next to where you write`);
+      if (left <= 0) throw new Fatal(`${computer.name} is away, so nothing ran. Open it and run guri join there, or choose another place next to where you write`);
       await Promise.race([link.arrived.promise, stopped.promise, Bun.sleep(left)]);
     }
   } finally { who.signal?.removeEventListener("abort", stop); }

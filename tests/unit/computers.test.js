@@ -26,7 +26,7 @@ const codeOf = async (guri, person = "emilia") => (await guri.call("POST /comput
 const mine = async (guri, person = "emilia") => (await guri.call("GET /computers", {}, { person })).options.find(({ type }) => type === "list")?.items ?? [];
 const helps = async (guri) => (await mine(guri)).map(({ help }) => help).join();
 
-/** What `guri computer` does. `folder` is its ~/.guri, and `asked` counts the times that it asked for a code. */
+/** What `guri join` does. `folder` is its ~/.guri, and `asked` counts the times that it asked for a code. */
 async function connect(guri, code, { there = openContainers(), folder = newFolder(), unix, idle_seconds } = {}) {
   const computer = { there, folder, asked: 0, said: [] };
   const { openComputer } = await guri.plugins.load("containers");
@@ -215,12 +215,12 @@ test("a turn that somebody stops while the computer is away ends there when it i
   end(guri);
 }, 30_000);
 
-test("guri computer asks for the code in the terminal, and uses its own config.json", async () => {
+test("guri join asks for the code in the terminal, and uses its own config.json", async () => {
   const guri = openGateway();
   const there = openContainers();
   const folder = newFolder();
-  writeFileSync(join(folder, "config.json"), JSON.stringify({ plugins: { computer: { program: there.program } } }));
-  const program = Bun.spawn([process.execPath, join(import.meta.dir, "../../src/main.js"), "computer", "--url", guri.url, "--dir", folder], { stdin: new Blob([`${await codeOf(guri)}\n`]), stdout: "pipe", stderr: "inherit" });
+  writeFileSync(join(folder, "config.json"), JSON.stringify({ plugins: { join: { program: there.program } } }));
+  const program = Bun.spawn([process.execPath, join(import.meta.dir, "../../src/main.js"), "join", guri.url, "--dir", folder], { stdin: new Blob([`${await codeOf(guri)}\n`]), stdout: "pipe", stderr: "inherit" });
   await until(async () => await helps(guri) === "Connected", "it is there", 8_000);
   expect(await runs(guri, "echo hello")).toBe("hello");
   expect(there.boxes()).toHaveLength(1);

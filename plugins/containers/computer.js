@@ -1,6 +1,6 @@
 /**
- * What `guri computer --url <address>` does: it connects this computer to a gateway, and does what it says in a container for each agent. The gateway only
- * says the program and whose it is. The image, the program of containers and the rest are the ones of "computer" in the config.json of this computer.
+ * What `guri join <address>` does: it connects this computer to a gateway, and does what it says in a container for each agent. The gateway only
+ * says the program and whose it is. The image, the program of containers and the rest are the ones of "join" in the config.json of this computer.
  *
  * When the connection is cut the jobs go on, and what they said is sent again until the gateway has it.
  */
@@ -17,7 +17,7 @@ const MAX_CHARS = 2_000_000; // of what goes in one request, because the gateway
 const MAX_WAIT_MS = 60_000;
 const HERE = ["localhost", "127.0.0.1", "[::1]"];
 
-/** computer/ui/open. @returns {Promise<() => void>} what closes it */
+/** join/ui/open. @returns {Promise<() => void>} what closes it */
 export async function openComputer({ url, unix, settings, plugins, openTerminal, print = console.log }) {
   const { protocol, hostname: name } = new URL(url);
   if (!unix && protocol !== "https:" && !HERE.includes(name)) throw new Error("the gateway needs an address with https, because what the agents do goes through it");

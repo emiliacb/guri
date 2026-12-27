@@ -31,13 +31,13 @@ The gateway can be in a server, and the containers in the computer of each perso
 Each person then has "Add a computer" in Accounts, in the settings. It gives a code, and on the other computer, with guri and docker, podman or the container of Apple:
 
 ```sh
-guri computer --url https://guri.example.com
+guri join https://guri.example.com
 ```
 
 - It asks for the code only the first time. While it is open, "My computer" is one more place to choose, only for who added it. An agent stays in the computer where its files are.
 - The computer opens the connections, so nothing has to be open in it. The address needs `https`, except in the same computer.
 - If it goes away an agent waits for it for 3 minutes, and then says so. What was running goes on, and the gateway gets what it said when it is back.
-- The gateway says which program to run and for whom, and nothing else. The image and the rest are said by the computer, in `"plugins": { "computer": { "image": "node:24" } }` of its own `~/.guri/config.json`, with the same names as `containers`.
+- The gateway says which program to run and for whom, and nothing else. The image and the rest are said by the computer, in `"plugins": { "join": { "image": "node:24" } }` of its own `~/.guri/config.json`, with the same names as `containers`.
 - Disconnect it in the same place. Its containers stay in it, turned off after their time.
 
 What your agents do there, and so whoever has the gateway, reaches the network of that computer, as the next part says. Do not add a computer where that matters.
