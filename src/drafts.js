@@ -55,6 +55,9 @@ export function draftsOf(guri) {
   });
 }
 
+/** What a plugin does on its own only starts and ends with the gateway. From the source, the gateway opens again when a plugin changes. */
+const waitsFor = ({ plugins }, name) => plugins.packed && plugins.paths().some(({ plugin, path }) => plugin === name && OPENS.test(path));
+
 /** Moves folders, and moves them back if what comes after fails. */
 async function moving(guri, name, moves, check) {
   const made = [];
@@ -80,6 +83,7 @@ export async function useDraft(guri, name, version) {
   const { plugins } = guri;
   if (!NAME.test(name) || !existsSync(join(plugins.drafts, name))) throw new Fatal(`there is no draft called ${name}`, 404);
   const [draft, own, aside] = [join(plugins.drafts, name), join(plugins.own, name), join(plugins.drafts, `.${name}`)];
+  const waited = waitsFor(guri, name);
   await moving(guri, name, existsSync(own) ? [[own, aside], [draft, own], [aside, draft]] : [[draft, own]], async () => {
     if (versionOf(own) !== version) throw new Error("it changed since you looked at it. Look at it again");
     plugins.forgetOne(name);
@@ -88,9 +92,8 @@ export async function useDraft(guri, name, version) {
     for (const { path, plugin, function: run } of plugins.paths()) if (plugin === name && typeof code[run] !== "function") throw new Error(`${path} needs ${run}, and it does not export it`);
   });
   const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
-  const waits = plugins.packed && plugins.paths().some(({ plugin, path }) => plugin === name && OPENS.test(path));
   if (!on) return `${title} is there, but off. Turn it on here.`;
-  return [`${title} is on.`, keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, waits && "Part of it starts when the gateway opens again."].filter(Boolean).join(" ");
+  return [`${title} is on.`, keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, (waited || waitsFor(guri, name)) && "Part of it changes only when the gateway opens again."].filter(Boolean).join(" ");
 }
 
 /** Takes away one of the folder of the data. The included one with its name, if there is one, is used again. */
@@ -99,8 +102,9 @@ export async function takeAway(guri, name) {
   if (!plugins.isOwn(name)) throw new Fatal(plugins.has(name) ? `${name} comes with guri, so it can only be turned off` : `there is no plugin called ${name}`, plugins.has(name) ? 409 : 404);
   const draft = join(plugins.drafts, name);
   const to = existsSync(draft) ? `${draft}.${Date.now()}` : draft; // a newer one waits there
+  const waited = waitsFor(guri, name);
   await moving(guri, name, [[join(plugins.own, name), to]], () => {});
-  return `${name} is not used anymore. Its folder is ${to}.`;
+  return `${name} is not used anymore${waited ? ", but what it does on its own only ends when the gateway opens again" : ""}. Its folder is ${to}.`;
 }
 
 /** For the agents that run in another machine, which reach no file of guri. They only read and write what waits for a yes. */
