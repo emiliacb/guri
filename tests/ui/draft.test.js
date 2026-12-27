@@ -70,6 +70,22 @@ test("a name is completed in the middle of a text, and that can be undone", asyn
   await put("");
 });
 
+test("where nothing can be written, no key changes the draft", async () => {
+  await type("one");
+  await type(" two");
+  await value('document.querySelector("#field").readOnly = true');
+  await value('document.querySelector("#field").setSelectionRange(0, 3)');
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 });
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "x", code: "KeyX", windowsVirtualKeyCode: 88, modifiers: 4, commands: ["cut"] });
+  await enter({ modifiers: 8 });
+  await value('document.querySelector("#field").dispatchEvent(new ClipboardEvent("cut", { clipboardData: new DataTransfer(), cancelable: true, bubbles: true }))');
+  expect(await draft()).toBe("one two");
+  await value('document.querySelector("#field").readOnly = false');
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 });
+  expect(await draft()).not.toBe("one two");
+  await put("");
+});
+
 test("what is written goes on when the page is loaded again, and in the field of before if there is no editor", async () => {
   await type("a **draft**");
   await value("globalThis.isBefore = true; location.reload()");

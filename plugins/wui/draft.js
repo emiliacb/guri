@@ -15,10 +15,14 @@ function asField(root, editor) {
     return editor.note.byteOf({ line: before.length - 1, at: before.at(-1).length });
   }
 
-  root.addEventListener("beforeinput", (event) => {
+  for (const type of ["beforeinput", "cut", "drop"]) root.addEventListener(type, (event) => {
     if (!readOnly) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+  }, { capture: true });
+  root.addEventListener("keydown", (event) => {
+    const { key, metaKey, ctrlKey, shiftKey } = event;
+    if (readOnly && ((metaKey || ctrlKey) && /^[zy]$/i.test(key) || shiftKey && key === "Enter")) event.preventDefault(); // the editor writes with these alone
   }, { capture: true });
   Object.defineProperties(root, {
     value: { get: () => editor.written.text, set: (text) => editor.open(text) },
@@ -38,7 +42,6 @@ function asField(root, editor) {
       editor.settle();
       editor.select(byteOf(from), byteOf(to));
     },
-    select: () => root.setSelectionRange(0, root.value.length),
     insert(text) {
       editor.settle();
       const [from, to] = [editor.note.anchor, editor.note.head].sort((a, b) => a - b);
@@ -66,7 +69,6 @@ export function createDraft(area) {
     const hasKeys = document.activeElement === area;
     const { value, selectionStart, selectionEnd } = area;
     const editor = await createEditor(root, { core, text: value, onChange: () => { for (const [type, does] of heard) if (type === "input") does(); }, onEnter: () => !root.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true })) });
-    if (area.value !== value) editor.open(area.value);
     asField(root, editor);
     for (const { name, value: text } of area.attributes) if (!["rows", "style"].includes(name)) root.setAttribute(name, text);
     root.placeholder = area.placeholder;
