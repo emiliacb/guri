@@ -5,9 +5,9 @@ import { OFF, chosen, offered, tellAll } from "./summaries.js";
 /** The tasks of the person who looks, as cards in columns. The core has all that there is to know of them, in the `task` of each channel. */
 const COLUMNS = { "to do": "To do", "in progress": "In progress", blocked: "Blocked", done: "Done" };
 
-function cardOf({ id, path, goal, task: { agent, state, column, step, since, until, needs, result } }, { note, ...shown }) {
+function cardOf({ id, path, goal, task: { agent, state, column, step, since, until, needs, result, host } }, { note, ...shown }) {
   return {
-    id, agent, since, title: path.split("/").slice(2).join("/"), text: goal, note: note ?? needs?.text ?? (step || result), at: until, live: state === "working", ...shown,
+    id, agent, since, title: path.split("/").slice(2).join("/"), text: goal, note: note ?? needs?.text ?? ([step, step && host].filter(Boolean).join(" · ") || result), at: until, live: state === "working", ...shown,
     actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: id } }],
   };
 }
