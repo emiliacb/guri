@@ -30,10 +30,11 @@ function shownOf(guri, content, reads) {
   return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(Object.keys(images).length && { images }) };
 }
 
-/** Asks the plugin that has the machines of the bots what each one does now, and keeps what it says in `guri.machines`. */
+/** Asks the plugins that have the machines of the bots what each one does now, which is kept in `guri.machines`, and who can use them. */
 export async function readMachines(guri) {
   try {
     guri.machines = await guri.call("agent/machines");
+    await guri.hosts.readPeople();
     guri.onChange();
   } catch (error) { if (!guri.stopped) console.error(`agent/machines: ${error.message}`); }
 }

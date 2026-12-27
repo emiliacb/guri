@@ -1,0 +1,145 @@
+/**
+ * What `guri computer --url <address>` does: it connects this computer to a gateway, and does what it says in a container for each agent. The gateway only
+ * says the program and whose it is. The image, the program of containers and the rest are the ones of "computer" in the config.json of this computer.
+ *
+ * When the connection is cut the jobs go on, and what they said is sent again until the gateway has it.
+ */
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
+import { dirname, join } from "node:path";
+import { Fatal } from "guri";
+import { list, run, turn } from "./containers.js";
+
+const BEAT_MS = 15_000;
+const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
+const REQUEST_MS = 60_000;
+const MAX_WAIT_MS = 60_000;
+const HERE = ["localhost", "127.0.0.1", "[::1]"];
+
+/** computer/ui/open. @returns {Promise<() => void>} what closes it */
+export async function openComputer({ url, unix, settings, plugins, openTerminal, print = console.log }) {
+  const { protocol, hostname: name } = new URL(url);
+  if (!unix && protocol !== "https:" && !HERE.includes(name)) throw new Error("the gateway needs an address with https, because what the agents do goes through it");
+  const dir = join(dirname(plugins.own), "computer", new Bun.CryptoHasher("sha256").update(url).digest("hex").slice(0, 12)); // one for each gateway, because their channels have the same numbers
+  const saved = join(dir, "token.json");
+  const closed = new AbortController();
+  const open = crypto.randomUUID();
+  /** @type {Map<string, { stop: AbortController, n: number, muted?: boolean }>} */
+  const jobs = new Map();
+  let events = []; // that the gateway does not have yet
+  let sending;
+
+  async function ask(path, input, signal = AbortSignal.timeout(REQUEST_MS)) {
+    const response = await fetch(url + path, { unix, method: "POST", redirect: "error", headers: { "content-type": "application/json" }, body: JSON.stringify(input), signal: AbortSignal.any([signal, closed.signal]) }); // the token is only for this gateway
+    if (response.ok) return response;
+    const { error } = await response.json().catch(() => ({}));
+    throw Object.assign(new Error(error ?? `the gateway answered ${response.status}`), { status: response.status });
+  }
+
+  async function enter() {
+    const terminal = openTerminal();
+    const code = await terminal.ask("The code, from the accounts of your settings in guri: ");
+    terminal.close();
+    const { token } = await (await ask("/computers", { code, name: hostname().replace(/\.local$/, "") })).json();
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(`${saved}.new`, JSON.stringify({ token }), { mode: 0o600 });
+    renameSync(`${saved}.new`, saved);
+    return token;
+  }
+  const token = existsSync(saved) ? JSON.parse(readFileSync(saved, "utf8")).token : await enter();
+
+  const whoOf = ({ bot, channel, person } = {}, signal) => ({ dir, settings, bot, channel, person, signal, call: async () => void send() });
+  const machines = () => list(undefined, whoOf());
+
+  /** Sends what the gateway does not have, one request at a time. It is also what says that this computer is here. */
+  function send() {
+    sending ??= (async () => {
+      await Bun.sleep(0); // so what is said at once goes together
+      const now = events;
+      const { unknown } = await (await ask("/computers/results", { token, events: now, machines: machines() })).json();
+      events = events.slice(now.length);
+      for (const id of unknown) if (jobs.has(id)) jobs.get(id).muted = true; // of a gateway that closed: a turn goes on, and the next one finds it
+    })().catch(() => {}).finally(() => { // it goes again with the next thing to say, or with the next beat
+      const left = events.length;
+      sending = undefined;
+      if (left && connected) setTimeout(send, 0);
+    });
+    return sending;
+  }
+  let connected = false;
+
+  async function work({ job: id, isTurn, program, ...whose }) {
+    if (jobs.has(id)) return;
+    const job = { stop: new AbortController(), n: 0 };
+    jobs.set(id, job);
+    const say = (what) => {
+      if (job.muted) return;
+      events.push({ job: id, n: ++job.n, ...what });
+      send();
+    };
+    const who = whoOf(whose, job.stop.signal);
+    try {
+      say({ ran: await (isTurn ? turn({ command: program.command, heard: (line) => say({ line }) }, who) : run(program, who)) });
+    } catch (error) {
+      say({ error: { message: error.message, fatal: error instanceof Fatal } });
+    }
+    jobs.delete(id);
+  }
+
+  /** Listens to what the gateway wants until the connection is cut. */
+  async function listen() {
+    const silent = new AbortController();
+    const waiting = new Set([...jobs.keys(), ...events.map(({ job }) => job)]);
+    const response = await ask("/computers/stream", { token, open, jobs: [...waiting] }, silent.signal);
+    let timer;
+    const heard = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => silent.abort(new Error("the gateway went silent")), SILENT_MS);
+    };
+    heard();
+    connected = true;
+    print("Connected. Your agents can run in this computer while this is open.");
+    send();
+    try {
+      let rest = "";
+      for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+        heard();
+        const parts = (rest + chunk).split("\n\n");
+        rest = parts.pop();
+        for (const part of parts.filter((one) => one.startsWith("data: "))) {
+          const order = JSON.parse(part.slice(6));
+          if (order.stop) jobs.get(order.stop)?.stop.abort(new Error("it was stopped"));
+          else work(order);
+        }
+      }
+    } finally {
+      clearTimeout(timer);
+      connected = false;
+    }
+  }
+
+  async function stay() {
+    for (let tries = 0; !closed.signal.aborted; tries++) {
+      const began = Date.now();
+      const error = await listen().then(() => new Error("the gateway closed the connection"), (failed) => failed);
+      if (closed.signal.aborted) return;
+      if (error.status === 401) {
+        renameSync(saved, `${saved}.old`);
+        for (const { stop } of jobs.values()) stop.abort(error);
+        return print("This computer was disconnected in the settings of guri. To add it again, run this with a new code.");
+      }
+      if (Date.now() - began > MAX_WAIT_MS) tries = 0;
+      const wait = Math.min(1_000 * 2 ** tries, MAX_WAIT_MS);
+      print(`Not connected, trying again in ${wait / 1_000} s: ${error.message}`);
+      await Bun.sleep(wait);
+    }
+  }
+
+  machines(); // the ones that were on when this closed stop after their time
+  const beat = setInterval(send, BEAT_MS);
+  stay().finally(() => clearInterval(beat));
+  return () => {
+    clearInterval(beat);
+    closed.abort();
+  };
+}

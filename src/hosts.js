@@ -1,6 +1,6 @@
 /**
  * Where the programs of the bots run. Each environment is a host: `host/<name>/run`, which any plugin can add, with its `title`, and next to it
- * `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, and `wake` and `list` if it has machines that start and stop. The core has `here`, the computer of the gateway.
+ * `people`, who can use it now, if it is not everybody, `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, and `wake` and `list` if it has machines that start and stop. The core has `here`, the computer of the gateway.
  *
  * What a message asks for runs in the host that it says, in `content.host`, and so does all that comes from it. If that host fails or is not there
  * anymore nothing runs: it never goes to another one by itself.
@@ -14,20 +14,21 @@ import { readMachines } from "./rows.js";
 const HERE = "here";
 const NAME = /^host\/([^/]+)\/run$/;
 
-/** @typedef {{ name: string, title: string, owner?: boolean, missing?: string }} Host `owner` if only the owner can use it, and `missing` why it cannot be used now */
+/** @typedef {{ name: string, title: string, owner?: boolean, people?: string[], missing?: string }} Host `owner` if only the owner can use it, `people` who can if it is not everybody, and `missing` why it cannot be used now */
 
 /** @param {import("./guri.js").Guri} guri */
 export function createHosts(guri) {
+  let people = new Map(); // by host
   const personOf = ({ starter, person }) => starter ?? person;
   /** @returns {Host[]} */
   const all = () => [...guri.paths.values()].filter(({ path }) => NAME.test(path)).map(({ path, title, owner, key }) => {
     const [, name] = path.match(NAME);
-    return { name, title: title ?? name, owner, missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : undefined };
+    return { name, title: title ?? name, owner, people: people.get(name), missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : undefined };
   });
   const find = (name) => all().find((one) => one.name === name);
   const titleOf = (name) => find(name)?.title ?? name;
   /** The ones that a person can use. */
-  const of = (person) => all().filter(({ owner }) => !owner || person === guri.owner());
+  const of = (person) => all().filter(({ owner, people: some }) => (!owner || person === guri.owner()) && (!some || some.includes(person)));
 
   const last = new Map(); // by person, the host of what they sent last
   function lastOf(person) {
@@ -42,7 +43,7 @@ export function createHosts(guri) {
   function usual(person, path = "/") {
     const wanted = guri.setting("host", path);
     const mine = of(person);
-    if (!wanted && lastOf(person) && !find(lastOf(person))) return lastOf(person);
+    if (!wanted && lastOf(person) && !mine.some(({ name }) => name === lastOf(person))) return lastOf(person);
     if (wanted && (!find(wanted) || mine.some(({ name }) => name === wanted))) return wanted;
     return mine.find(({ name }) => name !== HERE)?.name ?? HERE;
   }
@@ -55,6 +56,7 @@ export function createHosts(guri) {
     if (!found) throw new Fatal(`${name} is not there anymore, so nothing runs. Choose another place to run it, and write it again`);
     // Everything there can be read by any program, so two people never share it.
     if (found.owner && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here, in ${found.title}. For more people, turn on a plugin that gives each one another machine`);
+    if (found.people && !found.people.includes(person)) throw new Fatal(`${person} has nothing in ${found.title} to run it now, so nothing runs. Look at the accounts of your settings, or choose another place next to where you write`);
     if (found.missing) throw new Fatal(`${found.title} cannot be used now: ${found.missing}`);
     return name;
   }
@@ -69,6 +71,11 @@ export function createHosts(guri) {
 
   const api = {
     of, find, titleOf, usual, check, hostOf, forChats, keepOut,
+
+    async readPeople() {
+      const asked = [...guri.paths.values()].filter(({ path }) => /^host\/[^/]+\/people$/.test(path));
+      people = new Map(await Promise.all(asked.map(async ({ path, run }) => [path.split("/")[1], await run({})])));
+    },
 
     /** Whether there is one where a whole turn can run. */
     haveTurn: () => all().some(({ name }) => guri.paths.has(`host/${name}/turn`)),
