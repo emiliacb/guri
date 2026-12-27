@@ -27,6 +27,14 @@ const COLUMNS = ["to do", "in progress", "blocked", "done"];
  * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "waiting" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, since: number, waits: number[], result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} TaskRow
  */
 
+/** The path of a new channel inside another one, whose name is the first words of a text. */
+export function pathFrom(guri, above, text, other = "task") {
+  const words = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 5).join(" ").slice(0, 40).trim() ?? other;
+  let path = `${above}/${words}`;
+  for (let i = 2; guri.exists(path); i++) path = `${above}/${words} ${i}`;
+  return path;
+}
+
 /** @param {import("./guri.js").Guri} guri */
 export function createTasks(guri) {
   /** @type {Map<number, Task>} by channel */
@@ -155,8 +163,12 @@ export function createTasks(guri) {
   function isNear(path, { bot, channel }) {
     const id = guri.exists(path) && guri.channelId(path);
     const isBelow = fromOf(id) === channel && openerOf(known.get(id).opening) === bot;
-    if (isBelow && isArchived(known.get(id))) throw new Fatal(`${path} is archived, and only a person can open it again`);
     return isBelow || fromOf(channel) === id;
+  }
+
+  /** No agent writes in an archived task, because nobody would read it. */
+  function checkOpen(id) {
+    if (known.has(id) && isArchived(known.get(id))) throw new Fatal(`${guri.channelPath(id)} is archived, and only a person can open it again`);
   }
 
   function checkChain(asked) {
@@ -188,10 +200,8 @@ export function createTasks(guri) {
     const { id: asked } = askedIn(work.rows);
     checkChain(asked);
 
-    const words = String(name ?? goal).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g)?.slice(0, 5).join(" ").slice(0, 40).trim() ?? "task";
     const above = guri.pathOf(`@${doer}`, starter);
-    let path = `${above}/${words}`;
-    for (let i = 2; guri.exists(path); i++) path = `${above}/${words} ${i}`;
+    const path = pathFrom(guri, above, String(name ?? goal));
     guri.channelId(above);
     return { channel: start(path, bot, String(goal), { text: String(text), from, waits: before, sent: true, asked }), path };
   }
@@ -246,7 +256,7 @@ export function createTasks(guri) {
     has: (channel) => known.has(channel),
     /** How each task that one waited for is, for its agent. */
     waitedBy: (channel) => Object.fromEntries((known.get(channel)?.opening.content.task.waits ?? []).map((one) => [guri.channelPath(one), isDone(one) ? "done" : isArchived(known.get(one)) ? "archived, and not done" : "not done yet"])),
-    isNear, checkChain, openingOf: (channel) => known.get(channel)?.opening,
+    isNear, checkOpen, checkChain, openingOf: (channel) => known.get(channel)?.opening,
     /** Who a message between a task and where it was asked is for. */
     heardBy: ({ channel, content: { from } }) => fromOf(from) === channel ? openerOf(known.get(from).opening) : known.get(channel)?.agent,
     /** A message was saved or changed. */

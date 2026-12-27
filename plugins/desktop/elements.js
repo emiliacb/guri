@@ -11,7 +11,7 @@
  * An image has its `name`, what is seen `instead` if it cannot be read, and in `maxw` and `maxh` how large it is, or smaller where it does not fit.
  * A text has `s`, or `runs` of texts, each one with its weight, italic, mono, strike, color, fill, do, help, and the color of the line `under` it, which can be `dashed`. `select` lets the mouse take it, and `together` all the ones inside.
  */
-import { colorOf, isAgent } from "guri/ui";
+import { answeredIn, colorOf, isAgent, quotedText } from "guri/ui";
 
 /** Shadows: how low, how blurred, and how dark by day and by night. */
 export const LOW = [1, 2, 0.05, 0.05];
@@ -63,6 +63,9 @@ export const button = (label, action, kind = "", { small, lead, icon: name, sign
     ...(kind ? { fill: kind === "danger" ? "bad" : "accent" } : { border: "strong", fill: "raised", hover: RAISED }), ...props,
   }, lead, name && icon(name, { size: sign, color }), text(label, { size: small ? 13 : 14, weight: 500, color }));
 };
+
+/** What a message quotes, in a line. A click goes to it, if it is there. */
+export const quoteNode = (quote, props) => row({ gap: 9, shrink: true, group: true, ...props }, col({ w: 2, h: 19, fill: "strong" }), { t: "text", runs: [...(quote.author ? [{ s: `${answeredIn(quote)} `, weight: 600 }] : []), { s: quotedText(quote) }], size: 13.5, line: 19, color: "quiet", lit: "text", cut: true, shrink: true });
 
 /** Around the text that the arrows chose. */
 export const around = (out, radius) => col({ pin: [-out, -out, -out, -out], radius, ring: true });
