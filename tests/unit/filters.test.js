@@ -41,7 +41,7 @@ test("by hand, a card goes next to the ones that are seen, the hidden ones stay 
 
 test("the calendar has whole weeks from Monday, with the days that are chosen", () => {
   const weeks = weeksOf("2027-03-10", { from: "2027-03-30", to: "2027-04-02" });
-  expect([weeks.length, weeks[0][0].day, weeks.at(-1).at(-1).day]).toEqual([5, "2027-03-01", "2027-04-04"]);
+  expect([weeks.length, weeks[0][0].label, weeks.at(-1).at(-1).day]).toEqual([5, "1 March 2027", "2027-04-04"]);
   expect(weeks.at(-1).map(({ n, out, inside, edge }) => [n, out, inside, edge])).toEqual([[29, false, false, false], [30, false, true, true], [31, false, true, false], [1, true, true, false], [2, true, true, true], [3, true, false, false], [4, true, false, false]]);
   expect(dayOf(new Date(2027, 0, 5, 23, 59))).toBe("2027-01-05");
 });
