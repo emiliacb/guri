@@ -10,6 +10,7 @@
  */
 import { Database } from "bun:sqlite";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { closeSync, existsSync, fsyncSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { Fatal, cut } from "guri";
@@ -70,6 +71,18 @@ function withStore({ dir }, run) {
       CREATE TABLE IF NOT EXISTS held (id INTEGER PRIMARY KEY, person TEXT NOT NULL, text TEXT NOT NULL);`);
     return run(db);
   } finally { db.close(); }
+}
+
+/** whatsapp/reset: nothing that was waiting arrives, either way. The ids stay, so what Meta sends again is not taken twice. */
+export function reset({ copy }, who) {
+  if (!existsSync(join(who.dir, "whatsapp.db"))) return;
+  withStore(who, (db) => {
+    const kept = join(copy, "whatsapp.db");
+    db.query("VACUUM INTO ?").run(kept);
+    const file = openSync(kept, "r");
+    try { fsyncSync(file); } finally { closeSync(file); }
+    db.exec("DELETE FROM held; UPDATE messages SET event = NULL");
+  });
 }
 
 /** In the same time whatever they are. */

@@ -25,6 +25,9 @@ export const serversOf = (dir, person) => read(dir).filter((server) => server.pe
 export const keep = (dir, server) => write(dir, [...read(dir), server]);
 export const forget = (dir, { person, name }) => write(dir, read(dir).filter((server) => server.person !== person || server.name !== name));
 
+/** Takes away the ones of everybody else. */
+export const keepOnly = (dir, person) => write(dir, serversOf(dir, person));
+
 /** A server of who asks. The ones of others are as if they were not there. */
 export function find(dir, person, name) {
   const mine = serversOf(dir, person);
