@@ -2,10 +2,10 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, canPin, createApp, createNavigation, createPreviews, machineLines, pagesOf, pagesPath, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
+import { MODES, createApp, createNavigation, createPreviews, machineLines, threadOf, widthsOf, withChats, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
-import { areasAt, centerRows, linkRows, markLinks, roomOf } from "./center.js";
+import { areasAt, centerRows, roomOf } from "./center.js";
 import { copy } from "./clipboard.js";
 import { createDrag } from "./drag.js";
 import { accountRows, drawerRows, inputRows, pieceRows, questionRows } from "./drawer.js";
@@ -16,7 +16,7 @@ import { attachImages, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { chat, login } from "./login.js";
 import { paint, wrap } from "./markdown.js";
-import { labelOf, loading, messageRows, pinnedRows, quoteRow, chatsRows } from "./message.js";
+import { labelOf, loading, messageRows, pinnedRows, quoteRow } from "./message.js";
 import { createMouse } from "./mouse.js";
 import { nameOf } from "./pressed.js";
 import { pressesOf } from "./presses.js";
@@ -24,7 +24,9 @@ import { recentRows } from "./recent.js";
 import { createSelection } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
-import { clean, fit, safe, short } from "./text.js";
+import { clean, fit, short } from "./text.js";
+import { threadRows } from "./thread.js";
+import { createUndo, hintsNow } from "./undo.js";
 
 const WHEEL_ROWS = 3;
 const ENTER = "\x1b[?1049h\x1b[?7l\x1b[?1002h\x1b[?1006h\x1b[?2004h\x1b[?1004h\x1b[2J"; // own screen, no automatic wrap, mouse wheel and drags, marked pastes, and when it gets or loses the focus
@@ -88,6 +90,7 @@ function openScreen(app, attach, { saved, save }) {
   let small; // the small field that is open, as navigation.small() says it
   let turn;
   let line = lineOf(); // what is written in it
+  const undo = createUndo(redraw, () => navigation.parts.places());
   const navigation = createNavigation({
     app,
     adds: () => [
@@ -113,8 +116,10 @@ function openScreen(app, attach, { saved, save }) {
       save({ widths: asked });
     },
     openSettings: (section) => settings.open(section),
+    told: undo.told,
+    resize: (part, step) => drag.resize(part, places[focusedSide()].parts?.[part]?.count ?? 0, step),
   });
-  const drag = createDrag({ navigation, redraw });
+  const drag = createDrag({ navigation });
   const previews = createPreviews(app, {
     onChange() {
       stale = true;
@@ -162,7 +167,7 @@ function openScreen(app, attach, { saved, save }) {
     return true;
   }
 
-  const { mouse, wheel } = createMouse({
+  const { mouse, wheel, cancel } = createMouse({
     selection, drag, navigation, redraw, widenTo, save, asked, scroll,
     screen: () => shown, width: () => stdout.columns || 80, inSettings: () => settings.isOpen(), small: () => small, leave: () => { if (small.title) navigation.finish(line.text); navigation.leave(); }, // a click outside keeps another name
   });
@@ -201,8 +206,9 @@ function openScreen(app, attach, { saved, save }) {
   const writesPage = () => center.shown()?.kind === "pages" && !center.covers() && Boolean(editing.now());
   const hasInput = () => center.hasInput() || Boolean(navigation.asking());
   const fits = (where) => (stdout.columns || 80) >= WIDE[where];
-  /** Whether a side is always there, next to the conversation. */
-  const isBeside = (where) => fits(where) && !state.hidden[where];
+  const isBare = (where) => !navigation.parts.now()[where].length;
+  /** Whether a side is always there, next to the conversation. One without any part leaves its place to it. */
+  const isBeside = (where) => fits(where) && !state.hidden[where] && !isBare(where);
   /** One that is over the conversation leaves nothing to it. */
   const widthOf = (where) => widthsOf(COLUMNS, asked, isBeside(where) ? stdout.columns || 80 : Infinity, { left: isBeside("left"), right: isBeside("right") })[where];
   const taken = (where) => isBeside(where) ? widthOf(where).now : 0;
@@ -210,17 +216,19 @@ function openScreen(app, attach, { saved, save }) {
 
   /** Shows or hides a side. Without room it is only seen while it has the keys. */
   function toggle(where) {
-    if (fits(where)) state.hidden[where] = !state.hidden[where];
+    if (isBare(where)) state.hidden[where] = false;
+    else if (fits(where)) state.hidden[where] = !state.hidden[where];
     if (state.hidden[where] || focusedSide() === where) navigation.close();
-    else if (!fits(where)) navigation.enter(where);
+    else if (!fits(where) || isBare(where)) navigation.enter(where);
     redraw();
   }
 
   /** What sidebarRows() needs of this screen. */
-  function sideWays(where, { rows, path }) {
+  function sideWays(where) {
     return {
-      small: line, colorOf: app.colorOf, place: places[where], dragged: drag.in(where),
-      tab: (view) => { navigation.choose(where, view); if (isBeside(where)) navigation.close(); },
+      small: line, colorOf: app.colorOf, place: places[where], dragged: drag.in(where), taken: drag.part(), rowsOf: drag.rowsOf,
+      only: (agent) => { state.only = agent; },
+      adds: (id) => navigation.parts.options(id).flat().find(({ is }) => is === "create")?.run,
       seek: navigation.seek,
       grow: () => { navigation.grow(); redraw(); },
       home: navigation.home,
@@ -229,7 +237,7 @@ function openScreen(app, attach, { saved, save }) {
         menu: () => navigation.menu(where, row.id),
         unfold: () => navigation.unfold(where, row.id),
         stop: () => navigation.edit("DELETE /channels/:channel/turn", { channel: row.id }),
-        ...(!path && !row.does && !row.back && !row.bottom && !row.apart && { drag: { where, id: row.id, index, last: rows.length - 1, pins: canPin(row) && !row.pinned } }),
+        ...((row.of || row.apart === "favorite" || !(row.does || row.back || row.bottom || row.apart || row.part || row.view || row.empty)) && { drag: { where, id: row.id, index, part: row.of } }),
       }),
     };
   }
@@ -294,39 +302,8 @@ function openScreen(app, attach, { saved, save }) {
     const chosenId = view ? undefined : center.chosen();
     const following = `${chosenId} ${center.found()}`;
     if (stale || thread.width !== width || thread.busy !== Boolean(work) || thread.chosenId !== chosenId) {
-      const rows = [];
-      const asked = []; // where the messages of people are
-      const opened = []; // where the ones of the subchannels are
-      const written = []; // where the ones with a text are
-      const codes = []; // and their codes
-      const shown = []; // where the ones with a preview are
-      let split = 0; // where the reply on its way goes
-      for (const item of withChats(threadOf(app.messages(state.channel), Boolean(work)))) {
-        const { type, message, again } = item;
-        if (type === "reply") split = rows.length;
-        else if (type === "cleared") rows.push("", paint(90, "~".repeat(width)));
-        else if (type === "chats") {
-          rows.push(...chatsRows(item, width, app.colorOf, navigation.picked()));
-          item.chats.forEach(({ id, content: { child } }, i, { length }) => opened.push({ id, channel: child.id, start: rows.length - length + i, end: rows.length - length + i + 1 }));
-        } else {
-          const { id, person, content: { child, quote } } = message;
-          const start = rows.length + 1;
-          const isChosen = id === navigation.picked() || `message ${id}` === chosenId;
-          const addresses = new Set(); // of its previews, which are asked for when it is near the screen
-          const { text, links } = pagesPath(app) && !message.content.sticker ? markLinks(message.content.text ?? "") : {};
-          const marked = links?.size ? { ...message, content: { ...message.content, text } } : message;
-          const linked = (own) => links?.size ? linkRows(own, links, { pages: pagesOf(app), run: (link) => { center.follow(link.slice("link ".length)); redraw(); } }) : own;
-          if (person && !child) asked.push({ start, rows: linked(messageRows({ ...marked, thread: undefined, content: { ...marked.content, quote: undefined } }, width).slice(1)) }); // always with the name
-          const chosenCode = chosenId?.startsWith(`code ${id} `) ? Number(chosenId.split(" ")[2]) : undefined;
-          const own = messageRows(marked, width, again && !isChosen, isChosen, (address) => { addresses.add(address); return titleNow(address); }, chosenCode);
-          if (!child) codes.push(...(own.codes ?? []).map((code, i) => ({ id: `code ${id} ${i}`, start: rows.length + code.start, end: rows.length + code.end })));
-          rows.push(...linked(own));
-          if (addresses.size) shown.push({ addresses, start, end: rows.length });
-          if (child) opened.push({ id, channel: child.id, start, end: rows.length });
-          if (message.content.text && !child) written.push({ id: `message ${id}`, author: message.author, named: Bun.stripANSI(textOf(rows[start])).indexOf(`@${message.author}`), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), text: safe(message.content.text) });
-        }
-      }
-      thread = { rows, asked, opened, written, codes, shown, split, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(thread?.width === width && { total: thread.total, read: thread.read }) };
+      const said = threadRows(withChats(threadOf(app.messages(state.channel), Boolean(work))), width, { app, picked: navigation.picked(), chosenId, titleOf: titleNow, follow: (link) => { center.follow(link); redraw(); } });
+      thread = { ...said, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(thread?.width === width && { total: thread.total, read: thread.read }) };
       stale = false;
     }
     const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
@@ -363,16 +340,20 @@ function openScreen(app, attach, { saved, save }) {
       ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, titleOf, extra, writing, dragged: drag.in("center"),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
-    const focused = lists.some(({ list }) => list.focused);
+    const focused = lists.find(({ list }) => list.focused);
     const news = navigation.news();
     const status = [
       ...(state.scroll && !view ? [{ text: paint(2, "↓ more below"), run: () => { state.scroll = 0; } }, "  "] : []),
       ...(navigation.done() ? [paint(32, clean(navigation.done())), "  "] : []),
     ];
-    if (!view) status.push({ text: paint(90, "+"), run: () => navigation.menu(undefined, state.channel ?? state.to, "add") }, "  ");
+    if (!view && !navigation.parts.carried()) status.push({ text: paint(90, "+"), run: () => navigation.menu(undefined, state.channel ?? state.to, "add") }, "  ");
     const host = app.host(state.channel ?? state.to);
     if (host && !view) status.push({ text: paint(90, `${short(clean(host.title), 24)} ▾`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
-    status.push(state.notice ? notice(state.notice) : hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : navigation.hints(), width - Bun.stringWidth(status.map(textOf).join("")), press));
+    const did = drag.part() ? undefined : undo.now(focused?.list.says ?? "");
+    if (did) status.push(paint(32, short(clean(did.text), width - 20)), "  ", { text: paint("4;90", "Ctrl+Z undoes it"), run: undo.run }, "  ");
+    const rest = width - Bun.stringWidth(status.map(textOf).join(""));
+    if (state.notice) status.push(notice(state.notice));
+    else if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.list.says), rest, press));
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });
     const header = headerRow(app.places(), state.channel, width, {
       sides: ["left", "right"].map((where) => ({ where, news: news[where] && !isBeside(where) })),
@@ -384,10 +365,10 @@ function openScreen(app, attach, { saved, save }) {
     const opens = (view ? [] : onScreen).map(({ channel, start, end: last }) => ({ top: above + Math.max(start, pinned.length), bottom: above + Math.min(last, visible.length), from: left, to: left + width, run: () => navigation.open(channel) }));
     const hits = [...opens, ...presses, ...hitsOf(body, 0, left)];
 
-    const sides = lists.filter(({ where, list }) => isBeside(where) || list.focused || list.asks).map(({ where, breadth, list }) => {
+    const sides = lists.filter(({ where, list }) => isBeside(where) || list.focused || list.asks || drag.part()).map(({ where, breadth, list }) => {
       const column = where === "left" ? 1 : columns - breadth + 1;
-      const tall = rows.length - (isBeside(where) || !options.length ? 0 : options.length + size + 1); // it does not cover its own options
-      const side = sidebarRows(list, where, tall, breadth, sideWays(where, list));
+      const tall = rows.length - (isBeside(where) ? 0 : options.length + size + 1); // it covers neither its own options nor the line that says what is done in it
+      const side = sidebarRows(list, where, tall, breadth, sideWays(where));
       hits.push({ top: 0, bottom: tall, from: column - 1, to: column - 1 + breadth, wheel: (step) => { places[where].top += step * WHEEL_ROWS; } }, ...hitsOf(side, 0, column - 1));
       return { column, width: breadth, rows: side.map(textOf) };
     });
@@ -490,10 +471,11 @@ function openScreen(app, attach, { saved, save }) {
       else if (part && small && part !== "\x03") typeSmall(part);
       else if (part === " " && navigation.asking() && !navigation.asking().heading) continue;
       else if (part) {
-        for (const one of hasInput() || part < " " ? [part] : part) { // the first letter can open a field for the others
+        for (const one of (hasInput() && !focusedSide()) || part < " " ? [part] : part) { // the first letter can open a field for the others, and a sidebar takes one key at a time
           followSmall();
           const key = nameOf(one);
-          if (small) typeSmall(one);
+          if ((key === "escape" && cancel()) || (key === "ctrl+z" && undo.run())) redraw();
+          else if (small) typeSmall(one);
           else if (!navigation.press(key)) type(key, one);
         }
       }
@@ -532,6 +514,7 @@ function openScreen(app, attach, { saved, save }) {
     closed = true;
     state.draft = navigation.asking() ? "" : editor.line;
     clearInterval(timer);
+    undo.stop();
     editor.off("close", app.quit);
     editor.close();
     stdin.off("data", onData);

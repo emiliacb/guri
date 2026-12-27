@@ -1,0 +1,237 @@
+/** The parts of the sidebars in the page: the mouse, a finger and the keys take them to another place, and every screen of the person shows the same. */
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { createBrowser } from "../browser.js";
+import { createGateway, until } from "../setup.js";
+
+const guri = createGateway();
+const { cdp, click, close, errors, gone, has, login, mouse, ofPart, open, press, still, value } = createBrowser(guri);
+const FIRST = "Board,Wiki,Routines,Favorites,Channels,Direct messages | Agents";
+const size = (width, height, mobile = false) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
+
+/** The parts of the left and of the right, with a + between the ones that are together. */
+const parts = () => value(`["left", "right"].map((side) => [...document.querySelectorAll("#" + side + " .part-of")].sort((a, b) => a.offsetTop - b.offsetTop).map((part) => [...part.querySelectorAll(".part-tab:not(.leaves)")].map((tab) => tab.ariaLabel).join("+") || part.querySelector(".view-link .name").textContent).join()).join(" | ")`);
+const shows = (wanted) => {
+  let seen;
+  return until(async () => (seen = await parts()) === wanted, () => `${wanted}, and not ${seen}`);
+};
+/** What the gateway has of the person, by the title of each part. */
+const kept = () => guri.config.sidebars?.emilia?.places;
+async function reset() {
+  await press("Escape");
+  guri.config.sidebars = {};
+  await guri.call("PUT /sidebars", {}, { person: "emilia" });
+  await shows(FIRST);
+  await still();
+}
+const headOf = (title) => value(`(({ x, y, height }) => ({ x: x + 24, y: y + height / 2 }))([...document.querySelectorAll(".part-top")].find((one) => one.checkVisibility() && one.textContent.includes("${title}")).getBoundingClientRect())`);
+const frames = (count = 2) => value(`new Promise((done) => { let left = ${count}; (function next() { left-- ? requestAnimationFrame(next) : done(0); })(); })`);
+
+/** Moves by steps, one in each frame, as a hand does. */
+async function go(from, to, { steps = 12, move = (at) => mouse("mouseMoved", at), rests = () => frames(1) } = {}) {
+  for (let i = 1; i <= steps; i++) {
+    await move({ x: from.x + (to.x - from.x) * i / steps, y: from.y + (to.y - from.y) * i / steps });
+    await rests();
+  }
+}
+async function take(title) {
+  await still();
+  const at = await headOf(title);
+  await mouse("mouseMoved", at, "none");
+  await mouse("mousePressed", at);
+  return at;
+}
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  for (const name of ["sales", ...Array.from({ length: 8 }, (_, i) => `place-${i}`)]) guri.create(name, "emilia");
+  await open();
+  await size(1300, 900);
+  await login();
+  await shows(FIRST);
+}, 30_000);
+afterAll(close);
+
+test("a part goes where the mouse leaves it, a click still folds it, and Undo puts it back", async () => {
+  const from = await take("Favorites");
+  const to = { x: from.x, y: (await headOf("Channels")).y + 250 };
+  await go(from, to);
+  await Bun.sleep(150);
+  await mouse("mouseReleased", to);
+  await shows("Board,Wiki,Routines,Channels,Favorites,Direct messages | Agents");
+  await until(() => kept()?.left.flat().join() === "GET /board,GET /wiki,GET /routines,channels,favorites,direct", () => JSON.stringify(kept()));
+  await still();
+  expect(await value('document.querySelectorAll(".fly").length + document.documentElement.className')).toBe("0");
+  await click(".did button", "Undo");
+  await shows(FIRST);
+  await click(".part-top", "Channels");
+  await gone("#left .channel", "sales");
+  await click(".part-top", "Channels");
+  await has("#left .channel", "sales");
+});
+
+test("Escape gives back the one that is in the hand", async () => {
+  await reset();
+  const from = await take("Channels");
+  await go(from, { x: 700, y: 300 });
+  await has(".fly", "Channels");
+  await press("Escape");
+  await mouse("mouseReleased", { x: 700, y: 300 });
+  await still();
+  await gone(".fly");
+  await shows(FIRST);
+  expect(kept()).toBeUndefined();
+});
+
+test("one that is thrown gets to the other sidebar", async () => {
+  await reset();
+  const from = await take("Direct messages");
+  await go(from, { x: 820, y: 300 }, { steps: 10 });
+  await mouse("mouseReleased", { x: 820, y: 300 });
+  await shows("Board,Wiki,Routines,Favorites,Channels | Agents,Direct messages");
+  await still();
+  await gone(".fly");
+});
+
+test("over the title of another one it goes together with it, as a tab", async () => {
+  await reset();
+  const from = await take("Direct messages");
+  const to = await headOf("Channels");
+  await go(from, to, { steps: 24 });
+  await go(to, { ...to, x: to.x + 2 }, { steps: 20 }); // it stays there for a moment
+  await mouse("mouseReleased", to);
+  await shows("Board,Wiki,Routines,Favorites,Channels+Direct messages | Agents");
+  await still();
+  await click(".part-tab[aria-label='Direct messages']");
+  await has("#left .channel", "guri");
+  await gone("#left .channel", "sales");
+});
+
+test("a sidebar without parts leaves its room, and comes out again when one is carried near it", async () => {
+  await reset();
+  await ofPart("Agents", "Hide");
+  await gone("#right");
+  expect(await value('document.querySelector("#conversation").getBoundingClientRect().right')).toBe(1300);
+  await click('#header [aria-label^="The right sidebar is empty"]');
+  await has(".menu .item", "Show Agents");
+  await press("Escape");
+  const from = await take("Channels");
+  await go(from, { x: 1180, y: 300 }, { steps: 20 });
+  await Bun.sleep(400);
+  expect(await value('document.querySelector("#right").getBoundingClientRect().left')).toBeLessThan(1100);
+  await mouse("mouseReleased", { x: 1180, y: 300 });
+  await shows("Board,Wiki,Routines,Favorites,Direct messages | Channels");
+  await still();
+  expect(await value('document.querySelector("#conversation").getBoundingClientRect().right')).toBeLessThan(1100);
+});
+
+test("its border says how much of a list is seen, never less than a few rows", async () => {
+  await reset();
+  await still();
+  const at = await value(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(document.querySelector(".part-border[aria-label='Height of Channels']").getBoundingClientRect())`);
+  await mouse("mouseMoved", at, "none");
+  await mouse("mousePressed", at);
+  await go(at, { ...at, y: at.y - 400 });
+  await mouse("mouseReleased", { ...at, y: at.y - 400 });
+  await until(() => kept()?.rows.channels === 2, () => JSON.stringify(kept()));
+  await ofPart("Channels", "Fit its height");
+  await until(() => !kept().rows.channels, () => JSON.stringify(kept()));
+});
+
+test("a border that is pulled lets go when another screen hides its part", async () => {
+  await reset();
+  await still();
+  const at = await value(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(document.querySelector(".part-border[aria-label='Height of Channels']").getBoundingClientRect())`);
+  await mouse("mouseMoved", at, "none");
+  await mouse("mousePressed", at);
+  await go(at, { ...at, y: at.y - 100 });
+  await guri.call("PATCH /sidebars", { part: "channels", side: "hidden" }, { person: "emilia" });
+  await until(async () => !(await parts()).includes("Channels"), "it is hidden");
+  await until(() => value('!document.documentElement.classList.contains("parts-move")'), "nothing moves anymore");
+  await mouse("mouseReleased", { ...at, y: at.y - 100 });
+  expect(kept().rows).toEqual({});
+});
+
+test("the keys take a part with Space, and it goes with the arrows", async () => {
+  await reset();
+  await press("ArrowLeft");
+  await until(async () => { await press("ArrowUp"); return value('document.querySelector("#left .chosen")?.ariaLabel === "Favorites"'); }, "Favorites is chosen");
+  await press(" ", " ");
+  await until(() => value('[...document.querySelectorAll("[role=status]")].some((one) => one.textContent.startsWith("Favorites is taken"))'), "what it says");
+  await press("ArrowDown");
+  await shows("Board,Wiki,Routines,Channels+Favorites,Direct messages | Agents");
+  await press("ArrowRight");
+  await press("Enter", "\r");
+  await until(() => kept()?.right.flat().includes("favorites"), () => JSON.stringify(kept()));
+  await press("Escape");
+});
+
+test("another screen shows the same, and what it changes comes here", async () => {
+  await reset();
+  await guri.call("PATCH /sidebars", { part: "direct", side: "right" }, { person: "emilia" });
+  await until(async () => (await parts()).endsWith("Direct messages"), "it came");
+  await guri.call("PATCH /channels/:channel", { channel: "sales", favorite: true }, { person: "emilia" });
+  await has(".part-of:has([aria-label='Favorites']) .channel", "sales");
+});
+
+test("with less motion nothing goes across the page", async () => {
+  await reset();
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  const places = await value(`new Promise((done) => {
+    const part = document.querySelector(".part-of:has([aria-label='Direct messages'])"), seen = new Set();
+    document.querySelector("#left .part-top:has([aria-label='Channels']) .part-tab").click();
+    (function look(left) { seen.add(part.getBoundingClientRect().top); if (left) requestAnimationFrame(() => look(left - 1)); else done([...seen]); })(20);
+  })`);
+  expect(places.length).toBe(2); // where it was and where it is
+  await cdp("Emulation.setEmulatedMedia", { features: [] });
+  await reset();
+});
+
+test("the first page opens before there is any, and a new one is asked for from anywhere", async () => {
+  await reset();
+  await click(".part-top", "Wiki");
+  expect(await value('document.querySelector("#left .row.current")')).toBeNull();
+  await ofPart("Wiki", "New page");
+  await has("#left .small");
+  await press("Escape");
+  await gone("#left .small");
+});
+
+test("a finger takes a part after a moment, and before it the list scrolls", async () => {
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await size(390, 760, true);
+  await gone("#left");
+  await click('#header [aria-label="Show the left sidebar"]');
+  await until(() => value('Math.round(document.querySelector("#left").getBoundingClientRect().left) === 0'), "the drawer is in its place");
+  await still();
+  const touch = (type, at) => Promise.race([cdp("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] }), Bun.sleep(50)]); // while the list scrolls Chrome answers later
+  const rests = () => Bun.sleep(20); // a page has no frames for who asks while Chrome waits for a touch
+  const from = await headOf("Channels");
+  await touch("touchStart", from);
+  await go(from, { ...from, y: from.y - 60 }, { move: (at) => touch("touchMove", at), rests });
+  await gone(".fly");
+  await touch("touchEnd");
+  await still();
+  await value('document.querySelector("#left .list").scrollTop = 0');
+  await Bun.sleep(1500); // a finger that stops the list takes nothing
+  const at = await headOf("Favorites");
+  await touch("touchStart", at);
+  await Bun.sleep(400);
+  await has(".fly", "Favorites");
+  for (const type of ["pointerup", "pointercancel"]) await value(`dispatchEvent(new PointerEvent("${type}", { pointerId: 99, pointerType: "touch", isPrimary: false }))`); // of another finger, which Chrome does not let a test lift alone
+  expect(await value('document.documentElement.classList.contains("carries")')).toBe(true);
+  const to = await headOf("Board");
+  await go(at, { ...at, y: to.y - 20 }, { move: (one) => touch("touchMove", one), rests, steps: 20 });
+  await touch("touchEnd");
+  await until(() => kept()?.left[0].join() === "favorites", () => JSON.stringify(kept()));
+  await still();
+  const again = await headOf("Favorites");
+  await touch("touchStart", again);
+  await Bun.sleep(400);
+  await go(again, { x: 360, y: 300 }, { move: (one) => touch("touchMove", one), rests, steps: 20 });
+  await until(() => value('Math.round(document.querySelector("#right").getBoundingClientRect().right) === 390'), "the other drawer comes");
+  expect(await value('document.elementsFromPoint(300, 300).length > 0 && document.querySelector(".fly").matches(":popover-open")')).toBe(true);
+  await touch("touchEnd");
+  await until(() => kept()?.right.flat().includes("favorites"), () => JSON.stringify(kept()));
+});
+
+test("nothing failed in the page", () => expect(errors).toEqual([]));

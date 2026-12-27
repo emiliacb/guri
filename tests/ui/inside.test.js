@@ -41,18 +41,16 @@ test("in the page", async () => {
   await until(async () => (await names()).join() === [...FIVE, `Show all${COUNT}`].join());
   await page.click("#left .all .open");
   await page.has("#left .root", "sales");
-  expect(await page.value('document.querySelector("#left .list").textContent')).not.toContain("Direct messages");
-  expect(await page.value('document.querySelector("#left .links").checkVisibility()')).toBe(true);
+  await page.gone("#left .channel .open", "sales"); // the title says it
   expect((await names()).length).toBe(50);
   await page.value('document.querySelector("#left .list").scrollTop = 99999');
   await until(async () => (await names()).length === COUNT, "more of them come");
 
-  expect(await page.value('document.querySelector("#left .back .news").hidden')).toBe(true);
   writes("one");
-  await until(() => page.value('!document.querySelector("#left .back .news").hidden'), "something new outside");
+  await page.has("#left .channel:has(.news:not([hidden]))", "guri"); // the private ones are still below
   sees();
-  await page.click("#left .archive .open", "Archived");
-  await page.has("#left .archive .channel", "old prices");
+  await page.click("#left .status .open", "Archived");
+  await page.has("#left .channel", "old prices");
   await page.click('#left [aria-label="Search inside"]');
   await page.has(".dialog", "Search in #sales");
   await page.cdp("Input.insertText", { text: "old" });
@@ -60,7 +58,7 @@ test("in the page", async () => {
   await page.press("Enter", "\r");
   await page.opens("#sales/old prices");
   await page.click("#left .back");
-  await page.has("#left .plain", "Direct messages");
+  await page.has("#left .channel .open", "sales");
   await page.cdp("Emulation.setDeviceMetricsOverride", { width: 1200, height: 2400, deviceScaleFactor: 1, mobile: false });
   await page.click("#left .all .open");
   await until(async () => (await names()).length === COUNT, "more of them come when all the first ones fit");
@@ -75,12 +73,11 @@ test("in the terminal, with the mouse and with the keys", async () => {
   expect(terminal.listed()).not.toContain("n5");
   await terminal.click("Show all");
   await terminal.sees("‹");
-  expect(terminal.listed()).toContain("Board");
-  expect(terminal.listed()).not.toContain("Direct messages");
-  await until(async () => { await terminal.press(wheel); return terminal.listed().includes(`n${COUNT - 1}`); }, "the wheel gets to the last one");
+  await until(async () => { await terminal.press(wheel); return terminal.listed().includes(`n${COUNT - 1}`); }, "the wheel gets to the last one", 10_000);
+  await until(async () => { await terminal.press(wheel); return terminal.listed().includes("Direct messages"); }, "it is another part, so it stays", 10_000);
   expect(terminal.listed()).toContain("▸ Archived        1");
   writes("two");
-  await terminal.sees("‹●");
+  await until(() => /@guri +●/.test(terminal.shown()), "something new in the other part");
   sees();
   await terminal.click("⌕ +");
   await terminal.sees("Search in #sales");

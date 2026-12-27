@@ -25,7 +25,27 @@ export function createToasts(state, navigation) {
     else toast.dismiss(id);
   }
 
+  let did; // what was done with a part of the sidebars
+  let leaves; // the timer that takes it away
+
+  function untell() {
+    clearTimeout(leaves);
+    did?.remove();
+  }
+
   return {
+    /** Says for a moment what was done, with what takes it back. */
+    tell({ text, undo }) {
+      untell();
+      const back = Object.assign(element("button", "", undo ? "Undo" : "Close"), { type: "button" });
+      back.addEventListener("click", () => {
+        untell();
+        undo?.();
+      });
+      did = Object.assign(element("div", "did", element("span", "", text), back), { role: "status" });
+      (document.querySelector(".drawer[data-open]") ?? document.body).append(did); // nothing goes over a drawer but what is in it
+      leaves = setTimeout(untell, 6_000);
+    },
     /** @param {boolean} quiet the notice is already seen in another place */
     update(quiet) {
       show("notice", quiet ? "" : state.notice ?? "", { onDismiss: ({ reason }) => { if (reason !== "imperative") state.notice = shown.notice = ""; } });

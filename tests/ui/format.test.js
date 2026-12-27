@@ -6,7 +6,7 @@ import { createDesktop } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, press, settled, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, press, settled, unfold, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const MAC = process.platform === "darwin";
 /** A letter with the key that an app of this computer uses for its own, and what it does there without a bar. */
@@ -116,7 +116,8 @@ test("where nothing can be written there is no bar, and no key gives a format", 
 });
 
 test("a page has all of them under its title while it is written, and they stay there", async () => {
-  await click("#left .view-link .open", "Wiki");
+  await unfold("Wiki");
+  await click("#left .row .open", "Wiki");
   await has(".mode", "Edit");
   const isSeen = () => value('document.querySelector(".page-bar").checkVisibility({ visibilityProperty: true })');
   expect(await isSeen()).toBe(false);
@@ -221,7 +222,10 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await until(() => !desktop.shown().includes("Direct messages"), "without a selection the key is the one of the sidebar");
   await key("cmd+b");
   await sees("Direct messages");
-  await push("Wiki");
+  const links = () => nodes().filter(({ label, do: does }) => label === "Wiki" && does);
+  await until(() => links().length > 1, "the page is below the title of its part");
+  await push(links().at(-1).key);
+  await until(() => nodes().some(({ label }) => label === "Edit"), "the page is open");
   await push("channel options");
   await push("Live preview");
   await until(() => bar("formats"), "the bar is there before the text has the keys");
