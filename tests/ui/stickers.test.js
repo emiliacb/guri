@@ -65,9 +65,9 @@ test("the one of somebody else is saved from its message", async () => {
   guri.stickers.add("ana", "sun", await guri.stickers.keep(discOf(80, 80, [240, 180, 40]).toString("base64")));
   guri.send(":sun:", { channel: sales, author: "ana" });
   await until(() => value('document.querySelectorAll("#thread .sticker img[src]").length === 2'), "it is there");
-  await value('document.querySelector("#thread .message:last-child [aria-label=\\"Save this sticker\\"]").click()');
+  await value('document.querySelector("#thread .exchange:last-child .message:last-child [aria-label=\\"Save this sticker\\"]").click()');
   await until(() => namesOf("emilia").includes("sun"), "it is one of hers");
-  await until(() => value('document.querySelector("#thread .message:last-child [aria-label=\\"Save this sticker\\"]").hidden'), "it cannot be saved again");
+  await until(() => value('document.querySelector("#thread .exchange:last-child .message:last-child [aria-label=\\"Save this sticker\\"]").hidden'), "it cannot be saved again");
 });
 
 test("its name is completed while it is written", async () => {
@@ -154,7 +154,7 @@ test("on a phone the picker fits and a finger can press each one", async () => {
   guri.stickers.add("ana", "rose", await guri.stickers.keep(discOf(70, 70, [210, 90, 130]).toString("base64")));
   guri.send(":rose:", { channel: sales, author: "ana" });
   const place = await until(() => value(`(() => {
-    const more = document.querySelector('#thread .message:last-child:has(.sticker) .message-acts .more');
+    const more = document.querySelector('#thread .exchange:last-child .message:last-child:has(.sticker) .message-acts .more');
     const { x, y, width, height } = more?.getBoundingClientRect() ?? {};
     const at = { x: x + width / 2, y: y + height / 2 };
     return more && more.contains(document.elementFromPoint(at.x, at.y)) ? at : undefined;
