@@ -130,9 +130,10 @@ test("what a plugin that is off kept goes too, and what waited is in the copy", 
   const gateway = open();
   const { guri } = gateway;
   const emilia = await client(guri).login("emilia");
-  guri.saveConfig(guri.config = { ...guri.config, plugins: { mcp: { enabled: false } } });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { mcp: { enabled: false }, containers: { program: "true" } } });
   guri.readPaths();
   writeFileSync(join(guri.dir, "mcp.json"), JSON.stringify([{ person: "emilia", name: "mine", url: "http://x" }, { person: "ana", name: "hers", url: "http://y" }]));
+  writeFileSync(join(guri.dir, "containers.json"), JSON.stringify({ guri: "g", containers: { "guri/1/emilia": { state: "on", at: 1 } } }));
   const held = (folder) => {
     const db = new Database(join(folder, "whatsapp.db"));
     try { return db.query("SELECT text FROM held").all(); } finally { db.close(); }
@@ -145,6 +146,7 @@ test("what a plugin that is off kept goes too, and what waited is in the copy", 
   expect(text).not.toContain("A plugin kept");
   const copy = join(guri.dir, "before-reset");
   expect(read(guri.dir, "mcp.json").map(({ name }) => name)).toEqual(["mine"]);
+  expect(read(guri.dir, "containers.json")).toEqual({ guri: "g", containers: {} });
   expect(held(guri.dir)).toEqual([]);
   expect(held(copy)).toEqual([{ text: "late" }]);
   expect(statSync(copy).mode & 0o777).toBe(0o700);
