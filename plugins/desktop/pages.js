@@ -1,6 +1,6 @@
 /** Pages that people and agents write together: the one that is open. */
 import { MODES, embedsOf } from "guri/ui";
-import { around, button, col, dot, icon, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
+import { CORNER, around, button, col, dot, icon, lateNode, noteField, quietLink, row, saveButtons, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { linesOf } from "./chats.js";
 import { said } from "./views.js";
@@ -38,7 +38,7 @@ function bodyNodes(app, { text: message }, text, chosen) {
   return markLines(markdownNodes(app, { ...message.content, text }, `part ${message.id}`), text).map((node, i) => {
     if (node.role !== "heading") return node;
     const key = `heading ${headings++}`;
-    return col({ pt: i && 4, wide: true }, col({ key, wide: true, chosen: key === chosen }, key === chosen && around(4, 8), node));
+    return col({ pt: i && 4, wide: true }, col({ key, wide: true, chosen: key === chosen }, key === chosen && around(4, CORNER.medium), node));
   });
 }
 
@@ -47,7 +47,7 @@ function textNodes(app, page, { written, chosen }) {
   const { body, about } = page;
   const { isOpen, isHalf, canVerify, isPlain, text: words, fits } = written;
   const isChosen = chosen === "text" && !written.hasKeys;
-  return col({ pt: 16, wide: true }, col({ key: "part text", wide: true, chosen: isChosen }, isChosen && around(4, 8),
+  return col({ pt: 16, wide: true }, col({ key: "part text", wide: true, chosen: isChosen }, isChosen && around(4, CORNER.medium),
     isOpen ? noteField(NOTE, { label: page.title, fits, value: isPlain ? words : undefined }) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
     body.text && (isHalf ? col({ h: 26 }) : row({ minh: 26, pt: 7, flow: true, wide: true }, row({ pr: 12, shrink: true }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", shrink: true }) : text(about, { size: 12.5, color: "quiet", wrap: true, shrink: true })), canVerify && quietLink("Verify", ["center", "follow", "text", "v"], 12.5)))));
 }
@@ -62,7 +62,7 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   const here = pages.find(({ channel }) => channel === state.channel) ?? pages[0];
   const ring = (id) => id === chosen && { ring: true };
   const small = (title) => text(title, { size: 12, weight: 600, color: "quiet" });
-  const linked = (list) => ({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: 4, wide: true, group: true, role: "button", label: title, ...ring(`row ${list} ${i}`), do: ["center", "follow", `row ${list} ${i}`] },
+  const linked = (list) => ({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: CORNER.mark, wide: true, group: true, role: "button", label: title, ...ring(`row ${list} ${i}`), do: ["center", "follow", `row ${list} ${i}`] },
     text(title, { size: 13, cut: true, shrink: true, ...(about && { maxw: 150 }) }), about && text(about, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
   const work = app.work(state.channel);
   const chats = page?.chats ?? [];
@@ -72,10 +72,10 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   const outline = page?.outline ?? [];
   const words = page && textNodes({ ...app, chosen, isPage: true, pages: () => pages, previews, embeds: embedsOf(app, { inPage: true }) }, page, { written, chosen: isWide && chosen?.startsWith("heading ") ? undefined : chosen }); // the list has the ring
   const spy = outline.length > 0 && { page: key, count: outline.length, was };
-  const titleRow = ({ title, depth }, i) => row({ key: `outline ${i}`, gap: 8, radius: 6, wide: true, hover: "glance", role: "link", label: title, ...ring(`heading ${i}`), do: ["center", "follow", `heading ${i}`] },
+  const titleRow = ({ title, depth }, i) => row({ key: `outline ${i}`, gap: 8, radius: CORNER.small, wide: true, hover: "glance", role: "link", label: title, ...ring(`heading ${i}`), do: ["center", "follow", `heading ${i}`] },
     col({ w: 2, tall: true, fill: i === read ? "text" : "line" }), text(title, { size: 13, line: 18, color: i === read ? "text" : "quiet", pl: depth * 12, py: 4, wrap: true, shrink: true, grow: 1, basis: 0 }));
   const aside = isWide && col({ key: "titles", w: 200, tall: true, pt: OVER, pb: 16, pl: 12 }, outline.length > 0 && [col({ pl: 10, pb: 6 }, small("On this page")), col({ key: "titles list", scroll: "y", grow: 1, basis: 0, wide: true }, outline.map(titleRow))]);
-  const opener = !isWide && outline.length > 0 && row({ key: "on this page", pin: [null, 16, 16, null], w: 36, h: 36, radius: 10, fill: "raised", border: "line", center: true, role: "button", label: "On this page", help: "On this page", do: ["center", "titles"] }, icon("list", { size: 16, color: "quiet" }));
+  const opener = !isWide && outline.length > 0 && row({ key: "on this page", pin: [null, 16, 16, null], w: 36, h: 36, radius: CORNER.medium, fill: "raised", border: "line", center: true, role: "button", label: "On this page", help: "On this page", do: ["center", "titles"] }, icon("list", { size: 16, color: "quiet" }));
   const below = [
     (!written?.isOpen || view.failed) && said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11.5 }),
     chats.length > 0 && col({ pt: 4, wide: true }, linesOf(app, chats, chats.find(({ id }) => `chat ${id}` === chosen)?.id)),

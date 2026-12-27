@@ -1,13 +1,13 @@
 /** The right sidebar: what the agents do, and what they need from the person. */
 import { PARTS, isOver, lasted, plainText } from "guri/ui";
-import { FLOATING, ROW, SPACE, act, avatar, badge, col, dot, icon, iconButton, row, text } from "./elements.js";
+import { CORNER, FLOATING, ROW, SPACE, act, avatar, badge, col, dot, icon, iconButton, row, text } from "./elements.js";
 
 const DRAWER = 300;
 
 /** All the agents, or one. */
 function agentTabs(app, tabs, isChosen) {
   return row({ key: "agents", scroll: "x", drags: true, shrink: true, gap: 7, role: "navigation", label: "Agents" }, tabs.map(({ title, path, current, news }) => row({
-    key: `agent ${path ?? "all"}`, h: 37, minw: 37, radius: 9, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: path ?? "All agents", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ring: isChosen }),
+    key: `agent ${path ?? "all"}`, h: 37, minw: 37, radius: 37 * CORNER.avatar, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: path ?? "All agents", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ring: isChosen }),
   }, path ? avatar(app, path, 31) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(5, 5, { key: `needs ${path}`, label: `${path} needs you`, role: "status" }))));
 }
 
@@ -18,7 +18,7 @@ const talkRow = ({ id, title, text: said, unseen }, isCurrent, isChosen) => row(
 function jobRow(app, { id, title, text: said, part, news, agent, progress }, isCurrent, isChosen) {
   const about = plainText(said);
   const live = part === "working";
-  return row({ key: `work ${id}`, ...(!["todo", "waiting", "done", "archived"].includes(part) && { enter: "line" }), px: 8, py: 6, minh: 48, gap: 10, radius: 8, wide: true, group: true, role: "button", label: `${title}: ${about}`, help: [title, about].filter(Boolean).join(" · "), ...(isCurrent && { fill: "selected" }), ...(isChosen && { ring: true }), do: ["row", id, "right"], alt: ["options", id, undefined, "right"] },
+  return row({ key: `work ${id}`, ...(!["todo", "waiting", "done", "archived"].includes(part) && { enter: "line" }), px: 8, py: 6, minh: 48, gap: 10, radius: CORNER.medium, wide: true, group: true, role: "button", label: `${title}: ${about}`, help: [title, about].filter(Boolean).join(" · "), ...(isCurrent && { fill: "selected" }), ...(isChosen && { ring: true }), do: ["row", id, "right"], alt: ["options", id, undefined, "right"] },
     agent ? avatar(app, agent, 20, isOver(progress) && { opacity: 0.55 }) : col({ w: 20, center: true }, icon("hash", { size: 15 })),
     col({ grow: 1, basis: 0, shrink: true },
       text(title, { size: 14, line: 19, weight: 500, cut: true, ...(isOver(progress) && { color: "quiet" }) }),
@@ -46,7 +46,7 @@ export function rightTree(app, { tabs, rows, note, current, chosen, onBar }, wid
       note && text(note, { key: "nothing", enter: "line", size: 13, color: "quiet", px: 8, py: 6 }),
       ["needs", "working", "stopped", "goals"].map(partOf)),
     folds.length > 0 && col({ key: "folded", gap: SPACE, enter: "line", scroll: "y", wide: true, px: 10, pt: 7, pb: 8, maxh: 300 }, folds.map((fold) => [
-      row({ key: `work ${fold.part}`, h: ROW, px: 8, gap: 4, radius: 8, wide: true, group: true, role: "button", label: `${fold.title}, ${fold.count}`, expanded: !fold.folded, ...(rows.indexOf(fold) === chosen && { ring: true }), do: ["row", fold.id, "right"] },
+      row({ key: `work ${fold.part}`, h: ROW, px: 8, gap: 4, radius: CORNER.medium, wide: true, group: true, role: "button", label: `${fold.title}, ${fold.count}`, expanded: !fold.folded, ...(rows.indexOf(fold) === chosen && { ring: true }), do: ["row", fold.id, "right"] },
         icon("chevron-down", { size: 13, lit: "text", turn: fold.folded ? -90 : 0 }), text(fold.title, { size: 12, weight: 600, color: "quiet", lit: "text" }), fold.folded && text(fold.count, { size: 10, weight: 500, tabular: true, color: "quiet", lit: "text", pl: 4 })),
       rows.filter((one) => one.part === fold.part && !one.header).map(draw)])));
 }

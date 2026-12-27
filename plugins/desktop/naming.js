@@ -1,9 +1,9 @@
 /** The small field that takes the place of a name, to write another one there. */
-import { row } from "./elements.js";
+import { CORNER, row } from "./elements.js";
 
 const FIELD = "small name";
 
-export const smallField = (key, { start, hint }, submit, leave) => row({ h: 28, px: 9, wide: true, radius: 7, border: "accent", fill: "raised", key: `box of ${key}` },
+export const smallField = (key, { start, hint }, submit, leave) => row({ h: 28, px: 9, wide: true, radius: CORNER.small, border: "accent", fill: "raised", key: `box of ${key}` },
   { t: "field", key, value: start, picked: !start.endsWith("/"), hint, label: hint, color: "text", line: 17, pt: 1, submit, keys: { escape: leave }, wide: true });
 
 /**

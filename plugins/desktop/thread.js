@@ -1,6 +1,6 @@
 /** The conversation: its messages, and what the agent that answers does now. */
 import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, previewOf, threadOf, when, withChats, workTexts, writtenBy } from "guri/ui";
-import { around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
+import { CORNER, around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 import { chatsNode } from "./chats.js";
 
@@ -16,7 +16,7 @@ const clock = (at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit"
 const line = (words, key) => row({ key, wide: true, gap: 12, pt: 20 }, col({ grow: 1, h: 1, fill: "line" }), text(words, { size: 12, weight: 500, color: "quiet" }), col({ grow: 1, h: 1, fill: "line" }));
 
 /** The picture or the name of who wrote, which opens their profile. */
-const faceNode = (key, name, node) => row({ key, role: "button", label: `Profile of ${name}`, radius: 8, do: ["center", "profile", name] }, node);
+const faceNode = (key, name, node) => row({ key, role: "button", label: `Profile of ${name}`, radius: CORNER.medium, do: ["center", "profile", name] }, node);
 
 /** The place of who writes, and what goes at its right. */
 const block = (key, chosen, label, side, ...body) => row({ key, middle: false, gap: 12, wide: true, group: true, chosen, role: "article", label }, col({ w: 34 }, side), col({ grow: 1, basis: 0, shrink: true }, body));
@@ -26,10 +26,10 @@ function cardNode(app, { id, name, status, count, last }, { who, opened, author,
   const work = app.work(id);
   const said = count - opened; // what opened the ones inside is not a message of anybody
   const below = work ? `${work.bot} is working` : author ? `${author}: ${words}` : !said && "Nobody wrote yet";
-  return col({ h: 46.25, wide: true }, row({ key: `card ${id}`, pin: [-5, null, null, 0], h: 56.25, maxw: 540, gap: 10, pr: 10, radius: 10, ring: picked, hover: "hover", role: "button", label: name, do: ["go", id] },
+  return col({ h: 46.25, wide: true }, row({ key: `card ${id}`, pin: [-5, null, null, 0], h: 56.25, maxw: 540, gap: 10, pr: 10, radius: CORNER.large, ring: picked, hover: "hover", role: "button", label: name, do: ["go", id] },
     col({ tall: true, pt: 7, pl: 4 }, icon("elbow", { color: "strong" })),
-    col({ gap: 1, shrink: true }, row({ gap: 8 }, text(name.split("/").at(-1), { weight: 650, cut: true, shrink: true }), who.length > 0 && col({ w: 4 + 14 * who.length, h: 18 }, who.map((one, i) => row({ pin: [-2, null, null, 14 * i - 2], pad: 2, radius: isAgent(app, one) ? 8 : 11, fill: "back" }, avatar(app, one, 18)))),
-      said > 0 && text(`${said} message${said === 1 ? "" : "s"} · ${when(last)}`, { size: 12, tabular: true, color: "quiet", cut: true, shrink: true }), status && row({ px: 6, radius: 5, fill: "hover" }, text(status, { size: 12, color: "quiet" }))),
+    col({ gap: 1, shrink: true }, row({ gap: 8 }, text(name.split("/").at(-1), { weight: 650, cut: true, shrink: true }), who.length > 0 && col({ w: 4 + 14 * who.length, h: 18 }, who.map((one, i) => row({ pin: [-2, null, null, 14 * i - 2], pad: 2, ...(isAgent(app, one) ? { radius: 18 * CORNER.avatar + 2 } : { radius: 11, round: true }), fill: "back" }, avatar(app, one, 18)))),
+      said > 0 && text(`${said} message${said === 1 ? "" : "s"} · ${when(last)}`, { size: 12, tabular: true, color: "quiet", cut: true, shrink: true }), status && row({ px: 6, radius: CORNER.mark, fill: "hover" }, text(status, { size: 12, color: "quiet" }))),
       below && row({ gap: 7 }, work && dot("good", { pulse: true }), text(below, { size: 13.5, color: "quiet", cut: true, shrink: true }))),
     row({ pl: 8 }, icon("chevron-right", { size: 15 }))));
 }
@@ -50,7 +50,7 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, chats, 
   const { id, person, author, at, thread, content: { system, child, text: said, images, sticker, quote } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
-  const ring = key === chosen && !edits.isOn(message) && around(7, 11);
+  const ring = key === chosen && !edits.isOn(message) && around(7, CORNER.medium);
   const quoted = quote && row({ maxw: 600, pt: 2, pb: 3 }, quoteNode(quote, quote.channel ? { key: `quoted ${id}`, role: "button", label: `Go to what ${author} quotes`, do: ["find", quote.id, quote.channel] } : {}));
   const change = canEdit(message) && iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` });
   const keeps = canKeep(app, message) && iconButton("plus", "Save this sticker", ["center", "follow", key, "s"], { size: 16, w: 26, h: 26, fill: "back", key: `keep ${id}`, help: "Save sticker" });
