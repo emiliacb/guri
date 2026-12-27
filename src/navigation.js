@@ -308,7 +308,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
         turn(step);
         return true;
       }
-      if (key === "escape" && !sides.parts?.carried()) return escape();
+      if (key === "escape" && !(sides.isOpen() && sides.parts?.carried())) return escape();
     }
     if (sides.isOpen()) return sides.press(key);
     const { sticker, word } = (key === "ctrl+o" && words().choosing && words().items[drawer.chosen]) || {};
