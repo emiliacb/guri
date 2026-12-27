@@ -3,7 +3,7 @@ import { afterAll, expect, setSystemTime, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { keyByCode, keyNameOf } from "../../src/gateway.js";
-import { PASSWORD, ask, client, close, createData, createGateway, lastRead, routinesOf, say, settle } from "../setup.js";
+import { PASSWORD, ask, attendRoutines, client, close, createData, createGateway, lastRead, say, settle } from "../setup.js";
 
 const dir = createData();
 const copy = join(dir, "chat.before.db");
@@ -120,7 +120,7 @@ test("after the gateway opens again the bots go on alone, and a channel with no 
   expect(guri.locks.people.size).toBe(0);
   expect(textsOf(guri.find("c.path = 'terminal' AND m.author = 'emilia'"))).toContain("@guri where is the compass");
   setSystemTime(new Date(Date.now() + 2 * hour));
-  routinesOf(guri).attend();
+  await attendRoutines(guri);
   await settle(guri);
   setSystemTime();
   expect(lastRead()).toContain("check the tide");
