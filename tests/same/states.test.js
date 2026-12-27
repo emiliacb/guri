@@ -16,7 +16,7 @@ const go = (window, name) => window.press(`work ${idOf(window, name)}`);
 const pageOptions = (text, name) => [async (page) => {
   await page.mouse("mouseMoved", await page.value(`(() => { const { x, y } = [...document.querySelectorAll("#left .links .row")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + 40, y: y + 10 }; })()`), "none");
   await page.click("#left .links .row.current [aria-label='What to do with it']");
-}, (window) => window.press(`more of ${idOf(window, name)}`)];
+}, (window) => window.press(`more ${idOf(window, name)}`)];
 /** The options of a row, with the right button of the mouse. */
 const options = [(page) => page.clickOn(LEFT, "website", "right"), async (window) => { await window.hear({ act: ["options", idOf(window, "#website"), undefined, "left"], x: 30, y: 298 }); }];
 

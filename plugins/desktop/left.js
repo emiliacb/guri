@@ -21,7 +21,7 @@ function section(name) {
 
 const isDirect = ({ name }) => name.startsWith("@");
 const cutOf = (places) => { const at = places.findIndex(isDirect); return at < 0 ? places.length : at; };
-const heightOf = ({ depth, does }) => does ? 24 : depth ? 28 : 32;
+const heightOf = ({ depth, does, outline }) => does && !outline ? 24 : depth ? 28 : 32;
 /** The rows that move with the list. */
 export const placesOf = (rows) => rows.filter(({ apart, back, bottom }) => !apart && !back && !bottom);
 
@@ -62,7 +62,8 @@ const rootRow = ({ id, name, title, alert, unseen }, { current, chosen }) => row
 
 function channelRow(app, item, { current, chosen, carried, marked, ground = "side" }) {
   const { id, name, title, depth = 0, more, unfolded, naming, unseen, news } = item;
-  if (naming) return row({ key: "naming row", enter: "line", h: 32, px: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
+  const inside = (node) => depth ? nested(item, node) : node;
+  if (naming) return inside(row({ key: "naming row", enter: "line", h: 32, px: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"])));
   const fresh = unseen > 0 || (news && !unfolded);
   const lead = depth ? undefined : name.startsWith("@") ? avatar(app, name) : row({ w: 20, center: true }, icon(item.private ? "lock" : "hash", { size: 15, color: "faint" }));
   const look = current ? "selected" : "hover";
@@ -78,13 +79,13 @@ function channelRow(app, item, { current, chosen, carried, marked, ground = "sid
   // Over a name that is long, which has all the row while the mouse is not there.
   !carried && row({ pin: [depth ? 2 : 4, fresh ? 23 : 4, null, null], radius: 6, fill: ground, hovered: true }, row({ radius: 6, fill: look }, !item.empty && act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}`, helpkeys: ["⌃O"] }), more && act("chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded), turn: unfolded ? 90 : 0, helpkeys: ["→"] }))),
   fresh && row({ pl: 4, pr: 8 }, dot("accent", { label: "Something new", role: "status", key: `new in ${id}` })));
-  return depth ? nested(item, node) : node;
+  return inside(node);
 }
 
 /** The links of the views, and below the one of a wiki its pages and the headings of the one that is open. Only the pages scroll if they are many. */
 function links(app, rows, how) {
   const items = rows.filter(({ apart }) => apart === "link" || apart === "page");
-  const draw = (item) => item.apart === "link" ? linkRow(item, how(item)) : [item.starts && row({ h: 30, pl: 8, pt: 8, wide: true }, text(item.starts, { size: 12, weight: 600, color: "quiet" })), channelRow(app, item, how(item))];
+  const draw = (item) => item.apart === "link" ? linkRow(item, how(item)) : [item.starts && row({ h: 30, pl: 22, pt: 4, wide: true }, text(item.starts, { size: 12, weight: 600, color: "quiet" })), channelRow(app, item, how(item))];
   const pages = items.filter(({ apart }) => apart === "page");
   const views = items.filter(({ apart }) => apart === "link").map(draw);
   if (pages.length) views.splice(items.findIndex(({ adds }) => adds) + 1, 0, col({ key: "tree", wide: true, scroll: "y", maxh: 360 }, pages.map(draw)));
