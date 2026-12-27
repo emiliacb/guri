@@ -3,8 +3,10 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { SENT } from "./src/outside.js";
+import { SHARED } from "./src/plugins.js";
 
-const CORE = ["src/ui.js", "src/client.js", "src/navigation.js", "src/keys.js", "src/alerts.js", "src/sidebar.js", "src/inside.js", "src/view.js", "src/jobs.js", "src/words.js", "src/center.js", "src/question.js", "src/editing.js", "src/quoting.js", "src/changes.js", "src/places.js", "src/secrets.js", "src/panel.js", "src/seek.js", "src/options.js", "src/machines.js", "src/thread.js", "src/markdown.js", "src/who.js", "src/peeks.js", "src/works.js", "src/schema.sql", "src/loop.js", "src/in-machine.js", "src/follow.js", "skills/**/*"]; // what a browser, a script or a bot reads as a file
+const CORE = [...[...SHARED, ...SENT].map((name) => `src/${name}`), "src/schema.sql", "skills/**/*"]; // what a browser, a script or a bot reads as a file
 const BINARIES = { "guri-core": CORE, "guri-full": [...CORE, "plugins/**/*"] };
 
 for (const [name, globs] of Object.entries(BINARIES)) {
