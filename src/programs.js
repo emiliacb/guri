@@ -110,7 +110,7 @@ export function createPrograms(guri) {
       onExit() {
         guard.kill();
         if (programs.get(name) === promise) programs.delete(name);
-        reject(new Error("the program of the plugins could not open"));
+        reject(Object.assign(new Error("the program of the plugins could not open"), { stopped: true }));
       },
     });
     // Its input closes however the gateway ends, and a program that never stops working would not know it. The others have a second to end what they opened.

@@ -14,13 +14,14 @@ import { join } from "node:path";
 import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { keep } from "./gateway.js";
+import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { laterPaths } from "./later.js";
 import { isKept, read, save } from "./kept.js";
+import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
-import { grantsPaths } from "./grants.js";
 import { seenBy } from "./rows.js";
 import { search } from "./search.js";
 import { withoutSpaces } from "./secrets.js";
@@ -331,12 +332,9 @@ export function createPaths(guri) {
       },
     },
     "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, own(name, who), model) ? giveSecret(name, model, "") : guri.connect(name, model, null) },
-    "secret/read": {
-      by: "plugin", params: ["name", "owner?", "person?"], help: "read a secret that it keeps for the person who asks, for the owner, or for a person who gave it a channel",
-      run: ({ name, owner, person }, who) => read(guri, person ? keeperOf({ name }, { ...who, bot: undefined, ...guri.grants.need(who.plugin, person) }) : keeperOf({ name, owner }, who), name),
-    },
+    "secret/read": { by: "plugin", params: ["name", "owner?"], help: "read a secret that it keeps for the person who asks, or for the owner", run: (input, who) => read(guri, keeperOf(input, who), input.name) },
     "secret/save": { by: "plugin", params: ["name", "secret?", "owner?"], help: "keep a secret for the person who asks, or for the owner", run: ({ secret = "", ...input }, who) => save(guri, keeperOf(input, who), input.name, secret) },
-    ...grantsPaths(guri),
+    ...bridgesPaths(guri),
     ...laterPaths(guri),
     "PUT /agents/:name/away": {
       by: "person bot", params: ["name?", "bridge?"], help: "choose where you are told of what no screen of yours has seen: the name of a service that you linked in the settings, or empty for nowhere. It only says who wrote and where",
@@ -506,11 +504,12 @@ export function createPaths(guri) {
       run({ words: wanted }, { channel, bot, work }) {
         const visible = guri.visible(bot, guri.channelPath(channel));
         const words = wanted.toLowerCase().split(/\s+/).filter(Boolean);
+        const isHeard = heardAlone(guri, { bot, channel }, work.rows);
         const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
-          .filter((row) => visible.includes(row.path))
+          .filter((row) => visible.includes(row.path) && (!isHeard || isHeard(row)))
           .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
 
-        return found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.";
+        return (isHeard ? ALONE : "") + (found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.");
       },
     },
     "message/read": {
@@ -518,7 +517,9 @@ export function createPaths(guri) {
       run({ channel }, who) {
         const path = reach(channel, who);
         if (!guri.visible(who.bot, guri.channelPath(who.channel)).includes(path)) throw new Error(`you cannot use ${path} here`);
-        return guri.recent(guri.channelId(path), who.work.rows[0].id) || "Nothing.";
+        const from = guri.channelId(path);
+        const isHeard = from === who.channel ? heardAlone(guri, who, who.work.rows) : undefined;
+        return (isHeard ? ALONE : "") + (guri.recent(from, who.work.rows[0].id, isHeard) || "Nothing.");
       },
     },
     "bash/run": {

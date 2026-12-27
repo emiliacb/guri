@@ -317,3 +317,15 @@ export class Bridges {
     if (this.signal) guri.jobs.set(path, Promise.resolve(guri.jobs.get(path)).then(work).catch((error) => guri.onNotice(undefined, `${bridge}: ${error.message}`)));
   }
 }
+
+/** @param {import("./guri.js").Guri} guri */
+export const bridgesPaths = (guri) => ({
+  "bridge/receive": {
+    by: "plugin", params: ["bridge", "from", "id?", "name?", "text?", "images?", "sticker?", "to?", "refuse?"], help: "giving guri what people write from another service",
+    async run({ bridge, ...message }, { plugin, signal }) {
+      if (!guri.bridges.names().includes(bridge) || guri.plugins.ownerOf(`bridge/${bridge}/open`) !== plugin) throw new Fatal(`the plugin ${plugin} does not open the bridge ${bridge}`, 403);
+      await guri.bridges.receive(bridge, message, signal);
+      return {};
+    },
+  },
+});

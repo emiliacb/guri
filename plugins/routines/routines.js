@@ -1,13 +1,13 @@
 /**
  * The routines: messages that are written later, once or every so often. Each one is left for later in the channel routines, with its first
- * time in `first`, in UTC, how often in `every`, once or a number of m, h, d or w, and `stopped` when it was. guri writes it again when this
- * plugin says that its time came, and never twice for the same time.
+ * time in `first`, in UTC, how often in `every`, once or a number of m, h, d or w, `stopped` when it was, and in `to` the conversation
+ * where it was asked for. guri writes it again when this plugin says that its time came, and never twice for the same time.
  */
 import { Fatal } from "guri";
 
 const CHANNEL = "routines";
 const UNITS = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 };
-const MIN_MS = 5 * UNITS.m; // each time leaves a channel
+const MIN_MS = 5 * UNITS.m;
 const WAIT_MS = UNITS.m; // the longest timer: one does not count while the computer sleeps, and above 24.8 days it ends at once
 
 const lengthOf = (every) => {
@@ -45,7 +45,7 @@ export async function attend(_, { call }) {
     const { last } = timesOf(content, now);
     if (!last) continue;
     const words = content.text.normalize("NFD").replace(/@\S+|\p{M}/gu, "").toLowerCase().match(/[a-z0-9]+/g) ?? ["routine"];
-    await call("later/again", { id, since: last, name: `${words.slice(0, 4).join("-").slice(0, 40)}-${utc(last).replace(/[-:]/g, "").replace(" ", "-")}` });
+    await call("later/again", { id, since: last, name: words.slice(0, 4).join("-").slice(0, 40) });
   }
   return Math.min(...routines.map(({ content }) => timesOf(content, now).next));
 }
@@ -69,9 +69,9 @@ export async function list(_, who) {
   const open = (channel) => ({ title: "open", path: "GET /channels/:channel", input: { channel } });
   const [routines, channels] = await Promise.all([listOf(who), who.call("GET /channels")]);
   const opened = channels.filter(({ path }) => path.startsWith(`${CHANNEL}/`)).sort((a, b) => b.id - a.id);
-  const rows = routines.map(({ id, channel, content }) => ({
+  const rows = routines.map(({ id, place, content }) => ({
     id, title: content.text, text: stateOf(content),
-    actions: [open(channel), { title: "stop", key: "s", path: "DELETE /routines/:id", input: { id }, confirm: "It will not be written again" }],
+    actions: [open(place), { title: "stop", key: "s", path: "DELETE /routines/:id", input: { id }, confirm: "It will not be written again" }],
   }));
   return {
     kind: "list", text: textOf(routines),
@@ -101,5 +101,8 @@ export async function write({ first, every = "", text = "", stop: id }, who) {
   if (!(lengthOf(every) >= MIN_MS)) throw new Fatal("after the time write how often: once, or a number with m, h, d or w, like 1d, from 5m");
   const routine = await who.call("later/save", { text, first: at, every });
   wake(who);
-  return `${describe(routine)}\nWhoever is in #${CHANNEL} can read it, and its answers.`;
+  const { to } = routine.content;
+  const where = !to ? `in a channel of its own inside #${CHANNEL}` : to === who.channel ? "in this conversation" : `in the private conversation with ${routine.agent}`;
+  const alone = routine.shared ? " There it gets only what it asked and answered before, and not what others write." : "";
+  return `${describe(routine)}\nIt writes ${where} each time, and whoever is in #${CHANNEL} can read what it asks.${alone}`;
 }
