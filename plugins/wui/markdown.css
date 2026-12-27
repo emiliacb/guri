@@ -1,11 +1,11 @@
 /* What is written in the messages. */
 .text > * + * { margin-top: 8px; }
 .text li .apart, .text li.apart { margin-top: 6px; }
-.text :is(h1, h2, h3, h4, h5, h6) { font-size: 1em; font-weight: 650; line-height: 1.4; }
+.text { color: var(--read); }
+.text :is(h1, h2, h3, h4, h5, h6) { color: var(--text); font-size: 1em; font-weight: 650; line-height: 1.4; }
 .text h1 { font-size: 1.27em; letter-spacing: -0.01em; }
 .text h2 { font-size: 1.13em; }
 .text strong { font-weight: 650; }
-.text a { color: inherit; text-decoration-color: var(--quiet); text-underline-offset: 3px; }
 .text code { padding: 0.1em 0.35em; border-radius: var(--corner-mark); background: color-mix(in srgb, var(--text) 8%, transparent); font: 0.87em ui-monospace, monospace; box-decoration-break: clone; }
 
 .picture { max-width: 100%; overflow: hidden; border-radius: var(--corner-large); background: var(--hover); }

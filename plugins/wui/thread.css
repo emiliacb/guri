@@ -54,7 +54,7 @@
 .message.asked::after { content: ""; position: absolute; inset: auto 0 calc(-1 * var(--stay-over, 0px)); height: 1px; background: var(--line); opacity: 0; pointer-events: none; }
 .message.asked.cut::after { height: 10px; border-bottom: 1px solid var(--line); background: var(--back); background-clip: padding-box; } /* it hides the top of the next line */
 .message.asked.cut .body::after { content: "…"; position: absolute; top: calc(var(--stay-line) + var(--stay-lift) - var(--stay-row)); left: min(var(--stay-end) + 2px, 100% - 1.5em); width: 1.5em; background: var(--stay-back, var(--back)); color: var(--quiet); line-height: var(--stay-row); opacity: 0; pointer-events: none; }
-.message.asked.cut.worded .body::after { content: attr(data-words) " …"; left: 0; width: 100%; overflow: hidden; color: var(--text); white-space: nowrap; text-overflow: ellipsis; }
+.message.asked.cut.worded .body::after { content: attr(data-words) " …"; left: 0; width: 100%; overflow: hidden; color: var(--read); white-space: nowrap; text-overflow: ellipsis; }
 .message.asked::before { content: ""; position: absolute; z-index: -1; inset: 100% 0 calc(-1 * var(--stay-over, 0px)); background: var(--back); opacity: 0; pointer-events: none; }
 .message.again .who { position: absolute; inset: 0 0 auto; visibility: hidden; }
 .side { position: relative; }

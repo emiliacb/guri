@@ -1,5 +1,5 @@
 /** A page of the wiki: its text, which anybody can change in its place. What a click does is in createCenter(). */
-import { createWriting } from "/ui.js";
+import { createWriting, pagesOf } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { plain, wrapped } from "./dialog.js";
 import { renameOf, renamesHere } from "/ui.js";
@@ -9,7 +9,7 @@ import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { linkAndEmbed, shownIn } from "./embeds.js";
 import { withHint } from "./tooltip.js";
-import { messageNodes } from "./markdown.js";
+import { markMissing, messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { createPagePreviews } from "./previews.js";
 import { createWriter } from "./writer.js";
@@ -228,6 +228,7 @@ export function createWiki(app, navigation, on) {
       for (const link of linkAndEmbed(app, text, previews, { inPage: true })) Object.assign(link, { stop: `link ${link.to}` }).classList.add("stop");
       [...text.children].filter(({ tagName }) => /^H\d$/.test(tagName)).forEach((heading, i) => { Object.assign(heading, { stop: `heading ${i}` }).classList.add("stop"); });
     }
+    for (const link of text.querySelectorAll(".page-link")) markMissing(link, pagesOf(app));
     foot.hidden = !message.content.text;
     says.textContent = about;
     says.disabled = !edited;
