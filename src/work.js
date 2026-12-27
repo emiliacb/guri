@@ -1,10 +1,12 @@
 /**
- * The work of the bots: each one asks its provider for the next step, runs the tools that it asks for and saves the reply. guri.js says
+ * The work of the bots: what the loop of a turn, in loop.js, asks for: the next step from the provider, and each tool. All of it is saved here. guri.js says
  * what a message, a State and a Work are, and turns.js what comes next.
  */
+import { commandOf } from "./bash.js";
 import { Fatal } from "./db.js";
 import { toChat } from "./gateway.js";
 import { stateKey, label } from "./guri.js";
+import { loop } from "./loop.js";
 import { askedIn, callsOf } from "./turns.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
@@ -36,36 +38,102 @@ export function createWork(guri) {
     await Promise.all(guri.jobs.values());
   }
 
-  /** Decides, acts and decides again until a bot has nothing left to do in a channel. */
+  /** Does the turns of a bot in a channel, one after another, until it has nothing left there. */
   async function attend(key) {
     const { bot, channel } = guri.states.get(key);
-    let tries = 0;
+    const next = () => guri.tasks.next(guri.states.get(key));
     let worked = false;
 
-    for (let work = guri.tasks.next(guri.states.get(key)); work && !guri.stopped; work = guri.tasks.next(guri.states.get(key))) {
+    for (let work = next(); work && !guri.stopped; work = next()) {
       worked = true;
       const stop = new AbortController();
       const { signal } = stop;
       const cut = new Promise((done) => signal.addEventListener("abort", done));
-      guri.turns.set(key, { bot, work, stop });
-      try {
-        guri.reading.set(key, work.read);
+      /** What it has to do now, which the screens see. */
+      const look = () => {
+        signal.throwIfAborted();
+        if (guri.stopped) throw new Error("the gateway is closing");
+        const now = next();
+        if (!now) return undefined;
+        guri.turns.set(key, { bot, work: now, stop });
+        guri.reading.set(key, now.read);
         guri.onChange();
-        await Promise.race([does[work.type](bot, work, signal), cut]); // command, step or tool. Each one saves nothing after the signal
-        tries = 0;
-      } catch (error) {
-        const wait = error instanceof Fatal ? undefined : RETRY_MS[tries++];
-        if (wait) guri.onNotice(work.channel, `${bot} failed in ${guri.channelPath(work.channel)}, retrying: ${error.message}`);
-        if (wait) await Promise.race([Bun.sleep(wait), guri.stopping.promise, cut]);
-        else say(bot, work, { text: `${bot} could not finish: ${error.message}`, system: true, failed: true });
-      }
-      if (!signal.aborted) continue;
-      tries = 0;
-      cutShort(bot, work, signal.reason);
+        return now;
+      };
+      const answers = answersOf(bot, look, next, signal, cut);
+      const run = (program) => guri.call("program/run", program, whoOf(bot, guri.turns.get(key).work, signal));
+      const doing = work.type === "command" ? trying(bot, look, signal, cut, command) : loop(async (what, input) => answers[what](input), run);
+      try {
+        await Promise.race([doing, cut]); // it saves nothing after the signal
+      } catch (error) { if (!signal.aborted && !guri.stopped) giveUp(bot, work, error); }
+      if (signal.aborted) cutShort(bot, guri.turns.get(key).work, signal.reason);
     }
     guri.turns.delete(key);
     fixed.delete(key);
     if (worked && !guri.stopped && guri.tasks.has(channel)) pump(); // only now it can be done, and others can wait for it
+  }
+
+  const giveUp = (bot, work, { message }) => say(bot, work, { text: `${bot} could not finish: ${message}`, system: true, failed: true });
+
+  /** Does something, and again after a while if it fails and that can help. */
+  async function trying(bot, look, signal, cut, act) {
+    for (const wait of [...RETRY_MS, undefined]) {
+      const work = look();
+      try { return await act(bot, work, signal); } catch (error) {
+        signal.throwIfAborted();
+        if (!wait || error instanceof Fatal) return void giveUp(bot, work, error);
+        guri.onNotice(work.channel, `${bot} failed in ${guri.channelPath(work.channel)}, retrying: ${error.message}`);
+        await Promise.race([Bun.sleep(wait), guri.stopping.promise, cut]);
+      }
+    }
+  }
+
+  /** What the loop of a turn asks for, as loop.js says. What is already done is not done again. */
+  function answersOf(bot, look, next, signal, cut) {
+    const commands = new Map(); // by the id of the call, the ones that the loop runs
+    const openIn = (work, id) => (work?.rows ?? []).filter(({ content }) => content.blocks).flatMap((step) => callsOf(step, work.rows)).filter(({ call, row }) => row?.content.result === undefined && (!id || call.id === id));
+    const finish = (work, { call, row }, { text, failed, ...after }) => {
+      const later = Object.keys(after).length > 0;
+      say(bot, work, { call: call.id, result: later ? `${text}\n[it applies when this answer ends]` : text, failed, after: later ? after : undefined }, row);
+    };
+    const begin = (work, { call }) => ({ call, row: say(bot, work, { call: call.id }) }); // saved before it runs, so a crash in the middle leaves a trace that it had started
+    const toolOf = ({ call }) => guri.usable("bot").find(({ as }) => as === call.name);
+
+    return {
+      async step() {
+        const work = look();
+        for (const one of openIn(work)) if (one.row && !commands.has(one.call.id)) finish(work, one, { text: "Error: it was interrupted halfway and may have been done. Check it before you do it again", failed: true });
+        if (work?.type === "step") await trying(bot, look, signal, cut, step);
+        const now = next();
+        return now?.type === "tool" ? openIn(now).map((one) => ({ id: one.call.id, runs: toolOf(one)?.path === "bash/run" && !toolOf(one).plugin })) : undefined;
+      },
+      async tool({ id }) {
+        const work = look();
+        const [one] = openIn(work, id);
+        if (!one) return;
+        const begun = begin(work, one);
+        const outcome = await run("bot", one.call.name, one.call.input, work, bot, signal);
+        signal.throwIfAborted();
+        finish(work, begun, outcome);
+      },
+      async begin({ id }) {
+        const work = look();
+        const [one] = openIn(work, id);
+        if (!one || commands.has(id)) return commands.get(id)?.program;
+        const begun = begin(work, one);
+        try {
+          commands.set(id, await commandOf(guri, inputOf(toolOf(one).params, one.call.input).command, whoOf(bot, work, signal)));
+        } catch ({ message }) { finish(work, begun, { text: `Error: ${message}`, failed: true }); }
+        signal.throwIfAborted();
+        return commands.get(id)?.program;
+      },
+      async result({ id, ran, error }) {
+        signal.throwIfAborted();
+        const work = next(); // also while the gateway closes, because it was done
+        const [one] = openIn(work, id);
+        if (one) finish(work, one, error === undefined ? { text: commands.get(id).said(ran) } : { text: `Error: ${error}`, failed: true });
+      },
+    };
   }
 
   /** Ends a turn that a person stopped. Every tool that it asked for needs a result, or no provider takes the conversation again. */
@@ -82,6 +150,8 @@ export function createWork(guri) {
     const asked = askedIn(rows);
     return { person: asked?.author, starter: asked?.starter, host: asked?.host };
   }
+
+  const whoOf = (bot, work, signal) => ({ ...askers(work.rows), bot, tool: true, channel: work.channel, work, signal });
 
   /** With a `row` it updates that message. */
   function say(bot, { channel, read }, content, row) {
@@ -131,18 +201,17 @@ export function createWork(guri) {
     move(work, after);
   }
 
-  async function tool(bot, work, signal) {
-    const { call, row } = work.open;
-    /** @type {Outcome} */
-    let outcome = { text: "Error: it was interrupted halfway and may have been done. Check it before you do it again", failed: true };
-    // Saved before running, so a crash in the middle leaves a trace that it had started.
-    const started = row ?? say(bot, work, { call: call.id });
-
-    if (!row) outcome = await run("bot", call.name, call.input, work, bot, signal);
-    signal.throwIfAborted();
-    const { text, failed, ...after } = outcome;
-    const later = Object.keys(after).length > 0;
-    say(bot, work, { call: call.id, result: later ? `${text}\n[it applies when this answer ends]` : text, failed, after: later ? after : undefined }, started);
+  /** What a tool or a command gets, by the names of its params. */
+  function inputOf(params, input) {
+    const args = {};
+    for (const [i, param] of params.entries()) {
+      const key = param.replace("?", "");
+      const last = Array.isArray(input) && i === params.length - 1; // it gets all the words that are left
+      const value = String((last ? input.slice(i).join(" ") : input[i] ?? input[key]) ?? "");
+      if (value) args[key] = value;
+      else if (key === param) throw new Error(`"${key}" is missing`);
+    }
+    return args;
   }
 
   /**
@@ -155,18 +224,9 @@ export function createWork(guri) {
   async function run(by, name, input, work, bot, signal) {
     const found = guri.usable(by).find((one) => (by === "person" ? one.slash : one.as) === name);
     const { params = [] } = by === "bot" ? { ...found, ...found?.tool } : found ?? {};
-    const args = {};
-
     try {
       if (!found) throw new Error(by === "person" ? `/${name} does not exist. Look in /settings, ask an agent for it in your own words, or write /help to see the commands` : `"${name}" does not exist`);
-      for (const [i, param] of params.entries()) {
-        const key = param.replace("?", "");
-        const last = Array.isArray(input) && i === params.length - 1; // it gets all the words that are left
-        const value = String((last ? input.slice(i).join(" ") : input[i] ?? input[key]) ?? "");
-        if (value) args[key] = value;
-        else if (key === param) throw new Error(`"${key}" is missing`);
-      }
-      const result = await found.run(args, { ...askers(work.rows), bot, tool: by === "bot", channel: work.channel, work, signal });
+      const result = await found.run(inputOf(params, input), { ...whoOf(bot, work, signal), tool: by === "bot" });
       const { text = JSON.stringify(result) ?? "Done.", start, join, quit, end } = typeof result === "string" ? { text: result } : result ?? {};
       // Always a text: a message of a bot without one does not end its turn.
       return { text: String(text), ...Object.fromEntries(Object.entries({ start, join, quit, end }).filter(([, value]) => value !== undefined)) };
@@ -268,6 +328,5 @@ export function createWork(guri) {
     "Use agent, profile, clear, compact and quit, and in call the paths that create, join or rename a channel, only when a person asks you to. People have few /commands, so they ask you for the rest: channels, statuses, profiles, the settings of config.json and the color of their name. What is only theirs they do themselves on their screen, with /settings: their password, their accounts, writing from another service, and for the owner the people and the plugins.",
   ].filter(Boolean).join("\n\n");
 
-  const does = { command, step, tool };
   return { pump, stop, run, ask };
 }

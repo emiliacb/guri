@@ -11,6 +11,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { commandOf } from "./bash.js";
 import { FIELDS } from "./db.js";
 import { keep } from "./gateway.js";
 import { Fatal, cut, label, need } from "./guri.js";
@@ -477,14 +478,8 @@ export function createPaths(guri) {
     "bash/run": {
       by: "bot", as: "bash", params: ["command"], help: "Runs a bash command on the machine and returns its output. Each call starts from scratch in the same folder: a cd does not last until the next one. It is stopped after the seconds that bash_seconds says in the settings; what has to go on running goes in the background, with its output to a file.",
       async run({ command }, who) {
-        const path = guri.channelPath(who.channel);
-        const maxChars = guri.setting("bash_chars", path);
-        const { env, secrets } = await guri.call("bash/env", {}, who);
-        const { output, code, stopped } = await guri.call("program/run", { command: ["/bin/bash", "-c", `exec 2>&1\n${command}`], env, seconds: guri.setting("bash_seconds", path), maxChars }, who);
-        const ending = stopped ? `[stopped after ${stopped} s]` : code ? `[ended with code ${code}]` : "";
-        const said = secrets.reduce((rest, secret) => rest.replaceAll(secret, "[a secret]"), output); // the messages keep it, and the provider reads it
-        const text = output.length === maxChars ? `[long output: this is only the end]\n${said}` : said;
-        return [text.trimEnd(), ending].filter(Boolean).join("\n") || "(no output)";
+        const { program, said } = await commandOf(guri, command, who);
+        return said(await guri.call("program/run", program, who));
       },
     },
 
