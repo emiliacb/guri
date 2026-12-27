@@ -167,13 +167,21 @@ export async function run(program, who) {
   if (!who.host || who.host === "here" || program.home) return through(program);
   const computer = computerOf(who);
   const guarded = { ...program, command: [...GUARD, ...program.command] };
-  let ran = await through(guarded);
-  if (ran.code === 97 && ran.output?.startsWith(NEW)) {
-    if (!await work(computer, who, "back")) return through(program); // and nothing is copied until its files are back
+  let ran;
+  let coming = true;
+  try {
     ran = await through(guarded);
+    if (ran.code === 97 && ran.output?.startsWith(NEW)) {
+      if (!await work(computer, who, "back")) {
+        coming = false; // nothing is copied until its files are back
+        return through(program);
+      }
+      ran = await through(guarded);
+    }
+    return ran;
+  } finally {
+    if (coming) await copyLater(computer, who); // also after one that was cut: it can have written
   }
-  await copyLater(computer, who);
-  return ran;
 }
 
 /** GET /files, in the settings of the owner. */
