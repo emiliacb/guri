@@ -4,6 +4,7 @@
  * It goes on while the gateway is closed: follow.js passes on what it writes.
  */
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -14,6 +15,7 @@ import { loop } from "./loop.js";
 const AGAIN_MS = 30_000; // what is not answered is asked again: the gateway can have closed in the middle
 const LOOK_MS = 50;
 const ENDING_MS = 3_000; // less than what the service of a machine can wait before it ends all by force
+const MOST_CHARS = 1_000_000; // of the body of a request to the API
 const folder = process.argv[2];
 const running = new Set();
 let last = 0;
@@ -22,8 +24,8 @@ let last = 0;
 async function ask(done) {
   const n = ++last;
   const file = join(folder, String(n));
-  for (;;) {
-    process.stdout.write(`${JSON.stringify({ n, done })}\n`);
+  for (let sent = done; ; sent = done?.api ? { ...done, again: true } : done) {
+    process.stdout.write(`${JSON.stringify({ n, done: sent })}\n`);
     for (const end = Date.now() + AGAIN_MS; Date.now() < end; await sleep(LOOK_MS)) {
       if (!existsSync(file)) continue;
       const { next } = JSON.parse(readFileSync(file, "utf8"));
@@ -66,38 +68,34 @@ function run({ command: [name, ...args], env, seconds, maxChars }) {
 /** Reads a JSON without the secrets that this program began with, which the gateway can have changed since then. They are looked for in each text, because in the JSON they can be written in another way. */
 const readClean = (json, hide) => JSON.parse(json, (_, value) => typeof value === "string" ? hide.reduce((rest, secret) => rest.replaceAll(secret, "[a secret]"), value) : value);
 
-/** The address where the program of an agent finds the tools of guri, with MCP. Each one runs in the gateway. */
-async function serve(tools, callId, hide) {
-  const methods = {
-    initialize: ({ protocolVersion }) => ({ protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "guri", version: "1" } }),
-    ping: () => ({}),
-    "tools/list": () => ({ tools: tools.map(({ name, description, input_schema: inputSchema }) => ({ name, description, inputSchema })) }),
-    async "tools/call"({ name: tool, arguments: input = {}, _meta }) {
-      const id = _meta?.[callId];
-      if (!id) throw new Error("it is not known which call this is");
-      let answer;
-      while ((answer = await ask({ id, tool, input })).early) await sleep(LOOK_MS);
-      const { text, failed } = answer;
-      return { content: [{ type: "text", text }], isError: failed };
-    },
-  };
+/**
+ * The API of the gateway at a local address, for the programs of this turn, which get it with a token of this turn only. Each request goes to the
+ * gateway as what the loop asks, without its headers: who asks is who the turn is for.
+ */
+async function serveApi() {
+  const token = randomBytes(32).toString("base64url");
+  const hide = new Set([token]);
   const server = createServer(async (request, response) => {
+    const reply = (status, body) => response.writeHead(status, { "content-type": "application/json" }).end(body);
+    if (request.headers.authorization !== `Bearer ${token}`) return reply(401, '{"error":"Log in first."}');
     let body = "";
-    for await (const chunk of request.setEncoding("utf8")) body += chunk;
-    if (request.method !== "POST") return response.writeHead(405).end();
-    const { id, method, params } = readClean(body, hide);
-    if (id === undefined) return response.writeHead(202).end();
-    const answer = methods[method] ? { result: await methods[method](params) } : { error: { code: -32601, message: `${method} is not here` } };
-    response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id, ...answer }));
+    for await (const chunk of request.setEncoding("utf8")) if ((body += chunk).length > MOST_CHARS) return reply(413, '{"error":"that is too long"}');
+    const clean = (text) => [...hide].reduce((rest, secret) => rest.replaceAll(secret, "[a secret]"), text);
+    const answered = await ask({ api: { method: request.method, path: clean(request.url), body: clean(body) } });
+    reply(answered.status, answered.body);
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  return `http://127.0.0.1:${server.address().port}/`;
+  const env = { GURI_URL: `http://127.0.0.1:${server.address().port}`, GURI_TOKEN: token };
+  /** Changes the program that is going to run, which loop() reads after it too: what it prints is cleaned of the token. */
+  return (program) => {
+    for (const secret of program.hide) hide.add(secret);
+    return Object.assign(program, { env: { ...program.env, ...env }, hide: [...program.hide, token] });
+  };
 }
 
 /** Runs the program of an agent that does the whole turn, and tells the gateway each line of the ones that it reads. */
-async function runWhole({ command: [name, ...args], env, input, only, tools, callId, hide, maxChars }) {
-  const url = await serve(tools, callId, hide);
-  const program = spawn(name, args.map((arg) => arg.replaceAll("{tools}", url)), { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"], detached: true });
+async function runWhole({ command: [name, ...args], env, input, only, hide, maxChars }) {
+  const program = spawn(name, args, { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"], detached: true });
   const ended = new Promise((done, fail) => program.on("error", fail).on("close", (code) => done(code ?? 137)));
   ended.catch(() => {}); // it can fail while a line is told
   running.add(program);
@@ -126,6 +124,7 @@ process.on("SIGTERM", async () => {
   await Promise.all([...running].map((program) => program.stdin ? stop(program) : kill(program)));
   end(143);
 });
-await loop(ask, (program) => program.tools ? runWhole(program) : run(program));
+const withApi = await serveApi();
+await loop(ask, (program) => program.only ? runWhole(withApi(program)) : run(withApi(program)));
 process.stdout.write('{"over":true}\n');
 end(0); // what a command left in the background does not keep it here

@@ -192,7 +192,7 @@ export function hostsPaths(guri) {
   async function ask(what, input, who) {
     const name = guri.hosts.hostOf(who);
     const path = guri.paths.get(`host/${name}/${what}`);
-    if (what === "run" || (path && what === "wake") || isGone(who)) guri.hosts.check(name, who.starter ?? who.person);
+    if (what === "run" || what === "turn" || (path && what === "wake") || isGone(who)) guri.hosts.check(name, who.starter ?? who.person);
     return path?.run(input, who);
   }
 
@@ -201,6 +201,11 @@ export function hostsPaths(guri) {
       by: "plugin", params: ["command", "env?", "input?", "seconds", "maxChars?", "home?"], help: "run a program for a bot, in the host of its turn: its commands, and an agent that is a program",
       /** `Program` in gateway.js says what it takes. */
       run: (program, who) => ask("run", program, who),
+    },
+    "program/turn": {
+      by: "plugin", params: ["command", "listener"], help: "run the program that does a whole turn of a bot, in the host of its turn",
+      /** turnInside() in outside.js says what they are. */
+      run: (program, who) => ask("turn", program, who),
     },
     "agent/stops": {
       by: "plugin", params: ["seconds", "again?", "bot?", "channel?", "person?"], help: "the computer of a bot stops in these seconds, or now with 0: what is done before is done, and if it fails it stays on for longer",

@@ -169,6 +169,11 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
 
 /* ─── What just happened ─── */
 
+.away { position: fixed; z-index: 70; top: calc(60px + env(safe-area-inset-top)); left: 50%; display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 6px 0 14px; border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--raised); box-shadow: var(--floating); color: var(--quiet); font-size: 13.5px; white-space: nowrap; transform: translateX(-50%); }
+.away button { height: 26px; padding: 0 10px; border: 1px solid var(--strong); border-radius: var(--corner-small); background: var(--raised); color: var(--text); font-size: 13px; font-weight: 500; }
+@media (hover: hover) and (pointer: fine) { .away button:hover { background: var(--hover); } }
+.away[hidden], .away button[hidden] { display: none; }
+.away:has(button[hidden]) { padding-right: 14px; }
 .did { position: fixed; z-index: 70; bottom: calc(132px + var(--low, 0px)); left: 50%; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); height: 38px; padding: 0 6px 0 14px; border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--raised); box-shadow: var(--floating); transform: translateX(-50%); }
 .drawer .did { max-width: calc(100% - 24px); }
 .did span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

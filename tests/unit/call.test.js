@@ -90,7 +90,7 @@ test("a bot does not read a private channel inside the one where it answers", as
   guri.saveConfig(guri.config);
   await say(guri, "HIDDEN", "terminal/secret");
   await say(guri, "PUBLIC", "terminal/open");
-  const read = (channel) => [["read", { channel }], call("message/read", { channel })];
+  const read = (channel) => [["read", { channel }], call("GET /messages", { channel })];
   const results = () => provider.requests.at(-1).messages.at(-1).content.map(({ content }) => content);
 
   provider.answers.push([...read("terminal/secret"), ...read("terminal/open")], "done");

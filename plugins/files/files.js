@@ -211,6 +211,19 @@ export async function closing({ last }, who) {
   return copied ? { done: true } : { failed: true };
 }
 
+/** program/turn: the whole turn of an agent in its computer, which has its files first, and is copied after. */
+export async function turn(program, who) {
+  const through = () => who.call("program/turn", program);
+  if (!who.host || who.host === "here") return through();
+  // A command of nothing brings the files back to a new computer. If the computer fails, the turn says it.
+  await who.call("program/run", { command: ["true"], seconds: 60 }).catch(() => {});
+  try {
+    return await through();
+  } finally {
+    await copyLater(computerOf(who), who); // what the turn ran never went through program/run
+  }
+}
+
 /** program/run: the programs of an agent run as always, after its computer has its files. */
 export async function run(program, who) {
   const through = (one) => who.call("program/run", one);
