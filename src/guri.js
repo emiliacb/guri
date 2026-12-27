@@ -73,7 +73,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 
 // ─── Types ───────────────────────────────────────────────────────────────────────────────────────
 
-/** @typedef {{ name: string, model: string | null, password: string | null, profile?: string | null, color?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot */
+/** @typedef {{ name: string, model: string | null, password: string | null, profile?: string | null, color?: string | null, picture?: string | null, creator?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot */
 
 /**
  * What a message holds. A field that is not here is of a plugin, and the screens get it as it is. Without its text when the person took it back before any bot read it:
@@ -180,11 +180,11 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 /**
  * What the path agent/<name>/turn does, if the agent has one: it says how to run its program once for a whole turn, in the machine of the bot, where it uses
- * tools of its own. In `command`, {tools} is the address of the tools of guri, with MCP. Each line that it writes is a JSON, and the path agent/<name>/read gets
+ * tools of its own, and does the rest with the API of guri, at GURI_URL. Each line that it writes is a JSON, and the path agent/<name>/read gets
  * in `line` the ones whose `type` is in `only`, and returns the `blocks` of a step, the `results` of its tools, or the `end`, which is its answer. What it has to
  * remember for the next line it returns in `said`, and gets it back there.
  * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) =>
- *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[], callId: string } }} Whole
+ *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[] } }} Whole
  */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */
 /** @typedef {{ call: ToolCall, row?: Seen }} OpenCall `row` exists once the call has started */
@@ -271,8 +271,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * a route that they can reach, and if it returns the id of a channel in `join` their screen goes there. `key` is one character, and
  * `confirm` what to ask them before. With `fields` the screen asks for them first, and only what was changed goes in the input. One with
  * a `time` is written in the clock of the person and arrives in UTC, and one of `kind` long takes several lines.
- * With `open` it runs nothing: the screen opens that address of the web, or the terminal copies it.
- * @typedef {{ title: string, path?: string, open?: string, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
+ * With an address of the web in `open` it runs nothing: the screen opens it, or the terminal copies it. With `open: true`, the path answers `{ open }` with the address.
+ * @typedef {{ title: string, path?: string, open?: string | true, input?: Record<string, any>, key?: string, confirm?: string, fields?: { name: string, title: string, help?: string, value?: string, time?: number, kind?: "long" }[] }} ViewAction
  */
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────────────────────────
@@ -448,12 +448,12 @@ export class Guri extends Db {
     if (model && !models.includes(model)) throw new Fatal(`the model can be ${models.join(", ")}`);
   }
 
-  /** @param {Member} agent */
-  saveAgent({ name, model, password }) {
+  /** @param {Member} agent the `creator` is only written when it is new */
+  saveAgent({ name, model, password, creator = null }) {
     if (!/^[a-z0-9_-]+$/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
     if (!this.agent(name) && this.channels().some((path) => path.split("/")[0] === name)) throw new Fatal(`there is already a channel called ${name}`, 409);
     this.checkModel(model);
-    this.sql("INSERT INTO agents (name, model, password) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password);
+    this.sql("INSERT INTO agents (name, model, password, creator) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password, creator);
     this.attention.start(name);
     if (model) this.load(name);
     this.onSettings();

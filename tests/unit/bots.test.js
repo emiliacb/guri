@@ -36,7 +36,7 @@ test("it never finds what somebody in the channel could not read", async () => {
   await say(guri, "word HIDDEN", "hidden");
   await say(guri, "word DIRECT", "guri/emilia");
   const search = async (channel, author) => {
-    provider.answers = [[["recall", { words: "word" }], ["read", { channel: "hidden" }], ["config", {}]], "done"];
+    provider.answers = [[["read", { q: "word" }], ["read", { channel: "hidden" }], ["config", {}]], "done"];
     await say(guri, "@guri search", channel, author);
     return ["PUBLIC", "HIDDEN", "DIRECT"].filter((word) => lastRead().split("tool_result").slice(1).join().includes(word)).join();
   };

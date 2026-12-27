@@ -138,7 +138,8 @@ test("a letter after a click in a sidebar is for the text", async () => {
 test("without messages people go before the agents, with the same shape of avatar, also the ones with nothing written, and a dot says that there is something new", async () => {
   guri.saveAgent({ name: "ana", model: null, password: "x" });
   await shows("direct", "ana,guri");
-  expect(await value('[...document.querySelectorAll("#left .list .avatar")].map((one) => getComputedStyle(one).borderRadius).join()')).toBe("6px,6px");
+  const [person, agent] = await value('[...document.querySelectorAll("#left .list .avatar")].map((one) => (({ borderRadius, cornerShape }) => [borderRadius, cornerShape].join())(getComputedStyle(one)))');
+  expect(person).toBe(agent);
   await click("#left .channel .open", "ana");
   await opens("@ana");
   await write("#sales");

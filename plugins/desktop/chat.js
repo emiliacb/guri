@@ -6,7 +6,7 @@ import { titled } from "./views.js";
 import { composerTree } from "./composer.js";
 import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
-import { FLOATING, act, col, icon, part, row, text } from "./elements.js";
+import { CORNER, FLOATING, act, col, icon, part, row, text } from "./elements.js";
 import { finderTree, listTree } from "./finder.js";
 import { createForm } from "./form.js";
 import { FORMAT_KEYS, createFormat } from "./format.js";
@@ -56,7 +56,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const copier = (words) => window.send({ copy: words });
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
-  const navigation = createNavigation({ app, field, cards, copier, opens: (address) => window.send({ open: address }), redraw, whole: true, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
+  const navigation = createNavigation({ app, field, cards, copier, opens: () => (address) => address && window.send({ open: address }), redraw, whole: true, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
     form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })), save }), told: (did) => places.told(did) });
   const work = createWork(app, redraw);
   const previews = createWindowPreviews({ app, window, redraw });
@@ -78,7 +78,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const writer = createWriter({ window, focus(key) { focus = key; }, within: () => pageKey(state.channel) });
   const format = createFormat({ window, menu, writer, focus(key) { focus = key; } });
   const writing = createWriting({ app, center: navigation.center, field: writer, redraw });
-  const center = createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw });
+  const center = createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw, saved, save });
   const unfolded = new Set(); // the groups of chats whose chats are seen
   const isOpen = (key) => unfolded.has(key);
   let focused = true;
@@ -132,7 +132,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   function toast() {
     const words = state.notice || navigation.done();
     if (!words || navigation.small()?.place) return undefined;
-    return row({ key: "notice", pin: [60, 0, null, 0], center: true, enter: "notice" }, row({ key: "toast", w: 400, pl: 14, pr: 9, py: 11, gap: 9, radius: 11, middle: false, fill: "raised", border: "line", shadow: FLOATING, role: "status", label: words },
+    return row({ key: "notice", pin: [60, 0, null, 0], center: true, enter: "notice" }, row({ key: "toast", w: 400, pl: 14, pr: 9, py: 11, gap: 9, radius: CORNER.large, middle: false, fill: "raised", border: "line", shadow: FLOATING, role: "status", label: words },
       !state.notice && row({ pt: 1 }, icon("check", { color: "good" })), text(words, { size: 13.5, wrap: true, grow: 1, basis: 0, shrink: true }), row({ h: 20 }, act("x", "Close", ["quiet"]))));
   }
 
@@ -210,7 +210,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     const drawer = navigation.drawer();
     if (pagesPath(app)) previews.completeLinks();
     previews.update();
-    images.want([...shown.flatMap(({ content }) => [...Object.keys(content.images ?? {}), content.sticker]), ...embeddedImages(app), ...drawer.items.map(({ sticker }) => sticker), ...stickers.files(), ...(shownView?.view.columns ?? []).flatMap(({ cards }) => cards.map(({ image }) => image?.name))].filter(Boolean));
+    images.want([...shown.flatMap(({ content }) => [...Object.keys(content.images ?? {}), content.sticker]), ...embeddedImages(app), ...app.agents().map(({ picture }) => picture), ...drawer.items.map(({ sticker }) => sticker), ...stickers.files(), ...(shownView?.view.columns ?? []).flatMap(({ cards }) => cards.map(({ image }) => image?.name))].filter(Boolean));
     const all = [left, chats].flatMap(({ groups }) => groups);
     const lists = JSON.stringify([channel, shownView?.path, shownView?.view.filters?.key, state.only, all.map(({ ids, front, folded }) => [ids, front, folded])]);
     const order = JSON.stringify([all.map(({ rows }) => rows.map(({ id, part, naming }) => naming ? "" : [id, part])), shownView?.view.columns?.map(({ cards }) => cards.map(({ id }) => id))]);
@@ -468,11 +468,16 @@ export function createChat({ app, window, image, address, saved, save }) {
     }, 2_000);
   }
 
+  function changePicture(name, path) {
+    try { navigation.center.setPicture(name, images.read(path)); } catch ({ message }) { state.notice = message; }
+  }
+
   /** What brings more than its name. */
   function takeMore({ act: [name, , words, where], x, y, files, data, far: isFar, ...more }, id) {
     if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
     else if (name === "attach" && files?.length) attach(() => images.attach(files));
     else if (name === "sticker" && files?.length) stickers.make(files);
+    else if (name === "picture" && files?.length) changePicture(id, files[0]);
     else if (name === "copy" && more.texts) navigation.copy(selectedText(inMessages(), more, app.messages(channel)), copier);
     else if (name === "write") {
       navigation.center.rest();

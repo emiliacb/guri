@@ -88,3 +88,49 @@ test("the core does not know any service that a bridge reaches", () => {
 test("the text is tidy", () => {
   expect(wrong(files, ({ code }) => /[ \t]+$/m.test(code) || /\r|\t/.test(code) || !code.endsWith("\n") || code.endsWith("\n\n"))).toEqual([]);
 });
+
+/** What one screen has and another does not, on purpose. */
+const ON_PURPOSE = {
+  "card needs: wui": "only the filters read it, in src/filters.js",
+  "preview isVideo: wui,desktop": "the card of Rubric reads it there",
+  "preview plays: desktop": "the window has a press open the video: the library that draws it plays one, but without controls",
+  "preview still: tui": "the terminal draws no pictures",
+  "offers adds: wui": "the browser has its own menus for what adds",
+  "offers modes: wui": "the browser has every mode, which is what there is without it",
+  "offers readPicture: wui,desktop": "they open the picker of files of the system, and a terminal takes the path of one",
+};
+/** What is missing today. A line goes when its screen has it. */
+const MISSING = {
+  "offers resize: desktop": "only the terminal has the keys + and - for more or fewer rows of a part of a sidebar",
+};
+
+test("what is defined once in src/ and a screen draws, the other screens draw too", () => {
+  const codeOf = (path) => scripts.find((one) => one.path === path).code;
+  const screens = Object.fromEntries(["wui", "desktop", "tui"].map((screen) => [screen, scripts.filter(({ path }) => path.startsWith(`plugins/${screen}/`)).map(({ code }) => withoutComments(code)).join("\n")]));
+  const typeOf = (path, name) => codeOf(path).split("\n").find((line) => new RegExp(`@typedef .*\\}\\} ${name}\\b`).test(line));
+  const properties = (path, name) => [...new Set([...typeOf(path, name).matchAll(/[{,;] (\w+)\??:/g)].map((match) => match[1]))];
+  const option = codeOf("src/settings.js").match(/@typedef \{object\} Option[^]*?\*\//)[0];
+  /** A property that is read or given, and a value that is compared or has its own function. */
+  const read = (name) => new RegExp(`\\.${name}\\b|[{,(]\\s*(\\.\\.\\.)?${name}\\s*(?=[,}:=])|"${name}"`);
+  const value = (name) => new RegExp(`["'\`]${name}["'\`]|^\\s*(async )?${name}\\s*[(:]|[{,] ?${name}[(:]`, "m");
+  const defined = {
+    view: [value, [...new Set([...typeOf("src/guri.js", "View").matchAll(/kind\??: "(\w+)"/g), ...codeOf("src/center.js").matchAll(/kind: "(\w+)"/g)].map((match) => match[1]))]],
+    preview: [read, properties("src/previews.js", "Card")],
+    card: [read, properties("src/guri.js", "Card")],
+    row: [read, properties("src/guri.js", "ViewRow")],
+    action: [read, properties("src/guri.js", "ViewAction")],
+    setting: [read, [...option.matchAll(/@property \{.*\} \[?(\w+)/g)].map((match) => match[1])],
+    type: [value, option.match(/@property \{(.*)\} type/)[1].match(/\w+/g)],
+    field: [read, properties("src/settings.js", "Field")],
+    menu: [read, properties("src/options.js", "Option")],
+    offers: [(name) => new RegExp(`\\b${name}\\b`), codeOf("src/navigation.js").match(/createNavigation\(\{([^}]*)\}/)[1].match(/\w+/g)], // what a screen gives, to have it
+  };
+  const drift = Object.entries(defined).flatMap(([what, [pattern, names]]) => {
+    expect(names.length, what).toBeGreaterThan(2);
+    return names.flatMap((name) => {
+      const without = Object.keys(screens).filter((screen) => !pattern(name).test(screens[screen]));
+      return without.length && without.length < 3 ? [`${what} ${name}: ${without}`] : [];
+    });
+  });
+  expect(drift.sort()).toEqual(Object.keys({ ...ON_PURPOSE, ...MISSING }).sort());
+});

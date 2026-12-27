@@ -107,8 +107,7 @@ export async function askCode({ account, system, messages, tools, effort, second
   return { content: [...(step.text ? [{ type: "text", text: step.text }] : []), ...used], stop: used.length ? "tool_use" : "end_turn" };
 }
 
-const OWN = "mcp__guri__";
-const WHOLE_PROMPT = `You work from guri, a chat, with your own tools and with the ones of guri, whose names begin here with ${OWN}: its read is ${OWN}read. To run a command use your own Bash. The person reads only the last text that you write.`;
+const WHOLE_PROMPT = `You work from guri, a chat, with your own tools. To run a command use your own Bash. The person reads only the last text that you write.`;
 
 /** A whole turn of Claude Code in the machine of the agent. @type {import("guri").Whole} */
 export function runCode({ account, system, messages, effort, commandSeconds }) {
@@ -117,14 +116,13 @@ export function runCode({ account, system, messages, effort, commandSeconds }) {
       command: [
         "claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--effort", effort,
         "--permission-mode", "bypassPermissions", "--tools", "Bash,Read,Edit,Write,WebFetch,WebSearch", // what asks, waits or opens agents is of guri
-        "--mcp-config", JSON.stringify({ mcpServers: { guri: { type: "http", url: "{tools}" } } }), "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence",
+        "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence",
         "--append-system-prompt", `${system}\n\n${WHOLE_PROMPT}`,
       ],
       input: inputOf(messages),
-      env: { CLAUDE_CODE_OAUTH_TOKEN: account, MCP_TOOL_TIMEOUT: String(86_400_000), ENABLE_TOOL_SEARCH: "false", BASH_DEFAULT_TIMEOUT_MS: String(commandSeconds * 1_000), BASH_MAX_TIMEOUT_MS: String(commandSeconds * 1_000), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" },
+      env: { CLAUDE_CODE_OAUTH_TOKEN: account, BASH_DEFAULT_TIMEOUT_MS: String(commandSeconds * 1_000), BASH_MAX_TIMEOUT_MS: String(commandSeconds * 1_000), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1" },
       hide: [account],
       only: ["assistant", "user", "result"],
-      callId: "claudecode/toolUseId", // where it says which tool use a call is
     },
   };
 }
@@ -141,6 +139,6 @@ export function readCode({ line: { type, message, parent_tool_use_id: inner, is_
     return { said, results };
   }
   const texts = [...said, ...message.content.filter((block) => block.type === "text").map(({ text }) => ({ type: "text", text }))];
-  const uses = message.content.filter((block) => block.type === "tool_use").map(({ id, name, input }) => ({ type: "tool_use", id, name: name.replace(OWN, ""), input }));
+  const uses = message.content.filter((block) => block.type === "tool_use").map(({ id, name, input }) => ({ type: "tool_use", id, name, input }));
   return uses.length ? { said: [], blocks: [...texts, ...uses] } : { said: texts };
 }

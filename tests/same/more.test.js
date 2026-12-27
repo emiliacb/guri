@@ -5,7 +5,7 @@ import { RUNS, all, clear, click, go, mouse, openBoth, press, section, view, whe
 
 const down = (times) => press(...Array(times).fill("ArrowDown")), up = (times) => press(...Array(times).fill("ArrowUp"));
 /** Shows the page that is open in another mode, and gives the keys to its field. */
-const writes = (name) => [click(".mode"), click(".menu .item", name), press("e")];
+const writes = (name) => [click("#header .more"), click(".menu .item", name), press("e")];
 /** Goes from the field to the messages. */
 const above = (page, window) => Promise.all([page.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "x", code: "KeyX", windowsVirtualKeyCode: 88, modifiers: 2 }), window.key("ctrl+x")]);
 /** Once, and not from both. */
@@ -115,7 +115,7 @@ const STATES = {
   "the text of a page that the keys chose": [view("Wiki"), above],
   "a page that is written": [view("Wiki"), ...writes("Live preview")],
   "the source of a page": [view("Wiki"), ...writes("Source")],
-  "the modes of a page": [view("Wiki"), click(".mode")],
+  "the modes of a page": [view("Wiki"), click("#header .more")],
   "the first page, with what was opened and edited below": [view("Wiki"), click("#left .channel .open", "Museums"), view("Wiki")],
   "a page without anything": [view("Wiki"), click("#left .channel .open", "Lisbon")],
   "a page with headings": [view("Wiki"), click("#left .channel .open", "Museums")],

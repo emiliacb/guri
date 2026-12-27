@@ -10,7 +10,7 @@ import { connect } from "./client.js";
 import { readPlace } from "./places.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
-export { pageOf } from "./view.js";
+export { addressOf, pageOf, stepped } from "./view.js";
 
 export { LEAST_ROWS, saysOf, spotOf, without } from "./arrangement.js";
 export { MODES } from "./center.js";
@@ -34,7 +34,7 @@ export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadin
 export { HOLD_MS, canPin, optionsHere, renameOf, renamesHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { critterOf } from "./critters.js";
-export { colorOf, isAgent } from "./who.js";
+export { colorOf, isAgent, pictureOf } from "./who.js";
 export { PIXELS, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
 export { connect };

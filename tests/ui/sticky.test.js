@@ -82,6 +82,25 @@ test("the next one pushes it out, and it is never there twice", async () => {
   expect(await value('[...document.querySelectorAll("#conversation *")].filter((one) => !one.children.length && one.textContent === "a question 0.").length')).toBe(1);
 });
 
+test("of several in a row the first one stays, also with a quiet line between them", async () => {
+  guri.create("row", "emilia");
+  const talk = (author, content) => guri.dispatch({ channel: guri.channelId("row"), author, content });
+  talk("emilia", { text: "the first of three" });
+  talk("emilia", { text: "the second" });
+  talk("guri", { text: "emilia stopped guri.", system: true });
+  talk("emilia", { text: "the third" });
+  talk("guri", { text: paragraphs(30, "one answer for all") });
+  await write("#row");
+  await opens("#row");
+  await still();
+  expect(await value('[...document.querySelectorAll("#thread .message.asked .text")].map((one) => one.textContent)')).toEqual(["the first of three"]);
+  await past("the first of three", 400);
+  expect((await places("the first of three")).small).toBe(true);
+  await write("#sales");
+  await opens("#sales");
+  await still();
+});
+
 test("a click on the small one goes to its place", async () => {
   await past("a question", 400);
   const at = await value(`(({ x, y }) => ({ x: x + 20, y: y + 8 }))(${stays("a question")}.querySelector(".text").getBoundingClientRect())`);

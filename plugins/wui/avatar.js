@@ -1,9 +1,28 @@
-/** The little animal of who writes, in the same rounded square for a person and for an agent. */
-import { colorOf, critterOf } from "/ui.js";
+/** The picture of who writes, or their little animal. */
+import { colorOf, critterOf, pictureOf } from "/ui.js";
 import { element } from "./element.js";
+import { addressOf } from "./images.js";
 
-/** @type {Map<string, string>} by drawing: the page only allows images of its own, so each one is a blob: */
+/** @type {Map<string, string>} by drawing or by file: the page only allows images of its own, so each one is a blob: */
 const addresses = new Map();
+
+/** Until its picture arrives, and if it cannot be read, it is the little animal. */
+function paint(app, node) {
+  const { who } = node;
+  const color = colorOf(app, who);
+  const picture = pictureOf(app, who);
+  const look = `${color} ${picture}`;
+  if (node.look === look) return;
+  node.look = look;
+  const svg = critterOf(who, color);
+  if (!addresses.has(svg)) addresses.set(svg, URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
+  node.style.setProperty("--color", color);
+  node.style.backgroundImage = `url("${addresses.get(picture) ?? addresses.get(svg)}")`;
+  if (picture && !addresses.has(picture)) addressOf(app, picture).then((address) => {
+    addresses.set(picture, address);
+    if (node.look === look) node.style.backgroundImage = `url("${address}")`;
+  }, () => {});
+}
 
 /**
  * @param {any} app
@@ -11,13 +30,12 @@ const addresses = new Map();
  * @param {"" | "big" | "medium"} [size]
  */
 export function avatar(app, name, size = "") {
-  const known = name.replace(/^@/, "").split("/")[0];
-  const color = colorOf(app, known);
-  const svg = critterOf(known, color);
-  if (!addresses.has(svg)) addresses.set(svg, URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
-  const node = element("span", `avatar ${size}`);
-  node.style.setProperty("--color", color);
-  node.style.backgroundImage = `url("${addresses.get(svg)}")`;
+  const who = name.replace(/^@/, "").split("/")[0];
+  const node = Object.assign(element("span", `avatar ${size}`), { who });
+  paint(app, node);
   node.ariaHidden = "true";
   return node;
 }
+
+/** The ones that are on the page, when somebody changed theirs. The copy of a card that is carried has no `who`, and stays as it is. */
+export const paintAvatars = (app) => { for (const node of document.querySelectorAll(".avatar")) if (node.who) paint(app, node); };
