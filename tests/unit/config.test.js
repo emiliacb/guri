@@ -42,3 +42,14 @@ test("the names that nobody reads are told to the owner without their values, an
   expect(await settings("ana")).toBeUndefined();
   expect(readFileSync(path, "utf8")).toBe(text);
 });
+
+test("the settings give the private conversations and the shortcuts of who asks, and of nobody else", async () => {
+  Object.assign(guri.config, { talks: { emilia: { 1: { pinned: true } }, ana: { 2: { pinned: true } } }, shortcuts: { people: { emilia: { search: "main+y" }, ana: { search: "main+u" } } } });
+  const whose = async (who) => {
+    const { talks, shortcuts } = JSON.parse((await guri.call("GET /config", {}, who)).split("\nnames there")[0]);
+    return [Object.keys(talks ?? {}), Object.keys(shortcuts.people ?? {})];
+  };
+  expect(await whose({ person: "emilia" })).toEqual([["emilia"], ["emilia"]]);
+  expect(await whose({ bot: "guri", tool: true, starter: "ana", channel: guri.channelId("terminal") })).toEqual([["ana"], ["ana"]]);
+  expect(await whose({ person: "nobody" })).toEqual([[], []]);
+});

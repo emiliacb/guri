@@ -367,7 +367,9 @@ export function createPaths(guri) {
         const path = here && guri.channelPath(here);
         const visible = path ? guri.visible(who.bot ?? guri.botsIn(path)[0], path) : [];
         const channels = Object.entries(guri.config.channels).filter(([one]) => visible.includes(one));
-        const config = { ...guri.config, channels: Object.fromEntries(channels) };
+        const me = personOf(who), mine = (all) => all?.[me] && { [me]: all[me] }; // what a person set for themselves is nobody else's
+        const { talks, shortcuts } = guri.config;
+        const config = { ...guri.config, channels: Object.fromEntries(channels), talks: mine(talks), shortcuts: shortcuts && { ...shortcuts, people: mine(shortcuts.people) } };
         return [
           JSON.stringify(config, null, 2),
           `names there that nothing uses now: ${unknownIn(config, guri).join(", ") || "none"}`,
