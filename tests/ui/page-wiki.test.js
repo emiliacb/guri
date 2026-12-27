@@ -155,10 +155,13 @@ test("the headings of a page go to their place, and below it is who links to it"
   const lines = Array.from({ length: 40 }, (_, i) => `line ${i}`).join("\n\n");
   await save("wiki/prices", `# Flights\n\n${lines}\n\n## Hotel\n\nFor the [[Lisbon trip]]\n\n${lines}`);
   await click("#left .links .row .open", "Prices");
-  await click("#left .links .row .open", "Hotel");
+  await has(".wiki .text h2", "Hotel");
+  await press("ArrowDown"); // the text
+  await press("ArrowUp"); // the last heading
+  await press("Enter", "\r");
   const top = 'Math.round(document.querySelector(".wiki .text h2").getBoundingClientRect().top - document.querySelector(".wiki").closest(".page").getBoundingClientRect().top)';
   await until(async () => { const at = await value(top); return at >= 0 && at < 60; }, "the heading is at the top");
-  await press("c", "c"); // a click went there, so nothing is chosen
+  await press("c", "c"); // it went there, so nothing is chosen
   await gone(".wiki .stop.chosen");
   await click("#left .links .row .open", "Lisbon trip");
   await click(".linked", "For the Lisbon trip");

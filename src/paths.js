@@ -382,8 +382,8 @@ export function createPaths(guri) {
         const visible = path ? guri.visible(who.bot ?? guri.botsIn(path)[0], path) : [];
         const channels = Object.entries(guri.config.channels).filter(([one]) => visible.includes(one));
         const me = personOf(who), mine = (all) => all?.[me] && { [me]: all[me] }; // what a person set for themselves is nobody else's
-        const { talks, shortcuts } = guri.config;
-        const config = { ...guri.config, channels: Object.fromEntries(channels), talks: mine(talks), shortcuts: shortcuts && { ...shortcuts, people: mine(shortcuts.people) } };
+        const { talks, sidebars, shortcuts } = guri.config;
+        const config = { ...guri.config, channels: Object.fromEntries(channels), talks: mine(talks), sidebars: mine(sidebars), shortcuts: shortcuts && { ...shortcuts, people: mine(shortcuts.people) } };
         return [
           JSON.stringify(config, null, 2),
           `names there that nothing uses now: ${unknownIn(config, guri).join(", ") || "none"}`,
@@ -445,16 +445,16 @@ export function createPaths(guri) {
       },
     },
     "PATCH /channels/:channel": {
-      by: "person bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "pinned?", "before?"],
-      help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent, and pinned puts it over the others. The one of a chat with an agent is its column: to do, in progress, blocked or done, until something new happens in it. In done its goal is met: its agent stops, and what waits for it starts",
-      call: `{channel?, name?, pinned?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00. pinned, true or false, is only for the conversation with an agent. The status of a chat with an agent moves it to a column of the board, only when a person asks you to: to do, in progress, blocked or done, and "" leaves it where what happens says.`,
+      by: "person bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "pinned?", "favorite?", "before?"],
+      help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent, and favorite, true or false, puts any channel in the Favorites of the sidebar. The one of a chat with an agent is its column: to do, in progress, blocked or done, until something new happens in it. In done its goal is met: its agent stops, and what waits for it starts",
+      call: `{channel?, name?, favorite?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00. favorite, true or false, puts it in the favorites of the person who asks, or takes it out. The status of a chat with an agent moves it to a column of the board, only when a person asks you to: to do, in progress, blocked or done, and "" leaves it where what happens says.`,
       /** `before` is the channel it goes above, or null for the end. */
-      run({ channel, name, before, pinned, ...changes }, who) {
+      run({ channel, name, before, pinned, favorite, ...changes }, who) {
         const id = channelOf(channel, who);
         const given = Object.fromEntries(Object.entries(changes).filter(([one]) => FIELDS.includes(one)));
 
         if (name) guri.rename(id, String(name), actorOf(who));
-        guri.editChannel(id, { ...given, pinned, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
+        guri.editChannel(id, { ...given, pinned, favorite, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
         return show(id, personOf(who));
       },
     },
