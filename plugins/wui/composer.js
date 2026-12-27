@@ -41,7 +41,7 @@ export function createComposer({ where, box, under, field, app, work, on }) {
   add.setAttribute("aria-haspopup", "menu");
   sending.setAttribute("focusable-when-disabled", "");
   const keys = element("small", "ways");
-  where.append(withHint(place, "Go to another place, or create one"));
+  where.append(place);
   box.querySelector("#field").before(add);
   box.append(hint, files);
   under.append(aside, note, keys);
@@ -101,7 +101,7 @@ export function createComposer({ where, box, under, field, app, work, on }) {
       send.replaceChildren(icon(stops ? "stop" : "arrow-up", { size: 17 }));
       send.setAttribute("aria-label", stops ? waits ? "Stop, and send what waits" : "Stop" : "Send");
       send.classList.toggle("stops", stops);
-      hint.payload = stops ? { text: waits ? "Stop, and send what waits" : "Stop what the agent is doing", key: "Esc" } : { text: "Send", key: "Enter" };
+      hint.payload = waits ? { text: "Send now", key: "Esc" } : {};
     },
   };
 }
