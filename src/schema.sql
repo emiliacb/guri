@@ -126,7 +126,8 @@ CREATE TABLE IF NOT EXISTS messages (
   --                                                             the first message of a task: what to do, the channel where it was asked, and the
   --                                                             tasks that have to be done before. With "archived" when a person put it away,
   --                                                             and in its "as" if it was done, or skipped so what waits for it goes on
-  --   {"text": "...", "end": {"done": "..."}}                   how the agent of a task said that it ended: done, failed, or the questions that it asks
+  --   {"text": "...", "end": {"done": "..."}}                   how the agent of a task said that it ended: done, failed, the questions that it asks, or
+  --                                                             "until" when it waits, in milliseconds since 1970
   --   {"text": "...", "sent": true, "asked": 40, "from": 31}    what the bot of a task, in the channel 31, sent to the one that opened it, or the other way
   --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z"}
   --                                                             for later, so nobody answers it: a plugin, like routines, writes it again when
