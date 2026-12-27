@@ -134,10 +134,11 @@ test("in the browser a click on the place finds another one, or creates it", asy
   await browser.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "g", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: 2 });
   await Bun.sleep(100);
   await isClosed(); // it has no shortcut
-  await browser.clickOn(".find", "Go to or create");
+  await browser.clickOn(".find", "Search");
   await fieldHas("");
   await browser.cdp("Input.insertText", { text: "terminal/a new place" });
   await lists(">Create #terminal/a new place");
+  await Bun.sleep(200); // an Enter before the search answers creates nothing
   await browser.press("Enter", "\r");
   await browser.opens("#terminal/a new place");
   expect([guri.exists("terminal/a new place"), await field()]).toEqual([true, "a draft"]);
@@ -227,8 +228,8 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.press("\x0f");
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
-  expect(inTerminal.join()).toBe("Open,See what is inside,Notify me of,New channel inside…,Rename…");
-  expect(inBrowser).toBe("Open,Notify me of,New channel inside…,Rename…"); // what is inside has a button of its own
+  expect(inTerminal.join()).toBe("Open,See what is inside,Notify me of,What @guri gets,New channel inside…,Rename…");
+  expect(inBrowser).toBe("Open,Notify me of,What @guri gets,New channel inside…,Rename…"); // what is inside has a button of its own
 });
 
 test("in the terminal each option does what it says", async () => {
@@ -238,7 +239,7 @@ test("in the terminal each option does what it says", async () => {
   await terminal.sees("✓ As usual: only what is for me");
   await terminal.press(ESCAPE);
   await terminal.sees("New channel inside…");
-  await terminal.press(DOWN, "\r");
+  await terminal.press(DOWN, DOWN, "\r");
   await terminal.sees("Enter goes · ↑ ↓ choose · Escape cancels");
   await terminal.press("made here", "\r");
   await until(() => guri.exists("terminal/made here"));
@@ -247,7 +248,7 @@ test("in the terminal each option does what it says", async () => {
 test("in the terminal the field of a new channel finds the ones that there are, and Escape leaves it", async () => {
   await terminal.press("#sales\r", LEFT);
   await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("#terminal"); });
-  await terminal.press("\x0f", DOWN, DOWN, DOWN, "\r", "old", "\t", "\x12"); // the last two write nothing
+  await terminal.press("\x0f", DOWN, DOWN, DOWN, DOWN, "\r", "old", "\t", "\x12"); // the last two write nothing
   await terminal.sees("#terminal/old trip");
   await terminal.sees("Create #terminal/old");
   await terminal.press(ESCAPE);

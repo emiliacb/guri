@@ -289,7 +289,7 @@ function openChat(app) {
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
     on: { place: (from) => goTo(from), host: (from) => openMenu("Run it in", [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop },
   });
-  const places = createPlaces({ app, navigation, anchor: () => composer.place.offsetWidth ? composer.place : header, close: focusField });
+  const places = createPlaces({ app, navigation, anchor: ({ start, stays }) => (!start && !stays && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
@@ -299,15 +299,12 @@ function openChat(app) {
     const home = button("start", "start", element("b", "", "guri"));
     home.addEventListener("click", goHome);
     nodes.left.querySelector(".top").append(withHint(home, "Go to the start screen", signs(navigation.shortcuts.hintsOf("Anywhere", "home")[0].text.split(" ")[0])));
-    const find = button("find", "find", icon("search", { size: 15 }), element("span", "", "Go to or create…"));
-    find.ariaLabel = "Go to or create…"; // a phone only shows the icons
     const me = button("me", "me", avatar(app, state.person, "medium"), element("span", "name", state.person), icon("chevrons-up-down", { size: 15 }));
     for (const [where, text] of [["left", "Hide the left sidebar"], ["right", "Hide the right sidebar"]]) { // a drawer is over the header, with the button that is there
       const hide = button("hide", "icon-button hide", icon(`panel-${where}`, { size: 17 }));
       hide.addEventListener("click", () => sides.toggle(where));
       nodes[where].querySelector(".top").append(withHint(hide, text));
     }
-    find.addEventListener("click", () => goTo(find, ""));
     me.ariaLabel = state.person;
     me.setAttribute("aria-haspopup", "menu");
     me.addEventListener("click", () => openMenu(state.person, [
@@ -315,7 +312,7 @@ function openChat(app) {
       ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
       [{ title: "Log out", image: "log-out", run: app.quit }],
     ], me, { side: "top", from: me, look: "mine", close: focusField }));
-    nodes.left.append(find, me);
+    nodes.left.append(me);
   }
 
   const clearRead = showNotifications(app, (channel) => {

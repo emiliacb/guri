@@ -15,6 +15,7 @@ afterEach(async () => {
   boat = undefined;
 });
 
+const LEAVES = `85.${process.pid}`; // the process id tells its programs from the ones of another run
 const PAGE = "helper/emilia/page";
 const person = { person: "emilia" };
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
@@ -51,23 +52,23 @@ test.each(["this computer", "a machine of boat"])("an agent stops its task in th
     guri.keys["boat-api-key"] = "boat_test";
     guri.readPaths();
   }
-  const seconds = boat ? "83" : "84";
-  provider.at = { [PAGE]: [[["bash", { command: `echo half > note; sleep ${seconds}.1 & sleep ${seconds}.2` }], ["bash", { command: "echo more > note" }]]] };
+  const seconds = `${boat ? 83 : 84}.${process.pid}`;
+  provider.at = { [PAGE]: [[["bash", { command: `echo half > note; sleep ${seconds}1 & sleep ${seconds}2` }], ["bash", { command: "echo more > note" }]]] };
   await does([task("page")]);
-  await until(() => running(`sleep ${seconds}.1`) && running(`sleep ${seconds}.2`));
+  await until(() => running(`sleep ${seconds}1`) && running(`sleep ${seconds}2`));
   await does([task("after", { waits: [guri.channelId(PAGE)] })]);
 
   expect(await does([stop()])).toEqual(["Stopped. What it did is still there."]);
   await until(() => !running(`sleep ${seconds}`));
-  expect(taskOf(PAGE)).toMatchObject({ state: "waiting", column: "blocked", step: "Stopped by guri" });
+  expect(taskOf(PAGE)).toMatchObject({ state: "stopped", column: "blocked", step: "Stopped by guri · 1 task after it" });
   expect(texts(PAGE)).toEqual(["do page", "guri stopped helper."]);
-  expect(taskOf("helper/emilia/after")).toMatchObject({ state: "waiting", step: "After page" });
+  expect(taskOf("helper/emilia/after")).toMatchObject({ state: "todo", step: "After page" });
 
   provider.at[PAGE] = ["I was writing the note"];
   const before = requestsIn(PAGE);
   expect(await does([ask("what were you doing?")])).toEqual(["I was writing the note"]);
   expect(requestsIn(PAGE)).toBe(before + 1);
-  expect(taskOf(PAGE)).toMatchObject({ column: "blocked", step: "Stopped by guri" });
+  expect(taskOf(PAGE)).toMatchObject({ column: "blocked", step: "Stopped by guri · 1 task after it" });
   expect(texts(PAGE).slice(-2)).toEqual(["what were you doing?", "I was writing the note"]);
 
   provider.at[PAGE] = [[["bash", { command: "cat note" }], call("task/done", { result: "R" })], "ok"];
@@ -86,11 +87,11 @@ test("a program with a secret that is stopped in a machine of boat leaves nothin
   guri.keys["boat-api-key"] = "boat_test";
   guri.readPaths();
   const halt = new AbortController();
-  const ran = guri.call("program/run", { command: ["/bin/bash", "-c", `echo $HOME > ${boat.root}/home; sleep 85.1 & sleep 85.2`], seconds: 60, home: ["HOME"] }, { ...person, bot: "helper", channel: guri.channelId("terminal"), signal: halt.signal });
-  await until(() => running("sleep 85.2"));
+  const ran = guri.call("program/run", { command: ["/bin/bash", "-c", `echo $HOME > ${boat.root}/home; sleep ${LEAVES}1 & sleep ${LEAVES}2`], seconds: 60, home: ["HOME"] }, { ...person, bot: "helper", channel: guri.channelId("terminal"), signal: halt.signal });
+  await until(() => running(`sleep ${LEAVES}2`));
   halt.abort("guri");
   expect(await ran).toMatchObject({ code: 137 });
-  expect(running("sleep 85")).toBe("");
+  expect(running(`sleep ${LEAVES}`)).toBe("");
   const home = readFileSync(join(boat.root, "home"), "utf8").trim();
   expect(home).not.toBe("");
   expect(await Bun.$`test -e ${home}`.nothrow().then(({ exitCode }) => exitCode)).toBe(1);
@@ -122,8 +123,21 @@ test("nothing but a person or who opened it wakes a stopped task, also after gur
   provider.at = { [PAGE]: ["back"] };
   guri.send("go on", { channel: PAGE, author: "emilia" });
   await settle(guri);
-  expect(taskOf(PAGE).step).toBe("After part");
+  expect(taskOf(PAGE).step).toBe("Waiting for part");
   expect(provider.requests.some(({ messages }) => JSON.stringify(messages).includes("FROM THE PART"))).toBe(true);
+});
+
+test("a stopped task says how many go after it, also after another one, and they start when it is done", async () => {
+  create();
+  provider.at = { [PAGE]: [never(), [call("task/done", {})], "ok"] };
+  await does([task("page")]);
+  await does([task("next", { waits: [guri.channelId(PAGE)] })]);
+  await does([task("last", { waits: [guri.channelId("helper/emilia/next")] })]);
+  await does([stop()]);
+  expect(taskOf(PAGE)).toMatchObject({ state: "stopped", step: "Stopped by guri · 2 tasks after it" });
+  expect(taskOf("helper/emilia/last")).toMatchObject({ state: "todo", column: "to do", step: "After next" });
+  guri.send("go on", { channel: PAGE, author: "emilia" });
+  await until(() => taskOf(PAGE).state === "done" && taskOf("helper/emilia/next").state !== "todo");
 });
 
 test("a stopped task that a person puts in Done is done", async () => {

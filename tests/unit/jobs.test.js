@@ -7,7 +7,7 @@ const places = [
   { id: 1, name: "#sales" }, { id: 2, name: "@claude" },
   place(9, "@claude/prices page", { state: "needs", needs: { text: "Which price?" } }),
   place(4, "@claude/new header", { state: "working", step: "Using bash" }),
-  place(5, "@guri/publish it", { state: "waiting", step: "After new header" }),
+  place(5, "@guri/publish it", { state: "todo", step: "After new header" }),
   place(3, "@guri/flights", { state: "needs", needs: { text: "The page did not open", failed: true } }),
   place(6, "@guri/texts", { state: "done", result: "four lines" }),
   place(7, "@guri/days", { state: "archived" }),
@@ -15,9 +15,9 @@ const places = [
 ];
 const seen = (shown) => workOf(places, agents, shown).rows.map(({ title, text = "" }) => `${title}: ${text}`);
 
-test("the tasks are in their parts, by when they started, and the archived ones are folded", () => {
-  expect(seen()).toEqual(["flights: The page did not open", "prices page: Which price?", "new header: Using bash", "publish it: After new header", "texts: Goal met", "Archived: "]);
-  expect(seen({ folded: false }).slice(-4)).toEqual(["texts: Goal met", "Archived: ", "old: Goal met, archived by guri", "days: Archived"]);
+test("the tasks are in their parts, by when they started, and what needs nothing now is folded", () => {
+  expect(seen()).toEqual(["flights: The page did not open", "prices page: Which price?", "new header: Using bash", "To do: ", "Done: ", "Archived: "]);
+  expect(seen({ isFolded: (part) => part === "done" }).slice(3)).toEqual(["To do: ", "publish it: After new header", "Done: ", "Archived: ", "old: Goal met, archived by guri", "days: Archived"]);
   expect(workOf(places.slice(0, 2), agents).rows).toEqual([]);
 });
 
@@ -26,6 +26,8 @@ test("there is a tab for each agent, which leaves only its tasks, with a mark if
   expect(tabs.map(({ title, current, news = false }) => [title, current, news])).toEqual([["All", true, false], ["guri", false, true], ["claude", false, true], ["scout", false, false]]);
   expect(seen({ only: "claude" })).toEqual(["prices page: Which price?", "new header: Using bash"]);
   expect(seen({ only: "gone" })).toEqual(seen());
+  expect(tabs.map(({ mark }) => mark)).toEqual([undefined, undefined, undefined, undefined]);
+  expect(workOf([], [...agents, { name: "cuentista", model: "one" }]).tabs.map(({ mark }) => mark)).toEqual([undefined, undefined, "Cl", undefined, "Cu"]);
 });
 
 test("a conversation says its goal, and a task where it was asked", () => {
@@ -47,20 +49,20 @@ test("the tasks that one opened in a row are one card, with how many are done", 
 });
 
 test("a clock has seconds, and then minutes", () => {
-  expect([lasted(-5), lasted(59_999), lasted(65_000), lineOf({ state: "working" })]).toEqual(["0s", "59s", "1m 05s", ""]);
+  expect([lasted(-5), lasted(59_999), lasted(65_000), lineOf({ state: "working" }), lineOf({ state: "todo", step: "" })]).toEqual(["0s", "59s", "1m 05s", "", "Not started"]);
 });
 
 test("what waits has the next one to start first, whatever the order of its channels, also with one agent", () => {
   const waiting = (id, name, waits) => place(id, name, { state: "waiting", waits });
   const chain = [waiting(24, "@guri/rubric", [23]), waiting(23, "@claude/draft", [22]), waiting(22, "@guri/outline", [21]), place(21, "@guri/research", { state: "working", waits: [] })];
-  const titles = (shown) => workOf(chain, agents, shown).rows.filter(({ part }) => part === "waiting").map(({ title }) => title);
+  const titles = (shown) => workOf(chain, agents, { ...shown, isFolded: () => false }).rows.filter(({ part, header }) => part === "waiting" && !header).map(({ title }) => title);
   expect(titles()).toEqual(["outline", "draft", "rubric"]);
   expect(titles({ only: "guri" })).toEqual(["outline", "rubric"]);
 });
 
 test("what waits for a time says it in the clock of who looks, and the next one is first", () => {
-  const until = (id, day) => place(id, `@guri/${id}`, { state: "waiting", step: "Waits until", until: new Date(2040, 0, day, 9, 5).getTime() });
-  expect(workOf([until(1, 31), until(2, 30)], agents).rows.map(({ text }) => text)).toEqual([expect.stringMatching(/^Waits until 30 Jan.* 09:05$/), expect.stringMatching(/^Waits until 31 Jan.* 09:05$/)]);
+  const until = (id, day) => place(id, `@guri/${id}`, { state: "waiting", step: "Waiting until", until: new Date(2040, 0, day, 9, 5).getTime() });
+  expect(workOf([until(1, 31), until(2, 30)], agents, { isFolded: () => false }).rows.slice(1).map(({ text }) => text)).toEqual([expect.stringMatching(/^Waiting until 30 Jan.* 09:05$/), expect.stringMatching(/^Waiting until 31 Jan.* 09:05$/)]);
 });
 
 test("the subchannels with a goal are at the right, also without a task, and no other one", () => {

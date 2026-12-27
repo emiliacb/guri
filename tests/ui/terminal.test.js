@@ -47,12 +47,12 @@ test("the left arrow opens the channels and the conversations, and Escape goes b
   await press("\x15");
 });
 
-const AROUND = ["guri", "Board", "Wiki", "Routines", "Go to or", "Channels", "Direct messages", "emilia"]; // what is there with any channels
+const AROUND = ["guri", "Board", "Wiki", "Routines", "Channels", "Direct messages", "emilia"]; // what is there with any channels
 const places = () => listed().filter((row) => !AROUND.some((one) => row.startsWith(one)));
 
 test("the sidebar has the channels, with what they have inside below them, and the people before the agents", async () => {
   const is = (...wanted) => until(() => places().join() === wanted.join(), `${wanted} in the sidebar, and not ${places()}`);
-  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Board", "Wiki", "Routines", "Channels", "Direct messages", "Go to or create", "emilia"]);
+  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "Board", "Wiki", "Routines", "Channels", "Direct messages", "emilia"]);
   await is("#sales", "#terminal", "trip", "@ana", "@guri", "@helper");
   await press("#sales\r");
   await is("#sales", "#terminal", "@ana", "@guri", "@helper");
@@ -71,10 +71,8 @@ test("the sidebar has the channels, with what they have inside below them, and t
   expect(shown()).not.toMatch(/doing|working/);
 });
 
-test("the search and the person are rows of the sidebar", async () => {
-  await press(LEFT, UP, UP, UP, UP, UP, UP);
-  await chooses("Go to or create");
-  await press("\r");
+test("the search is over the conversation, and the person is a row of the sidebar", async () => {
+  await terminal.click("⌕ Search");
   await sees("Enter goes");
   await press(ESCAPE, LEFT, UP, UP, UP, UP, UP);
   await chooses("emilia");
@@ -141,13 +139,13 @@ test("a change in a file of src or in tui gets to the screen that is open", asyn
   await press("a draft");
   await sees("a draft");
   writeFileSync(join(code, "src", "thread.js"), readFileSync(join(code, "src", "thread.js"), "utf8").replace("· last", "· LAST"));
-  writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("finds a channel", "FINDS a channel"));
+  writeFileSync(join(code, "src", "sidebar.js"), readFileSync(join(code, "src", "sidebar.js"), "utf8").replace("shows what you can do here", "SHOWS what you can do here"));
   await sees("1 message · LAST");
   await sees("a draft");
   await press("\x15");
   await sees("1 message · LAST");
   await press(LEFT);
-  await until(async () => { await press(UP); return shown().includes("FINDS a channel"); });
+  await until(async () => { await press(UP); return shown().includes("SHOWS what you can do here"); });
   await press(ESCAPE);
   provider.answers = ["after the change"];
   await press("@guri again\r");

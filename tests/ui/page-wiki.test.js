@@ -67,7 +67,7 @@ test("a page is made from the list, alone or inside another one, and gets anothe
 test("a page is read by its title everywhere, and is never called a channel", async () => {
   expect(await value('document.querySelector("#chat").innerText.toLowerCase().includes("wiki/lisbon")')).toBe(false);
   expect(await value('document.querySelector("#header h1").textContent + "|" + document.title')).toBe("Wiki/Lisbon trip/Where to eat|Where to eat · guri");
-  await click("#left button", "Go to or create");
+  await click(".find");
   await type("where to");
   await has(".option", "Where to eat");
   expect(await value('[...document.querySelectorAll(".option")].some((one) => one.textContent.includes("#wiki"))')).toBe(false);
@@ -145,15 +145,15 @@ test("the headings of a page go to their place, and below it is who links to it"
 
 test("the pages are found by what they say", async () => {
   await press("/");
-  await has(".dialog ui-dialog-title", "Search the pages");
+  await has(".places .small");
   await type("for the lisbon");
   await has(".option", "Prices");
   await press("Enter");
   await title("Prices");
-  await click(".wiki > .find");
-  await until(() => value('document.activeElement.ariaLabel === "Search the pages"'), "it has the keys");
+  await click(".find");
+  await has(".places .option");
   await type("nowhere at all");
-  await until(() => value('document.body.innerText.includes("No page has that")'), "it says that there is none");
+  await until(() => value('[...document.querySelectorAll(".places .options > *")].map((one) => one.textContent).join() === "Create #nowhere at all"'), "there is none");
   await press("Escape");
   await click(".pages .row", "Where to eat");
   await title("Where to eat");

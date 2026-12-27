@@ -18,7 +18,7 @@ const tasks = {
   ] } },
   ten: { agent: "helper", state: "needs", needs: { id: 79, failed: false, text: "Which?", questions: [{ text: "Which one?", options: Array.from({ length: 10 }, (_, i) => ({ title: `Option ${i}`, note: i % 2 ? "with a note" : undefined })) }] } },
   broken: { agent: "helper", state: "needs", needs: { id: 78, failed: true, text: "The disk is full", questions: [{ text: "The disk is full", options: [{ title: "Try again" }, { title: "Stop" }] }] } },
-  waits: { agent: "guri", state: "waiting", step: "After costs" },
+  waits: { agent: "guri", state: "todo", step: "After costs" },
 };
 
 let machines;
@@ -110,7 +110,7 @@ const STATES = {
   "a page without anything": [view("Wiki"), click(".pages .open", "Lisbon")],
   "a page with headings": [view("Wiki"), click(".pages .open", "Museums")],
   "the last heading of a page": [view("Wiki"), click(".pages .open", "Museums"), click(".pages .outline .open", "Money")],
-  "the pages that are found": [view("Wiki"), click(".wiki > .find"), write("river")],
+  "the pages that are found": [view("Wiki"), click("#header .find"), write("river")],
   "the names of pages that fit": [view("Wiki"), click(".pages .open", "Lisbon"), click(".part-edit"), write("See [[mus")],
   "what changed in a page": [view("Wiki"), click(".pages .open", "Home"), click(".part .changed"), click(".change .open")],
   "a switch that is not on yet": [() => {
