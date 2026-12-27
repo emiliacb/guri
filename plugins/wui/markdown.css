@@ -34,7 +34,7 @@
 .code pre { padding: 9px 12px; font: 0.87em/1.55 ui-monospace, monospace; white-space: pre; overflow-wrap: normal; }
 .code pre code { padding: 0; background: none; font: inherit; }
 /* The button has its own column, so no text goes below it, also one that is scrolled. */
-.code { position: relative; padding-right: 32px; }
+.code { position: relative; padding-right: 32px; tab-size: 2; }
 .code > .copy-code { --icon-button: 28px; position: absolute; top: 4px; right: 4px; }
 @media (hover: hover) and (pointer: fine) { .code:not(:hover, :focus-within) > .copy-code { opacity: 0; } }
 @media (pointer: coarse) { .code { padding-right: 38px; } .code > .copy-code { --icon-button: 36px; top: 1px; right: 1px; } }

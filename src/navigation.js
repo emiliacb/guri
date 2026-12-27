@@ -114,12 +114,13 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   }
 
-  /** Copies with the function of the plugin, if there is one, and says so for a moment. */
+  /** Copies with the function of the plugin, if there is one, and says so for a moment. @returns {Promise<true | undefined>} if it was copied */
   async function copy(text, run) {
     if (!text.trim() || !run) return;
     try {
       await run(text);
       tell("copied", 2_000);
+      return true;
     } catch ({ message }) { warn({ message: `could not copy: ${message}` }); }
   }
 

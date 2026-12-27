@@ -53,16 +53,26 @@ test("in a page of the terminal too", async () => {
   await has("bun test");
 });
 
+test("the tabs of a code are copied as they are", async () => {
+  await guri.call("POST /wiki/pages", { name: "make", text: "Run it:\n\n```make\nall:\n\tbun lint\n```" }, { person: "emilia" });
+  await press("#wiki/make\r");
+  await sees("bun lint");
+  await click("bun lint");
+  await click("Copy");
+  await has("all:\n\tbun lint");
+});
+
 test("in the window each code has its button, which shows that it did it", async () => {
   await desktop.open();
   await desktop.login();
   await desktop.press("#code");
   await desktop.sees("echo two");
-  const buttons = () => desktop.nodes().filter(({ label }) => label === "Copy");
+  const buttons = () => desktop.nodes().filter(({ label }) => label === "Copy" || label === "Copied");
   const [first, second] = buttons();
   await desktop.press(second.key);
   expect(desktop.said("copy")).toBe("echo two");
   await until(() => buttons()[1].in[0].name === "check", "it says so");
+  expect(buttons()[1].label).toBe("Copied");
   await desktop.press(first.key);
   expect(desktop.said("copy")).toBe("echo one");
 });

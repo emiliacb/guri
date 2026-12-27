@@ -399,9 +399,10 @@ export function createChat({ app, window, image, address, saved, save }) {
   };
 
   /** A code of a message or a page, whose button says for a moment that it did it. */
-  function copyCode(button, words) {
-    navigation.copy(words, copier);
+  async function copyCode(button, words) {
+    if (!await navigation.copy(words, copier)) return;
     state.copied = button;
+    redraw();
     setTimeout(() => {
       if (state.copied === button) state.copied = undefined;
       redraw();

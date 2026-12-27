@@ -169,15 +169,26 @@ function cellsOf(line) {
   return cells.map((cell) => cell.trim());
 }
 
+/** A tab is two columns, except in what a code says, which is copied as it is. */
+const spaced = (line) => line.replace(/\t/g, "  ");
+
+/** A line without its first columns, with the tabs that are after them. */
+function cut(line, columns) {
+  let at = 0;
+  let left = columns;
+  for (; left > 0 && at < line.length; at++) left -= line[at] === "\t" ? 2 : 1;
+  return (left < 0 ? " " : "") + line.slice(at); // the other column of a tab that was cut in two
+}
+
 /** The lines of an item of a list: what is more to the right than its mark, and a code to its end even if it is not. */
-function bodyOf(lines, start, indent, inner) {
-  const body = [lines[start].slice(inner)];
-  let fence = body[0].match(FENCE)?.[1];
+function bodyOf(lines, raw, start, indent, inner) {
+  const body = [cut(raw[start], inner)];
+  let fence = spaced(body[0]).match(FENCE)?.[1];
   let size = 1; // without the empty lines at the end
   for (let i = start + 1; i < lines.length; i++) {
     const line = lines[i];
     if (!fence && line.trim() && indentOf(line) <= indent) break;
-    body.push(line.slice(Math.min(indentOf(line), inner)));
+    body.push(cut(raw[i], Math.min(indentOf(line), inner)));
     if (!fence) fence = line.match(FENCE)?.[1];
     else if (closesFence(line, fence)) fence = undefined;
     if (line.trim()) size = body.length;
@@ -186,7 +197,8 @@ function bodyOf(lines, start, indent, inner) {
 }
 
 /** @returns {Block[]} */
-function blocksOf(lines, depth = 0) {
+function blocksOf(raw, depth = 0) {
+  const lines = raw.map(spaced);
   const blocks = [];
   let apart = false;
   let at = 0;
@@ -204,7 +216,7 @@ function blocksOf(lines, depth = 0) {
 
     const [, fence, language] = line.match(FENCE) ?? [];
     if (fence) {
-      const code = linesUntil(lines, at + 1, (one) => closesFence(one, fence)).map((one) => one.slice(Math.min(indentOf(one), indentOf(line))));
+      const code = linesUntil(lines, at + 1, (one) => closesFence(one, fence)).map((one, i) => cut(raw[at + 1 + i], Math.min(indentOf(one), indentOf(line))));
       return [{ type: "code", language: language.trim(), text: code.join("\n") }, code.length + 2];
     }
 
@@ -218,7 +230,7 @@ function blocksOf(lines, depth = 0) {
     if (depth === MAX_DEPTH) return undefined;
     if (QUOTE.test(line)) {
       const quoted = linesUntil(lines, at, (one) => !QUOTE.test(one));
-      return [{ type: "quote", blocks: blocksOf(quoted.map((one) => one.replace(QUOTE, "")), depth + 1) }, quoted.length];
+      return [{ type: "quote", blocks: blocksOf(raw.slice(at, at + quoted.length).map((one) => one.replace(/^ {0,3}>(?: |(?=\t)|$)/, "")), depth + 1) }, quoted.length];
     }
     return ITEM.test(line) ? readList() : undefined;
   }
@@ -232,8 +244,8 @@ function blocksOf(lines, depth = 0) {
       if (!lines[i].trim()) continue;
       const [start, indent, mark] = lines[i].match(ITEM) ?? [];
       if (!mark || RULE.test(lines[i]) || (items.length && isOrdered(mark) !== ordered)) break;
-      const body = bodyOf(lines, i, indent.length, start.length);
-      const [box, state] = body[0].match(/^\[([ xX])\] +(?=\S)/) ?? [""];
+      const body = bodyOf(lines, raw, i, indent.length, start.length);
+      const [box, state] = body[0].match(/^\[([ xX])\]\s+(?=\S)/) ?? [""];
       ordered = isOrdered(mark);
       body[0] = body[0].slice(box.length);
       const marks = [ordered ? mark : !box && "•", box && (state === " " ? "☐" : "☑")];
@@ -263,7 +275,7 @@ const known = new Map();
 export function parseMarkdown(text) {
   if (!known.has(text)) {
     if (known.size === KNOWN) known.clear();
-    known.set(text, blocksOf(text.replace(/\r/g, "").replace(/\t/g, "  ").split("\n")));
+    known.set(text, blocksOf(text.replace(/\r/g, "").split("\n")));
   }
   return known.get(text);
 }

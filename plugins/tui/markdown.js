@@ -100,7 +100,7 @@ const DRAW = {
   rule: (_, width) => [row(paint(90, "─".repeat(width)))],
   code({ language, text }, width, gray) {
     const indent = indentIn(width, 2);
-    const rows = [...(language ? spanRows([{ text: language }], width - indent, true) : []), ...spanRows([{ text, code: true }], width - indent, gray)];
+    const rows = [...(language ? spanRows([{ text: language }], width - indent, true) : []), ...spanRows([{ text: text.replace(/\t/g, "  "), code: true }], width - indent, gray)];
     return rows.map((one) => ({ ...one, lead: " ".repeat(indent) }));
   },
   quote({ blocks }, width, gray) {

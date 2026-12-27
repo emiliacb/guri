@@ -72,8 +72,8 @@ function codeNode(app, { language, text: code }, key) {
   return row({ wide: true, middle: false, group: true, fill: "raised", border: "line", radius: 10, py: 1 },
     col({ grow: 1, basis: 0, shrink: true },
       language && text(language, { size: 12, line: 15.6, color: "quiet", px: 13, pt: 7 }),
-      col({ scroll: "x", drags: true, key: `${key} code`, wide: true, pl: 13, pr: 12, py: 9 }, text(code, { mono: true, size: 13.05, line: 20.2275, select: true }))),
-    copy.trim() && col({ pt: 4, pr: 4, hovered: true }, iconButton(app.state?.copied === button ? "check" : "copy", "Copy", ["code", button, copy], { size: 14, help: null, key: button })));
+      col({ scroll: "x", drags: true, key: `${key} code`, wide: true, pl: 13, pr: 12, py: 9 }, text(code.replace(/\t/g, "  "), { mono: true, size: 13.05, line: 20.2275, select: true }))),
+    copy.trim() && col({ pt: 4, pr: 4, hovered: true }, iconButton(app.state?.copied === button ? "check" : "copy", app.state?.copied === button ? "Copied" : "Copy", ["code", button, copy], { size: 14, help: null, key: button })));
 }
 
 function blockNode(app, block, key) {
