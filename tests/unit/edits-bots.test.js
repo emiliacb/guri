@@ -22,7 +22,7 @@ test("read and recall give the last version with its id, and a bot changes it", 
   guri.send("we meet on monday", { channel: "terminal", author: "ana" });
   const id = idOf(guri, "we meet on monday");
   change(guri, id, "we meet on tuesday");
-  provider.answers.push([["read", {}], ["recall", { words: "monday" }], ["recall", { words: "tuesday" }]], [["call", { path: "PATCH /messages/:id", input: JSON.stringify({ id, from: 2, text: "we meet on friday" }) }]], "done");
+  provider.answers.push([["read", {}], ["read", { q: "monday" }], ["read", { q: "tuesday" }]], [["call", { path: "PATCH /messages/:id", input: JSON.stringify({ id, from: 2, text: "we meet on friday" }) }]], "done");
   await say(guri, "@guri look");
   expect(lastRead().split(`changed by emilia, message ${id}, version 2] we meet on tuesday`)).toHaveLength(3);
   expect(lastRead()).not.toContain("meet on monday");

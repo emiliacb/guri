@@ -4,11 +4,14 @@
  */
 import { Fatal } from "guri";
 import { end } from "./access.js";
-import { appOf, installLink, nameOf, saveApp, saveKey } from "./apps.js";
+import { appOf, installLink, keepApps, nameOf, saveApp, saveKey } from "./apps.js";
 import { NO_ADDRESS } from "./connect.js";
 
 export { choose, environment, status } from "./access.js";
 export { callback, connect, installed, start } from "./connect.js";
+
+/** github/reset: the agents that stay keep their apps. */
+export const reset = ({ agents, owner }, { dir }) => keepApps(dir, agents, owner);
 
 /** GET /github/apps/:agent, what the settings of an agent have of GitHub */
 export async function options({ agent }, { dir, url, call, person: owner }) {

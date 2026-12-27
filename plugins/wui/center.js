@@ -5,6 +5,7 @@ import { drawBoard } from "./board.js";
 import { createCarry } from "./carry.js";
 import { drawChanges } from "./changes.js";
 import { icon } from "./icon.js";
+import { imageData } from "./images.js";
 import { isNew, keep } from "./keep.js";
 import { newsDot } from "./news.js";
 import { createWiki } from "./wiki.js";
@@ -35,10 +36,11 @@ const DRAW = {
   },
 };
 
-function drawProfile(node, { name, role, about }, app) {
+function drawProfile(node, { name, role, about, does }, app) {
   node.changes = undefined; // or the changes would not be drawn here again
   node.replaceChildren(button("back", "button small-button", icon("chevron-left", { size: 14 }), "Back"),
-    element("div", "profile", avatar(app, name, "big"), element("div", "", element("h1", "", name), element("p", "quiet", role))), element("p", "about", about));
+    element("div", "profile", avatar(app, name, "big"), element("div", "", element("h1", "", name), element("p", "quiet", role))),
+    element("div", "does", ...does.map(({ id, title }) => Object.assign(button(id, "button small-button", title), { who: name }))), element("p", "about", about));
 }
 
 /** @param {{ node: HTMLElement, app: any, navigation: any, on: any }} options `on` has what createWiki() needs */
@@ -47,6 +49,7 @@ export function createCenterPage({ node, app, navigation, on }) {
   const body = element("div", "view-body");
   const log = element("div", "view-body"); // over the other one, where something can be half written
   const note = Object.assign(element("p", "quiet note-center"), { role: "status" });
+  const files = Object.assign(element("input"), { type: "file", accept: "image/*", hidden: true });
   const wiki = createWiki(app, navigation, { ...on, reveal });
   const draw = { ...DRAW, pages: wiki.draw };
   let shown; // what is there
@@ -59,7 +62,16 @@ export function createCenterPage({ node, app, navigation, on }) {
     chosen?.scrollIntoView({ block: isHeading ? "start" : "nearest", inline: "nearest" });
   }
 
-  node.append(log, body, note);
+  files.addEventListener("change", async () => {
+    const [file] = files.files;
+    files.value = ""; // the same file again is a change too
+    if (!file) return;
+    try { await center.setPicture(files.who, await imageData(file)); } catch ({ message }) {
+      app.state.notice = message;
+      on.redraw();
+    }
+  });
+  node.append(log, body, note, files);
   node.before(wiki.corner);
   node.addEventListener("scroll", wiki.mark, { passive: true });
   createCarry(node, center);
@@ -71,6 +83,8 @@ export function createCenterPage({ node, app, navigation, on }) {
       center.leave();
       on.redraw();
     }
+    if (pressed?.act === "picture") Object.assign(files, { who: pressed.who }).click();
+    if (pressed?.act === "animal") center.setPicture(pressed.who);
     if (!pressed || (shown.kind === "pages" && wiki.click(pressed)) || pressed.act !== "run") return;
     const { stop } = pressed.closest(".stop");
     center.run(stop, pressed.key);

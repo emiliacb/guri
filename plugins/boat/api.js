@@ -1,10 +1,9 @@
 /** The requests to the API of boat.dev: https://docs.boat.dev/openapi/boat-v1.yaml */
-import { Fatal, cut } from "guri";
+import { Fatal, cut, ranOf } from "guri";
 
 /** What "plugins.boat" can change in config.json. */
 const SETTINGS = { url: "https://boat.dev/api/v1", type: "small", idle_seconds: 1_800 };
 const REQUEST_MS = 60_000;
-const LATE_MS = 1_000; // what the news of the start of a command can take
 const PASSING = ["machine_not_running", "sandbox_not_ready", "sandbox_stopping", "sandbox_resuming"]; // nothing was done, and it can be once the machine is there
 
 export const SPARE_SECONDS = 10;
@@ -70,13 +69,7 @@ export async function execute(who, id, { command, env, input, seconds, maxChars 
     if (type === "stdout") ran.output = (ran.output + data).slice(-maxChars);
     if (type === "stderr") ran.errors = (ran.errors + data).slice(-maxChars);
     if (type === "error") throw problem({ code: error, message, retryable });
-    if (type === "exit") return (exitCode ?? KILLED) === KILLED && Date.now() - began >= seconds * 1_000 - LATE_MS ? { ...ran, stopped: seconds } : { ...ran, code: exitCode ?? KILLED };
+    if (type === "exit") return ranOf(ran, exitCode, began, seconds);
   }
   throw new Error("Boat cut the connection before the command ended. It may have been done: check it before you do it again");
-}
-
-/** Ends a program with its children, by the `mark` in its arguments. Boat goes on with a command that nobody listens to, and its API only stops the ones that it runs in the background. */
-export async function kill(who, id, mark) {
-  const groups = `ps -ewwo pgid=,args= | awk '/^ *[0-9]+ \\/bin\\/bash -c "[$]@".* ${mark} / { print $1 }'`;
-  await execute(who, id, { command: `for group in $(${groups}); do kill -KILL -- "-$group"; done`, seconds: SPARE_SECONDS });
 }

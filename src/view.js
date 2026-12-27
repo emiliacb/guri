@@ -62,10 +62,13 @@ function listed(value, what) {
   return value;
 }
 
+/** What a screen may open: nothing else goes to the computer, and a line break in what a terminal copied could run it when it is pasted. */
+export const addressOf = (text) => /^https?:\/\/[^\s\p{C}]+$/u.test(text) ? text : undefined;
+
 /** Every action gets a key: its own, or its number. */
 const actionsOf = (actions = []) => actions.map((action, i) => ({
   ...action, title: line(action.title), confirm: line(action.confirm), key: [...line(action.key)].length === 1 ? line(action.key) : String(i + 1),
-  open: /^https?:\/\//.test(action.open) ? action.open : undefined, // nothing else goes to the computer to be opened
+  open: action.open === true || addressOf(action.open),
   ...(action.fields && { fields: action.fields.map((field) => field.time === undefined ? field : { ...field, value: new Date(field.time).toLocaleString("sv").slice(0, 16) }) }),
 }));
 

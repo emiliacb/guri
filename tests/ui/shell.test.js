@@ -46,7 +46,7 @@ test("everything can be done with only the mouse", async () => {
   await opens("#new place");
   await click("#left .channel .open", "terminal");
   await opens("#terminal");
-  await click(".card", "trip");
+  await click(".opened-go", "trip");
   await opens("#terminal/trip");
   await click("#header .up", "terminal");
   await until(async () => await value('document.querySelector("#header .last .said").textContent') === "terminal", "it goes up");
@@ -135,10 +135,11 @@ test("a letter after a click in a sidebar is for the text", async () => {
   await value('document.querySelector("#field").value = ""');
 });
 
-test("without messages people go before the agents, in a circle, also the ones with nothing written, and a dot says that there is something new", async () => {
+test("without messages people go before the agents, with the same shape of avatar, also the ones with nothing written, and a dot says that there is something new", async () => {
   guri.saveAgent({ name: "ana", model: null, password: "x" });
   await shows("direct", "ana,guri");
-  expect(await value('[...document.querySelectorAll("#left .list .avatar")].map((one) => one.classList.contains("person")).join()')).toBe("true,false");
+  const [person, agent] = await value('[...document.querySelectorAll("#left .list .avatar")].map((one) => (({ borderRadius, cornerShape }) => [borderRadius, cornerShape].join())(getComputedStyle(one)))');
+  expect(person).toBe(agent);
   await click("#left .channel .open", "ana");
   await opens("@ana");
   await write("#sales");

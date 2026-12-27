@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { basename, extname } from "node:path";
 
 /** The images in a paste that is only paths, as a terminal writes the files dropped on it. Otherwise none. */
-function imagePaths(text) {
+export function imagePaths(text) {
   const isImage = (path) => /^\/.*\.(png|jpe?g|gif|webp|heic|tiff?|bmp)$/i.test(path) && existsSync(path);
   const full = (path) => {
     try { return path.startsWith("file://") ? decodeURIComponent(path.slice(7)) : path.replace(/^~(?=\/)/, homedir()); } catch { return path; }

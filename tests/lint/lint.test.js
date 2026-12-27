@@ -68,9 +68,9 @@ test("the core does not know any provider, or its models", () => {
   expect(wrong(files.filter(({ path }) => path.startsWith("src/")), ({ code }) => /claude|anthropic|opus|sonnet|haiku|fable/i.test(code))).toEqual([]);
 });
 
-test("only the plugin that has the machines names them, and it does not know who answers for the bots", () => {
+test("only the plugin of a service of machines names it, and no host knows who answers for the bots", () => {
   expect(wrong(files.filter(({ path }) => /^(src|plugins\/(?!boat\/))/.test(path)), ({ code }) => /\bboat\b/i.test(code))).toEqual([]);
-  expect(wrong(files.filter(({ path }) => path.startsWith("plugins/boat/")), ({ code }) => /claude|anthropic/i.test(code))).toEqual([]);
+  expect(wrong(files.filter(({ path }) => /^plugins\/(boat|containers)\//.test(path)), ({ code }) => /claude|anthropic/i.test(code))).toEqual([]);
 });
 
 test("a plugin that is not a UI does not know any", () => {
@@ -91,12 +91,13 @@ test("the text is tidy", () => {
 
 /** What one screen has and another does not, on purpose. */
 const ON_PURPOSE = {
-  "card needs: wui": "only the filters read it, in src/filters.js",
+  "card needs: wui,tui": "only the filters read it, in src/filters.js",
   "preview isVideo: wui,desktop": "the card of Rubric reads it there",
   "preview plays: desktop": "the window has a press open the video: the library that draws it plays one, but without controls",
   "preview still: tui": "the terminal draws no pictures",
   "offers adds: wui": "the browser has its own menus for what adds",
   "offers modes: wui": "the browser has every mode, which is what there is without it",
+  "offers readPicture: wui,desktop": "they open the picker of files of the system, and a terminal takes the path of one",
 };
 /** What is missing today. A line goes when its screen has it. */
 const MISSING = {

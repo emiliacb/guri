@@ -56,6 +56,8 @@
 .board section:last-child .avatar { opacity: 0.55; }
 .profile { display: flex; gap: 12px; align-items: center; margin: 14px 0; }
 .profile h1 { overflow-wrap: anywhere; }
+.does { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.does:empty { display: none; }
 .of-profile .about { font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .board section:last-child b { color: var(--quiet); }
 .since { flex: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
