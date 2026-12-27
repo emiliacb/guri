@@ -43,6 +43,7 @@ import { Db, FIELDS, Fatal, WORKING } from "./db.js";
 import { Logins } from "./logins.js";
 import { createPaths } from "./paths.js";
 import { Plugins } from "./plugins.js";
+import { createQuotes } from "./quotes.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath, whole } from "./places.js";
@@ -56,6 +57,7 @@ export const BOT = "guri";
 
 const RECENT_MESSAGES = 30; // how many a bot gets when it reads a channel
 const UNLOCK_MS = 15_000; // for the screens to connect again after the gateway opens
+const QUOTED = 300; // characters of a message that another one answers, when a bot reads a channel
 const LAST = 1_000; // the views that do not say their order
 export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
@@ -80,6 +82,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `archived`: comes with a `task`. A person ended it when `id` was the last message.
  *   - `end`: comes with the last `text` of a turn in a task. How it ended, or what it asks the person.
  *   - `from`: comes with a `sent` text between a task and where it was asked. The id of the channel where the bot was. It is only for the agent of the other one, without an @.
+ *   - `quote`: comes with a `text` of a person. The id of the message that it answers.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
  *   - `sticker`: the file of one, in the folder of the images. The `text` is its name between colons, like :wave:. Without a text it is one that the person has, with its `name`: stickers.js explains it.
@@ -96,6 +99,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [start]
  * @property {boolean} [sent]
  * @property {number} [child]
+ * @property {number} [quote]
  * @property {string} [first]
  * @property {boolean} [quiet]
  * @property {string} [sticker]
@@ -246,8 +250,11 @@ export const cut = (value, max) => value.length <= max ? value : `${value.slice(
 const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "/";
 /** The names written with an @. */
 export const mentionsOf = (text) => [...text.toLowerCase().matchAll(/(?<![\w.@/-])@([a-z0-9_-]+)/g)].map((match) => match[1]);
+const headOf = ({ id, author, path, at, content, edited }, named) => [`${content.system ? "system" : author} in ${path}`, content.from && `sent from the channel ${content.from}`, new Date(at).toLocaleString("sv"), edited && edited.author !== author && `changed by ${edited.author}`, named && `message ${id}`, named && edited && `version ${edited.versions}`].filter(Boolean).join(", ");
+/** What a bot reads of the message that another one answers. */
+const quotedIn = ({ quoted }, named) => quoted ? `[It answers this message of ${headOf(quoted, named)}]\n${(named ? cut(quoted.content.text, QUOTED) : quoted.content.text).replace(/^/gm, "> ")}` : "[It answers a message that is not available]";
 /** A message as a bot reads it. With `named` it also says its id, to change it. */
-export const label = ({ id, author, path, at, content, edited }, named = false) => `[${[`${content.system ? "system" : author} in ${path}`, content.from && `sent from the channel ${content.from}`, new Date(at).toLocaleString("sv"), edited && edited.author !== author && `changed by ${edited.author}`, named && `message ${id}`, named && edited && `version ${edited.versions}`].filter(Boolean).join(", ")}] ${content.sticker ? "sent a sticker, " : ""}${content.text}`;
+export const label = (message, named = false) => `[${headOf(message, named)}] ${message.content.sticker ? "sent a sticker, " : ""}${message.content.text}${message.content.quote ? `\n${quotedIn(message, named)}` : ""}`;
 
 /** Of what a bot has in a channel. */
 export const stateKey = (bot, channel) => `${bot} ${channel}`;
@@ -300,6 +307,7 @@ export class Guri extends Db {
     this.logins = new Logins(this);
     Object.assign(this, createScreens(this));
     this.attention = createAttention(this);
+    this.quotes = createQuotes(this);
     this.tasks = createTasks(this);
     this.stickers = createStickers(this);
     this.bridges = new Bridges(this);
@@ -725,11 +733,12 @@ export class Guri extends Db {
     if (content.from) return said.trim() !== ACK && bot === this.tasks.heardBy(message);
     if (content.system || content.child || content.first || content.quiet || (!person && said.trim() === ACK) || !bots.includes(bot) || (!person && !this.canTalk(author, bot))) return false;
     if (isCommand(message)) return bot === (names.find((name) => bots.includes(name)) ?? bots[0]);
-    return Boolean(this.pair(path) || names.includes(bot)) && (person || !this.attention.isTooLong(message));
+    const named = names.some((name) => bots.includes(name)) ? names.includes(bot) : content.quote && this.quotes.authorOf(content.quote) === bot;
+    return Boolean(this.pair(path) || named) && (person || !this.attention.isTooLong(message));
   }
 
   /** The bots that a person makes answer with a text. A command is not one of them. */
-  wakes = (text, path, author) => text.startsWith("/") ? [] : this.botsIn(path).filter((bot) => this.asks(bot, { author, person: true, path, content: { text } }));
+  wakes = (text, path, author, quote) => text.startsWith("/") ? [] : this.botsIn(path).filter((bot) => this.asks(bot, { author, person: true, path, content: { text, quote } }));
 
   /** Between bots. One that spends the account of a person cannot be made to work by a bot, and cannot make others work either. */
   canTalk = (from, to) => ![from, to].some((name) => this.modelOf(name)?.account);
@@ -739,7 +748,7 @@ export class Guri extends Db {
 
   /** The last messages of a channel before one, as a bot reads them. */
   recent = (channel, before) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before)
-    .slice(-RECENT_MESSAGES).map((row) => cut(label(row, true), 2_000)).join("\n");
+    .slice(-RECENT_MESSAGES).map((row) => cut(label(this.quotes.whole(row), true), 2_000)).join("\n");
 
   /** Something changed in a channel, that a view can be showing. */
   refreshViewOf(path) {
@@ -757,6 +766,7 @@ export class Guri extends Db {
 
     if (content.text !== undefined) this.refreshViewOf(path);
     this.tasks.changed(message);
+    this.quotes.saved(message);
     for (const bot of this.bots) this.show(bot, message);
     if (!person && content.text && !content.system && !content.task && !content.from) {
       const others = this.botsIn(path).filter((bot) => bot !== author && mentionsOf(content.text).includes(bot) && this.canTalk(author, bot));
@@ -771,17 +781,18 @@ export class Guri extends Db {
 
   /**
    * @param {string} text
-   * @param {{ channel: string | number, author: string, via?: Content["via"], sticker?: string }} from
+   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number, sticker?: string }} from
    * @returns {Message}
    */
-  send(text, { channel: target, author, via, sticker }) {
+  send(text, { channel: target, author, via, quote, sticker }) {
     this.readConfig(); // it may have been edited by hand
     const channel = this.enter(target, author);
     const path = this.channelPath(channel);
     const stranger = text.startsWith("/") && mentionsOf(text).find((name) => !this.botsIn(path).includes(name));
     if (stranger) throw new Fatal(`there is no bot called ${stranger} in ${path}`);
-    this.needAccounts(author, this.wakes(text, path, author));
-    const message = this.dispatch({ channel, author, content: { text, via, sticker } });
+    if (quote) quote = this.quotes.check(quote, channel);
+    this.needAccounts(author, this.wakes(text, path, author, quote));
+    const message = this.dispatch({ channel, author, content: { text, via, quote, sticker } });
     this.pump();
     return message;
   }

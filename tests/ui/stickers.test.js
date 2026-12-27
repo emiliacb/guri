@@ -11,7 +11,7 @@ import { DOWN, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const browser = createBrowser(guri);
-const { cdp, click, close, errors, gone, has, isHome, login, open, opens, press, value } = browser;
+const { cdp, click, clickOn, close, errors, gone, has, isHome, login, open, opens, press, value } = browser;
 const desktop = createDesktop(guri);
 const terminal = createTerminal(guri);
 const sales = guri.create("sales", "emilia");
@@ -154,13 +154,14 @@ test("on a phone the picker fits and a finger can press each one", async () => {
   guri.stickers.add("ana", "rose", await guri.stickers.keep(discOf(70, 70, [210, 90, 130]).toString("base64")));
   guri.send(":rose:", { channel: sales, author: "ana" });
   const place = await until(() => value(`(() => {
-    const save = document.querySelector('#thread .message:last-child [aria-label="Save this sticker"]:not([hidden])');
-    const { x, y, width, height } = save?.getBoundingClientRect() ?? {};
+    const more = document.querySelector('#thread .message:last-child:has(.sticker) .message-acts .more');
+    const { x, y, width, height } = more?.getBoundingClientRect() ?? {};
     const at = { x: x + width / 2, y: y + height / 2 };
-    return save && save.contains(document.elementFromPoint(at.x, at.y)) ? at : undefined;
+    return more && more.contains(document.elementFromPoint(at.x, at.y)) ? at : undefined;
   })()`), "it can be saved without a mouse");
   await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [place] });
   await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await clickOn(".menu .item", "Save");
   await until(() => namesOf("emilia").includes("rose"), "it is one of hers");
 });
 

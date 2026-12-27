@@ -215,12 +215,18 @@ export function createPaths(guri) {
       },
     },
     "POST /messages": {
-      by: "person bot", params: ["channel", "text"], help: "write in a channel. From a person, what starts with / is a command",
+      by: "person bot", params: ["channel", "text", "quote?", "thread?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers. With thread true it goes to a channel inside that one, where that message is answered, and the screen goes there",
       call: "{channel, text}: writes in another channel, also in the one where your task was asked, or in a task that you opened: the agent there gets it, and answers you only with another message. In a private conversation, and in the channels inside it, the bot there takes it as a task and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
-      run({ channel, text }, who) {
+      run({ channel, text, quote, thread }, who) {
+        if (!who.tool && thread) {
+          const above = guri.enter(channel, who.person);
+          guri.sessions.needOpen(who, guri.wakes(` ${text}`, guri.channelPath(above), who.person, quote));
+          const join = guri.quotes.thread(String(text), { channel: above, author: who.person, quote });
+          return { join, id: guri.lastId() };
+        }
         if (!who.tool) {
-          guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person));
-          return { id: guri.send(String(text), { channel, author: who.person }).id };
+          guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person, quote));
+          return { id: guri.send(String(text), { channel, author: who.person, quote }).id };
         }
         const isNear = guri.tasks.isNear(guri.pathOf(channel, personOf(who)), who);
         const id = isNear ? guri.enter(channel, personOf(who)) : channelOf(channel, who);
@@ -228,6 +234,7 @@ export function createPaths(guri) {
         if (!String(text ?? "").trim()) throw new Error("text is missing");
         if (id === who.channel) throw new Error("to write in this channel just answer");
         if (!isNear && !person && author === who.bot) throw new Error("a task cannot send another one");
+        guri.tasks.checkOpen(id);
         guri.tasks.checkChain(asked);
         guri.dispatch({ channel: id, author: who.bot, content: { text: String(text), sent: true, asked, from: isNear ? who.channel : undefined } });
         guri.pump();
@@ -458,7 +465,7 @@ export function createPaths(guri) {
           .filter((row) => visible.includes(row.path))
           .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
 
-        return found.slice(-20).map((row) => cut(label(row, true), 500)).join("\n") || "Nothing.";
+        return found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.";
       },
     },
     "message/read": {

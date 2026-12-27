@@ -32,18 +32,21 @@ export const linksIn = (text) => [...text.replace(CODE, " ").matchAll(LINK)].map
  * @param {(channel: number | string) => void} options.go
  * @param {(start: string) => void} options.seek
  * @param {(message: any) => void} options.change writes a message or a page again
+ * @param {(message: any, thread?: boolean) => void} options.quote answers a message, there or in a thread
+ * @param {(quoted: { id: number, channel?: number }) => void} options.find goes to the message that another one quotes
  * @param {(list: (text: string) => any[], how: { heading: string, hint: string }) => void} options.pickFrom
  * @param {(text: string) => void} options.copy
  * @param {any} options.changes what createChanges() has
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, edit, go, seek, change, pickFrom, copy, redraw }) {
+export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, pickFrom, copy, redraw }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
   let naming; // the field for the name of a new page
   let held; // the `id` of the card that the arrows move, and the column `to` where they took it
   let moving; // the same for one that was left there, until the board says it. With `was`, the columns from before
+  let found = 0; // how many times a message was looked for
   const unfolded = new Set(); // the changes that say what there was before
 
   const covers = () => Boolean(state.center);
@@ -186,6 +189,9 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
     canEdit(message) && { title: "changes it", name: "Edit", key: "e", run: () => change(message) },
     canKeep(app, message) && { title: "saves the sticker", name: "Save", key: "s", run: () => saveSticker(message.id) },
     { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
+    { title: "quotes it", name: "Quote", key: "q", run: () => quote(message) },
+    { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
+    message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },
     message.edited && { title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) },
   ].filter(Boolean) });
   const stop = (id, title, run, more) => ({ id, ...more, does: [{ title, run }] });
@@ -295,6 +301,12 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
       at = id;
       by = byId(stops(), id) ? "mouse" : undefined;
     },
+    /** Goes to a message, although it was the chosen one already. */
+    find(id) {
+      this.choose(id);
+      found++;
+    },
+    found: () => found,
     rest,
     leave() {
       if (held) {
@@ -341,9 +353,12 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
     ways() {
       if (held) return hints({ "left right": "move it", enter: "leaves it there", escape: "puts it back" });
       const { id, does = [], column } = chosen() ?? {};
-      if (by === "mouse") return does.map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
+      if (by === "mouse") return does.filter(({ name }) => name).map(({ name, key }) => ({ text: name, run: () => run(id, key) }));
       const goes = id === TABS && { "left right": "change the agent", down: "goes in" };
-      return hasKeys() ? [...hints({ ...goes }), ...hintsOfActions(does), ...hints(canMove({ column }) ? { [app.master()]: "takes it" } : {}), ...hints({ ...((hasInput() || covers() || at !== undefined) && { escape: "goes back" }) })] : undefined;
+      if (!hasKeys()) return undefined;
+      const all = [...hints({ ...goes }), ...hintsOfActions(does), ...hints(canMove({ column }) ? { [app.master()]: "takes it" } : {})];
+      const leaves = hasInput() || covers() || at !== undefined;
+      return [...all.slice(0, 3), ...hints({ ...(leaves && { escape: "goes back" }) }), ...all.slice(3)]; // a screen can say only the first four
     },
     ask,
     naming: () => naming,

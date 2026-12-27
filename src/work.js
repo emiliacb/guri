@@ -121,7 +121,7 @@ export function createWork(guri) {
     /** @type {After} */
     const after = Object.assign({}, ...work.rows.map((row) => row.content.after));
     // A summary was made without this turn, so what was said in it goes at the end.
-    const said = [...work.rows.filter((row) => !row.own).map((row) => label(row)), `[${bot}] ${reply}`].join("\n");
+    const said = [...work.rows.filter((row) => !row.own).map((row) => label(guri.quotes.whole(row))), `[${bot}] ${reply}`].join("\n");
     const { start, end } = after;
     say(bot, work, { text: reply, start: start && `${start}\n\n${said}`, end });
     move(work, after);
@@ -183,7 +183,7 @@ export function createWork(guri) {
   async function ask(bot, channel, rows, signal, began) {
     const who = { ...askers(rows), bot, channel, signal };
     const { history, ...request } = await requestOf(bot, channel, rows, began, who);
-    const now = toChat(rows.map((row) => textAt(row, began, row.author)), false, guri.images); // it does what each one asked in their own words, not in the ones of who changed them
+    const now = toChat(rows.map((row) => wholeAt(row, began, row.author)), false, guri.images); // it does what each one asked in their own words, not in the ones of who changed them
     const { content, stop } = await guri.call("model/ask", { ...request, messages: [...history, ...now] }, who);
     return { content, stop, text: content.map((block) => block.type === "text" ? block.text : "").join("").trim() };
   }
@@ -195,6 +195,12 @@ export function createWork(guri) {
     const all = guri.versions(row);
     const { text, author } = all.findLast(isIt) ?? all[0]; // the clock of a computer can go back
     return { ...row, content: { ...row.content, text }, edited: { ...row.edited, author } };
+  }
+
+  /** What a provider gets of a message: also the one that it answers, as it was then. */
+  function wholeAt(row, time, by) {
+    const { quoted, ...message } = guri.quotes.whole(textAt(row, time, by));
+    return quoted ? { ...message, quoted: textAt(quoted, time) } : message;
   }
 
   /**
@@ -234,7 +240,7 @@ export function createWork(guri) {
     let size = 0;
 
     for (const turn of past.toReversed()) {
-      const messages = toChat(turn.map((row) => textAt(row, began)), true, guri.images);
+      const messages = toChat(turn.map((row) => wholeAt(row, began)), true, guri.images);
       size += JSON.stringify(messages, (_, value) => value?.type === "image" ? "x".repeat(IMAGE_CHARS) : value).length;
       if (size > guri.setting("history_chars", guri.channelPath(channel))) break;
       turns.unshift(messages);

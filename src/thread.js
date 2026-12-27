@@ -23,6 +23,9 @@ export function channelText({ deadline, goal, description }) {
 /** What the message that a new subchannel leaves in the one above says of it. */
 export const activityOf = ({ count, last }) => count ? `${count} message${count === 1 ? "" : "s"} · last ${when(last)}` : "no messages yet";
 
+/** What a message says of its thread, below its text. */
+export const answersOf = ({ count }) => `${count} answer${count === 1 ? "" : "s"}`;
+
 /** What a bot is doing, with a mark that moves. */
 export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.machine ? machineText(work.machine) : `${work.tool ? `using ${work.tool}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s`} · Esc stops it`;
 
