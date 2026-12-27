@@ -85,6 +85,31 @@ test("a computer that makes room for another is copied first, and is not stopped
   close(guri);
 }, 60_000);
 
+test("a computer with a command that runs is not told to stop sooner", async () => {
+  const { guri, runs } = start();
+  await runs("true");
+  const running = runs("sleep 1; echo done");
+  await until(() => boat.commands.some(({ command }) => command.includes("sleep 1")));
+  const sent = boat.requests.length;
+  await guri.call("host/boat/stay", { seconds: 0.2 }, { ...at(guri), host: "boat" });
+  expect(boat.requests.slice(sent).filter(({ method }) => method === "PATCH")).toEqual([]);
+  expect(await running).toBe("done");
+  close(guri);
+});
+
+test("a copy that fails while room is made leaves the stop that was coming, which tries again", async () => {
+  const { guri, runs, records, stops } = start();
+  await runs("echo hello > note");
+  await guri.call("agent/stops", { seconds: 0.5, again: 0.2 }, { ...at(guri), host: "boat" });
+  bucket.fail = { kind: "500" };
+  const { channel } = at(guri);
+  expect(await guri.call("agent/stops", { seconds: 0, bot: "guri", channel, person: "emilia" }, { ...at(guri, "helper"), host: "boat" })).toEqual({ stop: false });
+  bucket.fail = undefined;
+  await until(() => stops() === 1, "the stop", 10_000);
+  expect(records()).toBe(1);
+  close(guri);
+});
+
 test("without a plugin that does something first, a computer stops when its host always does", async () => {
   const { guri, runs, soon, stops } = start();
   delete guri.config.plugins.files;

@@ -233,9 +233,9 @@ export async function stop(_, who) {
 /** host/boat/stay: a machine that was going to stop stays on for these seconds, and the while before. */
 export async function stay({ seconds }, who) {
   const saved = memoryOf(who.dir).machines[keyOf(who)];
-  if (!saved?.id) return;
-  const ttlSeconds = Math.ceil(seconds + Math.min(STOP_LEAD_S, settingsOf(who).idle_seconds / 2));
   const machine = machineOf(who);
+  if (!saved?.id || machine.running) return; // a command keeps it on for longer, and says when it stops as it ends
+  const ttlSeconds = Math.ceil(seconds + Math.min(STOP_LEAD_S, settingsOf(who).idle_seconds / 2));
   await send(who, "PATCH", `/sandboxes/${saved.id}`, { ttlSeconds }).then(() => {
     machine.until = Date.now() + ttlSeconds * 1_000;
     remember(who, saved.id, machine.until);
