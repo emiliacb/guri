@@ -1,13 +1,12 @@
 /** What waits over the field until who has to answer can read it. Only the last message of the person can be taken back, as in the terminal. */
 import { button, element } from "./element.js";
 import { keep } from "./keep.js";
-import { withHint } from "./tooltip.js";
 
 function waitingNode() {
   return element("div", "wait",
     Object.assign(button("whole", "words", element("small", "", "Waits"), element("b"), element("span", "said")), { ariaExpanded: "false" }),
     element("small"),
-    withHint(button("edit", "link", "Edit"), "Take it back to where it was written", "↑"),
+    button("edit", "link", "Edit"),
     button("remove", "link", "Remove"));
 }
 
