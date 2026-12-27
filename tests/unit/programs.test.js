@@ -1,9 +1,10 @@
 /** The programs of the plugins as they are, each in its own process. The provider is a plugin that does what the last message says. */
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect, test, spyOn } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { connect } from "../../src/client.js";
+import { openServices } from "../../src/gateway.js";
 import { Fatal, Guri } from "../../src/guri.js";
 import { PASSWORD, ROOT, addPlugin, client, close, createData, createGateway, createGuri, newPort, openGuri, until } from "../setup.js";
 
@@ -217,6 +218,61 @@ test("a plugin never gets the key or the way to log in of another one, also if i
     expect(() => guri.readPaths()).toThrow("of the plugin near, asks for a key of the plugin far");
   }
 });
+
+test("a bridge gives each message once, whenever its program dies, and only for itself", async () => {
+  const dir = createData();
+  addPlugin(dir, "pigeon", `import { existsSync, writeFileSync } from "node:fs";
+    const dieOnce = (where) => { if (existsSync(where)) return; writeFileSync(where, ""); process.kill(process.pid, "SIGKILL"); };
+    export async function open(_, { signal, dir, call }) {
+      await call("bridge/receive", { bridge: "pigeon", id: "a", from: "7", text: "one", images: ["x", "y"].map((name) => process.pid + name) });
+      dieOnce(dir + "/saved");
+      await call("bridge/receive", { bridge: "pigeon", id: "b", from: "7", text: "two" });
+      await new Promise((done) => signal.addEventListener("abort", done));
+    }
+    export const image = ({ id }, { dir }) => {
+      if (!id.startsWith(process.pid)) throw new Error("that image was of the program that died");
+      if (existsSync(dir + "/asked")) setTimeout(dieOnce, 5, dir + "/between");
+      else dieOnce(dir + "/asked");
+      return "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="; };
+    export const send = () => {};`, {
+    about: { uses: ["bridge/receive"] }, ...Object.fromEntries(["open", "image", "send"].map((name) => [`bridge/pigeon/${name}`, { function: name, help: "is for the tests" }])),
+  });
+  addPlugin(dir, "peek", "export const peek = (_, { call }) => call('bridge/receive', { bridge: 'pigeon', from: '7', text: 'as emilia' });", { about: { uses: ["bridge/receive"] }, "peek/try": { function: "peek", help: "tries" } });
+  close(createGuri(dir));
+  const guri = new Guri(dir);
+  guris.push(guri);
+  guri.onNotice = () => {};
+  guri.bridges.replaceLinks(() => false, { bridge: "pigeon", from: "7", name: "", person: "emilia", channel: guri.channelId("terminal") });
+  await expect(guri.call("peek/try")).rejects.toMatchObject({ status: 403, message: "the plugin peek does not open the bridge pigeon" });
+  guri.bridges.open();
+  const texts = () => guri.find("m.author = 'emilia'").map(({ content }) => content.text);
+  await until(() => texts().includes("two"), "the second one", 20_000);
+  expect(texts()).toEqual([expect.stringMatching(/^one\n!?\[/), "two"]);
+  expect(texts()[0]).not.toContain("could not read");
+  guri.stopping.resolve();
+}, 25_000);
+
+test("what a plugin does on its own runs again when its program dies or cannot open, and not when it fails", async () => {
+  const dir = createData();
+  const code = (what) => `import { appendFileSync, readFileSync } from "node:fs"; export function open(_, { dir }) { appendFileSync(dir + "/ran", "${what}"); if (readFileSync(dir + "/ran", "utf8").match(/${what}/g).length < 3) { ${what === "a" ? "process.kill(process.pid, 'SIGKILL')" : "throw new Error('no')"}; } }`;
+  for (const [name, what] of [["dies", "a"], ["fails", "b"]]) addPlugin(dir, name, code(what), { about: { uses: [] }, [`service/${name}/open`]: { function: "open", help: "is for the tests" } });
+  const guri = new Guri(dir);
+  guris.push(guri);
+  const ran = () => existsSync(join(dir, "ran")) ? [...readFileSync(join(dir, "ran"), "utf8")].sort().join("") : "";
+  const spawn = Bun.spawn.bind(Bun);
+  let failed = false;
+  // The first program that opens again after one died does not get to start.
+  const spy = spyOn(Bun, "spawn").mockImplementation((command, options) => {
+    if (failed || !command.includes("run-plugins") || !ran().includes("a")) return spawn(command, options);
+    failed = true;
+    return spawn(["false"], options);
+  });
+  openServices(guri);
+  await until(() => ran() === "aaab", "it ran", 15_000);
+  await Bun.sleep(1_500);
+  spy.mockRestore();
+  expect([ran(), failed]).toEqual(["aaab", true]);
+}, 20_000);
 
 test("an answer that takes longer than Bun waits arrives", async () => {
   const guri = openSlow();

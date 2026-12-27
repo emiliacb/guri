@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
+import { STEADY_MS, waitOf } from "./bridges.js";
 import { connect } from "./client.js";
 import { isOff, ownOf, readJson, unknownIn, writeWhole } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
@@ -209,9 +210,20 @@ export function keyByCode(dir, code) {
   try { return unseal(codeKey(code), "gateway", gate); } catch { throw new Fatal("GURI_CODE is not the recovery code of the owner"); }
 }
 
-/** Runs what the plugins do on their own, without waiting for it. */
+/** Runs what the plugins do on their own, without waiting for it. One whose program died runs again. */
 export function openServices(guri) {
-  for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) Promise.resolve().then(() => guri.call(path)).catch(({ message }) => console.error(`${path}: ${message}`));
+  const run = async (path) => {
+    for (let tries = 0; !guri.stopped;) {
+      const began = Date.now();
+      try { return await guri.call(path); } catch (error) {
+        if (!guri.stopped) console.error(`${path}: ${error.message}`);
+        if (!error.stopped) return;
+        if (Date.now() - began > STEADY_MS) tries = 0;
+        await guri.bridges.pause(waitOf(tries++, error));
+      }
+    }
+  };
+  for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) run(path);
 }
 
 /** Starts what was left, once the hosts say how many turns they take. One that does not answer stops nobody. */

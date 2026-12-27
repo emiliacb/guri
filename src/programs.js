@@ -20,7 +20,7 @@ import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-const NEVER = /password|\/(invites|sessions|plugins|drafts|encryption|code$)/; // what no plugin can ask for, whatever its "uses" says
+const NEVER = /password|\/(invites|sessions|links|plugins|drafts|encryption|code$)/; // what no plugin can ask for, whatever its "uses" says
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
 const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
@@ -110,7 +110,7 @@ export function createPrograms(guri) {
       onExit() {
         guard.kill();
         if (programs.get(name) === promise) programs.delete(name);
-        reject(new Error("the program of the plugins could not open"));
+        reject(Object.assign(new Error("the program of the plugins could not open"), { stopped: true }));
       },
     });
     // Its input closes however the gateway ends, and a program that never stops working would not know it. The others have a second to end what they opened.
@@ -156,18 +156,19 @@ export function createPrograms(guri) {
       more.signal?.addEventListener("abort", stop);
       const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, signal } });
+      const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
       try {
         const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
           unix, signal: ended.signal, method: "POST", headers: { authorization: `Bearer ${token}`, pass },
           body: JSON.stringify({ input, who: { ...who, ...facts, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
           redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
-        }).catch(() => { throw new Error(`the program of the plugin ${one.plugin} stopped in the middle`); });
+        }).catch(stopped);
         if (response.headers.has(PAGE)) {
           response.headers.delete(PAGE);
           return new Response(await response.arrayBuffer(), response);
         }
-        const output = await response.json();
+        const output = await response.json().catch(stopped);
         if (response.ok) return output;
         more.signal?.throwIfAborted();
         throw Object.assign(new (output.fatal ? Fatal : Error)(output.error), { badAccount: output.badAccount, crowded: output.crowded, status: response.status });
