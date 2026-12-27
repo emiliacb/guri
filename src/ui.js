@@ -22,7 +22,7 @@ export { answeredIn, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, keepHalf, saveText, tellUnsaved } from "./editing.js";
-export { PARTS, headOf, inTurn, lasted, lineOf, withTasks } from "./jobs.js";
+export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withTasks } from "./jobs.js";
 export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { optionsHere } from "./options.js";
 export { titleOf } from "./view.js";
@@ -116,7 +116,7 @@ export function createApp(where, { state, quit }) {
       const messages = threads.get(channel)?.messages ?? new Map();
       const started = new Map([...rows.channel.values()].filter(({ source }) => messages.has(source)).map((row) => [row.source, row]));
       return [...messages.values()].sort((a, b) => a.id - b.id)
-        .filter(({ content }) => !content.ended && (!content.child || (rows.channel.has(content.child) && !messages.has(rows.channel.get(content.child).source)))) // a thread is seen in its message
+        .filter(({ content }) => (!content.child || (rows.channel.has(content.child) && !messages.has(rows.channel.get(content.child).source)))) // a thread is seen in its message
         .map((message) => ({ ...message, thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child) } }));
     });
   }

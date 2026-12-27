@@ -61,6 +61,11 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, pickFrom: (...what) => seeker.openList(...what), copy: (text) => copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
+  /** A channel inside the conversation with an agent is a task, and what is written is its goal. */
+  app.onGoal = (place, stays) => {
+    seeker.openList((text) => text.trim() ? [{ id: place, title: `Create ${place}`, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays }).catch(warn) }] : [], { heading: `The goal of ${place}`, hint: "what has to be true to end it" });
+    redraw();
+  };
   const peek = createPeeks(app, redraw);
   /** A channel inside the conversation with an agent is a task, and what is written is its goal. */
   app.onGoal = (place, stays) => {
@@ -224,8 +229,16 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** Moves the edge of the sidebar that has the keys. */
   const pull = (to) => () => widen(sides.where(), to === sides.where() ? -1 : 1);
 
+  /** To the screen where no conversation is open. */
+  function home() {
+    leave();
+    release();
+    go(null);
+  }
+
   const anywhere = new Map(Object.entries({
     "ctrl+k": () => { leave(); seek(""); },
+    "ctrl+g": home,
     ...(hide && { "ctrl+b": hide }),
     ...(keys && { "?"() {
       leave();
@@ -391,7 +404,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
 
   /** What the mouse and the small fields do, and then everything is drawn again. */
   const drawn = Object.fromEntries(Object.entries({
-    click: sides.click, enter: sides.enter, unfold: sides.unfold, choose: sides.choose, menu: sides.menu, askName: sides.askName, finish, leave,
+    click: sides.click, enter: sides.enter, unfold: sides.unfold, choose: sides.choose, menu: sides.menu, askName: sides.askName, finish, leave, home,
     /** A click on a subchannel. */
     open(channel) {
       release();
@@ -456,7 +469,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       if (editing.now()) return "";
       if (state.channel === null && !app.placeName(state.to)) return "Message…";
       const { state: is } = byId(app.places(), state.channel)?.task ?? {};
-      return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again" }[is] ?? "";
+      return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again", archived: "Write to open it again" }[is] ?? "";
     },
     /** The line below: what whereabouts() says, and the key that shows `all` of them, while it would not be written. */
     hints() {

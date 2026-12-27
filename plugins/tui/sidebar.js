@@ -91,7 +91,7 @@ function taskLines(items, width) {
   const parts = Object.keys(PARTS).map((part) => ({ part, inside: items.filter(({ row }) => row.part === part) })).filter(({ part, inside }) => part === "needs" || inside.length);
   return parts.flatMap(({ part, inside }, i) => [
     ...(i ? [{ rows: [""] }] : []),
-    ...(part === "done" ? [] : [{ rows: [heading(PARTS[part], width)] }]), // that one has a row that folds it
+    ...(part === "archived" ? [] : [{ rows: [heading(PARTS[part], width)] }]), // that one has a row that folds it
     ...inside,
     ...(inside.length ? [] : [{ rows: [paint(90, fit(" Nothing needs you.", width - 1))] }]),
   ]);
@@ -117,11 +117,11 @@ export function scrolled(lines, height, followed, place) {
  * @param {"left" | "right"} where
  * @param {number} height
  * @param {number} width with the line that separates it
- * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any }, dragged?: { id: any, over?: number }, does: (row: any, index: number) => any, tab: (path?: string) => void, seek: (start: string) => void }} options
+ * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any }, dragged?: { id: any, over?: number }, does: (row: any, index: number) => any, tab: (path?: string) => void, seek: (start: string) => void, home: () => void }} options
  *   `small` is what is written in a small field, `place` where the list is, and `does` what the mouse does with a row
  * @returns {import("./hits.js").Row[]}
  */
-export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, chosen, held }, where, height, width, { small, colorOf, place, dragged, does, tab, seek }) {
+export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, chosen, held }, where, height, width, { small, colorOf, place, dragged, does, tab, seek, home }) {
   const inner = width - 1;
   const items = rows.map((row, index) => {
     if (row.naming) return { row, index, rows: [` ${lineRow(small, width - 3, row.naming.hint)} `] };
@@ -135,7 +135,7 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
   const middle = items.filter((item) => !isHead(item) && !isFoot(item));
 
   const head = [
-    ...(where === "left" ? [paint(1, fit(" guri", inner)), ...items.filter(isHead).flatMap((item) => item.rows), ""] : []),
+    ...(where === "left" ? [rowOf({ text: paint(1, " guri "), run: home }, " ".repeat(Math.max(0, inner - 6))), ...items.filter(isHead).flatMap((item) => item.rows), ""] : []),
     ...(tabs.length ? [tabsRow(tabs, onBar, held && onBar, inner, tab), paint(90, "─".repeat(inner))] : []),
     ...(note ? wrap(clean(note), width - 3).map((row) => paint(failed ? 31 : 90, fit(` ${row}`, inner))) : []),
   ];

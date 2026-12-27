@@ -5,7 +5,7 @@ import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { createApp, createNavigation, machineLines, threadOf, widthsOf, withTasks, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
-import { centerRows, roomOf } from "./center.js";
+import { centerRows, columnsAt, roomOf } from "./center.js";
 import { accountRows, drawerRows, inputRows, questionRows } from "./drawer.js";
 import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
@@ -80,7 +80,7 @@ function openScreen(app, attach, { saved, save }) {
   let shown = { rows: [], hits: [], messages: [], sides: [], left: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, and the sidebars go over them
   let selection; // while the mouse drags, and then the screen stays still
   let pressed; // what the mouse is on, until it lets it go
-  let dragged; // the row of a sidebar that the mouse moves, and the one that it is `over`
+  let dragged; // the row of a sidebar that the mouse moves, and the one that it is `over`, or the card of a board and its column
   let edge; // the sidebar whose edge the mouse has
   let still = 0; // when an edge was let go without moving it
   const asked = { ...saved.widths };
@@ -149,7 +149,7 @@ function openScreen(app, attach, { saved, save }) {
       pressed = hitAt(shown.hits, at, "run");
       edge = hitAt(shown.hits, at, "edge")?.edge;
       if (small && !pressed?.keeps) navigation.leave();
-      if (!isOnSide(at)) selection = { from: point, to: point, moved: false };
+      if (!isOnSide(at) && !pressed?.drag) selection = { from: point, to: point, moved: false };
     } else if (selection && (button === 32 || released)) {
       if (point.row !== selection.to.row || point.column !== selection.to.column) Object.assign(selection, { to: point, moved: true });
     } else if (pressed?.drag && button === 32) {
@@ -189,11 +189,13 @@ function openScreen(app, attach, { saved, save }) {
     redraw();
   }
 
-  /** The row that was dragged goes in the place of the one where it was left, and that one makes room for it. */
+  /** The row that was dragged goes in the place of the one where it was left, and that one makes room for it. A card goes to that column. */
   function drop() {
     const { where, id, index, over = index } = dragged;
     dragged = undefined;
-    if (over !== index) navigation.click(where, id, { index: over > index ? over + 1 : over });
+    if (over === index) return;
+    if (where === "center") center.move(id, over);
+    else navigation.click(where, id, { index: over > index ? over + 1 : over });
   }
 
   const isOnSide = ({ row, column }) => shown.sides.some(({ column: from, width, rows }) => row < rows.length && column >= from - 1 && column < from - 1 + width);
@@ -257,6 +259,7 @@ function openScreen(app, attach, { saved, save }) {
       small: line, colorOf: app.colorOf, place: places[where], dragged: dragged?.where === where ? dragged : undefined,
       tab: (view) => { navigation.choose(where, view); if (isBeside(where)) navigation.close(); },
       seek: navigation.seek,
+      home: navigation.home,
       does: (row, index) => ({
         open: () => navigation.click(where, row.id),
         menu: () => navigation.menu(where, row.id),
@@ -371,7 +374,7 @@ function openScreen(app, attach, { saved, save }) {
     });
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const visible = view ? centerRows(view, width, room, {
-      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, naming: center.naming(), writing,
+      chosen: center.chosen(), run: (id, key) => { center.run(id, key); redraw(); }, small: line, colorOf: app.colorOf, place: places.center, extra, naming: center.naming(), writing, dragged: dragged?.where === "center" ? dragged : undefined,
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.some(({ list }) => list.focused);
@@ -410,7 +413,7 @@ function openScreen(app, attach, { saved, save }) {
       hits.push({ top: 0, bottom: tall, from: column - 1, to: column - 1 + breadth, wheel: (step) => { places[where].top += step * WHEEL_ROWS; } }, ...hitsOf(side, 0, column - 1));
       return { column, width: breadth, rows: side.map(textOf) };
     });
-    if (view) hits.unshift({ top: 1, bottom: 1 + room, from: left, to: left + width, wheel: (step) => { places.center.top += step * WHEEL_ROWS; } });
+    if (view) hits.unshift(...columnsAt(view, width).map((one) => ({ ...one, top: 1, bottom: 1 + room, from: left + one.from, to: left + one.to })), { top: 1, bottom: 1 + room, from: left, to: left + width, wheel: (step) => { places.center.top += step * WHEEL_ROWS; } });
     const cursor = focused || small || writing || (center.hasKeys() && !navigation.asking()) ? "" : `\x1b[${room + options.length + 3 + box.place.row - first};${left + box.place.column + 1}H\x1b[?25h`;
     shown = { rows, hits, messages, sides, left, cursor };
     show();

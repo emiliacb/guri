@@ -1,5 +1,5 @@
 /** What completes the word that is being typed, the same way in every screen. The browser loads this file too. */
-import { bare, startOfPlace, writePlace } from "./places.js";
+import { bare, byLevel, startOfPlace, writePlace } from "./places.js";
 
 /**
  * What fits it: a /command, a #channel at the start, an @name anywhere or a :sticker: alone. `choosing` until a command has its name finished, and then it only
@@ -30,7 +30,7 @@ export function wordsFor(app, field, { hides = [] } = {}) {
   if (!typed) return { items: [], choosing: false };
   const items = app.places().map(({ name }) => name)
     .filter((name) => bare(name).startsWith(bare(place?.name ?? typed)) && (place || !name.includes("/")))
-    .sort((a, b) => Number(b === place?.name) - Number(a === place?.name)) // so a whole name goes there, and not to what is inside
+    .sort((a, b) => Number(b === place?.name) - Number(a === place?.name) || byLevel(a, b)) // so a whole name goes there, and not to one with other capitals or accents
     .map((name) => ({ word: writePlace(name), title: name, help: "", space: !place }));
   return { items, typed, whole: place && !place.open ? writePlace(place.name) : typed, choosing: items.length > 0 };
 }

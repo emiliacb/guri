@@ -117,7 +117,7 @@ test("then it logs in, and the accounts of the person ask for the password only 
   await has("ui-dialog-title", "Write your password");
   await answer(PASSWORD);
   await until(async () => await guri.accountOf("emilia", "mine", "helper").catch(() => "") === "token-OTHER", "the account changed");
-  await value('location.hash = ""');
+  await value("history.back()");
   await until(async () => (await place())?.includes("#terminal"), "the chat again");
   await value('document.querySelector("#field").focus()');
 }, 20_000);

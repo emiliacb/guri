@@ -1,5 +1,5 @@
 /** The right sidebar: what the agents do, and what they need from the person. */
-import { PARTS, lasted, plainText } from "guri/ui";
+import { PARTS, isOver, lasted, plainText } from "guri/ui";
 import { FLOATING, act, avatar, badge, col, dot, icon, iconButton, row, text } from "./elements.js";
 
 const DRAWER = 300;
@@ -14,10 +14,10 @@ export function agentTabs(app, tabs, isChosen, maxw) {
 function taskRow(app, { id, title, text: said, part, news, agent, task }, isCurrent, isChosen) {
   const about = plainText(said);
   const live = part === "working";
-  return row({ key: `work ${id}`, ...(part !== "done" && { enter: "line" }), px: 8, py: 6, minh: 48, gap: 10, radius: 8, wide: true, group: true, role: "button", label: `${title}: ${about}`, help: [title, about].filter(Boolean).join(" · "), ...(isCurrent && { fill: "selected" }), ...(isChosen && { ring: true }), do: ["row", id, "right"], alt: ["options", id, undefined, "right"] },
-    agent ? avatar(app, agent, 20, part === "done" && { opacity: 0.55 }) : col({ w: 20, center: true }, icon("hash", { size: 15 })),
+  return row({ key: `work ${id}`, ...(part !== "archived" && { enter: "line" }), px: 8, py: 6, minh: 48, gap: 10, radius: 8, wide: true, group: true, role: "button", label: `${title}: ${about}`, help: [title, about].filter(Boolean).join(" · "), ...(isCurrent && { fill: "selected" }), ...(isChosen && { ring: true }), do: ["row", id, "right"], alt: ["options", id, undefined, "right"] },
+    agent ? avatar(app, agent, 20, isOver(task) && { opacity: 0.55 }) : col({ w: 20, center: true }, icon("hash", { size: 15 })),
     col({ grow: 1, basis: 0, shrink: true },
-      text(title, { size: 14, line: 18.9, weight: 500, cut: true, ...(part === "done" && { color: "quiet" }) }),
+      text(title, { size: 14, line: 18.9, weight: 500, cut: true, ...(isOver(task) && { color: "quiet" }) }),
       about && text(about, { size: 12.5, line: 16.875, color: "quiet", ...(news ? { wrap: true, lines: 2 } : { cut: true }) })),
     live && col({ tall: true, pt: 1, unhovered: true }, text(lasted(Date.now() - task.since), { size: 12, tabular: true, color: "quiet" })),
     news && row({ unhovered: true }, dot("accent", { key: `yours ${id}` })),
@@ -39,9 +39,9 @@ export function rightTree(app, { tabs, rows, current, chosen, onBar }, width, ov
     col({ key: "work list", scroll: "y", grow: 1, basis: 0, px: 10, pt: 8, pb: 10, wide: true },
       head(PARTS.needs), rows.filter((one) => one.part === "needs").map(draw),
       !rows.some((one) => one.part === "needs") && text("Nothing needs you.", { key: "nothing", enter: "line", size: 13, color: "quiet", px: 8, py: 6 }),
-      partOf("working"), partOf("waiting"), partOf("goals")),
+      partOf("working"), partOf("waiting"), partOf("goals"), partOf("done")),
     archived && col({ key: "archived", enter: "line", wide: true, px: 10, pt: 7, pb: 8, maxh: 300, sides: [1, 0, 0, 0] },
       row({ key: "work archived", h: 28, px: 8, gap: 4, radius: 8, wide: true, group: true, role: "button", label: `Archived, ${archived.count}`, expanded: !archived.folded, ...(rows.indexOf(archived) === chosen && { ring: true }), do: ["row", archived.id, "right"] },
-        icon("chevron-down", { size: 13, lit: "text", turn: archived.folded ? -90 : 0 }), text(PARTS.done, { size: 12, weight: 600, color: "quiet", lit: "text" }), archived.folded && text(archived.count, { size: 10, weight: 500, tabular: true, color: "quiet", lit: "text", pl: 4 })),
-      !archived.folded && col({ key: "archived list", scroll: "y", wide: true, shrink: true }, rows.filter((one) => one.part === "done" && !one.header).map(draw))));
+        icon("chevron-down", { size: 13, lit: "text", turn: archived.folded ? -90 : 0 }), text(PARTS.archived, { size: 12, weight: 600, color: "quiet", lit: "text" }), archived.folded && text(archived.count, { size: 10, weight: 500, tabular: true, color: "quiet", lit: "text", pl: 4 })),
+      !archived.folded && col({ key: "archived list", scroll: "y", wide: true, shrink: true }, rows.filter((one) => one.part === "archived" && !one.header).map(draw))));
 }
