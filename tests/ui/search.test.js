@@ -9,7 +9,7 @@ const guri = createGateway();
 const browser = createBrowser(guri);
 const terminal = createTerminal(guri);
 const desktop = createDesktop(guri);
-const { cdp, click, has, opens, press, value } = browser;
+const { cdp, click, gone, has, press, value } = browser;
 const type = (text) => cdp("Input.insertText", { text });
 
 setDefaultTimeout(20_000);
@@ -33,13 +33,15 @@ afterAll(async () => {
 
 test("the page shows what it finds by kind, and a message opens its conversation there", async () => {
   await click(".find", "Search");
+  await has(".places .option", "sales");
   await type("river");
   await has(".places h2", "Messages");
   expect(await value('[...document.querySelectorAll(".places .options > *")].map((one) => one.innerText.replace(/\\s*\\n\\s*/g, " | ").trim())')).toEqual([
     "Channels", "river plans", "Pages", "Museums | Wiki · All of them are near the river", "Messages", "the hotel by the river costs less | #sales · emilia", "Create #river"]);
   for (let i = 0; i < 2; i++) await press("ArrowDown");
   await press("Enter", "\r");
-  await opens("#sales");
+  await until(async () => await value('document.querySelector("#header .last")?.textContent') === "sales", "it opens the conversation");
+  await gone(".places");
   await until(() => value('(() => { const one = [...document.querySelectorAll("#thread .message")].find((node) => node.textContent.includes("the hotel by the river")); const { top, bottom } = one?.getBoundingClientRect() ?? {}; return top > 52 && bottom < innerHeight; })()'), "the message is on the screen");
 });
 

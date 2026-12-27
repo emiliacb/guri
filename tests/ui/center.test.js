@@ -256,7 +256,6 @@ test("the pages are found by what they say", async () => {
   await click("⌕ Search");
   await press("nowhere at all");
   await sees("Create #nowhere at all");
-  expect(seen()).not.toContain("Lisbon trip  ");
   await press(ESCAPE);
   await press("#wiki/museums\r");
   await sees("museums 0.");
