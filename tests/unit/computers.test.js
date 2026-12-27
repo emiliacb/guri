@@ -148,9 +148,37 @@ test("when the connection is cut a command goes on, runs once, and what it said 
   cable.cut();
   await until(async () => await helps(guri) === "Away");
   expect(await ran).toBe("x");
-  expect(computer.said.at(-1)).toStartWith("Connected");
+  await until(() => computer.said.at(-1).startsWith("Connected")); // what it said can arrive before
   computer.stop();
   cable.close();
+  end(guri);
+}, 20_000);
+
+test("what a computer says while the gateway takes the thing before arrives too", async () => {
+  const guri = openGateway();
+  const { openComputer } = await guri.plugins.load("containers");
+  const there = openContainers();
+  const arrived = [];
+  let give;
+  const order = (job) => give.enqueue(`data: ${JSON.stringify({ job, program: { command: ["true"], seconds: 5 }, bot: "guri", channel: 1, person: "emilia" })}\n\n`);
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", async fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/computers") return Response.json({ token: "x" });
+    if (pathname === "/computers/stream") return new Response(new ReadableStream({ start(to) { give = to; order("first"); } }));
+    const { events } = await request.json();
+    arrived.push(...events.map(({ job }) => job));
+    if (events.some(({ job }) => job === "first")) {
+      order("second");
+      await until(() => there.calls("exec").length === 2);
+      await Bun.sleep(1_000); // it ends, and says it
+    }
+    return Response.json({ unknown: [] });
+  } });
+  const stop = await openComputer({ url: server.url.origin, settings: { program: there.program }, plugins: { own: join(newFolder(), "plugins") }, print() {}, openTerminal: () => ({ ask: async () => "code", close() {} }) });
+  await until(() => arrived.includes("second"), () => `only ${arrived} arrived`, 8_000);
+  expect(arrived).toEqual(["first", "second"]);
+  stop();
+  server.stop(true);
   end(guri);
 }, 20_000);
 
