@@ -4,6 +4,8 @@ import { addPlugin, client, createData, createGateway, provider, settle, until }
 
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const call = (path, input) => [["call", { path, input: JSON.stringify(input) }]];
+const long = (text) => `${text} ${"x".repeat(100)}`; // a result that needs a summary
+const done = (text) => [call("task/done", { result: long(text) }), "ok"];
 const said = (text, stop = "end_turn") => ({ content: [{ type: "thinking", thinking: "" }, { type: "text", text }], stop });
 let guri;
 let asked; // what the model that writes them got
@@ -43,29 +45,29 @@ test("a card says what the model wrote, which only gets the last messages, as da
   const emilia = await start();
   const wait = Promise.withResolvers();
   answer = () => wait.promise;
-  await add("trip", ["Which hotel do you want?"]);
-  expect(await noteOf(emilia, "trip")).toBe("Which hotel do you want?"); // the board does not wait
+  await add("trip", done("The hotel is booked"));
+  expect(await noteOf(emilia, "trip")).toBe(long("The hotel is booked")); // the board does not wait
   expect(asked).toHaveLength(1);
   expect(asked[0]).toMatchObject({ model: "haiku", tools: [], effort: "low" });
   expect(asked[0].messages).toHaveLength(1);
-  expect(dataOf(asked[0])).toEqual({ goal: "trip is right", now: "Which hotel do you want?", messages: [{ from: "emilia", text: expect.any(String) }, { from: "guri", text: "Which hotel do you want?" }] });
-  wait.resolve(said(" It waits for\nthe hotel "));
-  await says(emilia, "trip", "It waits for the hotel");
+  expect(dataOf(asked[0])).toEqual({ goal: "trip is right", now: `done: ${long("The hotel is booked")}`, messages: [{ from: "emilia", text: expect.any(String) }, { from: "guri", text: "ok" }] });
+  wait.resolve(said(" It booked\nthe hotel "));
+  await says(emilia, "trip", "It booked the hotel");
 });
 
 test("it is written again only when there is something new, and never twice at once", async () => {
   const emilia = await start();
   answer = (_, count) => Bun.sleep(30).then(() => said(`summary ${count}`));
-  await add("trip", ["Which hotel?"]);
+  await add("trip", done("hotel"));
   await Promise.all([cards(emilia), cards(emilia), cards(emilia)]);
   await says(emilia, "trip", "summary 1");
   await cards(emilia);
   expect(asked).toHaveLength(1);
 
-  await write("trip", "the blue one", ["It is booked. Do you want breakfast?"]);
+  await write("trip", "the blue one", done("breakfast"));
   expect(await noteOf(emilia, "trip")).toBe("summary 1"); // until the next one is there
   await says(emilia, "trip", "summary 2");
-  expect(dataOf(asked[1]).messages.map(({ text }) => text).slice(1)).toEqual(["Which hotel?", "the blue one", "It is booked. Do you want breakfast?"]);
+  expect(dataOf(asked[1]).messages.map(({ text }) => text).slice(1)).toEqual(["ok", "the blue one", "ok"]);
   await cards(emilia);
   expect(asked).toHaveLength(2);
   expect(guri.logOf("messages", guri.tasks.openingOf(guri.channelId("guri/emilia/trip")).id)).toEqual([]);
@@ -83,7 +85,7 @@ test("a few at a time, and the screens ask for the board again when one is there
     return said("ready");
   };
   const names = ["one", "two", "three", "four", "five", "six", "seven"];
-  for (const name of names) await add(name, ["What now?"]);
+  for (const name of names) await add(name, done(name));
   const refreshes = () => emilia.of("refresh").filter(({ path }) => path === "GET /board").length;
   const before = refreshes();
   await cards(emilia);
@@ -97,13 +99,13 @@ test("a few at a time, and the screens ask for the board again when one is there
 test("when the model cannot, the card stays as it was and it is not asked again and again", async () => {
   const emilia = await start();
   const errors = spyOn(console, "error").mockImplementation(() => {});
-  await add("trip", ["Which hotel?"]);
+  await add("trip", done("hotel"));
   for (const [i, wrong] of [() => { throw new Error("no credit"); }, () => said("half of", "max_tokens"), () => said("", "end_turn"), () => said("no", "refusal")].entries()) {
     answer = wrong;
-    await write("trip", `and ${i}?`, [`Which hotel, ${i}?`]);
+    await write("trip", `and ${i}?`, done(`hotel ${i}`));
     await cards(emilia);
     await until(() => errors.mock.calls.length === i + 1);
-    for (let again = 0; again < 3; again++) expect(await noteOf(emilia, "trip")).toBe(`Which hotel, ${i}?`);
+    for (let again = 0; again < 3; again++) expect(await noteOf(emilia, "trip")).toBe(long(`hotel ${i}`));
     expect(asked).toHaveLength(i + 1);
   }
   errors.mockRestore();
@@ -111,10 +113,19 @@ test("when the model cannot, the card stays as it was and it is not asked again 
 
 test("without the key nothing is asked", async () => {
   const emilia = await start({ key: { name: "small-key", title: "a key", url: "https://example.com", env: "NO_KEY_FOR_TESTS" } });
-  await add("trip", ["Which hotel?"]);
-  expect(await noteOf(emilia, "trip")).toBe("Which hotel?");
+  await add("trip", done("hotel"));
+  expect(await noteOf(emilia, "trip")).toBe(long("hotel"));
   await Bun.sleep(30);
   expect(asked).toEqual([]);
+});
+
+test("a task that asks shows its question, and not a summary of before", async () => {
+  const emilia = await start();
+  await add("trip", done("The hotel is booked"));
+  await says(emilia, "trip", "a summary");
+  await write("trip", "and the flight?", [call("task/ask", { questions: [{ text: "Which day?" }] }), "ok"]);
+  for (let again = 0; again < 3; again++) expect(await noteOf(emilia, "trip")).toBe("Which day?");
+  expect(asked).toHaveLength(1);
 });
 
 test("one without anything said, or with a short result, needs no model", async () => {
@@ -137,8 +148,8 @@ test("nobody gets a summary of what they cannot read, and the model neither", as
   const emilia = await start();
   const ana = await client(guri).login("ana");
   answer = ({ messages }) => said(`about ${messages[0].content.includes("blue house") ? "the blue house" : "the red car"}`);
-  await add("house", [[["call", { path: "GET /channels", input: "{}" }]], "I saw the blue house. Buy it?"]);
-  await add("car", ["I saw the red car. Buy it?"], "ana");
+  await add("house", [[["call", { path: "GET /channels", input: "{}" }]], ...done("I saw the blue house")]);
+  await add("car", done("I saw the red car"), "ana");
   await says(emilia, "house", "about the blue house");
   await says(ana, "car", "about the red car");
   expect((await cards(emilia)).map(({ title }) => title)).toEqual(["house"]);
@@ -168,8 +179,8 @@ test("the owner chooses the model, or none, and it says that it spends", async (
 
   await emilia.ask("PATCH /board/settings", { summaries: "off" });
   expect((await option()).value).toBe("off");
-  await add("trip", ["Which hotel?"]);
-  expect(await noteOf(emilia, "trip")).toBe("Which hotel?");
+  await add("trip", done("hotel"));
+  expect(await noteOf(emilia, "trip")).toBe(long("hotel"));
   await Bun.sleep(30);
   expect(asked).toEqual([]);
 
@@ -177,7 +188,7 @@ test("the owner chooses the model, or none, and it says that it spends", async (
   await says(emilia, "trip", "a summary");
   expect(asked.map(({ model }) => model)).toEqual(["tiny"]);
   await emilia.ask("PATCH /board/settings", { summaries: "off" });
-  expect(await noteOf(emilia, "trip")).toBe("Which hotel?");
+  expect(await noteOf(emilia, "trip")).toBe(long("hotel"));
 });
 
 test("the last image or link of the agent is in the card, and not the ones of the person", async () => {

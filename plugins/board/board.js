@@ -21,7 +21,7 @@ export async function board(_, { call, guri, person }) {
 export const settings = (_, { guri }) => ({
   options: [{
     name: "summaries", type: "choice", title: "Summaries of the tasks", value: chosen(guri), choices: [{ value: OFF, title: "Off" }, ...offered(guri).map((name) => ({ value: name, title: name }))],
-    help: "The model that reads the last messages of each task and writes what it is doing. It spends your key, a little for each task that has something new while somebody looks at the board. With Off, the cards have the last message",
+    help: "The model that reads the last messages of each task and writes what it is doing. It spends your key, a little for each task that has something new while somebody looks at the board. Without a summary, a card says how its task is",
     change: { path: "PATCH /board/settings", field: "summaries" },
   }],
 });
