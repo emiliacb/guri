@@ -34,7 +34,6 @@ import { createSides } from "./sides.js";
 import { createThread } from "./thread.js";
 import { createToasts } from "./toasts.js";
 import { addTooltip } from "./tooltip.js";
-import { createWaiting } from "./waiting.js";
 import { comeBack, goOut } from "./ways.js";
 import { createWords } from "./words.js";
 import { followWork } from "./work.js";
@@ -309,7 +308,6 @@ function openChat(app) {
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave, copy: copied } }) };
   const work = followWork(app, redraw);
-  const waiting = createWaiting(document.getElementById("waiting"), app, work, takeBack);
   const question = createQuestionCard({ node: document.getElementById("question"), app, navigation, redraw });
   const quoting = createQuotingBar(document.getElementById("quoting"), navigation, redraw);
   const sides = createSides({ chat, nodes, on: {
@@ -334,7 +332,7 @@ function openChat(app) {
       redraw,
     },
   });
-  const conversation = createThread({ scroll, thread, latest, app, navigation, work, peek: navigation.peek, on: { stop, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
+  const conversation = createThread({ scroll, thread, latest, app, navigation, work, peek: navigation.peek, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const recent = createRecent(document.getElementById("recent"), app, navigation);
   const composer = createComposer({
     where: document.getElementById("where"), box: document.getElementById("box"), under: document.getElementById("under"), field, app, work,
@@ -408,7 +406,6 @@ function openChat(app) {
     for (const [where, sidebar] of Object.entries(sidebars)) sidebar.update(sides.isVisible(where, sidebar.focused() || sidebar.asks()));
     const { left, right } = sidebars;
     top.update(sides.update({ left, right }), covers ? view : undefined);
-    waiting.update();
     question.update();
     quoting.update();
     composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways());
