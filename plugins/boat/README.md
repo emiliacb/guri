@@ -23,7 +23,7 @@ Add this to `config.json`, and open the gateway again:
 
 Both are optional, so `"boat": {}` is enough. `type` is the size of the new machines. The gateway asks for the API key, or reads it from `BOAT_API_KEY`, which is the way on a server without a keychain. The key only has to be able to create, start, change and run commands in its own sandboxes.
 
-Without `"boat"` in `config.json` the plugin does nothing and asks for nothing. What was asked to run in boat before does not go on in another place: guri says it, and the person chooses one.
+Without `"boat"` in `config.json` the plugin does nothing and asks for nothing. Who used boat last goes on with it when they write, and nothing runs in another place by itself: guri says it, and the person chooses one, or the owner in Advanced.
 
 ## Where the gateway runs
 

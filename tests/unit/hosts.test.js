@@ -94,6 +94,26 @@ test("what waited for a place that is not there anymore does not run, and the pe
   expect(existsSync(mark())).toBe(false);
 });
 
+test("turning a plugin off sends nothing to the computer of the gateway until the person chooses it", async () => {
+  createFar();
+  const notices = [];
+  guri.onNotice = (_, text) => notices.push(text);
+  const host = () => seenBy(guri, "emilia").rows.channel.find(({ name }) => name === "#terminal").host;
+  expect(await bash()).toBe("from far");
+  setFar(undefined);
+  expect(host()).toBe("far"); // so there is something to choose
+  expect(await bash()).toContain("far is not there anymore");
+  expect(notices.join()).toContain("Choose another place to run it");
+  const { dir } = guri;
+  close(guri);
+  guri = createGuri(dir);
+  expect(await bash()).toContain("far is not there anymore"); // also after it opens again
+  expect(existsSync(mark())).toBe(false);
+  expect(await bash("here")).toBe("from here");
+  expect(host()).toBeUndefined();
+  expect(await bash()).toBe("from here");
+});
+
 test("messages for two places are two turns", async () => {
   createFar();
   const first = Promise.withResolvers();

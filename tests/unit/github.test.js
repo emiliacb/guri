@@ -204,6 +204,7 @@ async function withMachines(work) {
     const { boat: _, ...config } = guri.config;
     guri.saveConfig(guri.config = config);
     guri.readPaths();
+    await guri.call("PATCH /config", { host: "here" }, { person: "emilia" }); // without choosing it nothing would run there
     boat.close();
   }
 }

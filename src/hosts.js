@@ -29,10 +29,20 @@ export function createHosts(guri) {
   /** The ones that a person can use. */
   const of = (person) => all().filter(({ owner }) => !owner || person === guri.owner());
 
-  /** The one of a channel when nobody chooses: what the settings say, and without it a plugin goes before the computer of the gateway. */
+  const last = new Map(); // by person, the host of what they sent last
+  function lastOf(person) {
+    if (!last.has(person)) last.set(person, guri.sql("SELECT content ->> '$.host' AS host FROM messages WHERE author = ? AND content ->> '$.host' IS NOT NULL ORDER BY id DESC LIMIT 1", person)[0]?.host);
+    return last.get(person);
+  }
+
+  /**
+   * The one of a channel when nobody chooses: what the settings say, and without it a plugin goes before the computer of the gateway. If the last
+   * one that the person used is gone it is still that one, where nothing runs, until they choose: a plugin that is turned off moves nobody.
+   */
   function usual(person, path = "/") {
     const wanted = guri.setting("host", path);
     const mine = of(person);
+    if (!wanted && lastOf(person) && !find(lastOf(person))) return lastOf(person);
     if (wanted && (!find(wanted) || mine.some(({ name }) => name === wanted))) return wanted;
     return mine.find(({ name }) => name !== HERE)?.name ?? HERE;
   }
@@ -60,6 +70,7 @@ export function createHosts(guri) {
 
     /** Where what a person writes in a channel runs if they do not choose: a task goes on where it is. */
     inChannel: (person, { id, path }) => guri.tasks.hostOf(id) ?? usual(person, path),
+    used: (person, name) => last.set(person, name),
     /** How a screen says it, or nothing if there is only one place. */
     label: (name) => name && (all().length > 1 || !find(name)) ? titleOf(name) : undefined,
 
