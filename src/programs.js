@@ -159,7 +159,7 @@ export function createPrograms(guri) {
       const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
       try {
         const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
-          unix, signal: ended.signal, method: "POST", headers: { authorization: `Bearer ${token}` },
+          unix, signal: ended.signal, method: "POST", headers: { authorization: `Bearer ${token}`, pass },
           body: JSON.stringify({ input, who: { ...who, ...facts, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
           redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
@@ -204,15 +204,19 @@ export function servePlugins(plugins, unix) {
           return Response.json({});
         }
         const [, plugin, name] = new URL(request.url).pathname.split("/");
-        const run = await plugins.functionOf(plugin, name);
-        const { input, who, gateway } = await request.json();
+        const pass = request.headers.get("pass");
         const stopped = new AbortController();
-        running.set(gateway.token, stopped);
-        const call = (path, more, token = gateway.token) => Object.assign(connect(gateway), { token }).call(path.includes(" ") ? path : `POST /${path}`, more);
-        const output = await Promise.try(run, input, { ...who, signal: AbortSignal.any([request.signal, stopped.signal]), call }).finally(() => running.delete(gateway.token));
-        if (!(output instanceof Response)) return Response.json(output ?? null);
-        output.headers.set(PAGE, "1");
-        return output;
+        running.set(pass, stopped); // before any await, or a stop that comes meanwhile is lost
+        try {
+          const run = await plugins.functionOf(plugin, name);
+          const { input, who, gateway } = await request.json();
+          stopped.signal.throwIfAborted();
+          const call = (path, more, token = gateway.token) => Object.assign(connect(gateway), { token }).call(path.includes(" ") ? path : `POST /${path}`, more);
+          const output = await run(input, { ...who, signal: AbortSignal.any([request.signal, stopped.signal]), call });
+          if (!(output instanceof Response)) return Response.json(output ?? null);
+          output.headers.set(PAGE, "1");
+          return output;
+        } finally { running.delete(pass); }
       } catch (error) {
         return Response.json({ error: error.message, fatal: error instanceof Fatal || error.fatal, badAccount: error.badAccount }, { status: error.status ?? 400 });
       }
