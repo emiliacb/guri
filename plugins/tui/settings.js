@@ -12,6 +12,7 @@ const NARROW = 64; // columns below which there is one thing at a time
 const SECTIONS = 20; // columns
 const MAX_WIDTH = 84; // of the options, so a value is not far from its title
 const AREA = 12; // rows of a long text
+const BAR = 10; // columns
 
 const clean = (text) => Bun.stripANSI(String(text ?? "")).replace(/\t/g, "  ").replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, "");
 const oneLine = (text) => clean(text).replace(/\s*\n\s*/g, " ");
@@ -39,7 +40,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   /** Where the person is: the section, the thing of a list that is open inside it, and the rows that can be chosen there. */
   function look() {
     const { settings } = state;
-    const { sections, error, loading } = panel.read();
+    const { sections, error, loading } = panel.read(settings.section);
     const found = sections.findIndex(({ name }) => name === settings.section);
     if (found < 0 && settings.section && sections.length) {
       state.notice = `there are no settings called ${settings.section}`;
@@ -140,7 +141,8 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   function use(option) {
     const { type, title, help, value, change, choices, remove } = option;
     const save = (given, back) => send(option, change, given, back);
-    if (type === "text") ask({ type: "answer", title, text: value });
+    if (type === "text" && option.to) clickSection(option.to);
+    else if (type === "text") ask({ type: "answer", title, text: value });
     else if (type === "write") {
       const long = option.kind === "long";
       const edit = (line) => ({ type: "form", title, help, long, hint: option.kind === "number" ? `From ${option.min} to ${option.max}` : "", line, done: (text) => save(text, edit({ text, at: text.length })) });
@@ -234,7 +236,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
   // How it looks
 
   /** What an option has, in a few words. */
-  function valueOf({ type, value, now, kind, choices, label, danger }) {
+  function valueOf({ type, value, now, kind, choices, label, danger, to }) {
     if (type === "switch" && now !== undefined) return paint(33, value ? "◐ not on yet" : "◐ not off yet");
     if (type === "switch") return value ? paint(32, "● on") : paint(90, "○ off");
     if (type === "secret") return value ? paint(32, "● set") : paint(90, "○ not set");
@@ -244,6 +246,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
       const found = choices.find((one) => one.value === value);
       return found ? `${found.color ? `${tint(found.color, "●")} ` : ""}${oneLine(found.title)}` : paint(90, "none");
     }
+    if (type === "text" && to) return `${oneLine(value)} ${paint(36, "[Change]")}`.trim();
     return oneLine(value) || (kind === "long" ? paint(90, "nothing yet") : "");
   }
 
@@ -263,6 +266,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
 
   function optionRows({ title, option, item }, room, isChosen) {
     if (title) return [` ${paint("1;36", fit(oneLine(title), room))}`];
+    if (option?.type === "meters") return [headRow(oneLine(option.title), "", room, isChosen), ...words(option.help, room - 2, 90, "   "), ...option.meters.map((one) => `   ${fit(one.title, 10)}${"█".repeat(Math.round(one.value * BAR))}${paint(90, "░".repeat(BAR - Math.round(one.value * BAR)))} ${one.text}`)];
     if (option) return [headRow(oneLine(option.title), valueOf(option), room, isChosen), ...words(option.help, room - 2, 90, "   "), ...words(option.note, room - 2, 33, "   ")];
     const about = [oneLine(item.help), item.at && when(item.at)].filter(Boolean).join(" · ");
     return [headRow(tint(item.color, oneLine(item.title)), `${paint(90, about)} ›`, room, isChosen)];
@@ -303,7 +307,9 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
     if (dialog) return `Enter goes on${dialog.long ? " · Ctrl+J a new line" : ""}${dialog.command ? " · Tab copies the command" : dialog.shown ? " · Tab copies the address" : ""} · Escape goes back`;
     if (state.settings.focus === "sections") return "Enter opens · ↑ ↓ move · Escape goes to the conversation";
     if (!row) return "Escape goes back";
-    const { type, value } = row.option ?? {};
+    const { type, value, to } = row.option ?? {};
+    if (type === "meters") return "↑ ↓ move · Escape goes back";
+    if (to) return "Enter goes to its setting · ↑ ↓ move · Escape goes back";
     const does = { text: "reads it whole", write: "changes it", choice: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";
     return `Enter ${does} · ↑ ↓ move · Escape goes back`;
   }
@@ -379,8 +385,9 @@ export function createSettings({ app, redraw, copy, fit, shortcuts }) {
 
   return {
     isOpen: () => Boolean(state.settings),
-    /** @returns {boolean} false while something is being written there */
-    close() {
+    /** @returns {boolean} false while something is being written there, unless it closes `anyway` */
+    close(anyway) {
+      if (anyway) dialog = undefined;
       if (!dialog) state.settings = undefined;
       return !dialog;
     },

@@ -2,7 +2,7 @@
 use rune::rune_json::Value;
 use rune::Live;
 
-use crate::places::{Places, ROW, SPACE, TOP, tab_width};
+use crate::places::{Places, ROW, SPACE, tab_width};
 use crate::spring::{FADE, Spring};
 
 /// How many of its rows the hand has.
@@ -130,7 +130,7 @@ impl Places {
         let part = self.part_of(id)?;
         let side = &self.sides[part.group.side];
         let tab = part.tabs.iter().find(|tab| tab.id == *id && part.group.ids.len() > 1).map_or(0.0, |tab| tab.x);
-        Some([self.left_of(part.group.side, side.out.to) + tab, TOP + part.y.to - side.goal()])
+        Some([self.left_of(part.group.side, side.out.to) + tab, self.top(part.group.side) + part.y.to - side.goal()])
     }
 
     /// What each one has, as the plan says it when it is alone in its place.

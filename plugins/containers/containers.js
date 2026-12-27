@@ -8,7 +8,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, WORKSPACE, cut, quote, ranOf, readJson, runProgram, scriptOf, writeWhole } from "guri";
+import { Fatal, LOAD, LOAD_MS, WORKSPACE, cut, loadOf, quote, ranOf, readJson, runProgram, scriptOf, writeWhole } from "guri";
 
 /** What "plugins.containers" can change in config.json. */
 const SETTINGS = { program: "docker", image: "node:24", idle_seconds: 1_800 };
@@ -188,6 +188,18 @@ export async function wake(_, who) {
   await refresh(who);
 }
 
+/** containers/reset. The ones that are on are stopped first, because nobody else does it once they are forgotten. */
+export async function reset(_, who) {
+  if (!existsSync(join(who.dir, "containers.json"))) return;
+  const memory = memoryOf(who.dir);
+  for (const [key, { state }] of Object.entries(memory.containers)) {
+    if (state !== "on") continue;
+    const { code, errors = "" } = await ask(who, ["stop", nameOf(who.dir, key)]);
+    if (code !== 0 && !MISSING.test(errors)) throw new Error(`a container did not stop: ${cut(errors.trim(), MAX_ERRORS)}`);
+  }
+  writeWhole(join(who.dir, "containers.json"), JSON.stringify({ ...memory, containers: {} }));
+}
+
 /** host/containers/list. One that was on when the gateway closed has its idle time again, because nobody else stops it. */
 export function list(_, who) {
   const saved = memoryOf(who.dir).containers;
@@ -200,6 +212,46 @@ export function list(_, who) {
     const until = doing.state === "on" && !container.running ? Math.max(container.stopsAt ?? 0, Date.now()) + 1_000 : undefined; // after it stopped, which takes a moment
     return { bot, channel: Number(channel), person, ...doing, until };
   });
+}
+
+/** host/containers/status. To run in a container that is on does not count as use of it. */
+export async function status({ load }, who) {
+  const { program, image, idle_seconds: idle } = settingsOf(who);
+  const missing = Bun.which(program) ? undefined : `${program} is not installed in the gateway computer`;
+  const places = [{ missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
+  if (!load || missing) return { places };
+  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
+    const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, `${bot}/${channel}/${person}`), "/bin/bash", "-c", LOAD], { seconds: LOAD_MS / 1_000 }).catch(() => ({}));
+    return { bot, channel, person, ...loadOf(ran.output) };
+  }));
+  return { places, loads };
+}
+
+const WAITS = [300, 900, 1_800, 3_600, 7_200]; // seconds, that a screen offers
+
+/** GET /containers/settings, in the settings of the owner. */
+export function settings(_, who) {
+  const { program, image, idle_seconds: idle } = settingsOf(who);
+  const field = (name, title, value, help) => ({ name, type: "write", kind: "line", title, value, help, change: { path: "PATCH /containers/settings", field: name } });
+  return { options: [
+    field("program", "Program", program, "The program that has the containers, in the computer of the gateway: docker, podman or container"),
+    field("image", "Image", image, "What the next container of an agent is made from"),
+    {
+      name: "idle_seconds", type: "choice", title: "Waiting time of the containers", value: String(idle),
+      choices: [...new Set([...WAITS, idle])].sort((a, b) => a - b).map((seconds) => ({ value: String(seconds), title: `${seconds / 60} minutes` })),
+      help: "How long the container of an agent stays on when nobody writes to it, before it stops",
+      change: { path: "PATCH /containers/settings", field: "idle_seconds" },
+    },
+  ] };
+}
+
+export async function saveSettings({ program, image, idle_seconds: chosen }, who) {
+  const seconds = Number(chosen);
+  if (chosen !== undefined && seconds !== settingsOf(who).idle_seconds && !WAITS.includes(seconds)) throw new Fatal(`the waiting time can be ${WAITS.join(", ")} seconds`, 400);
+  const values = Object.entries({ program, image, idle_seconds: chosen === undefined ? undefined : seconds }).filter(([, value]) => value !== undefined);
+  // An empty one would be taken away, and without any the plugin is off.
+  await who.call("config/save", { values: Object.fromEntries(values.map(([name, value]) => [name, value === "" ? SETTINGS[name] : value])) });
+  return {};
 }
 
 /** What a bot has to know of its container, which is `where`. */

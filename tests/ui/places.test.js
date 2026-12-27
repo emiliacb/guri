@@ -196,7 +196,8 @@ test("the list of the commands has only the few that there are, in the two scree
 test("a click on a subchannel opens it", async () => {
   await browser.write("#terminal");
   await browser.opens("#terminal");
-  await browser.clickOn(".card", "a new place");
+  await browser.click(".opened-go", "long trip");
+  await browser.click(".opened-go", "a new place");
   await browser.opens("#terminal/a new place");
 });
 

@@ -18,6 +18,9 @@ export function machineText({ bot, state, at = Date.now(), text, again }) {
   return doing + why + (again > now ? `. It tries again in ${inTime(again - now)}` : ` · ${Math.max(0, Math.floor((now - at) / 1_000))}s`);
 }
 
+/** The state of a machine in a few words. */
+export const stateWord = ({ state, text }) => `${{ on: "On", asleep: "Asleep", starting: "Starting its computer", waking: "Waking up", failed: "Did not start" }[state]}${text ? `: ${text}` : ""}`;
+
 /**
  * Why a turn did not start yet: for the model, or for a computer of a `place`. `before` is how many go first, `began` when the oldest one that works there did, and `until` when there can be another computer.
  * @typedef {{ place?: string, before: number, began?: number, until?: number }} Queued

@@ -178,3 +178,10 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     bar: (view, room) => view?.filters && filterBar(view.filters, center.chosen(), room < 640),
   };
 }
+
+/** The conversation, with the data of the row that is open next to it, or over it where there is no room. */
+export function withAbout(conversation, about, isNarrow) {
+  if (!about) return conversation;
+  if (isNarrow) return [about, ...conversation];
+  return row({ key: "with about", grow: 1, basis: 0, wide: true, middle: false }, about, col({ grow: 1, basis: 0, shrink: true, tall: true }, conversation));
+}

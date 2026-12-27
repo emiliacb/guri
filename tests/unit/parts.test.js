@@ -32,7 +32,7 @@ beforeEach(() => {
     return {};
   };
   sides = createSidebars({
-    app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, seek: say("seek"), view: say("view"), whole: true, told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
+    app, edit, go: (id) => { app.state.channel = id; did.push(`go ${id}`); }, seek: say("seek"), view: say("view"), told: (one) => told.push(one), resize: say("resize"), shortcuts: { hintsOf: () => [] },
     pages: { add: say("new page"), naming: () => undefined, run() {} }, mine: () => [[{ title: "Settings", run() {} }], [{ title: "Log out", run() {} }]],
   });
 });

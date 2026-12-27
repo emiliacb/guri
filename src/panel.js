@@ -22,12 +22,24 @@ export function createPanel({ app, redraw }) {
   let error = "";
   let stale = true;
   let asked; // the request that is on its way
+  let live = { name: undefined, at: 0, timer: undefined, section: undefined }; // the section that is asked again while it is looked at
 
   /** Another change can arrive while it is asked for, and then what comes is already old. */
   function load() {
     stale = false;
-    return asked = app.call("GET /settings").then((data) => { [sections, error] = [data.sections, ""]; }, ({ message }) => { error = message; })
+    return asked = app.call("GET /settings").then((data) => {
+      [sections, error] = [data.sections.map((one) => one.name === live.name && live.section || one), ""];
+      live.at = 0;
+    }, ({ message }) => { error = message; })
       .then(() => { asked = undefined; redraw(); });
+  }
+
+  /** Asks again for one section, so what is measured only is while somebody looks at it. */
+  function measure(name) {
+    asked = app.call("GET /settings", { section: name }).then(({ sections: [found] }) => {
+      [live.section, error] = [found, ""];
+      sections = sections.map((one) => one.name === name && found || one);
+    }, ({ message }) => { error = message; }).then(() => { [asked, live.at] = [undefined, Date.now()]; redraw(); });
   }
 
   app.onSettings = () => {
@@ -37,9 +49,19 @@ export function createPanel({ app, redraw }) {
 
   return {
     /** @returns {{ sections: import("./settings.js").Section[], error: string, loading: boolean }} it is only asked for here, so while somebody sees it */
-    read() {
+    read(open) {
       if (stale && !asked) load();
-      return { sections, error, loading: Boolean(asked) };
+      const every = sections.find(({ name }) => name === open)?.live;
+      if (every && !asked && !globalThis.document?.hidden) {
+        if (live.name !== open) live = { name: open, at: 0, timer: live.timer, section: undefined };
+        const wait = live.at + every - Date.now();
+        if (wait <= 0) measure(open);
+        else live.timer ??= setTimeout(() => {
+          live.timer = undefined;
+          redraw();
+        }, wait);
+      }
+      return { sections, error, loading: Boolean(asked) && !live.at };
     },
     /**
      * Asks for what a change says. It throws what the gateway says that is wrong.

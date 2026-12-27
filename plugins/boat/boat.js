@@ -11,7 +11,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, WORKSPACE, quote, scriptOf } from "guri";
+import { Fatal, LOAD, LOAD_MS, WORKSPACE, loadOf, quote, scriptOf } from "guri";
 import { DASHBOARD, KILLED, REASONS, SPARE_SECONDS, ask, execute, linesOf, send, settingsOf } from "./api.js";
 
 const HOME = "/home/user"; // boat saves all of /home when a machine stops
@@ -445,6 +445,12 @@ export async function wake(_, who) {
   await sayStop(who);
 }
 
+/** boat/reset: the machines stay in boat, and with another id of this guri none is used again. The starts count for the account all the same. */
+export function reset(_, { dir }) {
+  const { starts, day } = memoryOf(dir);
+  writeFileSync(join(dir, "boat.json"), JSON.stringify({ guri: crypto.randomUUID(), machines: {}, starts, day }));
+}
+
 /** host/boat/list. It asks nothing to boat: what is not starting is on until boat stops it. */
 export function list(_, { dir }) {
   const saved = memoryOf(dir).machines;
@@ -462,6 +468,20 @@ export function list(_, { dir }) {
 const OLD = "/home/guri/workspace"; // where the machines that are there since before the whole turns have the files of the agent
 const MOVE = `[ -e ${HOME}/workspace ] || ! sudo test -d ${OLD} || { sudo chown -R user: ${OLD} && sudo mv -n ${OLD} ${HOME}/workspace; } || [ -e ${HOME}/workspace ] || { echo "the files of ${OLD} could not be moved" >&2; exit 1; }`;
 const IN_WORKSPACE = `export HOME=${HOME}; ${MOVE}; ${WORKSPACE}`;
+
+/** host/boat/status. A command in a machine that is on neither starts it nor leaves it on for longer. */
+export async function status({ load }, who) {
+  const { type, idle_seconds: idle } = settingsOf(who);
+  const places = [{ facts: [`${type} computers`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
+  if (!load) return { places };
+  const saved = memoryOf(who.dir).machines;
+  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
+    const measured = execute(who, saved[`${bot}/${channel}/${person}`].id, { command: `/bin/bash -c ${quote(LOAD)}`, seconds: SPARE_SECONDS }).catch(() => ({}));
+    const ran = await Promise.race([measured, Bun.sleep(LOAD_MS)]);
+    return { bot, channel, person, ...loadOf(ran?.output) };
+  }));
+  return { places, loads };
+}
 
 /** host/boat/run. `Program` in src/gateway.js says what it takes and returns. */
 export async function run(program, who) {
