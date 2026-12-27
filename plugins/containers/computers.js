@@ -154,6 +154,7 @@ export async function stream({ token, open, jobs, machines }, who) {
         }, job.patience).unref();
         // What was saved stays when it is the gateway that closes, for when it opens again.
         if (await who.call("agent/machines/refresh").then((said) => said?.closing, () => true)) return;
+        if (link.send) return; // it connected again meanwhile
         keep(who.dir, id, (link.machines ?? []).map((one) => ({ ...one, state: "asleep" }))); // what runs there does not run for guri
         update(who.dir, id, { at: Date.now() });
         await changed(who).catch(() => {});
@@ -279,7 +280,9 @@ export async function turnFar({ command, listener }, who) {
 }
 
 /** host/computer/list */
-export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ person, machines = [] }) => machines.filter((one) => one.person === person));
+export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ id, person, machines = [] }) => machines.filter((one) => one.person === person)
+  // guri asks again at `until`, which would be all the time once it passed, and what a computer that is away saved does not change until it is back.
+  .map((one) => ({ ...one, until: links.get(id)?.send && one.until > Date.now() ? one.until : undefined })));
 
 /** host/computer/place */
 export function placeFar(_, who) {

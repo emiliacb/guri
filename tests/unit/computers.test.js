@@ -78,7 +78,9 @@ test("wrong codes do not end the one that there is, and what a computer says of 
     await expect(guri.call("POST /computers/results", { token, events: [], machines })).rejects.toThrow("machines has to be a list");
     await expect(guri.call("POST /computers/stream", { token, open: "a", jobs: [], machines })).rejects.toThrow("machines has to be a list");
   }
-  await guri.call("POST /computers/results", { token, events: [], machines: [good] });
+  await guri.call("POST /computers/results", { token, events: [], machines: [{ ...good, until: 1 }] });
+  await until(() => guri.machines.length);
+  expect(guri.machines[0].until).toBeUndefined(); // a time that passed, of a computer that is away
   await until(() => guri.machines.some(({ host, state }) => host === "computer" && state === "on"));
   end(guri);
 });
