@@ -222,6 +222,7 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await key("cmd+b");
   await sees("Direct messages");
   await push("Wiki");
+  await push(nodes().findLast(({ label, do: does }) => label === "Wiki" && does).key); // the page, below the title of its part
   await push("mode");
   await push("Live preview");
   await until(() => bar("formats"), "the bar is there before the text has the keys");

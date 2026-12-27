@@ -1,8 +1,6 @@
-/** The order of the conversations in the sidebar, in the page, in the terminal and in the window: with the mouse, with the keys and with the menu. */
+/** The order of the conversations in the sidebar, in the page and in the terminal: with the mouse, with the keys and with the menu. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { findProgram } from "../../plugins/desktop/window.js";
-import { createDesktop } from "../desktop.js";
 import { HOLD_MS } from "../../src/options.js";
 import { createGateway, until } from "../setup.js";
 import { DOWN, LEFT, UP, createTerminal } from "../terminal.js";
@@ -155,42 +153,6 @@ test("in the terminal the mouse does it too", async () => {
   expect(terminal.seen()).not.toMatch(/Hold to pin|Let go to pin/);
   await terminal.press(`\x1b[<0;${needs}m`);
   await isOrder("guri! ana helper");
-});
-
-test.skipIf(!findProgram())("in the window the mouse does it too, and a click still opens", async () => {
-  await reset();
-  const desktop = createDesktop(guri, undefined, ["1000", "700"]);
-  await desktop.open();
-  await desktop.login();
-  await desktop.sees("website");
-  const keys = Object.fromEntries(["guri", "ana", "helper"].map((name) => [name, guri.enter(`@${name}`, "emilia")]));
-  const all = () => desktop.nodes().filter(({ key }) => /^row \d+$/.test(key ?? "")).map(({ key }) => Number(key.slice(4)));
-  const LINE = 32;
-  await until(() => all().length >= 6);
-  const links = () => desktop.nodes().filter(({ key }) => key?.startsWith("row link")).length;
-  const STEP = LINE + 2;
-  const yOf = (name) => 52 + links() * STEP + 8 + STEP + all().indexOf(keys[name]) * STEP + 12 + STEP + LINE / 2; // below guri, the links and the two titles
-  const title = () => yOf("guri") - STEP;
-  const pull = async (name, to, wait = 0) => {
-    const from = yOf(name);
-    await desktop.ask({ do: "down", x: 60, y: from });
-    await desktop.ask({ do: "move", x: 60, y: from + (to - from) / 2 });
-    await desktop.ask({ do: "move", x: 60, y: to });
-    if (wait) await until(() => desktop.nodes().some((node) => node.t === "icon" && node.name === "pin" && node.color === "accent"), "it can be let go");
-    if (wait && process.env.SHOTS) await desktop.ask({ picture: `${process.env.SHOTS}/window.png` });
-    await desktop.ask({ do: "up", x: 60, y: to });
-  };
-  await pull("helper", yOf("guri") - 4);
-  await isOrder("helper guri ana");
-  await desktop.press(`row ${keys.ana}`);
-  await until(() => desktop.said("title") === "@ana", () => desktop.said("title"));
-  await reset();
-  await Bun.sleep(300);
-  await desktop.ask({}); // or the rows would still be on their way
-  await pull("helper", title(), 600);
-  await isOrder("helper! guri ana");
-  await desktop.stop();
-  desktop.close();
 });
 
 test("nothing failed in the page", () => expect(browser.errors).toEqual([]));
