@@ -88,6 +88,8 @@ export function seenBy(guri, person) {
   }
   const accounts = guri.accountsFor(person);
   const reads = (id) => mine.has(id);
+  const shown = (messages) => messages.filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
+    .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content, reads) }));
 
   return {
     rows: {
@@ -98,8 +100,8 @@ export function seenBy(guri, person) {
       view: guri.views().map((view, order) => ({ id: view.path, ...view, order })),
     },
     reads,
-    messages: (where, ...values) => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)
-      .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
-      .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content, reads) })),
+    messages: (where, ...values) => shown(guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)),
+    /** The ones that have some words, in a channel or in all of them: the search looks only where the person reads. */
+    search: (words, { channel, ...which }) => shown(guri.search(words, channel ? [channel] : [...mine], which)),
   };
 }

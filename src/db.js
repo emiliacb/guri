@@ -16,10 +16,24 @@ export const SAVED = "task";
 /** What the first message of a chat has: `from` which channel it was opened, the chats that it `waits` for, and if a person started it `anyway`. The others have nothing. */
 export const opens = (message) => message?.content[SAVED];
 
+/** What jsonb_patch() of SQLite does: a null takes a field away, also inside another one. */
+function patched(value, fields) {
+  const after = { ...value };
+  for (const [field, one] of Object.entries(fields)) {
+    if (one === null) delete after[field];
+    else after[field] = one && typeof one === "object" && !Array.isArray(one) ? patched(after[field], one) : one;
+  }
+  return after;
+}
+
 /** How a row of each table is named here. */
 const KEYS = { messages: "id", channels: "id", agents: "name", statuses: "name" };
 
 const PRAGMAS = "PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;";
+
+const MESSAGES = `
+  SELECT m.id, c.id AS channel, c.path, m.author, a.model IS NULL AS person, json(m.content) AS content, json(m.log) AS log, m.read, m.at
+  FROM messages m JOIN channels c ON c.id = m.channel JOIN agents a ON a.name = m.author`;
 
 /** An error that retrying will not fix. With a `status`, it is the one of the answer to the request that got it. */
 export class Fatal extends Error {
@@ -72,16 +86,32 @@ export class Db {
    * @param {...any} values
    * @returns {Message[]} oldest first
    */
-  find(where, ...values) {
-    const rows = this.sql(`
-      SELECT m.id, c.id AS channel, c.path, m.author, a.model IS NULL AS person, json(m.content) AS content, json(m.log) AS log, m.read, m.at
-      FROM messages m JOIN channels c ON c.id = m.channel JOIN agents a ON a.name = m.author WHERE ${where} ORDER BY m.id`, ...values);
-    return rows.map(({ id, channel, path, author, person, content, log, read, at }) => {
-      const message = { id, channel, path, author, person: Boolean(person), content: JSON.parse(content), read, at };
-      const texts = log ? JSON.parse(log).filter(({ was }) => "text" in was) : [];
-      const last = texts.at(-1);
-      return last ? { ...message, edited: { author: last.by, at: last.at, versions: texts.length + 1 }, said: texts[0].was.text } : message;
-    });
+  find(where, ...values) { return this.sql(`${MESSAGES} WHERE ${where} ORDER BY m.id`, ...values).map(this.messageOf); }
+
+  messageOf = ({ id, channel, path, author, person, content, log, read, at }) => {
+    const message = { id, channel, path, author, person: Boolean(person), content: JSON.parse(content), read, at };
+    const texts = log ? JSON.parse(log).filter(({ was }) => "text" in was) : [];
+    const last = texts.at(-1);
+    return last ? { ...message, edited: { author: last.by, at: last.at, versions: texts.length + 1 }, said: texts[0].was.text } : message;
+  };
+
+  /**
+   * The messages of some channels whose text is one that is looked for. Each one is opened in memory, the newest first, until there
+   * are enough: there is no index of words, and nothing of what they say is written anywhere.
+   * @param {string | ((content: Record<string, any>) => boolean)} wanted some words, or what says whether it is one
+   * @param {number[]} channels
+   * @param {{ after?: number, before?: number, most?: number }} [which]
+   * @returns {Message[]} oldest first
+   */
+  search(wanted, channels, { after = 0, before = Number.MAX_SAFE_INTEGER, most = 50 } = {}) {
+    const words = String(wanted).toLowerCase();
+    const isFound = typeof wanted === "function" ? wanted : ({ text }) => text.toLowerCase().includes(words);
+    const found = [];
+    for (const row of this.db.query(`${MESSAGES} WHERE m.channel IN (SELECT value FROM json_each(?)) AND m.id > ? AND m.id < ? AND m.content ->> '$.text' <> '' ORDER BY m.id DESC`).iterate(JSON.stringify(channels), after, before)) {
+      const message = this.messageOf(row);
+      if (isFound(message.content) && found.push(message) === most) break;
+    }
+    return found.reverse();
   }
 
   /**
@@ -110,6 +140,12 @@ export class Db {
 
   /** Changes fields of the content of a message. */
   amend = ({ id, content }, by, fields) => this.change("messages", id, by, content, fields, () => this.sql("UPDATE messages SET content = jsonb_patch(content, jsonb(?)) WHERE id = ?", JSON.stringify(fields), id));
+
+  /** Changes fields of the content of a message, and nothing says what they were. The ones that are null go away. */
+  alter(id, fields) {
+    const [message] = this.find("m.id = ?", id);
+    this.save({ ...message, content: patched(message.content, fields) });
+  }
 
   /** @returns {{ author: string, at: number, text: string }[]} the texts that a message had, oldest first, and the one of now */
   versions({ id, author, at, content }) {
