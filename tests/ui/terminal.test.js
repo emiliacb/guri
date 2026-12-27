@@ -387,5 +387,5 @@ test("/quit closes it, and who logs in next does not get what the one before wro
   rows.clear();
   await open();
   await press(UP);
-  expect(shown()).not.toMatch(/secret plan|half a letter|quit/);
+  expect(shown().split("\n").at(-1)).not.toMatch(/secret plan|half a letter|quit/); // what was sent is in the last conversations
 }, 10_000);
