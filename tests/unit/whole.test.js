@@ -16,7 +16,6 @@ async function openWith(script) {
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 const args = process.argv.slice(2);
-const url = args.includes("--mcp-config") && JSON.parse(args[args.indexOf("--mcp-config") + 1]).mcpServers.guri.url; // step by step it has none
 const asked = readFileSync(0, "utf8");
 writeFileSync("${boat.root}/input", asked);
 let last = asked.length;
@@ -25,14 +24,8 @@ const text = (value) => write("assistant", [{ type: "text", text: value }]);
 const use = (name, input) => { write("assistant", [{ type: "tool_use", id: "toolu_" + ++last, name, input }]); return "toolu_" + last; };
 const got = (id, content) => write("user", [{ type: "tool_result", tool_use_id: id, content }]);
 const bash = (command) => got(use("Bash", { command }), spawnSync("/bin/bash", ["-c", command]).stdout.toString().trim());
-const post = async (method, params) => (await (await fetch(url, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })).json()).result;
-const ask = async (id, name, input) => (await post("tools/call", { name, arguments: input, _meta: { "claudecode/toolUseId": id } })).content;
-async function guri(name, input) {
-  const id = use("mcp__guri__" + name, input);
-  const content = await ask(id, name, input);
-  got(id, content);
-  return content[0].text;
-}
+/** A request to the API of guri, like the ones that its Bash can make. */
+const curl = (path, body) => 'curl -s -H "Authorization: Bearer $GURI_TOKEN" ' + (body ? "-X PUT -d '" + JSON.stringify(body) + "' " : "") + '"$GURI_URL' + path + '"';
 /** Starts a command in a group of its own, as the real one does, and ends it when it is told to end. */
 function start(command) {
   const id = use("Bash", { command });
@@ -58,22 +51,21 @@ const [FULL, LONG] = [`81.${process.pid}`, `82.${process.pid}`];
 const running = (what) => Bun.spawnSync(["pgrep", "-f", what]).stdout.toString();
 const contents = (guri) => guri.find("m.author = 'claude'").map(({ content }) => content);
 
-test("an agent does its turn in its machine with its own tools and the ones of guri, and each step is seen", async () => {
+test("an agent does its turn in its machine with its own tools and the API of guri, and each step is seen", async () => {
   const guri = await openWith(`
 text("I look");
 bash("echo $CLAUDE_CODE_OAUTH_TOKEN > saved; cat saved; pwd");
-const { tools } = await post("tools/list", {});
-const config = await guri("config", {});
-end([config.includes("bash_seconds"), tools.some(({ name }) => name === "read"), tools.some(({ name }) => name === "bash")].join());`);
+bash(curl("/config"));
+end(String(args.includes("--mcp-config")));`);
   const logs = [];
   const { error, log } = console;
   console.error = console.log = (...parts) => logs.push(parts.join(" "));
-  try { expect(await say(guri, "what do you have?", "claude/emilia")).toBe("true,true,false"); } finally { Object.assign(console, { error, log }); }
+  try { expect(await say(guri, "what do you have?", "claude/emilia")).toBe("false"); } finally { Object.assign(console, { error, log }); }
 
   const [first, ran, second, config] = contents(guri);
   expect(first).toMatchObject({ blocks: [{ type: "text", text: "I look" }, { type: "tool_use", name: "Bash" }], inside: true });
   expect(ran.result).toMatch(/^\[a secret\]\n.*\/workspace$/);
-  expect(second.blocks).toMatchObject([{ type: "tool_use", name: "config" }]);
+  expect(second.blocks).toMatchObject([{ type: "tool_use", name: "Bash" }]);
   expect(config.result).toContain("bash_seconds");
   expect(boat.boxes.map(({ labels }) => labels.agent)).toEqual(["claude"]);
   for (const { command } of boat.commands) expect(command).not.toContain(TOKEN);
@@ -132,9 +124,9 @@ end("done");`);
   close(other);
 }, 30_000);
 
-/** Counts how many times a tool of guri runs, and makes it slow. */
+/** Counts how many times a path of guri runs, and makes it slow. */
 function count(guri, ms = 0) {
-  const path = [...guri.paths.values()].find(({ as }) => as === "config");
+  const path = guri.paths.get("PUT /statuses/:name");
   const { run } = path;
   const counted = { times: 0 };
   path.run = async (...all) => {
@@ -145,40 +137,23 @@ function count(guri, ms = 0) {
   return counted;
 }
 
-test("a tool of guri runs once although it is asked again, or before its step is known", async () => {
+test("a change that was asked when the turn was lost is not made again", async () => {
   const guri = await openWith(`
-const early = ask("toolu_" + (last + 1), "config", {});
-await new Promise((done) => setTimeout(done, 300));
-const id = use("mcp__guri__config", {});
-const first = await early;
-const again = await ask(id, "config", {});
-got(id, again);
-end(String(JSON.stringify(first) === JSON.stringify(again)));`);
-  const counted = count(guri);
-  expect(await say(guri, "look", "claude/emilia")).toBe("true");
-  expect(counted.times).toBe(1);
-  expect(contents(guri).filter(({ call }) => call)).toHaveLength(1);
-  close(guri);
-}, 20_000);
-
-test("a tool of guri that had begun when the turn was lost is not done again", async () => {
-  const guri = await openWith(`
-end(await guri("config", {}));`);
+bash(curl("/statuses/doing", {}));
+end("done");`);
   const counted = count(guri, 2_000);
   guri.send("look", { channel: guri.channelId("claude/emilia"), author: "emilia" });
   await until(() => counted.times);
-  const { blocks } = contents(guri)[0];
-  close(guri); // as if it died: what the tool returned is not saved
+  close(guri); // as if it died
   await guri.plugins.forget();
   const other = await openAgain(guri.dir);
-  expect(contents(other).at(-1)).toEqual({ call: blocks[0].id });
   const again = count(other);
   other.pump();
   await settle(other);
   expect(again.times).toBe(0);
-  expect(contents(other).at(-1).text).toContain("it was interrupted halfway");
+  expect(contents(other).find(({ result }) => result !== undefined).result).toContain("it may have been done");
   close(other);
-}, 40_000);
+}, 60_000);
 
 test("a secret is not saved, whatever its characters are, and a command of its own has the time of the settings", async () => {
   const guri = await openWith(`
@@ -191,43 +166,4 @@ end(process.env.WORD + " " + process.env.BASH_MAX_TIMEOUT_MS + " " + process.env
   expect(await say(guri, "show it", "claude/emilia")).toBe("[a secret] 7000 7000");
   expect(contents(guri).find(({ call }) => call).result).toBe("[a secret]");
   close(guri);
-}, 20_000);
-
-test("a tool of guri does not get a secret, also if the gateway has another one since then", async () => {
-  const guri = await openWith(`
-await guri("config", { channel: process.env.WORD });
-end(await guri("config", { channel: process.env.WORD }));`);
-  const word = 'old"secret';
-  const env = guri.paths.get("bash/env");
-  env.run = async () => ({ env: { WORD: word }, secrets: [word] });
-  const path = [...guri.paths.values()].find(({ as }) => as === "config");
-  const got = [];
-  path.run = async ({ channel }) => {
-    got.push(channel);
-    env.run = async () => ({ env: { WORD: "new" }, secrets: ["new"] });
-    return "seen";
-  };
-  expect(await say(guri, "show it", "claude/emilia")).toBe("seen");
-  expect(got).toEqual(["[a secret]", "[a secret]"]);
-  expect(JSON.stringify(contents(guri))).not.toContain("old");
-  close(guri);
-}, 20_000);
-
-test("what a tool of guri did while the gateway closes is saved", async () => {
-  const guri = await openWith(`
-end(await guri("config", {}));`);
-  const counted = count(guri, 700);
-  guri.send("look", { channel: guri.channelId("claude/emilia"), author: "emilia" });
-  await until(() => counted.times);
-  await guri.stop();
-  close(guri);
-  await guri.plugins.forget();
-  const other = await openAgain(guri.dir);
-  expect(contents(other).find(({ call }) => call).result).toContain("bash_seconds");
-  const again = count(other);
-  other.pump();
-  await settle(other);
-  expect(again.times).toBe(0);
-  expect(contents(other).at(-1).text).toContain("bash_seconds");
-  close(other);
 }, 20_000);

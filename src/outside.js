@@ -37,7 +37,9 @@ export async function turnInside(guri, path, id, open, who) {
     if (news.over) ended = true;
     if (!n) return;
     if (answers.has(n) && Bun.peek.status(answers.get(n)) === "pending") return; // it asks again while it waits
-    if (!answers.has(n)) answers.set(n, last = last.then(() => answer(done, !(began && n === 1)))); // one at a time, whatever the program sends
+    // A request to the API does not wait for the step that is being asked. One that comes again to a gateway that opened in the middle may have been done.
+    if (!answers.has(n) && done?.api) answers.set(n, answer(done.again || (!began && !answers.size) ? { ...done, again: true } : done, true));
+    else if (!answers.has(n)) answers.set(n, last = last.then(() => answer(done, !(began && n === 1)))); // one at a time, whatever the program sends
     const next = await answers.get(n);
     // It is there whole or not at all. If the host fails, the program asks again.
     await guri.call("program/run", { command: sh(`umask 077; cat > ${folder}/turn/${n}.new && mv ${folder}/turn/${n}.new ${folder}/turn/${n}`), input: JSON.stringify({ next }), seconds: 30 }, inside).catch((error) => { if (error instanceof Fatal) throw error; });

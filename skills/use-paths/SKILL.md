@@ -29,6 +29,8 @@ await call("DELETE /sessions/:id", { id: "current" });
 
 Who asks is who logged in, never something in the input, and each path checks what they can do. Never ask for the password in a chat: the person sets it in the environment. Inside a plugin there is no connection: its functions get `call(path, input)`, which runs the paths of its `uses`, as skills/make-plugin says.
 
+In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, with `Authorization: Bearer $GURI_TOKEN`, only until the turn ends. It acts as the bot, for the person of the turn, and reaches what says `bot` here, but for `path/call` and `bash/run`; one without a method is `POST /<its name>`. `GET /events` is not there.
+
 `GET /paths` returns every path that there is now, also the ones of the plugins, with its `path`, `by`, `slash`, `as`, `params`, `help` and `plugin`. A bot gets the same with the tool help, or with `call`. `under` leaves only the ones that have it in their path. These are the ones of the core, with more detail:
 
 | Path | Who | Input, and how else it is reached |
@@ -46,7 +48,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | DELETE /agents/:name/password | owner | That person cannot log in anymore, and what they linked ends |
 | GET /events | person | The stream below |
 | PUT /screens/:screen | person | channel and message: what that screen has in front of them, while it has the focus, up to that message, which is not new anymore on any screen. Without a channel, nothing. The number is in `hello` |
-| GET /messages | person | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first. `images` has the width and the height of the ones that its text names, and `quote` who wrote the message that it answers and the start of what it says now, or only its id if it is not there or you cannot read it |
+| GET /messages | person, bot | channel, and after or before an id, or q, some words. The last 500 that they can read, oldest first. `images` has the width and the height of the ones that its text names, and `quote` who wrote the message that it answers and the start of what it says now, or only its id if it is not there or you cannot read it. For a bot: the last ones of a channel, as it reads them, or with q the old ones that have those words |
 | POST /messages | person, bot | channel, text, and from a person maybe host, where what it asks for runs: one of the `hosts` in their row of GET /agents. From a person, a text that starts with / is a command, and quote has the id of the message of that channel that it answers: if a bot wrote it, it answers. With quote and thread true it goes to a channel inside, which has the id of that message in `source` and is made with the first answer. In the conversation with an agent it is a chat whose goal is that answer. From a bot, the bot there does what it says |
 | PATCH /messages/:id | person, bot | text, and in from how many versions it had when they read it, 1 without `edited`. It changes a message of anybody in a channel that they are in. If there are more by now it is a 409 and nothing is saved. It wakes no bot and notifies nobody |
 | GET /messages/:id/log | person, bot | Each change of a message, oldest first: `at`, `by` and in `was` what the fields that changed had before |
@@ -90,7 +92,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /statuses | person | The ones that a channel or an agent can have |
 | PUT /statuses/:name | person, bot | Any of rename, before |
 | DELETE /statuses/:name | person | |
-| path/call | bot | path, and input as JSON. The tool call: any path that says bot here |
+| path/call | bot | path, and input as JSON. The tool call, of a turn that does not run in a machine: any path that says bot here |
 | GET /routines | person | Their routines, and the channels of their own that some have. Of the plugin routines, like the next two |
 | POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in the conversation where it is asked for, or stop, the number of one. Nothing to see them |
 | DELETE /routines/:id | person | Stops one |
@@ -106,7 +108,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | agent/model | bot | model. Its own. The tool model |
 | agent/color | bot | color, and name for the person who asks. The tool color |
 | session/quit | person, bot | /quit, and the tool quit |
-| message/read, message/recall, bash/run | bot | channel, words, command. The tools read, recall and bash |
+| bash/run | bot | command. The tool bash |
 | pass/keep | plugin | Returns in `text` a pass for the same person that lasts 15 minutes, for what comes after the request |
 | bridge/receive | plugin | bridge, id, from, name, text, images, to, refuse. What arrived in a bridge of the plugin. When it answers, it is saved |
 | later/list, later/save, later/stop, later/again | plugin | text, first, every; id; id, name, since. The texts that people leave for later in the channel of its view, and writing one again when its time comes, in the conversation where it was asked for or in a channel with that name inside it. `done` is false if that was stopped, was done since that time or is still being answered |
