@@ -13,6 +13,8 @@ import { channelOf } from "./own.js";
 export function createLater(guri) {
   const find = (plugin, where = "TRUE", ...values) => guri.find(`c.path = ? AND m.content ->> '$.first' IS NOT NULL AND m.content ->> '$.stopped' IS NULL AND ${where}`, channelOf(guri, plugin), ...values);
   const isBusy = (id) => [...guri.states.values()].some(({ turn, waiting }) => [...turn, ...waiting].some(({ content }) => content.asked === id));
+  // Some have the id only in `routine`. People's own messages can have `asked` true, which SQLite reads as 1.
+  const WRITTEN = (m = "") => `(json_type(${m}content, '$.asked') = 'integer' AND ${m}content ->> '$.asked' = $id OR ${m}content ->> '$.routine' = $id)`;
   const doersOf = (text) => mentionsOf(text).filter((name) => guri.agent(name)?.model);
 
   /** The bots that one of a person can have in a channel: none if they are not in it. */
@@ -24,7 +26,7 @@ export function createLater(guri) {
   /** Where one is written: where it was asked for, where it was written last, or in private with its bot if that one is not in the channel of the plugin. Nothing if it needs a channel. */
   function placeOf({ id, path, author, content: { to, text } }) {
     const doers = doersOf(text);
-    const before = guri.sql("SELECT channel FROM messages WHERE id > ? AND content ->> '$.asked' = ? GROUP BY channel ORDER BY max(id) DESC", id, id).map(({ channel }) => channel);
+    const before = guri.sql(`SELECT channel FROM messages WHERE id > $id AND ${WRITTEN()} GROUP BY channel ORDER BY max(id) DESC`, { id }).map(({ channel }) => channel);
     const isThere = (bots) => !doers.length || doers.some((name) => bots.includes(name));
     const place = [to, ...before].find((channel) => channel && !guri.chats.has(channel) && botsFor(channel, author, path).length && isThere(botsFor(channel, author, path)));
     return place ?? (isThere(guri.botsIn(path)) ? undefined : guri.channelId(guri.pathOf(`@${doers[0]}`, author)));
@@ -55,7 +57,6 @@ export function createLater(guri) {
       const to = there.length ? place : undefined;
       const content = { text: named.length ? text : `@${doers[0]} ${text}`, first: new Date(first).toISOString(), every: String(every), host, to };
       const message = guri.dispatch({ channel, author: person, content });
-      guri.refreshViewOf(path);
       return { ...message, agent: doers[0], shared: !(to && guri.pair(guri.channelPath(to))) };
     },
 
@@ -75,7 +76,7 @@ export function createLater(guri) {
      */
     again(plugin, { id, name, since }) {
       const [message] = find(plugin, "m.id = ?", Number(id));
-      if (!message || isBusy(message.id) || guri.find("m.content ->> '$.asked' = ? AND m.at >= ?", message.id, Number(since)).length) return false;
+      if (!message || isBusy(message.id) || guri.find(`${WRITTEN("m.")} AND m.at >= $since`, { id: message.id, since: Number(since) }).length) return false;
       const { path, channel, author, content: { text, host } } = message;
       try {
         guri.readConfig(); // it may have been edited by hand
