@@ -470,11 +470,11 @@ test("whose work it is can be chosen in a row of avatars, below the name of the 
   const [top, row, all] = [await boxOf("#right .top b"), await boxOf("#right .agents"), await boxOf("#right .agent")];
   expect(row.top).toBeGreaterThanOrEqual(top.bottom);
   expect([all.right - all.left, all.bottom - all.top]).toEqual([52, 52]);
-  expect(await value('[...document.querySelectorAll("#right .agent")].map((one) => [one.innerText, one.ariaLabel])')).toEqual([["", "The work of all the agents"], ["G", "The work of guri"]]);
+  expect(await value('[...document.querySelectorAll("#right .agent")].map((one) => [one.innerText, one.ariaLabel])')).toEqual([["", "The work of all the agents"], ["", "The work of guri"]]);
   await swipe(60, 340, { y: all.top + 26 });
   expect((await boxOf("#right")).right).toBe(390);
-  await tap("#right .agent", "G");
-  await has('#right .agent[aria-pressed="true"]', "G");
+  await tap('#right .agent[aria-label$="guri"]');
+  await has('#right .agent[aria-label$="guri"][aria-pressed="true"]');
   await tap("#right .agent");
   await tap("#right .hide");
   await gone("#right");
@@ -488,8 +488,8 @@ test("a board has the same row below its header, which goes back to it on a wide
   expect(board.top).toBe(row.bottom);
   await swipe(60, 340, { y: row.top + 40 });
   expect(await value('[...document.querySelectorAll("ui-drawer")].some((one) => one.api.isOpen())')).toBe(false);
-  await tap("#conversation > .agents .agent", "G");
-  await has('#conversation > .agents .agent[aria-pressed="true"]', "G");
+  await tap('#conversation > .agents .agent[aria-label$="guri"]');
+  await has('#conversation > .agents .agent[aria-label$="guri"][aria-pressed="true"]');
   await tap("#conversation > .agents .agent");
   await size(1300, 760);
   await has("#right .agent", "All");

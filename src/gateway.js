@@ -10,11 +10,12 @@ import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { STEADY_MS, waitOf } from "./bridges.js";
 import { connect } from "./client.js";
-import { isOff, ownOf, unknownIn, writeWhole } from "./config.js";
+import { isOff, ownOf, readJson, unknownIn, writeWhole } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { renamed } from "./old-config.js";
 import { goOut } from "./out.js";
 import { Plugins, SHARED } from "./plugins.js";
+import { readMachines } from "./rows.js";
 import { SOCKET, serve } from "./server.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { callsOf } from "./turns.js";
@@ -24,6 +25,7 @@ import { serveWeb } from "./web.js";
 
 const RELOAD_MS = 300; // without more changes in the code of the screens
 const CHECK_MS = 5_000;
+const ROOMS_MS = 2_000;
 const MAX_IMAGE = 4 * 1024 * 1024; // bytes of one that is already reduced
 const IMAGE_MARK = /\[image ([0-9a-f]{16}\.jpg)\]/g; // how the text of a message names an image of the images folder
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
@@ -224,6 +226,12 @@ export function openServices(guri) {
   for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) run(path);
 }
 
+/** Starts what was left, once the hosts say how many turns they take. One that does not answer stops nobody. */
+export async function startWork(guri, most = ROOMS_MS) {
+  await Promise.race([readMachines(guri), Bun.sleep(most)]);
+  guri.pump();
+}
+
 /**
  * @param {Guri} guri
  * @param {boolean} changeKey
@@ -241,7 +249,7 @@ export async function openGateway(guri, changeKey) {
   if (!guri.sealed) console.log("The messages are not encrypted. The owner can do it in the settings, under Encryption.");
   guri.opened = guri.config;
   serve(guri);
-  guri.pump();
+  await startWork(guri);
   guri.bridges.open();
   guri.grants.clean();
   guri.attention.away.open();
@@ -402,7 +410,7 @@ function savedIn(path) {
  */
 export async function openUi(name, dir, url) {
   const plugins = new Plugins(dir);
-  const config = existsSync(join(dir, "config.json")) ? renamed(JSON.parse(readFileSync(join(dir, "config.json"), "utf8"))) : {}; // the gateway is who writes it
+  const config = renamed(readJson(join(dir, "config.json"))); // the gateway is who writes it
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
   const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
   // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.

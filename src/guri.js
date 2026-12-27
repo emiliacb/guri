@@ -39,7 +39,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
-import { DEFAULTS, setTalks, talksOf, writeWhole } from "./config.js";
+import { DEFAULTS, readJson, setTalks, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { createHosts } from "./hosts.js";
@@ -195,6 +195,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [bot] the one that attends the command or uses the tool
  * @property {boolean} [tool] it is the bot who asks
  * @property {string} [host] where the programs of the turn run
+ * @property {boolean} [wrote] a person just wrote something that the turn answers, and it is not only what a bot or a routine asked
  * @property {number | null} [channel] where the turn is
  * @property {Work} [work] the turn of the command or the tool
  * @property {{ id: number, person: string, token: string }} [screen] the session of the request
@@ -367,7 +368,7 @@ export class Guri extends Db {
     for (const { agent, name, path } of this.models) {
       if (!agent || this.agent(agent) || this.exists(agent)) continue;
       this.saveAgent({ name: agent, model: name, password: null });
-      this.sql("UPDATE agents SET color = ? WHERE name = ?", this.paths.get(path).color ?? null, agent);
+      this.sql("UPDATE agents SET color = ? WHERE name = ?", Bun.color(this.paths.get(path).color ?? "", "hex"), agent);
       this.saveConfig(this.config = { ...this.config, defaults: { ...this.config.defaults, bots: [...this.setting("bots", "/"), agent] } });
     }
     this.load(...this.agents().filter(({ model }) => model).map(({ name }) => name));
@@ -521,15 +522,14 @@ export class Guri extends Db {
   readConfig() {
     try {
       const config = JSON.parse(readFileSync(join(this.dir, "config.json"), "utf8"));
-      this.config = { ...config, channels: config.channels ?? {} };
+      this.config = { ...config, channels: Object.fromEntries(Object.entries(config.channels ?? {}).map(([path, settings]) => [whole(path), settings])) }; // or one written by hand with other characters would not be private
     } catch (error) { throw new Fatal(`could not read config.json: ${error.message}`); }
-    this.config.channels &&= Object.fromEntries(Object.entries(this.config.channels).map(([path, settings]) => [whole(path), settings])); // or one written by hand with other characters would not be private
     const channels = JSON.stringify(this.config.channels);
     if (this.sealed && this.settled && this.settled !== channels) this.locks.settle();
     this.settled = channels;
   }
 
-  /** The character that takes a channel or a status of the sidebars, to move it with the arrows. */
+  /** The character that takes a row of the sidebars, to move it with the arrows. */
   master = () => this.config.shortcuts?.move_key ?? "m";
 
   /**
@@ -624,20 +624,14 @@ export class Guri extends Db {
   /**
    * Changes a status, or creates it if there is none with that name.
    * @param {string} name
-   * @param {{ pinned?: boolean, collapsed?: boolean, key?: string, rename?: string, remove?: boolean, before?: string | null }} changes
+   * @param {{ rename?: string, remove?: boolean, before?: string | null }} changes
    */
-  editStatus(name, { pinned, collapsed, key, rename, remove, before }) {
-    if (key && key === this.master()) throw new Fatal("the key of a status cannot be the one that moves the rows");
+  editStatus(name, { rename, remove, before }) {
     if (![name, rename ?? name].every((one) => /^[^\s/@#][^\n/]{0,29}$/.test(one))) throw new Fatal("a status needs a name, of up to 30 characters and without /");
     if (name === WORKING && (remove || (rename && rename !== name))) throw new Fatal(`${WORKING} is always there, with that name`);
-    if (key && [...key].length !== 1) throw new Fatal("the key of a status is one character");
     if (rename && rename !== name && this.statuses().some((one) => one.name === rename)) throw new Fatal(`there is already a status called ${rename}`);
     if (remove) this.sql("DELETE FROM statuses WHERE name = ?", name);
     else this.sql("INSERT OR IGNORE INTO statuses (name, position) SELECT ?, coalesce(max(position), 0) + 1 FROM statuses", name);
-
-    if (key) this.sql("UPDATE statuses SET key = NULL WHERE key = ?", key);
-    const flag = (value) => value === undefined ? null : Number(Boolean(value));
-    this.sql("UPDATE statuses SET pinned = coalesce(?, pinned), collapsed = coalesce(?, collapsed), key = nullif(coalesce(?, key), '') WHERE name = ?", flag(pinned), flag(collapsed), key === null ? "" : key ?? null, name);
     if (before !== undefined) this.place("statuses", name, before);
     if (rename) this.sql("UPDATE statuses SET name = ? WHERE name = ?", rename, name);
     this.onChange();
@@ -923,5 +917,6 @@ export class Guri extends Db {
 }
 
 export { sizesIn } from "./gateway.js";
+export { page } from "./page.js";
 export { excerptOf, hasAll, wordsIn } from "./search.js";
-export { Fatal };
+export { Fatal, readJson, writeWhole };

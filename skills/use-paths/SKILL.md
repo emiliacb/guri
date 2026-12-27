@@ -21,7 +21,7 @@ import { connect } from "/path/to/client.js"; // src/client.js of the project, o
 
 const { call } = connect({ unix: `${homedir()}/.guri/guri.sock` }); // or { url: "http://server:4821" }, for one on another computer
 await call("POST /sessions", { name: process.env.GURI_NAME, password: process.env.GURI_PASSWORD });
-await call("PUT /statuses/:name", { name: "doing", key: "d" });
+await call("PUT /statuses/:name", { name: "doing" });
 const { join } = await call("POST /channels", { channel: "trip" });
 await call("PATCH /channels/:channel", { channel: join, status: "doing", deadline: "2027-01-31" });
 await call("DELETE /sessions/:id", { id: "current" });
@@ -88,8 +88,8 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before. For a chat with an agent the status `to do`, `in progress`, `blocked` or `done` puts it in that column of the board until something new happens in it, and an empty one takes that away. `done` says that its goal was met: its agent stops, and what waits for it starts. Another column opens again one that was done, without starting its agent |
 | GET /channels/:channel/log | person, bot | As the one of a message |
 | PUT /channels/:channel/subscription | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one. With agent it is which messages that agent gets there, for everybody: `all`, `mentions`, the ones that name it, which is what it has without a level, or `nothing`. In a private channel a bot cannot do it, only a person in its options. `agents` has the one of each agent |
-| GET /statuses | person | The ones that group the channels and the agents |
-| PUT /statuses/:name | person, bot | Any of pinned, collapsed, key, rename, before |
+| GET /statuses | person | The ones that a channel or an agent can have |
+| PUT /statuses/:name | person, bot | Any of rename, before |
 | DELETE /statuses/:name | person | |
 | path/call | bot | path, and input as JSON. The tool call: any path that says bot here |
 | GET /routines | person | Their routines, and the channels that those opened. Of the plugin routines, like the next two |
@@ -102,6 +102,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | POST /wiki/pages | person, bot | name, and inside, the page where it goes, and its text. Returns its channel in `join` |
 | PATCH /wiki/pages | person, bot | channel, without it the first page, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |
 | wiki/read | bot | channel, or q, some words, or nothing for all the pages. The text of a page with its from, or where the words are |
+| browser/open | bot | url, and steps, the commands of Blood Browser to run on that page. Without steps, its text as Markdown. Of the plugin blood-browser |
 | agent/forget, agent/compact | person, bot | Only as /clear and /compact, in the channel, and the tools with those names |
 | agent/model | bot | model. Its own. The tool model |
 | agent/color | bot | color, and name for the person who asks. The tool color |
@@ -136,7 +137,7 @@ A chat with an agent that has a goal says how it is in `progress`: its `agent`, 
 
 `GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
 
-- `channel`, `agent`, `status`, `work` and `view`: a row that changed, whole, as the GET of its list gives it, or `{ id, gone: true }` when it is not there anymore. `work` is what the bots owe in a channel. A `channel` has `machines` if a plugin gives the bots one: only the ones for that person, each with its `bot`, its `state`, `starting`, `waking`, `on`, `asleep` or `failed`, and maybe `at`, since when, `text`, why, and `again`, when it can be tried again
+- `channel`, `agent`, `work` and `view`: a row that changed, whole, as the GET of its list gives it, or `{ id, gone: true }` when it is not there anymore. `work` is what the bots owe in a channel. A `channel` has `machines` if a plugin gives the bots one: only the ones for that person, each with its `bot`, its `state`, `starting`, `waking`, `on`, `asleep` or `failed`, and maybe `at`, since when, `text`, why, and `again`, when it can be tried again
 - `message`: a new one, or one that changed, with the same id, with its id as the id of the event, and in `notify` why the person has to be told of it, `answer`, `failed`, `mention` or `new`, if they have to: it is already decided, with what they chose for the channel and what their other screens have in front. Or `{ id, channel, gone: true }` for one that was taken back
 - `refresh`, with the path `GET /settings`, when something of the settings changed
 - `notice`, with a `text` and maybe a `channel`; `move`, which takes the screens that show `from` to `to`; `quit`, which closes them; and `refresh`, with the `path` of a view to ask for again

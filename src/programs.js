@@ -154,7 +154,7 @@ export function createPrograms(guri) {
         late = setTimeout(() => ended.abort(), STOP_MS).unref(); // if it goes on, it is left behind
       };
       more.signal?.addEventListener("abort", stop);
-      const who = { person, starter, bot, tool, channel, host: more.host, address, screen: screen && { id: screen.id } }; // never its token
+      const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, signal } });
       const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
       try {
@@ -171,7 +171,7 @@ export function createPrograms(guri) {
         const output = await response.json().catch(stopped);
         if (response.ok) return output;
         more.signal?.throwIfAborted();
-        throw Object.assign(new (output.fatal ? Fatal : Error)(output.error), { badAccount: output.badAccount, status: response.status });
+        throw Object.assign(new (output.fatal ? Fatal : Error)(output.error), { badAccount: output.badAccount, crowded: output.crowded, status: response.status });
       } finally {
         clearTimeout(late);
         more.signal?.removeEventListener("abort", stop);
@@ -218,7 +218,7 @@ export function servePlugins(plugins, unix) {
           return output;
         } finally { running.delete(pass); }
       } catch (error) {
-        return Response.json({ error: error.message, fatal: error instanceof Fatal || error.fatal, badAccount: error.badAccount }, { status: error.status ?? 400 });
+        return Response.json({ error: error.message, fatal: error instanceof Fatal || error.fatal, badAccount: error.badAccount, crowded: error.crowded }, { status: error.status ?? 400 });
       }
     },
   });

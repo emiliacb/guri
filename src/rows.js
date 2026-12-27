@@ -1,9 +1,9 @@
 /**
- * What a person sees, as rows: what GET /channels, /agents, /statuses and /messages answer, and what GET /events sends again each
+ * What a person sees, as rows: what GET /channels, /agents and /messages answer, and what GET /events sends again each
  * time that one changes. Every row has an `id`, and none is of a channel that the person is not in.
  */
 import { keysOf } from "./config.js";
-import { SAVED, WORKING } from "./db.js";
+import { SAVED, WORKING, opens } from "./db.js";
 import { sizesIn } from "./gateway.js";
 import { CLOSED } from "./sealed.js";
 import { titleOf } from "./view.js";
@@ -34,15 +34,17 @@ function shownOf(guri, content, reads) {
 
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 
-/** Asks the plugin that has the machines of the bots what each one does now, and keeps what it says in `guri.machines`. */
+/** Asks the plugins that have the machines of the bots what each one does now and how many there can be, and keeps it. */
 export async function readMachines(guri) {
   try {
     guri.machines = await guri.call("agent/machines");
+    await guri.hosts.readRooms();
     guri.onChange();
     clearTimeout(guri.sleeping);
     const next = Math.min(...guri.machines.map(({ until }) => until).filter(Boolean)) - Date.now();
     if (next < Infinity) guri.sleeping = setTimeout(() => readMachines(guri), Math.max(100, Math.min(next, LONGEST_MS))).unref();
   } catch (error) { if (!guri.stopped) console.error(`agent/machines: ${error.message}`); }
+  guri.pump(); // also if it fails, or what waits for a machine would wait forever
 }
 
 /** The machines that the bots of a channel have there for that person. Nobody gets the ones of another person. */
@@ -53,19 +55,20 @@ function machinesOf(guri, person, { id, path }) {
 }
 
 /**
- * What the bots owe in each channel: the first one that works there, the tool that it uses, and the messages that still wait.
- * @returns {{ id: number, bot?: string, type?: string, tool?: string, busy?: boolean, waiting: number[] }[]} by channel
+ * What the bots owe in each channel: the first one that works there, the tool that it uses, or why it is `queued`, and the messages that still wait, without the one that opened a chat, which is what the chat is.
+ * @returns {{ id: number, bot?: string, type?: string, tool?: string, queued?: import("./machines.js").Queued, busy?: boolean, waiting: number[] }[]} by channel
  */
 function workRows(guri) {
   const rows = new Map();
   const rowOf = (channel) => rows.get(channel) ?? rows.set(channel, { id: channel, waiting: [] }).get(channel);
   for (const [key, state] of guri.states) {
-    for (const { id, asks, channel } of state.waiting) if (asks && id > (guri.reading.get(key) ?? 0)) rowOf(channel).waiting.push(id);
+    for (const { id, asks, channel, content } of state.waiting) if (asks && !opens({ content }) && id > (guri.reading.get(key) ?? 0)) rowOf(channel).waiting.push(id);
     const work = guri.chats.next(state);
     if (!work) continue;
     const row = rowOf(work.channel);
-    if (!row.bot) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name });
-    row.busy ||= work.type !== "command";
+    const queued = guri.isWorking(key) ? undefined : guri.queueOf(key);
+    if (!row.bot || (row.queued && !queued)) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name, queued });
+    row.busy ||= !queued && work.type !== "command";
   }
   return [...rows.values()];
 }
@@ -102,7 +105,6 @@ export function seenBy(guri, person) {
     rows: {
       channel,
       agent: guri.agents().map(({ name, model, color, profile, status, password }, order) => ({ id: name, name, model, color, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, keys: keysOf(guri.config, person), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
-      status: guri.statuses().map((one, order) => ({ id: one.name, ...one, busy: one.name === WORKING, order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: guri.views().map((view, order) => ({ id: view.path, ...view, order })),
     },

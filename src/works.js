@@ -1,11 +1,12 @@
 /** What a screen knows of the work in every channel, also in the ones that are not on it: since when each one works, and which messages wait. The browser loads this file too. */
 import { lasted } from "./jobs.js";
-import { machineText } from "./machines.js";
+import { machineText, queueText } from "./machines.js";
 
 const SOON_MS = 2_000; // what an agent needs to read a message when it does nothing else
 
 /** What an agent does and for how long, apart because only the second one moves. @returns {[string, string]} */
-export function workTexts({ machine, tool, type }, ms) {
+export function workTexts({ machine, tool, type, queued }, ms) {
+  if (queued) return [queueText(queued), ""];
   if (machine) return [machineText(machine), ""];
   return [tool ? `Using ${tool}` : type === "command" ? "Working" : "Thinking", `· ${lasted(ms, 1)}`];
 }
@@ -56,7 +57,7 @@ export function createWork(app, redraw, onEnd = () => {}) {
           started.delete(place.id);
           onEnd(before.bot, place);
         }
-        if (work && !started.has(place.id)) started.set(place.id, { bot: work.bot, at: Date.now() });
+        if (work && (!started.has(place.id) || started.get(place.id).queued !== Boolean(work.queued))) started.set(place.id, { bot: work.bot, queued: Boolean(work.queued), at: Date.now() });
       }
     },
     lasts: (channel) => Date.now() - (started.get(channel)?.at ?? Date.now()),

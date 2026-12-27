@@ -137,7 +137,7 @@ test("the script of the guide uses the paths from outside", async () => {
   expect(await new Response(run.stderr).text()).toBe("");
   expect(await run.exited).toBe(0);
   expect(guri.channelRows().find(({ path }) => path === "trip")).toMatchObject({ status: "doing", deadline: "2027-01-31" });
-  expect(guri.statuses().at(-1)).toMatchObject({ name: "doing", key: "d" });
+  expect(guri.statuses().at(-1)).toEqual({ name: "doing" });
 });
 
 test("the commands of the guide use the routes with curl", async () => {

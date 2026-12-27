@@ -47,7 +47,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 | Field | What it is |
 |---|---|
-| `shortcuts.move_key` | The character that takes a channel or a status of the sidebars, to move it with the arrows. `"m"` |
+| `shortcuts.move_key` | The character that takes a row of the sidebars, to move it with the arrows. `"m"` |
 | `shortcuts.people` | By person, the ones that they changed, like `{ "ana": { "main": "option", "search": "main+f" } }`. Better in Shortcuts of the settings, which checks them |
 
 ## talks

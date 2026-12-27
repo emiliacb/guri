@@ -13,8 +13,8 @@
  *
  * bridges.json, in the folder of the data, has the `links`, also of the accounts that people log in with, as logins.js says, and in `sent` the last answer that each bridge took.
  */
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readJson, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { isPath, readPlace } from "./places.js";
 import { placeTitle } from "./rows.js";
@@ -66,15 +66,13 @@ export class Bridges {
 
   names = () => [...this.guri.paths.keys()].flatMap((path) => path.match(/^bridge\/([^/]+)\/open$/)?.[1] ?? []);
   /** @returns {{ links: Link[], sent: Record<string, number> }} */
-  read = () => existsSync(this.path) ? JSON.parse(readFileSync(this.path, "utf8")) : { links: [], sent: {} };
+  read = () => readJson(this.path, { links: [], sent: {} });
   save(changes) {
-    const next = `${this.path}.new`;
-    writeFileSync(next, JSON.stringify({ ...this.read(), ...changes }, null, 2), { mode: 0o600 });
-    renameSync(next, this.path);
+    writeWhole(this.path, JSON.stringify({ ...this.read(), ...changes }, null, 2), 0o600);
     if (changes.links) this.guri.onSettings();
   }
   /** What each bridge took, where a new one starts from now: it cannot have anything left from before. */
-  sentFor = (bridge) => ({ [bridge]: this.guri.sql("SELECT coalesce(max(id), 0) AS last FROM messages")[0].last, ...this.read().sent });
+  sentFor = (bridge) => ({ [bridge]: this.guri.lastId(), ...this.read().sent });
   /** Only of somebody who can still log in. */
   linkOf = (bridge, from) => this.read().links.find((link) => link.bridge === bridge && link.from === from && this.guri.agent(link.person)?.password);
   /** Changes the link of an account. */
