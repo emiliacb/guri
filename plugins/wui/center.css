@@ -59,11 +59,11 @@
 /* ─── Whose work it is ─── */
 
 .agents { position: relative; display: flex; flex: none; gap: 2px; max-width: 50%; overflow-x: auto; scrollbar-width: none; }
-.agent { position: relative; display: grid; flex: none; place-items: center; min-width: 38px; height: 34px; padding: 0 7px; border-radius: 9px; color: var(--quiet); font-size: 13px; font-weight: 500; }
+.agent { position: relative; display: grid; flex: none; place-items: center; min-width: 46px; height: 46px; border-radius: 12px; color: var(--quiet); font-size: 13px; font-weight: 500; }
 .agent[aria-pressed="true"] { background: var(--selected); color: var(--text); }
-.agent .news { position: absolute; top: 6px; right: 6px; box-shadow: 0 0 0 2px var(--back); }
+.agent .avatar { width: 32px; height: 32px; border-radius: 9px; font-size: 14px; }
+.agent .news { position: absolute; top: 5px; right: 5px; box-shadow: 0 0 0 2px var(--back); }
 @media (hover: hover) and (pointer: fine) { .agent:hover:not([aria-pressed="true"]) { background: var(--hover); } }
-@media (max-width: 759.98px), (pointer: coarse) { .agent { min-width: 40px; height: 40px; } }
 [data-phone] {
   .agents { gap: 16px; max-width: none; padding: 14px 18px 8px; overscroll-behavior-x: contain; }
   .agent { width: 52px; height: 52px; padding: 0; border-radius: 16px; background: var(--selected); }
@@ -76,11 +76,9 @@
 /* ─── A page of the wiki ─── */
 
 .of-pages { --over: 28px; --under: 40px; padding: var(--over) max(20px, (100% - 900px) / 2) var(--under); } /* what sticks to a side counts from them */
-.wiki { display: grid; grid-template: "find text" auto "pages text" 1fr / 190px minmax(0, 1fr); gap: 10px 44px; align-items: start; }
+.wiki { display: grid; grid-template: "pages text" / 190px minmax(0, 1fr); gap: 10px 44px; align-items: start; }
 .wiki > article { grid-area: text; }
-.wiki > .find { position: sticky; top: 0; margin: 0; font-size: 13.5px; text-align: left; }
-.wiki > .find kbd { color: var(--faint); font: inherit; }
-.pages { grid-area: pages; position: sticky; top: 42px; height: auto; max-height: calc(var(--height) - 141px); overflow: hidden auto; background: none; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
+.pages { grid-area: pages; position: sticky; top: 0; height: auto; max-height: calc(var(--height) - 99px); overflow: hidden auto; background: none; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 .pages .plain { margin-top: 0; }
 .pages .nested .open { padding-left: 8px; }
 .wiki h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; text-wrap: balance; }
@@ -126,9 +124,7 @@ article .outline { display: none; }
 .wiki article > .note-center:not(.problem) { margin-top: 0; }
 @media (max-width: 759.98px) {
   .of-pages { --over: 20px; --under: 20px; padding-inline: 14px; }
-  .wiki { grid-template: "find" "text" "pages" / minmax(0, 1fr); gap: 24px; }
-  .wiki > .find { position: static; }
-  .wiki > .find kbd { display: none; }
+  .wiki { grid-template: "text" "pages" / minmax(0, 1fr); gap: 24px; }
   .pages .outline { display: none; }
   article .outline:not([hidden]) { display: block; }
   .outline summary { padding: 10px 0; color: var(--quiet); }

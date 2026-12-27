@@ -4,7 +4,7 @@
  * The browser loads this file too, so it cannot use anything of Bun.
  */
 
-import { awayOptions, levelOptions } from "./alerts.js";
+import { agentOptions, awayOptions, levelOptions } from "./alerts.js";
 import { hasGoal, hasTask, workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
 import { canPin, canRename, inGroups } from "./options.js";
@@ -45,6 +45,7 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(path: string, input: object) => Promise<any>} options.edit asks the gateway for a change, and says what went wrong
  * @param {(start: string) => void} [options.seek] opens the field of the place
  * @param {() => void} [options.redraw]
+ * @param {(channel: any) => { by?: Record<string, string> }} [options.peek] what createPeeks() gives
  * @param {boolean} [options.whole] whether the left also has the links of the views that open in the center, the search and the person, and the right only has the work of the agents
  * @param {(path: string) => void} [options.view] opens a view in the center, and then the ones for it are links. The one that is there is in `state.center`
  * @param {(options: any) => void} [options.askPage] ask() of the center
@@ -52,7 +53,7 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(place: any) => void} [options.log]
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
  */
-export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, whole = false, shortcuts, view, askPage, changes, log, mine = () => [] }) {
+export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), whole = false, shortcuts, view, askPage, changes, log, mine = () => [] }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -118,12 +119,22 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   const around = (rows) => [
     ...app.views().filter(isCenter).map(({ path, title, icon }) => ({ id: `link ${path}`, apart: "link", name: "", title: line(title), icon, link: path, news: isNewIn(path), says: "opens it", does: () => view(path) })),
     ...rows,
-    { id: "search", apart: "search", name: "", title: "Go to or create…", says: "finds a channel, a person or an agent", does: () => seek("") },
     { id: "me", apart: "me", name: "", title: state.person, says: "shows what you can do here", does(clicked) { side = { where: "left", id: "me", clicked, choosing: [{ items: mine().flat(), chosen: 0 }] }; } },
   ];
 
-  /** The right of a whole screen: the tasks of the agent of a tab, which is in `state.only`. Each row says its `part`. */
-  const work = () => ({ ...workOf(app.places(), app.agents(), { only: state.only, folded: state.folded.archived }), note: "", failed: false, isOpen: ({ id }) => !state.center && id === state.channel });
+  /** The conversation with an agent, over its tasks: the same one that is at the left, with the last thing that the agent said there. */
+  function talkWith(agent) {
+    const name = `@${agent}`;
+    const place = app.places().find((one) => one.name === name) ?? { id: name, name, empty: true };
+    return { ...place, title: agent, part: "chat", unseen: app.unseen(place.id), text: place.count ? peek(place).by?.[agent] ?? "" : "No messages yet" };
+  }
+
+  /** The right of a whole screen: the tasks of the agent of a tab, which is in `state.only`, and over them its conversation. Each row says its `part`. */
+  function work() {
+    const { tabs, rows } = workOf(app.places(), app.agents(), { only: state.only, isFolded: (part) => state.folded[part] ?? true });
+    const agent = tabs.find(({ current }) => current).path;
+    return { tabs, rows: agent ? [talkWith(agent), ...rows] : rows, note: rows.length ? "" : agent ? `${agent} has no tasks yet` : "No tasks yet", failed: false, isOpen: ({ id }) => !state.center && id === state.channel };
+  }
 
   /**
    * What a side shows. If there is more than one of its `tabs` they go above, and `onBar` says that they have the keys. `path` is the view of the one
@@ -132,7 +143,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
    * The rows inside another one go below it, with their `depth`, if it is `unfolded`. The channels go first, then the private conversations with something written, then
    * the people without one, and then the other agents. In a view, the rows with a `status` go below the `header` with its name, which can be `folded`.
    * `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, and `news` says that there is something new in what a row or a tab hides. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
-   * With `whole` there are rows `apart` of the others: each `link`, the `search` and `me`.
+   * With `whole` there are rows `apart` of the others: each `link` and `me`.
    * A row with `naming` is a field to write a name, in the place of the one that gets it.
    * @param {"left" | "right"} where
    * @param {boolean} [visible] whether it can be seen now. A view that cannot is not asked for
@@ -170,7 +181,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   function near(step, waits) {
     const { items, isOpen } = channels();
     const seen = tree(items, waits ? () => true : opensWith(isOpen));
-    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { folded: false }).rows.filter(hasTask)] : seen;
+    const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { isFolded: () => false }).rows.filter(hasTask)] : seen;
     const at = all.findIndex(({ id }) => id === state.channel);
     const others = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))];
     return (step > 0 ? others : others.reverse()).find((one) => !one.empty && !one.header && (!waits || (hasTask(one) ? one.task.state === "needs" : isNew(one))))?.id;
@@ -231,14 +242,14 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     else if (row.more) side.id = sidebar(side.where).rows.find(({ parent }) => parent === row.id).id;
   }
 
-  /** What Enter, Space and a click do with a row. Only Space `stays` there, but the search always takes the keys. */
+  /** What Enter, Space and a click do with a row. Only Space `stays` there. */
   function open(row, { stays, clicked, action = 0 } = {}) {
     const { id, does, view, header, more, actions = [] } = row;
     if (header || (view && clicked && more && !actions[action])) unfold(row, !opened(row));
     else if (actions[action]) act(view, actions[action], stays || action > 0);
     else if (view) goInside(row);
     else {
-      if (!stays || row.apart === "search") side = undefined;
+      if (!stays) side = undefined;
       if (does) does(clicked);
       else go(id);
     }
@@ -328,7 +339,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const groups = () => [
       [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside, canPin(row) && { title: row.pinned ? "Unpin" : "Pin", is: "pin", run: () => pin(row, !row.pinned) }],
       [task?.state === "working" && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, task && task.state !== "archived" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
-      [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/alerts", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, places.length > 0 && { title: "Run it in", is: "host", inside: places }],
+      [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, places.length > 0 && { title: "Run it in", is: "host", inside: places }],
+      row.agents && !isPage ? agentOptions(row.agents, app.agents(), (agent, level) => ask("PUT /channels/:channel/subscription", { agent, level })()) : [],
       [
         !task && { title: `New ${isPage ? "page" : "channel"} inside…`, is: "create", run: () => isPage ? askPage({ inside: id }) : seek(`${name}/`) },
         canRename({ ...row, listed: isPage ? name !== `#${keeper.channel}` : row.listed }) && { title: "Rename…", is: "rename", run: () => isPage ? askPage({ renames: id, start: title }) : askName(where, id) },

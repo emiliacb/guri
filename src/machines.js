@@ -10,7 +10,7 @@ const inTime = (ms) => ms < MINUTE ? `${Math.ceil(ms / 1_000)}s` : ms < 2 * HOUR
 export function machineText({ bot, state, at = Date.now(), text, again }) {
   const now = Date.now();
   const why = text ? `: ${text}` : "";
-  if (state === "asleep") return `The computer of ${bot} is asleep. It wakes up when you write to @${bot}`;
+  if (state === "asleep") return `The computer of ${bot} is asleep. It wakes up when it has to run something`;
   if (state === "on") return `The computer of ${bot} is new${why}`;
   if (state === "failed") return `The computer of ${bot} did not start${why}${again ? `. Write to @${bot} again ${again > now ? `in ${inTime(again - now)}` : "now"}` : ""}`;
   const doing = state === "waking" ? `Waking up the computer of ${bot}` : `Starting the computer of ${bot} for this channel`;
@@ -26,6 +26,6 @@ export function machineLines(machines) {
     .map((one) => ({ text: machineText(one), state: one.state, moves: one.state === "starting" || one.state === "waking" || one.again > Date.now() }));
   const asleep = machines.filter(({ state }) => state === "asleep");
   const names = asleep.map(({ bot }) => bot);
-  const text = names.length > 1 ? `The computers of ${names.slice(0, -1).join(", ")} and ${names.at(-1)} are asleep. Each one wakes up when you write to it` : asleep.map(machineText).join();
+  const text = names.length > 1 ? `The computers of ${names.slice(0, -1).join(", ")} and ${names.at(-1)} are asleep. Each one wakes up when it has to run something` : asleep.map(machineText).join();
   return text ? [...lines, { text, state: "asleep", moves: false }] : lines;
 }

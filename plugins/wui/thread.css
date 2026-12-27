@@ -140,6 +140,7 @@
 }
 @media (max-width: 759.98px), (pointer: coarse) {
   .edit, .message-acts { --icon-button: 40px; top: -12px; }
+  .message:not(.again) .message-acts { background: linear-gradient(var(--back) 0 0) no-repeat 0 0 / 100% 32px; } /* the line of the name, and not the text below it */
   .changed, .answers { min-height: 40px; }
   .quoted { -webkit-line-clamp: 2; }
 }

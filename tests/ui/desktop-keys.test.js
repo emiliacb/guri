@@ -67,7 +67,7 @@ test("? shows all the keys, which are found and pressed, and is a letter while s
   await write("searches");
   await until(() => !shown().includes("Shows or hides"));
   await key("enter");
-  await until(() => desktop.nodes().some((node) => node.label === "Go to or create" && node.role === "dialog"));
+  await until(() => desktop.nodes().some((node) => node.label === "Search or create" && node.role === "dialog"));
   await key("escape");
 });
 
@@ -139,13 +139,13 @@ test("a shortcut is changed by pressing it, and the menu bar has it too", async 
   await press("section shortcuts");
   await press("⌘K: Searches");
   await sees("Press the keys…");
-  expect(barKeys("Go to or Create…")).toBe("");
+  expect(barKeys("Search…")).toBe("");
   await key("a");
   await sees("a shortcut is a letter");
   await key("cmd+y");
   await sees("⌘Y");
   expect(guri.config.keys.emilia).toEqual({ search: "main+y" });
-  expect(barKeys("Go to or Create…")).toBe("cmd+y");
+  expect(barKeys("Search…")).toBe("cmd+y");
   await press("⌘Y: Searches");
   await key("escape");
   await until(() => !shown().includes("Press the keys…"));
@@ -195,8 +195,10 @@ test.skipIf(!findProgram())("the mouse drags the agents, and only a click choose
   await until(() => wide.nodes().some((node) => node.key === "agent agent-9"));
   const click = () => wide.ask({ do: "click", key: "agent agent-7" });
   await click(); // it is further than the edge
-  await wide.ask({ do: "drag", x: 1250, y: 26, tox: 1050, toy: 26 });
-  for (let i = 0; i < 4; i++) await wide.ask({}); // it goes on a little
+  for (let times = 0; times < 2; times++) {
+    await wide.ask({ do: "drag", x: 1250, y: 26, tox: 1050, toy: 26 });
+    for (let i = 0; i < 4; i++) await wide.ask({}); // it goes on a little
+  }
   expect(chosen()).toBe("agent all");
   await click();
   await until(() => chosen() === "agent agent-7");
