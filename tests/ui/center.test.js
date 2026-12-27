@@ -278,22 +278,33 @@ test("the titles of a page are at its right, or behind a row over its text, and 
   expect(seen()).not.toContain("On this page");
   await save(`# Old\n\n${lines("old")}\n\n# New\n\n${lines("new")}`);
   await sees("On this page");
+  /** Back to the title of the page, where the button of the titles is beside Edit. */
+  const top = async () => {
+    for (let i = 0; i < 40 && !seen().includes("≡"); i++) await terminal.wheel(/(old|new) \d+\./.exec(seen())[0], { down: false });
+  };
+  await top();
+  await click("≡"); // closes the list at its side
+  await until(() => !seen().includes("On this page"));
+  await click("≡");
+  await sees("On this page");
   await click("Old", { after: "On this page" });
   await sees("▎Old");
   await click("New", { after: "▎Old" });
   await sees("▎New");
   await sees("new 3.");
-  terminal.screen.terminal.resize(70, 24);
-  await sees("≡ On this page");
-  expect(seen()).not.toContain("▎New");
-  await click("≡ On this page");
-  await sees("▎New");
-  await press(UP);
-  await press("\r");
-  await until(() => !seen().includes("▎Old")); // the list is not needed any more
-  await sees("old 3.");
-  terminal.screen.terminal.resize(160, 24);
+  await click("Old", { after: "On this page" });
   await sees("▎Old");
+  terminal.screen.terminal.resize(70, 24);
+  await until(() => !seen().includes("▎Old"));
+  await top();
+  await click("≡");
+  await sees("▎Old");
+  await press(DOWN);
+  await press("\r");
+  await until(() => !seen().includes("▎")); // the list is not needed any more
+  await sees("new 3.");
+  terminal.screen.terminal.resize(160, 24);
+  await sees("▎New");
   await save(before);
 });
 
