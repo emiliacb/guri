@@ -106,13 +106,13 @@ const STATES = {
   "a card of the board that the keys chose": [view("Board"), down(1)],
   "the text of a page that the keys chose": [view("Wiki"), above],
   "a page that is written": [view("Wiki"), click(".part-edit")],
-  "the first page, with what was opened and edited below": [view("Wiki"), click(".pages .open", "Museums"), click(".pages .open", "Home")],
-  "a page without anything": [view("Wiki"), click(".pages .open", "Lisbon")],
-  "a page with headings": [view("Wiki"), click(".pages .open", "Museums")],
-  "the last heading of a page": [view("Wiki"), click(".pages .open", "Museums"), click(".pages .outline .open", "Money")],
+  "the first page, with what was opened and edited below": [view("Wiki"), click("#left .links .row .open", "Museums"), click("#left .view-link", "Wiki")],
+  "a page without anything": [view("Wiki"), click("#left .links .row .open", "Lisbon")],
+  "a page with headings": [view("Wiki"), click("#left .links .row .open", "Museums")],
+  "the last heading of a page": [view("Wiki"), click("#left .links .row .open", "Museums"), click("#left .links .row .open", "Money")],
   "the pages that are found": [view("Wiki"), click("#header .find"), write("river")],
-  "the names of pages that fit": [view("Wiki"), click(".pages .open", "Lisbon"), click(".part-edit"), write("See [[mus")],
-  "what changed in a page": [view("Wiki"), click(".pages .open", "Home"), click(".part .changed"), click(".change .open")],
+  "the names of pages that fit": [view("Wiki"), click("#left .links .row .open", "Lisbon"), click(".part-edit"), write("See [[mus")],
+  "what changed in a page": [view("Wiki"), click("#left .view-link", "Wiki"), click(".part .changed"), click(".change .open")],
   "a switch that is not on yet": [() => {
     const { run } = both.guri.paths.get("GET /settings");
     both.guri.paths.get("GET /settings").run = async (...given) => {

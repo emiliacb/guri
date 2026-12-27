@@ -14,8 +14,8 @@ const idOf = (window, name) => window.state.app.places().find((one) => one.name 
 const go = (window, name) => window.press(`work ${idOf(window, name)}`);
 /** The options of a page of the wiki, whose button is there with the mouse over its row. */
 const pageOptions = (text, name) => [async (page) => {
-  await page.mouse("mouseMoved", await page.value(`(() => { const { x, y } = [...document.querySelectorAll(".pages .channel")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + 40, y: y + 10 }; })()`), "none");
-  await page.click(".pages .acts button");
+  await page.mouse("mouseMoved", await page.value(`(() => { const { x, y } = [...document.querySelectorAll("#left .links .row")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + 40, y: y + 10 }; })()`), "none");
+  await page.click("#left .links .row.current [aria-label='What to do with it']");
 }, (window) => window.press(`more of ${idOf(window, name)}`)];
 /** The options of a row, with the right button of the mouse. */
 const options = [(page) => page.clickOn(LEFT, "website", "right"), async (window) => { await window.hear({ act: ["options", idOf(window, "#website"), undefined, "left"], x: 30, y: 298 }); }];
@@ -46,11 +46,10 @@ const STATES = {
   "a page of the wiki": [(page) => page.click("#left .view-link", "Wiki"), (window) => window.press("row link GET /wiki")],
   "a part of a page with the mouse over it": [() => {}, () => {}, { x: 700, y: 130 }],
   "the menu of a page in its header": [(page) => page.click('#header button[aria-label^="What to do"]'), (window) => window.press("channel options")],
-  "the menu of the first page": pageOptions("Home", "#wiki"),
+  "another page": [(page) => page.click("#left .links .row .open", "Lisbon"), (window) => window.press(`row ${idOf(window, "#wiki/lisbon trip")}`)],
   "the menu of another page": pageOptions("Lisbon", "#wiki/lisbon trip"),
-  "another page": [(page) => page.click(".pages .open", "Lisbon"), (window) => window.press(`page ${idOf(window, "#wiki/lisbon trip")}`)],
   "the menu of another page in its header": [(page) => page.click('#header button[aria-label^="What to do"]'), (window) => window.press("channel options")],
-  "a page that is created": [(page) => page.click(".pages .plain button"), (window) => window.press("New page")],
+  "a page that is created": [(page) => page.click("#left .links ui-tooltip-trigger button"), (window) => window.press("new page")],
   "the board": [(page) => page.click("#left .view-link", "Board"), (window) => window.press("row link GET /board")],
   "the routines": [(page) => page.click("#left .view-link", "Routines"), (window) => window.press("row link GET /routines")],
   "what is done": [(page) => page.click("#right .archive button", "Done"), (window) => window.press("work done")],

@@ -41,7 +41,7 @@ export function heightsOf(places, root = false) {
 }
 
 /** What opens in the center. */
-const linkRow = ({ id, title, icon: sign, news, adds }, { current, chosen }) => row({ key: `row ${id}`, h: 32, px: 8, gap: 8, radius: 8, wide: true, hover: current ? "selected" : "hover", role: "link", label: title, ...(current && { fill: "selected" }), ...(chosen && { ring: true }), do: ["row", id], group: true },
+const linkRow = ({ id, title, icon: sign, news, adds }, { current, chosen }) => row({ key: `row ${id}`, h: 32, pl: 8, pr: adds ? 4 : 8, gap: 8, radius: 8, wide: true, hover: current ? "selected" : "hover", role: "link", label: title, ...(current && { fill: "selected" }), ...(chosen && { ring: true }), do: ["row", id], group: true },
   row({ w: 20, center: true }, icon(sign ?? "sliders", { color: "faint" })), text(title, { grow: 1, weight: current ? 500 : 400, color: current ? "text" : "quiet", lit: "text" }), news && dot("accent", { label: "Something new", role: "status", key: `new in ${id}` }),
   adds && act("plus", "New page", ["adds"], { key: "new page" }));
 
