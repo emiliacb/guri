@@ -115,7 +115,7 @@ export function options(_, { dir, person }) {
   }));
   return { title: "Computers", options: [
     ...(items.length ? [{ name: "list", type: "list", title: "Where your agents can run", items }] : []),
-    { name: "add", type: "action", title: "Add a computer", help: "Your agents run in it, each one in its container. Nobody else uses it", label: "Get a code", change: { path: "POST /computers/codes" } },
+    { name: "add", type: "action", title: "Add a computer", help: "Your agents run in it, each one in its container, and they can reach its network. Nobody else uses it", label: "Get a code", change: { path: "POST /computers/codes" } },
   ] };
 }
 

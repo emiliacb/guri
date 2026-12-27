@@ -16,6 +16,7 @@ const SPARE_SECONDS = 10;
 const STOP_MS = 500;
 const MAX_ERRORS = 1_000;
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
+const MISSING = /no such container|no container with|not found/i; // as docker, podman and the one of Apple say it
 const DELETED = "the one before was deleted, with its files";
 
 /**
@@ -107,7 +108,12 @@ function rest(who, key) {
   const container = containerOf(who.dir, key);
   const stop = async () => {
     if (container.running || memoryOf(who.dir).containers[key]?.state !== "on") return;
-    await ask({ ...who, signal: undefined }, ["stop", nameOf(who.dir, key)]).catch((error) => console.error(`containers: ${error.message}`)); // it starts again with the next command, also if this failed
+    const name = nameOf(who.dir, key);
+    const { code, errors, stopped } = await ask({ ...who, signal: undefined }, ["stop", name]).catch((error) => ({ errors: error.message }));
+    if (code !== 0 && !MISSING.test(errors)) {
+      console.error(`containers: ${name} did not stop, and it is tried again later: ${cut(stopped ? `it took more than ${stopped} s` : errors.trim(), MAX_ERRORS)}`);
+      return rest(who, key);
+    }
     Object.assign(container, { now: undefined, gone: undefined });
     remember(who.dir, key, "asleep");
     await who.call("agent/machines/refresh");

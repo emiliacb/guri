@@ -1,6 +1,6 @@
 # containers
 
-One Linux container for each agent in each channel and for each person, in the computer where the gateway runs. It is one more place to choose next to where a person writes, and the one that is used if nobody chooses, unless Advanced in the settings says another. For who wants the agents apart from their files and pays for no service.
+One Linux container for each agent in each channel, in the computer where the gateway runs. It is only for the owner, the first person: one more place to choose next to where they write, and the one that is used if they do not choose, unless Advanced in the settings says another. For who wants the agents apart from their files and pays for no service.
 
 - The first command of an agent makes its container, and the next ones use it. If it is on, the whole turn of the agent runs in it.
 - It stops when nobody used it for `idle_seconds`, and starts again with its files, except the ones in `/tmp`. If the gateway closes it stays on, and the next gateway stops it.
@@ -38,12 +38,13 @@ guri computer --url https://guri.example.com
 - The gateway says which program to run and for whom, and nothing else. The image and the rest are said by the computer, in `"plugins": { "computer": { "image": "node:24" } }` of its own `~/.guri/config.json`, with the same names as `containers`.
 - Disconnect it in the same place. Its containers stay in it, turned off after their time.
 
-Whoever has the gateway can run anything in those containers. They have the network, and nobody proved that one cannot reach the other computers of the local network: do not add a computer where that matters.
+What your agents do there, and so whoever has the gateway, reaches the network of that computer, as the next part says: its local network and its own 127.0.0.1 too. Do not add a computer where that matters.
 
 ## Who can read what
 
-- Nothing of the computer is inside: no folder of it, and none of its variables. The agent has its own disk, and the network, so it can reach what the computer offers to its own containers.
-- No container is shared: the account of one person is never in the one of another, also with the same agent in the same channel.
+- Nothing of the computer is inside: no folder of it, and none of its variables. The agent has its own disk.
+- It has the whole network, as root if the image has no other user. So it can reach the internet, the other computers of the local network, the open ports of the other containers, and what the computer itself offers, also on its 127.0.0.1, with a name like `host.docker.internal`: a database without a password, or a development server. The gateway is there too, and it asks for a login. That is why only the owner can use the containers of the gateway, and only you the ones of your computer.
+- No container is shared: each agent has another one in each channel.
 - An agent can read all that is in its container, also a secret that a program gets there. A secret goes in the environment, never in the text of a command.
 - Docker and podman share the kernel with the computer, or with their virtual machine. The one of Apple gives a virtual machine to each container.
 
