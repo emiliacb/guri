@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "./folders.js";
 import { Guri } from "../src/guri.js";
+import { servePlugins } from "../src/programs.js";
 import { SOCKET, serve } from "../src/server.js";
 
 export const ROOT = join(import.meta.dir, "..");
@@ -29,11 +30,12 @@ export const PASSWORD = "secret";
 /** What the bots were asked, and what they answer next: a text, or calls like [["bash", { command: "ls" }]]. The ones in `at` are of a channel, by its path. Without more answers they say "ok". */
 export const provider = { requests: [], answers: [], at: {} };
 let calls = 0;
+const guris = new Map(); // the last one of each folder
 
-globalThis.answerForTests = async (request, { signal, channel, guri }) => {
+globalThis.answerForTests = async (request, { signal, channel, dir }) => {
   provider.signal = signal;
   provider.requests.push(structuredClone(request));
-  const next = await (provider.at[guri.channelPath(channel)]?.shift() ?? provider.answers.shift() ?? "ok");
+  const next = await (provider.at[guris.get(dir).channelPath(channel)]?.shift() ?? provider.answers.shift() ?? "ok");
   if (next instanceof Error) throw next;
   if (typeof next === "string") return { content: [{ type: "text", text: next }], stop: "end_turn" };
   return { content: next.map(([name, input]) => ({ type: "tool_use", id: `call_${++calls}`, name, input })), stop: "tool_use" };
@@ -109,10 +111,19 @@ export const { routinesOf } = await import("../plugins/routines/routines.js");
 
 const hash = await Bun.password.hash(PASSWORD, { algorithm: "bcrypt", cost: 4 });
 
+/** Its plugins are asked by HTTP, but in this process, so they reach answerForTests. */
+export function openGuri(dir, key) {
+  const guri = new Guri(dir, key);
+  guris.set(dir, guri);
+  let program;
+  guri.programs.open = async () => program ??= servePlugins(guri.plugins, join(dir, `${newPort()}.sock`));
+  return guri;
+}
+
 /** With emilia, who is the owner, and ana, both in #terminal. */
 export function createGuri(dir = createData(), key) {
   Object.assign(provider, { requests: [], answers: [], at: {} });
-  const guri = new Guri(dir, key);
+  const guri = openGuri(dir, key);
   guri.channelId("terminal");
   for (const name of ["emilia", "ana"]) {
     if (!guri.agent(name)) guri.saveAgent({ name, model: null, password: hash });

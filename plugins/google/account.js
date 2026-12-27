@@ -14,8 +14,8 @@ const SPARE_MS = 60_000; // before a token ends
 /** @typedef {{ email: string, gives: string[], place: string, refresh?: string }} Account `refresh` is the token that gives the others. Without it, Google ended the access */
 
 /** @returns {Promise<Account | undefined>} */
-export async function read({ call }, person) {
-  const secret = await call("secret/read", { name: NAME }, { person });
+export async function read({ call }) {
+  const { text: secret } = await call("secret/read", { name: NAME });
   try {
     const account = JSON.parse(secret);
     return Array.isArray(account.gives) ? account : undefined;
@@ -23,8 +23,8 @@ export async function read({ call }, person) {
 }
 
 /** @param {Account | null} account null to forget it */
-export async function save({ call }, person, account) {
-  await call("secret/save", { name: NAME, secret: account && JSON.stringify(account) }, { person });
+export async function save({ call }, account) {
+  await call("secret/save", { name: NAME, secret: account && JSON.stringify(account) });
   await call("view/refresh", { path: "GET /settings" });
 }
 
@@ -72,8 +72,8 @@ export async function passFor(who, person, account, refused) {
     } catch (error) {
       if (passes.get(refresh) === pass) passes.delete(refresh);
       if (!["invalid_grant", "unauthorized_client"].includes(error.code)) throw error;
-      const now = await read(who, person);
-      if (now?.refresh === refresh) await save(who, person, { ...now, refresh: undefined }); // it can have been connected again in the meantime
+      const now = await read(who);
+      if (now?.refresh === refresh) await save(who, { ...now, refresh: undefined }); // it can have been connected again in the meantime
       throw new Fatal(`Google ended the access to the account of ${person}. They connect it again in Accounts of the settings`);
     }
   }

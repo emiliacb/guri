@@ -73,6 +73,13 @@ export class Plugins {
     return import(join(this.folderOf(name), `${name}.js`));
   }
 
+  /** @returns {Promise<Function>} */
+  async functionOf(plugin, name) {
+    const { [name]: run } = await this.load(plugin);
+    if (typeof run !== "function") throw new guri.Fatal(`the plugin ${plugin} does not export ${name}`);
+    return run;
+  }
+
   /** So the next load() of a plugin reads its files again. The others keep what they know. */
   forgetOne(name) {
     const folder = join(realpathSync(this.own), name) + sep;
@@ -97,11 +104,11 @@ export class Plugins {
 
   manifest = (name) => readJson(join(this.folderOf(name), "plugin.json"));
 
-  /** What a plugin says of itself in "about": its name for people, what it does, the `fields` that it reads there in config.json, which ones it `needs` to be turned on, and what somebody `loses` without it. */
+  /** What a plugin says of itself in "about": its name for people, what it does, the `fields` that it reads there in config.json, what it `needs` in config.json to be turned on, what somebody `loses` without it, and the paths that it `uses`, as programs.js says. */
   about(name) {
     const { about, ...paths } = this.manifest(name);
     const [help = ""] = Object.values(paths).flatMap((one) => one?.help ?? []);
-    return { title: name, help, needs: [], ...about };
+    return { title: name, help, needs: [], uses: [], ...about };
   }
 
   /**
@@ -110,10 +117,11 @@ export class Plugins {
    */
   paths = () => this.names().flatMap((plugin) => {
     try {
-      return Object.entries(this.manifest(plugin)).filter(([path]) => path !== "about").map(([path, one]) => {
+      const { about, ...paths } = this.manifest(plugin);
+      return Object.entries(paths).map(([path, one]) => {
         const facts = typeof one === "string" ? { function: one } : one;
-        if (typeof facts?.function !== "string") throw new Error(`"${path}" has to be a path with the name of the function that does it`);
-        return { ...facts, path, plugin };
+        if (typeof facts?.function !== "string" && !facts?.help) throw new Error(`"${path}" has to be a path with the name of the function that does it`);
+        return { ...facts, path, plugin, uses: about?.uses };
       });
     } catch (error) { throw new guri.Fatal(`plugin.json of ${plugin}: ${error.message}`); }
   });

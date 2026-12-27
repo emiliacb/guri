@@ -333,7 +333,7 @@ test("an agent that spends accounts works for a bot only with the one of the per
   provider.at = { "helper/emilia/page": [[send("terminal", "R"), call("chat/done", {})], "ok"], terminal: ["thanks"] };
   await open(guri, [{ name: "page" }]);
   expect(provider.requests.filter(({ account }) => account).map(({ account }) => account)).toEqual(["token-emilia", "token-emilia"]);
-  expect(texts(guri, "terminal").slice(-2)).toEqual(["R", "thanks"]);
+  expect(texts(guri, "terminal").filter((text) => text !== "I asked for it").slice(-2)).toEqual(["R", "thanks"]); // both bots work at once
   provider.at.terminal = [[send("helper/emilia/page", "one more")], "I asked for more"];
   write(guri, "@guri one more");
   await settle(guri);
@@ -383,7 +383,7 @@ test("agents that send messages to each other, or open chats, without end stop, 
       write(guri, "@guri go on", channel);
       await settle(guri);
       expect(count() - before).toBe(20);
-      expect(lastRead()).toContain("20 turns of agents led to this one. Ask the person");
+      expect(JSON.stringify(provider.requests.slice(-2).map(({ messages }) => messages))).toContain("20 turns of agents led to this one. Ask the person"); // both bots work at once
     }
   }
   const five = [1, 2, 3, 4, 5].map((i) => `bot${i}`);

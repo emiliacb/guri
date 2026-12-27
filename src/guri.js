@@ -18,6 +18,7 @@
  * Everything that guri does is a path, and `Path` says what one is. The key of one that can be asked for from outside is its route,
  * like "PATCH /channels/:channel", and one that only the code runs has a name, like provider/<name>/ask. The ones of the core are
  * in paths.js, and a plugin adds or replaces any number of them in its plugin.json, which plugins.js reads. No plugin is needed.
+ * programs.js runs a plugin in another process.
  *
  * This file is the bots, and it treats them all the same. What answers for each one is the path of a provider, which offers models,
  * or the path of an agent that a plugin brings: `Ask` says what it gets and returns. server.js lets the screens reach the paths, sessions.js
@@ -38,7 +39,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
-import { DEFAULTS, isOff, ownOf, readJson, setTalks, talksOf, writeWhole } from "./config.js";
+import { DEFAULTS, readJson, setTalks, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { createHosts } from "./hosts.js";
@@ -46,6 +47,7 @@ import { createPaths } from "./paths.js";
 import { renameConfig } from "./old-config.js";
 import { Plugins } from "./plugins.js";
 import { createQuotes } from "./quotes.js";
+import { createPrograms, pluginPaths } from "./programs.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath, whole } from "./places.js";
@@ -201,12 +203,12 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 
 /**
- * Something that guri does. The function of a plugin also gets in `who` a `call(path, input)` that runs another path for the same one
+ * Something that guri does. The function of a provider, or of a plugin with `uses`, runs in another process, as programs.js says. The one of another path gets in `who` a `call(path, input)` that runs another path for the same one
  * who asks, `guri`, the program itself, for what no path does, `before(input)`, the path that it replaced, `dir`, the folder of the data, `owner`, the name of the first person, `url`, the address of
  * the gateway for a browser if it has one, `key`, the API key that the path says it needs, and
  * `settings`, what config.json has in `plugins` under the name in `when`.
  * @typedef {object} Path
- * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, and a "bot" uses it as a tool, or with `call`. Without it, only the code of guri and of the plugins
+ * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, a "bot" uses it as a tool, or with `call`, and a "plugin" while it does something. Without it, only the code of guri and of the plugins
  * @property {string} [direct] for a route: what a person writes in a screen to ask for it, like "roll sides?". It is not a command, because the answer of one stays in the channel
  * @property {string} [slash] its name as a /command, which a person writes. People ask a bot for the rest, so it is for what a bot cannot do or what is faster to write
  * @property {string} [as] its name as a tool of a bot
@@ -340,6 +342,7 @@ export class Guri extends Db {
   constructor(dir, key) {
     super(dir, key);
     this.plugins = new Plugins(dir);
+    this.programs = createPrograms(this);
     this.skills = this.plugins.skills(); // once, because the prompt cannot change during a turn
     this.dir = dir;
     this.images = join(dir, "images");
@@ -379,20 +382,7 @@ export class Guri extends Db {
   readPaths() {
     const paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
 
-    const config = this.opened ?? this.config;
-    for (const { path, plugin, function: name, when, ...facts } of this.plugins.paths()) {
-      if (isOff(plugin, config) || (when && !ownOf(when, config))) continue;
-      const before = paths.get(path);
-      if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
-      const { key, view, by } = { ...before, ...facts };
-      if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
-      const run = async (input, who = {}) => {
-        const { [name]: run } = await this.plugins.load(plugin);
-        if (typeof run !== "function") throw new Fatal(`${path} needs ${name}, and the plugin ${plugin} does not export it`);
-        return run(input, { ...who, guri: this, key: key && this.keys[key.name], settings: ownOf(when, this.config) ?? ownOf(when, this.opened ?? {}), dir: this.dir, owner: this.owner(), url: this.url, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
-      };
-      paths.set(path, { ...before, ...facts, path, plugin, function: name, run });
-    }
+    this.hidden = pluginPaths(this, paths);
     /** @type {Map<string, Path & { path: string, plugin?: string, function?: string, [fact: string]: any }>} */
     this.paths = paths;
     /** @type {[RegExp, string][]} what a request has to look like to be each path that is a route */
@@ -411,6 +401,9 @@ export class Guri extends Db {
     if (!found) throw new Fatal(`there is no ${path}`);
     return found.run(input, who);
   }
+
+  /** The variables of the environment that have what only a plugin can read, of the plugins that `check` takes, also if they are off. */
+  secrets = (check) => this.hidden.filter(check).map(({ name }) => name);
 
   /** The paths that a "person" writes as /commands, or that a "bot" uses as tools. The ones with `call` a bot only reaches with the tool of that name. */
   usable = (by) => [...this.paths.values()].filter((one) => one.by?.includes(by) && (by === "person" ? one.slash : one.as && !one.call));

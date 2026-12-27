@@ -54,17 +54,26 @@ export class Logins {
   }
 }
 
-/** The paths that createPaths() adds to the others. The ones without `by` are for the plugin of a way. */
+function needWay(guri, { way }, { plugin }) {
+  const path = guri.paths.get(`POST /logins/${way}`);
+  if (plugin && (path?.plugin !== plugin || path.replaces)) throw new Fatal(`the plugin ${plugin} does not log in with ${way}`, 403);
+}
+
+/** The paths that createPaths() adds to the others. The ones of a "plugin" are for the one of a way, and only for its own. */
 export const loginPaths = (guri) => ({
   "DELETE /logins/:way": {
     by: "person", params: ["way"], help: "stop logging in with an account of another service. Your other sessions are closed, and your password works as always",
     run: ({ way }, who) => ({ text: guri.logins.unlink(who, way) }),
   },
-  "login/check": { params: ["password"], help: "make sure of the password of who asks, before a new way to log in", run: ({ password }, { person, address }) => guri.sessions.verify(person, password, address) },
-  "login/link": { params: ["way", "account", "label?"], help: "let an account of another service log in as who asks", run(login, who) {
+  "login/check": { by: "plugin", params: ["password"], help: "make sure of the password of who asks, before a new way to log in", run: ({ password }, { person, address }) => guri.sessions.verify(person, password, address) },
+  "login/link": { by: "plugin", params: ["way", "account", "label?"], help: "let an account of another service log in as who asks", run(login, who) {
+    needWay(guri, login, who);
     const { person, screen } = who;
     if (screen && !guri.sessions.list(person).some(({ id }) => id === screen.id)) throw new Fatal("that session was closed. Log in and start again", 401); // while the service answered
     return { text: guri.logins.link(who, login) };
   } },
-  "login/open": { params: ["way", "account", "device?"], help: "log in the person who linked an account of another service", run: (login) => guri.logins.open(login) },
+  "login/open": { by: "plugin", params: ["way", "account", "device?"], help: "log in the person who linked an account of another service", run(login, who) {
+    needWay(guri, login, who);
+    return guri.logins.open(login);
+  } },
 });
