@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { chmodSync, lstatSync, readFileSync, readdirSync, renameSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isOff, ownOf } from "../../src/config.js";
+import { tryOut } from "../../src/gateway.js";
 import { renamed } from "../../src/old-config.js";
 import { ROOT, addPlugin, close, createData, createGateway, createGuri } from "../setup.js";
 
@@ -76,6 +77,15 @@ test("the file keeps its place, its indentation and who can read it, and a copy 
   expect(copies(dir)).toEqual(["config.old-2.json", "config.old.json"]);
   expect(readFileSync(join(dir, "config.old.json"), "utf8")).toBe("mine");
   for (const name of ["real.json", "config.old-2.json"]) expect(statSync(join(dir, name)).mode & 0o777).toBe(0o600);
+});
+
+test("checking the code does not write the real file, also through a link", async () => {
+  const dir = createData();
+  const text = '{"listen": "127.0.0.1:1"}';
+  writeFileSync(join(dir, "real.json"), text);
+  symlinkSync(join(dir, "real.json"), join(dir, "config.json"));
+  await tryOut(dir);
+  expect([readFileSync(join(dir, "real.json"), "utf8"), copies(dir)]).toEqual([text, []]);
 });
 
 test("a file that cannot be read stays as it is, and one of now too", () => {

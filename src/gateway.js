@@ -3,7 +3,7 @@
  * gateway and a UI. server.js is how the screens reach the gateway.
  */
 import { Database } from "bun:sqlite";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -214,7 +214,8 @@ export async function openGateway(guri, changeKey) {
 export async function tryOut(dir) {
   const copy = mkdtempSync(join(tmpdir(), "guri-check-"));
   try {
-    for (const name of ["config.json", "plugins"]) if (existsSync(join(dir, name))) cpSync(join(dir, name), join(copy, name), { recursive: true });
+    if (existsSync(join(dir, "plugins"))) cpSync(join(dir, "plugins"), join(copy, "plugins"), { recursive: true });
+    if (existsSync(join(dir, "config.json"))) copyFileSync(join(dir, "config.json"), join(copy, "config.json")); // cpSync would copy a link, and then this would write the real one
     if (existsSync(join(dir, "chat.db"))) {
       const real = new Database(join(dir, "chat.db"), { readwrite: true }); // only to copy it: a readonly one cannot be opened while no guri is using it
       real.query("VACUUM INTO ?").run(join(copy, "chat.db"));
