@@ -4,7 +4,7 @@ import { MARKDOWN, WORDS } from "../markdown.js";
 import { PASSWORD, addViews, createGateway, provider, routinesOf, until, views } from "../setup.js";
 
 const guri = createGateway();
-const { boxOf, cdp, click, clickOn, close, errors, has, isHome, login, mouse, open, opens, place, press, rows, shows, still, value, write } = createBrowser(guri);
+const { boxOf, cdp, click, clickOn, close, errors, has, isHome, login, mouse, open, opens, place, press, rows, settled, shows, still, value, write } = createBrowser(guri);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
@@ -182,7 +182,7 @@ test("a bot that needs an account asks for it in a pop-up, and the message goes 
 
 test("the pop-up gives the message back when it is cancelled", async () => {
   await guri.connect("emilia", "mine", null);
-  await Bun.sleep(200); // the page has to know
+  await settled(); // the page has to know
   await write("@helper wait");
   await until(() => value('Boolean(document.querySelector("ui-dialog"))'), "the pop-up");
   await press("Escape");
@@ -228,8 +228,9 @@ test("the views of the plugins are tabs of the left sidebar, with the mouse and 
   const tabs = () => value('[...document.querySelectorAll("#left .tab")].map((tab) => (tab.classList.contains("current") ? ">" : "") + tab.textContent).join()');
   await write("#sales");
   expect(await tabs()).toBe("");
+  await value("window.before = true");
   addViews(guri);
-  await Bun.sleep(1_500); // the page is loaded again, because there is another plugin
+  await until(() => value('!window.before && document.readyState === "complete"'), "the page is loaded again, because there is another plugin");
   await until(async () => await tabs() === ">Channels,Notes,Empty,A title that does not fit in any sidebar", "the tabs");
   expect(views.asked).toEqual([]);
 
@@ -348,7 +349,7 @@ test("it draws the Markdown of a message, with no HTML in it and without a wider
     await cdp("Emulation.setDeviceMetricsOverride", { width, height: 1000, deviceScaleFactor: 2, mobile: false });
     for (const theme of ["light", "dark"]) {
       await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
-      await Bun.sleep(200);
+      if (process.env.SHOTS) await Bun.sleep(200);
       await shot(`markdown-${width}-${theme}`);
     }
   }
@@ -370,7 +371,7 @@ test("a whole message is copied as it was written, and a part of one as it is se
     await until(() => value(`navigator.clipboard.readText().then((copied) => copied === ${JSON.stringify(text)})`), text);
   };
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1300, height: 1000, deviceScaleFactor: 1, mobile: false });
-  await Bun.sleep(200);
+  await settled();
   const [[asked], [start, end]] = [await ends(-2), await ends(-1)];
   await copies(start, end, MARKDOWN);
   await copies(asked, end, `@guri draw\nguri\n${MARKDOWN}`);

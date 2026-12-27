@@ -12,7 +12,7 @@ const SECTIONS = {
 
 function section(name) {
   const { title, hint, start } = SECTIONS[name];
-  return row({ h: 28, pl: 8, pr: 4, wide: true, between: true }, text(title, { size: 12, weight: 600, color: "quiet" }), act("plus", hint, ["seek", start, `new ${name}`], { key: `new ${name}` }));
+  return row({ key: `section ${name}`, enter: "line", h: 28, pl: 8, pr: 4, wide: true, between: true }, text(title, { size: 12, weight: 600, color: "quiet" }), act("plus", hint, ["seek", start, `new ${name}`], { key: `new ${name}` }));
 }
 
 /** What opens in the center. */
@@ -21,12 +21,12 @@ const linkRow = ({ id, title, icon: sign, news }, { current, chosen }) => row({ 
 
 function channelRow(app, item, { current, chosen }) {
   const { id, name, title, depth = 0, more, unfolded, naming, unseen, news } = item;
-  if (naming) return row({ h: 32, px: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
+  if (naming) return row({ key: "naming row", enter: "line", h: 32, px: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
   const fresh = unseen > 0 || (news && !unfolded);
   const lead = depth ? undefined : name.startsWith("@") ? avatar(app, name) : row({ w: 20, center: true }, icon(item.private ? "lock" : "hash", { size: 15, color: "faint" }));
   const look = current ? "selected" : "hover";
   const node = row({
-    key: `row ${id}`, h: depth ? 28 : 32, pl: depth ? 22 : 8, radius: 8, wide: true, group: true, role: "button", label: title,
+    key: `row ${id}`, ...(!depth && { enter: "line" }), h: depth ? 28 : 32, pl: depth ? 22 : 8, radius: 8, wide: true, group: true, role: "button", label: title,
     hover: look, ...(current && { fill: look }), ...(chosen && { ring: true }), do: ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"] }),
   },
   lead && row({ pr: 8 }, lead),
@@ -34,11 +34,11 @@ function channelRow(app, item, { current, chosen }) {
   // Over a name that is long, which has all the row while the mouse is not there.
   row({ pin: [depth ? 2 : 4, fresh ? 23 : 4, null, null], radius: 6, fill: "side", hovered: true }, row({ radius: 6, fill: look }, !item.empty && act("more", "What to do with it", ["options", id, `more ${id}`, "left"], { key: `more ${id}`, helpkeys: ["⌃O"] }), more && act("chevron-right", "What is inside", ["unfold", id], { expanded: Boolean(unfolded), turn: unfolded ? 90 : 0, helpkeys: ["→"] }))),
   fresh && row({ pl: 4, pr: 8 }, dot("accent", { label: "Something new", role: "status", key: `new in ${id}` })));
-  return depth ? row({ pl: depth * 14, wide: true }, node) : node;
+  return depth ? row({ key: `inside ${id}`, enter: "line", pl: depth * 14, wide: true }, node) : node;
 }
 
-/** @param {any} app @param {any} list what navigation.sidebar() says */
-export function leftTree(app, { rows, current, chosen }) {
+/** @param {any} app @param {any} list what navigation.sidebar() says @param {boolean} moves whether it is the same list as before */
+export function leftTree(app, { rows, current, chosen }, moves) {
   const places = rows.filter(({ apart }) => !apart);
   const isDirect = ({ name }) => name.startsWith("@");
   const at = places.findIndex(isDirect) < 0 ? places.length : places.findIndex(isDirect);
@@ -50,7 +50,7 @@ export function leftTree(app, { rows, current, chosen }) {
     col({ px: 10, pb: 10, wide: true }, rows.filter(({ apart }) => apart === "link").map((item) => linkRow(item, how(item)))),
     row({ px: 10, pb: 10, wide: true }, row({ key: "search", h: 32, px: 10, gap: 8, radius: 8, wide: true, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Go to or create…", do: ["seek", "", "search"], ...isChosen("search") },
       icon("search", { size: 15 }), text("Go to or create…", { color: "quiet" }))),
-    col({ key: "channels", scroll: "y", grow: 1, basis: 0, px: 10, pb: 10, wide: true }, section("channels"), places.slice(0, at).map(draw), col({ h: 14 }), section("direct"), places.slice(at).map(draw)),
+    col({ key: "channels", moves, scroll: "y", grow: 1, basis: 0, px: 10, pb: 10, wide: true }, section("channels"), places.slice(0, at).map(draw), col({ h: 14 }), section("direct"), places.slice(at).map(draw)),
     row({ px: 8, pt: 6, pb: 8, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: 9, wide: true, hover: "hover", role: "button", label: app.state.person, do: ["me"], ...isChosen("me") },
       avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, weight: 500 }), icon("chevrons-up-down", { size: 15 }))));
 }

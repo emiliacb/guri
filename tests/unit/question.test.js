@@ -50,8 +50,8 @@ test("when the gateway does not take the answers they stay, and other questions 
   await Bun.sleep(1);
   expect(written).toBe("");
   app.state.channel = 31;
-  task = { state: "needs", needs: { id: 78, failed: true, questions: [{ text: "It failed", options: [{ title: "Try again" }, { title: "Skip it" }] }] } };
-  expect([question.shown().step, titles()]).toEqual(["", "Try again,Skip it"]);
+  task = { state: "needs", needs: { id: 78, failed: true, questions: [{ text: "It failed", options: [{ title: "Try again" }, { title: "Archive and skip it" }] }] } };
+  expect([question.shown().step, titles()]).toEqual(["", "Try again,Archive and skip it"]);
 });
 
 test("the answers of a task stay while another one is answered", () => {
