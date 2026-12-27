@@ -58,6 +58,7 @@ function randomWorld(seed) {
     },
     recover(_, name) { if (!world.out.has(name)) { login(name); recover(db, name); } },
     code(_, name) { if (!world.out.has(name)) { login(name); if (!db.locks.needsCode(name)) world.codes[name] = db.locks.code(name); } },
+    fresh(_, name) { if (!world.out.has(name)) { login(name); recover(db, name); world.codes[name] = db.locks.fresh(name, world.pass[name]); } },
     out(_, name) {
       if (name === "emilia" || world.out.has(name)) return;
       world.out.add(name);

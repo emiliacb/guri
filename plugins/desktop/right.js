@@ -6,9 +6,9 @@ const DRAWER = 300;
 
 /** All the agents, or one. It is over the chats and over a board. */
 export function agentTabs(app, tabs, isChosen, maxw) {
-  return row({ key: "agents", scroll: "x", drags: true, shrink: true, maxw, gap: 2, role: "navigation", label: "Agents" }, tabs.map(({ title, path, mark, current, news }) => row({
+  return row({ key: "agents", scroll: "x", drags: true, shrink: true, maxw, gap: 2, role: "navigation", label: "Agents" }, tabs.map(({ title, path, current, news }) => row({
     key: `agent ${path ?? "all"}`, h: 46, minw: 46, radius: 12, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: `The work of ${path ?? "all the agents"}`, checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ring: isChosen }),
-  }, path ? avatar(app, path, 32, { mark }) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(5, 5, { key: `needs ${path}`, label: `${path} needs you`, role: "status" }))));
+  }, path ? avatar(app, path, 32) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(5, 5, { key: `needs ${path}`, label: `${path} needs you`, role: "status" }))));
 }
 
 /** The conversation with an agent, in one line. */
