@@ -21,8 +21,8 @@ function jobRow(app, { id, title, text: said, part, news, agent, progress }, isC
   return row({ key: `work ${id}`, ...(!["todo", "waiting", "done", "archived"].includes(part) && { enter: "line" }), px: 8, py: 6, minh: 48, gap: 10, radius: 8, wide: true, group: true, role: "button", label: `${title}: ${about}`, help: [title, about].filter(Boolean).join(" · "), ...(isCurrent && { fill: "selected" }), ...(isChosen && { ring: true }), do: ["row", id, "right"], alt: ["options", id, undefined, "right"] },
     agent ? avatar(app, agent, 20, isOver(progress) && { opacity: 0.55 }) : col({ w: 20, center: true }, icon("hash", { size: 15 })),
     col({ grow: 1, basis: 0, shrink: true },
-      text(title, { size: 14, line: 18.9, weight: 500, cut: true, ...(isOver(progress) && { color: "quiet" }) }),
-      about && text(about, { size: 12.5, line: 16.875, color: "quiet", ...(news ? { wrap: true, lines: 2 } : { cut: true }) })),
+      text(title, { size: 14, line: 19, weight: 500, cut: true, ...(isOver(progress) && { color: "quiet" }) }),
+      about && text(about, { size: 12.5, line: 17, color: "quiet", ...(news ? { wrap: true, lines: 2 } : { cut: true }) })),
     live && col({ tall: true, pt: 1, unhovered: true }, text(lasted(Date.now() - progress.since), { size: 12, tabular: true, color: "quiet" })),
     news && row({ unhovered: true }, dot("accent", { key: `yours ${id}` })),
     row({ pin: [0, 4, 0, null], hovered: true }, live && act("stop", `Stop ${agent}`, ["halt", id], { size: 14, help: "Stop it", key: `stop ${id}` }), act("more", "What to do with it", ["options", id, `more ${id}`, "right"], { key: `more ${id}`, helpkeys: ["⌃O"] })));

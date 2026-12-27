@@ -5,7 +5,7 @@ import { LEFT, RUNS, click, go, mouse, openBoth, options, placeOf, section } fro
 /** What there is on the screen, and what the mouse goes over in it, with its text if it is not the first one. */
 const PLACES = [
   ["a conversation", [go("ideas")], [["#left .view-link", "Board"], [".find"], ["#left .plain button"], [LEFT, "ideas"], [LEFT, "sales"], [LEFT, "terminal"], [LEFT, "ana"], [".me"],
-    ['#header button[aria-label$="right sidebar"]'], ['#header button[aria-label^="What to do"]'], ["#right .agent", "All"], ["#right .agent", "C"], ["#right .job", "prices page"], ["#right .job", "new header"], ["#right .archive button"],
+    ['#header button[aria-label$="right sidebar"]'], ['#header button[aria-label^="What to do"]'], ["#right .agent", "All"], ['#right .agent[aria-label="The work of claude"]'], ["#right .job", "prices page"], ["#right .job", "new header"], ["#right .archive button"],
     [".message", "maybe"], [".changed"], [".code"], ["button.place"], ["#tools button"], [".send"]]],
   ["a message", [go("ideas"), mouse(".message", "maybe", "move")], [[".message .edit"]]],
   ["the menu of a channel", [go("ideas"), options], [[".menu .item", "Notify"], [".menu .item", "Rename"]]],
