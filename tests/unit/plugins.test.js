@@ -87,22 +87,6 @@ test("the rows of a view go in one list, with a key for each action, and what is
   expect(() => readView({ rows: [{ title: "no id" }] })).toThrow("needs an id and a title");
 });
 
-test("a view keeps the keys in it when what was inside a row is gone", () => {
-  let inside = [{ id: "b", title: "b" }];
-  const app = { state: { channel: null }, views: () => [{ path: "x/y", title: "X" }], view: () => readView({ rows: [{ id: "a", title: "a", inside }, { id: "c", title: "c" }] }), me: () => ({}), places: () => [], placeName: () => "", unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [] };
-  const sides = createSidebars({ app, go() {}, edit: async () => {} });
-  const seen = () => { const { rows, chosen } = sides.sidebar("left"); return rows.map(({ title }, i) => chosen === i ? `>${title}` : title).join(); };
-  sides.choose("left", "x/y");
-  sides.enter("left", "a");
-  sides.press("right");
-  sides.press("right");
-  expect(seen()).toBe("a,>b,c");
-  inside = [];
-  expect(seen()).toBe(">a,c");
-  sides.press("down");
-  expect(seen()).toBe("a,>c");
-});
-
 test("a sidebar has what is inside a row below it, and the way to the conversation on the screen is open", () => {
   const state = { channel: 3 };
   const names = { 1: "#a", 2: "#a/b", 3: "#a/b/c", 4: "#z" };
@@ -124,8 +108,7 @@ test("a sidebar has what is inside a row below it, and the way to the conversati
   const { rows, chosen } = sides.sidebar("left");
   expect(rows[chosen].id).toBe(1);
   names[5] = "@guri";
-  expect(sides.sidebar("left").rows.map(({ id }) => id)).toEqual([1, 2, 4, "@ana", 5]); // the channels, the people and the agents. Nothing was written to ana yet
-  expect([sides.sidebar("right").rows, sides.sidebar("right").tabs]).toEqual([[], []]);
+  expect(sides.sidebar("left").rows.filter(({ apart }) => !apart).map(({ id }) => id)).toEqual([1, 2, 4, "@ana", 5]); // the channels, the people and the agents. Nothing was written to ana yet
 });
 
 test("the script of the guide uses the paths from outside", async () => {

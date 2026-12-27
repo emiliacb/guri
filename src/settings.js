@@ -210,7 +210,7 @@ function sidebars(guri, { person }) {
 async function agents(guri, who) {
   const models = guri.models.map(({ name }) => ({ value: name, title: name }));
   const bots = guri.agents().filter(({ model }) => model);
-  return [{ options: [defaultOption(guri, "host")] }, { options: [list("agents", "Agents", await Promise.all(bots.map(async ({ name, model, color, profile: about }) => {
+  return [{ options: [guri.can(who, "owner") && defaultOption(guri, "host")] }, { options: [list("agents", "Agents", await Promise.all(bots.map(async ({ name, model, color, profile: about }) => {
     const to = (field) => change("PATCH /agents/:name", { name }, field);
     const canChange = guri.can(who, "admin");
     return { name, title: `@${name}`, help: model, color: color ?? undefined, options: [
@@ -222,7 +222,7 @@ async function agents(guri, who) {
   })))] }];
 }
 
-const ROLE_HELP = { admin: "Also changes the agents, the plugins and the settings of guri, and invites others", member: "Talks with the agents in private, creates channels and has agents run commands", guest: "Only talks in the channels where you add them, and no agent runs a command for them" };
+const ROLE_HELP = { admin: "Does what a member does, changes the agents, the plugins and the settings of guri, and invites others", member: "Talks with the agents in private, creates channels and has agents run commands", guest: "Only talks in the channels where you add them, and no agent runs a command for them" };
 
 function people(guri, { person: me }) {
   const isOwner = me === guri.owner();
@@ -385,7 +385,11 @@ export const settingsPaths = (guri) => ({
   },
   "PATCH /config": {
     by: "admin", params: Object.keys(DEFAULTS).map((name) => `${name}?`), help: "change what every channel has if it does not say another thing in config.json",
-    run: (values) => setDefaults(guri, values),
+    run(values, who) {
+      // An admin writes what the agents of the owner are told, so with this too they would run commands in the computer of the gateway.
+      if (values.host !== undefined && !guri.can(who, "owner")) throw new Fatal("only the owner can choose where the agents run", 403);
+      return setDefaults(guri, values);
+    },
   },
   "PUT /keys": {
     by: "guest", params: ["name?", "keys?"], help: "change a shortcut of yours by its name, or the main key with main, which is ctrl, cmd or option. keys is like main+k or alt+up, and without it that one is the usual one again. Without a name all of them are",

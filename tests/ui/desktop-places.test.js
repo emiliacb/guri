@@ -63,6 +63,22 @@ if (findProgram()) {
     await settle();
   });
 
+  test("a sidebar that is left empty stays until its part is let go, and only then the conversation gets its room", async () => {
+    const field = async () => all((await ask({ tree: true })).tree).find(({ name }) => name === "Search…" || name === "Search").bounds;
+    const from = await take("Agents");
+    expect(from[1]).toBe(26); // on the line of the header
+    const before = await field();
+    await carry(from, [140, 420], 20);
+    await mouse("move", [140, 420], 30);
+    await until(() => !on("right").length);
+    await ask({ frames: 30 });
+    expect(await field()).toEqual(before);
+    await mouse("up", [140, 420]);
+    await until(() => !sides().some(([side]) => side === "right"));
+    await settle();
+    expect(await field()).not.toEqual(before);
+  });
+
   test("one that is thrown goes to where its speed takes it", async () => {
     const from = await take("Favorites");
     await carry(from, [660, 280], 8);

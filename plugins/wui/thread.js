@@ -2,7 +2,7 @@
 import { answersOf, blocksOf, dayName, isAgent, machineLines, pagesOf, pagesPath, threadOf, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
-import { button, element } from "./element.js";
+import { button, element, hide } from "./element.js";
 import { linkAndEmbed, shownIn } from "./embeds.js";
 import { drawQuoted } from "./quoting.js";
 import { icon } from "./icon.js";
@@ -38,8 +38,7 @@ function updateMessage(node, message, { again, asks, opened, picked, takes, wher
   const alone = system && !person;
 
   node.message = message;
-  node.className = "message";
-  for (const [kind, is] of Object.entries({ person, again, system: alone, waiting: message.waiting })) node.classList.toggle(kind, Boolean(is));
+  for (const [kind, is] of Object.entries({ person, again, system: alone, waiting: message.waiting, changing: node.querySelector(":scope > .body.writing") })) node.classList.toggle(kind, Boolean(is));
   const headed = !again || asks; // one that stays at the top says who wrote it, also after another one of the same person
   if (isNew(node, "who", [author, at, color, again, alone, headed])) {
     const timeNode = () => Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
@@ -48,11 +47,11 @@ function updateMessage(node, message, { again, asks, opened, picked, takes, wher
     who.replaceChildren(...(headed ? [alone ? element("b", "", "guri") : faceNode(author, element("b", "", author)), timeNode(), ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])] : []));
     who.hidden = !headed;
   }
-  acts.hidden = Boolean(child) || (message.waiting && !takes);
-  body.querySelector(":scope > .unseen-text").hidden = !message.waiting; // the gray says it only to who sees
-  acts.querySelector(".message-acts > :nth-child(2)").hidden = !thread && !app.can("member");
+  hide(acts, Boolean(child || (message.waiting && !takes)));
+  hide(body.querySelector(":scope > .unseen-text"), !message.waiting); // the gray says it only to who sees
+  hide(acts.querySelector(".message-acts > :nth-child(2)"), !thread && !app.can("member"));
   drawQuoted(quoted, quote);
-  answers.hidden = !thread;
+  hide(answers, !thread);
   if (thread && isNew(node, "thread", thread.count)) answers.replaceChildren(icon("message", { size: 13 }), answersOf(thread));
   const isLinked = !child && text?.includes("[[") && pagesPath(app);
   const pages = isLinked ? pagesOf(app) : undefined;
@@ -210,7 +209,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
 
   /** The message that stays at the top, and the way to the end below. */
   function follow() {
-    latest.hidden = !(state.scroll > scroll.clientHeight / 2);
+    hide(latest, !(state.scroll > scroll.clientHeight / 2));
     turns.follow();
   }
 

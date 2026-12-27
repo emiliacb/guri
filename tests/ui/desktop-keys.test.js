@@ -216,7 +216,7 @@ test.skipIf(!findProgram())("the mouse drags the agents, and only a click choose
   const click = () => wide.ask({ do: "click", key: "agent agent-7" });
   await click(); // it is further than the edge
   for (let times = 0; times < 2; times++) {
-    await wide.ask({ do: "drag", x: 1250, y: 106, tox: 1090, toy: 106 });
+    await wide.ask({ do: "drag", x: 1250, y: 64, tox: 1090, toy: 64 });
     for (let i = 0; i < 4; i++) await wide.ask({}); // it goes on a little
   }
   expect(chosen()).toBe("agent all");

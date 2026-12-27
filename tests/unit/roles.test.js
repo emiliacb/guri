@@ -189,6 +189,17 @@ test("an agent talks with a guest, and runs nothing for them", async () => {
   await expect(guri.call("program/run", { command: ["true"], seconds: 1 }, { bot: "guri", person: "helper", starter: "gus", channel: 1 })).rejects.toThrow("only a member");
 });
 
+test("only the owner chooses where the agents run, or an admin would run commands as them", async () => {
+  const guri = await gateway();
+  guri.paths.set("host/far/run", { path: "host/far/run", run() {}, title: "Far" });
+  const [admin, owner] = [await client(guri).login("bea"), await client(guri).login("emilia")];
+  const has = async (who) => JSON.stringify(await who.ask("GET /settings?section=agents")).includes('"default.host"');
+  expect(await admin.status("PATCH /config", { host: "here" })).toBe(403);
+  expect(await admin.status("PATCH /config", { effort: "high" })).toBe(200);
+  expect(await owner.status("PATCH /config", { host: "far" })).toBe(200);
+  expect([await has(admin), await has(owner)]).toEqual([false, true]);
+});
+
 test("an admin puts a guest in a channel and takes them out, and says it in the settings", async () => {
   const guri = await gateway();
   guri.create("plans", "bea");
