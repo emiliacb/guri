@@ -20,7 +20,7 @@ test("stopping a bot that thinks ends its turn, and what waited goes next, all t
   const guri = createGuri();
   provider.answers = [never(), "done"];
   write(guri, "long");
-  await Bun.sleep(20);
+  await until(() => provider.requests.length); // the stop is for a turn that began, or its bot goes on and takes the answers of the next test
   write(guri, "one");
   write(guri, "two");
   const { signal } = provider;
