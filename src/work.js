@@ -8,6 +8,7 @@ import { stateKey, label } from "./guri.js";
 import { askedIn, callsOf } from "./turns.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
+const TURN_CHARS = 400_000; // of what the tools of a turn say: more could fill the model, and the next turn gets all of it again if this one is cut
 const RETRY_MS = [5_000, 30_000, 120_000];
 
 /** @typedef {import("./guri.js").Work} Work */
@@ -118,30 +119,42 @@ export function createWork(guri) {
   }
 
   async function step(bot, work, signal) {
-    const limit = guri.setting("max_steps", guri.channelPath(work.channel));
-    const isCut = work.steps >= limit;
+    const size = work.rows.reduce((sum, { content }) => sum + (content.result?.length ?? 0), 0);
+    const isCut = work.steps >= guri.setting("max_steps", guri.channelPath(work.channel)) || size >= TURN_CHARS;
+    const isTask = guri.tasks.has(work.channel);
     const who = { ...askers(work.rows), bot, channel: work.channel };
     if (!work.steps) Promise.resolve().then(() => guri.call("agent/wake", {}, who)).catch((error) => guri.onNotice(work.channel, `${bot}: ${error.message}`, who.starter ?? who.person)); // the model does not wait for it
     const first = work.rows.find((row) => row.content.blocks);
     const began = first ? first.content.began ?? first.at : Date.now();
-    const { content, stop, text } = await ask(bot, work.channel, isCut ? [...work.rows, limitRow(work, limit)] : work.rows, signal, began);
+    const { content, stop, text } = await (isCut ? lastWords(bot, work, signal, began, isTask) : ask(bot, work.channel, work.rows, signal, began));
     signal.throwIfAborted();
     if (stop === "tool_use" && !isCut) return void say(bot, work, { blocks: content, began: first ? undefined : began });
 
     const endings = { end_turn: text, refusal: `${bot} cannot answer this request.` };
-    const reply = isCut ? text || `${bot} stopped after ${limit} steps, the most for one answer. Write to it to go on.` : endings[stop] ?? `${text}\n[the reply was cut off: ${stop}]`.trim();
+    const reply = isCut ? text : endings[stop] ?? `${text}\n[the reply was cut off: ${stop}]`.trim();
     /** @type {After} */
     const after = Object.assign({}, ...work.rows.map((row) => row.content.after));
     // A summary was made without this turn, so what was said in it goes at the end.
     const said = [...work.rows.filter((row) => !row.own).map((row) => label(guri.quotes.whole(row))), `[${bot}] ${reply}`].join("\n");
-    const goOn = isCut && guri.tasks.has(work.channel) ? { questions: [{ text: `It had its ${limit} steps, and something is left. Go on from there?`, options: [{ title: "Go on" }] }] } : undefined;
+    const goOn = isCut && isTask ? { questions: [{ text: "It did as many steps as one answer can have, and something is left. Go on from there?", options: [{ title: "Go on" }] }] } : undefined;
     const { start, end = goOn } = after;
-    say(bot, work, { text: reply, start: start && `${start}\n\n${said}`, end, cut: isCut || undefined });
+    say(bot, work, { text: reply, start: start && `${start}\n\n${said}`, end, ...(isCut && { cut: true, ...(!isTask && { system: true, failed: true }) }) }); // out of a task, like in a routine, nobody has to look at it
     move(work, after);
   }
 
-  /** What asks for the last words of a turn that cannot have more steps. It is not saved. */
-  const limitRow = ({ rows }, limit) => ({ ...askedIn(rows), asks: false, edited: undefined, content: { text: `[Added by guri: this answer had its ${limit} steps, and you cannot use more tools in it. Say in one short message what is done and what is left. You go on from there when they tell you to]` } });
+  /** What a bot says of a turn that cannot have more steps, although its model does not answer. What asks for it is not saved. */
+  async function lastWords(bot, { rows, channel }, signal, began, isTask) {
+    const text = `[Added by guri: you did as many steps as one answer can have, and you cannot use more tools in it. Say in one short message what is done and what is left.${isTask ? " You go on from there when they tell you to" : ""}]`;
+    const { stop, text: words } = await ask(bot, channel, [...rows, { ...askedIn(rows), asks: false, edited: undefined, content: { text } }], signal, began).catch((error) => {
+      signal.throwIfAborted();
+      const { person, starter } = askers(rows);
+      guri.onNotice(channel, `${bot}: ${error.message}`, starter ?? person);
+      return { stop: "error", text: "" };
+    });
+    const why = "it did as many steps as one answer can have";
+    if (!isTask) return { text: [`${bot} could not finish: ${why}.`, words].filter(Boolean).join("\n\n") };
+    return { text: [words, (!words || stop !== "end_turn") && `${bot} stopped, because ${why}. Write to it to go on.`].filter(Boolean).join("\n\n") };
+  }
 
   async function tool(bot, work, signal) {
     const { call, row } = work.open;

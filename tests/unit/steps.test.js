@@ -1,29 +1,68 @@
 /** What an agent does when a turn has all the steps that it can have. */
 import { expect, test } from "bun:test";
 import { seenBy } from "../../src/rows.js";
-import { close, createGuri, lastRead, provider, settle, until } from "../setup.js";
+import { close, createGuri, lastRead, provider, say, settle } from "../setup.js";
 
 const PAGE = "helper/emilia/page";
 const person = { person: "emilia" };
 const look = (what) => [["bash", { command: `printf '${what}%.0s' {1..400}` }]];
 const last = (guri) => seenBy(guri, "emilia").messages("c.path = ?", PAGE).at(-1).content;
 
-test("a task that has no more steps says what is left, and goes on from there with all that it did", async () => {
+const create = (settings) => {
   const guri = createGuri();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], max_steps: 2, history_chars: 1_000 } } });
-  provider.at = { [PAGE]: [look("red"), look("blue"), "The header is there, and the prices are left", look("green"), look("black"), look("white")] };
-  guri.tasks.start(PAGE, "emilia", "the page is there", { text: "do the page", from: guri.channelId("terminal") });
-  await settle(guri);
-  expect(lastRead()).toContain("this answer had its 2 steps");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], ...settings } } });
+  return guri;
+};
+const start = (guri) => { guri.tasks.start(PAGE, "emilia", "the page is there", { text: "do the page", from: guri.channelId("terminal") }); return settle(guri); };
+const needsOf = (guri) => seenBy(guri, "emilia").rows.channel.find(({ path }) => path === PAGE).task.needs;
+
+test("a task that has no more steps says what is left, and goes on from there with all that it did", async () => {
+  const guri = create({ max_steps: 2, history_chars: 1_000 });
+  provider.at = { [PAGE]: [look("red"), look("blue"), "The header is there, and the prices are left", look("green"), look("black"), "white"] };
+  await start(guri);
+  expect(lastRead()).toContain("as many steps as one answer can have");
   expect(last(guri)).toMatchObject({ text: "The header is there, and the prices are left" });
   const { state, needs } = seenBy(guri, "emilia").rows.channel.find(({ path }) => path === PAGE).task;
   expect([state, needs.failed, needs.questions[0].options]).toEqual(["needs", false, [{ title: "Go on" }]]);
 
   await guri.call("POST /channels/:channel/answers", { channel: guri.channelId(PAGE), id: needs.id, answers: ["Go on"] }, person);
-  await until(() => last(guri).text.includes("stopped after 2 steps")); // it asked for a tool instead of saying it
+  await settle(guri);
+  expect(last(guri).text).toBe("white");
   const read = JSON.stringify(provider.requests.at(-1).messages);
   for (const text of ["redred", "blueblue", "the prices are left", "Go on", "greengreen"]) expect(read).toContain(text);
-  expect(read.match(/this answer had its/g).length).toBe(1);
+  expect(read.match(/Added by guri: you did/g).length).toBe(1);
+  close(guri);
+});
+
+test("large outputs end a turn before its steps", async () => {
+  const guri = create({ bash_chars: 1_000_000 });
+  provider.at = { [PAGE]: [[["bash", { command: "head -c 250000 /dev/zero | tr '\\0' a" }]], [["bash", { command: "head -c 250000 /dev/zero | tr '\\0' b" }]], "half is there"] };
+  await start(guri);
+  expect(provider.requests.length).toBe(3);
+  expect(lastRead()).toContain("as many steps as one answer can have");
+  expect([last(guri).text, needsOf(guri).questions[0].options[0].title]).toEqual(["half is there", "Go on"]);
+  close(guri);
+});
+
+test("a task can go on although its agent does not say what is left", async () => {
+  for (const answer of [new Error("the model is full"), [["bash", { command: "ls" }]]]) {
+    const guri = create({ max_steps: 1 });
+    const notices = [];
+    guri.onNotice = (_, text) => notices.push(text);
+    provider.at = { [PAGE]: [look("red"), answer] };
+    await start(guri);
+    expect(last(guri).text).toBe("helper stopped, because it did as many steps as one answer can have. Write to it to go on.");
+    expect(notices).toEqual(answer instanceof Error ? ["helper: the model is full"] : []);
+    expect(needsOf(guri).questions[0].options).toEqual([{ title: "Go on" }]);
+    close(guri);
+  }
+});
+
+test("out of a task it is a failure", async () => {
+  const guri = create({ max_steps: 1 });
+  provider.answers = [look("red"), "the prices are left"];
+  expect(await say(guri, "@guri do the page")).toBe("guri could not finish: it did as many steps as one answer can have.\n\nthe prices are left");
+  expect(seenBy(guri, "emilia").messages("c.path = 'terminal'").at(-1).content).toMatchObject({ system: true, failed: true });
   close(guri);
 });
