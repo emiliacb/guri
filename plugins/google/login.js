@@ -5,14 +5,13 @@
  * whoever is there has read whose guri gets their account, and says that it is right.
  */
 import { randomBytes } from "node:crypto";
-import { Fatal } from "guri";
+import { Fatal, page as pageOf } from "guri";
 import { askTokens, read, revoke, save } from "./account.js";
 import { clientOf } from "./client.js";
 import { GIVES } from "./gives.js";
 
 const ASK = "https://accounts.google.com/o/oauth2/v2/auth";
 const LOGIN_MS = 10 * 60_000;
-const PAGE = { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
 const newId = () => randomBytes(24).toString("base64url");
 
 /** @typedef {{ id: string, state: string, verifier: string, person: string, dir: string, gives: string[], redirect: string, link: string, until: number, code?: string, sure?: string }} Login */
@@ -51,13 +50,7 @@ export async function connect(input, who) {
   return { text: `Open this in your browser, in the next ${LOGIN_MS / 60_000} minutes. It is only for you, so do not send it to anybody: ${link}`, copy: link };
 }
 
-const page = (title, body, status = 200) => new Response(`<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>
-<style>:root { color-scheme: light dark } body { max-width: 34rem; margin: 20vh auto; padding: 0 1.5rem; font: 16px/1.5 system-ui }</style>
-<h1>${title}</h1>
-<p>${body}</p>
-</html>
-`, { status, headers: PAGE });
+const page = (title, body, status) => pageOf(title, `<p>${body}</p>`, { status });
 const nothing = () => page("Nothing changed", "You gave nothing new to guri. You can close this page.");
 
 /** GET /google/login/:id. The address of Google is too long to copy from a terminal. */
