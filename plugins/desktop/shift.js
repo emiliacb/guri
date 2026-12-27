@@ -29,10 +29,13 @@ export function createShift(navigation) {
     under: (ids) => ids.includes(FAVORITES) && { key: FAVORITES, takes: ["land in favorites"], tells: ["over favorites"] },
     /** Whether the first page of a part would be a favorite if it is left there. */
     favors: (part) => Boolean(navigation.parts.favors(part)),
+    /** The favorite that is in a `slot` of a side, or none for the end. */
+    favoriteAt: (side, slot) => navigation.sidebar(side).groups.find(({ front }) => front === FAVORITES)?.rows[slot]?.channel ?? null,
     isCarrying: () => isCarrying,
     does: {
       land,
       "land in favorites": () => moving.leave({ before: null }),
+      "take out": () => moving.leave({ out: true }),
       /** @param {"start" | "dropped" | "escaped" | "left"} step how the program says that it begins and how it ended */
       carry(side, id, step) {
         isCarrying = step === "start";

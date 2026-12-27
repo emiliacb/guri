@@ -2,8 +2,8 @@
 use rune::rune_json::{Value, json};
 use rune::{Drag, Key, KeyEvent, Phase, Tx};
 
-use crate::fly::Fly;
-use crate::places::{AIR, Places, ROW, SPACE, side_name};
+use crate::fly::{BESIDE, Fly};
+use crate::places::{AIR, PAD, Places, ROW, SPACE, side_name};
 use crate::spring::{FADE, How, MOVE, THROWN, project, rubber};
 use crate::ui::{Ui, say, string};
 
@@ -30,11 +30,13 @@ pub struct Spot {
     pub side: usize,
     pub i: usize,
     pub join: bool,
+    /// Which of the favorites it goes before, if it is a wiki that is left there as one of them.
+    pub before: Option<usize>,
 }
 
 impl Spot {
     fn told(self) -> Value {
-        json!({ "side": side_name(self.side), "i": self.i as i64, "join": self.join })
+        json!({ "side": side_name(self.side), "i": self.i as i64, "join": self.join, "before": self.before.map_or(Value::Null, |before| Value::from(before as i64)) })
     }
 }
 
@@ -103,7 +105,7 @@ impl Places {
             let mut all = self.groups.iter().filter(|group| group.side == side);
             let i = all.position(|group| group.has(id))?;
             let join = self.groups.iter().filter(|group| group.side == side).nth(i)?.ids.len() > 1;
-            Some(Spot { side, i, join })
+            Some(Spot { side, i, join, before: None })
         })
     }
 
@@ -228,23 +230,23 @@ impl Places {
             let size = part.size();
             if joins && ids.contains(&"favorites") && self.favors(id) {
                 if at < top + ROW * 0.3 {
-                    return Spot { side, i, join: false };
+                    return Spot { side, i, join: false, before: None };
                 }
                 if at < top + size + ROW * 0.9 {
-                    return Spot { side, i, join: true };
+                    return Spot { side, i, join: true, before: Some(part.row_at(at)) };
                 }
                 (y, before) = (top + size, Some(titled));
                 continue;
             }
             if at < top + if joins { ROW * 0.72 } else { (size + ROW) / 2.0 } {
-                return Spot { side, i, join: false };
+                return Spot { side, i, join: false, before: None };
             }
             if joins && at < top + (ROW * 1.8).min(size + ROW * 0.28) {
-                return Spot { side, i, join: true };
+                return Spot { side, i, join: true, before: None };
             }
             (y, before) = (top + size, Some(titled));
         }
-        Spot { side, i: rest.len(), join: false }
+        Spot { side, i: rest.len(), join: false, before: None }
     }
 
     /// Which place the hand is over now, or nothing if it is too soon to change.
@@ -265,8 +267,7 @@ impl Places {
             if to.side == side && [-KEEP, KEEP].iter().any(|by| self.spot_in(side, &id, center + by, true) == to) {
                 return None;
             }
-            let is_favorite = self.favors(&id) && self.rest_of(side, &id).get(spot.i).is_some_and(|ids| ids.contains(&"favorites"));
-            match spot.join && !is_slow && !is_favorite {
+            match spot.join && !is_slow && spot.before.is_none() {
                 true if to.side == side => None,
                 true => Some(Spot { join: false, ..spot }),
                 false => Some(spot),
@@ -290,10 +291,10 @@ impl Places {
         self.publish();
     }
 
-    /// What the hand does in a frame, also while it is still.
-    pub fn hold(&mut self, dt: f32, tx: &mut Tx) {
+    /// What the hand does in a frame, also while it is still. Says whether it is over another place.
+    pub fn hold(&mut self, dt: f32, tx: &mut Tx) -> bool {
         self.tug();
-        let Some(hand) = &mut self.hand else { return };
+        let Some(hand) = &mut self.hand else { return false };
         let speed = hand.past.speed(tx.clock());
         hand.slow = if speed[0].hypot(speed[1]) < SLOW { hand.slow + dt } else { 0.0 };
         let (over, at, is_slow, id, was) = (hand.over, hand.at, hand.slow > REST, hand.id.clone(), hand.over.is_none());
@@ -308,18 +309,25 @@ impl Places {
                 tx.scroll_to_instant(format!("list {}", side_name(i)), 0.0, next);
             }
         }
-        let Some(center) = self.flies.iter().find(|fly| fly.id == id).map(|fly| fly.y.x + ROW / 2.0) else { return };
+        let Some(center) = self.flies.iter().find(|fly| fly.id == id).map(|fly| fly.y.x + ROW / 2.0) else { return false };
         let to = self.choose(center, is_slow);
         let calm = self.calm.get();
-        let Some(hand) = &mut self.hand else { return };
+        let Some(hand) = &mut self.hand else { return false };
         let aims = to.filter(|to| *to != hand.to);
         hand.to = aims.unwrap_or(hand.to);
         let (spot, is_away) = (hand.to, hand.over.is_none());
+        let free = hand.at[0] - hand.off[0];
+        let kept = self.kept_in(at[0], free, self.sides[spot.side].room() - BESIDE);
         if let Some(fly) = self.flies.iter_mut().find(|fly| fly.id == id) {
             let together = f32::from(u8::from(spot.join && !is_away)); // away from the sidebars it is the whole part, also if it came from a tab
             if fly.tab.to != together {
                 fly.tab.goes(together, How { r: 0.32, z: 1.0 }, calm);
             }
+            if aims.is_some() && !is_away {
+                fly.is_row = spot.before.is_some();
+                fly.fit_pill();
+            }
+            fly.nudge = if fly.is_row { kept - free } else { 0.0 };
         }
         if let Some(to) = aims {
             self.tell(json!(["aim", to.told()]));
@@ -330,6 +338,19 @@ impl Places {
             }
         }
         self.outs(false);
+        aims.is_some() || is_away != was
+    }
+
+    /// Where the left of something so wide goes, so it is not cut: inside of the sidebar that the mouse is in, and out of it only as the mouse goes away.
+    pub fn kept_in(&self, mouse: f32, free: f32, wide: f32) -> f32 {
+        let full = self.size.get()[0];
+        let i = usize::from(mouse > full / 2.0);
+        let side = &self.sides[i];
+        let left = self.left_of(i, side.out.to);
+        let right = left + side.room();
+        let there = right - wide;
+        let inside = if side.out.to > 0.0 { free.min(there + 3.0 * (mouse - right).max(0.0)).max(there - 3.0 * (left - mouse).max(0.0)) } else { free };
+        inside.min(full - wide - PAD).max(PAD)
     }
 
     /// Leaves it where it is, or where its speed takes it. If it `cancels` it goes back to where it was.
@@ -357,13 +378,16 @@ impl Places {
         fly.scale.go(1.0, MOVE);
         fly.up.go(0.0, MOVE);
         fly.tab.go(f32::from(u8::from(to.join)), How { r: 0.32, z: 1.0 });
-        if calm {
+        let is_favorite = to.before.is_some(); // the part stays where it is, and what the hand had does not go back to it
+        if calm || is_favorite {
             fly.fade();
         }
         self.sides[to.side].open = true;
-        self.lands(&hand.id);
+        if !is_favorite {
+            self.lands(&hand.id);
+        }
         self.tell(json!(["place", if cancels { Value::Null } else { to.told() }]));
-        if calm {
+        if calm || is_favorite {
             self.lay(false, None);
             if let Some(part) = self.parts.iter_mut().find(|part| part.group.has(&hand.id)) {
                 part.alpha.x = 0.0;
@@ -460,8 +484,12 @@ fn carries(ui: &mut Ui, drag: &Drag, tx: &mut Tx, at: [f32; 2], clock: f64) {
             hand.at = at;
             places.follow();
             tx.live_only();
-        } else if let Some((id, _)) = places.pressed.clone().filter(|(_, from)| (at[0] - from[0]).hypot(at[1] - from[1]) >= START) {
-            places.lift(&id, at, clock);
+        } else if let Some((id, from)) = places.pressed.clone().filter(|(_, from)| (at[0] - from[0]).hypot(at[1] - from[1]) >= START) {
+            places.lift(&id, from, clock);
+            if let Some(hand) = &mut places.hand {
+                hand.at = at;
+            }
+            places.follow();
         }
         return;
     }

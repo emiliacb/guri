@@ -50,7 +50,6 @@ export function createMoving({ app, parts, edit, told, channels }) {
     told({ text: `${sayOf(channel)} is not in your favorites`, undo: () => add(channel, next) });
   }
 
-
   const canMove = (row) => row.apart === "favorite" || (!row.does && !row.header && !row.naming && !row.back && !row.bottom && !row.apart && !row.part && !row.view && !row.empty);
 
   /** The first one after a row that is behind Show all, because leaving something below the last one that is seen does not take it there. */
@@ -73,10 +72,10 @@ export function createMoving({ app, parts, edit, told, channels }) {
     canMove, drop,
     /** Whether the mouse can take a row somewhere. */
     canTake: (row) => canMove(row) || (row.apart !== "part" && channelOf(row) !== undefined),
-    /** What makes the first page of a part a favorite, if it has one that is not. */
+    /** What makes the first page of a part a favorite, if it has one: before another one, or null for the end. Without a place, one that is a favorite stays where it is. */
     favors(part) {
       const channel = ofPart(part);
-      return channel && !favorites().includes(channel) ? () => favor(channel, null) : undefined;
+      return channel && ((before) => { if (before !== undefined || !favorites().includes(channel)) favor(channel, before ?? null); });
     },
     /** The mouse takes a row. */
     take(row) { carried = { channel: channelOf(row), over: false }; },

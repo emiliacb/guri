@@ -100,7 +100,7 @@ impl Places {
         }
         let dt = self.last.map_or(1.0 / 60.0, |last| (clock - last).min(0.05)) as f32;
         let (mut on, mut changed) = (self.hand.is_some() || self.pull.is_some(), false);
-        self.hold(dt, tx);
+        changed |= self.hold(dt, tx);
         for part in self.parts.iter_mut().chain(&mut self.gone) {
             for spring in [&mut part.y, &mut part.press, &mut part.fold, &mut part.up, &mut part.alpha, &mut part.head, &mut part.tab] {
                 on |= spring.step(dt);

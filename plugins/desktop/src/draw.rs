@@ -1,5 +1,5 @@
 //! Makes the elements of the trees that the plugin sends. The names that a node can have are in elements.js.
-mod sides;
+pub mod sides;
 mod table;
 
 use std::cell::Cell;
@@ -61,7 +61,8 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         cx.web_focus();
     }
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
-    motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(list).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+    drag::takes_out(motion::still(rune::col()).key("window")).w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(list).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+        .children(ui.ghost.as_ref().map(|ghost| ghost.draw(ui, dark)))
 }
 
 /// What a field of Rubric shows of another page.
@@ -145,6 +146,7 @@ impl Drawing<'_> {
         let mut links = Vec::new();
         let mut boxes = Vec::new();
         let mut lines = Vec::new();
+        let whole: String = runs.iter().map(|run| string(run, "s")).collect();
         for run in runs {
             let from = text.len();
             text.push_str(string(run, "s"));
@@ -159,14 +161,17 @@ impl Drawing<'_> {
             if is(run, "strike") {
                 strikes.push((from, to, None));
             }
-            if let Some(color) = run.get("under").and_then(Value::as_str) {
-                let line = TextDecoration::underline(from..to).color(self.color(color));
-                let line = if is(run, "thick") { line.thickness(size / 10.0).offset(1.0) } else { line.thickness(1.0).offset(0.5) };
-                lines.push(if is(run, "dashed") { line.dashed() } else { line });
-            }
+            let mut under = run.get("under").and_then(Value::as_str);
             if let Some(what) = run.get("do") {
-                let link = Link::new(from..to, what.to_string());
+                let what = what.to_string();
+                if [&self.ui.over_link, &self.ui.on_link].into_iter().flatten().any(|(text, one)| *text == whole && *one == what) {
+                    under = Some(run.get("color").and_then(Value::as_str).unwrap_or("text"));
+                }
+                let link = Link::new(from..to, what);
                 links.push(if let Some(help) = run.get("help").and_then(Value::as_str) { link.help(help) } else { link });
+            }
+            if let Some(color) = under {
+                lines.push(TextDecoration::underline(from..to).color(self.color(color)).thickness(1.0).offset(0.5));
             }
             spans.push(span);
         }
@@ -177,6 +182,9 @@ impl Drawing<'_> {
         }
         if has_links {
             made = made.on_link(|_: &mut Ui, what: &str, _: &mut Tx| if let Ok(what) = rune::rune_json::parse_owned(what) { act(&what) });
+            let text = whole.clone();
+            made = made.on_link_hover(move |ui: &mut Ui, what, _, _| ui.over_link = what.map(|what| (text.clone(), what.to_string())));
+            made = made.on_link_focus(move |ui: &mut Ui, what, _, tx| ui.on_link = what.filter(|_| tx.focus_visible()).map(|what| (whole.clone(), what.to_string())));
         }
         made
     }
@@ -493,10 +501,6 @@ impl Drawing<'_> {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
         }
         made = drag::drag(node, made, self.ui, self.color("hover"), self.color("accent"));
-        if node.get("carries").is_some() && node.get("tells").is_some() {
-            let (tree, dark, fill) = (sides::bare(node), self.dark, self.color("raised")); // a row has no surface of its own, and the line where it goes is seen beside it
-            made = made.drag_preview_opacity(0.8).drag_ghost_offset(10.0, 0.0).drag_preview(move |ui: &Ui| embed(ui, &tree, dark).fill(fill).shadow(8.0, 24.0, Color::srgb(0).alpha(if dark { 0.55 } else { 0.16 })));
-        }
         if let Some(what) = node.get("scrolled").cloned() {
             let was = Cell::new(is(node, "far"));
             let early = Cell::new(node.get("early").cloned()); // once for each tree: at the very top it stays near after it gets more

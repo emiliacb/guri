@@ -190,6 +190,18 @@ impl Part {
         ROW + if self.group.open { SPACE + self.live.unwrap_or(self.group.tall()) } else { 0.0 }
     }
 
+    /// Before which of its rows something goes, by where its middle is.
+    pub fn row_at(&self, middle: f32) -> usize {
+        let mut top = self.y.x + ROW + SPACE - self.roll;
+        for (i, tall) in self.group.rows.iter().enumerate() {
+            if middle < top + tall / 2.0 {
+                return i;
+            }
+            top += tall + SPACE;
+        }
+        self.group.rows.len()
+    }
+
     pub fn is_full(&self) -> bool {
         self.tabs.iter().any(|tab| tab.is_icon)
     }

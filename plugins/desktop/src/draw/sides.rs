@@ -14,7 +14,7 @@ use crate::ui::{Ui, number, say, string};
 const BELOW: f32 = 2400.0;
 
 /// The same tree without what it does, what names it and how it comes in.
-pub(super) fn bare(node: &Value) -> Value {
+pub fn bare(node: &Value) -> Value {
     const OUT: [&str; 14] = ["key", "enter", "do", "alt", "near", "carries", "takes", "place", "tells", "scroll", "help", "role", "label", "ring"];
     let kept = node.as_object().unwrap_or(&[]).iter().filter(|(name, _)| !OUT.contains(&name.as_str()));
     Value::Object(kept.map(|(name, value)| (name.clone(), if name == "in" { Value::from(children(node).iter().map(bare).collect::<Vec<_>>()) } else { value.clone() })).collect())
@@ -257,7 +257,7 @@ impl Drawing<'_> {
             }
         }
         let face = rune::el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(PAD).continuous_corners().fill(raised).border(1.0, line).shadow(6.0, 18.0, Color::srgb(0).alpha(if self.dark { 0.5 } else { 0.14 })).live_opacity(&fly.face);
-        let pill = at_once(corner(rune::row())).w(fly.pill_wide).h(ROW).items_center().center().origin(0.0, 0.0).live_offset(&fly.pill.at).live_scale(&fly.pill.scale).live_opacity(&fly.pill.alpha).child(face).child(self.name(&fly.head, "text").align(Align::Center));
+        let pill = at_once(corner(rune::row())).w(fly.pill_wide).h(ROW).items_center().center().origin(0.0, 0.0).live_offset(&fly.pill.at).live_scale(&fly.pill.scale).live_opacity(&fly.pill.alpha).child(face).child(if fly.is_row { self.row(&fly.head, rune::row().w_full().h(ROW).items_center()) } else { self.name(&fly.head, "text").align(Align::Center) });
         let made = at_once(corner(rune::el())).key(format!("fly {}", fly.id)).w(fly.wide).h(ROW).live_offset(&fly.at).live_opacity(&fly.alpha);
         let made = made.child(shade.inert()).child(back.inert()).child(card.inert()).child(pill.inert());
         if fly.fades.is_some() {
