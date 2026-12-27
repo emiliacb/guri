@@ -234,7 +234,8 @@ impl Drawing<'_> {
                 None => rune::el().size(size, size),
             },
             "image" => {
-                let image = self.ui.images.get(string(node, "name"));
+                let still = self.held(node).then(|| self.ui.images.get(&format!("still {}", string(node, "name")))).flatten();
+                let image = still.or_else(|| self.ui.images.get(string(node, "name")));
                 if let (Some(_), Some(name)) = (image.and_then(Image::error), node.get("instead")) {
                     return self.node(name);
                 }
@@ -410,6 +411,12 @@ impl Drawing<'_> {
         if is(node, "drag") { made.window_drag() } else if is(node, "drags") { made.hit() } else { made }
     }
 
+    /// A picture that moves, still until it is pressed for who asked for less motion.
+    fn held(&self, node: &Value) -> bool {
+        let name = string(node, "name");
+        self.less && string(node, "t") == "image" && !self.ui.played.contains(name) && self.ui.images.contains_key(&format!("still {name}"))
+    }
+
     fn press(&self, node: &Value, mut made: El) -> El {
         if let Some(role) = node.get("role").and_then(Value::as_str) {
             // Rune keeps the role for as long as the app runs, and these are all of them.
@@ -431,9 +438,13 @@ impl Drawing<'_> {
             return made.disabled(true);
         }
         if let Some(what) = node.get("do").cloned() {
+            let held = self.held(node).then(|| string(node, "name").to_string()); // the first press plays it
             made = made.on_press(move |ui: &mut Ui| {
                 ui.by_keys = false;
-                act(&what);
+                match &held {
+                    Some(name) => { ui.played.insert(name.clone()); }
+                    None => act(&what),
+                }
             }).cursor(Cursor::Pointer).press_on_return();
             // The keys stay in the field, as in any app of the system, but where there is none that is always there. With Tab they get here.
             made = made.focusable(true).keyboard_focus_only().preserve_focus_on_press(!self.clicks);

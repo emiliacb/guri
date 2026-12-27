@@ -133,7 +133,9 @@ function openScreen(app, attach, { saved, save }) {
   }
   function titleNow(address) {
     const card = previews.known(address);
-    return card && !card.isPicture ? clean(card.title) : undefined;
+    if (!card) return undefined;
+    if (card.isPicture) return card.picture.type === "image/gif" ? clean(`GIF: ${new URL(address).pathname.split("/").at(-1)}`) : undefined; // it draws no pictures
+    return clean(card.isVideo || card.plays ? `Video: ${card.title}` : card.title);
   }
   const settings = createSettings({ app, redraw, fit, shortcuts: navigation.shortcuts, copy: (text) => navigation.copy(text, copy) });
 
