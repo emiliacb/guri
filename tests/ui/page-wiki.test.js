@@ -206,28 +206,6 @@ test("the titles of a page are at its side, or behind a button, and the read one
   await title("Where to eat");
 });
 
-test("the titles of a page that is shown inside another one are not titles of this one", async () => {
-  const person = { person: "emilia" };
-  await guri.call("POST /wiki/pages", { name: "recipes", text: "## Soup\n\nhot\n\n## Cake\n\nsweet" }, person);
-  await guri.call("POST /wiki/pages", { name: "meals", text: "## Monday\n\n![[recipes]]" }, person);
-  await click("#left .links .row .open", "Meals");
-  await has(".embed h2", "Cake");
-  expect(await value('document.querySelector(".outline").hidden')).toBe(true);
-  const listed = () => value('[...document.querySelectorAll(".outline-title")].map((one) => one.textContent).join()');
-  await writes();
-  await type("\n\n## Friday");
-  for (const how of ["Live preview", "Source", "Preview"]) {
-    await mode(how);
-    await until(async () => await listed() === "Monday,Friday", how);
-  }
-  await mode("Live preview");
-  await click(".page-acts button", "Cancel");
-  await mode("Preview");
-  await click("#left .view-link .open", "Wiki");
-  await click("#left .links .row .open", "Where to eat");
-  await title("Where to eat");
-});
-
 test("the pages are found by what they say", async () => {
   await press("/");
   await has(".places .small");

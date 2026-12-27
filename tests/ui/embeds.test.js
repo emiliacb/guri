@@ -107,6 +107,21 @@ test("what is shown is as wide as a code of the page, and its own code is copied
   await mode("Preview");
 });
 
+test("the titles of a page that is shown inside another one are not titles of this one", async () => {
+  await click("#left .view-link .open", "Wiki");
+  guri.create("wiki/meals", "emilia");
+  guri.dispatch({ channel: guri.channelId("wiki/meals"), author: "emilia", content: { text: "## Monday\n\n![[Recipes]]" } });
+  await click("#left .links .open", "Meals");
+  await has(".wiki .embed h2", "Oven");
+  expect(await value('document.querySelector(".outline").hidden')).toBe(true);
+  await save("wiki/meals", "## Monday\n\n![[Recipes]]\n\n## Friday");
+  const listed = () => value('[...document.querySelectorAll(".outline-title")].map((one) => one.textContent).join()');
+  for (const how of ["Preview", "Live preview", "Source", "Preview"]) {
+    await mode(how);
+    await until(async () => await listed() === "Monday,Friday", how);
+  }
+});
+
 test("nothing failed in the page", () => expect(errors).toEqual([]));
 
 test.skipIf(!findProgram())("in the window", async () => {
