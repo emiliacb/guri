@@ -55,7 +55,10 @@ test("two clicks give back the first width, and the arrows move the edge", async
   const at = await edgeOf("left");
   for (const clickCount of [1, 2]) for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount });
   await are("248,220");
-  await value('document.querySelector("#right .edge").focus()');
+  await until(async () => {
+    await press("Tab");
+    return value('document.activeElement.matches("#right .edge")');
+  }, "Tab gets to the edge");
   await press("ArrowLeft");
   await are("248,236");
   expect(await value('(({ role, ariaValueNow, ariaValueMin, ariaValueMax }) => [role, ariaValueNow, ariaValueMin, ariaValueMax].join())(document.querySelector("#right .edge"))')).toBe("separator,236,220,480");
