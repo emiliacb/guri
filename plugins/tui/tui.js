@@ -265,6 +265,7 @@ function openScreen(app, attach, { saved, save }) {
 
     const asking = navigation.asking();
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
+    center.seen(); // it goes to the heading of the link that was followed
     const view = center.shown();
     const field = small?.place && lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint);
     const label = field ? `${small.missing ? paint("4;31", field) : field}  ` : labelOf(asking ? "token" : app.titleOf(state.channel ?? state.to));
@@ -302,13 +303,15 @@ function openScreen(app, attach, { saved, save }) {
           item.chats.forEach(({ id, content: { child } }, i, { length }) => opened.push({ id, channel: child.id, start: rows.length - length + i, end: rows.length - length + i + 1 }));
         } else {
           const { id, person, content: { child, quote } } = message;
-          if (person && !child) asked.push({ start: rows.length + 1, rows: messageRows({ ...message, thread: undefined, content: { ...message.content, quote: undefined } }, width).slice(1) }); // always with the name
           const start = rows.length + 1;
           const isChosen = id === navigation.picked() || `message ${id}` === chosenId;
           const addresses = new Set(); // of its previews, which are asked for when it is near the screen
           const { text, links } = pagesPath(app) && !message.content.sticker ? markLinks(message.content.text ?? "") : {};
-          const own = messageRows(links?.size ? { ...message, content: { ...message.content, text } } : message, width, again && !isChosen, isChosen, (address) => { addresses.add(address); return titleNow(address); });
-          rows.push(...(links?.size ? linkRows(own, links, { pages: pagesOf(app), run: (link) => { center.follow(link.slice("link ".length)); redraw(); } }) : own));
+          const marked = links?.size ? { ...message, content: { ...message.content, text } } : message;
+          const linked = (own) => links?.size ? linkRows(own, links, { pages: pagesOf(app), run: (link) => { center.follow(link.slice("link ".length)); redraw(); } }) : own;
+          if (person && !child) asked.push({ start, rows: linked(messageRows({ ...marked, thread: undefined, content: { ...marked.content, quote: undefined } }, width).slice(1)) }); // always with the name
+          const own = messageRows(marked, width, again && !isChosen, isChosen, (address) => { addresses.add(address); return titleNow(address); });
+          rows.push(...linked(own));
           if (addresses.size) shown.push({ addresses, start, end: rows.length });
           if (child) opened.push({ id, channel: child.id, start, end: rows.length });
           if (message.content.text && !child) written.push({ id: `message ${id}`, author: message.author, named: Bun.stripANSI(textOf(rows[start])).indexOf(`@${message.author}`), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), text: safe(message.content.text) });

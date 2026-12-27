@@ -209,7 +209,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   function follow(link) {
     const { name, heading } = linkOf(link);
     const { pages = pagesOf(app), page: open } = shown() ?? {};
-    const page = name ? pages && pageOf(pages, name) : open;
+    const page = name ? pages && pageOf(pages, name) : open ?? pages?.find(({ channel }) => channel === state.channel);
     at = undefined;
     if (!page) return isMissing(pages, { name }) && create(name);
     wanted = heading ? { channel: page.channel, heading } : undefined;

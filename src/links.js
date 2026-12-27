@@ -95,14 +95,16 @@ export async function completeLink(app, words) {
 
 /** The same for a screen that draws them itself: what it returns gives the last ones that arrived, and draws again with the next. */
 export function createLinkWords(app, redraw) {
-  let asked;
+  let asked = {};
   let options = [];
 
   return (words) => {
-    if (words === asked) return options;
-    asked = words;
-    completeLink(app, words).catch(() => ({})).then((found) => {
-      if (asked !== words) return;
+    const { channel } = app.state; // a link without a page is of the one that is open
+    if (words === asked.words && channel === asked.channel) return options;
+    if (words === undefined || channel !== asked.channel) options = [];
+    const now = asked = { words, channel };
+    if (words !== undefined) completeLink(app, words).catch(() => ({})).then((found) => {
+      if (asked !== now) return;
       options = found.options ?? [];
       redraw();
     });

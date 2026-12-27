@@ -261,6 +261,26 @@ test("the headings of a page go to their place, and below it is who links to it"
   await sees("museums 0.");
 });
 
+test("a link goes to its heading, from a page and from a message, and the copy of one that stays at the top has only its words", async () => {
+  const channel = guri.channelId("wiki/museums");
+  const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: `Sleep at [[lisbon trip#Hotel|the hotel]].\n\n${page.body.text}`, from: page.body.from }, { person: "emilia" });
+  await sees("Sleep at the hotel.");
+  await click("the hotel");
+  await sees("hotel 3.");
+  expect(seen()).not.toContain("flight 39.");
+  await press("#sales\r");
+  await goes("#sales");
+  await say(guri, `fly [[lisbon trip#Flights|soon]]\n${Array.from({ length: 60 }, (_, i) => `line ${i}`).join("\n")}`, "sales", "emilia");
+  await sees("line 59");
+  await until(() => /fly soon[^]*… \+/.test(seen()), () => `the copy:\n${seen()}`);
+  expect(seen()).not.toContain("[[");
+  await click("soon");
+  await sees("flight 3.");
+  await press("#wiki/museums\r");
+  await sees("Sleep at");
+});
+
 test("the pages are found by what they say", async () => {
   await press("/");
   await sees("Enter goes");

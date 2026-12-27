@@ -231,6 +231,12 @@ test("a link goes to its heading when its page is there, also from a message", a
   center.follow("trip#none");
   app.state.channel = 6;
   expect(seen()).toBeUndefined();
+  Object.assign(app, { messages: () => [] });
+  const { view } = app;
+  app.view = (path) => path === "GET /wiki" ? { loaded: true, ...readView({ kind: "list" }) } : view(path);
+  center.follow("#food"); // from a conversation of a page
+  expect(did.at(-1)).toBe("go 6");
+  app.view = view;
   center.follow("New one#x");
   expect(did.at(-1)).toBe('POST /wiki/pages {"name":"New one"}');
   data["GET /wiki"] = wiki;

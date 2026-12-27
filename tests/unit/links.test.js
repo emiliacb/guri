@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { completeLink, headingAt, headingsOf, linksIn, splitLinks, withoutLinks } from "../../src/links.js";
+import { completeLink, createLinkWords, headingAt, headingsOf, linksIn, splitLinks, withoutLinks } from "../../src/links.js";
 
 test("a link says its page, its heading and the words that are seen, and one in a code is not a link", () => {
   expect(linksIn("[[Rome]] [[ rome/Hotels # Near the river |the hotels ]] [[#Food]] `[[no]]`\n```\n[[no]]\n```\n[[ ]")).toEqual([
@@ -36,4 +36,22 @@ test("a link is completed with the pages, the headings of one after its #, and n
   expect(await completeLink(app, "Hotels#Far|the f")).toEqual({ title: "Text shown", text: "Hotels" });
   expect([await inserts("Mañana#"), await inserts("none#"), await inserts("none|x")]).toEqual([[], [], []]);
   expect(await completeLink({ ...app, views: () => [] }, "hot")).toEqual({ options: [] });
+});
+
+test("the options of a link that ended, or of another page, are not the ones of the next", async () => {
+  let pages = [{ title: "One", channel: 1, link: "one", also: [], where: "" }, { title: "Two", channel: 2, link: "two", also: [], where: "" }];
+  const app = { state: { channel: 1 }, views: () => [{ kind: "pages", path: "GET /wiki" }], view: () => ({ pages }), call: async (_, { of }) => ({ text: `# of ${of}` }) };
+  const optionsFor = createLinkWords(app, () => {});
+  const titles = async (words) => {
+    const before = optionsFor(words).map(({ title }) => title);
+    await Bun.sleep(0);
+    return [before, optionsFor(words).map(({ title }) => title)];
+  };
+  expect(await titles("#")).toEqual([[], ["of 1"]]);
+  app.state.channel = 2;
+  expect(await titles("#")).toEqual([[], ["of 2"]]);
+  expect(await titles("o")).toEqual([["of 2"], ["One", "Two"]]);
+  optionsFor(undefined);
+  pages = pages.slice(1);
+  expect(await titles("o")).toEqual([[], ["Two"]]);
 });

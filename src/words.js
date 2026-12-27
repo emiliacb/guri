@@ -37,9 +37,10 @@ export function wordsFor(app, field, { hides = [] } = {}) {
 
 const FITS = 5; // the pages that are shown at once
 
-/** The link to a page that is being typed, with the cursor `at` that place of the text, and what `optionsFor` its words. What it returns is like that of wordsFor(). */
+/** The link to a page that is being typed, with the cursor `at` that place of the text, and what `optionsFor` its words, which are undefined where there is no link. What it returns is like that of wordsFor(). */
 export function linksFor(optionsFor, text, at) {
   const [typed, words] = /^[^[\]\n]*\]\]/.test(text.slice(at)) ? [] : text.slice(0, at).match(/\[\[([^[\]\n]*)$/) ?? [];
-  const items = typed === undefined ? [] : optionsFor(words).slice(0, FITS).map(({ title, text: help, insert }) => ({ word: `[[${insert}]]`, title, help, space: false }));
+  const found = optionsFor(words);
+  const items = typed === undefined ? [] : found.slice(0, FITS).map(({ title, text: help, insert }) => ({ word: `[[${insert}]]`, title, help, space: false }));
   return { items, typed, choosing: items.length > 0 };
 }
