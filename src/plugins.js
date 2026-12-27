@@ -73,19 +73,6 @@ export class Plugins {
     return import(join(this.folderOf(name), `${name}.js`));
   }
 
-  /** @returns {Promise<Function>} */
-  async functionOf(plugin, name) {
-    const { [name]: run } = await this.load(plugin);
-    if (typeof run !== "function") throw new guri.Fatal(`the plugin ${plugin} does not export ${name}`);
-    return run;
-  }
-
-  /** So the next load() of a plugin reads its files again. The others keep what they know. */
-  forgetOne(name) {
-    const folder = join(realpathSync(this.own), name) + sep;
-    for (const path of Object.keys(require.cache)) if (path.startsWith(folder)) delete require.cache[path];
-  }
-
   /** So the next load() reads the files again, and the ones that the screens share too. */
   async forget() {
     const folders = this.names().map((name) => this.folderOf(name) + sep);
@@ -121,7 +108,7 @@ export class Plugins {
       return Object.entries(paths).map(([path, one]) => {
         const facts = typeof one === "string" ? { function: one } : one;
         if (typeof facts?.function !== "string" && !facts?.help) throw new Error(`"${path}" has to be a path with the name of the function that does it`);
-        return { ...facts, path, plugin, uses: about?.uses };
+        return { ...facts, path, plugin, uses: about?.uses ?? [] };
       });
     } catch (error) { throw new guri.Fatal(`plugin.json of ${plugin}: ${error.message}`); }
   });

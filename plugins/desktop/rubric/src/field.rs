@@ -704,7 +704,7 @@ fn line<S: HasField>(field: &Field, index: usize, places: &Places, colors: &Colo
     if shows_cursor {
         words.highlights.push(TextHighlight::caret(cursor, colors.accent));
     }
-    let mut line = words.draw(note.lines[index].id.to_string(), &whole, &theme, colors).w_full();
+    let mut line = words.draw(note.lines[index].id.to_string(), &whole, &theme, colors).w_full().max_w(if whole.fill.is_some() { f32::INFINITY } else { theme.widest });
     for (at, sign) in signs {
         let (width, drawn) = draw_sign(sign, theme.size, colors);
         line = line.inline(at, InlineBox::new(width, theme.size).align(InlineAlign::TextCenter), drawn);

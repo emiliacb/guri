@@ -288,7 +288,7 @@ test("a plugin knows when a bot starts to work, and neither waits for it nor bre
 
 test("plugins add to the environment of the commands, and a secret is not in what they print", async () => {
   const dir = createData();
-  const add = (name, value) => addPlugin(dir, name, `export const env = async (_, { before, bot, person }) => { const { env, secrets } = await before(); return { env: { ...env, ${name.toUpperCase()}: ${value} }, secrets: [...secrets, "SECRET-" + person] }; };`, { "bash/env": "env" });
+  const add = (name, value) => addPlugin(dir, name, `export const env = async (_, { call, bot, person }) => { const { env, secrets } = await call('bash/env'); return { env: { ...env, ${name.toUpperCase()}: ${value} }, secrets: [...secrets, "SECRET-" + person] }; };`, { "bash/env": "env" });
   add("far", '"SECRET-" + person');
   add("near", "bot");
   const guri = createGuri(dir);
@@ -326,9 +326,9 @@ test("a plugin knows who the owner is and the address of the gateway", async () 
 test("what a plugin does on its own starts with the gateway, and one that fails does not stop another", async () => {
   const dir = createData();
   addPlugin(dir, "broken", "export const open = () => { throw new Error('no'); };", { "service/broken/open": { function: "open", help: "fails" } });
-  addPlugin(dir, "clerk", "export const open = (_, { guri }) => { guri.dispatch({ channel: guri.channelId('terminal'), author: 'emilia', content: { text: 'I am open', mark: 1 } }); };", { "service/clerk/open": { function: "open", help: "writes" } });
+  addPlugin(dir, "clerk", "import { writeFileSync } from 'node:fs'; export const open = (_, { dir }) => { writeFileSync(dir + '/open', ''); };", { "service/clerk/open": { function: "open", help: "writes" } });
   const guri = createGuri(dir);
   openServices(guri);
-  await until(() => guri.find("m.content ->> '$.mark' = 1").length);
+  await until(() => existsSync(join(dir, "open")));
   close(guri);
 });

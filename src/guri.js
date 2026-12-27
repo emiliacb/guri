@@ -206,12 +206,9 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 
 /**
- * Something that guri does. The function of a provider, or of a plugin with `uses`, runs in another process, as programs.js says. The one of another path gets in `who` a `call(path, input)` that runs another path for the same one
- * who asks, `guri`, the program itself, for what no path does, `before(input)`, the path that it replaced, `dir`, the folder of the data, `owner`, the name of the first person, `url`, the address of
- * the gateway for a browser if it has one, `key`, the API key that the path says it needs, and
- * `settings`, what config.json has in `plugins` under the name in `when`.
+ * Something that guri does. What a plugin does runs in its program, as programs.js says: its `who` has what fits in JSON, a `call(path, input)`, and in `settings` what config.json has under the name in `when`.
  * @typedef {object} Path
- * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, a "bot" uses it as a tool, or with `call`, and a "plugin" while it does something. Without it, only the code of guri and of the plugins
+ * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, a "bot" uses it as a tool, or with `call`, and a "plugin" while it does something. Without it, only the code of guri, and the plugin that has it
  * @property {string} [direct] for a route: what a person writes in a screen to ask for it, like "roll sides?". It is not a command, because the answer of one stays in the channel
  * @property {string} [slash] its name as a /command, which a person writes. People ask a bot for the rest, so it is for what a bot cannot do or what is faster to write
  * @property {string} [as] its name as a tool of a bot
@@ -399,7 +396,7 @@ export class Guri extends Db {
     });
   }
 
-  /** Runs a path for the code of guri or of a plugin, which can run them all. `who` is in whose name. */
+  /** Runs a path for the code of guri, which can run them all. `who` is in whose name. */
   call(path, input = {}, who = {}) {
     const found = this.paths.get(path);
     if (!found) throw new Fatal(`there is no ${path}`);

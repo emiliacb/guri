@@ -2,8 +2,8 @@
  * Everything that guri does for somebody who asks is a path, and the ones of the core are here. The key of a path that can be asked
  * for from outside is its route, like "PATCH /channels/:channel": a screen or a script requests it over HTTP, a person writes the few
  * ones with `slash` as a /command, a bot uses the ones with `as` as tools, and reaches the rest of its own with `call`. A key without a method, like
- * program/run, is not a route: it can still be a command or a tool, and the code of guri and of the plugins runs any of them with
- * guri.call(). A plugin adds its own, or replaces one of these, in its plugin.json.
+ * program/run, is not a route: it can still be a command or a tool, and the code of guri runs any of them with guri.call(), and a
+ * plugin the ones that its `uses` names. A plugin adds its own, or replaces one of these, in its plugin.json.
  *
  * What a route names with a colon comes in the input with the rest, whoever asks. Who asks comes from the session or from the turn,
  * never from the input, and each path checks what they can do: what a person reads and changes is decided here, never by a screen.

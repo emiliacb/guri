@@ -37,7 +37,7 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
       const path = pattern.replace(/:(\w+)/g, (_, name) => {
         const value = rest[name];
         delete rest[name];
-        return encodeURIComponent(value);
+        return value === undefined ? ":" : encodeURIComponent(value); // a value is encoded, so it is never one
       });
       const query = new URLSearchParams(Object.entries(rest).filter(([, value]) => value !== undefined)).toString();
       const response = await request(method, method === "GET" && query ? `${path}?${query}` : path, method === "GET" ? undefined : JSON.stringify(rest));
