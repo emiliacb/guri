@@ -51,7 +51,7 @@ test("a page is written in its place, and is read with its links", async () => {
   expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
   await type("lost"); // there is nowhere to write
   expect(await value('document.querySelector("#field").value')).toBe("");
-  await has(".mode", "Edit");
+  await has(".mode[aria-label=Edit]");
   await adds("We go to [[Lisbon trip]] in `[[code]]`");
   await has(".part", "We go to Lisbon trip in [[code]]");
   await gone(".wiki .quiet", "Nothing here yet");
@@ -256,10 +256,10 @@ test("the keys are in the page", async () => {
   await press("e", "e");
   await press("c", "c");
   await Bun.sleep(100);
-  await has(".mode", "Edit");
+  await has(".mode[aria-label=Edit]");
   expect(await value('document.activeElement.matches(".writer > .rubric")')).toBe(false);
   await mode("Source");
-  await click(".wiki h1");
+  await press("Escape"); // nothing is chosen
   await press("ArrowDown");
   await press("Enter", "\r");
   await until(() => value('document.activeElement.matches(".writer > .rubric")'), "the field has the keys");
@@ -277,7 +277,7 @@ test("a letter does nothing on a page, and neither a click nor a letter draws a 
   await click("#left .row .open", "Prices");
   await title("Prices");
   await click(".wiki h1");
-  const seen = () => value('[document.querySelectorAll(".wiki .chosen").length, document.querySelector(".mode").textContent, document.activeElement.matches(".writer > .rubric"), document.body.innerText.includes("copied")]');
+  const seen = () => value('[document.querySelectorAll(".wiki .chosen").length, document.querySelector(".mode").ariaLabel, document.activeElement.matches(".writer > .rubric"), document.body.innerText.includes("copied")]');
   const before = await seen();
   expect(before[0]).toBe(0);
   for (const letter of "abcdefghijklmnopqrstuvwxyz") await press(letter, letter);
@@ -353,7 +353,8 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   const down = read.line[1] - isRead.line[1] - await value('document.querySelector(".page-bar").offsetHeight');
   expect(down).toBeGreaterThan(0);
   expect(down).toBeLessThan(9);
-  expect({ ...read, line: isRead.line }).toEqual(isRead);
+  expect(read.title[1] - isRead.title[1]).toBe(read.line[1] - isRead.line[1]); // the bar is over the title
+  expect({ ...read, title: isRead.title, line: isRead.line }).toEqual(isRead);
   for (const how of ["Source", "Live preview"]) {
     await writes(how);
     expect(await seen()).toEqual(read);

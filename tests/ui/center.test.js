@@ -283,10 +283,23 @@ test("the titles of a page are at its right, or behind a row over its text, and 
     for (let i = 0; i < 40 && !seen().includes("≡"); i++) await terminal.wheel(/(old|new) \d+\./.exec(seen())[0], { down: false });
   };
   await top();
+  const buttons = () => seen().split("\n").find((row) => /Edit +≡/.test(row))?.indexOf("≡");
+  const open = buttons();
   await click("≡"); // closes the list at its side
   await until(() => !seen().includes("On this page"));
+  expect(buttons()).toBeGreaterThan(open); // the text has the columns of the list
   await click("≡");
   await sees("On this page");
+  await click("Edit"); // while it is written, its title gets another name in its place
+  await sees("Cancel");
+  await click("Museums", { after: "│ " });
+  await press("\x15", "halls\r");
+  await until(() => /│ Halls +Cancel/.test(seen()), () => `the new name over the text:\n${seen()}`);
+  await click("Halls", { after: "│ " });
+  await press("\x15", "Museums\r");
+  await until(() => /│ Museums +Cancel/.test(seen()), () => `the old name again:\n${seen()}`);
+  await click("Cancel");
+  await sees("Edit");
   await click("Old", { after: "On this page" });
   await sees("▎Old");
   await click("New", { after: "▎Old" });
