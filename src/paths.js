@@ -28,7 +28,7 @@ import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
 import { resetPaths } from "./reset.js";
 import { textOf } from "./loop.js";
-import { seenBy } from "./rows.js";
+import { partOf, seenBy } from "./rows.js";
 import { savePicture } from "./pictures.js";
 import { search } from "./search.js";
 import { withoutSpaces } from "./secrets.js";
@@ -252,18 +252,16 @@ export function createPaths(guri) {
       },
     },
     "GET /messages": {
-      by: "person bot", as: "read", params: ["channel?", "after?", "before?", "q?"],
+      by: "person bot", as: "read", params: ["channel?", "after?", "before?", "around?", "q?"],
       tool: { params: ["channel?", "q?"], help: "Reads the last messages of a channel, like terminal/trip, or of the one where you are if you do not say which. With q it looks for words in the old messages that can be used here, also the ones before a summary." },
-      help: `the messages that you can read, of a channel or of all of them, oldest first: the last ${PAGE}, or the ones after or before an id, or the ones that have q in their text`,
-      run({ channel, after, before, q }, who) {
+      help: `the messages that you can read, of a channel or of all of them, oldest first: the last ${PAGE}, or the ones after, before or around an id, or the ones that have q in their text`,
+      run({ channel, after, before, around, q }, who) {
         if (who.tool) return q ? recall(q, who) : recent(channel, who);
         const { person } = who;
         const id = channel && guri.enter(channel, person);
         const seen = seenBy(guri, person);
         if (q) return seen.search(q, { channel: id, after: Number(after) || undefined, before: Number(before) || undefined, most: PAGE });
-        const wanted = [["c.id = ?", id], ["m.id > ?", after && Number(after)], ["m.id < ?", before && Number(before)]].filter(([, value]) => value !== undefined && value !== "");
-        const rows = seen.messages(wanted.map(([where]) => where).join(" AND ") || "TRUE", ...wanted.map(([, value]) => value));
-        return after ? rows.slice(0, PAGE) : rows.slice(-PAGE);
+        return partOf(seen, id, { after, before, around }, PAGE);
       },
     },
     "GET /preview": { by: "person", params: ["of"], help: "what an address on the internet shows, which a plugin reads: { card }, with null if it shows nothing", run: async ({ of }, who) => await [...guri.paths.values()].find(({ previews }) => previews)?.run({ of: String(of) }, who) ?? { card: null } },
