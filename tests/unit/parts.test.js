@@ -3,15 +3,16 @@ import { beforeEach, expect, test } from "bun:test";
 import { arranged, changed, sidePartsOf } from "../../src/arrangement.js";
 import { createSidebars } from "../../src/sidebar.js";
 
-const views = [{ path: "GET /board", title: "Board", kind: "board", place: "center", short: "GET /board/short" }, { path: "GET /wiki", title: "Wiki", place: "center", kind: "pages", channel: "wiki" }, { path: "GET /notes", title: "Notes" }];
+const VIEWS = [{ path: "GET /board", title: "Board", kind: "board", place: "center", short: "GET /board/short" }, { path: "GET /wiki", title: "Wiki", place: "center", kind: "pages", channel: "wiki" }, { path: "GET /notes", title: "Notes" }];
 const lists = {
   "GET /board/short": { loaded: true, items: [{ id: 1, title: "To do", count: 4, actions: [] }] },
   "GET /notes": { loaded: true, items: [{ id: 1, title: "a note", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: 1 } }] }] },
   "GET /wiki": { loaded: true, items: [], pages: [{ channel: 3, title: "Home", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }] },
 };
-let app, sides, did, told, me, asked, answers;
+let views, app, sides, did, told, me, asked, answers;
 
 beforeEach(() => {
+  views = VIEWS;
   [did, told, asked] = [[], [], []];
   me = { name: "emilia", sidebars: { favorites: [6, 4] } };
   answers = true;
@@ -106,6 +107,45 @@ test("Undo puts all as it was, or only that part if another screen changed the r
   told[1].undo();
   await Bun.sleep(0);
   expect([heads("left"), heads("right")]).toEqual(["Board Wiki Notes Favorites Channels", "Agents Direct messages"]);
+});
+
+test("what another screen or a plugin that goes off changes in the middle neither breaks what is carried nor its Undo", async () => {
+  run("left", "part GET /wiki", "Together with Board");
+  await Bun.sleep(0);
+  run("left", "part GET /wiki", "To the right sidebar");
+  await Bun.sleep(0);
+  me = { ...me, sidebars: { ...me.sidebars, places: changed(me.sidebars.places, { part: "agents", side: "left", before: null }) } };
+  views = views.filter(({ title }) => title !== "Board");
+  const before = did.length;
+  told[1].undo();
+  expect(did.length).toBe(before); // the Board that it was with is off
+  sides.enter("left", "part GET /notes");
+  sides.press(" ");
+  sides.press("down");
+  expect(sides.sidebar("left").says).toBe("together with Favorites");
+  me = { ...me, sidebars: { ...me.sidebars, places: changed(me.sidebars.places, { part: "favorites", side: "hidden", before: null }) } };
+  const sent = did.length;
+  sides.press("enter");
+  expect([did.length, heads("left").includes("Notes")]).toEqual([sent, true]); // it stays where it was, and is not hidden with them
+  sides.enter("left", "part channels");
+  sides.press(" ");
+  sides.press("up");
+  views = [];
+  expect([sides.sidebar("left").carried, sides.press("enter")]).toEqual(["channels", true]);
+  views = VIEWS;
+  sides.enter("left", "part GET /board");
+  sides.press(" ");
+  views = [];
+  expect(sides.sidebar("left")).toMatchObject({ held: false, carried: undefined });
+  expect(sides.press("down")).toBe(true);
+});
+
+test("Undo leaves the parts of a plugin that is off where they were", async () => {
+  me.sidebars.places = { left: [["GET /off", "channels"], ["direct"]], right: [["agents"]], hidden: [] };
+  run("left", "part direct", "Hide");
+  await Bun.sleep(0);
+  told[0].undo();
+  expect(JSON.parse(did.at(-1).slice("PUT /sidebars ".length)).places.left).toContainEqual(["GET /off", "channels"]);
 });
 
 test("what the gateway refuses goes back, and what is new in a part that is folded is a mark in its title", async () => {

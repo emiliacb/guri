@@ -253,7 +253,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const chosen = focused ? [found, current, 0].find((one) => one >= 0 && one < rows.length) ?? -1 : -1;
     return {
       groups, tabs: [], rows, focused, current, chosen, onBar: false, note: "", failed: false, isShort: groups.some(({ isShort }) => isShort), asks: rows.some(({ naming }) => naming),
-      held: focused && Boolean(side.held), carried: parts.carried()?.id, says: focused ? side.says ?? "" : "",
+      held: focused && found >= 0 && Boolean(side.held) && (rows[found].apart !== "part" || Boolean(parts.carried())), carried: parts.carried()?.id, says: focused && found >= 0 ? side.says ?? "" : "",
     };
   }
 
