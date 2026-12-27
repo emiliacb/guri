@@ -10,7 +10,7 @@ import { phone } from "./phone.js";
 import { signs } from "./shortcuts.js";
 import { withHint } from "./tooltip.js";
 
-const ICONS = { profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders" };
+const ICONS = { profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", agents: "bot", people: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 
 /** The sections with a title over the ones that share it. */
 const rowsOf = (sections) => sections.flatMap((section, i) => [...(section.part === sections[i - 1]?.part ? [] : [{ name: `part/${section.part}`, part: section.part }]), section]);
