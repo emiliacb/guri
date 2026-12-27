@@ -65,8 +65,11 @@ test("the filters open beside the columns, say how many are on, and are the ones
   await gone(".goal-card", "header");
   await has(".filter-bar .seen", "1 of 2");
   await click("#filters .choice", "Between two dates");
+  await has(".date:not(.out)", "10");
+  await value('[...document.querySelectorAll(".date:not(.out)")].find((one) => one.textContent === "10").focus()');
   await click(".date:not(.out)", "10");
   await has(".note-center", "No chat fits these filters.");
+  expect(await value('document.activeElement.matches(".date.limit") && document.activeElement.textContent')).toBe("10");
   await until(async () => Bun.deepEquals(globalThis.chosenForTests.agents, ["helper"]) && typeof globalThis.chosenForTests.active === "object", "they are kept");
   await click(".note-center .button", "Clear");
   await has(".goal-card", "header");
@@ -90,6 +93,31 @@ test("a card is ordered by hand inside its column", async () => {
   await mouse("mouseReleased", { ...to, y: to.y - 5 });
   await until(async () => await order() === "header,prices", "the other order");
   await until(() => globalThis.chosenForTests.sort === "hand", "it is kept");
+  Object.assign(globalThis.chosenForTests, { sort: "last" });
+  columnOf[2] = 1;
+  guri.onRefresh("GET /board");
+  await has(".board section:nth-child(2)", "header");
+});
+
+test("a card that an event moves while it is dragged is still the same one", async () => {
+  Object.assign(globalThis.chosenForTests, { sort: "hand", hand: [2, 1] });
+  guri.onRefresh("GET /board");
+  await still();
+  const from = await placeOf("header");
+  await mouse("mousePressed", from);
+  await mouse("mouseMoved", { ...from, y: from.y - 20 });
+  columnOf[2] = 0;
+  guri.onRefresh("GET /board");
+  await has(".board section:nth-child(1)", "header");
+  await still();
+  const over = await placeOf("prices"); // where the card already is, right before this one
+  await mouse("mouseMoved", over);
+  await gone(".line-over");
+  await mouse("mouseReleased", over);
+  await gone(".carried");
+  expect(await value('[...document.querySelectorAll(".board section:nth-child(1) .goal-card b")].map((one) => one.textContent).join()')).toBe("header,prices");
+  expect(await value('document.querySelectorAll(".taken, .line-under").length')).toBe(0);
+  expect(globalThis.chosenForTests.hand).toEqual([2, 1]);
   Object.assign(globalThis.chosenForTests, { sort: "last" });
   columnOf[2] = 1;
   guri.onRefresh("GET /board");
