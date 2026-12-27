@@ -33,7 +33,6 @@ function cardNode(app, { id, name, status, count, last }, { who, opened, author,
     row({ pl: 8 }, icon("chevron-right", { size: 15 }))));
 }
 
-const isAsked = ({ person, content }) => person && !content.child;
 
 /** How one that stays looks when it is small: its name and the first line of what it says, as high as in the page, and where a click takes. */
 function staying(app, { id, author, at, waiting, content: { text: said, images, sticker, quote } }, again, top) {
@@ -47,7 +46,7 @@ function staying(app, { id, author, at, waiting, content: { text: said, images, 
   return { small, top, face, do: ["center message", id], swaps: Boolean(again || quote || images?.length || sticker || /^\s*(```|\||#|>|[-*] |\d+\. )/.test(said)) };
 }
 
-function messageNode(app, message, again, { picked, chosen, edits, peek, chats, top, busyWith }) {
+function messageNode(app, message, again, { asked, picked, chosen, edits, peek, chats, top, busyWith }) {
   const { id, person, author, at, thread, content: { system, child, text: said, images, sticker, quote } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
@@ -66,7 +65,7 @@ function messageNode(app, message, again, { picked, chosen, edits, peek, chats, 
   const words = chats ? [chats] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
     quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), where && text(where, { size: 12, color: "quiet" }),
   ].map(faded).concat(taking || acts);
-  const asked = isAsked(message); // apart from what is before, edited or not: else it is mounted again
+  // `asked` puts it apart from what is before, edited or not: else it is mounted again
   const passes = { asked, ...(asked && !edits.isOn(message) && { stays: staying(app, message, again, top) }) };
   if (again) return col({ pt: 10, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, waits, faded(text(clock(at), { size: 11, line: 23, tabular: true, color: "quiet", hovered: true, help: new Date(at).toLocaleString("en-GB") })), ring, words));
   return col({ pt: 14, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, waits, alone ? undefined : faded(faceNode(`face ${id}`, author, avatar(app, author, 34))), ring,
@@ -118,12 +117,12 @@ function sections(nodes) {
 export function threadTree(app, messages, { picked, chosen, size, far, top, edits, open, peek, busyWith }) {
   const work = app.work(app.state.channel);
   const items = withChats(threadOf(messages, Boolean(work)));
-  const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, chats, at }) => {
+  const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, asks, chats, at }) => {
     if (type === "day") return line(dayName(at), key);
     if (type === "cleared") return line("Agents start fresh from here", key);
     if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", false, undefined, faceNode("face now", work.bot, avatar(app, work.bot, 34)), faceNode("name now", work.bot, text(work.bot, { size: 15, line: 20.25, weight: 600 })), part("work")));
     const cards = chats && chatsNode(app, chats.map((one) => one.content.child), { key: `chats ${message.id}`, open: open(`chats ${message.id}`), picked: chats.find((one) => one.id === picked)?.content.child.id });
-    return messageNode(app, message, again, { picked, chosen, edits, peek, chats: cards, top, busyWith });
+    return messageNode(app, message, again, { asked: asks, picked, chosen, edits, peek, chats: cards, top, busyWith });
   });
   const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
   const machines = quietOf(app).length > 0 && part("machines");

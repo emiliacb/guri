@@ -316,7 +316,7 @@ function openScreen(app, attach, { saved, save }) {
           const { text, links } = pagesPath(app) && !message.content.sticker ? markLinks(message.content.text ?? "") : {};
           const marked = links?.size ? { ...message, content: { ...message.content, text } } : message;
           const linked = (own) => links?.size ? linkRows(own, links, { pages: pagesOf(app), run: (link) => { center.follow(link.slice("link ".length)); redraw(); } }) : own;
-          if (person && !child) asked.push({ start, rows: linked(messageRows({ ...marked, thread: undefined, content: { ...marked.content, quote: undefined } }, width).slice(1)) }); // always with the name
+          if (item.asks) asked.push({ start, rows: linked(messageRows({ ...marked, thread: undefined, content: { ...marked.content, quote: undefined } }, width).slice(1)) }); // always with the name
           const chosenCode = chosenId?.startsWith(`code ${id} `) ? Number(chosenId.split(" ")[2]) : undefined;
           const own = messageRows(marked, width, again && !isChosen, isChosen, (address) => { addresses.add(address); return titleNow(address); }, chosenCode);
           if (!child) codes.push(...(own.codes ?? []).map((code, i) => ({ id: `code ${id} ${i}`, start: rows.length + code.start, end: rows.length + code.end })));
