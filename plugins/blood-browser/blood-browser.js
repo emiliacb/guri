@@ -22,7 +22,7 @@ export async function open({ url, steps = "/markdown" }, { call }) {
   const input = `${[steps, "/quit"].flat().join("\n")}\n`;
   const { output, code, stopped } = await call("program/run", { command: ["/bin/bash", "-c", SCRIPT, "bash", url], input, seconds: SECONDS, maxChars: MAX_BYTES + 1 });
   const long = Buffer.byteLength(output) > MAX_BYTES;
-  const said = long ? `${output.slice(0, MAX_BYTES).trimEnd()}\n[cut: ask for fewer things at a time, or for a part, like /markdown selector=main]` : output.trimEnd();
+  const said = long ? `${output.slice(0, MAX_BYTES).trimEnd()}\n[cut: ask for a part, like /markdown selector=main, or for fewer things at a time]` : output.trimEnd();
   const ending = stopped ? `[stopped after ${stopped} s]` : code ? `[ended with code ${code}]` : "";
   return [said, ending].filter(Boolean).join("\n") || "(no output)";
 }
