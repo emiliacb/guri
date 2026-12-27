@@ -14,6 +14,7 @@
   "host/computer/list": { "function": "listFar", "help": "what the container of each bot does in the computers", "when": "computers" },
   "host/computer/place": { "function": "placeFar", "help": "what a bot has to know of its container in a computer", "when": "computers" },
   "host/computer/people": { "function": "peopleFar", "help": "who added a computer", "when": "computers" },
+  "computers/reset": { "function": "resetComputers", "help": "forget the computers of the other people, when guri starts from zero" },
   "person/removed": { "function": "personRemoved", "when": "computers" },
   "GET /computers": { "function": "options", "by": "person", "settings": "accounts", "help": "your computers where agents can run", "when": "computers" },
   "POST /computers/codes": { "function": "addCode", "by": "person", "help": "a code to add a computer, which works once", "when": "computers" },

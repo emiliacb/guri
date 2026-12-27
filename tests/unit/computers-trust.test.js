@@ -93,6 +93,19 @@ test("without access a token is worth nothing, also if the plugin was not told",
   end(guri);
 });
 
+test("starting from zero ends the computers of the other people", async () => {
+  const guri = openGateway();
+  const [mine, hers] = [await fake(guri, "emilia"), await fake(guri, "ana")];
+  await guri.call("computers/reset", { owner: "emilia" });
+  expect(await refused(guri, hers.token)).toEqual([401, 401]);
+  expect(await mine.say([])).toBe(200);
+  expect((await listed(guri, "emilia")).map(({ title }) => title)).toEqual(["fake"]);
+  // The page of the settings with the computers takes the ones of this plugin too.
+  expect(JSON.stringify(await guri.call("GET /settings", {}, { person: "emilia" }))).toContain("My computer");
+  await Promise.all([mine.close(), hers.close()]);
+  end(guri);
+});
+
 test("the owner sees the computers of everybody and can disconnect them, and nobody else can", async () => {
   const guri = openGateway();
   const [hers, theirs] = [await fake(guri, "emilia"), await fake(guri, "ana")];

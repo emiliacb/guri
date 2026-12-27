@@ -7,6 +7,7 @@
  * Whoever has it reads all of the turns that run there and can answer anything for them, so what it says is not trusted.
  * computers.json, in the folder of the data, has them with the hash of their token, and in which one the files of each agent are.
  */
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal, readJson, writeWhole } from "guri";
 import { MAX_ERRORS, describe } from "./containers.js";
@@ -119,6 +120,14 @@ export async function personRemoved({ name }, who) {
   if (!gone.length) return;
   disconnect(who.dir, gone);
   await changed(who);
+}
+
+/** computers/reset. The other people are gone, and one who comes later with the same name must not get their computers. */
+export function reset({ owner }, { dir }) {
+  if (!existsSync(join(dir, "computers.json"))) return;
+  for (const [code, one] of codes) if (one.dir === dir && one.person !== owner) codes.delete(code);
+  disconnect(dir, memoryOf(dir).computers.filter((one) => one.person !== owner));
+  save(dir, { computers: memoryOf(dir).computers.map(({ machines, ...one }) => one), places: {} });
 }
 
 /** GET /computers, for the settings. */
