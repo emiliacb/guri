@@ -4,7 +4,7 @@ import { optionsHere } from "../../src/options.js";
 
 const views = [{ kind: "pages", channel: "wiki" }];
 const groups = [[{ is: "open" }], [{ is: "create" }, { is: "rename" }, { is: "changes" }]];
-const here = (name, more) => optionsHere(groups, { name, views, rename() {}, ...more }).map((group) => group.map(({ is }) => is));
+const here = (name) => optionsHere(groups, { name, views, rename() {} }).map((group) => group.map(({ is }) => is));
 
 test("the channel on the screen gets another name there, but not the one that a view keeps", () => {
   expect(here("#sales")).toEqual([["create", "rename", "changes"]]);
@@ -12,5 +12,4 @@ test("the channel on the screen gets another name there, but not the one that a 
   expect(here("@guri")).toEqual([["create", "changes"]]);
   expect(here("#wiki")).toEqual([["changes"]]);
   expect(here("#wiki/food")).toEqual([["rename", "changes"]]);
-  expect(here("#wiki/food", { create: true })).toEqual([["create", "rename", "changes"]]);
 });

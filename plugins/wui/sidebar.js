@@ -64,6 +64,16 @@ function updateHeader(node, { title, folded, count, bottom }) {
 /** A view that opens in the center. */
 const linkNode = ({ icon: name, title }) => element("div", "view-link", button("open", "open", element("span", "lead", icon(name, { size: 16 })), element("span", "name", title)), newsDot());
 
+/** The button that makes a page, on the link that has the pages below. */
+const addNode = () => withHint(button("adds", "act", icon("plus", { size: 15 })), "New page");
+
+/** Gives the link its button, or takes it away. */
+function updateAdd(node, adds) {
+  const add = node.querySelector("ui-tooltip-trigger");
+  if (!adds) add?.remove();
+  else if (!add) node.append(addNode());
+}
+
 /** What is above the channels, and above the private conversations. */
 function sectionNode({ section, title, hint, start }, on) {
   const write = button("seek", "act", icon("plus", { size: 15 }));
@@ -131,6 +141,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   let shown; // what navigation.sidebar() said last
   const adding = createNaming(on.redraw); // a channel `inside` another one
   let attended; // the field that already has the keys
+  let naming; // the one of a page
   let held; // the row that is dragged
   let dropped = false;
 
@@ -187,18 +198,42 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
 
   /** What is over the channels and below them, which the keys choose too. */
   function drawApart({ rows: all, chosen, current }) {
-    keep(links, all.filter(({ apart }) => apart === "link"), {
-      key: ({ id }) => id,
-      make: linkNode,
+    const how = {
+      key: keyOf,
+      make(row) {
+        if (row.tree) return element("div", "tree");
+        if (row.naming) return element("div", "row naming", smallField(row.naming, navigation));
+        return row.apart === "link" ? linkNode(row) : channelNode();
+      },
       update(node, row) {
-        const isOpen = all.indexOf(row) === current;
+        if (row.tree) return keep(node, row.tree, how); // only the pages scroll, between the views that are over and below them
+        const at = all.indexOf(row);
         node.row = row;
+        node.style.setProperty("--depth", row.depth ?? 0);
+        if (row.naming) return;
+        const isOpen = at === current;
         node.classList.toggle("current", isOpen);
         node.firstChild.ariaCurrent = isOpen ? "page" : null;
-        node.lastChild.hidden = !row.news;
+        if (row.apart === "page") {
+          updateChannel(node, row, app);
+          node.classList.toggle("chosen", at === chosen);
+          if (row.starts) node.dataset.starts = row.starts;
+          else delete node.dataset.starts;
+          return;
+        }
+        node.querySelector(".news").hidden = !row.news;
+        updateAdd(node, row.adds);
       },
-    });
-    for (const node of [...links.children, nav.querySelector(".me")]) node?.classList.toggle("chosen", (node.row?.id ?? "me") === all[chosen]?.id);
+    };
+    const views = all.filter(({ apart }) => apart === "link");
+    const pages = all.filter(({ apart }) => apart === "page");
+    if (pages.length) views.splice(views.findIndex(({ adds }) => adds) + 1, 0, { id: "tree", tree: pages });
+    keep(links, views, how);
+    for (const node of [...links.querySelectorAll(".view-link"), nav.querySelector(".me")]) node?.classList.toggle("chosen", (node.row?.id ?? "me") === all[chosen]?.id);
+    const field = links.querySelector(".small");
+    if (field && field !== naming) attend(field);
+    naming = field;
+    if (isNew(links, "chosen", all[chosen]?.apart === "page" && all[chosen].id)) links.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
   }
 
   /** The rows, with the ones that only the page has: the titles, and the field for a new channel. */
@@ -301,9 +336,16 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     navigation.click(where, id);
   }
 
-  links.addEventListener("click", ({ target }) => {
-    const { row } = target.closest(".view-link") ?? {};
-    if (row) openView(row.id);
+  links.addEventListener("click", (event) => {
+    const { row } = event.target.closest(".view-link, .row") ?? {};
+    const act = event.target.closest("button")?.act;
+    if (act === "open" && row) openView(row.id);
+    else if (act !== "adds") press(event);
+    else {
+      on.taken();
+      row.adds();
+      on.redraw();
+    }
   });
 
   const click = {
@@ -335,6 +377,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     region.addEventListener("click", press);
     region.addEventListener("contextmenu", ask);
   }
+  links.addEventListener("contextmenu", ask);
 
   /** The rows that have a place, without the ones that only the page has. */
   const placed = () => [...rows.children].filter(({ row }) => !row.page && !row.does);
@@ -409,6 +452,8 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     chosen: () => nav.querySelector(".chosen:not(.tab)"),
     row: () => shown?.rows[shown.chosen],
     focused: () => Boolean(shown?.focused),
+    /** Whether it has a field for a name, and then it has to be seen. */
+    asks: () => Boolean(shown?.asks),
     /** Opens the field for a channel inside this row. */
     addInside(row) {
       if (row.more && !row.unfolded) navigation.unfold(where, row.id);
