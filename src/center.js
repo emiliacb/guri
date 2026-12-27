@@ -4,7 +4,7 @@
  */
 import { changesOf } from "./changes.js";
 import { canEdit, saveText } from "./editing.js";
-import { workOf } from "./jobs.js";
+import { isOver, workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { threadOf } from "./thread.js";
 import { byId, channelIn, pageOf, readView, viewOf } from "./view.js";
@@ -109,7 +109,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
     },
     pages({ path, pages, page }) {
       if (page?.channel !== state.channel) return [{ pages, page: undefined }]; // the one of another channel can be there until this one comes
-      const tasks = page.tasks.map((id) => byId(app.places(), id)).filter((one) => one && one.task.state !== "done");
+      const tasks = page.tasks.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.task));
       return [{ pages, page: { ...page, text: textOf(path, page), tasks } }, page.body.text.length];
     },
   };

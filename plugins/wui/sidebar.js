@@ -209,7 +209,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
       },
     };
     keep(rows, itemsOf(shown), how);
-    if (agents) keep(archive, shown.rows.filter(({ part }) => part === "done"), how);
+    if (agents) keep(archive, shown.rows.filter(({ part }) => part === "archived"), how);
 
     const field = rows.querySelector(".small");
     if (field && field !== attended) attend(field);

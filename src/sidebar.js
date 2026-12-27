@@ -303,7 +303,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const away = awayOptions(app.me(), (bridge) => edit("PUT /agents/:name/away", { name: app.me().name, bridge }));
     const groups = () => [
       [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside],
-      [task?.state === "working" && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, task && task.state !== "done" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
+      [task?.state === "working" && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, task && task.state !== "archived" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
       [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/alerts", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }],
       [
         !task && { title: `New ${isPage ? "page" : "channel"} inside…`, is: "create", run: () => isPage ? askPage({ inside: id }) : seek(`${name}/`) },

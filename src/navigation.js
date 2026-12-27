@@ -379,7 +379,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     placeholder() {
       if (editing.now()) return "";
       const { state: is } = byId(app.places(), state.channel)?.task ?? {};
-      return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again" }[is] ?? "";
+      return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again", archived: "Write to open it again" }[is] ?? "";
     },
     /** The line below: what whereabouts() says, and the key that shows `all` of them, while it would not be written. */
     hints() {

@@ -10,13 +10,14 @@ const places = [
   place(5, "@guri/publish it", { state: "waiting", step: "After new header" }),
   place(3, "@guri/flights", { state: "needs", needs: { text: "The page did not open", failed: true } }),
   place(6, "@guri/texts", { state: "done", result: "four lines" }),
-  place(7, "@guri/days", { state: "done", result: "" }),
+  place(7, "@guri/days", { state: "archived" }),
+  place(8, "@guri/old", { state: "archived", result: "" }),
 ];
 const seen = (shown) => workOf(places, agents, shown).rows.map(({ title, text = "" }) => `${title}: ${text}`);
 
 test("the tasks are in their parts, by when they started, and the archived ones are folded", () => {
-  expect(seen()).toEqual(["flights: The page did not open", "prices page: Which price?", "new header: Using bash", "publish it: After new header", "Archived: "]);
-  expect(seen({ folded: false }).slice(-3)).toEqual(["Archived: ", "days: Archived", "texts: Goal met"]);
+  expect(seen()).toEqual(["flights: The page did not open", "prices page: Which price?", "new header: Using bash", "publish it: After new header", "texts: Goal met", "Archived: "]);
+  expect(seen({ folded: false }).slice(-4)).toEqual(["texts: Goal met", "Archived: ", "old: Goal met, archived", "days: Archived"]);
   expect(workOf(places.slice(0, 2), agents).rows).toEqual([]);
 });
 
@@ -28,7 +29,7 @@ test("there is a tab for each agent, which leaves only its tasks, with a mark if
 });
 
 test("a conversation says its goal, and a task where it was asked", () => {
-  const all = [...places, { id: 10, name: "@guri/page", goal: "it\nis  out\n", task: { state: "done", result: "yes", from: 1 } }, { id: 11, name: "@guri/page/one", goal: "one", task: { state: "done", result: "", from: 99 } }];
+  const all = [...places, { id: 10, name: "@guri/page", goal: "it\nis  out\n", task: { state: "archived", result: "yes", from: 1 } }, { id: 11, name: "@guri/page/one", goal: "one", task: { state: "archived", from: 99 } }];
   expect(headOf(all, 10)).toEqual({ parts: [{ title: "@guri" }, { title: "page", id: 10 }], goal: "Goal met, archived: it is out", asked: { id: 1, title: "Asked in #sales" } });
   expect(headOf(all, 11)).toMatchObject({ parts: [{ title: "@guri" }, { title: "page", id: 10 }, { title: "one", id: 11 }], goal: "Archived: one", asked: undefined });
   expect([headOf(all, 1).goal, headOf(all, null).parts]).toEqual(["", []]);
@@ -38,7 +39,7 @@ test("a conversation says its goal, and a task where it was asked", () => {
 });
 
 test("the tasks that one opened in a row are one card, with how many are done", () => {
-  const card = (id, author, state) => ({ type: "message", message: { id, author, content: { text: "opened a task", child: { id, task: { state } } } } });
+  const card = (id, author, state) => ({ type: "message", message: { id, author, content: { text: "opened a task", child: { id, task: { state, ...(state === "done" && { result: "" }) } } } } });
   const said = (list) => withTasks(list).map(({ type, text, tasks }) => type === "tasks" ? [text, tasks.length] : type);
   const other = { type: "message", message: { id: 9, author: "guri", content: { text: "hello" } } };
   expect(said([card(1, "guri", "done"), card(2, "guri", "working"), other, card(3, "guri", "done"), card(4, "guri", "done"), card(5, "claude", "needs"), { type: "reply" }]))
