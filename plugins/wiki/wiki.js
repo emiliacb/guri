@@ -20,6 +20,7 @@ const personOf = ({ tool, starter, person }) => tool ? starter ?? person : perso
 /**
  * The pages that somebody can read: a bot, only what everybody who reads its answer could read too. Two with the same name are told apart by where
  * they are. `also` has the other names that go to a page, so no link is lost: the ones that it had, and its own if it was the first one with it.
+ * A page whose channel is archived is, with all that is inside it, in `gone`: the id of the one that was archived.
  */
 function pagesFor({ guri, tool, bot, channel, ...who }) {
   const seen = tool ? guri.visible(bot, guri.channelPath(channel)) : guri.channels();
@@ -27,22 +28,28 @@ function pagesFor({ guri, tool, bot, channel, ...who }) {
   const pages = paths.map((path) => ({ id: guri.channelId(path), path, title: titleOf(path) }));
   const named = Object.groupBy(pages.toSorted((a, b) => a.id - b.id), ({ path }) => nameOf(path));
   const names = new Map([[ROOT, [""]]]); // of each page, with all the ones that what is above it had
+  const archived = new Set(guri.channelRows().filter(({ status }) => status === "archived").map(({ path }) => path));
   return pages.map((page) => {
     const { id, path } = page;
+    const parts = path.split("/");
+    const out = parts.map((_, i) => parts.slice(0, i + 1).join("/")).find((one) => one !== ROOT && archived.has(one));
     const [first, second] = named[nameOf(path)];
     const was = guri.logOf("channels", id).flatMap((one) => one.was.name ?? []);
     const parent = path.slice(0, path.lastIndexOf("/"));
     const above = parent.slice(ROOT.length + 1);
     const mine = (names.get(parent) ?? [above]).flatMap((one) => [nameOf(path), ...was].map((name) => one ? `${one}/${name}` : name));
     if (path !== ROOT) names.set(path, mine);
-    return { ...page, link: path === ROOT || !second ? nameOf(path) : [above, nameOf(path)].filter(Boolean).join("/"), also: [...(second && first === page ? [nameOf(path)] : []), ...was, ...(above ? mine : [])] };
+    return { ...page, ...(out && { gone: guri.channelId(out) }), link: path === ROOT || !second ? nameOf(path) : [above, nameOf(path)].filter(Boolean).join("/"), also: [...(second && first === page ? [nameOf(path)] : []), ...was, ...(above ? mine : [])] };
   });
 }
 
-/** One that they can read, by its id or its path. */
+/** The ones that are not archived, which are the ones that the tree, the searches and the lists have. */
+const inUse = (pages) => pages.filter(({ gone }) => !gone);
+
+/** One that they can read, by its id or its path. An archived one is not found by its name. */
 function pageFor(channel, who) {
   const pages = pagesFor(who);
-  const page = pages.find(({ id, path }) => id === Number(channel) || path === channel) ?? pageOf(pages, String(channel));
+  const page = pages.find(({ id, path }) => id === Number(channel) || path === channel) ?? pageOf(inUse(pages), String(channel));
   if (!page) throw new Fatal("there is no page like that", 404);
   return page;
 }
@@ -80,7 +87,7 @@ function outlineOf(text) {
 
 /** Only the pages that can have a link: to read what each one says takes a while. */
 function linking(guri, pages) {
-  const linked = new Set(guri.find(`(c.path = '${ROOT}' OR c.path LIKE '${ROOT}/%') AND m.content ->> '$.text' LIKE '%[[%'`).map(({ channel }) => channel));
+  const linked = new Set(guri.find(`(c.path = '${ROOT}' OR c.path LIKE '${ROOT}/%') AND m.content ->> '$.text' <> ''`).filter(({ content }) => content.text.includes("[[")).map(({ channel }) => channel));
   return pages.filter(({ id }) => linked.has(id));
 }
 
@@ -94,7 +101,7 @@ function linksTo(read, pages, { id }) {
 export function search({ q }, who) {
   const words = wordsIn(q);
   if (!words.length) return [];
-  return pagesFor(who).flatMap(({ id: channel, path, title }) => {
+  return inUse(pagesFor(who)).flatMap(({ id: channel, path, title }) => {
     const text = oneLine(bodyOf(who.guri, { id: channel, path }).text);
     if (!hasAll(words, `${path}\n${text}`)) return [];
     return [{ channel, path, title, where: path === ROOT ? "" : titleOf(path.slice(0, path.lastIndexOf("/"))), text: excerptOf(words, text) }];
@@ -122,19 +129,21 @@ function lately(who, pages) {
 
 export async function read({ channel }, { call, ...who }) {
   const { guri } = who;
-  const pages = pagesFor(who);
+  const all = pagesFor(who);
+  const pages = inUse(all);
   const home = pages.find(({ path }) => path === ROOT);
-  const open = pages.find(({ id }) => id === Number(channel)) ?? home;
+  const open = all.find(({ id }) => id === Number(channel)) ?? home;
   const { message, parts, changed, ...body } = open ? bodyOf(guri, open) : { text: "", images: {}, from: "0.0", edited: false };
   const isHome = open === home;
   if (!isHome) openedBy(who.dir, who.person, open.id);
-  const lists = isHome ? lately(who, pages.filter((page) => page !== home)) : [{ title: "Links to this page", rows: linksTo(linking(guri, pages).map((page) => ({ page, ...bodyOf(guri, page) })), pages, open) }];
+  const archived = all.filter((page) => page.gone === page.id).map(({ id, title, link }) => ({ title, link, channel: id })); // by its id: in use, another one can have its name
+  const lists = isHome ? [...lately(who, pages.filter((page) => page !== home)), { title: "Archived", rows: archived }] : [{ title: "Links to this page", rows: linksTo(linking(guri, pages).map((page) => ({ page, ...bodyOf(guri, page) })), pages, open) }];
   const children = open ? guri.find("c.id = ? AND m.content ->> '$.child' IS NOT NULL", open.id).map(({ content }) => content.child) : [];
   return {
     kind: "pages", title: "Wiki",
     pages: [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, inside: [] }, ...treeOf(pages, ROOT)],
     page: {
-      channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
+      ...(open?.gone && { archived: open.gone }), channel: open?.id ?? null, name: open && open !== home ? nameOf(open.path) : "Home", title: open?.title ?? "Wiki",
       body: { id: message?.id ?? null, ...body }, changed, outline: outlineOf(body.text), lists: lists.filter(({ rows }) => rows.length),
       chats: children.length ? (await call("GET /channels")).filter(({ id, progress }) => progress && children.includes(id)).map(({ id }) => id) : [],
     },
@@ -145,12 +154,18 @@ export async function read({ channel }, { call, ...who }) {
 export function look({ channel, q }, who) {
   const { guri } = who;
   if (channel) {
-    const { text, from } = bodyOf(guri, pageFor(channel, who));
-    return `from: ${from}\n\n${text}`;
+    const page = pageFor(channel, who);
+    const { text, from } = bodyOf(guri, page);
+    return `${page.gone ? "It is archived.\n" : ""}from: ${from}\n\n${text}`;
   }
-  const found = q ? search({ q }, who).map(({ path, text }) => `${path}: ${text}`) : pagesFor(who).map(({ path }) => path);
-  return found.join("\n") || "There is no page with that.";
+  if (q) return search({ q }, who).map(({ path, text }) => `${path}: ${text}`).join("\n") || "There is no page with that.";
+  const all = pagesFor(who);
+  const archived = all.filter((page) => page.gone === page.id).map(({ path }) => path);
+  return [...inUse(all).map(({ path }) => path), ...(archived.length ? [`Archived: ${archived.join(", ")}`] : [])].join("\n") || "There is no page with that.";
 }
+
+/** Why an agent cannot write in an archived page, or make one in it. */
+const refused = (guri, { gone }) => new Fatal(`the page ${guri.channelPath(gone)} is archived. Bring it back first`, 409);
 
 /** Saves the whole text of a page, over the one that was read with `from`. */
 export function save({ channel, text, from = "0.0" }, who) {
@@ -160,13 +175,14 @@ export function save({ channel, text, from = "0.0" }, who) {
   const by = tool ? bot : person;
   if (!channel && !guri.exists(ROOT)) guri.create(ROOT, person);
   const page = pageFor(channel ?? ROOT, who);
+  if (page.gone && tool) throw refused(guri, page);
   const { message, parts } = bodyOf(guri, page);
   if (!String(text).trim()) throw new Fatal("text is missing", 400);
   if (message) {
     const seen = parts.filter(({ id }) => id === message.id || id <= upto);
     const whole = guri.edit(message, { text: seen.map(({ content }) => content.text).join("\n\n"), from: versions, by: seen.at(-1).author }); // so what was in more than one message is in its versions too
-    guri.edit(whole, { text: String(text), from: whole.edited?.versions ?? 1, by });
-    guri.sql("UPDATE messages SET content = jsonb_set(content, '$.upto', ?, '$.quiet', jsonb('true')) WHERE id = ?", Math.max(message.id, upto || 0), message.id);
+    const saved = guri.edit(whole, { text: String(text), from: whole.edited?.versions ?? 1, by });
+    guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, upto || 0), quiet: true } });
   } else {
     guri.dispatch({ channel: page.id, author: by, content: { text: String(text), upto: 0, quiet: true, ...(tool && { sent: true }) } });
   }
@@ -180,6 +196,10 @@ export function create({ name, inside, text }, who) {
   const above = guri.channelPath(inside ? guri.enter(inside, person) : home);
   if (!`${above}/`.startsWith(`${ROOT}/`)) throw new Fatal("a page is inside another one", 400);
   const path = `${above}/${String(name).trim().toLowerCase()}`;
+  const archived = pagesFor(who).filter(({ gone }) => gone);
+  const hidden = archived.find((page) => page.path === path) ?? archived.find((page) => page.path === above);
+  if (hidden && tool) throw refused(guri, hidden);
+  if (hidden) return { join: guri.join(hidden.path, person) };
   const isThere = guri.exists(path);
   const id = isThere ? guri.join(path, person) : guri.create(path, person, tool ? bot : person);
   if (text && !isThere) save({ channel: id, text }, who);

@@ -46,7 +46,7 @@ test("its time is the next one with that hour, or a day that has not passed", as
 test("the bot that the command names is the one that does it", async () => {
   const guri = createGuri();
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
-  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, bots: ["guri", "helper"] } });
   await routine(guri, "09:00 1d @helper check the mail");
   expect(contents(guri)[0].text).toBe("@helper check the mail");
 });
@@ -163,7 +163,7 @@ test("what a routine started cannot create others, not even through another chan
 test("without the account of the person the subchannel says it, once", async () => {
   const guri = createGuri();
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, bots: ["guri", "helper"] } });
   await guri.unlock("emilia", "secret");
   await guri.connect("emilia", "mine", "token-x");
   await routine(guri, "09:00 1d @helper x");
@@ -235,7 +235,7 @@ test("a person can stop the turn that a routine started, and nothing wakes it ag
 test("a bot cannot make a routine for one that uses the account of a person, and the person can", async () => {
   const guri = createGuri();
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], bots: ["guri", "helper"] } } });
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, bots: ["guri", "helper"] } });
   const asks = (text) => [[["call", { path: "POST /routines", input: JSON.stringify({ first: "09:00", every: "1d", text }) }]], "done"];
   provider.answers = asks("@helper x");
   await say(guri, "@guri do it");
@@ -263,7 +263,7 @@ test("the ones of before go on, and with the plugin off nobody answers them and 
   await attend(guri, "2030-01-02T09:00");
   expect(inside(guri)).toHaveLength(2);
 
-  guri.saveConfig(guri.config = { ...guri.config, off: ["routines"] });
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { routines: { enabled: false } } });
   close(guri);
   provider.requests = [];
   const off = createGuri(guri.dir);

@@ -109,7 +109,7 @@ test("a screen whose session was closed can log in again", async () => {
 
 test("a session without the password asks for it once, and then goes what waited for it", async () => {
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  guri.config.channels["/"].bots = ["guri", "helper"];
+  guri.config.defaults.bots = ["guri", "helper"];
   guri.saveConfig(guri.config);
   await guri.connect("emilia", "mine", "token-SECRET");
   const lock = () => {

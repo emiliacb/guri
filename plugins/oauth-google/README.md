@@ -10,12 +10,12 @@ Plugins, in the settings of the owner, has each step with its link, the exact ad
 
 1. In the [Google Cloud console](https://console.cloud.google.com/auth/overview), choose a project or create one, and in Google Auth Platform press Get started. In Audience, choose Internal if everybody has an account of your organization, and External if not. guri only asks for `openid` and `email`, which need no review by Google and no list of test users.
 2. In [Clients](https://console.cloud.google.com/auth/clients), create one of the type Web application. In Authorized redirect URIs, add the address where you open guri with `/logins/google/callback` at the end, exactly, like `http://127.0.0.1:4821/logins/google/callback`. Add all the ones that you use. A client that you made for Gmail and Calendar works too, with this address added.
-3. Paste the client ID in the settings, which keep it in `config.json`: `"oauth-google": { "client_id": "….apps.googleusercontent.com" }`. It is not a secret.
+3. Paste the client ID in the settings, which keep it in `config.json`: `"plugins": { "oauth-google": { "client_id": "….apps.googleusercontent.com" } }`. It is not a secret.
 4. Open the gateway again. It asks for the client secret in its terminal and keeps it in the keychain, or reads it from `GOOGLE_CLIENT_SECRET`, which is the way on a server without one. Do not paste it in any chat or file.
 
-Google only comes back to the computer of the browser, or to an address with https and a name, which has to be in `url` of `config.json`: not to one like `http://server:4821`. It can take from five minutes to some hours to know a new address. While `config.json` has no `"oauth-google"`, only the owner sees something of the plugin: its steps. Do not write `domain` or `url` alone, because then people see a button that is not ready.
+Google only comes back to the computer of the browser, or to an address with https and a name, which has to be in `server.url` of `config.json`: not to one like `http://server:4821`. It can take from five minutes to some hours to know a new address. While the `plugins` of `config.json` have no `oauth-google`, only the owner sees something of the plugin: its steps. Do not write `domain` or `url` alone, because then people see a button that is not ready.
 
-What `"oauth-google"` can have:
+What `plugins.oauth-google` can have:
 
 | Name | What it is |
 |---|---|

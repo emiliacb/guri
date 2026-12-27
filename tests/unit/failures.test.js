@@ -55,7 +55,7 @@ test("agents that name each other stop and say it, also if they use tools, and g
   const guri = createGuri();
   const others = ["helper", "third"];
   for (const name of others) guri.saveAgent({ name, model: "sonnet", password: null });
-  guri.config.channels["/"].bots = ["guri", ...others];
+  guri.config.defaults.bots = ["guri", ...others];
   guri.saveConfig(guri.config);
   const turns = () => guri.find("c.path = 'terminal' AND m.content ->> '$.text' LIKE '@%'").filter(({ person }) => !person).length;
   for (const tools of [[], [[["read", {}]]]]) {

@@ -15,11 +15,12 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "./client.js";
+import { isOff, ownOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-const NEVER = /password|\/(invites|sessions|links|plugins)/; // what no plugin can ask for, whatever its "uses" says
+const NEVER = /password|\/(invites|sessions|links|plugins|drafts|encryption|code$)/; // what no plugin can ask for, whatever its "uses" says
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
 const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
@@ -27,9 +28,50 @@ let sockets = 0;
 /** The name of the plugin is not in it, because the path of a socket fits in 104 characters. */
 const newSocket = () => `plugins-${sockets++}.sock`;
 
+/** What a plugin has to know of the turn of a bot: whether it was a person who `asked`, or a plugin in their name, and whether who began it is `alone`, so nobody else reads the answer. */
+function askedBy(guri, { tool, work, channel, starter }) {
+  if (!tool || !work) return {};
+  const row = work.rows.find(({ asks }) => asks);
+  return {
+    asked: row?.person ? row.content.asked ? "plugin" : "person" : undefined,
+    alone: guri.chats.placesOf(channel).every((path) => guri.pair(path) && path.split("/").slice(0, 2).includes(starter)),
+  };
+}
+
+/**
+ * Puts in `paths`, which has the ones of the core, what the plugins do. The function of a provider, or of a plugin with `uses`, runs in its program.
+ * @param {import("./guri.js").Guri} guri
+ * @returns the variables of the environment that only a plugin can read, with its plugin, also of the ones that are off
+ */
+export function pluginPaths(guri, paths) {
+  const config = guri.opened ?? guri.config;
+  const hidden = [];
+  for (const { path, plugin, function: name, when, ...facts } of guri.plugins.paths()) {
+    const { key } = facts;
+    const other = key && hidden.find((one) => one.plugin !== plugin && (one.key === key.name || (key.env && one.name === key.env)));
+    if (other) throw new Fatal(`${path}, of the plugin ${plugin}, asks for a key of the plugin ${other.plugin}`);
+    hidden.push(...(facts.secrets ?? []).map((name) => ({ plugin, name })), ...(key ? [{ plugin, name: key.env ?? "", key: key.name }] : []));
+    if (isOff(plugin, config) || (when && !ownOf(when, config))) continue;
+    const before = paths.get(path);
+    if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
+    const { view, by } = { ...before, ...facts };
+    if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
+    const run = async (input, who = {}) => {
+      const given = { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url };
+      if (facts.uses || path.startsWith("provider/")) return guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { ...given, origins: guri.origins }); // the others are still imported here
+      const run = await guri.plugins.functionOf(plugin, name);
+      return run(input, { ...who, ...given, guri, call: (other, more, as = who) => guri.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
+    };
+    if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
+    paths.set(path, { ...before, ...facts, path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
+  }
+  return hidden;
+}
+
 /** @param {import("./guri.js").Guri} guri */
 export function createPrograms(guri) {
   const programs = new Map(); // where each one answers, or will
+  const processes = new Map();
   const programOf = (plugin) => guri.plugins.isOwn(plugin) ? plugin : "";
   const passes = new Map(); // what each one is for
   let gateway; // where the plugins ask
@@ -67,19 +109,25 @@ export function createPrograms(guri) {
       ipc: resolve,
       onExit() {
         guard.kill();
-        programs.delete(name);
+        if (programs.get(name) === promise) programs.delete(name);
         reject(new Error("the program of the plugins could not open"));
       },
     });
     // Its input closes however the gateway ends, and a program that never stops working would not know it. The others have a second to end what they opened.
     const guard = Bun.spawn(["sh", "-c", `read _; sleep 1; kill -9 ${program.pid}`], { stdin: "pipe", stdout: "ignore", stderr: "ignore", detached: true });
     programs.set(name, promise);
+    processes.set(name, program);
     return promise;
   }
 
   const me = {
     /** @returns {Promise<{ unix: string, token: string }>} where the program of a plugin answers */
     open: async (plugin) => programs.get(programOf(plugin)) ?? start(programOf(plugin)),
+    /** The next request to a plugin of the folder of the data opens its program again, which reads its files again. */
+    forget(plugin) {
+      processes.get(plugin)?.kill();
+      programs.delete(plugin);
+    },
     /** Another pass for who has this one, that does not end with the request. */
     keep(token) {
       const { one, who: { signal, work, ...who }, kept } = passes.get(token);
@@ -112,7 +160,7 @@ export function createPrograms(guri) {
       try {
         const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
           unix, signal: ended.signal, method: "POST", headers: { authorization: `Bearer ${token}` },
-          body: JSON.stringify({ input, who: { ...who, ...facts }, gateway: { unix: gateway ??= open(), token: pass } }),
+          body: JSON.stringify({ input, who: { ...who, ...facts, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
           redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
         }).catch(stopped);
