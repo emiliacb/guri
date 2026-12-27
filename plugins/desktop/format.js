@@ -1,11 +1,13 @@
 /** The bars that give a format to what is written, as the ones of the page: one with all of them for a page, and a short one over what is selected in a message. Rubric does it, in the program. */
 import { FORMATS, REST, SHORT, kindsOf } from "guri/ui";
 import { FLOATING, LOW, col, icon, iconButton, row, text } from "./elements.js";
-import { BAR } from "./pages.js";
 import { NOTE } from "./writer.js";
 
 const KIND = "format kind";
 const MORE = "format more";
+const BAR = 38;
+/** How much the one of a page moves its text down, with what is over it. */
+export const ROOM = BAR + 8;
 const line = () => row({ px: 6 }, col({ w: 1, h: 18, fill: "strong" }));
 
 /** The keys that are of a format while one can be given, before they are of anything else. */

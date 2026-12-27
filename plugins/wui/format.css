@@ -9,8 +9,8 @@
 .kind .icon { color: var(--quiet); }
 @media (hover: hover) and (pointer: fine) { .kind:hover { background: var(--hover); } }
 
-.page-bar { flex: 1 0 100%; min-width: 0; margin-top: 8px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); box-shadow: var(--shadow); }
-.page-bar.away { visibility: hidden; } /* its room stays, so the text is in the same place when somebody writes */
+.page-bar { flex: 1 0 100%; min-width: 0; margin-top: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); box-shadow: var(--shadow); }
+.page-bar.away { display: none; }
 .wiki header:has(~ .writable)::after { content: ""; position: absolute; inset: 100% 0 auto; height: 14px; background: linear-gradient(var(--back), transparent); pointer-events: none; }
 .page-bar .formats > ui-tooltip-trigger:is(:nth-child(2), :nth-child(3)) { display: none; } /* they are in the menu of what the line is */
 

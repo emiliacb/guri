@@ -27,7 +27,7 @@ export function createWriter({ window, focus, within }) {
     },
     /** Gives it the keys where the cursor was, or at the end if there was none. */
     resume() {
-      if (!hadKeys) window.send({ end: NOTE });
+      if (!hadKeys) window.send({ last: NOTE });
       this.start();
     },
     hadKeys: () => hadKeys,

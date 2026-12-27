@@ -12,6 +12,38 @@ import { createPagePreviews } from "./previews.js";
 import { withHint } from "./tooltip.js";
 import { createWriter } from "./writer.js";
 
+/** The words under a node that are seen, each one with where it is. */
+function wordsIn(node) {
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  const all = [];
+  while (walker.nextNode()) if (walker.currentNode.data.trim()) all.push(walker.currentNode);
+  return all;
+}
+
+function topOf(words) {
+  const range = document.createRange();
+  range.selectNodeContents(words);
+  return range.getBoundingClientRect().top;
+}
+
+/** Remembers what is read in the text of a page that is scrolled. What it returns moves the scroll so that it is in the same place of the screen, there or in the field. */
+function holdPlace(text, writer) {
+  const page = text.closest(".page");
+  if (!page?.scrollTop || !text.checkVisibility()) return () => {};
+  const all = wordsIn(text);
+  const from = page.getBoundingClientRect().top + page.clientHeight / 4; // the title and the bar will cover what is above
+  const at = all.findIndex((words) => topOf(words) >= from);
+  if (at < 0) return () => {};
+  const start = all[at].data.trim().split("\n")[0].slice(0, 40);
+  const isSame = ({ data }) => data.includes(start);
+  const before = all.slice(0, at).filter(isSame).length;
+  const top = topOf(all[at]);
+  return () => {
+    const now = wordsIn(text.checkVisibility() ? text : writer).filter(isSame)[before];
+    if (now) page.scrollTop += topOf(now) - top;
+  };
+}
+
 /** Puts a button in the place of each [[name]], but not in a code. */
 function linkPages(node, pages) {
   const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
@@ -90,6 +122,7 @@ export function createWiki(app, navigation, on) {
     field.goesIn(writer);
     const { isOpen, isHalf, canVerify, problem, fits, chosen, text: words } = writing.update(message, mode);
     const content = { ...message.content, text: words };
+    const place = mode === "preview" ? () => {} : holdPlace(text, writer);
     body.classList.toggle("writable", isOpen);
     body.classList.toggle("writing", isHalf);
     writer.toggleAttribute("data-empty", !content.text);
@@ -111,6 +144,7 @@ export function createWiki(app, navigation, on) {
     says.textContent = about;
     says.disabled = !edited;
     verify.hidden = !canVerify;
+    place();
   }
 
   function openModes(from) {

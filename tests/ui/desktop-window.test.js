@@ -246,6 +246,13 @@ check("a conversation says when its beginning is near, and again if it is after 
   await until(() => asked() === 2, "the beginning is near again");
 });
 
+/** Where a text is drawn, from the top of the window. */
+async function topOf(name) {
+  await act({});
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  return all((await act({ tree: true })).at(-1).tree).find((node) => node.name === name).bounds[1];
+}
+
 check("Page Up goes half of what is seen", async () => {
   window.show("root", col({ wide: true, tall: true }, col({ key: "half", scroll: "end", grow: 1, basis: 0, wide: true, scrolled: ["scrolled"] }, Array.from({ length: 100 }, (_, i) => text(`line ${i}`)))));
   await act({});
@@ -253,4 +260,18 @@ check("Page Up goes half of what is seen", async () => {
   expect(await act({})).not.toContainEqual({ act: ["scrolled"], far: true });
   window.send({ page: "half", by: -1 });
   expect([...await act({}), ...await act({})]).toContainEqual({ act: ["scrolled"], far: true });
+  expect(await topOf("line 99")).toBeGreaterThan(400);
+  window.send({ end: "half" });
+  expect(await topOf("line 99")).toBeLessThan(400);
+});
+
+check("what is read stays where it was when a bar comes over it", async () => {
+  const lines = Array.from({ length: 100 }, (_, i) => text(`line ${i}`));
+  window.show("root", col({ wide: true, tall: true }, col({ key: "read", scroll: "y", tells: true, grow: 1, basis: 0, wide: true }, col({ h: 30 }), lines)));
+  await act({});
+  window.send({ page: "read", by: 2 });
+  const before = await topOf("line 30");
+  window.show("root", col({ wide: true, tall: true }, col({ h: 30 }), col({ h: 46 }), col({ key: "read", scroll: "y", grow: 1, basis: 0, wide: true }, lines)));
+  window.send({ down: "read", by: 46 });
+  expect(await topOf("line 30")).toBeCloseTo(before, 0);
 });

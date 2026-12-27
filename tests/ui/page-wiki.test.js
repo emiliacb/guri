@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, press, settled, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const names = async (text) => {
   await has("#left .links .small");
@@ -307,7 +307,14 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   await title(String(width));
   await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   await until(async () => { await press("ArrowDown"); return value('Boolean(document.querySelector(".part.chosen"))'); }, "the text is chosen");
-  const read = await seen();
+  const isRead = await seen();
+  await mode("Source");
+  await has(".page-bar");
+  const read = await seen(); // the bar moves the text down once, and nothing else moves it
+  const down = read.line[1] - isRead.line[1] - await value('document.querySelector(".page-bar").offsetHeight');
+  expect(down).toBeGreaterThan(0);
+  expect(down).toBeLessThan(9);
+  expect({ ...read, line: isRead.line }).toEqual(isRead);
   for (const how of ["Source", "Live preview"]) {
     await writes(how);
     expect(await seen()).toEqual(read);
@@ -324,7 +331,32 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   await saves();
   await mode("Preview");
   await has(".part .text", "More.");
-  expect(await seen()).toEqual(read);
+  expect(await seen()).toEqual(isRead);
+});
+
+test("what is read of a page that is scrolled stays where it was when it is written", async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await guri.call("POST /wiki/pages", { name: "Long", text: Array.from({ length: 60 }, (_, i) => `${i % 9 ? "" : `## Part ${i}\n\n`}The place ${i} is **near** the river.`).join("\n\n") }, { person: "emilia" });
+  await click("#left .links .row .open", "Long");
+  await title("Long");
+  await has(".part .text", "The place 59");
+  await value('document.querySelector(".of-pages").scrollTop = 900');
+  const placed = () => value(`(() => {
+    const all = [...document.querySelectorAll(".part.writable .rubric > div > div, .part:not(.writable) .text p")].map((one) => [one.textContent.match(/place \\d+/)?.[0], one.getBoundingClientRect().top]);
+    const { top, height } = document.querySelector(".of-pages").getBoundingClientRect();
+    return all.filter(([name, at]) => name && at >= top + height / 4 - 2)[0]; // the first that the title and the bar will not cover
+  })()`);
+  const before = await placed();
+  await value('document.querySelector(".mode").click()'); // the mouse would scroll to it
+  await has(".menu .item", "Live preview");
+  await value('[...document.querySelectorAll(".menu .item")].find((one) => one.textContent.includes("Live preview")).click()');
+  await gone(".menu");
+  await has(".part.writable .rubric");
+  await settled();
+  const [name, top] = await placed();
+  expect(name).toBe(before[0]);
+  expect(Math.abs(top - before[1])).toBeLessThan(2);
+  await mode("Preview");
 });
 
 test("a narrow window shows the drawer while a new page gets its name in it", async () => {

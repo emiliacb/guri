@@ -507,6 +507,9 @@ impl Drawing<'_> {
                 tx.live_only();
             });
         }
+        if is(node, "tells") {
+            made = made.on_scroll_offset_state(|ui: &mut Ui, at, tx| { ui.seen = [at.offset[1], at.viewport[1]]; tx.live_only(); });
+        }
         if let Some(what) = node.get("nears").cloned() {
             let was = Cell::new(false);
             made = made.on_drawn_layout_tx(move |ui: &mut Ui, [_, y, _, high], tx| {

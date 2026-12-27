@@ -332,7 +332,7 @@ impl Ui {
                     self.shows_draft = shown;
                 },
                 "format" if HAS_CORE => { field::format(self, value.as_str().unwrap_or(""), tx); }
-                "end" if HAS_CORE => {
+                "last" if HAS_CORE => {
                     let end = plain(&self.note).len();
                     self.note.note.select(end, end);
                 }
@@ -361,6 +361,9 @@ impl Ui {
                 },
                 "end" => tx.scroll_to_bottom_instant(value.as_str().unwrap_or("")),
                 "page" => tx.scroll_to_y(value.as_str().unwrap_or(""), self.seen[0] + number(message.get("by")).unwrap_or(1.0) * self.seen[1] / 2.0),
+                "down" => if self.seen[0] > 0.0 {
+                    tx.scroll_to_y(value.as_str().unwrap_or(""), self.seen[0] + number(message.get("by")).unwrap_or(0.0));
+                },
                 "reveal" => tx.scroll_into_view(value.as_str().unwrap_or("")),
                 "top" => tx.scroll_key_to(value.as_str().unwrap_or(""), 12.0),
                 "heading" => if let Some(key) = value.as_u64().and_then(|at| self.heading(at as usize)) {
