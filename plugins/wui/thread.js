@@ -1,5 +1,5 @@
 /** The conversation: its messages, the work of who answers, and the last question while its answer is read. */
-import { answersOf, blocksOf, dayName, isAgent, machineLines, threadOf, when, withChats, writtenBy } from "/ui.js";
+import { answersOf, blocksOf, dayName, isAgent, machineLines, plainText, threadOf, when, withChats, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
@@ -9,6 +9,7 @@ import { isNew, keep } from "./keep.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { drawTogether } from "./chats.js";
+import { createPagePreviews } from "./previews.js";
 import { workNode } from "./work.js";
 
 const AT_END = 1; // pixels
@@ -38,7 +39,7 @@ function cardNode({ name, status, count, last }, { who = [], opened = 0, author,
 }
 
 /** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string, together?: any }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, and `together` the chats that it is the first one of */
-function updateMessage(node, message, { again, picked, peek, doing, together }, app) {
+function updateMessage(node, message, { again, picked, peek, doing, together }, app, previews) {
   const { person, author, at, color, thread, content: { system, child, text, images, sticker, quote } } = message;
   const [side, body] = node.children;
   const [who, quoted, words, answers, acts] = body.children;
@@ -58,7 +59,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
   answers.hidden = !thread;
   if (thread && isNew(node, "thread", thread.count)) answers.replaceChildren(icon("message", { size: 13 }), answersOf(thread));
   if (together) drawTogether(words, together, app);
-  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker })));
+  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker }, previews)));
 }
 
 /**
@@ -118,6 +119,19 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     return node && { node, at: node.getBoundingClientRect().top };
   }
 
+  /** Something in the conversation gets another height. What is above the screen moves nothing in it, and who is at the end stays there. */
+  function hold(node, change) {
+    const isAbove = node.getBoundingClientRect().bottom <= scroll.getBoundingClientRect().top;
+    const { scrollTop } = scroll;
+    change();
+    if (!node.isConnected || !scroll.clientHeight) return;
+    if (state.scroll > AT_END && !isAbove) {
+      scroll.scrollTop = scrollTop;
+      state.scroll = Math.max(0, scroll.scrollHeight - scroll.clientHeight - scrollTop);
+    } else scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight - (state.scroll ?? 0);
+  }
+  const previews = createPagePreviews(app).inMessages(scroll, hold);
+
   function howOf({ message, again, chats, text }) {
     const { child } = message.content;
     if (chats) {
@@ -149,7 +163,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
         const { type, message, chats } = block;
         if (message) {
           node.chats = chats;
-          updateMessage(node, message, howOf(block), app);
+          updateMessage(node, message, howOf(block), app, previews);
           updateEdits(node.querySelector(".edits"), message, app);
         }
         if (type !== "reply" || !isNew(node, "who", [doing.bot, doing.color])) return;
@@ -208,7 +222,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     if (pinned.hidden) return;
     pinned.message = asked;
     const { author, color, content } = asked.message;
-    if (isNew(pinned, "message", [author, color, content.text])) pinned.replaceChildren(avatar(app, author), element("span", "", content.text));
+    if (isNew(pinned, "message", [author, color, content.text])) pinned.replaceChildren(avatar(app, author), element("span", "", plainText(content.text)));
   }
 
   let height = scroll.clientHeight;

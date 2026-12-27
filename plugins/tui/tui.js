@@ -117,10 +117,18 @@ function openScreen(app, attach, { saved, save }) {
     openSettings: (section) => settings.open(section),
   });
   const drag = createDrag({ navigation, redraw });
-  const previews = createPreviews(app, { onChange: redraw });
+  const previews = createPreviews(app, {
+    onChange() {
+      stale = true;
+      redraw();
+    },
+  });
   /** What an address of a page is called, once it is known. */
   function titleOf(address) {
     previews.ask(address);
+    return titleNow(address);
+  }
+  function titleNow(address) {
     const card = previews.known(address);
     return card && !card.isPicture ? clean(card.title) : undefined;
   }
@@ -283,6 +291,7 @@ function openScreen(app, attach, { saved, save }) {
       const asked = []; // where the messages of people are
       const opened = []; // where the ones of the subchannels are
       const written = []; // where the ones with a text are
+      const shown = []; // where the ones with a preview are
       let split = 0; // where the reply on its way goes
       for (const item of withChats(threadOf(app.messages(state.channel), Boolean(work)))) {
         const { type, message, again } = item;
@@ -296,12 +305,14 @@ function openScreen(app, attach, { saved, save }) {
           if (person && !child) asked.push({ start: rows.length + 1, rows: messageRows({ ...message, thread: undefined, content: { ...message.content, quote: undefined } }, width).slice(1) }); // always with the name
           const start = rows.length + 1;
           const isChosen = id === navigation.picked() || `message ${id}` === chosenId;
-          rows.push(...messageRows(message, width, again && !isChosen, isChosen));
+          const addresses = new Set(); // of its previews, which are asked for when it is near the screen
+          rows.push(...messageRows(message, width, again && !isChosen, isChosen, (address) => { addresses.add(address); return titleNow(address); }));
+          if (addresses.size) shown.push({ addresses, start, end: rows.length });
           if (child) opened.push({ id, channel: child.id, start, end: rows.length });
           if (message.content.text && !child) written.push({ id: `message ${id}`, author: message.author, named: Bun.stripANSI(rows[start]).indexOf(`@${message.author}`), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), text: safe(message.content.text) });
         }
       }
-      thread = { rows, asked, opened, written, split, busy: Boolean(work), width, chosenId, followed: thread?.followed, total: thread?.width === width ? thread.total : undefined };
+      thread = { rows, asked, opened, written, shown, split, busy: Boolean(work), width, chosenId, followed: thread?.followed, total: thread?.width === width ? thread.total : undefined };
       stale = false;
     }
     const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
@@ -322,6 +333,7 @@ function openScreen(app, attach, { saved, save }) {
     state.scroll = Math.max(0, Math.min(state.scroll, all.length - room));
     const end = all.length - state.scroll;
     const top = Math.max(0, end - room);
+    for (const { addresses, start, end: last } of thread.shown) if (start < end + room && last > top - room) addresses.forEach(previews.ask);
     const pinned = pinnedRows(asked, top, room, width);
     const onScreen = thread.opened.map((one) => {
       const by = (one.start > thread.split ? extra.length : 0) - top;
