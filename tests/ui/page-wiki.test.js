@@ -210,13 +210,13 @@ test("the pages are found by what they say", async () => {
   await press("/");
   await has(".places .small");
   await type("for the lisbon");
-  await has(".option", "Prices");
+  await until(() => value('[...document.querySelectorAll(".places .option:has(mark)")].map((one) => one.children[1].textContent).join() === "Prices"'), "only that page is found"); // all of them are listed before
   await press("Enter");
   await title("Prices");
   await click(".find");
   await has(".places .option");
   await type("nowhere at all");
-  await until(() => value('[...document.querySelectorAll(".places .options > *")].map((one) => one.textContent).join() === "Create #nowhere at all"'), "there is none");
+  await until(() => value('[...document.querySelectorAll(".places .options > *")].map((one) => one.textContent).join() === "No results,Create nowhere at all"'), "there is none, and with the wiki open it would be a page");
   await press("Escape");
   await click("#left .links .row .open", "Lisbon trip");
   await click("#left .links .row .open", "Where to eat");

@@ -21,6 +21,7 @@ export { machineLines, machineText } from "./machines.js";
 export { KEYS } from "./keys.js";
 export { codesOf, copiedCode, isAddress, parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
+export { marked, textOf as operatorText } from "./operators.js";
 export { PICTURE, PREVIEWS, addressIn, createPreviews, leadsToPicture, partsOf, previewPath } from "./previews.js";
 export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
