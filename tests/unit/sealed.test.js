@@ -501,9 +501,11 @@ test("who renews their keys leaves nothing that their old pair or their old code
 
   const broken = create(db.dir, only);
   broken.locks.unlock("ana", passes.ana);
-  broken.locks.renew = () => { throw new Error("the disk is full"); };
-  expect(() => broken.locks.fresh("ana", passes.ana)).toThrow("the disk is full");
-  delete broken.locks.renew;
+  const put = (value) => broken.sql("UPDATE messages SET content = jsonb_set(content, '$.sealed', ?) WHERE id = ?", value, id);
+  const [{ sealed }] = broken.sql("SELECT content ->> '$.sealed' AS sealed FROM messages WHERE id = ?", id);
+  put("a.b.c");
+  expect(() => broken.locks.fresh("ana", passes.ana)).toThrow("nothing changed, because something in #quiet does not open with its key");
+  put(sealed);
   broken.locks.unlock("ana", passes.emilia);
   broken.locks.recover("ana", code, passes.emilia);
   expect(textsOf(broken.find("TRUE")).slice(0, 2)).toEqual(["a picnic", "the lighthouse was closed"]);

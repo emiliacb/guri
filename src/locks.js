@@ -164,7 +164,9 @@ export class Locks {
         const { priv } = newPair();
         this.savePair(row, priv, pass);
         this.people.set(person, { id: row.id, priv });
-        for (const root of Object.keys(row.keys).map(Number)) this.renew(root);
+        for (const root of Object.keys(row.keys).map(Number)) {
+          try { this.renew(root); } catch (error) { throw new Fatal(`nothing changed, because something in #${this.db.channelPath(root)} does not open with its key: ${error.message}`, 409); }
+        }
         return this.code(person);
       })();
     } catch (error) {
