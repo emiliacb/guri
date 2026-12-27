@@ -134,6 +134,12 @@ function spansOf(text) {
   return spans;
 }
 
+/** A code as it is copied, without the empty lines that it ends with. */
+export const copiedCode = (text) => text.replace(/\n+$/, "");
+
+/** The code blocks of a text, also the ones in a quote or a list, in the order that they are read. @returns {Extract<Block, { type: "code" }>[]} */
+export const codesOf = (blocks) => blocks.flatMap((block) => block.type === "code" ? [block] : codesOf(block.blocks ?? block.items?.flatMap((item) => item.blocks) ?? []));
+
 // ─── The lines ───────────────────────────────────────────────────────────────────────────────────
 
 const HEADING = /^ {0,3}(#{1,6}) +(\S.*)/;

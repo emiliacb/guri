@@ -116,6 +116,7 @@
 .message-acts { position: absolute; top: -4px; right: 0; display: flex; --icon-button: 26px; background: var(--back); }
 .body:has(.edit:not([hidden])) .message-acts { right: 26px; }
 .body.writing .message-acts, .message-acts .more { display: none; }
+.message.again:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -22px; } /* or they are over its button to copy */
 :is(.edit, .message-acts):not(.message:hover *, [data-by="keys"] .message.chosen *, :focus-visible, :has(:focus-visible)) { opacity: 0; pointer-events: none; }
 @media (hover: hover) and (pointer: fine) {
   .changed:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
@@ -194,6 +195,8 @@
 @media (max-width: 759.98px), (pointer: coarse) {
   .edit, .message-acts { --icon-button: 40px; top: -12px; }
   .message:not(.again) .message-acts { background: linear-gradient(var(--back) 0 0) no-repeat 0 0 / 100% 32px; } /* the line of the name, and not the text below it */
+  .message:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -20px; }
+  .message.again:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -40px; }
   .changed, .answers { min-height: 40px; }
   .quoted { -webkit-line-clamp: 2; }
 }

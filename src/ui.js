@@ -17,7 +17,7 @@ export { createWriting } from "./writing.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";
 export { machineLines, machineText } from "./machines.js";
 export { KEYS } from "./keys.js";
-export { isAddress, parseMarkdown, plainText } from "./markdown.js";
+export { codesOf, copiedCode, isAddress, parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
 export { PICTURE, PREVIEWS, addressIn, createPreviews, leadsToPicture, partsOf, previewPath } from "./previews.js";
 export { answeredIn, previewOf, quotedText } from "./quoting.js";
