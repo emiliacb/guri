@@ -26,7 +26,7 @@ export function createWindowPreviews({ app, window, redraw }) {
     async prepare(address, { picture, ...card }) {
       const name = `preview ${address}`; // ui.rs gives these to the field
       try {
-        if (picture) window.send({ image: name, data: picture.type === "image/svg+xml" ? await drawn(picture.data) : picture.data });
+        if (picture) window.send({ image: name, data: picture.type === "image/svg+xml" ? await drawn(picture.data) : picture.still ?? picture.data });
       } catch {
         return card.isPicture ? null : card;
       }
