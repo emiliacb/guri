@@ -7,6 +7,7 @@ import { createPageBar } from "./format.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { linkAndEmbed, shownIn } from "./embeds.js";
+import { withHint } from "./tooltip.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { createPagePreviews } from "./previews.js";

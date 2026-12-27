@@ -190,9 +190,11 @@ test("a page is verified with the mouse and with v, by who did not edit it", asy
 
 test("the headings of a page go to their place, and below it is who links to it", async () => {
   const channel = guri.channelId("wiki/food");
-  await guri.call("PATCH /wiki/pages", { channel, text: "# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
+  await guri.call("POST /wiki/pages", { name: "recipes", text: "## Soup\n\nhot\n\n## Cake\n\nsweet" }, { person: "emilia" });
+  await guri.call("PATCH /wiki/pages", { channel, text: "![[recipes]]\n\n# Fish\n\nGrilled\n\n# Bread\n\nOn the [[lisbon trip]]", from: "0.0" }, { person: "emilia" });
   await press("Food");
   await sees("Grilled");
+  await sees("Soup");
   for (const _ of [1, 2]) {
     desktop.sent.splice(0, desktop.sent.length, ...desktop.sent.filter((line) => !line.top));
     await desktop.hear({ act: ["center", "follow", "heading 1"] });
