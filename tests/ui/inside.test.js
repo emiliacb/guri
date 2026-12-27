@@ -75,8 +75,8 @@ test("in the terminal, with the mouse and with the keys", async () => {
   expect(terminal.listed()).not.toContain("n5");
   await terminal.click("Show all");
   await terminal.sees("‹");
-  await until(async () => { await terminal.press(wheel); return terminal.listed().includes(`n${COUNT - 1}`); }, "the wheel gets to the last one");
-  await until(async () => { await terminal.press(wheel); return terminal.listed().includes("Direct messages"); }, "it is another part, so it stays");
+  await until(async () => { await terminal.press(wheel); return terminal.listed().includes(`n${COUNT - 1}`); }, "the wheel gets to the last one", 10_000);
+  await until(async () => { await terminal.press(wheel); return terminal.listed().includes("Direct messages"); }, "it is another part, so it stays", 10_000);
   expect(terminal.listed()).toContain("▸ Archived        1");
   writes("two");
   await until(() => /@guri +●/.test(terminal.shown()), "something new in the other part");

@@ -95,7 +95,7 @@ function openScreen(app, attach, { saved, save }) {
   let failed = 0; // images
   let small; // the small field that is open, as navigation.small() says it
   let line = lineOf(); // what is written in it
-  const undo = createUndo(redraw);
+  const undo = createUndo(redraw, () => navigation.parts.places());
   const navigation = createNavigation({
     app,
     field: {
@@ -363,11 +363,11 @@ function openScreen(app, attach, { saved, save }) {
     ];
     const host = app.host(state.channel ?? state.to);
     if (host && !view) status.push({ text: paint(90, `${short(clean(host.title), 24)} ▾`), run: () => navigation.menu(undefined, state.channel ?? state.to, "host") }, "  ");
-    const did = drag.part() || focused?.list.says ? undefined : undo.now();
+    const did = drag.part() ? undefined : undo.now(focused?.list.says ?? "");
     if (did) status.push(paint(32, short(clean(did.text), width - 20)), "  ", { text: paint("4;90", "Ctrl+Z undoes it"), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
     if (state.notice) status.push(notice(state.notice));
-    else if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, focused?.list.says), rest, press));
+    else if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.list.says), rest, press));
     const covered = 1 + room - visible.length + pinned.length;
     const texts = (view ? [] : thread.written).map((one) => {
       const by = 1 + room - visible.length - top + (one.start > thread.split ? extra.length : 0);

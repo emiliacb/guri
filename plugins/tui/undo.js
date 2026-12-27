@@ -1,8 +1,12 @@
 /** What was just done with the sidebars, in the line below, and what takes it back while it is there. */
 const FOR_MS = 8_000;
+const SIDES = ["left", "right", "hidden"];
 
-/** @param {() => void} redraw */
-export function createUndo(redraw) {
+/**
+ * @param {() => void} redraw
+ * @param {() => any} places where the parts are now
+ */
+export function createUndo(redraw, places) {
   let last;
 
   function forget() {
@@ -11,17 +15,27 @@ export function createUndo(redraw) {
     redraw();
   }
 
+  /** Nothing if its plugin is off now. */
+  const sideOf = (part) => part && Object.entries(places()).find(([side, groups]) => SIDES.includes(side) && groups.flat().includes(part))?.[0];
+  /** What was done, if it still is so: another screen of the person can have taken the part to another side. */
+  const now = () => last && sideOf(last.part) === last.side ? last : undefined;
+
   return {
     /** For createNavigation(). */
     told(did) {
       clearTimeout(last?.timer);
-      last = { ...did, timer: setTimeout(forget, FOR_MS) };
+      last = { ...did, side: sideOf(did.part), timer: setTimeout(forget, FOR_MS) };
       redraw();
     },
-    now: () => last,
+    /** What to show, unless what the sidebar `says` is newer. */
+    now(says) {
+      const did = now();
+      if (did) did.over ??= says;
+      return says && says !== did?.over ? undefined : did;
+    },
     /** @returns {boolean} whether there was something to take back */
     run() {
-      const { undo } = last ?? {};
+      const { undo } = now() ?? {};
       if (!undo) return false;
       forget();
       undo();

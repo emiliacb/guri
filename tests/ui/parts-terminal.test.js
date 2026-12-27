@@ -63,6 +63,22 @@ test("on the words of another title it is its tab, after them it goes over it, a
   await until(() => places().left[0][0] === "GET /routines");
   await click("Ctrl+Z undoes it");
   await until(() => places().left[0][0] === "GET /board");
+  await drag("Routines", spotOf("Board"), "Routines: together with Board");
+  await until(() => together().startsWith("GET /board+GET /routines"));
+  await click("Routines", { after: "guri" });
+  await until(() => places().on.includes("GET /routines"));
+  await press(UNDO);
+  await until(() => together() === "channels+direct");
+});
+
+test("what was done is not offered back when another screen took the part to another side", async () => {
+  await drag("Favorites", { x: 150, y: 35 }, "Favorites: at the end of the right sidebar");
+  await sees("Ctrl+Z undoes it");
+  await guri.call("PATCH /sidebars", { part: "favorites", side: "left", before: "channels" }, { person: "emilia" });
+  await until(() => !seen().includes("Ctrl+Z undoes it"));
+  await press(UNDO);
+  await Bun.sleep(100);
+  expect(sideOf("favorites")).toBe("left");
 });
 
 test("Escape in the middle of a drag cancels it, whatever the mouse does until it is let go", async () => {
@@ -111,9 +127,16 @@ test("the keys take a part to the other side, and Escape leaves it where it was"
   await press(ESCAPE);
   await sees("Agents: Cancelled");
   expect(sideOf("agents")).toBe("right");
+  await drag("Favorites", { x: 150, y: 35 }, "Favorites: at the end of the right sidebar");
+  await sees("Favorites: at the end of the right sidebar  Ctrl+Z undoes it"); // it is newer than what the keys did
+  await press(UNDO);
+  await until(() => sideOf("favorites") === "left");
+  await press(ESCAPE, RIGHT);
+  await chooses("Agents");
   await press("\x0f");
   await click("Hide");
   await until(() => sideOf("agents") === "hidden");
+  await sees("Agents: hidden  Ctrl+Z undoes it");
 });
 
 test("a sidebar without anything leaves its place, and the keys and its button open what can go there", async () => {
