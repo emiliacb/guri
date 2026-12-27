@@ -18,9 +18,9 @@ export function scriptOf({ command, input, seconds, maxChars, home }, place = WO
   const pid = `/tmp/guri-${crypto.randomUUID()}`;
   const own = home && `umask 077; home=$(mktemp -d) && cd "$home" || exit 1; trap 'rm -rf "$home"' EXIT; export ${home.map((name) => `${name}="$home"`).join(" ")}`;
   // timeout is the first of a group with all that the program starts. The inner cat waits for whoever still has the output. The machine keeps only the end of it, in bytes.
-  const program = `/bin/bash -c 'echo $$ > "$0"; exec "$@"' ${pid} timeout -s KILL ${seconds} /bin/bash -c '"$@" | cat; exit ${PIPESTATUS[0]}' run ${command.map(quote).join(" ")}${input === undefined ? " < /dev/null" : ""}`;
+  const program = `/bin/bash -c 'echo $$ > "$0"; exec "$@"' ${pid} timeout -s KILL ${seconds} /bin/bash -c '"$@" | cat; exit \${PIPESTATUS[0]}' run ${command.map(quote).join(" ")}${input === undefined ? " < /dev/null" : ""}`;
   return {
-    script: `${own ?? place}; ${program}${maxChars ? ` | tail -c ${maxChars * 4}` : ""}; code=${PIPESTATUS[0]}; rm -f ${pid}; exit $code`,
+    script: `${own ?? place}; ${program}${maxChars ? ` | tail -c ${maxChars * 4}` : ""}; code=\${PIPESTATUS[0]}; rm -f ${pid}; exit $code`,
     stop: `[ ! -e ${pid} ] || kill -KILL -- "-$(cat ${pid})"`,
   };
 }
