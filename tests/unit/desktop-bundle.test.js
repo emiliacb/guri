@@ -1,8 +1,25 @@
 import { expect, test } from "bun:test";
-import { copyFileSync, readFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { bundled } from "../../plugins/desktop/bundle.js";
 import { newFolder } from "../folders.js";
+import { ROOT } from "../setup.js";
+
+test("a copy of the plugin opens the program that guri has, until it builds its own", async () => {
+  const [data, root] = [newFolder(), newFolder()];
+  cpSync(join(ROOT, "plugins", "desktop"), join(data, "plugins", "desktop"), { recursive: true });
+  const { findProgram } = await import(join(data, "plugins", "desktop", "window.js"));
+  const build = (at) => {
+    mkdirSync(join(at, "dist", "desktop", "release"), { recursive: true });
+    writeFileSync(join(at, "dist", "desktop", "release", "guri-desktop"), "");
+    return join(at, "dist", "desktop", "release", "guri-desktop");
+  };
+  expect(findProgram(root)).toBeUndefined();
+  const given = build(root);
+  expect(findProgram(root)).toBe(given);
+  expect(findProgram(root)).not.toBe(build(data));
+  expect(findProgram(root)).toContain(data);
+});
 
 test.skipIf(process.platform !== "darwin")("the program is put once in a signed app", () => {
   const program = join(newFolder(), "guri-desktop");

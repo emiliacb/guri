@@ -140,9 +140,9 @@ export class Db {
   /** Changes the path of a channel, and of the ones inside. */
   moveChannel = (from, to) => this.sql("UPDATE channels SET path = $to || substr(path, length($from) + 1) WHERE path = $from OR substr(path, 1, length($from) + 1) = $from || '/'", { from, to });
 
-  /** @returns {{ id: number, path: string, status?: string, goal?: string, description?: string, deadline?: string }[]} in their order, with what each one has */
+  /** @returns {{ id: number, path: string, status?: string, goal?: string, description?: string, deadline?: string, position?: number }[]} in their order, with what each one has */
   channelRows = () => this.sql(`
-    SELECT id, path, status, goal, description, deadline FROM channels ORDER BY position IS NULL, position, path`).map((row) => Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null)));
+    SELECT id, path, status, goal, description, deadline, position FROM channels ORDER BY position IS NULL, position, path`).map((row) => Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null)));
   channels = () => this.sql("SELECT path FROM channels ORDER BY path").map(({ path }) => path);
   /** @returns {{ name: string, key: string | null, pinned: number, collapsed: number }[]} in their order */
   statuses = () => this.sql("SELECT name, key, pinned, collapsed FROM statuses ORDER BY pinned DESC, position");

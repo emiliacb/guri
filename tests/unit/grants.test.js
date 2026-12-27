@@ -128,10 +128,10 @@ test("it goes on after the gateway opens again, and ends for good without the pe
   setSystemTime(Date.now() + 60_000);
   await expect(reading).rejects.toMatchObject({ status: 423 }); // nobody has logged in since it opened
   setSystemTime();
-  again.saveConfig({ ...again.config, off: ["far"] });
+  again.saveConfig({ ...again.config, plugins: { ...again.config.plugins, far: { enabled: false } } });
   again.readConfig();
   await expect(write()).rejects.toMatchObject(denied);
-  again.saveConfig({ ...again.config, off: [] });
+  again.saveConfig({ ...again.config, plugins: { ...again.config.plugins, far: { enabled: true } } });
   again.readConfig();
   await write();
   renameSync(join(dir, "plugins", "far"), join(newFolder(), "far"));

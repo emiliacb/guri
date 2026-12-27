@@ -19,7 +19,7 @@ import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-const NEVER = /password|\/(invites|sessions|links|plugins)/; // what no plugin can ask for, whatever its "uses" says
+const NEVER = /password|\/(invites|sessions|links|plugins|drafts)/; // what no plugin can ask for, whatever its "uses" says
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
 const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
@@ -27,9 +27,20 @@ let sockets = 0;
 /** The name of the plugin is not in it, because the path of a socket fits in 104 characters. */
 const newSocket = () => `plugins-${sockets++}.sock`;
 
+/** What a plugin has to know of the turn of a bot: whether it was a person who `asked`, or a plugin in their name, and whether who began it is `alone`, so nobody else reads the answer. */
+function askedBy(guri, { tool, work, channel, starter }) {
+  if (!tool || !work) return {};
+  const row = work.rows.find(({ asks }) => asks);
+  return {
+    asked: row?.person ? row.content.asked ? "plugin" : "person" : undefined,
+    alone: guri.chats.placesOf(channel).every((path) => guri.pair(path) && path.split("/").slice(0, 2).includes(starter)),
+  };
+}
+
 /** @param {import("./guri.js").Guri} guri */
 export function createPrograms(guri) {
   const programs = new Map(); // where each one answers, or will
+  const processes = new Map();
   const programOf = (plugin) => guri.plugins.isOwn(plugin) ? plugin : "";
   const passes = new Map(); // what each one is for
   let gateway; // where the plugins ask
@@ -67,19 +78,25 @@ export function createPrograms(guri) {
       ipc: resolve,
       onExit() {
         guard.kill();
-        programs.delete(name);
+        if (programs.get(name) === promise) programs.delete(name);
         reject(new Error("the program of the plugins could not open"));
       },
     });
     // Its input closes however the gateway ends, and a program that never stops working would not know it. The others have a second to end what they opened.
     const guard = Bun.spawn(["sh", "-c", `read _; sleep 1; kill -9 ${program.pid}`], { stdin: "pipe", stdout: "ignore", stderr: "ignore", detached: true });
     programs.set(name, promise);
+    processes.set(name, program);
     return promise;
   }
 
   const me = {
     /** @returns {Promise<{ unix: string, token: string }>} where the program of a plugin answers */
     open: async (plugin) => programs.get(programOf(plugin)) ?? start(programOf(plugin)),
+    /** The next request to a plugin of the folder of the data opens its program again, which reads its files again. */
+    forget(plugin) {
+      processes.get(plugin)?.kill();
+      programs.delete(plugin);
+    },
     /** Another pass for who has this one, that does not end with the request. */
     keep(token) {
       const { one, who: { signal, work, ...who }, kept } = passes.get(token);
@@ -112,7 +129,7 @@ export function createPrograms(guri) {
       try {
         const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
           unix, signal: ended.signal, method: "POST", headers: { authorization: `Bearer ${token}` },
-          body: JSON.stringify({ input, who: { ...who, ...facts }, gateway: { unix: gateway ??= open(), token: pass } }),
+          body: JSON.stringify({ input, who: { ...who, ...facts, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
           redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
         }).catch(stopped);

@@ -3,15 +3,16 @@
  * gateway and a UI. server.js is how the screens reach the gateway.
  */
 import { Database } from "bun:sqlite";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { STEADY_MS, waitOf } from "./bridges.js";
 import { connect } from "./client.js";
-import { isOff, writeWhole } from "./config.js";
+import { isOff, ownOf, unknownIn, writeWhole } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
+import { renamed } from "./old-config.js";
 import { goOut } from "./out.js";
 import { Plugins, SHARED } from "./plugins.js";
 import { SOCKET, serve } from "./server.js";
@@ -213,6 +214,8 @@ export async function openGateway(guri, changeKey) {
     const { code } = guri.sessions.invite();
     console.log(`There is no owner yet: it is who opens this first, and chooses any username and a password. It works once and for a day. Opening the gateway again gives another. ${guri.url ? `${guri.url}/#invite=${code}` : `the code ${code}, in guri tui with no password`}`);
   }
+  const unknown = unknownIn(guri.config, guri);
+  if (unknown.length) console.log(`config.json has names that nothing uses now: ${unknown.join(", ")}`);
   console.log(`The gateway is running. Leave it open, and in another terminal: guri tui${guri.url ? `. Or open ${guri.url}` : ""}`);
   return guri;
 }
@@ -224,7 +227,8 @@ export async function openGateway(guri, changeKey) {
 export async function tryOut(dir) {
   const copy = mkdtempSync(join(tmpdir(), "guri-check-"));
   try {
-    for (const name of ["config.json", "plugins"]) if (existsSync(join(dir, name))) cpSync(join(dir, name), join(copy, name), { recursive: true });
+    if (existsSync(join(dir, "plugins"))) cpSync(join(dir, "plugins"), join(copy, "plugins"), { recursive: true });
+    if (existsSync(join(dir, "config.json"))) copyFileSync(join(dir, "config.json"), join(copy, "config.json")); // cpSync would copy a link, and then this would write the real one
     if (existsSync(join(dir, "chat.db"))) {
       const real = new Database(join(dir, "chat.db"), { readwrite: true }); // only to copy it: a readonly one cannot be opened while no guri is using it
       real.query("VACUUM INTO ?").run(join(copy, "chat.db"));
@@ -237,7 +241,7 @@ export async function tryOut(dir) {
       await guri.programs.open(plugin);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
-    guri.config = { ...guri.config, web: false, listen: undefined }; // only its file: the port is of the gateway that is running
+    guri.config = { ...guri.config, server: { ...guri.config.server, web: false, listen: undefined } }; // only its file: the port is of the gateway that is running
     delete process.env.GURI_LISTEN;
     const close = serve(guri);
     try {
@@ -360,18 +364,19 @@ function savedIn(path) {
  */
 export async function openUi(name, dir, url) {
   const plugins = new Plugins(dir);
-  const config = existsSync(join(dir, "config.json")) ? JSON.parse(readFileSync(join(dir, "config.json"), "utf8")) : {};
+  const config = existsSync(join(dir, "config.json")) ? renamed(JSON.parse(readFileSync(join(dir, "config.json"), "utf8"))) : {}; // the gateway is who writes it
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
   const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
   // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.
-  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: config[name] ?? {}, image, goOut, serveWeb, openTerminal, state: {}, ...savedIn(join(dir, `${name}.json`)) };
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, goOut, serveWeb, openTerminal, state: {}, ...savedIn(join(dir, `${name}.json`)) };
   let timer;
 
   async function prepare() {
     const page = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`);
     if (!page) throw new Error(`there is no UI called ${name}: no plugin does ${name}/ui/open`);
-    if (isOff(page.plugin, config)) throw new Error(`${page.plugin} is off. Turn it on in the settings of another screen, or take it out of "off" in config.json`);
-    const open = await plugins.functionOf(page.plugin, page.function);
+    if (isOff(page.plugin, config)) throw new Error(`${page.plugin} is off. Turn it on in the settings of another screen, or take "enabled": false out of "plugins.${page.plugin}" in config.json`);
+    const { [page.function]: open } = await plugins.load(page.plugin);
+    if (typeof open !== "function") throw new Error(`${name}/ui/open needs ${page.function}, and the plugin ${page.plugin} does not export it`);
     return () => open({ ...host, page });
   }
 
