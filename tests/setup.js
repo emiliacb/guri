@@ -69,8 +69,10 @@ export function addViews(guri) {
   guri.onChange();
 }
 
-/** Channels that are tasks, as plain data: `tasks` has the `task` of each one by its path, and `answers` what the person answered or archived. */
+/** Channels that are tasks, with a goal as all of them have, as plain data: `tasks` has the `task` of each one by its path, and `answers` what the person answered or archived. */
 export function addTasks(guri, tasks) {
+  const { channelRows } = guri;
+  guri.channelRows = () => channelRows().map((row) => tasks[row.path] ? { ...row, goal: row.goal || "it is done" } : row);
   const { rowOf } = guri.tasks;
   guri.tasks.rowOf = (id) => {
     const task = tasks[guri.channelPath(id)];

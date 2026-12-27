@@ -189,7 +189,7 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
       key: keyOf,
       make(row) {
         if (row.heading || row.says) return partNode(row);
-        if (row.task && where === "right") return jobNode();
+        if (row.part && !row.header && where === "right") return jobNode();
         if (row.naming) return element("div", "row naming", smallField(row.naming, row.naming === adding.small() ? adding : navigation));
         return row.section ? sectionNode(row, on) : row.header ? headerNode() : channelNode();
       },
