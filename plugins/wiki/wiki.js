@@ -174,10 +174,7 @@ export async function create({ name, inside, text }, who) {
   const archived = all.filter(({ gone }) => gone);
   const hidden = archived.find((page) => page.path === `${above}/${String(name).trim().toLowerCase()}`) ?? archived.find((page) => page.path === above);
   if (hidden && who.tool) throw refused(hidden);
-  if (hidden) {
-    const parent = all.find(({ path }) => path === hidden.path.slice(0, hidden.path.lastIndexOf("/")));
-    return { join: (await who.call("own/open", { name: nameOf(hidden.path), inside: parent.path === ROOT ? undefined : parent.id })).id };
-  }
+  if (hidden) return { join: hidden.id };
   const { id, path, made } = await who.call("own/open", { name, inside });
   if (text && made) await save({ channel: id, text }, who);
   return who.tool ? `The page ${path} ${made ? "is made" : "was already there"}.` : { join: id };

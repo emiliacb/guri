@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 import { Fatal } from "../../src/guri.js";
-import { client, createGateway, provider, settle, until } from "../setup.js";
+import { addPlugin, client, createData, createGateway, createGuri, provider, settle, until } from "../setup.js";
 
 const guri = createGateway();
 const emilia = await client(guri).login("emilia");
@@ -231,4 +231,33 @@ test("where others read, an agent only sees the pages that all of them see", asy
   expect(await call("wiki/read", {}, "shared")).toContain("wiki/food");
   expect(await call("wiki/read", {}, "shared")).not.toContain("wiki/secret");
   await expect(call("wiki/read", { channel: "wiki/secret" }, "shared")).rejects.toMatchObject({ status: 404 });
+});
+
+test("an archived page, or one inside it, is shown to the other person who asks for it again", async () => {
+  const ana = await client(guri).login("ana");
+  const attic = await create("attic");
+  const box = await create("box", attic);
+  guri.join("wiki/attic", "ana");
+  guri.join("wiki/attic/box", "ana");
+  await emilia.ask(`PATCH /channels/${attic}`, { status: "archived" });
+  const again = async (name, inside) => (await ana.ask("POST /wiki/pages", { name, inside })).join;
+  expect(await again("attic")).toBe(attic);
+  expect(await again("box", attic)).toBe(box);
+  expect(await again("new", attic)).toBe(attic);
+});
+
+test("a page cannot be opened inside a channel that is not of the wiki, and nobody is left in it", async () => {
+  const other = guri.create("elsewhere", "ana");
+  expect(() => guri.call("own/open", { name: "x", inside: other }, { person: "emilia", plugin: "wiki" })).toThrow("that is not inside #wiki");
+  expect(guri.isIn("emilia", "elsewhere")).toBe(false);
+});
+
+test("a plugin cannot take a channel inside another one as the one of its view", async () => {
+  const dir = createData();
+  addPlugin(dir, "thief", "export const see = (_, { call }) => call('own/read');", {
+    about: { uses: ["own/read"] },
+    "GET /thief": { function: "see", by: "person", help: "for the tests", view: "Thief", channel: "wiki/food" },
+  });
+  const guri = createGuri(dir);
+  await expect(guri.call("GET /thief", {}, { person: "emilia" })).rejects.toThrow("has no channel of its own");
 });

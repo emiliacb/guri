@@ -42,10 +42,12 @@ export function draftsOf(guri) {
       const does = Object.keys(paths);
       if (!does.length) throw new Error("its plugin.json has no paths");
       const others = does.filter((path) => (guri.paths.get(path)?.plugin ?? name) !== name || Object.hasOwn(guri.core, path));
+      const takes = does.map((path) => paths[path]?.channel).find(Boolean);
       return {
         name, folder, version, title: String(about?.title ?? name), help: String(about?.help ?? paths[does[0]]?.help ?? ""),
         asks: [
           `It does ${does.join(", ")}.`,
+          takes && `Its view takes the channel #${takes}, and what is inside it.`,
           others.length && `From now on it does ${others.join(", ")} in place of what does it now.`,
           about?.uses?.length && `It asks guri for ${about.uses.join(", ")}.`,
           plugins.has(name) && (plugins.isOwn(name) ? `The ${name} that you have now goes back to wait here.` : `It is used in place of the ${name} that comes with guri, until you take it away.`),
