@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { client, createGateway } from "../setup.js";
 import { KEY, SCOPES, eventOf, issueOf, useSentry } from "../sentry.js";
 const { cursorIn, homeOf, regionOf } = await import("../../plugins/sentry/client.js"); // after setup.js, which is what "guri" is for a plugin
+const { attend, view } = await import("../../plugins/sentry/view.js"); // after setup.js, which is what "guri" is for a plugin
 
 const guri = createGateway();
 const fake = useSentry(guri);
@@ -32,6 +33,16 @@ const press = (who, { actions: [{ path, input }] }) => {
 
 beforeEach(() => {
   Object.assign(fake, { issues: [issueOf(1), issueOf(2)], events: {}, requests: [], organizations: ["acme"], allowed: Infinity, windowMs: 1_000, cut: false, slow: 0, fails: undefined, used: new Map() });
+});
+
+test("the screens that show the errors ask for them each minute, until the gateway closes", async () => {
+  await view({}, { call: async () => ({}) });
+  const stop = new AbortController();
+  const [waits, calls] = [[], []];
+  const sleep = spyOn(Bun, "sleep").mockImplementation(async (ms) => { if (waits.push(ms) === 2) stop.abort(); });
+  await attend({}, { signal: stop.signal, call: async (path, input) => { calls.push([path, input.path]); throw new Error("no"); } });
+  sleep.mockRestore();
+  expect([waits, calls]).toEqual([[60_000, 60_000], [["view/refresh", "GET /sentry"], ["view/refresh", "GET /sentry"]]]);
 });
 
 test("it is off until the owner turns it on", async () => {
