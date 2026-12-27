@@ -126,15 +126,27 @@ test("the titles of a page that is shown inside another one are not titles of th
     await mode(how);
     await until(async () => await listed() === "Monday,Friday", how);
   }
-  const left = () => value('document.querySelector(".wiki h1").getBoundingClientRect().left');
-  const sees = (how) => until(async () => await value('getComputedStyle(document.querySelector(".outline")).visibility') === how, how);
+  /** How far the middle of the page is from the middle of what there is for it. */
+  const off = () => value('(() => { const page = document.querySelector(".wiki").closest(".page"); const { x, width } = document.querySelector(".wiki article").getBoundingClientRect(); return Math.round(x + width / 2 - page.getBoundingClientRect().x - page.clientWidth / 2); })()');
+  /** Where the two buttons end and begin. */
+  const spot = () => value('[document.querySelector(".mode").getBoundingClientRect().right, document.querySelector(".outline-button").getBoundingClientRect().left].join()');
+  /** From where the title begins to where the drawing of the left button does, which has 2 of its 24 parts empty. */
+  const drawing = () => value('(() => { const icon = document.querySelector("#header .side .icon").getBoundingClientRect(); return icon.x + icon.width / 12 - document.querySelector(".wiki h1").getBoundingClientRect().x; })()');
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); // with room for the list
+  await has(".outline-button[aria-pressed=true]");
+  await until(async () => await off() < -50, "the page makes room for the list");
+  const at = await spot();
+  expect(Math.abs(await drawing())).toBeLessThan(1);
   await click(".outline-button[aria-pressed=true]"); // beside Edit
-  await sees("hidden");
-  const at = await left();
+  await until(async () => await off() === 0, "the page is in the middle");
+  expect(await spot()).toBe(at);
+  await until(async () => Math.abs(await drawing()) < 1, "the header follows");
+  await click(".mode");
+  await has(".mode[aria-label=Done]");
+  expect(await spot()).toBe(at); // nothing moves them
+  await click(".mode");
   await click(".outline-button[aria-pressed=false]");
-  await sees("visible");
-  expect(await left()).toBe(at); // the text does not move
+  await until(async () => await off() < -50, "the page makes room again");
   await cdp("Emulation.clearDeviceMetricsOverride");
 });
 

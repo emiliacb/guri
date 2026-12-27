@@ -150,6 +150,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 #header h1 > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 > :not(.last) { flex-shrink: 5; }
 #header .last { min-width: 3ch; font-weight: 600; }
+#header h1 .part > *, #header .more > .icon { translate: 0 1px; } /* or they look higher than the middle of their boxes */
 #header h1 .part { display: flex; align-items: center; height: 32px; margin: 0; padding: 0 6px; border-radius: var(--corner); letter-spacing: inherit; }
 #header h1 .said { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 .last { color: var(--text); }

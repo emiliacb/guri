@@ -17,7 +17,7 @@ const TEXT = 56; // of a page beside them. With less, they are behind a row that
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, naming: any, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void } }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, naming: any, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -174,16 +174,23 @@ function sourceLines({ body }, width, { chosen }) {
   });
 }
 
+/** The title of a page, which while it is written gets another name in its place. */
+function titleName(title, width, { retitle, retitled }) {
+  if (retitled) return { text: ` ${retitled}`, keeps: true, run: () => {} };
+  const shown = paint(1, fit(` ${title}`, width));
+  return retitle ? { text: shown, keeps: true, run: retitle } : shown;
+}
+
 function pageLines(view, width, on) {
   const { title, body, about, mode, chats = [], lists = [] } = view.page ?? {};
   const { writing } = on;
   const isChosen = on.chosen === "text" && !writing;
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
   const says = about && wrap(clean(about), width - 10).map((text) => ({ text: paint(90, ` ${text}`), ...(body.edited && { run: () => on.run("text", "h") }) }));
-  const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Save"), run: writing.save }, " "] : view.page?.archived ? [] : [does("Edit", "e")];
-  if (on.button) acts.unshift(on.button, " ");
+  const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Save"), run: writing.save }] : view.page?.archived ? [] : [does("Edit", "e")];
+  if (on.button) acts.push(" ", on.button);
   return [
-    ...(title ? [{ index: "text", rows: [rowOf(paint(1, fit(` ${clean(title)}`, Math.max(1, width - 20))), "  ", ...acts), ""] }] : []),
+    ...(title ? [{ index: "text", rows: [rowOf(titleName(clean(title), Math.max(1, width - 20), on), "  ", ...acts), ""] }] : []),
     ...(view.page?.archived ? [{ index: "restore", rows: [rowOf(paint(90, " This page is archived.  "), { text: paint(on.chosen === "restore" ? 7 : 4, "Bring it back"), run: () => on.run("restore") }), ""] }] : []),
     ...(writing ? writtenLines(writing, width - 2) : body?.text ? mode === "source" ? sourceLines(view.page, width - 2, on) : bodyLines(view.page, width - 2, { ...on, pages: view.pages }) : []),
     ...(writing || body?.text ? [{ rows: [""] }] : []),
@@ -222,7 +229,14 @@ function titledRows(view, width, height, followed, on) {
       on.redraw?.();
     },
   };
-  const lines = pageLines(view, isWide ? width - TITLES : width, { ...on, button });
+  const isAtSide = isWide && !isClosed;
+  const lines = pageLines(view, isAtSide ? width - TITLES : width, { ...on, button });
+  const flat = lines.flatMap(({ rows }) => rows);
+  const written = (rows) => rows.reduce((sum, row) => sum + Bun.stripANSI(textOf(row)).replace(/\s/g, "").length, 0);
+  if (isWide && place.top && place.wasClosed !== undefined && place.wasClosed !== isClosed) { // the lines are others: it stays at the text that was on top
+    place.top = Math.max(0, flat.findIndex((_, i) => written(flat.slice(0, i + 1)) > place.passed));
+  }
+  place.wasClosed = isClosed;
   const starts = [];
   let total = 0;
   for (const { heading, rows } of lines) {
@@ -243,13 +257,14 @@ function titledRows(view, width, height, followed, on) {
   const most = isOpen ? Math.min(titles.length, Math.floor(height / 2)) : 0;
   const over = most;
   const rows = scrolled(lines, height - over, followed, place);
+  place.passed = written(flat.slice(0, place.top));
   if (titles.length) {
     const passed = Math.max(0, starts.findLastIndex((start) => start <= place.top + 1));
     read = on.reading(passed, titles.length, place.top >= total - (height - over), place.top > 0);
   }
   if (over) return [...listed(width - 1, most).map((row) => rowOf(" ", row)), ...rows];
-  if (!isWide) return rows;
-  const beside = isClosed ? [] : ["", paint(90, " On this page"), ...listed(TITLES - 2, height - 2)];
+  if (!isAtSide) return rows;
+  const beside = ["", paint(90, " On this page"), ...listed(TITLES - 2, height - 2)];
   return Array.from({ length: height }, (_, i) => rowOf(filled(rows[i] ?? "", width - TITLES), "  ", beside[i] ?? ""));
 }
 

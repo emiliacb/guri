@@ -1,8 +1,8 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
-import { placeBefore } from "guri/ui";
+import { placeBefore, renamesHere } from "guri/ui";
 import { clearButton, filterBar, isBeside, PANEL, panelTree } from "./filters.js";
 import { ROOM } from "./format.js";
-import { OVER, pageKey, pagesTree } from "./pages.js";
+import { HEAD, pageKey, pagesTree } from "./pages.js";
 import { col, row } from "./elements.js";
 import { besideTree, boardTree, listTree, logTree, profileTree, titled } from "./views.js";
 
@@ -12,7 +12,7 @@ const BESIDE = 880; // the narrowest center with the titles of a page at its sid
 /**
  * @param {{ app: any, window: any, navigation: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `writing` is what createWriting() has
  */
-export function createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw, saved, save }) {
+export function createCenter({ app, window, navigation, menu, form, format, edits, writing, naming, previews, redraw, saved, save }) {
   const { state } = app;
   const { center } = navigation;
   let was; // the board that was drawn and whether its panel was open
@@ -59,6 +59,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     titles() {
       if (titles.isWide) {
         save({ titlesClosed: isClosed = !isClosed });
+        titles.glides = true;
         return redraw();
       }
       const indent = String.fromCharCode(8195); // a space that a menu does not take away
@@ -151,7 +152,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
         const written = view.page && { ...writing.update(view.page.text, view.page.mode), isPlain: !window.hasRubric };
         const { channel } = state;
         if (window.hasRubric && written?.isOpen && read === channel) { // what is read stays where it was
-          window.send({ hold: pageKey(channel), over: OVER + ROOM });
+          window.send({ hold: pageKey(channel), over: HEAD + ROOM });
           queueMicrotask(() => window.send({ down: true })); // after the tree, which has the field
         }
         read = written && !written.isOpen ? channel : undefined;
@@ -161,13 +162,18 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
         const isWide = room >= BESIDE;
         const at = count ? marked() : 0;
         titles.isWide = isWide;
+        const { glides } = titles;
+        titles.glides = false;
         titles.row = isWide && !isClosed && count ? `outline ${at}` : undefined;
-        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, isClosed, read: at, was: titles.was });
+        return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, isClosed, glides, read: at, was: titles.was,
+          retyped: naming.at("page title", { size: 28, weight: 600 }, 33.6), renames: renamesHere(app.placeName(channel), app.views()) ? channel : undefined });
       }
       if (view.kind === "log") return logTree(app, view, center.chosen());
       if (view.kind === "profile") return profileTree(app, view);
       return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
     },
+    /** Whether the titles of the page are at its side, and the header gives them the same room. */
+    listed: (view, room) => !isClosed && room >= BESIDE && view?.page?.outline.length > 0,
     /** The row of the titles that has to be seen in their list. */
     titleRow: () => titles.row,
     /** What goes over it, in the header. */
