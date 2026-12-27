@@ -1,5 +1,5 @@
 /** The rows of a text with Markdown. */
-import { parseMarkdown, partsOf } from "guri/ui";
+import { codesOf, parseMarkdown, partsOf } from "guri/ui";
 
 export const HANG = "\x1b[0;0m"; // invisible: after the indent of a row, which is not copied
 export const SOFT = "\x1b[0;0;0m"; // the same, in a row that continues the one above
@@ -100,7 +100,7 @@ const DRAW = {
   rule: (_, width) => [row(paint(90, "─".repeat(width)))],
   code({ language, text }, width, gray) {
     const indent = indentIn(width, 2);
-    const rows = [...(language ? spanRows([{ text: language }], width - indent, true) : []), ...spanRows([{ text, code: true }], width - indent, gray)];
+    const rows = [...(language ? spanRows([{ text: language }], width - indent, true) : []), ...spanRows([{ text: text.replace(/\t/g, "  "), code: true }], width - indent, gray)];
     return rows.map((one) => ({ ...one, lead: " ".repeat(indent) }));
   },
   quote({ blocks }, width, gray) {
@@ -112,13 +112,16 @@ const DRAW = {
     const indent = indentIn(width, Bun.stringWidth(mark) + 1);
     const space = " ".repeat(indent);
     const [first = row(), ...others] = rowsOf(blocks, width - indent, gray);
-    const start = indent ? [row(`${label} ${first.lead}${first.body}`)] : [row(label), first];
+    const start = indent ? [{ ...first, ...row(`${label} ${first.lead}${first.body}`), lead: "" }] : [row(label), first];
     return [...gap({ apart }), ...start, ...others.map((one) => one.soft || one.lead ? { ...one, lead: space + one.lead } : { ...one, body: space + one.body })];
   }),
 };
 
-/** @returns {Row[]} */
-const rowsOf = (blocks, width, gray) => blocks.flatMap((block) => [...gap(block), ...DRAW[block.type](block, width, gray)]);
+/** @returns {Row[]} the ones of a code have it in `code` */
+const rowsOf = (blocks, width, gray) => blocks.flatMap((block) => {
+  const rows = DRAW[block.type](block, width, gray);
+  return [...gap(block), ...(block.type === "code" ? rows.map((one) => ({ ...one, code: block })) : rows)];
+});
 
 /** In which of the rows of a text each heading starts. */
 export function headingsAt(text, width, titleOf) {
@@ -136,6 +139,18 @@ export function headingsAt(text, width, titleOf) {
  * @param {boolean} [gray] all of it
  * @param {(address: string) => string | undefined} [titleOf] as blocksOf() takes it
  * @param {boolean} [inMessage]
+ * @param {number} [chosen] which of its codes is painted as chosen, in the order of codesOf()
  * @returns {string[]} each one with HANG or SOFT where what can be copied starts
  */
-export const markdownRows = (text, width, gray = false, titleOf, inMessage) => rowsOf(blocksOf(text, titleOf, inMessage), width, gray).map(({ lead, body, soft }) => lead + (soft ? SOFT : HANG) + body);
+export function markdownRows(text, width, gray = false, titleOf, inMessage, chosen) {
+  const blocks = blocksOf(text, titleOf, inMessage);
+  const code = codesOf(blocks)[chosen];
+  return rowsOf(blocks, width, gray).map((one) => one.lead + (one.soft ? SOFT : HANG) + (code && one.code === code ? paint(7, Bun.stripANSI(one.body)) : one.body));
+}
+
+/** The rows of each code among the ones of markdownRows(), in the order of codesOf(). */
+export function codeRows(text, width, titleOf, inMessage) {
+  const blocks = blocksOf(text, titleOf, inMessage);
+  const rows = rowsOf(blocks, width);
+  return codesOf(blocks).map((code) => ({ start: rows.findIndex((one) => one.code === code), end: rows.findLastIndex((one) => one.code === code) + 1 }));
+}
