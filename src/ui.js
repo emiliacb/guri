@@ -22,7 +22,7 @@ export { answeredIn, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, keepHalf, saveText, tellUnsaved } from "./editing.js";
-export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withTasks } from "./jobs.js";
+export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withChats } from "./jobs.js";
 export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { HOLD_MS, canPin, optionsHere } from "./options.js";
 export { titleOf } from "./view.js";
@@ -282,7 +282,7 @@ export function createApp(where, { state, quit }) {
       return other;
     },
     call: gateway.call,
-    /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a task. It throws what the gateway says. */
+    /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
     visit: async (place, { goal, stays } = {}) => follow(await visit(place, goal, stays), stays),
     messages: messagesOf,
     reach,

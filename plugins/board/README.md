@@ -1,22 +1,22 @@
 # board
 
-All the tasks that you have with your agents, whoever opened them, in four columns:
+All the chats with a goal that you have with your agents, whoever opened them, in four columns:
 
 - **To do**: no agent has worked in it yet. It starts alone when the ones that go before it are done.
 - **In progress**: an agent works in it.
 - **Blocked**: it needs your answer, it failed, or it is one of these two. The card says which.
-  - Waiting: it goes on alone when another task ends or a time comes.
-  - Stopped: somebody stopped it, or took it out of Done. It goes on when somebody writes in it, and says how many tasks go after it.
+  - Waiting: it goes on alone when another chat ends or a time comes.
+  - Stopped: somebody stopped it, or took it out of Done. It goes on when somebody writes in it, and says how many chats go after it.
 - **Done**: its goal was met. Its agent said so, or you moved it here.
 
 The archived ones, done or not, are in no column: they are in Archived, at the bottom of the right sidebar.
 
-Drag a card to another column with the mouse or, on a phone, hold it first. With the keys, `m` takes the chosen card, ← → move it and Enter leaves it there. An agent moves its own when you ask in your conversation with it. It stays there until something new happens in the one of the task: you write in it, or its agent answers. Moving a card to Done says that its goal was met: its agent stops if it was working, and what waits for it starts. Moving it back opens it again, and its agent starts when you write in it. The other moves start and stop nothing.
+Drag a card to another column with the mouse or, on a phone, hold it first. With the keys, `m` takes the chosen card, ← → move it and Enter leaves it there. An agent moves its own when you ask in your conversation with it. It stays there until something new happens in its chat: you write in it, or its agent answers. Moving a card to Done says that its goal was met: its agent stops if it was working, and what waits for it starts. Moving it back opens it again, and its agent starts when you write in it. The other moves start and stop nothing.
 
-A card has the goal of its task and a summary of its last messages: what is being done and at which step. A small model writes it, haiku if you do not choose another one, in the language of the messages. Without one, the card says how the task is, like what its agent does now or its result, and one that needs you always shows its question. Below is the last image or link that the agent sent.
+A card has the goal of its chat and a summary of its last messages: what is being done and at which step. A small model writes it, haiku if you do not choose another one, in the language of the messages. Without one, the card says how the chat is, like what its agent does now or its result, and one that needs you always shows its question. Below is the last image or link that the agent sent.
 
-The summaries spend the key of this guri. One is written only when there is something new in a task and somebody is looking at the board, three at a time, and it is kept with the task. In the settings, in Plugins, the owner chooses the model or turns them off. A model that spends the account of a person cannot write them.
+The summaries spend the key of this guri. One is written only when there is something new in a chat and somebody is looking at the board, three at a time, and it is kept with the chat. In the settings, in Plugins, the owner chooses the model or turns them off. A model that spends the account of a person cannot write them.
 
-The link Board opens it, and a card opens its task. The newest are first, and one that waits goes after the ones that it waits for.
+The link Board opens it, and a card opens its chat. The newest are first, and one that waits goes after the ones that it waits for.
 
-You open a task with a name and a goal, like `@guri/trip`, and any agent opens one when you ask it for something that takes work. With the plugin off the tasks go on as always, and only the columns are not there.
+You open a chat with a name and a goal, like `@guri/trip`, and any agent opens one when you ask it for something that takes work. With the plugin off the chats go on as always, and only the columns are not there.

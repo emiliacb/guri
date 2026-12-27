@@ -11,6 +11,11 @@ export const FIELDS = ["status", "goal", "description", "deadline"];
 /** The status of the channels where a bot is answering. */
 export const WORKING = "working";
 
+/** The name that what a chat is opened with has in its first message, in chat.db. */
+export const SAVED = "task";
+/** What the first message of a chat has: `from` which channel it was opened, the chats that it `waits` for, and if a person started it `anyway`. The others have nothing. */
+export const opens = (message) => message?.content[SAVED];
+
 /** How a row of each table is named here. */
 const KEYS = { messages: "id", channels: "id", agents: "name", statuses: "name" };
 

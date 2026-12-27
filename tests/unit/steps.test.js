@@ -14,16 +14,16 @@ const create = (settings) => {
   guri.saveConfig(guri.config = { ...guri.config, channels: { "/": { ...guri.config.channels["/"], ...settings } } });
   return guri;
 };
-const start = (guri) => { guri.tasks.start(PAGE, "emilia", "the page is there", { text: "do the page", from: guri.channelId("terminal") }); return settle(guri); };
-const needsOf = (guri) => seenBy(guri, "emilia").rows.channel.find(({ path }) => path === PAGE).task.needs;
+const start = (guri) => { guri.chats.start(PAGE, "emilia", "the page is there", { text: "do the page", from: guri.channelId("terminal") }); return settle(guri); };
+const needsOf = (guri) => seenBy(guri, "emilia").rows.channel.find(({ path }) => path === PAGE).progress.needs;
 
-test("a task that has no more steps says what is left, and goes on from there with all that it did", async () => {
+test("a chat that has no more steps says what is left, and goes on from there with all that it did", async () => {
   const guri = create({ max_steps: 2, history_chars: 1_000 });
   provider.at = { [PAGE]: [look("red"), look("blue"), "The header is there, and the prices are left", look("green"), look("black"), "white"] };
   await start(guri);
   expect(lastRead()).toContain("as many steps as one answer can have");
   expect(last(guri)).toMatchObject({ text: "The header is there, and the prices are left" });
-  const { state, needs } = seenBy(guri, "emilia").rows.channel.find(({ path }) => path === PAGE).task;
+  const { state, needs } = seenBy(guri, "emilia").rows.channel.find(({ path }) => path === PAGE).progress;
   expect([state, needs.failed, needs.questions[0].options]).toEqual(["needs", false, [{ title: "Go on" }]]);
 
   await guri.call("POST /channels/:channel/answers", { channel: guri.channelId(PAGE), id: needs.id, answers: ["Go on"] }, person);
@@ -53,7 +53,7 @@ test("large outputs end a turn before its steps, and the next one gets the last 
   close(guri);
 });
 
-test("a task can go on although its agent does not say what is left", async () => {
+test("a chat can go on although its agent does not say what is left", async () => {
   for (const answer of [new Error("the model is full"), [["bash", { command: "ls" }]]]) {
     const guri = create({ max_steps: 1 });
     const notices = [];
@@ -67,7 +67,7 @@ test("a task can go on although its agent does not say what is left", async () =
   }
 });
 
-test("out of a task it is a failure", async () => {
+test("out of a chat it is a failure", async () => {
   const guri = create({ max_steps: 1 });
   provider.answers = [look("red"), "the prices are left"];
   expect(await say(guri, "@guri do the page")).toBe("guri could not finish: it did as many steps as one answer can have.\n\nthe prices are left");

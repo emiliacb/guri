@@ -20,7 +20,7 @@ function crumbs(app, name) {
   });
 }
 
-/** What is below the header: the goal of the channel with its date, and where a task was asked. */
+/** What is below the header: the goal of the channel with its date, and where a chat was asked. */
 export function goalTree(app) {
   const channel = app.places().find(({ id }) => id === app.state.channel);
   const { goal, asked } = headOf(app.places(), app.state.channel, app.views());

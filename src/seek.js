@@ -24,7 +24,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   /** A page is only read, so nobody writes to it from outside. */
   const placesFor = (stays) => stays ? known().filter(({ name }) => viewOf(app.views(), name)?.kind !== "pages") : known();
 
-  const partOf = ({ id, task }) => task?.state ?? (app.work(id) ? "working" : undefined);
+  const partOf = ({ id, progress }) => progress?.state ?? (app.work(id) ? "working" : undefined);
   /** A page says in which one it is, because two can have the same title. */
   function itemOf(place) {
     const title = titleOf(app.views(), place.name);
@@ -36,7 +36,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
 
   /** What is written is looked for everywhere, but not when it starts as a name, or when it only says who the next message goes to. */
   const wordsOf = ({ list, stays, text }) => list || stays || /^[@#]/.test(text) ? "" : text.trim();
-  const kindOf = ({ name, task }) => task ? "Tasks" : /^@[^/]+$/.test(name) ? app.agents().find((one) => one.name === name.slice(1))?.model ? "Agents" : "People" : "Channels";
+  const kindOf = ({ name, progress }) => progress ? "Chats" : /^@[^/]+$/.test(name) ? app.agents().find((one) => one.name === name.slice(1))?.model ? "Agents" : "People" : "Channels";
   const group = (title, id, all) => [{ id, title, help: "", header: true }, ...all];
 
   /** One that the gateway found: a message, or a channel with something of a plugin. */

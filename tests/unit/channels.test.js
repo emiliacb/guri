@@ -84,6 +84,11 @@ test("the last subchannel where somebody wrote goes first, until somebody orders
   guri.create("a/new", "emilia");
   await says("a/new");
   expect([order("a"), order("b")]).toEqual(["one two three new", "two one"]);
+
+  ["a/one", "a/three", "a/two", "b/two", "b/one"].forEach((path, i) => guri.sql("UPDATE channels SET position = ? WHERE path = ?", 7 + i, path)); // all of them at once, as in older data
+  guri.sql("UPDATE channels SET position = NULL WHERE path = 'a/new'");
+  await says("b/one");
+  expect([order("a"), order("b")]).toEqual(["new three one two", "two one"]);
 });
 
 test("the agents have a status too, the same ones as the channels", async () => {

@@ -123,8 +123,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     },
     pages({ path, pages, page }) {
       if (page?.channel !== state.channel) return [{ pages, page: undefined }]; // the one of another channel can be there until this one comes
-      const tasks = page.tasks.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.task));
-      return [{ pages, page: { ...page, text: textOf(path, page), tasks } }, page.body.text.length];
+      const chats = page.chats.map((id) => byId(app.places(), id)).filter((one) => one && !isOver(one.progress));
+      return [{ pages, page: { ...page, text: textOf(path, page), chats } }, page.body.text.length];
     },
   };
 
@@ -197,7 +197,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
   }));
 
   /** What there is to choose in the page that is open. */
-  const stopsIn = ({ title, text, body, outline, tasks, lists }) => [
+  const stopsIn = ({ title, text, body, outline, chats, lists }) => [
     ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; })),
     { id: TEXT, message: text, does: [
       { title: "edits", key: "e", run: () => change(text) },
@@ -205,7 +205,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
       body.edited && { title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: body.id }, now: body.text, title: `Changes of ${title}`, restore: (before) => restore(text, before) }) },
     ].filter(Boolean) },
     ...[...new Set(linksIn(body.text))].map((name) => stop(`link ${name}`, `goes to ${name}`, () => follow(name))),
-    ...tasks.map(({ id }) => stop(`task ${id}`, "opens it", () => go(id))),
+    ...chats.map(({ id }) => stop(`chat ${id}`, "opens it", () => go(id))),
     ...lists.flatMap(({ rows }, list) => rows.map(({ title: name, link }, i) => stop(`row ${list} ${i}`, `goes to ${name}`, () => follow(link)))),
   ];
 

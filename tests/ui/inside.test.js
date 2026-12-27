@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
-import { addTasks, createGateway, until } from "../setup.js";
+import { addChats, createGateway, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -13,7 +13,7 @@ const COUNT = 60;
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
-  addTasks(guri, { "sales/old prices": { agent: "guri", state: "archived", step: "", since: 1 } });
+  addChats(guri, { "sales/old prices": { agent: "guri", state: "archived", step: "", since: 1 } });
   for (const name of ["sales", "sales/old prices", ...Array.from({ length: COUNT }, (_, i) => `sales/n${i}`)]) guri.create(name, "emilia");
   for (let i = COUNT - 1; i >= 0; i--) {
     await Bun.sleep(1);

@@ -63,7 +63,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
   const peek = createPeeks(app, redraw);
-  /** A channel inside the conversation with an agent is a task, and what is written is its goal. */
+  /** A channel inside the conversation with an agent is a chat, and what is written is its goal. */
   app.onGoal = (place, stays) => {
     seeker.openList((text) => text.trim() ? [{ id: place, title: `Create ${place}`, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays }).catch(warn) }] : [], { heading: `The goal of ${place}`, hint: "what has to be true to end it" });
     redraw();
@@ -477,7 +477,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     placeholder() {
       if (editing.now()) return "";
       if (state.channel === null && !app.placeName(state.to)) return "Message…";
-      const { state: is } = byId(app.places(), state.channel)?.task ?? {};
+      const { state: is } = byId(app.places(), state.channel)?.progress ?? {};
       return { needs: question.shown() ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again", archived: "Write to open it again" }[is] ?? "";
     },
     /** The line below: what whereabouts() says, and the key that shows `all` of them, while it would not be written. */

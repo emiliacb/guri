@@ -13,7 +13,7 @@ const HELP = { Back: "To the question before", Skip: "The agent decides it", Nex
  */
 export function questionTree(app, { text: asked, why, many, failed, step, choices, chosen }) {
   const place = app.places().find(({ id }) => id === app.state.channel);
-  const { agent } = place.task;
+  const { agent } = place.progress;
   const all = choices.map((choice, i) => ({ ...choice, do: ["ask", i], ring: i === chosen }));
   const after = all.filter(({ number }) => !number).toSorted((a, b) => (a.title in KINDS) - (b.title in KINDS));
   return col({ key: "question", pb: 6, wide: true, enter: "question" }, col({ key: "asked", wide: true, border: "strong", radius: 16, fill: "raised", shadow: LOW, px: 14, py: 15, role: "status", label: `${agent} asks` },
