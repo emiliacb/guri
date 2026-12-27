@@ -203,13 +203,15 @@ test("what the gateway refuses goes back, and what is new in a part that is fold
   expect(mark()).toBe(true);
 });
 
-test("Right goes from a title to what it has, and only Left folds it", () => {
+test("Right goes from a title to what it has, and only Left folds it", async () => {
   sides.enter("left", "part channels");
   sides.press("right");
   expect([chosen(), sides.hints().part]).toEqual(["#sales", "Channels"]);
   sides.press("left");
   sides.press("left");
   sides.press("right");
+  expect(did).toHaveLength(1); // the second one waits until the gateway did the first one
+  await Bun.sleep(0);
   expect(did.map((one) => one.split(" ").at(-1))).toEqual(['{"part":"channels","folded":true}', '{"part":"channels","folded":false}']);
   sides.enter("right", "whose work");
   sides.press("enter");

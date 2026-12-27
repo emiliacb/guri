@@ -1,5 +1,5 @@
 //! Makes the elements of the trees that the plugin sends. The names that a node can have are in elements.js.
-mod sides;
+pub mod sides;
 mod table;
 
 use std::cell::Cell;
@@ -61,7 +61,8 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         cx.web_focus();
     }
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
-    motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(list).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+    drag::takes_out(motion::still(rune::col()).key("window")).w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(list).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+        .children(ui.ghost.as_ref().map(|ghost| ghost.draw(ui, dark)))
 }
 
 /// What a field of Rubric shows of another page.
@@ -487,10 +488,6 @@ impl Drawing<'_> {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
         }
         made = drag::drag(node, made, self.ui, self.color("hover"), self.color("accent"));
-        if node.get("carries").is_some() && node.get("tells").is_some() {
-            let (tree, dark, fill) = (sides::bare(node), self.dark, self.color("raised")); // a row has no surface of its own, and the line where it goes is seen beside it
-            made = made.drag_preview_opacity(0.8).drag_ghost_offset(10.0, 0.0).drag_preview(move |ui: &Ui| embed(ui, &tree, dark).fill(fill).shadow(8.0, 24.0, Color::srgb(0).alpha(if dark { 0.55 } else { 0.16 })));
-        }
         if let Some(what) = node.get("scrolled").cloned() {
             let was = Cell::new(is(node, "far"));
             let early = Cell::new(node.get("early").cloned()); // once for each tree: at the very top it stays near after it gets more

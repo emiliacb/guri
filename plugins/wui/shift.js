@@ -4,7 +4,34 @@ import { isCalm } from "./motion.js";
 
 const DRAGGED = 4; // pixels, before it is not a click
 const LANDS_MS = 160;
-const BESIDE = 10; // pixels, so the line where it goes is seen beside it
+export const BESIDE = 10; // pixels that it is narrower than its sidebar, so the line where it goes is seen beside it
+
+const placed = (list, check) => [...list.children].filter(({ row }) => row && check(row));
+
+/** The rows of Favorites that are seen. */
+export const favoriteRows = (stage) => placed(stage.partOf("favorites")?.content.children[1] ?? element("div"), ({ apart }) => apart === "favorite");
+
+/** The first of some rows that has its middle below another one. */
+export const nextTo = (all, middle) => all.find((one) => one.getBoundingClientRect().top + one.offsetHeight / 2 > middle);
+
+export function unmark() {
+  for (const node of document.querySelectorAll(".row.before, .row.after")) node.classList.remove("before", "after");
+}
+
+/** The line where something goes, before one of some rows or below the last one. */
+export function markIn(all, next) {
+  if (next) next.classList.add("before");
+  else all.at(-1)?.classList.add("after");
+}
+
+/** Where the left of something so wide goes, so it is not cut: inside of the sidebar that the mouse is in, and out of it only as the mouse goes away. */
+export function keptIn(stage, mouse, free, wide) {
+  const side = mouse > innerWidth / 2 ? "right" : "left";
+  const box = stage.sides[side].isSeen && stage.parts.find((part) => part.side === side)?.node.getBoundingClientRect();
+  const there = box && box.right - wide;
+  const inside = box ? Math.max(there - 3 * Math.max(0, box.left - mouse), Math.min(there + 3 * Math.max(0, mouse - box.right), free)) : free;
+  return Math.max(0, Math.min(innerWidth - wide, inside));
+}
 
 /**
  * @param {object} options
@@ -19,13 +46,12 @@ export function createShift({ navigation, stage, rowsOf, on }) {
   let carried; // with its `copy` under the mouse, and the row that it goes `before` in a `list`, or none for its end
   let isDropped = false; // so the click of the same button is not another one
 
-  const placed = (list, check) => [...list.children].filter(({ row }) => row && check(row));
   const canStay = (list, own) => own.apart === "favorite" ? [] : placed(list, (row) => !row.page && moving.canMove(row));
 
   function lift({ node, row, where, x, y }) {
     const { left, top, width } = node.getBoundingClientRect();
     const copy = Object.assign(element("div", "fly row-fly", node.cloneNode(true)), { ariaHidden: "true", popover: "manual" });
-    copy.style.width = `${width}px`;
+    copy.style.width = `${width - BESIDE}px`;
     document.body.append(copy);
     copy.showPopover();
     node.classList.add("dragged");
@@ -33,10 +59,6 @@ export function createShift({ navigation, stage, rowsOf, on }) {
     carried = { node, row, where, copy, list: node.parentNode, by: { x: x - left, y: y - top } };
     on.taken();
     moving.take(row);
-  }
-
-  function unmark() {
-    for (const node of document.querySelectorAll(".row.before, .row.after")) node.classList.remove("before", "after");
   }
 
   /** The list that is under the mouse where the row can be left, with its rows. */
@@ -48,7 +70,7 @@ export function createShift({ navigation, stage, rowsOf, on }) {
     const favorites = stage.partOf("favorites");
     if (favorites && isOver(favorites)) {
       if (moving.over()) on.draw();
-      return { isFavorites: true, all: placed(favorites.content.children[1] ?? element("div"), ({ apart }) => apart === "favorite") };
+      return { isFavorites: true, all: favoriteRows(stage) };
     }
     const own = stage.parts.find(({ content }) => content.contains(carried.list));
     return own && isOver(own) ? { all: canStay(carried.list, carried.row) } : undefined;
@@ -56,19 +78,18 @@ export function createShift({ navigation, stage, rowsOf, on }) {
 
   function move(x, y) {
     const { copy, by, node } = carried;
-    copy.style.transform = `translate(${x - by.x + BESIDE}px, ${y - by.y}px)`;
+    copy.style.transform = `translate(${keptIn(stage, x, x - by.x, copy.offsetWidth)}px, ${y - by.y}px)`;
     const to = listAt(x, y);
     unmark();
     carried.to = to;
     if (!to?.all.length) return;
     const { all } = to;
     const middle = y - by.y + copy.offsetHeight / 2;
-    const at = all.findIndex((one) => one.getBoundingClientRect().top + one.offsetHeight / 2 > middle);
-    to.next = all[at];
+    to.next = nextTo(all, middle);
+    const at = all.indexOf(to.next);
     to.isSame = all.includes(node) && (to.next === node || all[(at < 0 ? all.length : at) - 1] === node);
     if (to.isSame) return;
-    if (to.next) to.next.classList.add("before");
-    else all.at(-1).classList.add("after");
+    markIn(all, to.next);
   }
 
   function leave(isLeft) {
