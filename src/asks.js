@@ -23,15 +23,21 @@ const SAYS = [
 ];
 /** The ones that are not said, as each GET: they only read, which the sentence before the list already says, or are how a plugin works. */
 export const QUIET = ["secret/read", "chat/read", "own/read", "message/read", "message/recall", "later/list", "agent/working", "model/offered", "pass/keep", "view/refresh", "agent/machines/refresh", "PUT /screens/:screen"];
-const LONGEST = 60; // characters of the help of a path of another plugin
+const LONGEST = 60; // characters of a text of a draft, or of another plugin
 
 export const isSaid = (path) => SAYS.some(([, ...paths]) => paths.includes(path));
 
-/** @param {import("./guri.js").Guri} guri @param {string[]} uses @returns {string[]} the lines, with the ones of other plugins first: they can do anything */
-export function canOf(guri, uses) {
-  const others = uses.filter((path) => !path.startsWith("GET ") && !QUIET.includes(path) && !isSaid(path)).map((path) => {
-    const help = String(guri.paths.get(path)?.help ?? path).replace(/\s+/g, " ");
-    return help.length > LONGEST ? `${help.slice(0, LONGEST).trimEnd()}…` : help;
+/** In one line and short, so a text of somebody else cannot pass for lines that guri says. */
+export function oneLine(text) {
+  const line = String(text).replace(/[\s\p{C}]+/gu, " ").trim();
+  return line.length > LONGEST ? `${line.slice(0, LONGEST).trimEnd()}…` : line;
+}
+
+/** @param {import("./guri.js").Guri} guri @param {string[]} uses @param {string[]} does the paths of the draft, which would describe themselves @returns {string[]} */
+export function canOf(guri, uses, does) {
+  const others = [...new Set(uses)].filter((path) => !does.includes(path) && !path.startsWith("GET ") && !QUIET.includes(path) && !isSaid(path)).map((path) => {
+    const help = guri.paths.get(path)?.help;
+    return `use ${oneLine(path)}${help ? `: ${oneLine(help)}` : ""}`;
   });
-  return [...others, ...SAYS.filter(([, ...paths]) => paths.some((path) => uses.includes(path))).map(([says]) => says)];
+  return [...SAYS.filter(([, ...paths]) => paths.some((path) => uses.includes(path))).map(([says]) => says), ...others];
 }

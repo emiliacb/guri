@@ -5,7 +5,7 @@
  */
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { canOf } from "./asks.js";
+import { canOf, oneLine } from "./asks.js";
 import { pluginsOf } from "./config.js";
 import { Fatal } from "./db.js";
 
@@ -44,16 +44,16 @@ export function draftsOf(guri) {
       if (!does.length) throw new Error("its plugin.json has no paths");
       const others = does.filter((path) => (guri.paths.get(path)?.plugin ?? name) !== name || Object.hasOwn(guri.core, path));
       const takes = does.map((path) => paths[path]?.channel).find(Boolean);
-      const can = canOf(guri, about?.uses ?? []);
+      const can = canOf(guri, about?.uses ?? [], does);
       const changes = [
         others.length && `It takes the place of ${others.join(", ")}.`,
-        takes && `It takes the channel #${takes}, and what is inside it.`,
+        takes && `It takes the channel #${oneLine(takes)}, and what is inside it.`,
         plugins.has(name) && (plugins.isOwn(name) ? `The ${name} that you have now goes back to wait here.` : `It is used in place of the ${name} that comes with guri, until you take it away.`),
       ].filter(Boolean);
       return {
-        name, folder, version, title: String(about?.title ?? name), help: String(about?.help ?? paths[does[0]]?.help ?? ""),
+        name, folder, version, title: oneLine(about?.title ?? name), help: String(about?.help ?? paths[does[0]]?.help ?? ""),
         asks: [
-          "Its code runs on the computer of the gateway and can read everything that guri has.",
+          "Its code runs on the computer of the gateway as who opened guri, and can read, change and delete everything there and in guri.",
           ...(can.length ? ["", "It can:", ...can.map((one) => `• ${one}`)] : []),
           ...(changes.length ? ["", ...changes] : []),
         ].join("\n"),
