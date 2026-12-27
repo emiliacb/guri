@@ -58,6 +58,7 @@ test("one that failed says what went wrong, and is skipped", async () => {
   await until(() => inColumn("Needs attention").includes("there is no server"));
   await press("publish");
   await sees("Try again");
+  await sees("Archive and skip it");
   await sees("What waits for it goes on without it");
   await key("2");
   await press("Board");
