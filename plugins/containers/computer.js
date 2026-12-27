@@ -76,7 +76,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
     jobs.set(id, job);
     const say = (what) => {
       if (job.muted) return;
-      const isLong = JSON.stringify(what).length > 4 * MAX_CHARS;
+      const isLong = Buffer.byteLength(JSON.stringify(what)) > 4 * MAX_CHARS;
       events.push({ job: id, n: ++job.n, ...(isLong ? { error: { message: "it said more at once than the gateway takes", fatal: true } } : what) });
       send();
       if (!isLong) return;

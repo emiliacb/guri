@@ -12,7 +12,6 @@ import { Fatal } from "guri";
 import { describe } from "./containers.js";
 
 const CODE_MS = 10 * 60_000;
-const CODE_TRIES = 5; // wrong ones, from anybody
 const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others
 const BEAT_MS = 15_000;
 const SILENT_MS = 45_000; // one that says nothing for this long is away: it says something every 15 s
@@ -23,7 +22,7 @@ const PROGRAM = ["command", "env", "input", "seconds", "maxChars", "home"];
 /** @typedef {{ id: string, name: string, person: string, hash: string, at: number, machines?: any[] }} Computer `at` is when it was last here, and `machines` the containers that it had then */
 /** @typedef {{ id: string, isTurn: boolean, sent?: string, order: any, n: number, patience: number, heard?: (line: string) => void, end: (ran: any) => void, fail: (error: Error) => void, late?: any }} Job `sent` is to which opening of the computer it was sent, and `n` the last thing that it said */
 
-/** The codes that nobody has used yet. @type {Map<string, { dir: string, person: string, until: number, tries: number }>} */
+/** The codes that nobody has used yet. @type {Map<string, { dir: string, person: string, until: number }>} */
 const codes = new Map();
 /** What this process knows of each computer, by its id. `send` is there while it is connected, and `stops` has the jobs that it has to end, until it says that they did. @type {Map<string, { send?: (order: any) => void, cut?: () => void, silent?: any, jobs: Map<string, Job>, stops: Set<string>, machines?: any[], arrived: PromiseWithResolvers<void> }>} */
 const links = new Map();
@@ -51,6 +50,13 @@ function linkOf(id) {
 /** Changes what is saved of a computer. */
 const update = (dir, id, changes) => save(dir, { computers: memoryOf(dir).computers.map((one) => one.id === id ? { ...one, ...changes } : one) });
 
+const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof one?.[field] === "string") && Number.isInteger(one.channel) && ["undefined", "number"].includes(typeof one.at) && ["undefined", "string"].includes(typeof one.text);
+
+/** What a computer says of its containers goes in one list with the ones of everybody, and a wrong one would break it. */
+function check(machines) {
+  if (!Array.isArray(machines) || !machines.every(isMachine)) throw new Fatal("machines has to be a list of what each container does", 400);
+}
+
 /** Keeps what the containers of a computer do. It is also saved, so a gateway that opens again knows which turns can be running there before the computer is back. */
 function keep(dir, id, machines) {
   const link = linkOf(id);
@@ -72,19 +78,16 @@ export function addCode(_, { dir, person, url }) {
   for (const [code, one] of codes) if ((one.dir === dir && one.person === person) || one.until < Date.now()) codes.delete(code);
   const letters = [...crypto.getRandomValues(new Uint8Array(10))].map((byte) => LETTERS[byte % LETTERS.length]).join("");
   const code = `${letters.slice(0, 5)}-${letters.slice(5)}`;
-  codes.set(code, { dir, person, until: Date.now() + CODE_MS, tries: 0 });
+  codes.set(code, { dir, person, until: Date.now() + CODE_MS });
   const command = `guri computer --url ${url ?? "<the address of this gateway>"}`;
   return { code, copy: command, text: `${code} is the code, which works once, in ${CODE_MS / 60_000} minutes. It is asked for when you run this on the other computer, which needs guri, and docker, podman or the container of Apple: ${command}` };
 }
 
 /** POST /computers */
 export async function joinComputer({ code, name }, who) {
-  const mine = [...codes].filter(([, one]) => one.dir === who.dir && one.until > Date.now());
-  const [given, found] = mine.find(([one]) => one === String(code).trim().toLowerCase()) ?? [];
-  if (!found) {
-    for (const [one, state] of mine) if (++state.tries >= CODE_TRIES) codes.delete(one);
-    throw new Fatal("that code is not valid. Get another one in the accounts of your settings", 403);
-  }
+  const given = String(code).trim().toLowerCase();
+  const found = codes.get(given);
+  if (found?.dir !== who.dir || found.until <= Date.now()) throw new Fatal("that code is not valid. Get another one in the accounts of your settings", 403); // it has 50 bits, so there is no limit of wrong ones, with which anybody could end it
   codes.delete(given);
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
   const computer = { id: crypto.randomUUID(), name: String(name).slice(0, 60), person: found.person, hash: hashOf(token), at: Date.now() };
@@ -139,6 +142,7 @@ function hear(link) {
 /** POST /computers/stream. `open` changes each time that the program of the computer opens, and `jobs` are the ones that it has. */
 export async function stream({ token, open, jobs, machines }, who) {
   const { id } = computerOf(who.dir, token);
+  check(machines);
   const link = linkOf(id);
   link.cut?.();
   let beat;
@@ -193,6 +197,7 @@ function sendTo(link, job, open = link.open) {
 /** POST /computers/results. What arrives twice is heard once. It returns the jobs that nobody waits for here. */
 export async function results({ token, events, machines }, who) {
   const { id } = computerOf(who.dir, token);
+  check(machines);
   const link = linkOf(id);
   hear(link);
   if (keep(who.dir, id, machines)) await who.call("agent/machines/refresh");

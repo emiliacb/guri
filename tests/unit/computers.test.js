@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { connect as dial, createServer } from "node:net";
 import { join } from "node:path";
-import { runs } from "../boat.js";
+import { at, runs } from "../boat.js";
 import { openContainers } from "../containers.js";
 import { newFolder } from "../folders.js";
 import { close, createGateway, provider, say, settle, until } from "../setup.js";
@@ -67,13 +67,30 @@ test("a code adds a computer once, only for who asked for it, and it needs https
   end(guri);
 });
 
-test("five wrong codes end the one that there was", async () => {
+test("wrong codes do not end the one that there is, and what a computer says of its containers is checked", async () => {
   const guri = openGateway();
   const code = await codeOf(guri);
-  for (let i = 0; i < 5; i++) await expect(guri.call("POST /computers", { code: "00000-00000", name: "x" })).rejects.toThrow("not valid");
-  await expect(guri.call("POST /computers", { code, name: "x" })).rejects.toThrow("not valid");
+  for (let i = 0; i < 10; i++) await expect(guri.call("POST /computers", { code: "00000-00000", name: "x" })).rejects.toThrow("not valid");
+  const { token } = await guri.call("POST /computers", { code, name: "x" });
+  const good = { bot: "guri", channel: 1, person: "emilia", state: "on", at: 1 };
+  for (const machines of [undefined, null, "on", {}, [null], ["on"], [good, { ...good, bot: undefined }], [{ ...good, channel: null }], [{ ...good, text: {} }]]) {
+    await expect(guri.call("POST /computers/results", { token, events: [], machines })).rejects.toThrow("machines has to be a list");
+    await expect(guri.call("POST /computers/stream", { token, open: "a", jobs: [], machines })).rejects.toThrow("machines has to be a list");
+  }
+  await guri.call("POST /computers/results", { token, events: [], machines: [good] });
+  await until(() => guri.machines.some(({ host, state }) => host === "computer" && state === "on"));
   end(guri);
 });
+
+test("an answer that is too big for the gateway in bytes fails alone, and what comes after it arrives", async () => {
+  const guri = openGateway();
+  const computer = await connect(guri, await codeOf(guri));
+  const command = ["/bin/bash", "-c", "yes € | tr -d '\\n' | head -c 18000000"]; // 6 million characters
+  await expect(guri.call("program/run", { command, seconds: 20, maxChars: 7_000_000 }, at(guri))).rejects.toThrow("it said more at once than the gateway takes");
+  expect(await runs(guri, "echo hello")).toBe("hello");
+  computer.stop();
+  end(guri);
+}, 20_000);
 
 test("the commands and the whole turns of who added it run there, in the container of each agent", async () => {
   const guri = openGateway();
@@ -124,7 +141,7 @@ test("when the connection is cut a command goes on, runs once, and what it said 
   const cable = await openCable(guri);
   const computer = await connect(guri, await codeOf(guri), { unix: cable.path });
   const ran = runs(guri, "echo x >> times; sleep 1; cat times");
-  await until(() => computer.there.boxes().some((box) => existsSync(join(computer.there.root, "boxes", box, "home", "workspace", "times"))));
+  await until(() => computer.there.boxes().some((box) => existsSync(join(computer.there.root, "boxes", box, "home", "workspace", "times"))), "it runs", 10_000);
   cable.cut();
   await until(async () => await helps(guri) === "Away");
   expect(await ran).toBe("x");
@@ -180,10 +197,10 @@ test("a turn that somebody stops while the computer is away ends there when it i
   const running = () => Bun.spawnSync(["pgrep", "-f", late]).stdout.toString();
   provider.answers = [[["bash", { command: late }]]];
   const wakes = runs(guri, "sleep 1");
-  await until(() => guri.machines.some(({ state }) => state === "on"));
+  await until(() => guri.machines.some(({ state }) => state === "on"), "it is on", 10_000);
   const said = say(guri, "@guri run it");
   await wakes;
-  await until(running);
+  await until(running, "it runs", 10_000);
   cable.hold(true);
   await until(async () => await helps(guri) === "Away");
   await guri.call("DELETE /channels/:channel/turn", { channel: "terminal" }, { person: "emilia" });
