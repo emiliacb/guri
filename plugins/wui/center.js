@@ -52,11 +52,11 @@ export function createCenterPage({ node, app, navigation, on }) {
   let shown; // what is there
   let below; // what `body` has
 
-  /** Shows a thing that was chosen. A heading of a page goes to the top, with what is below it. */
+  /** Shows a thing that was chosen. A heading or a block of a page goes to the top, with what is below it. */
   function reveal(id) {
-    const isHeading = String(id).startsWith("heading ");
-    const chosen = (isHeading && wiki.heading(Number(id.slice("heading ".length)))) || [...node.querySelectorAll(isHeading ? ".text .stop" : ".stop")].find(({ stop }) => stop === id);
-    chosen?.scrollIntoView({ block: isHeading ? "start" : "nearest", inline: "nearest" });
+    const isPlace = /^(heading|block) /.test(id);
+    const chosen = (isPlace && wiki.lineAt(id)) || [...node.querySelectorAll(isPlace ? ".text *" : ".stop")].find(({ stop, block }) => stop === id || (block && `block ${block}` === id));
+    chosen?.scrollIntoView({ block: isPlace ? "start" : "nearest", inline: "nearest" });
   }
 
   node.append(log, body, note);

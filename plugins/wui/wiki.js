@@ -1,5 +1,5 @@
 /** A page of the wiki: its text, which anybody can change in its place. What a click does is in createCenter(). */
-import { createWriting } from "/ui.js";
+import { blockOf, createWriting, parsePage } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { plain, wrapped } from "./dialog.js";
 import { button, element } from "./element.js";
@@ -115,7 +115,7 @@ export function createWiki(app, navigation, on) {
     if (mode !== "preview") top.bar.update();
     body.message = message;
     if (!isOpen && isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link), shownIn(app, content.text)])) {
-      text.replaceChildren(...messageNodes(app, content, previews));
+      text.replaceChildren(...messageNodes(app, content, previews, parsePage));
       for (const link of linkAndEmbed(app, text, previews, { inPage: true })) Object.assign(link, { stop: `link ${link.to}` }).classList.add("stop");
       [...text.children].filter(({ tagName }) => /^H\d$/.test(tagName)).forEach((heading, i) => { Object.assign(heading, { stop: `heading ${i}` }).classList.add("stop"); });
     }
@@ -135,8 +135,13 @@ export function createWiki(app, navigation, on) {
   }
 
   return {
-    /** The line of a heading in the field, if that is what is seen. */
-    heading: (i) => field.isReady() && center.shown().page?.mode !== "preview" ? field.heading(i) : undefined,
+    /** The line of a heading or of a block in the field, if that is what is seen. */
+    lineAt(id) {
+      const { page } = center.shown();
+      if (!field.isReady() || page?.mode === "preview") return undefined;
+      const [kind, which] = id.split(" ");
+      return kind === "heading" ? field.heading(Number(which)) : field.line((blockOf(field.text(), which) ?? blockOf(page.body.text, which))?.at);
+    },
     /** @param {any} view what createCenter() has in shown(). The `note` goes after the text */
     draw(node, view, note) {
       if (!node.wiki) {

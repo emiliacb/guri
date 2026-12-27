@@ -152,6 +152,7 @@ export function createWriter(on) {
       const { line, at } = note.placeOf(note.head);
       return [...note.lines.slice(0, line).map((one) => one.text), note.lines[line].text.slice(0, at)].join("\n");
     },
+    line: (at) => now.root.querySelectorAll(":scope > div > div")[at],
     /** The line of a heading. */
     heading(i) {
       const { note } = now.editor;

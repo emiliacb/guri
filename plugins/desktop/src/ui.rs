@@ -408,6 +408,9 @@ impl Ui {
                 "heading" => if let Some(key) = value.as_u64().and_then(|at| self.heading(at as usize)) {
                     tx.scroll_key_to(key, 12.0);
                 },
+                "line" => if let Some(line) = value.as_u64().and_then(|at| self.note.note.lines.get(at as usize)) {
+                    tx.scroll_key_to(format!("{NOTE}/lines/{}", line.id), 12.0);
+                },
                 "center" => tx.scroll_center_in_instant("under", value.as_str().unwrap_or("")),
                 "copy" => tx.copy(value.as_str().unwrap_or("")),
                 "open" => { let _ = tx.open_url(value.as_str().unwrap_or("")); }

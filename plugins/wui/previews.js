@@ -1,5 +1,5 @@
 /** What the addresses of a page and of a message show, drawn by Rubric where the page is written and where it is read. */
-import { addressIn, completeLink, createPreviews, embedAsked, leadsToPicture, previewPath, wordsAsked } from "/ui.js";
+import { addressIn, completeLink, createPreviews, embedAsked, leadsToPicture, markChosen, previewPath, wordsAsked } from "/ui.js";
 import { element } from "./element.js";
 import { createDrawn } from "./embeds.js";
 
@@ -28,6 +28,8 @@ function create(app) {
   /** What createEditor() needs to show them, and to complete the links. */
   const options = {
     request(_, path) {
+      const marked = markChosen(app, path);
+      if (marked) return marked;
       const [words, embed] = [wordsAsked(path), embedAsked(path)];
       if (embed !== undefined) return Promise.resolve({ title: embed, isDrawn: true });
       return words === undefined ? previews.ask(addressIn(path)) : completeLink(app, words);

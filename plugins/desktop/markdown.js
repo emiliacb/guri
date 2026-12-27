@@ -1,5 +1,5 @@
 /** The text of a message, as the nodes that draw it. */
-import { PICTURE, copiedCode, isMissing, leadsToPicture, parseMarkdown, partsOf, previewPath, splitEmbeds, splitLinks } from "guri/ui";
+import { PICTURE, copiedCode, isMissing, leadsToPicture, parseMarkdown, parsePage, partsOf, previewPath, splitEmbeds, splitLinks } from "guri/ui";
 import { act, col, iconButton, row, stickerNode, text } from "./elements.js";
 
 const SIZE = 15;
@@ -114,13 +114,17 @@ function blockNode(app, block, key) {
   if (block.type === "rule") return col({ h: 1, wide: true, fill: "line" });
   if (block.type === "quote") return row({ middle: false, gap: 12, wide: true }, col({ w: 2, fill: "line" }), col({ grow: 1, basis: 0, shrink: true, gap: 8 }, nodesOf(app, block.blocks, key)));
   if (block.type === "code") return codeNode(app, block, key);
-  if (block.type === "list") return col({ wide: true }, block.items.map((item, i) => row({ middle: false, wide: true, ...(item.apart && { pt: 6 }) },
+  if (block.type === "list") return col({ wide: true }, block.items.map((item, i) => row({ ...(item.id && { key: `block ${item.id}` }), middle: false, wide: true, ...(item.apart && { pt: 6 }) },
     text(item.mark, { size: SIZE, line: lineOf(app), tabular: true, color: "quiet", minw: block.ordered ? 24 : 18.75 }),
     col({ grow: 1, basis: 0, shrink: true }, nodesOf(app, item.blocks, `${key}.${i}`).map((node, at) => item.blocks[at].apart ? col({ pt: 6, wide: true }, node) : node)))));
   return tableNode(app, block, key);
 }
 
-const nodesOf = (app, blocks, key) => blocks.map((block, i) => blockNode(app, block, `${key}/${i}`));
+/** A block of a page with an id has it in its key, for the links that go to it. A heading has its own. */
+const nodesOf = (app, blocks, key) => blocks.map((block, i) => {
+  const node = blockNode(app, block, `${key}/${i}`);
+  return block.id && block.type !== "heading" ? col({ key: `block ${block.id}`, wide: true, isWide: node.isWide }, node) : node;
+});
 
 /** It has its place before it arrives, and is its name if it cannot be read. */
 export function imageNode(app, name, [width, height], key, largest = LARGEST) {
@@ -139,7 +143,7 @@ export function markdownNodes(app, { text: source, images = {}, sticker }, key) 
   const names = Object.keys(images);
   return (names.length ? source.split(new RegExp(`\\[image (${names.join("|")})\\]`)) : [source]).flatMap((piece, i) => {
     if (i % 2) return [imageNode(app, piece, images[piece], `${key} image ${i}`)];
-    const blocks = piece.trim() ? parseMarkdown(piece.trim()) : [];
+    const blocks = piece.trim() ? (isPage(app) ? parsePage : parseMarkdown)(piece.trim()) : [];
     return nodesOf(app, blocks, `${key} ${i}`).map((node, at) => node.isWide || ["code", "table"].includes(blocks[at].type) ? node : { ...node, maxw: WIDEST });
   });
 }

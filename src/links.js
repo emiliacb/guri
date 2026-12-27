@@ -94,11 +94,10 @@ export const LINKS = { name: "links", address: "/links", complete: [{ starts: "[
 /** The words that it asks for, or nothing if the path is of another plugin. */
 export const wordsAsked = (path) => path.startsWith(PATH) ? decodeURIComponent(path.slice(PATH.length)) : undefined;
 
-const MARK = "/mark?block="; // of LINKS, after its address
+const MARK = `${LINKS.address}/mark?block=`;
 
-/** Writes the id of a block that was chosen, if the path that its option had in `post` is of one. @returns {Promise<{}> | undefined} */
-export function markChosen(app, post) {
-  const path = post?.startsWith(LINKS.address) ? post.slice(LINKS.address.length) : post;
+/** Writes the id of a block that was chosen, if the path is what its option had in `post`. @returns {Promise<{}> | undefined} */
+export function markChosen(app, path) {
   if (!path?.startsWith(MARK)) return undefined;
   return app.call(`${pagesPath(app).replace("GET", "POST")}/pages/mark`, JSON.parse(decodeURIComponent(path.slice(MARK.length)))).then(() => ({}), ({ message }) => {
     app.state.notice = `The link goes to no block: ${message}`;

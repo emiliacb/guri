@@ -4,7 +4,7 @@ import { placeIn } from "./drag.js";
 import { emptyLines, isBeside, PANEL, panelLines } from "./filters.js";
 import { rowOf, textOf } from "./hits.js";
 import { areaRows, lineRow } from "./line.js";
-import { codeRows, headingsAt, markdownRows, paint, wrap } from "./markdown.js";
+import { blockAt, codeRows, headingsAt, markdownRows, paint, wrap } from "./markdown.js";
 import { face, scrolled } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
 
@@ -134,17 +134,19 @@ function writtenLines(writing, width) {
   return rows.map((row) => ({ index: row.includes("\x1b[7m") ? "cursor" : undefined, rows: [` ${row}`] }));
 }
 
-/** The text of a page. When a heading is chosen, all that is below it goes with it, so as much as there is room for is seen. */
+/** The text of a page. When a heading or a block is chosen, all that is below it goes with it, so as much as there is room for is seen. */
 function bodyLines({ body }, width, on) {
   const { text, links } = markLinks(body.text);
   const starts = headingsAt(text, width, on.titleOf);
   const codes = codeRows(text, width, on.titleOf);
   const code = String(on.chosen).startsWith("code page ") ? Number(on.chosen.split(" ")[2]) : undefined;
+  const [, id] = /^block (.+)$/.exec(on.chosen) ?? [];
+  const from = id ? blockAt(text, width, on.titleOf, id) : -1;
   let next = 0;
   return linkRows(markdownRows(text, width, false, on.titleOf, false, code), links, on).map((row, i) => {
     if (starts.includes(i)) next++;
     const at = codes.findIndex(({ start, end }) => i >= start && i < end);
-    const isChosen = `heading ${next - 1}` === on.chosen || row.hits.some(({ link }) => `link ${link}` === on.chosen) || (at >= 0 && at === code);
+    const isChosen = `heading ${next - 1}` === on.chosen || row.hits.some(({ link }) => `link ${link}` === on.chosen) || (at >= 0 && at === code) || (from >= 0 && i >= from);
     return { index: isChosen ? on.chosen : undefined, rows: [rowOf(" ", at < 0 ? row : { text: textOf(row), run: () => on.choose(`code page ${at}`) })] };
   });
 }
@@ -153,10 +155,12 @@ function bodyLines({ body }, width, on) {
 function sourceLines({ body }, width, { chosen }) {
   let next = 0;
   let isCode = false;
+  let isBelow = false; // the id of the block that is chosen
   return areaRows({ text: clean(body.text), at: -1 }, width + 1, Infinity).map((row) => {
     if (/^ *```/.test(row)) isCode = !isCode;
     else if (!isCode && /^ {0,3}#{1,6} /.test(row)) next++;
-    const isChosen = `heading ${next - 1}` === chosen || row.includes(`[[${String(chosen).slice("link ".length)}`);
+    isBelow ||= String(chosen).startsWith("block ") && !isCode && Bun.stripANSI(row).trimEnd().endsWith(`^${chosen.slice("block ".length)}`);
+    const isChosen = `heading ${next - 1}` === chosen || isBelow || row.includes(`[[${String(chosen).slice("link ".length)}`);
     return { index: isChosen ? chosen : undefined, rows: [` ${row}`] };
   });
 }
