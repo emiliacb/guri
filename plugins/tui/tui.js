@@ -398,7 +398,7 @@ function openScreen(app, attach, { saved, save }) {
     ]);
     const header = headerRow(app.places(), state.channel, width, {
       sides: ["left", "right"].map((where) => ({ where, news: news[where] && !isBeside(where) })),
-      view: center.covers() ? view : undefined, views: app.views(), chosen: center.chosen(), choose: (agent) => { state.only = agent; }, go: navigation.open, seek: () => navigation.seek(), search: () => navigation.seek(""), menu: () => navigation.menu(undefined, state.channel), toggle,
+      view: center.covers() ? { ...view, ...(isBeside("right") && { tabs: [] }) } : undefined, views: app.views(), chosen: center.chosen(), choose: (agent) => { state.only = agent; }, go: navigation.open, seek: () => navigation.seek(), search: () => navigation.seek(""), menu: () => navigation.menu(undefined, state.channel), toggle,
     });
     const body = [header, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || asking || small ? row : rowOf({ text: label, run: () => navigation.seek() }, row.slice(label.length), written ? "" : paint(90, short(navigation.placeholder(), Math.max(1, width - Bun.stringWidth(row) - 1)))))];
     const rows = body.map(textOf);

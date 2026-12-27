@@ -18,7 +18,7 @@ const tasks = {
   ] } },
   ten: { agent: "helper", state: "needs", needs: { id: 79, failed: false, text: "Which?", questions: [{ text: "Which one?", options: Array.from({ length: 10 }, (_, i) => ({ title: `Option ${i}`, note: i % 2 ? "with a note" : undefined })) }] } },
   broken: { agent: "helper", state: "needs", needs: { id: 78, failed: true, text: "The disk is full", questions: [{ text: "The disk is full", options: [{ title: "Try again" }, { title: "Stop" }] }] } },
-  waits: { agent: "guri", state: "waiting", step: "After costs" },
+  waits: { agent: "guri", state: "todo", step: "After costs" },
 };
 
 let machines;

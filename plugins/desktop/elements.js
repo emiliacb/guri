@@ -100,16 +100,16 @@ const letters = new Intl.Segmenter();
 
 const mixed = (color, other, much) => `#${[1, 3, 5].map((at) => Math.round([color, other].reduce((sum, one, i) => sum + parseInt(one.slice(at, at + 2), 16) * (i ? 1 - much : much), 0)).toString(16).padStart(2, "0")).join("")}`;
 
-const AVATARS = { 16: [5, 9], 18: [6, 10], 20: [6, 11], 26: [8, 12], 34: [9, 15] }; // the radius and the letter of each size
+const AVATARS = { 16: [5, 9], 18: [6, 10], 20: [6, 11], 26: [8, 12], 32: [9, 14], 34: [9, 15] }; // the radius and the letter of each size
 
-/** The initial of somebody: in a circle for a person and in a square for an agent. */
-export function avatar(app, name, size = 20, props) {
+/** The initial of somebody, or a `mark`: in a circle for a person and in a square for an agent. */
+export function avatar(app, name, size = 20, { mark, ...props } = {}) {
   const known = name.replace(/^@/, "").split("/")[0];
   const [first] = letters.segment(known);
   const color = colorOf(app, known);
   const [radius, letter] = AVATARS[size];
   return row({ w: size, h: size, radius: isAgent(app, known) ? radius : size / 2, center: true, fill: `${mixed(color, "#ffffff", 0.16)}|${mixed(color, "#191816", 0.4)}`, ...props },
-    text(first?.segment.toUpperCase() ?? "?", { size: letter, line: letter, weight: 650, color: `${mixed(color, "#000000", 0.82)}|${mixed(color, "#ffffff", 0.38)}` }));
+    text(mark ?? first?.segment.toUpperCase() ?? "?", { size: letter, line: letter, weight: 650, color: `${mixed(color, "#000000", 0.82)}|${mixed(color, "#ffffff", 0.38)}` }));
 }
 
 /** What a sticker is on the screen, or its name between colons if it cannot be read. */

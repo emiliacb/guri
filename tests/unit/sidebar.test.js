@@ -48,7 +48,7 @@ test("the tasks are at the right by their part, and not with the conversations",
   sides.close();
   app.known.push(...withGoals({ id: 7, name: "@guri/publish it", usual: "all", task: task("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", task: task("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", task: task("guri", "archived", { result: "ready" }) }));
   expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "emilia"]);
-  expect(titles("right")).toEqual(["prices", "publish it", "Archived"]);
+  expect(titles("right")).toEqual(["prices", "Waiting", "Archived"]);
   app.fresh.add(7);
   expect(sides.news()).toEqual({ left: false, right: true });
 
@@ -56,13 +56,13 @@ test("the tasks are at the right by their part, and not with the conversations",
   sides.press("down");
   sides.press("down");
   sides.press("enter");
-  expect(titles("right")).toEqual(["prices", "publish it", "Archived", "texts"]);
+  expect(titles("right")).toEqual(["prices", "Waiting", "Archived", "texts"]);
   sides.press("down");
   sides.press(" ");
   expect(did).toEqual(["go 9"]);
   sides.press("down");
   sides.press("right");
-  expect(titles("right")).toEqual(["publish it", "Archived", "texts"]);
+  expect(titles("right")).toEqual(["guri", "Waiting", "Archived", "texts"]);
   expect(sides.sidebar("right").tabs.map(({ title, current }) => title + (current ? "*" : ""))).toEqual(["All", "guri*", "claude"]);
   sides.press("tab");
   expect(sides.sidebar("left").focused).toBe(true);
@@ -86,7 +86,7 @@ test("the next conversation is the one below, and the next one that waits can be
 test("a task can be stopped while it works, and archived until it is", () => {
   app.known.push(...withGoals(...["working", "waiting", "done", "archived"].map((state, i) => ({ id: 7 + i, name: `@guri/${state}`, usual: "all", task: task("guri", state) }))));
   const about = (id) => sides.options("right", id).flat().map(({ title }) => title).filter((title) => /it$/.test(title));
-  sides.click("right", "/archived");
+  for (const part of ["waiting", "done", "archived"]) sides.click("right", `/${part}`);
   expect([7, 8, 9, 10].map(about)).toEqual([["Stop it", "Archive it"], ["Archive it"], ["Archive it"], []]);
   for (const { is, run } of sides.options("right", 7).flat()) if (["stop", "archive"].includes(is)) run();
   expect(did).toEqual(['DELETE /channels/:channel/turn {"channel":7}', 'POST /channels/:channel/archive {"channel":7}']);
@@ -142,4 +142,20 @@ test("a subchannel without a goal is with the conversations, also if it was a ta
   expect(titles()).toContain("chat");
   app.fresh.add(7);
   expect(sides.news()).toEqual({ left: true, right: false });
+});
+
+test("over the tasks of an agent is its conversation, the same one as at the left", async () => {
+  const row = () => sides.sidebar("right").rows[0];
+  expect(sides.sidebar("right")).toMatchObject({ rows: [], note: "No tasks yet" });
+  app.state.only = "claude"; // nobody wrote to it yet
+  expect(sides.sidebar("right")).toMatchObject({ note: "claude has no tasks yet", rows: [{ part: "chat", title: "claude", text: "No messages yet" }] });
+  app.state.only = "guri";
+  expect(row()).toMatchObject({ part: "chat", title: "guri" });
+  sides.enter("right");
+  expect(sides.sidebar("right").chosen).toBe(0);
+  sides.press("enter");
+  expect(did).toEqual([`go ${row().id}`]);
+  app.state.channel = row().id;
+  expect(sides.sidebar("right").current).toBe(0);
+  expect(sides.sidebar("left").rows[sides.sidebar("left").current].title).toBe("@guri");
 });

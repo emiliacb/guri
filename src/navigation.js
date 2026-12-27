@@ -54,18 +54,13 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
+    app, go, edit, redraw, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const quoting = createQuoting({ app });
   const center = createCenter({ app, changes, act: sides.act, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw });
   const question = createQuestion({ app, field, edit });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
-  /** A channel inside the conversation with an agent is a task, and what is written is its goal. */
-  app.onGoal = (place, stays) => {
-    seeker.openList((text) => text.trim() ? [{ id: place, title: `Create ${place}`, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays }).catch(warn) }] : [], { heading: `The goal of ${place}`, hint: "what has to be true to end it" });
-    redraw();
-  };
   const peek = createPeeks(app, redraw);
   /** A channel inside the conversation with an agent is a task, and what is written is its goal. */
   app.onGoal = (place, stays) => {
@@ -73,6 +68,13 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   };
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => copy(text, copier) });
+
+  /** Who goes to a channel where they are not can subscribe to it, and it never happens on its own. */
+  app.onJoin = (path) => {
+    release();
+    seeker.openList(() => [{ id: path, title: `Subscribe to #${path}`, help: "", run: () => edit("PUT /channels/:channel/members/:name", { channel: path, name: state.person }).then((output) => output && go(`#${path}`)) }], { heading: "Subscribe", hint: "you are not in it yet" });
+    redraw();
+  };
 
   /** To a channel, or to the conversation with a person that is not there yet. */
   function go(channel) {
@@ -451,7 +453,11 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     recent: () => recentOf(app, peek),
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
     drawer: () => openList().shown(),
-    sidebar: sides.sidebar,
+    /** What createSidebars() says of a side. The agents over a board are at the right when it is seen, so there they show the keys that are on them. */
+    sidebar(where, visible) {
+      const shown = sides.sidebar(where, visible);
+      return where === "right" && !sides.where() && center.chosen() === "tabs" ? { ...shown, onBar: true } : shown;
+    },
     news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
     options: sides.options,

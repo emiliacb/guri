@@ -288,7 +288,7 @@ export function createPaths(guri) {
         if (guri.agent(name)) throw new Fatal("that name already exists", 409);
         guri.saveAgent({ name, model: model || null, password: null });
         editAgent({ name, profile }, who);
-        return `Created ${name}. Write @${name} alone to talk to it in private${model ? ", or add it to the bots of a channel in config.json" : ""}.`;
+        return `Created ${name}. Write @${name} alone to talk to it in private${model ? ", or subscribe it to a channel in the options of that channel" : ""}.`;
       },
     },
     "PATCH /agents/:name": {
@@ -388,7 +388,7 @@ export function createPaths(guri) {
         const { person, starter = person, bot, channel, tool } = who;
         if (!tool) return seenBy(guri, person).rows.channel;
         const visible = guri.visible(bot, guri.channelPath(channel));
-        const channels = guri.channelsOf(starter).map((row) => ({ ...row, task: guri.tasks.ownOf(row.id, who), notifies: guri.attention.levelOf(starter, row.path) })).filter(({ path, task }) => task || visible.includes(path));
+        const channels = guri.channelsOf(starter).map((row) => ({ ...row, task: guri.tasks.ownOf(row.id, who), notifies: guri.attention.levelOf(starter, row.path), agents: guri.attention.agentsIn(row.path) })).filter(({ path, task }) => task || visible.includes(path));
         return JSON.stringify({ statuses: listStatuses(), channels });
       },
     },
@@ -439,14 +439,23 @@ export function createPaths(guri) {
       },
     },
     "GET /channels/:channel/log": { by: "person bot", params: ["channel"], help: "what a channel had before each change, oldest first, with who made it", call: "{channel}: what a channel had before each change.", run: ({ channel }, who) => guri.logOf("channels", channelOf(channel, who)) },
-    "PUT /channels/:channel/alerts": {
-      by: "person bot", params: ["channel?", "level?"], help: "choose what you are notified of in a channel and in the ones inside it: all, mentions, which is when somebody names you or a bot answers you, or nothing, which only counts. Empty for the usual one",
-      call: '{channel?, level}: chooses what the person who asks is notified of in a channel and in the ones inside it, only for them: all, mentions, which is when they are named or a bot answers them, nothing, or "" for the usual one.',
-      run({ channel, level }, who) {
+    "PUT /channels/:channel/subscription": {
+      by: "person bot", params: ["channel?", "agent?", "level?"], help: "choose what you are notified of in a channel and in the ones inside it: all, mentions, which is when somebody names you or a bot answers you, or nothing, which only counts. Empty for the usual one. With agent, which messages that agent gets there, for everybody: all, mentions, which is what a new one has, or nothing",
+      call: '{channel?, agent?, level}: chooses what the person who asks is notified of in a channel and in the ones inside it, only for them: all, mentions, which is when they are named or a bot answers them, nothing, or "" for the usual one. With agent it subscribes that agent, or you, for everybody: it gets all the messages, the ones that name it with mentions, which is what it has without a level, or nothing. In a private channel only a person does it, in its options.',
+      run({ channel, agent, level }, who) {
         needPerson(who);
         const id = channelOf(channel, who);
-        guri.attention.setLevel(who.person, id, level);
-        return `${guri.channelPath(id)}: ${guri.attention.levelOf(who.person, guri.channelPath(id))}`;
+        const path = guri.channelPath(id);
+        if (agent === undefined) {
+          guri.attention.setLevel(who.person, id, level);
+          return `${path}: ${guri.attention.levelOf(who.person, path)}`;
+        }
+        const name = nameOf(agent);
+        if (!guri.agent(name)?.model) throw new Fatal(`there is no bot called ${name}`, 404);
+        if (guri.pair(path)) throw new Fatal("in a private conversation its agent gets everything", 400);
+        if (who.tool && guri.isPrivate(path)) throw new Fatal("in a private channel only a person can choose what an agent gets, in its options", 403); // what the agent read could have asked for it
+        guri.attention.setLevel(name, id, level ?? "mentions");
+        return `@${name} in ${path}: ${guri.attention.agentsIn(path)[name]}`;
       },
     },
     "GET /statuses": { by: "person", help: "the statuses that group the channels and the agents in the sidebars, in their order", run: (_, { person }) => seenBy(guri, person).rows.status },

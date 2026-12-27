@@ -193,7 +193,7 @@ test("on a phone everything to press is big enough, and nothing is out of the pa
   expect(await value("document.documentElement.scrollWidth")).toBe(390);
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
   await cdp("Emulation.clearDeviceMetricsOverride");
-  await has("#right", "Nothing needs you.");
+  await has("#right", "No tasks yet");
 });
 
 test("on a phone a button at the top opens the search, which has more room in a wide page", async () => {
