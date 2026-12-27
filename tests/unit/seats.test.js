@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+import { queueText } from "../../src/machines.js";
 import { seenBy } from "../../src/rows.js";
+import { when } from "../../src/thread.js";
 import { addPlugin, close, createData, createGuri, provider, settle, until } from "../setup.js";
 
 /** Opens a chat for each one, whose answers only come when the test says. */
@@ -20,8 +22,9 @@ test("eight turns ask the model at once, and who ends gives the place to the nex
   await Bun.sleep(20);
   expect(provider.requests).toHaveLength(8);
   expect(stateIn(guri, chats[0])).toBe("working");
-  expect(guri.chats.rowOf(chats[9])).toMatchObject({ state: "todo", step: "Waiting for others to end" });
-  expect(workIn(guri, chats[9])).toMatchObject({ bot: "guri", queued: true });
+  expect(guri.chats.rowOf(chats[9])).toMatchObject({ state: "todo", queued: { before: 0 } });
+  expect(queueText(guri.chats.rowOf(chats[8]).queued)).toBe("Waiting for the model · 1 before");
+  expect(workIn(guri, chats[9])).toMatchObject({ bot: "guri", queued: { before: 0 } });
   expect(workIn(guri, chats[9]).busy).toBeFalsy();
   asked[0].resolve("done");
   await began(9);
@@ -68,11 +71,12 @@ test("a host with room for one has one turn, and the others do not wait for it",
   });
   const guri = createGuri(dir);
   await guri.call("agent/machines/refresh");
-  const { asked } = crowd(guri, 3, "small");
+  const { asked, chats } = crowd(guri, 3, "small");
   await began(1);
   guri.send("here", { channel: "guri/emilia", author: "emilia", host: "here" });
   await Bun.sleep(20);
   expect(provider.requests).toHaveLength(2);
+  expect(chats.map((id) => guri.chats.rowOf(id).queued).filter(Boolean).map(queueText).sort()).toEqual(["Waiting for a computer · 1 before · the one ahead began 1s ago", "Waiting for a computer · the one ahead began 1s ago"]);
   asked[0].resolve("done");
   await began(3);
   for (const { resolve } of asked) resolve("done");
@@ -86,7 +90,8 @@ test("with few starts of machines left, what no person just wrote waits, and one
     "host/small/run": { function: "run", title: "Small", help: "runs" }, "host/small/room": { function: "room", help: "how many" }, "host/small/place": { function: "place", help: "what it is" }, "host/small/list": { function: "list", help: "which" },
   });
   const guri = createGuri(dir);
-  const routine = (name) => guri.dispatch({ channel: guri.channelId(name), author: "emilia", content: { text: "@guri every day", asked, host: "small" } }).channel;
+  const join = (name) => { const id = guri.channelId(name); guri.join(name, "emilia"); return id; };
+  const routine = (name) => guri.dispatch({ channel: join(name), author: "emilia", content: { text: "@guri every day", asked, host: "small" } }).channel;
   const { id: asked } = guri.send("something", { channel: "terminal", author: "ana" });
   const set = async (room, machines = []) => {
     Object.assign(globalThis, { roomForTests: room, machinesForTests: machines });
@@ -101,6 +106,7 @@ test("with few starts of machines left, what no person just wrote waits, and one
   guri.pump();
   await Bun.sleep(20);
   expect(provider.requests).toHaveLength(0);
+  expect(queueText(workIn(guri, first).queued)).toBe(`Small starts no more computers for now · next at ${when(later)}`);
   guri.create("@guri/now", "emilia", "emilia", "now", "small");
   await began(1);
   await set({ starts: 0, again: later, next: later }, [{ bot: "guri", channel: first, person: "emilia", state: "on" }]);

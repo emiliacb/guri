@@ -36,8 +36,13 @@ export function createWork(guri) {
   let halved = 0; // when a model last said that they were too many
   let growing;
   let waking;
+  /** @type {import("./order.js").Turn[]} */
+  let left = []; // the turns that wait
+  let queue; // why each one does, once somebody asks
 
   const seated = () => [...working.values()].filter(({ free }) => !free);
+
+  const hasRoom = (host, now) => now.filter((turn) => turn.host === host).length < (guri.hosts.rooms[host]?.turns ?? Infinity);
 
   /** Starts what each bot has pending, as many turns as there is room for. */
   function pump() {
@@ -48,17 +53,37 @@ export function createWork(guri) {
     let until;
     const next = () => {
       const now = seated();
-      const left = turns.filter((turn) => !working.has(turn.key));
+      left = turns.filter((turn) => !working.has(turn.key));
       const heldUntil = guri.hosts.holds(left, now);
-      const hasRoom = ({ host }) => now.filter((turn) => turn.host === host).length < (guri.hosts.rooms[host]?.turns ?? Infinity);
       until = Math.min(...left.map(heldUntil).filter((time) => time > Date.now()));
-      return inOrder(left.filter((turn) => hasRoom(turn) && !(heldUntil(turn) > Date.now())), now)[0];
+      return inOrder(left.filter((turn) => hasRoom(turn.host, now) && !(heldUntil(turn) > Date.now())), now)[0];
     };
     let turn = next();
     for (; turn && seated().length < seats; turn = next()) begin(turn);
+    queue = undefined;
     if (turn) growing ??= setTimeout(grow, GROW_MS);
     clearTimeout(waking);
     if (until < Infinity) waking = setTimeout(() => guri.call("agent/machines/refresh"), Math.min(until - Date.now(), HOLD_MS)); // it calls pump()
+  }
+
+  /** Why a turn waits. It counts the others and says nothing else of them, because they can be of other people. @returns {import("./machines.js").Queued} */
+  function queueOf(key) {
+    queue ??= queueNow();
+    return queue.get(key) ?? { before: 0 };
+  }
+
+  function queueNow() {
+    const now = seated();
+    const heldUntil = guri.hosts.holds(left, now);
+    const before = {};
+    return new Map(inOrder(left, now).map((turn) => {
+      const { key, host } = turn;
+      const until = heldUntil(turn);
+      const place = until > Date.now() || !hasRoom(host, now) ? guri.hosts.find(host)?.title ?? host : undefined;
+      if (until > Date.now() && until < Infinity) return [key, { place, before: 0, until }];
+      before[place] = (before[place] ?? -1) + 1;
+      return [key, { place, before: before[place], began: place && Math.min(...now.filter((one) => one.host === host).map(({ began }) => began)) }];
+    }));
   }
 
   /** While somebody waits only for the models, one more turn can ask them. */
@@ -69,7 +94,7 @@ export function createWork(guri) {
   }
 
   function begin(turn) {
-    working.set(turn.key, turn); // at once, or the next pump() would start it again
+    working.set(turn.key, { ...turn, began: Date.now() }); // at once, or the next pump() would start it again
     guri.jobs.set(turn.key, Promise.resolve().then(() => attend(turn.key)));
   }
 
@@ -361,5 +386,5 @@ export function createWork(guri) {
   ].filter(Boolean).join("\n\n");
 
   const does = { command, step, tool };
-  return { pump, stop, meet, run, ask, turnsIn, isWorking: (key) => working.has(key) };
+  return { pump, stop, meet, run, ask, turnsIn, queueOf, isWorking: (key) => working.has(key) };
 }

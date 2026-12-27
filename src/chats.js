@@ -9,7 +9,6 @@
 import { MAX_CHAIN } from "./attention.js";
 import { Fatal, SAVED, opens } from "./db.js";
 import { stateKey } from "./guri.js";
-import { QUEUED } from "./machines.js";
 import { askedIn, decide, isCommand } from "./turns.js";
 
 const CHECK_MS = 60_000; // the longest timer: one does not count while the computer sleeps
@@ -23,12 +22,12 @@ const COLUMNS = ["to do", "in progress", "blocked", "done"];
 /** @typedef {{ done: string } | { reopened: true } | { failed: string } | { questions: Question[] } | { until: number }} End how an agent said that its chat ended, or the time that it waits for */
 /** @typedef {{ channel: number, agent: string, opening: import("./guri.js").Message, rows: import("./guri.js").Message[] }} Chat `rows` are its messages with a text */
 /**
- * What a screen shows of a chat. `step` is a line of what happens with it, `host` where it runs if there is more than one place, `since` when that state started, `waits` the chats that it waits for, and `until` the time.
+ * What a screen shows of a chat. `step` is a line of what happens with it, `host` where it runs if there is more than one place, `since` when that state started, `waits` the chats that it waits for, `until` the time, and `queued` why it did not start yet if nothing else holds it.
  * What is todo or waiting goes on alone: the first has not started, and the other waits for a time or for the chats that it opened. What was stopped only goes on when somebody writes in it.
  * One is done when its goal was met, and archived when it was put away, met or not, with the agent that did it in `step`: it has a `result`, which can be empty, only if it was met.
  * `column` is the one of a board: to do until its agent has worked, and blocked while it needs the person, waits or was stopped. A status with the
  * name of one puts it there until something new happens. In done, a person says that its goal was met, and taking a done one out opens it again.
- * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "todo" | "waiting" | "stopped" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, host?: string, since: number, waits: number[], until?: number, result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} Progress
+ * @typedef {{ agent: string, by: string, from: number, state: "needs" | "working" | "todo" | "waiting" | "stopped" | "done" | "archived", column?: "to do" | "in progress" | "blocked" | "done", step: string, host?: string, since: number, waits: number[], until?: number, queued?: import("./machines.js").Queued, result?: string, needs?: { id: number, failed: boolean, text: string, questions: Question[] } }} Progress
  */
 
 /** The path of a new channel inside another one, whose name is the first words of a text. */
@@ -131,7 +130,8 @@ export function createChats(guri) {
     if (stop) return row("stopped", `Stopped by ${stop.content.by}${behind(channel)}`, stop.at);
     const state = guri.stateOf(agent, channel);
     const work = next(state);
-    if (work && !guri.isWorking(stateKey(agent, channel))) return row("todo", QUEUED, startOf(askedIn(work.rows)));
+    const key = stateKey(agent, channel);
+    if (work && !guri.isWorking(key)) return row("todo", "", startOf(askedIn(work.rows)), { queued: guri.queueOf(key) });
     if (work) return row("working", work.type === "tool" ? `Using ${work.open.call.name}` : "Thinking", startOf(askedIn(work.rows)));
     const held = heldBy(chat, state);
     const running = held.filter((one) => !isArchived(known.get(one)));
