@@ -4,8 +4,9 @@ import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, close, errors, login, mouse, open, opens, press, still, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, still, value, write } = createBrowser(guri);
 const paragraphs = (many, words) => Array.from({ length: many }, (_, i) => `${words} ${i}.`).join("\n\n");
+const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
 const frames = () => value("(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); })()");
 const size = (width, height) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 const stays = (words) => `[...document.querySelectorAll("#thread .message.asked")].find((one) => one.querySelector(".text").textContent.includes(${JSON.stringify(words)}))`;
@@ -141,6 +142,94 @@ test("one that is being changed comes back measured", async () => {
   await until(() => value('!document.querySelector("#thread .body.writing")'), "it is left");
   await past("to be changed", 500);
   expect((await places("to be changed")).foot).toBeLessThan(70);
+});
+
+test("a field that is open keeps the keys when something before it goes away", async () => {
+  guri.create("edits", "emilia");
+  const say = (text) => guri.send(text, { channel: guri.channelId("edits"), author: "emilia" }).id;
+  const [first] = [say("the first one"), say("the second one")];
+  await write("#edits");
+  await opens("#edits");
+  await has(".message .text", "the second one");
+  await click(".message .text", "the second one");
+  await click(".message:hover .edit");
+  await has(".message textarea");
+  const channel = guri.channelId("edits");
+  guri.sql("DELETE FROM messages WHERE id = $first", { first });
+  guri.onChange({ id: first, channel });
+  await gone(".message .text", "the first one");
+  expect(await value("document.activeElement.tagName + document.activeElement.value")).toBe("TEXTAREAthe second one");
+  await press("Escape");
+  await write("#sales");
+  await opens("#sales");
+  await still();
+});
+
+test("the keys do not choose a reply under the one that is stuck", async () => {
+  guri.create("keys", "emilia");
+  const talk = (author, text) => guri.dispatch({ channel: guri.channelId("keys"), author, content: { text } });
+  talk("emilia", "```js\nconst first = 1;\nconst second = 2;\n```"); // one that stays higher than the others
+  talk("guri", paragraphs(30, "its answer"));
+  talk("guri", "the short reply");
+  talk("emilia", "the next question");
+  talk("guri", paragraphs(30, "the next answer"));
+  talk("emilia", "the third question");
+  talk("guri", paragraphs(30, "the third answer"));
+  await write("#keys");
+  await opens("#keys");
+  await still();
+  await past("the third question", 0);
+  await click("#field");
+  await control("x", 88);
+  await until(() => value('Boolean(document.querySelector(".message.chosen"))'), "one is chosen");
+  for (let i = 0; i < 5 && !(await value('document.querySelector(".message.chosen").textContent.includes("the next question")')); i++) await press("ArrowUp");
+  await past("the third question", 400); // the person scrolls with the mouse, and then goes on with the keys
+  await press("ArrowUp");
+  await frames();
+  expect(await value('((chosen) => { const { left, top, height } = chosen.querySelector(".text").getBoundingClientRect(); return [chosen.textContent.includes("the short reply"), chosen.contains(document.elementFromPoint(left + 5, top + height / 2))]; })(document.querySelector(".message.chosen"))')).toEqual([true, true]);
+  await press("Escape");
+  await write("#sales");
+  await opens("#sales");
+  await still();
+});
+
+test("a link that gets the keys in the part that is not seen is brought into view", async () => {
+  guri.create("links", "emilia");
+  const talk = (author, text) => guri.dispatch({ channel: guri.channelId("links"), author, content: { text } });
+  talk("emilia", "a question with a link\n\nanother line\n\n[the far link](https://example.com)");
+  talk("guri", paragraphs(30, "an answer"));
+  await write("#links");
+  await opens("#links");
+  await still();
+  await past("a question with a link", 300);
+  await press("Shift"); // the keys are in use, and not the pointer
+  await value('document.querySelector("#thread .message.asked a").focus({ focusVisible: true })');
+  await frames();
+  expect(await value('((link) => { const { x, y, width, height } = link.getBoundingClientRect(); return link.contains(document.elementFromPoint(x + width / 2, y + height / 2)); })(document.querySelector("#thread .message.asked a"))')).toBe(true);
+  await write("#sales");
+  await opens("#sales");
+  await still();
+});
+
+test("a chosen one that is stuck or not adds no scroll, and its ring is not cut", async () => {
+  await past("a question", 0);
+  const all = () => value('document.querySelector("#scroll").scrollHeight');
+  const before = await all();
+  await value(`${stays("a question")}.classList.add("chosen")`);
+  expect([await value(`getComputedStyle(${stays("a question")}).overflow`), await all()]).toEqual(["visible", before]);
+  await value(`${stays("a question")}.classList.remove("chosen")`);
+});
+
+test("a conversation that fits in the screen does not scroll", async () => {
+  guri.create("short", "emilia");
+  for (const text of ["one", "two", "three"]) guri.dispatch({ channel: guri.channelId("short"), author: "emilia", content: { text } });
+  await write("#short");
+  await opens("#short");
+  await still();
+  expect(await value('((s) => s.scrollHeight - s.clientHeight)(document.querySelector("#scroll"))')).toBe(0);
+  await write("#sales");
+  await opens("#sales");
+  await still();
 });
 
 test("with less motion it changes at once, without moving", async () => {

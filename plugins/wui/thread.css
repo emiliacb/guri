@@ -36,15 +36,18 @@
 /* It keeps its height, so nothing below it moves. It scrolls until only --stay-small of it is left, and there it sticks, with what is in
    it moved down to its foot: so it looks as if it got smaller. turns.js measures it, and its section pushes it out. */
 .exchange { display: flex; flex-direction: column; }
-.message.asked { position: sticky; top: min(0px, -1 * var(--stay-cut, 0px)); z-index: 1; background: var(--back); clip-path: inset(-20px -20px calc(-1 * var(--stay-over, 0px))); overflow: clip; overflow-clip-margin: 24px; } /* clip, or what is moved down would make the conversation longer */
+.message.asked { position: sticky; top: min(0px, -1 * var(--stay-cut, 0px)); z-index: 1; background: var(--back); clip-path: inset(-20px -20px calc(-1 * var(--stay-over, 0px))); }
+.message.asked.moves { overflow: clip; overflow-clip-margin: 24px; } /* or what is moved down would make the conversation longer */
+.message.asked:not(.moves, .stuck)::before, .message.asked:not(.moves, .stuck)::after, .message.again.asked:not(.moves, .stuck) .side .face { display: none; } /* they reach below it, and would do the same */
 .message.asked:has(> .body.writing) { position: static; clip-path: none; overflow: visible; } /* while it is changed it does not stay, or it would take the field with it */
 .message.asked:has(> .body.writing), .message.asked:has(> .body.writing) * { animation: none !important; }
 .message.asked.chosen { clip-path: inset(-20px -20px calc(-8px - var(--stay-over, 0px))); }
+.message.asked.moves.chosen:not(.stuck) { overflow: visible; } /* Safari has no overflow-clip-margin, and would cut the ring of what is chosen */
 .message.asked > * { align-self: start; }
 .message.asked::after { content: ""; position: absolute; inset: auto 0 calc(-1 * var(--stay-over, 0px)); height: 1px; background: var(--line); opacity: 0; pointer-events: none; }
-.message.asked.cut::after { height: 6px; border-bottom: 1px solid var(--line); background: var(--back); background-clip: padding-box; } /* it hides the top of the next line */
+.message.asked.cut::after { height: 10px; border-bottom: 1px solid var(--line); background: var(--back); background-clip: padding-box; } /* it hides the top of the next line */
 .message.asked.cut .body::after { content: "…"; position: absolute; top: calc(var(--stay-line) + var(--stay-lift) - var(--stay-row)); left: min(var(--stay-end) + 2px, 100% - 1.5em); width: 1.5em; background: var(--stay-back, var(--back)); color: var(--quiet); line-height: var(--stay-row); opacity: 0; pointer-events: none; }
-.message.again.asked::before { content: ""; position: absolute; z-index: -1; inset: 100% 0 calc(-1 * var(--stay-over, 0px)); background: var(--back); opacity: 0; pointer-events: none; }
+.message.asked::before { content: ""; position: absolute; z-index: -1; inset: 100% 0 calc(-1 * var(--stay-over, 0px)); background: var(--back); opacity: 0; pointer-events: none; }
 .message.again .who { position: absolute; inset: 0 0 auto; visibility: hidden; }
 .side { position: relative; }
 .message.again .side .face { position: absolute; top: 0; left: 0; visibility: hidden; }

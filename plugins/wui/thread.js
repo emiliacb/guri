@@ -221,6 +221,10 @@ export function createThread({ scroll, thread, latest, app, navigation, work, pe
     scroll.scrollTop = scroll.scrollHeight - height - (state.scroll ?? 0);
   }).observe(scroll);
   latest.addEventListener("click", () => { scroll.scrollTop = scroll.scrollHeight; });
+  thread.addEventListener("focusin", ({ target }) => {
+    const stuck = target.matches(":focus-visible") && target.closest(".message.stuck");
+    if (stuck) turns.reveal(stuck, "nearest"); // what has the keys can be in the part of it that is not seen
+  });
   thread.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     const stuck = !pressed && !target.closest("a") && target.closest(".message.stuck");

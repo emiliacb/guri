@@ -1,22 +1,21 @@
 /** A message of a person stays at the top of the conversation while what follows it is read, and the next one pushes it out. */
 
 const TALL = 0.7; // of the screen: a longer one is read to its end before it turns small
-const BELOW = 6; // under the one line that stays
+const BELOW = 10; // pixels under the one line that stays, as much as is over its name
 const PICTURE = 44; // pixels, the height of one that stays
+
+const STATES = ["tall", "cut", "moves"]; // what read() finds of a message that stays
 
 export const isAsked = (message) => Boolean(message?.person && !message.content.child);
 
 /** Puts these children in a node, in this order, and no others. */
 function lay(parent, children) {
+  const kept = new Set(children); // what leaves goes first, or all that is after it would be put again, and lose its focus
+  for (const child of [...parent.children]) if (!kept.has(child)) child.remove();
   let at = parent.firstElementChild;
   for (const child of children) {
     if (child === at) at = at.nextElementSibling;
     else parent.insertBefore(child, at);
-  }
-  while (at) {
-    const next = at.nextElementSibling;
-    at.remove();
-    at = next;
   }
 }
 
@@ -63,12 +62,11 @@ export function createTurns(scroll, messages) {
     const quote = quoted.hidden ? 0 : text.offsetTop - quoted.offsetTop;
     const line = firstLine(first, text);
     const full = node.offsetHeight;
-    let small = body.offsetTop + text.offsetTop - quote + head + line + BELOW;
-    if (!head) small = Math.min(small, full); // one of one line is small already
+    const small = body.offsetTop + text.offsetTop - quote + head + line + BELOW;
     const cut = Math.max(0, full - small);
     const px = Object.entries({ small, cut, over: Math.max(0, small - full), lift: head - quote, line: text.offsetTop + line, row: line, end: endOfLine(first, text, body) }).map(([name, value]) => [`stay-${name}`, `${value}px`]);
     const values = [...px, ["stay-scale", picture ? line / first.offsetHeight : 1], ["stay-back", first?.matches(".code") ? "var(--raised)" : "var(--back)"]];
-    return { node, cut, values, tall: full > scroll.clientHeight * TALL && cut > 0, more: full + head - small > BELOW + 2 };
+    return { node, cut, values, full, more: full + head - small + BELOW > 2 };
   }
 
   /** Chrome keeps where a scroll animation began and ended when only its sizes change, so it is made again. */
@@ -80,15 +78,16 @@ export function createTurns(scroll, messages) {
 
   /** All are read before one is written, or each would make the browser lay out the page again. */
   function measure(nodes) {
-    for (const { node, cut, values, tall, more } of nodes.map(read).filter(Boolean)) {
+    for (const { node, cut, values, full, more } of nodes.map(read).filter(Boolean)) {
       for (const [name, value] of values) node.style.setProperty(`--${name}`, value);
       if (node.cut !== cut && node.parentElement.classList.contains("near")) restart(node.parentElement);
-      node.cut = cut;
-      node.kept = [tall && "tall", more && "cut"]; // cut: there is more than what stays
-      node.classList.toggle("tall", tall);
-      node.classList.toggle("cut", more);
+      Object.assign(node, { cut, full });
+      node.kept = [isTall(node) && "tall", more && "cut", cut > 0 && "moves"]; // cut: there is more than what stays
+      for (const name of STATES) node.classList.toggle(name, node.kept.includes(name));
     }
   }
+
+  const isTall = (node) => node.full > scroll.clientHeight * TALL && node.cut > 0;
 
   const sizes = new ResizeObserver((entries) => {
     measure(entries.map(({ target }) => target));
@@ -127,9 +126,14 @@ export function createTurns(scroll, messages) {
 
   return {
     follow,
-    /** The screen changed its height, and so which ones are longer than it. */
+    /** The screen changed its height, and so which ones are longer than it. All else is measured when a message changes its size. */
     resized() {
-      measure([...known.values()].filter((node) => node.cut !== undefined));
+      const changed = [...known.values()].filter((node) => node.kept && Boolean(node.kept[0]) !== isTall(node));
+      for (const node of changed) {
+        node.kept[0] = isTall(node) && "tall";
+        node.classList.toggle("tall", Boolean(node.kept[0]));
+        if (node.parentElement.classList.contains("near")) restart(node.parentElement);
+      }
     },
     /** @param {any[]} blocks @param {{ make: (block: any) => HTMLElement, update: (node: HTMLElement, block: any) => void }} how */
     draw(blocks, { make, update }) {
@@ -144,12 +148,13 @@ export function createTurns(scroll, messages) {
         if (node.cut !== undefined && node.textContent !== before) changed.push(node);
         const asked = block.type === "message" && isAsked(block.message);
         node.classList.toggle("asked", asked);
-        for (const name of ["tall", "cut"]) node.classList.toggle(name, Boolean(asked && node.kept?.includes(name))); // update() writes the classes anew
+        for (const name of STATES) node.classList.toggle(name, Boolean(asked && node.kept?.includes(name))); // update() writes the classes anew
         if (asked) sizes.observe(node);
         else sizes.unobserve(node);
         if (asked || !turns.length) turns.push({ key: block.key, nodes: [] });
         turns.at(-1).nodes.push(node);
       }
+      for (const [key, node] of known) if (!next.has(key)) sizes.unobserve(node);
       known = next;
       const drawn = turns.map(({ key, nodes }) => {
         if (!sections.has(key)) sections.set(key, Object.assign(document.createElement("section"), { className: "exchange" }));
@@ -162,7 +167,12 @@ export function createTurns(scroll, messages) {
     },
     /** As scrollIntoView(), also for one that is stuck at the top, which the browser takes to be in view. */
     reveal(node, block) {
-      if (!node?.classList.contains("asked")) return node?.scrollIntoView({ block });
+      if (!node?.classList.contains("asked")) {
+        // The room for the one that stays is the one of where it goes, and not of where the screen is.
+        const asked = node?.closest(".exchange")?.firstElementChild;
+        scroll.style.scrollPaddingTop = asked?.classList.contains("asked") ? asked.style.getPropertyValue("--stay-small") : "";
+        return node?.scrollIntoView({ block });
+      }
       const top = node.parentElement.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
       const under = top + node.offsetHeight - scroll.clientHeight;
       if (block === "center") scroll.scrollTop += top - Math.max(0, (scroll.clientHeight - node.offsetHeight) / 2);
