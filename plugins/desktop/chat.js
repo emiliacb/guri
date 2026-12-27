@@ -108,8 +108,6 @@ export function createChat({ app, window, image, address, saved, save }) {
 
   state.hidden ??= {}; // the sidebars that are not seen
 
-  const passed = new Set(); // the messages that start above the screen
-
   const isNarrow = () => window.width < NARROW;
   /** What the person presses for a shortcut, as it is read. */
   const keysOf = (name) => signs(navigation.shortcuts.textOf(pressedFor(navigation.shortcuts, name)));
@@ -209,7 +207,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       row({ key: "beside", wide: true, tall: true, middle: false, cuts: there }, seen && { ...leftTree(app, sidebar, edges.width("left"), moves(), shift.now()), enter: "left", there }, col({ key: "centre", grow: 1, basis: 0, shrink: true, tall: true },
         headerTree(app, { left: seen, right, news: navigation.news(), center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: keysOf("search"), room }),
         goal,
-        isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : withAbout([shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, passed, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer], !shownView && center.beside(isNarrow()))),
+        isHome ? underTop(composer, recentTree(app, navigation.recent(), navigation.picked())) : withAbout([shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, picked: navigation.picked(), chosen: navigation.center.chosen(), size, far, top: goal ? 84 : 52, edits, open: isOpen, peek: navigation.peek }), composer], !shownView && center.beside(isNarrow()))),
       right && col({ key: "right", w: edges.width("right"), tall: true, enter: "right", there }, part("right"), edge("right"))),
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
@@ -441,7 +439,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   }
 
   /** What brings more than its name. */
-  function takeMore({ act: [name, , words, where], x, y, files, data, far: isFar, above, ...more }, id) {
+  function takeMore({ act: [name, , words, where], x, y, files, data, far: isFar, ...more }, id) {
     if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
     else if (name === "attach" && files?.length) attach(() => images.attach(files));
     else if (name === "sticker" && files?.length) stickers.make(files);
@@ -456,7 +454,6 @@ export function createChat({ app, window, image, address, saved, save }) {
     else if (name === "preview") previews.ask(id);
     else if (name === "code") copyCode(id, words);
     else if (name === "scrolled") far = Boolean(isFar);
-    else if (name === "passed") passed[above ? "add" : "delete"](id);
     else return false;
     return true;
   }
