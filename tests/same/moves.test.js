@@ -7,7 +7,7 @@ import { LEFT, RUNS, click, go, mouse, openBoth, options, press, section } from 
 const INSTANTS = [0, 0.1, 0.25, 0.45, 0.7, 0.95, 1]; // parts of what the longest one lasts
 
 /** With less motion Rune fades what closes with a curve of its own, and what takes 200 ms in 180, so only the first and the last instant of them are the same. */
-const OF_RUNE = /closes|goes|dialog opens|comes up/;
+const OF_RUNE = /closes|goes|dialog opens|comes up|filters/;
 
 const away = async (page, window) => { for (const [type, what] of [["mousePressed", "down"], ["mouseReleased", "up"]]) await Promise.all([page.mouse(type, { x: 1100, y: 500 }), window.ask({ do: what, x: 1100, y: 500 })]); };
 const row = async (page, window) => { await mouse(LEFT, "website", "move")(page, window); await page.clickOn(LEFT, "website", "right"); await window.hear({ act: ["options", window.state.app.places().find(({ name }) => name === "#website").id, undefined, "left"], x: 30, y: 298 }); };
@@ -33,6 +33,8 @@ const MOVES = {
   "an agent asks": [[go("ideas")], 200, click("#right .job", "prices page")],
   "the sidebar beside the conversation goes": [[go("ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
   "the sidebar beside the conversation comes": [[go("ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
+  "the filters open": [[click("#left .view-link", "Board")], 200, click(".filter-button")],
+  "the filters close": [[click("#left .view-link", "Board")], 200, click(".filter-button")],
   "a button goes down": [[section("Profile")], 160, mouse("#page .page button", "Change", "move", "down")],
   "a button comes up": [[section("Profile"), mouse("#page .page button", "Change", "move", "down")], 200, mouse("#page .page button", "Change", "up")],
 };

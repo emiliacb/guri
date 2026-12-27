@@ -1,22 +1,26 @@
 /** The text of a message, as the nodes that draw it. */
-import { PICTURE, copiedCode, leadsToPicture, pageOf, parseMarkdown, partsOf, previewPath } from "guri/ui";
+import { PICTURE, copiedCode, isMissing, leadsToPicture, parseMarkdown, partsOf, previewPath, splitLinks } from "guri/ui";
 import { col, iconButton, row, stickerNode, text } from "./elements.js";
 
 const SIZE = 15;
 const WIDEST = 600; // a longer line is hard to read, but a code or a table needs the room
 const HEADINGS = [{ size: 19.05, track: -0.01 }, { size: 16.95 }];
-const LINK = /\[\[([^[\]\n]+)\]\]/; // to another page, in one
 const LARGEST = { width: 420, height: 320 }; // of an image
 const STICKER = 160;
 const LARGEST_PREVIEW = { width: WIDEST, height: 480 }; // as Rubric draws it
 const CARD = { h: 103, maxw: 510 }; // the same, with the space around it
 
-const isPage = ({ pages }) => Boolean(pages); // only pages.js gives them
+const isPage = (app) => Boolean(app.isPage);
 
-/** A name in the text of a page goes to that page. */
+/** With `pages`, which gives the ones that there are, a link goes to one. */
 function linked(app, run) {
-  if (run.mono || run.do || !LINK.test(run.s) || !isPage(app)) return [run];
-  return run.s.split(LINK).flatMap((s, i) => i % 2 ? [{ ...run, s, ...(!pageOf(app.pages, s) ? { color: "quiet", dashed: true, under: "quiet", help: "There is no page with this name. A click makes it" } : { color: "accent", under: "accent" }), ...(app.chosen === `link ${s.trim()}` && { fill: "selected" }), do: ["center", "follow", `link ${s.trim()}`] }] : s ? [{ ...run, s }] : []);
+  if (run.mono || run.do || !app.pages || !run.s.includes("[[")) return [run];
+  const pages = app.pages();
+  return splitLinks(run.s).map((part) => {
+    if (typeof part === "string") return { ...run, s: part };
+    const missing = isMissing(pages, part);
+    return { ...run, s: part.words, ...(missing ? { color: "quiet", dashed: true, under: "quiet", help: "There is no page with this name. A click makes it" } : { color: "accent", under: "accent", ...(part.words !== part.to && { help: part.to }) }), ...(app.chosen === `link ${part.to}` && { fill: "selected" }), do: ["center", "link", part.to] };
+  });
 }
 
 const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, code, bare, href }) => linked(app, {

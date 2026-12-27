@@ -1,5 +1,5 @@
 /** What the addresses of a page and of a message show, drawn by Rubric where the page is written and where it is read. */
-import { addressIn, createPreviews, leadsToPicture, previewPath } from "/ui.js";
+import { addressIn, completeLink, createPreviews, leadsToPicture, previewPath, wordsAsked } from "/ui.js";
 import { element } from "./element.js";
 
 const NEAR = 1_000; // pixels out of the screen
@@ -24,8 +24,8 @@ function create(app) {
       return { ...card, picture: address, width, height };
     },
   });
-  /** What createEditor() needs to show them. */
-  const options = { request: (_, path) => previews.ask(addressIn(path)), picture: (address) => pictures.has(address) ? address : null };
+  /** What createEditor() needs to show them, and to complete the links. */
+  const options = { request: (_, path) => wordsAsked(path) === undefined ? previews.ask(addressIn(path)) : completeLink(app, wordsAsked(path)), picture: (address) => pictures.has(address) ? address : null };
   let cards;
 
   function link(node, words) {

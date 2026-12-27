@@ -1,5 +1,6 @@
 /** The row over the conversation: where the person is, what it is for, and what shows or hides each side. */
 import { headOf } from "guri/ui";
+import { filterParts } from "./filters.js";
 import { rowOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, short } from "./text.js";
@@ -11,12 +12,13 @@ const TOGGLES = { left: "◧", right: "◨" };
  * @param {any[]} places
  * @param {number | null} channel
  * @param {number} width
- * @param {{ view?: any, views: any[], sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, seek: () => void, search: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `sides` are the ones with something in them
+ * @param {{ view?: any, filters?: { chosen?: any, run: (id: string) => void }, views: any[], sides: { where: "left" | "right", news: boolean }[], go: (channel: number) => void, seek: () => void, search: () => void, menu: () => void, toggle: (where: "left" | "right") => void }} on `sides` are the ones with something in them
  */
-export function headerRow(places, channel, width, { view, views, sides, go, seek, search, menu, toggle }) {
+export function headerRow(places, channel, width, { view, filters, views, sides, go, seek, search, menu, toggle }) {
   const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(places, channel, views);
   const button = (one) => sides.filter(({ where }) => where === one).map(({ where, news }) => ({ text: paint(news ? 39 : 90, ` ${TOGGLES[where]}${news ? "●" : ""} `), run: () => toggle(where) }));
-  const end = [{ text: paint(90, width < 60 ? " ⌕ " : " ⌕ Search "), run: search }, ...(parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : []), ...button("right")];
+  const isShort = width < 60;
+  const end = [...(view?.filters ? filterParts(view.filters, isShort, filters) : []), { text: paint(90, isShort ? " ⌕ " : " ⌕ Search "), run: search }, ...(parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : []), ...button("right")];
   let room = width - [...button("left"), ...end].map((one) => Bun.stringWidth(one.text ?? one)).reduce((a, b) => a + b, 0);
   const cut = (text, spare = 0) => {
     const shown = room - spare > 1 ? short(clean(text), room - spare) : "";

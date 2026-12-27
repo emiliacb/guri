@@ -69,12 +69,37 @@ test("a card goes to another column with the mouse and with the keys, and starts
   await until(() => inColumn("To do").includes("people can buy"));
   expect(inColumn("Done")).not.toContain("people can buy");
   await key("down"); // the card is chosen
-  await until(() => desktop.nodes().find((node) => node.key === `card ${carries}`).ring);
+  await until(() => desktop.nodes().find((node) => node.key === `card ${carries.id}`).ring);
   for (const name of ["m", "right", "right", "escape"]) await key(name);
   expect(inColumn("To do")).toContain("people can buy");
   for (const name of ["m", "right", "right", "enter"]) await key(name);
   await until(() => inColumn("Blocked").includes("people can buy"));
   expect(provider.requests).toHaveLength(count);
+});
+
+test("the filters open beside the columns, and a card that is left between two others orders them by hand", async () => {
+  const node = (key) => desktop.nodes().find((one) => one.key === key);
+  const names = () => desktop.nodes().filter(({ carries }) => carries).map(({ label }) => label);
+  const kept = async () => (await guri.call("GET /board", {}, { person: "emilia" })).filters.chosen;
+  for (const name of ["first", "second"]) guri.create(`guri/emilia/${name}`, "emilia", "emilia", `${name} is done`);
+  await until(() => names().includes("second"));
+  await press("filters");
+  await press("Name");
+  await until(() => node("sort name").checked);
+  const { carries } = desktop.nodes().find((one) => one.carries && one.label === "second");
+  const { carries: above } = desktop.nodes().find((one) => one.carries && one.label === "first");
+  expect([carries.column, carries.at > above.at]).toEqual([above.column, true]);
+  await desktop.hear({ act: [...node(`place ${above.id}`).takes, carries, above.at] });
+  await until(() => names().indexOf("second") < names().indexOf("first"));
+  expect(node("sort hand").checked).toBe(true);
+  await until(async () => (await kept()).sort === "hand");
+  await press("Needs you");
+  await until(async () => (await kept()).needs);
+  expect(names()).toEqual(["second", "first"]); // the others are not waiting for anybody
+  await press("clear");
+  await until(() => names().includes("page"));
+  await press("filters");
+  expect(node("filter panel")).toBeUndefined();
 });
 
 test("one that waits for a time is in Blocked and in Waiting, with its time", async () => {

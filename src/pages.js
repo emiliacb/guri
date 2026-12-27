@@ -1,6 +1,5 @@
 /**
- * The pages of a wiki as rows of a sidebar, below the link that opens it: the tree, the field where a name is written, and the headings of the
- * page that is open. The browser loads this file too.
+ * The pages of a wiki as rows of a sidebar, below the link that opens it: the tree and the field where a name is written. The browser loads this file too.
  */
 
 import { byId } from "./view.js";
@@ -30,9 +29,9 @@ function withField(rows, naming) {
 
 /**
  * @param {any} app
- * @param {{ top: string, pages: any[], outline: { title: string, depth: number }[], naming: any, run: (id: string) => void }} view `top` is the row of the link, the first of the `pages` is the one of that link, `naming` is the name that is being written, and `run` goes to a heading
+ * @param {{ top: string, pages: any[], naming: any }} view `top` is the row of the link, the first of the `pages` is the one of that link, and `naming` is the name that is being written
  */
-export function pageRows(app, { top, pages: [, ...pages], outline, naming, run }) {
+export function pageRows(app, { top, pages: [, ...pages], naming }) {
   const { state } = app;
   const way = new Set([...wayTo(pages, state.channel), ...wayTo(pages, naming?.inside)]);
   const isOpen = (id) => {
@@ -49,9 +48,5 @@ export function pageRows(app, { top, pages: [, ...pages], outline, naming, run }
     const parent = rows.findLast((one) => one.depth <= depth)?.id ?? top;
     rows.push({ ...byId(app.places(), id), id, parent, name: app.placeName(id) ?? "", title, apart: "page", depth: depth + 1, more, unfolded, unseen: app.unseen(id), news: false });
   }
-  const parent = rows.some(({ id }) => id === state.channel) ? state.channel : top;
-  const headings = outline.map(({ title, depth }, i) => ({
-    id: `heading ${i}`, parent, apart: "page", name: "", title, depth: depth + 1, outline: true, empty: true, ...(!i && { starts: "On this page" }), says: "goes to it", does: () => run(`heading ${i}`),
-  }));
-  return [...withField(rows, naming), ...headings];
+  return withField(rows, naming);
 }

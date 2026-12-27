@@ -1,4 +1,4 @@
-// Rubric 2e368ffcf218096e9fb0dc2dfccfde61a05bdab8, MIT (LICENSE). Made by build.js
+// Rubric 9eb45e6b4faac8efeaaa6d2560ff523c821f3de6, MIT (LICENSE). Made by build.js
 //! A note of the core, and a copy of its text in lines, which is what the window draws. If the core breaks, the note opens again from the copy.
 use std::ops::Range;
 
@@ -25,6 +25,7 @@ unsafe extern "C" {
     fn rubric_check(manifest: *const u8, size: usize, out: *mut u8, room: usize) -> u32;
     fn rubric_question(note: u64, manifest: *const u8, size: usize, out: *mut u8, room: usize) -> u32;
     fn rubric_card(note: u64, at: u32, manifest: *const u8, size: usize, out: *mut u8, room: usize) -> u32;
+    fn rubric_pair(note: u64, key: u32, manifest: *const u8, size: usize, out: *mut u32, places: usize) -> u32;
     fn rubric_options(answer: *const u8, size: usize) -> u32;
     fn rubric_choose(note: u64, manifest: *const u8, length: usize, chosen: *const u8, size: usize, out: *mut u32, places: usize) -> u32;
 }
@@ -32,6 +33,11 @@ unsafe extern "C" {
 const LOST: u32 = 0;
 const DONE: u32 = 1;
 const HIDDEN: u32 = 1 << 31;
+
+/// The keys of `Note::pair` that are not a letter, as `core/pairs.blood` has them.
+pub const WROTE: u32 = 0;
+pub const ERASES: u32 = 8;
+pub const LEAVES: u32 = 13;
 
 #[derive(Clone, Copy)]
 #[repr(u32)]
@@ -271,7 +277,13 @@ impl Note {
         self.act(|core, out| unsafe { rubric_redo(core, out, 5) });
     }
 
-    fn act(&mut self, call: impl FnOnce(u64, *mut u32) -> u32) {
+    /// Does what a key does beside what a plugin starts and ends. It answers whether it did something.
+    pub fn pair(&mut self, plugin: &Manifest, key: u32) -> bool {
+        self.act(|core, out| unsafe { rubric_pair(core, key, plugin.0.as_ptr(), plugin.0.len(), out, 5) })
+    }
+
+    /// Answers whether it was done.
+    fn act(&mut self, call: impl FnOnce(u64, *mut u32) -> u32) -> bool {
         let mut out = [0_u32; 5];
         let code = call(self.core, out.as_mut_ptr());
         let [at, removed, added, anchor, head] = out.map(|place| place as usize);
@@ -285,6 +297,7 @@ impl Note {
         } else if code == DONE {
             (self.anchor, self.head) = (anchor, head);
         }
+        !is_lost && code == DONE
     }
 
     /// Changes the lines that the core changed. It is false if the core lost the note.

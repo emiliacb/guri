@@ -14,7 +14,7 @@
 .empty p { max-width: 44ch; color: var(--quiet); text-wrap: balance; white-space: pre-line; }
 .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 
-.message { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 12px; padding-top: 14px; font-size: 15px; }
+.message { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 calc(var(--words) - 34px); padding-top: 14px; font-size: 15px; }
 .message.again { padding-top: 10px; }
 .who { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; line-height: 1.35; }
 .who b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -179,7 +179,7 @@
 
 /* ─── The work of an agent ─── */
 
-.machines { display: grid; gap: 4px; padding: 14px 0 0 46px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
+.machines { display: grid; gap: 4px; padding: 14px 0 0 var(--words); color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .machines:empty { display: none; }
 
 .work { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--quiet); font-size: 14px; }
@@ -189,9 +189,6 @@
 
 #latest { position: absolute; bottom: 10px; left: 50%; border-radius: 16px; translate: -50% 0; }
 
-@media (max-width: 759.98px) {
-  .message { gap: 0 10px; }
-}
 @media (max-width: 759.98px), (pointer: coarse) {
   .edit, .message-acts { --icon-button: 40px; top: -12px; }
   .message:not(.again) .message-acts { background: linear-gradient(var(--back) 0 0) no-repeat 0 0 / 100% 32px; } /* the line of the name, and not the text below it */

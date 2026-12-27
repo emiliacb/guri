@@ -22,6 +22,7 @@ const BEAT_MS = 15_000; // a proxy closes a stream that says nothing
 const MAX_PENDING = 10_000; // events that a screen has not read. One that slow connects again
 const MISSED = 1_000; // how many messages a screen that comes back is given. After more it starts from now, and `last` in hello says so
 const TAKEN = 500; // how many messages that changed, and how many that were taken back, it is told of
+const PORT_MS = 1_000; // between two tries of a port that another program has
 
 /**
  * The screens that are open, and what they are told. Until a gateway opens there are none.
@@ -76,7 +77,7 @@ export function createScreens(guri) {
 
   /** The stream of GET /events. */
   function events({ person, screen }, { after }) {
-    const back = guri.lastId() - Number(after) <= MISSED; // the ids only grow
+    const back = Number(after) <= guri.lastId() && guri.lastId() - Number(after) <= MISSED; // the ids only grow, but in a database that was restored or is another one
     const stream = { id: ++opened, person, session: screen.id, sent: {}, last: back ? Number(after) : guri.lastId() };
     const missed = back ? guri.sql(`
       SELECT * FROM (SELECT id, channel FROM messages WHERE log IS NOT NULL AND id <= $last ORDER BY id DESC LIMIT $most) UNION ALL
@@ -203,12 +204,20 @@ export function serve(guri) {
 
   const page = guri.config.server?.web === false ? undefined : [...guri.paths.values()].find(({ browser }) => browser);
   const address = process.env.GURI_LISTEN ?? guri.config.server?.listen ?? (page && `127.0.0.1:${PORT}`);
-  try {
-    if (address) {
+  /** While another program has the port, it goes on without it and tries again, or the page would not answer until the next time it is opened. */
+  function listenOnPort(waited) {
+    try {
       const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: fromPort, proxies });
       Object.assign(guri, { url: web.url, origins: web.origins });
-      stops.push(web.stop);
+      stops[2] = web.stop;
+      if (waited) console.log(`The gateway listens on ${address} now.`);
+    } catch (error) {
+      if (!waited) console.error(`The gateway does not listen on ${address}, only on its file: ${error.message}`);
+      if (error.code !== "EADDRINUSE") return;
+      const again = setTimeout(listenOnPort, PORT_MS, true);
+      stops[2] = () => clearTimeout(again);
     }
-  } catch (error) { console.error(`The gateway does not listen on ${address}, only on its file: ${error.message}`); }
+  }
+  if (address) listenOnPort();
   return () => stops.forEach((stop) => stop());
 }

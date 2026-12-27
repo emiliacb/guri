@@ -1,5 +1,5 @@
 /** The field where a page is written, which is Rubric: a text goes in, and a text comes out. What it does not do is asked for in its repository, and never done here. */
-import { PREVIEWS, copiedCode, parseMarkdown } from "/ui.js";
+import { LINKS, PREVIEWS, copiedCode, parseMarkdown } from "/ui.js";
 import { element } from "./element.js";
 import { copyNode } from "./markdown.js";
 import { combinationOf } from "./shortcuts.js";
@@ -59,7 +59,7 @@ export function createWriter(on) {
       if (now !== mine) return editor.close();
       mine.editor = editor;
       editor.marks = mine.marks;
-      editor.addPlugin(PREVIEWS);
+      for (const plugin of [PREVIEWS, LINKS]) editor.addPlugin(plugin);
       new MutationObserver(() => drawCopies(mine)).observe(mine.root, { subtree: true, childList: true, characterData: true });
       new ResizeObserver(() => drawCopies(mine)).observe(mine.root);
       drawCopies(mine);
@@ -126,6 +126,7 @@ export function createWriter(on) {
       now.editor.marks = marks;
       drawCopies(now);
     },
+    completes: () => true,
     start: () => now.root.focus({ preventScroll: true }),
     /** Gives the keys back, with what was selected. */
     focus() {
@@ -149,10 +150,6 @@ export function createWriter(on) {
       const { note } = now.editor;
       const { line, at } = note.placeOf(note.head);
       return [...note.lines.slice(0, line).map((one) => one.text), note.lines[line].text.slice(0, at)].join("\n");
-    },
-    complete(typed, word) {
-      const { note } = now.editor;
-      now.editor.replace(note.head - new TextEncoder().encode(typed).length, note.head, word);
     },
     /** The line of a heading. */
     heading(i) {

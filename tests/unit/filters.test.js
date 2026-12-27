@@ -1,5 +1,5 @@
 import { expect, setSystemTime, test } from "bun:test";
-import { FIRST, checkedOf, cleared, countOn, dayOf, groupsOf, handWith, seenOf, sorted, weeksOf } from "../../src/filters.js";
+import { FIRST, checkedOf, cleared, countOn, dayOf, groupsOf, handWith, placeBefore, seenOf, sorted, weeksOf } from "../../src/filters.js";
 
 const NOW = new Date(2027, 2, 10, 15);
 const at = (month, day, hour = 12) => new Date(2027, month - 1, day, hour).getTime();
@@ -37,6 +37,11 @@ test("by hand, a card goes next to the ones that are seen, the hidden ones stay 
   const without = (id) => guris.filter((one) => one.id !== id);
   expect([handWith([cards], without(5), 5, 0), handWith([cards], without(1), 1, 1), handWith([cards], without(1), 1, 2), handWith([cards], [], 5, 0)]).toEqual([[5, 1, 2, 3, 4], [2, 3, 4, 1, 5], [2, 3, 4, 5, 1], [5, 1, 2, 3, 4]]);
   expect(ids(sorted(cards, { ...FIRST, sort: "hand", hand: [5, 3, 1, 2] }))).toEqual([4, 5, 3, 1, 2]);
+});
+
+test("a card that is left before another one of its column does not count itself", () => {
+  expect([placeBefore(cards, 2, 0), placeBefore(cards, 2, 1), placeBefore(cards, 2, 2), placeBefore(cards, 2, 4), placeBefore(cards, 2)]).toEqual([0, 1, 1, 3, 4]);
+  expect([placeBefore(cards, 9, 2), placeBefore(cards, 9), placeBefore([], 9)]).toEqual([2, 5, 0]);
 });
 
 test("the calendar has whole weeks from Monday, with the days that are chosen", () => {

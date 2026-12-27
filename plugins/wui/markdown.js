@@ -1,5 +1,5 @@
 /** The nodes of a text with Markdown. */
-import { copiedCode, parseMarkdown, partsOf } from "/ui.js";
+import { copiedCode, isMissing, parseMarkdown, partsOf, splitLinks } from "/ui.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { pictureNode, stickerNode } from "./images.js";
@@ -51,6 +51,22 @@ export function messageNodes(app, { text, images = {}, sticker }, previews) {
   const names = Object.keys(images);
   if (!names.length) return markdownNodes(text, previews);
   return text.split(new RegExp(`\\[image (${names.join("|")})\\]`)).flatMap((piece, i) => i % 2 ? pictureNode(app, piece, images[piece]) : markdownNodes(piece.trim(), previews));
+}
+
+/** Puts a button in the place of each link to a page, but not in a code. @returns {HTMLButtonElement[]} */
+export function linkPages(node, pages) {
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  const texts = [];
+  while (walker.nextNode()) if (walker.currentNode.data.includes("[[") && !walker.currentNode.parentElement.closest("code")) texts.push(walker.currentNode);
+  return texts.flatMap((text) => {
+    const parts = splitLinks(text.data).map((part) => {
+      if (typeof part === "string") return part;
+      const missing = isMissing(pages, part);
+      return Object.assign(button("run", `page-link ${missing ? "missing" : ""}`, missing ? element("span", "", part.words) : part.words), { to: part.to, title: missing ? "There is no page with this name. A click makes it" : part.words === part.to ? "" : part.to });
+    });
+    text.replaceWith(...parts);
+    return parts.filter((part) => typeof part !== "string");
+  });
 }
 
 /**
