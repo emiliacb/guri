@@ -8,6 +8,9 @@ const PICTURE = { width: 420, height: 150 }; // of a card, at most
 
 export const titled = (words) => words.charAt(0).toUpperCase() + words.slice(1);
 
+export const WIDTH = 640; // as .page in the browser
+const PAGE = { scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 };
+
 /** The first action is a click, and the others have a button. All of them are in one box. */
 function rowNode({ id, title, text: about, actions, news, parent }, first, last, isChosen) {
   const radius = [first, first, last, last].map((is) => is ? 11 : 0);
@@ -22,7 +25,7 @@ export const said = ({ note, failed }, props) => note && text(note, { ...(failed
 export function listTree({ title, rows, ...view }, chosen) {
   const groups = [];
   for (const one of rows) if (one.header || !groups.length) groups.push({ name: one.header, rows: one.header ? [] : [one] }); else groups.at(-1).rows.push(one);
-  return col({ key: "list", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 }, col({ maxw: 640, wide: true },
+  return col({ key: "list", ...PAGE }, col({ maxw: WIDTH, wide: true },
     text(title, { size: 20, line: 27, weight: 600, track: -0.02, role: "heading" }), col({ h: 20 }), said(view),
     groups.map((group) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: 22, pb: 6 }), col({ key: `group ${group.name}`, wide: true, border: "line", radius: 12, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen)))])));
 }
@@ -45,7 +48,7 @@ export function boardTree(app, { columns, ...view }, chosen, room, moves) {
 }
 
 export function profileTree(app, { name, role, about }) {
-  return col({ key: "profile", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 }, col({ maxw: 640, wide: true, gap: 14 },
+  return col({ key: "profile", ...PAGE }, col({ maxw: WIDTH, wide: true, gap: 14 },
     row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back", help: "Go back to the conversation", helpkeys: ["Esc"] })),
     row({ gap: 12 }, avatar(app, name, 34), col({ shrink: true }, text(name, { size: 20, line: 27, weight: 600, role: "heading", wrap: true, anywhere: true }), text(role, { color: "quiet" }))),
     text(about, { size: 15, line: 22.5, wrap: true, anywhere: true, pretty: true })));
