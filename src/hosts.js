@@ -1,6 +1,6 @@
 /**
  * Where the programs of the bots run. Each environment is a host: `host/<name>/run`, which any plugin can add, with its `title`, and next to it
- * `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, and `wake` and `list` if it has machines that start and stop. The core has `here`, the computer of the gateway.
+ * `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, `wake` and `list` if it has machines that start and stop, and `room` if only some agents can work there at once. The core has `here`, the computer of the gateway.
  *
  * What a message asks for runs in the host that it says, in `content.host`, and so does all that comes from it. If that host fails or is not there
  * anymore nothing runs: it never goes to another one by itself.
@@ -13,6 +13,7 @@ import { readMachines } from "./rows.js";
 
 const HERE = "here";
 const NAME = /^host\/([^/]+)\/run$/;
+const ROOM = /^host\/([^/]+)\/room$/;
 
 /** @typedef {{ name: string, title: string, owner?: boolean, missing?: string }} Host `owner` if only the owner can use it, and `missing` why it cannot be used now */
 
@@ -100,6 +101,26 @@ export function createHosts(guri) {
       if (from && (opening?.person || opens(opening)?.from !== channel)) return inChannel(starter, { id: channel, path });
       const before = person ? undefined : guri.attention.causesOf(opening ?? message).next().value;
       return before ? api.ofMessage(before) : usual(starter, path);
+    },
+
+    /**
+     * What each one with a limit said last: how many `turns` there can be at once, and if it starts only a few machines in a day, how many `starts` are left for what
+     * no person just wrote, `again` when there will be more, and `next` when one more can start if they have to last all the day.
+     * @type {Record<string, { turns?: number, starts?: number, again?: number, next?: number } | undefined>}
+     */
+    rooms: {},
+    async readRooms() {
+      api.rooms = Object.fromEntries(await Promise.all([...guri.paths.values()].filter(({ path }) => ROOM.test(path)).map(async ({ path, run }) => [path.match(ROOM)[1], await run({})])));
+    },
+
+    /** Says until when each of the turns that wait has to, so the starts of machines that are left are for what a person just wrote, or 0. One with no machine yet may never use it, so its host says no when it asks for it. */
+    holds(waiting, working) {
+      const wakes = (turn) => guri.machines.some((one) => one.state !== "on" && one.host === turn.host && one.bot === turn.bot && one.channel === turn.channel && one.person === turn.person);
+      const needy = (turns) => new Set(turns.filter((turn) => !turn.wrote && !turn.free && api.rooms[turn.host]?.starts !== undefined && wakes(turn)));
+      const [need, starting] = [needy(waiting), needy(working)];
+      const count = (turns, host) => [...turns].filter((turn) => turn.host === host).length;
+      const until = Object.fromEntries(Object.entries(api.rooms).map(([host, { starts, again, next } = {}]) => [host, starts <= 0 ? again : count(need, host) + count(starting, host) <= starts ? 0 : count(starting, host) ? Infinity : next]));
+      return (turn) => need.has(turn) ? until[turn.host] : 0;
     },
 
     /** For a chat that a bot opens: without a name, where the bot is. */

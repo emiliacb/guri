@@ -9,7 +9,7 @@ import { seenBy } from "../src/rows.js";
 import { newFolder } from "./folders.js";
 import { createData, createGuri } from "./setup.js";
 
-const TIMEOUT = `#!/usr/bin/perl
+const TIMEOUT = `
 my (undef, undef, $seconds, @command) = @ARGV;
 my $pid = fork;
 if (!$pid) { setpgrp; exec @command or do { print STDERR "$command[0]: command not found\\n"; exit 127 } }
@@ -18,6 +18,10 @@ alarm $seconds;
 waitpid $pid, 0;
 exit($? & 127 ? 128 + ($? & 127) : $? >> 8);
 `;
+/** Not a file in PATH: macOS takes a quarter of a second, or seconds with a loaded computer, to check each new program the first time that it runs. */
+const TOOLS = `timeout() { /usr/bin/perl -e '${TIMEOUT}' -- "$@"; }; export -f timeout\n`;
+const POLL_MS = 500; // of the plugin, between one look at a machine and the next
+const { sleep } = Bun;
 const QUERY = ["label", "limit", "cursor", "state"];
 
 export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
@@ -47,7 +51,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     look(box);
   }
 
-  const start = (box, command, env, more) => Bun.spawn(["/bin/bash", "-c", command.replaceAll("/home/user", box.home).replaceAll("/home/guri", `${box.home}/guri`)], { cwd: box.home, env: { ...env, PATH: `${join(root, "bin")}:/usr/bin:/bin` }, stdout: "pipe", stderr: "pipe", ...more });
+  const start = (box, command, env, more) => Bun.spawn(["/bin/bash", "-c", TOOLS + command.replaceAll("/home/user", box.home).replaceAll("/home/guri", `${box.home}/guri`)], { cwd: box.home, env: { ...env, PATH: `${join(root, "bin")}:/usr/bin:/bin` }, stdout: "pipe", stderr: "pipe", ...more });
 
   /** One in the background, which keeps all that it writes. */
   function detach(box, { command, env }) {
@@ -158,7 +162,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
     writeFileSync(join(root, "bin", name), code);
     chmodSync(join(root, "bin", name), 0o755);
   };
-  server.program("timeout", TIMEOUT);
+  Bun.sleep = (ms) => sleep(ms === POLL_MS ? 20 : ms);
   server.program("sudo", '#!/bin/bash\n[ "$1" = chown ] || exec "$@"'); // nobody is root here, so the owner of a file stays
   server.program("node", `#!/bin/bash\nexec "${process.execPath}" "$@"`);
   const http = Bun.serve({
@@ -178,6 +182,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
   server.url = `http://127.0.0.1:${http.port}/api/v1`;
   server.close = () => {
     for (const program of programs.values()) kill(program);
+    Bun.sleep = sleep;
     return http.stop(true);
   };
   return server;
@@ -197,7 +202,7 @@ export function turnOn(boat, options = {}, dir = createData()) {
   return guri;
 }
 
-export const at = (guri, bot = "guri", channel = "terminal", person = "emilia") => ({ bot, person, channel: guri.channelId(channel) });
+export const at = (guri, bot = "guri", channel = "terminal", person = "emilia") => ({ bot, person, channel: guri.channelId(channel), wrote: true });
 /** What the core says when a turn starts. */
 export const renew = (guri, ...who) => guri.call("agent/wake", {}, at(guri, ...who));
 /** What a command writes in the machine of an agent for somebody. */

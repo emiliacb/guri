@@ -2,6 +2,7 @@
  * The work of the agents, as the right sidebar shows it: the subchannels with a goal. One with an agent has its `progress`, which the gateway
  * computes: here it is only put in its part, and the others with a goal have one of their own. The browser loads this file too.
  */
+import { queueText } from "./machines.js";
 import { when } from "./thread.js";
 import { byId, line, titleOf } from "./view.js";
 
@@ -19,7 +20,7 @@ export const isMet = (progress) => isOver(progress) && progress.result !== undef
 const endOf = (progress) => progress.state === "done" ? "Goal met" : [isMet(progress) ? "Goal met, archived" : "Archived", progress.step].filter(Boolean).join(" ");
 
 /** The second line of a chat: what it asks, how it ended, or what is being done and where. A screen can say the `step` its own way. */
-export function lineOf(progress, said = progress.until ? `${progress.step} ${when(progress.until)}` : progress.step || (progress.state === "todo" ? "Not started" : "")) {
+export function lineOf(progress, said = progress.until ? `${progress.step} ${when(progress.until)}` : progress.queued ? queueText(progress.queued) : progress.step || (progress.state === "todo" ? "Not started" : "")) {
   if (isOver(progress)) return endOf(progress);
   return progress.state === "needs" ? progress.needs?.text ?? "" : [said, progress.host].filter(Boolean).join(" · ");
 }
@@ -106,8 +107,6 @@ export function workOf(places, agents, { only, isFolded = () => true } = {}) {
   const others = goals.filter((place) => !hasProgress(place))
     .map((place) => ({ ...place, agent: place.name.startsWith("@") ? place.name.slice(1).split("/")[0] : undefined, title: titleIn(place), text: line(place.goal), part: "goals" }))
     .filter(({ agent }) => !current || agent === current);
-  /** Some of its letters, if the first one is not enough to tell it from the others. */
-  const markOf = (name) => bots.some((other) => other !== name && other[0] === name[0]) ? name[0].toUpperCase() + name.slice(1, 2) : undefined;
   const below = (part) => {
     const inside = rowsIn(part);
     const folded = isFolded(part);
@@ -115,7 +114,7 @@ export function workOf(places, agents, { only, isFolded = () => true } = {}) {
   };
 
   return {
-    tabs: [{ title: "All", current: !current }, ...bots.map((name) => ({ title: name, path: name, mark: markOf(name), current: name === current, news: needy(name) }))],
+    tabs: [{ title: "All", current: !current }, ...bots.map((name) => ({ title: name, path: name, current: name === current, news: needy(name) }))],
     rows: [...["needs", "working", "stopped"].flatMap(rowsIn), ...others, ...FOLDED.flatMap(below)],
   };
 }

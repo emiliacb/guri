@@ -39,7 +39,7 @@ export function createWords({ field, box, app, navigation }) {
       keep(list, words, {
         key: ({ title }) => title,
         make({ title, help, sticker }) {
-          const mark = sticker ? stickerNode(app, title, sticker, 24) : title.startsWith("@") ? avatar(app, title.split("/")[0]) : title.startsWith("#") ? icon("hash", { size: 15 }) : "";
+          const mark = sticker ? stickerNode(app, title, sticker, 24) : title.startsWith("@") ? avatar(app, title) : title.startsWith("#") ? icon("hash", { size: 15 }) : "";
           const text = title.startsWith("/") || sticker ? title : title.slice(1);
           return Object.assign(element("div", "option", mark, element("span", "", text), element("small", "", help)), { role: "option" });
         },
