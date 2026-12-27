@@ -68,6 +68,8 @@ pub struct Ui {
     pub near: bool,
     /// The key of what would take what the mouse carries now.
     pub over: String,
+    /// Which place of a list the mouse is over with a card, by its column, its side and its number, and between which cards it would go, if it would move.
+    pub line: Option<((u64, String, u64), Option<u64>)>,
     /// The keys that the plugin takes before the field does, with what to say for each one.
     pub keys: Value,
     pub handle: Option<AppHandle<Ui>>,
@@ -164,7 +166,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
     }
 }
 
@@ -215,6 +217,11 @@ fn has_field(node: &Value, name: &str) -> bool {
 }
 
 impl Ui {
+    /// Whether a key is for the list of the field, which has it before the plugin.
+    pub fn is_choosing(&self, name: &str) -> bool {
+        matches!(name, "escape" | "enter" | "tab" | "up" | "down") && options::is_seen(self.field())
+    }
+
     /// A name of the theme, a #color or a "#light|#dark", with "/12" after it for its opacity in percent.
     pub fn color(&self, name: &str, dark: bool) -> Color {
         let (name, percent) = name.split_once('/').map_or((name, None), |(name, percent)| (name, percent.parse::<f32>().ok()));
@@ -339,7 +346,7 @@ impl Ui {
                     self.is = value.get("is").and_then(Value::as_u64).unwrap_or(0);
                     self.edits = 0;
                 }
-                "plugin" if HAS_CORE => if let Err(error) = options::add_plugin(&mut self.note, &value.to_string()) {
+                "plugin" if HAS_CORE => if let Err(error) = options::add_plugin(if value.get("draft").and_then(Value::as_bool) == Some(true) { &mut self.draft } else { &mut self.note }, &value.to_string()) {
                     eprintln!("the plugin of the field: {error}");
                 },
                 "answer" => if let Ok(number) = string(value, "number").parse() {

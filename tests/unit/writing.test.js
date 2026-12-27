@@ -5,7 +5,7 @@ import { createWriting } from "../../src/writing.js";
 
 /** A page in a field, and a gateway that answers what `answer` says. */
 function open(text, answer = () => {}) {
-  const pages = ["Lisbon trip", "Prices"].map((title) => ({ title, link: title.toLowerCase() }));
+  const pages = ["Lisbon trip", "Prices"].map((title) => ({ title, link: title.toLowerCase(), where: "Wiki", also: [] }));
   const page = { mode: "preview" };
   const field = { is: false, keys: false, value: "", marks: undefined, open(given, marks) { Object.assign(field, { is: true, value: given, marks }); }, close() { field.is = field.keys = false; }, show(marks) { field.marks = marks; }, start() { field.keys = true; }, isReady: () => field.is, hasKeys: () => field.keys, text: () => field.value, before: () => field.value, complete(typed, word) { field.value = field.value.slice(0, -typed.length) + word; } };
   const state = { channel: 1, notice: "" };
@@ -20,7 +20,7 @@ function open(text, answer = () => {}) {
   const gone = [];
   const { canVerify, follows } = createCenter({ app: { state }, showsHalf: true });
   const center = { canVerify, follows, shown: () => ({ page, pages }), show(mode) { page.mode = mode; }, follow: (name) => gone.push(name) };
-  const writing = createWriting({ app: { state, titleOf: () => "Food" }, center, field, redraw() {} });
+  const writing = createWriting({ app: { state, titleOf: () => "Food", views: () => [{ kind: "pages", path: "GET /wiki" }], view: () => ({ pages }) }, center, field, redraw() {} });
   const draw = () => writing.update(message(), page.mode);
   return { draw, field, gone, page, writing, sent, state, change(text) { now = { text, versions: now.versions + 1, author: "ana" }; }, write(text) { field.value = text; writing.wrote(); return draw(); }, press: (key) => writing.press(key), save: () => writing.save(message()), cancel: () => writing.cancel(message()), mode(name) { page.mode = name; return draw(); } };
 }
@@ -97,18 +97,23 @@ test("a page that somebody else saves is drawn again, but not while it has the k
   expect([draw().canVerify, field.value]).toEqual([true, "twelve"]);
 });
 
-test("the keys choose a page that completes a link, and nothing else", () => {
+test("the keys choose a page that completes a link, and nothing else", async () => {
   const { draw, field, mode, press, write } = open("");
   mode("live");
   field.start();
   expect(press("enter")).toBe(false);
-  expect(write("[[").fits.map(({ title }) => title)).toEqual(["Lisbon trip", "Prices"]);
+  write("[[");
+  await Bun.sleep(0);
+  expect(draw().fits.map(({ title }) => title)).toEqual(["Lisbon trip", "Prices"]);
   press("down");
   expect(draw().chosen).toBe(1);
   expect([press("enter"), field.value]).toEqual([true, "[[Prices]]"]);
   write("[[");
+  await Bun.sleep(0);
   expect([press("escape"), draw().fits, press("escape")]).toEqual([true, [], false]);
-  expect(write("[[p").fits.length).toBe(2);
+  write("[[p");
+  await Bun.sleep(0);
+  expect(draw().fits.length).toBe(2);
 });
 
 test("a link of the field goes to a page, or to an address that a message could have too", () => {

@@ -62,6 +62,8 @@ function asField(root, editor) {
 /** @param {HTMLTextAreaElement} area */
 export function createDraft(area) {
   const heard = []; // what listens, for the element that comes after
+  let links; // the plugin that completes them, and what it asks
+  let editor;
   let now = Object.assign(area, {
     insert: (text) => document.execCommand(text ? "insertText" : "delete", false, text), // the only way that undo knows about
     addLine: () => area.insert("\n"),
@@ -77,13 +79,15 @@ export function createDraft(area) {
     const root = element("div");
     const hasKeys = document.activeElement === area;
     const { value, selectionStart, selectionEnd } = area;
-    const editor = await createEditor(root, { core, text: value, onChange: () => { for (const [type, does] of heard) if (type === "input") does(); }, onEnter: () => !root.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true })) });
-    asField(root, editor);
+    const made = await createEditor(root, { core, text: value, request: (_, path) => links.request(_, path), onChange: () => { for (const [type, does] of heard) if (type === "input") does(); }, onEnter: () => !root.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true })) });
+    asField(root, made);
     for (const { name, value: text } of area.attributes) if (!["rows", "style"].includes(name)) root.setAttribute(name, text);
     root.placeholder = area.placeholder;
     root.readOnly = area.readOnly;
     root.setSelectionRange(selectionStart, selectionEnd);
     now = root;
+    editor = made;
+    if (links) editor.addPlugin(links.plugin);
     for (const [type, does] of heard) listen(type, does);
     area.replaceWith(root);
     if (hasKeys) root.focus({ preventScroll: true });
@@ -100,6 +104,13 @@ export function createDraft(area) {
       heard.push([type, does]);
       listen(type, does);
     },
+    /** Completes the links with a plugin of Rubric, from then on. */
+    completeWith(plugin, request) {
+      if (links) return;
+      links = { plugin, request };
+      editor?.addPlugin(plugin);
+    },
+    completes: () => Boolean(editor && links),
     insert: (text) => now.insert(text),
     addLine: () => now.addLine(),
     canFormat: () => now.canFormat(),

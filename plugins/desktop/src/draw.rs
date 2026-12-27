@@ -4,7 +4,7 @@ use std::cell::Cell;
 use rune::rune_json::{Value, json};
 use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
-use rubric_window::{HAS_CORE, cards, field::{self, HasField}};
+use rubric_window::{HAS_CORE, cards, field::{self, HasField}, options};
 
 use crate::chord::chord;
 use crate::drag;
@@ -44,6 +44,7 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     ui.tell_formats();
     ui.draft.hides_cursor.set(ui.is_away && ui.by_keys);
     let note = Cell::new(Some(field::view(ui, cx)));
+    let list = if options::is_seen(ui.field()) { options::options(ui, cx) } else { None };
     let drawing = Drawing { ui, note: &note, dark, chosen: false, group: "", less: cx.system_reduced_motion(), clicks: ui.parts.get("root").is_some_and(|root| is(root, "clicks")) };
     cx.help_look(drawing.tooltip());
     cx.focus_ring(2.0, 1.0, drawing.color("accent"));
@@ -51,7 +52,7 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         cx.web_focus();
     }
     let back = if ui.light.is_empty() { Color::srgb(if dark { 0x0019_1816 } else { 0x00ff_ffff }) } else { drawing.color("back") };
-    motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
+    motion::still(rune::col()).key("window").w_full().h_full().fill(back).child(rune::col().key("under").w_full().h_full().child(drawing.part("root"))).children(list).children(ui.parts.get("over").map(|over| drawing.node(over).key("over")))
 }
 
 fn children(node: &Value) -> &[Value] {
@@ -203,9 +204,7 @@ impl Drawing<'_> {
         if name == NOTE {
             made = made.on_focus_change(|_: &mut Ui, is_focused, _: &mut Tx| say(json!({ "within": is_focused })));
         }
-        if let Some(what) = node.get("blur").cloned() {
-            made = made.on_focus_change(move |_: &mut Ui, is_focused, _: &mut Tx| if !is_focused { act(&what) });
-        }
+        if let Some(what) = node.get("blur").cloned() { made = made.on_focus_change(move |_: &mut Ui, is_focused, _: &mut Tx| if !is_focused { act(&what) }); }
         if let Some(what) = node.get("submit").cloned() {
             made = made.on_submit(move |_: &mut Ui, _| act(&what));
         }
@@ -324,6 +323,7 @@ impl Drawing<'_> {
                     "mid" => made.align(Align::Center),
                     "right" => made.align(Align::End),
                     "cut" => made.truncate(),
+                    "clips" => made.clip_rounded(0.0),
                     _ => made,
                 };
             }
@@ -374,7 +374,7 @@ impl Drawing<'_> {
             made = made.color(ink);
         }
         if let Some(line) = color("border") {
-            made = made.border(1.0, line);
+            made = made.border(number(node.get("thick")).unwrap_or(1.0), line);
         }
         if let Some(line) = color("focused") {
             made = made.focus_within_ring(1.0, -1.0, line).focus_within_ring_except(string(node, "except"));
@@ -492,7 +492,7 @@ impl Drawing<'_> {
         if let Some(what) = node.get("drop").cloned() {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));
         }
-        made = drag::drag(node, made, self.ui, self.color("hover"));
+        made = drag::drag(node, made, self.ui, self.color("hover"), self.color("accent"));
         if let Some(what) = node.get("scrolled").cloned() {
             let was = Cell::new(is(node, "far"));
             let early = Cell::new(node.get("early").cloned()); // once for each tree: at the very top it stays near after it gets more
@@ -530,8 +530,8 @@ impl Drawing<'_> {
             });
         }
         if let Some(keys) = node.get("keys").cloned() {
-            made = made.on_key_preview(move |_: &mut Ui, event: &KeyEvent, _: &mut Tx| {
-                let Some(what) = chord(event, None).and_then(|name| keys.get(&name).cloned()) else { return false };
+            made = made.on_key_preview(move |ui: &mut Ui, event: &KeyEvent, _: &mut Tx| {
+                let Some(what) = chord(event, None).filter(|name| !ui.is_choosing(name)).and_then(|name| keys.get(&name).cloned()) else { return false };
                 act(&what);
                 true
             });

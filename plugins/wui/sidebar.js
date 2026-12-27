@@ -216,8 +216,6 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
         if (row.apart === "page") {
           updateChannel(node, row, app);
           node.classList.toggle("chosen", at === chosen);
-          if (row.starts) node.dataset.starts = row.starts;
-          else delete node.dataset.starts;
           return;
         }
         node.querySelector(".news").hidden = !row.news;

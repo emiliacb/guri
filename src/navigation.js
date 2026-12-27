@@ -14,6 +14,7 @@ import { createSeeker } from "./seek.js";
 import { createSidebars, withPeople } from "./sidebar.js";
 import { channelText } from "./thread.js";
 import { byId } from "./view.js";
+import { createLinkWords } from "./links.js";
 import { linksFor, wordsFor } from "./words.js";
 
 const TYPED = new Set(["?", "alt+shift+left", "alt+shift+right"]); // for the text when they are not a shortcut
@@ -51,6 +52,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main, inSidebar: () => sides.isOpen() });
   const changes = createChanges({ app, redraw });
   const editing = createEditing({ app, field, redraw });
+  const optionsFor = createLinkWords(app, redraw);
   /** Without a `start` it is the place over the field. While no conversation is open that one only says who the next message goes to, and it can be `missing`. */
   const seek = (start, missing) => {
     release();
@@ -59,7 +61,13 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming(), run: (id) => center.run(id) } }),
+    app, go, edit, redraw, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() } }),
+    /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
+    retitled(id) {
+      if (menu || id !== state.channel || center.covers()) return false;
+      retitle(id);
+      return true;
+    },
     /** The ways to see the page that is open, for the options of its channel. */
     modesOf(id) {
       const { page } = (menu && id === state.channel && center.shown()) || {}; // the terminal shows them with m
@@ -137,6 +145,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     drawer.chosen = 0;
   }
 
+  /** Writes another name of the channel on the screen over the conversation. */
+  function retitle(id) {
+    release();
+    titled = { ...renameOf(app, id, edit), title: true };
+  }
+
   /** Closes the small field that is open. A sidebar goes back to the row that was getting a name, and without one it gives up the keys. */
   function leave() {
     titled = undefined;
@@ -148,7 +162,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** What completes the word that is being typed: a name of a page while one is changed, or a command or a name. */
   function words() {
     if (editing.now() ? passed === field.text() : drawer.hidden || !center.hasInput()) return { items: [], choosing: false };
-    return editing.now() ? linksFor(center.shown()?.pages ?? [], field.text(), field.before().length) : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
+    const links = field.completes?.() ? { items: [], choosing: false } : linksFor(optionsFor, field.text(), field.before().length);
+    return editing.now() || links.choosing ? links : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
   }
   function complete({ word, space }) {
     drawer.chosen = 0;
@@ -428,11 +443,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** What the mouse and the small fields do, and then everything is drawn again. */
   const drawn = Object.fromEntries(Object.entries({
     click: sides.click, enter: sides.enter, unfold: sides.unfold, grow: sides.grow, choose: sides.choose, menu: sides.menu, askName: sides.askName, finish, leave, home,
-    /** Writes another name of the channel on the screen over the conversation. */
-    retitle(id) {
-      release();
-      titled = { ...renameOf(app, id, edit), title: true };
-    },
+    retitle,
     /** A click on a subchannel. */
     open(channel) {
       release();
@@ -477,11 +488,8 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     recent: () => recentOf(app, peek),
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
     drawer: () => openList().shown(),
-    /** What createSidebars() says of a side. The agents over a board are at the right when it is seen, so there they show the keys that are on them. */
-    sidebar(where, visible) {
-      const shown = sides.sidebar(where, visible);
-      return where === "right" && !sides.where() && center.chosen() === "tabs" ? { ...shown, onBar: true } : shown;
-    },
+    /** What createSidebars() says of a side. */
+    sidebar: sides.sidebar,
     news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
     options: sides.options,
