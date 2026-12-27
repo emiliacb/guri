@@ -44,6 +44,7 @@ test("the port only answers to its own address, and to nobody for being in a bro
   expect(await status(guri.url, { host: `evil.com:${host.split(":")[1]}` })).toBe(403);
   expect(await status(`${guri.url}/health`, { origin: "http://evil.com" })).toBe(403);
   expect(await status(`${guri.url}/health`, { origin: guri.url })).toBe(200);
+  expect(await status(`${guri.url}/health`, { host: "healthcheck.example.com" })).toBe(200);
   const emilia = await client(guri.url).login("emilia");
   expect(await emilia.status("GET /channels")).toBe(200);
   expect(await status(`${guri.url}/channels`, { cookie: `token=${emilia.token}` })).toBe(401);

@@ -67,14 +67,28 @@ export const around = (out, radius) => col({ pin: [-out, -out, -out, -out], radi
 /** A field with its box. */
 export const field = (key, { fill = "raised", py = 8.5, ...props }) => col({ radius: 9, glow: "accent/18", wide: true }, col({ border: "strong", focused: "accent", radius: 9, fill, px: 12, py, wide: true }, { t: "field", key, size: 14, color: "text", wide: true, ...props }));
 
-/** Where a long text is written again, in the place where it is read. `line` is how tall each line is, and `least` and `most` how many are seen. */
-export const longField = (key, { label, value, size = 14, line, least = 0, most = 14, problem, fits = [], chosen }, save, cancel) => {
-  const tall = Math.min(most, Math.max(least, value.split("\n").length + 2)) * line;
+const MOST = 14; // lines that are seen of a long field
+
+export const saveButtons = (save, cancel) => row({ gap: 8 }, button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys: ["Esc"], help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" }));
+
+const problemNode = (problem) => problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" });
+const fitNodes = (key, { fits = [], chosen }) => fits.map(({ title }, i) => button(title, [key, "link", i], "", { small: true, key: `fits ${i}`, ...(i === chosen && { border: "accent" }) }));
+
+/** What a long text is written in, without a box. `line` is how tall each line is. */
+const longText = (key, { label, value, size = 14, line, fits = [], chosen }, save, cancel) => {
   const choosing = fits.length > 0 && { up: [key, "move", -1], down: [key, "move", 1], enter: [key, "link", chosen], tab: [key, "link", chosen], escape: [key, "hide"] };
-  return col({ key: `writing ${key}`, wide: true, gap: 8 }, field(key, { label, value, size, line, py: 10, long: true, minh: tall, maxh: most * line, fill: "back", keys: { escape: cancel, "cmd+enter": save, ...choosing } }),
-    problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),
-    row({ gap: 8, wide: true, end: true }, fits.map(({ title }, i) => button(title, [key, "link", i], "", { small: true, key: `fits ${i}`, ...(i === chosen && { border: "accent" }) })), space(), button("Cancel", cancel, "", { small: true, key: "cancel the change", helpkeys: ["Esc"], help: "Leave it as it was" }), button("Save", save, "primary", { small: true, key: "save the change", helpkeys: ["⌘", "⏎"], help: "Save it. The one from before is kept" })));
+  return { t: "field", key, label, value, size, line, color: "text", wide: true, long: true, keys: { escape: cancel, "cmd+enter": save, ...choosing } };
 };
+
+/** Where a long text is written again, in the place where it is read. */
+export const longField = (key, { problem, ...what }, save, cancel) => col({ key: `writing ${key}`, wide: true, gap: 8 },
+  field(key, { ...longText(key, what, save, cancel), py: 10, minh: Math.min(MOST, what.value.split("\n").length + 2) * what.line, maxh: MOST * what.line, fill: "back" }),
+  problemNode(problem),
+  row({ gap: 8, wide: true, end: true }, fitNodes(key, what), space(), saveButtons(save, cancel)));
+
+/** The same for a page, which is only its text. What comes late, in lateNode(), has its room below from the start. */
+export const pageField = (key, { problem, ...what }, save, cancel) => ({ ...longText(key, what, save, cancel), maxw: 600, minh: 3 * what.line, hint: "Write…" });
+export const lateNode = (key, { problem, ...what }) => col({ key: `late ${key}`, wide: true, gap: 8, minh: 26 }, problemNode(problem), what.fits.length > 0 && row({ gap: 8 }, fitNodes(key, what)));
 
 const letters = new Intl.Segmenter();
 
