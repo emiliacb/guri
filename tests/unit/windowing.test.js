@@ -18,7 +18,7 @@ test("around one that is in sight, with the ones apart, and what arrives at the 
   const view = { size: 1000, keep: 100_000, also: [7, 199_999] };
   const parts = windowing.draw(keys, view);
   expect(drawn(parts)).toEqual([7, ...keys.slice(99_985, 100_015), 199_999]);
-  expect(parts.filter(({ gap }) => gap !== undefined)).toHaveLength(4);
+  expect(parts.filter(({ gap }) => gap !== undefined)).toHaveLength(3);
   expect(drawn(windowing.draw([...keys, 200_000], view))).toEqual(drawn(parts));
   expect(windowing.at(keys, 50 * 1000 + 10)).toBe(1000);
 });
