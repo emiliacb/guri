@@ -175,9 +175,6 @@ export function createWork(guri) {
     const callIn = (work, callId) => work.rows.filter(({ content }) => content.blocks).flatMap((step) => callsOf(step, work.rows)).find(({ call }) => call.id === callId);
     let agent;
 
-    /** What the program wrote, without the secrets. They are looked for in each text, because in the line they can be written in another way. */
-    const readLine = (line) => agent.read(JSON.parse(line, (_, value) => typeof value === "string" ? agent.hide.reduce((rest, secret) => rest.replaceAll(secret, "[a secret]"), value) : value));
-
     async function open(work) {
       const who = whoOf(bot, work, signal);
       const began = beganIn(work) ?? Date.now();
@@ -186,7 +183,7 @@ export function createWork(guri) {
       const { program, read } = await guri.call("model/ask", { ...request, tools, messages: [...history, ...nowOf(work.rows, began)], whole: true, commandSeconds: guri.setting("bash_seconds", guri.channelPath(work.channel)) }, who);
       const hide = [...secrets, ...program.hide];
       const mine = guri.usable("bot").filter(({ path, plugin }) => path === "bash/run" && !plugin).map(({ as }) => as); // it has its own
-      agent = { read, hide, began, program: { ...program, env: { ...env, ...program.env }, hide, maxChars: ERROR_CHARS, tools: tools.filter(({ name }) => !mine.includes(name)) } };
+      agent = { read, began, program: { ...program, env: { ...env, ...program.env }, hide, maxChars: ERROR_CHARS, tools: tools.filter(({ name }) => !mine.includes(name)) } };
       return agent.program;
     }
 
@@ -196,7 +193,7 @@ export function createWork(guri) {
       async hear(line) {
         if (!isMine(look())) return {}; // it ended before
         if (!agent) await open(look()); // the gateway opened again in the middle
-        const { blocks, results = [], end } = readLine(line);
+        const { blocks, results = [], end } = agent.read(line);
         const isNew = blocks && !look().rows.some(({ content }) => content.blocks?.some((block) => block.type === "tool_use" && blocks.some((one) => one.id === block.id)));
         if (isNew) {
           saveStep(bot, look(), blocks, at.there, agent.began);
@@ -217,10 +214,11 @@ export function createWork(guri) {
         if (!one) return { early: true }; // the line with the call comes after it
         if (one.row && one.row.content.result === undefined) finish(look(), one, INTERRUPTED);
         else if (!one.row) {
-          const row = say(bot, look(), { call: callId });
-          const outcome = await run("bot", tool, input, look(), bot, signal);
+          const work = look();
+          const row = say(bot, work, { call: callId });
+          const outcome = await run("bot", tool, input, work, bot, signal);
           signal.throwIfAborted();
-          finish(look(), { call: one.call, row }, outcome);
+          finish(work, { call: one.call, row }, outcome); // also while the gateway closes, because it was done
         }
         const { result, failed } = callIn(next(), callId).row.content;
         return { text: result, failed };

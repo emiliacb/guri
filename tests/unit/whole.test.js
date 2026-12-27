@@ -192,3 +192,42 @@ end(process.env.WORD + " " + process.env.BASH_MAX_TIMEOUT_MS + " " + process.env
   expect(contents(guri).find(({ call }) => call).result).toBe("[a secret]");
   close(guri);
 }, 20_000);
+
+test("a tool of guri does not get a secret, also if the gateway has another one since then", async () => {
+  const guri = await openWith(`
+await guri("config", { channel: process.env.WORD });
+end(await guri("config", { channel: process.env.WORD }));`);
+  const word = 'old"secret';
+  const env = guri.paths.get("bash/env");
+  env.run = async () => ({ env: { WORD: word }, secrets: [word] });
+  const path = [...guri.paths.values()].find(({ as }) => as === "config");
+  const got = [];
+  path.run = async ({ channel }) => {
+    got.push(channel);
+    env.run = async () => ({ env: { WORD: "new" }, secrets: ["new"] });
+    return "seen";
+  };
+  expect(await say(guri, "show it", "claude/emilia")).toBe("seen");
+  expect(got).toEqual(["[a secret]", "[a secret]"]);
+  expect(JSON.stringify(contents(guri))).not.toContain("old");
+  close(guri);
+}, 20_000);
+
+test("what a tool of guri did while the gateway closes is saved", async () => {
+  const guri = await openWith(`
+end(await guri("config", {}));`);
+  const counted = count(guri, 700);
+  guri.send("look", { channel: guri.channelId("claude/emilia"), author: "emilia" });
+  await until(() => counted.times);
+  await guri.stop();
+  close(guri);
+  await guri.plugins.forget();
+  const other = await openAgain(guri.dir);
+  expect(contents(other).find(({ call }) => call).result).toContain("bash_seconds");
+  const again = count(other);
+  other.pump();
+  await settle(other);
+  expect(again.times).toBe(0);
+  expect(contents(other).at(-1).text).toContain("bash_seconds");
+  close(other);
+}, 20_000);

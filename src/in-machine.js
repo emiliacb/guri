@@ -63,8 +63,11 @@ function run({ command: [name, ...args], env, seconds, maxChars }) {
   });
 }
 
+/** Reads a JSON without the secrets that this program began with, which the gateway can have changed since then. They are looked for in each text, because in the JSON they can be written in another way. */
+const readClean = (json, hide) => JSON.parse(json, (_, value) => typeof value === "string" ? hide.reduce((rest, secret) => rest.replaceAll(secret, "[a secret]"), value) : value);
+
 /** The address where the program of an agent finds the tools of guri, with MCP. Each one runs in the gateway. */
-async function serve(tools, callId) {
+async function serve(tools, callId, hide) {
   const methods = {
     initialize: ({ protocolVersion }) => ({ protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "guri", version: "1" } }),
     ping: () => ({}),
@@ -82,7 +85,7 @@ async function serve(tools, callId) {
     let body = "";
     for await (const chunk of request.setEncoding("utf8")) body += chunk;
     if (request.method !== "POST") return response.writeHead(405).end();
-    const { id, method, params } = JSON.parse(body);
+    const { id, method, params } = readClean(body, hide);
     if (id === undefined) return response.writeHead(202).end();
     const answer = methods[method] ? { result: await methods[method](params) } : { error: { code: -32601, message: `${method} is not here` } };
     response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id, ...answer }));
@@ -92,8 +95,8 @@ async function serve(tools, callId) {
 }
 
 /** Runs the program of an agent that does the whole turn, and tells the gateway each line of the ones that it reads. */
-async function runWhole({ command: [name, ...args], env, input, only, tools, callId, maxChars }) {
-  const url = await serve(tools, callId);
+async function runWhole({ command: [name, ...args], env, input, only, tools, callId, hide, maxChars }) {
+  const url = await serve(tools, callId, hide);
   const program = spawn(name, args.map((arg) => arg.replaceAll("{tools}", url)), { env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"], detached: true });
   const ended = new Promise((done, fail) => program.on("error", fail).on("close", (code) => done(code ?? 137)));
   ended.catch(() => {}); // it can fail while a line is told
@@ -101,8 +104,9 @@ async function runWhole({ command: [name, ...args], env, input, only, tools, cal
   let output = "";
   program.stderr.setEncoding("utf8").on("data", (text) => { output = (output + text).slice(-maxChars); });
   program.stdin.on("error", () => {}).end(input);
-  for await (const line of createInterface({ input: program.stdout })) {
-    if (!line.startsWith("{") || !only.includes(JSON.parse(line).type)) continue;
+  for await (const text of createInterface({ input: program.stdout })) {
+    const line = text.startsWith("{") ? readClean(text, hide) : {};
+    if (!only.includes(line.type)) continue;
     if (!(await ask({ line })).stop) continue;
     await stop(program);
     break;
