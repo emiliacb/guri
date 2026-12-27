@@ -21,6 +21,8 @@ const data = JSON.stringify(discOf(90, 90).toString("base64"));
 const last = () => guri.find("c.path = 'sales' AND m.content ->> '$.text' IS NOT NULL").at(-1).content;
 const inIdeas = () => guri.find("c.path = 'ideas' AND m.content -> '$.sticker' IS NOT NULL").map(({ content }) => content.text);
 const shot = async (name) => { if (process.env.SHOTS && await Bun.sleep(400) === undefined) await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64")); };
+const picker = async () => { await click('[aria-label="Add"]'); await click(".menu .item", "Stickers"); };
+const desktopPicker = async () => { await desktop.press("add"); await desktop.press("Stickers"); };
 const namesOf = (person) => guri.stickers.of(person).map(({ name }) => name);
 
 setDefaultTimeout(20_000);
@@ -38,7 +40,7 @@ afterAll(async () => {
 });
 
 test("in the page one is made from an image, and it is in the picker", async () => {
-  await click('[aria-label="Stickers"]');
+  await picker();
   await has(".picker", "None yet");
   await value(`(() => { const files = new DataTransfer(); files.items.add(new File([Uint8Array.fromBase64(${data})], "My Wave.png", { type: "image/png" })); const input = [...document.querySelectorAll("body > input[type=file]")].at(-1); input.files = files.files; input.dispatchEvent(new Event("change")); })()`);
   await has(".dialog", "New sticker");
@@ -82,7 +84,7 @@ test("its name is completed while it is written", async () => {
 
 test("one is removed from the picker, after a question", async () => {
   guri.stickers.add("emilia", "old", await guri.stickers.keep(discOf(30, 30).toString("base64")));
-  await click('[aria-label="Stickers"]');
+  await picker();
   await until(() => value('document.querySelectorAll(".picker .tile img[src]").length === 3'), "they are there");
   await value(`document.querySelector('.picker [aria-label="Remove old"]').focus()`);
   await shot("picker-remove");
@@ -92,7 +94,7 @@ test("one is removed from the picker, after a question", async () => {
   await press("Escape");
   await gone(".dialog");
   expect(namesOf("emilia")).toContain("old");
-  await click('[aria-label="Stickers"]');
+  await picker();
   await click('.picker [aria-label="Remove old"]');
   await click(".dialog button", "Remove");
   await until(() => !namesOf("emilia").includes("old"), "it is removed");
@@ -105,7 +107,7 @@ test("from the start screen it goes where the place says, asks for it if it is m
     await until(isHome, "no conversation is open");
   };
   await leave();
-  await click('[aria-label="Stickers"]');
+  await picker();
   await until(() => value('document.querySelectorAll(".picker .tile img[src]").length === 2'), "they are there");
   await shot("picker-page");
   await click('.tile[aria-label="Send sun"]');
@@ -121,13 +123,13 @@ test("from the start screen it goes where the place says, asks for it if it is m
 
   await leave();
   await cdp("Input.insertText", { text: "half written" });
-  await click('[aria-label="Stickers"]');
+  await picker();
   await click('.tile[aria-label="Send sun"]');
   await has(".missing .option", "ideas");
   await cdp("Input.insertText", { text: "ideas" });
   await press("Enter", "\r");
   await gone(".missing");
-  await click('[aria-label="Stickers"]');
+  await picker();
   await click('.tile[aria-label="Send sun"]');
   await until(() => inIdeas().length === 2, "it was sent");
   await opens("#ideas");
@@ -141,7 +143,7 @@ test("from the start screen it goes where the place says, asks for it if it is m
 test("on a phone the picker fits and a finger can press each one", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
-  await click('[aria-label="Stickers"]');
+  await picker();
   await until(() => value('document.querySelectorAll(".picker .tile img[src]").length === 2'), "they are there");
   await shot("picker-phone");
   const box = await value('(({ left, right, top, bottom }) => ({ left, right, top, bottom }))(document.querySelector(".picker").getBoundingClientRect())');
@@ -169,7 +171,7 @@ test("in the window one is made, sent and saved", async () => {
   await desktop.open();
   await desktop.login();
   await desktop.isHome();
-  await desktop.press("stickers");
+  await desktopPicker();
   await desktop.press("Send sun");
   await until(() => desktop.focus() === "find", "the place has the keys");
   await desktop.write("ideas");
@@ -184,7 +186,7 @@ test("in the window one is made, sent and saved", async () => {
   await until(() => desktop.sent.some(({ image, data }) => image === drawn()[0].name && data), "their pictures");
   const path = join(folder, "Moon.png");
   writeFileSync(path, discOf(60, 60, [90, 90, 160]));
-  await desktop.press("stickers");
+  await desktopPicker();
   await desktop.press("New sticker");
   expect(desktop.said("pick").do).toEqual(["sticker"]);
   await desktop.hear({ act: ["sticker"], files: [path] });
@@ -198,7 +200,7 @@ test("in the window one is made, sent and saved", async () => {
   guri.send(":leaf:", { channel: sales, author: "ana" });
   await desktop.press("Save this sticker");
   await until(() => namesOf("emilia").includes("leaf"), "it is one of hers");
-  await desktop.press("stickers");
+  await desktopPicker();
   await desktop.press("Remove leaf");
   await desktop.sees(":leaf: goes away");
   await desktop.key("enter");
@@ -214,6 +216,14 @@ test("the terminal shows its name, and sends one by it", async () => {
   await terminal.press("\r", "\r");
   await until(() => last().text === ":moon:" && last().sticker, "it was sent");
   await terminal.sees("[sticker :moon:]");
+});
+
+test("in the terminal the + has what can be added", async () => {
+  await terminal.click("+  Text"); // and not the + of a list
+  await terminal.sees("Image from the clipboard");
+  await terminal.click("Sticker");
+  await terminal.sees("drop an image here");
+  await terminal.press("\x7f");
 });
 
 test("in the terminal one is made from the path of an image, and removed after a question", async () => {

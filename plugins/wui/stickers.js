@@ -70,5 +70,5 @@ export function createStickers({ app, send, remove, close }) {
   });
   popover.addEventListener("openchange", ({ detail }) => { if (!detail.value && detail.reason !== "imperative") close(); });
 
-  return { toggle: (anchor) => popover.api.isOpen() ? leave() : open(anchor), update };
+  return { isOpen: () => popover.api.isOpen(), toggle: (anchor) => popover.api.isOpen() ? leave() : open(anchor), update };
 }

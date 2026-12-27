@@ -1,43 +1,65 @@
-/** Where the person writes: the place that it goes to, the field, and what goes with it. */
+/** Where the person writes: the place that it goes to, the field with what can be added to it, and the row under it. */
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
+import { openMenu } from "./menu.js";
 import { withHint } from "./tooltip.js";
 import "./sdk.js";
+
+const touch = matchMedia("(pointer: coarse)");
+
+/** Closes it before a menu opens: the menu would take the focus and the field would go down, away from where the menu is. */
+const keyboardClosed = () => new Promise((done) => {
+  visualViewport.addEventListener("resize", done, { once: true });
+  setTimeout(done, 500); // a tablet with keys has none that closes
+  document.activeElement.blur();
+});
 
 /**
  * @param {object} options
  * @param {HTMLElement} options.where
- * @param {HTMLElement} options.tools
+ * @param {HTMLElement} options.box the field, between the button that adds to it and the one that sends
+ * @param {HTMLElement} options.under
  * @param {any} options.field what createDraft() gives
  * @param {any} options.app
  * @param {any} options.work what followWork() gives
- * @param {{ place: (from: Element) => void, host: (from: Element) => void, attach: (files: File[]) => void, stickers: (from: Element) => void, send: () => void, stop: () => void }} options.on
+ * @param {{ place: (from: Element) => void, host: (from: Element) => void, attach: (files: File[]) => void, stickers: (from: Element) => void, send: () => void, stop: () => void, added: (typing: boolean) => void }} options.on added: the menu of what can be added closed, over a keyboard that was open or not
  */
-export function createComposer({ where, tools, field, app, work, on }) {
+export function createComposer({ where, box, under, field, app, work, on }) {
   const { state } = app;
   const files = Object.assign(element("input"), { type: "file", accept: "image/*", multiple: true, hidden: true });
   const place = button("place", "place");
-  const attach = button("attach", "icon-button", icon("image", { size: 17 }));
-  const stickers = button("stickers", "icon-button", icon("sticker", { size: 17 }));
+  const add = button("add", "icon-button add", icon("plus", { size: 17 }));
   const host = button("host", "icon-button host", icon("computer", { size: 17 }));
   const aside = withHint(host, "Where it runs");
   const send = button("send", "send");
   const sending = element("ui-button", "", send);
   const hint = withHint(sending, "");
-  const note = element("small", "later", "Waits until the work ends");
+  const note = element("small", "", "Waits until the work ends");
 
-  attach.setAttribute("aria-label", "Attach images");
-  stickers.setAttribute("aria-haspopup", "dialog");
+  add.setAttribute("aria-label", "Add");
+  add.setAttribute("aria-haspopup", "menu");
   sending.setAttribute("focusable-when-disabled", "");
   const keys = element("small", "ways");
-  where.append(place, keys);
-  tools.append(withHint(attach, "Attach images"), files, withHint(stickers, "Stickers"), aside, element("span", "space"), note, hint);
+  where.append(place);
+  box.querySelector("#field").before(add);
+  box.append(hint, files);
+  under.append(aside, note, keys);
 
   place.addEventListener("click", () => on.place(place));
   host.addEventListener("click", () => on.host(host));
-  attach.addEventListener("click", () => files.click());
-  stickers.addEventListener("click", () => on.stickers(stickers));
+  let typing = false;
+  // a phone does not say that its keyboard is open, and a press on a button can already take the focus from the field
+  add.addEventListener("pointerdown", () => { typing = touch.matches && document.activeElement === box.querySelector("#field"); });
+  add.addEventListener("click", async () => {
+    const wasTyping = typing;
+    typing = false;
+    if (wasTyping) await keyboardClosed();
+    openMenu("", [[
+      { title: "Images", image: "image", run: () => files.click() },
+      { title: "Stickers", image: "sticker", run: () => on.stickers(add) },
+    ]], add, { from: add, side: "top", close: () => on.added(wasTyping) });
+  });
   files.addEventListener("change", () => {
     if (files.files.length) on.attach([...files.files]);
     files.value = ""; // the same file again is a change too

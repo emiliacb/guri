@@ -364,6 +364,10 @@ export function createChat({ app, window, image, address, saved, save }) {
     },
     send,
     stickers: (...what) => stickers.act(...what),
+    add: () => menu.open("", () => [[
+      { title: "Images", image: "image", key: "⇧⌘A", run: () => actions.images() },
+      { title: "Stickers", image: "sticker", run: () => stickers.act("toggle") },
+    ]], { key: "add", side: "top" }),
     images: () => window.send({ pick: { title: "Attach images", do: ["attach"] } }),
     "center message": (id) => window.send({ center: `around message ${id}` }),
     end: () => window.send({ end: `thread ${channel}` }),
