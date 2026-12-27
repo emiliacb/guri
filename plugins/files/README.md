@@ -18,4 +18,6 @@ Logins and caches at the top of the home, `node_modules` beside a `package.json`
 
 ## Bringing it back
 
-A new computer gets the last whole copy. What is newer in the computer stays, and nothing is deleted. A copy that stops in the middle leaves the one before.
+A copy is made a minute after a command, or after the `seconds` of the settings, 600 at most. What is written after the last copy is lost if the computer is deleted before the next one. The programs of the agent stop for a moment while the changes are read, unless `pause` is false. The computer of the gateway is never copied. If a copy or a return fails, the person sees one line and the agent goes on.
+
+A new computer gets the last whole copy before its first command. What is newer in the computer stays, and nothing is deleted. A copy that stops in the middle leaves the one before.

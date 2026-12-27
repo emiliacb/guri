@@ -14,6 +14,12 @@ const REQUEST_MS = 15_000; // Bun's client has no limit of time
 const ADDRESS_S = 3_600;
 const MACHINE = await Bun.file(new URL("machine.js", import.meta.url)).text();
 const newKey = () => randomBytes(32).toString("base64");
+const COPY_AFTER_S = 60;
+const COPY_AFTER_MOST_S = 600; // the pass of pass/keep ends after 15 minutes
+const NEW = "guri-files: this computer is new";
+const GUARD = ["/bin/bash", "-c", `[ -e "$HOME/.guri-files/ready" ] || { echo "${NEW}"; exit 97; }; exec "$@"`, "files"];
+/** Of each computer: its copies and returns go one after another, `waits` if a copy will be made, and `said` is the last thing that its person was told. */
+const computers = new Map();
 
 const keyFile = (dir) => join(dir, "files.key");
 /** The key that opens the copies, made the first time. */
@@ -114,6 +120,68 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
   }
 
   return { copy, back };
+}
+
+function computerOf({ dir, bot, channel, starter, person }) {
+  const name = `${dir} ${bot}/${channel}/${starter ?? person}`;
+  if (!computers.has(name)) computers.set(name, { last: Promise.resolve(), waits: false });
+  return computers.get(name);
+}
+
+/** Copies or brings back the files of a computer, and says in one line to its person if it cannot, once while it is the same. */
+function work(computer, who, what, pass) {
+  const job = async () => {
+    const run = (program) => who.call("program/run", program, pass);
+    await filesOf({ settings: who.settings, key: who.key, dir: who.dir, run })[what](who);
+    computer.said = undefined;
+    return true;
+  };
+  computer.last = computer.last.then(job).catch(async (error) => {
+    const text = `Files: the files of the computer of ${who.bot} were not ${what === "copy" ? "copied" : "brought back"}: ${error.message.replace(/https?:\/\/\S+/g, "…").slice(0, 150)}`;
+    if (text !== computer.said) await who.call("plugin/notice", { text, mine: true }, pass).catch(() => {});
+    computer.said = text;
+    return false;
+  });
+  return computer.last;
+}
+
+/** One copy, a while after the first command since the one before. */
+async function copyLater(computer, who) {
+  if (computer.waits) return;
+  computer.waits = true;
+  try {
+    const { text: pass } = await who.call("pass/keep");
+    setTimeout(() => {
+      computer.waits = false;
+      work(computer, who, "copy", pass);
+    }, Math.min(who.settings.seconds ?? COPY_AFTER_S, COPY_AFTER_MOST_S) * 1_000).unref();
+  } catch {
+    computer.waits = false; // the next command tries again
+  }
+}
+
+/** program/run: the programs of an agent run as always, after its computer has its files. */
+export async function run(program, who) {
+  const through = (one) => who.call("program/run", one);
+  // The computer of the gateway is the one of its owner, and is never copied nor written. A program with a home of its own has a secret.
+  if (!who.host || who.host === "here" || program.home) return through(program);
+  const computer = computerOf(who);
+  const guarded = { ...program, command: [...GUARD, ...program.command] };
+  let ran;
+  let coming = true;
+  try {
+    ran = await through(guarded);
+    if (ran.code === 97 && ran.output?.startsWith(NEW)) {
+      if (!await work(computer, who, "back")) {
+        coming = false; // nothing is copied until its files are back
+        return through(program);
+      }
+      ran = await through(guarded);
+    }
+    return ran;
+  } finally {
+    if (coming) await copyLater(computer, who); // also after one that was cut: it can have written
+  }
 }
 
 /** GET /files, in the settings of the owner. */
