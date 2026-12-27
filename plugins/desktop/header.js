@@ -1,7 +1,6 @@
 /** What is above the conversation: where it is, and what that channel is for. */
 import { channelText, headOf, titleOf } from "guri/ui";
 import { LOW, avatar, badge, icon, iconButton, row, space, text } from "./elements.js";
-import { LIGHTS } from "./left.js";
 
 /** Each part of the name goes to its channel, and the last one is where this is. */
 function crumbs(app, name) {
@@ -30,22 +29,23 @@ export function goalTree(app) {
 }
 
 /** It is in the same place when its sidebar is hidden, and then it says if there is something new in it. */
-function sideButton(where, isSeen, isNew, keys) {
+function sideButton(where, isSeen, isNew, keys, isEmpty) {
+  if (isEmpty) return iconButton(`panel-${where}`, `The ${where} sidebar is empty`, ["door", where], { key: `door ${where}` });
   const made = iconButton(`panel-${where}`, `${isSeen ? "Hide" : "Show"} the ${where} sidebar`, ["side", where], { helpkeys: isSeen ? [] : [keys], expanded: isSeen });
   return isSeen || !isNew ? made : { ...made, in: [...made.in, badge(2, 1, { label: "Something new", role: "status" })] };
 }
 
 /**
  * @param {any} app
- * @param {{ left: boolean, right: boolean, news: { left: boolean, right: boolean }, center?: any, naming?: any, filters?: any, keys: string, search: string, room: number }} how whether each sidebar is seen, has something
- *   new, the view that is in the center, the field of another name, the filters of that view, the keys of the left sidebar and of the search, and how wide it is
+ * @param {{ left: boolean, right: boolean, news: { left: boolean, right: boolean }, center?: any, empty: { left: boolean, right: boolean }, naming?: any, filters?: any, keys: string, search: string, room: number }} how whether each sidebar is seen, has something
+ *   new or has no part, the view that is in the center, the field of another name, the filters of that view, the keys of the left sidebar and of the search, and how wide it is
  */
-export function headerTree(app, { left, right, news, center, naming, filters, keys, search, room }) {
+export function headerTree(app, { left, right, news, empty, center, naming, filters, keys, search, room }) {
   const isPage = center?.kind === "pages";
   const channel = !center || isPage ? app.places().find(({ id }) => id === app.state.channel) : undefined;
   const about = channel?.description;
-  return row({ key: "header", h: 52, pl: left ? 12 : LIGHTS, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
-    sideButton("left", left, news.left, keys),
+  return row({ key: "header", h: 52, pl: 12, pr: 12, pb: 1, gap: 8, wide: true, drag: true, sides: [0, 0, 1, 0] },
+    row({}, { t: "lights" }, sideButton("left", left, news.left, keys, empty.left)),
     naming ? row({ w: 260 }, naming) : channel && row({ shrink: true }, crumbs(app, channel.name)),
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),
@@ -55,5 +55,5 @@ export function headerTree(app, { left, right, news, center, naming, filters, ke
       : row({ key: "search", w: 200, h: 32, px: 10, gap: 8, radius: 8, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Search…", do: ["seek", "", "search"] },
         icon("search", { size: 15 }), text("Search…", { size: 13.5, color: "quiet", grow: 1, basis: 0, shrink: true, cut: true }), text(search, { size: 12, color: "faint" })),
     channel && iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", helpkeys: ["⌃O"] }),
-    sideButton("right", right, news.right, "⌃⌘R"));
+    sideButton("right", right, news.right, "⌃⌘R", empty.right));
 }

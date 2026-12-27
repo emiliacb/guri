@@ -33,9 +33,6 @@ pub fn drag(node: &Value, mut made: El, ui: &Ui, lit: Color, line: Color) -> El 
         };
         say(json!({ "act": what.clone(), "step": step, "by": f64::from(drag.dx), "down": f64::from(drag.dy), "clicks": drag.clicks }));
     };
-    if let Some(what) = node.get("shifts").cloned() {
-        made = made.on_drag(follow(what)); // without moving it is still a click
-    }
     if let Some(what) = node.get("pull").cloned() {
         made = made.on_drag(follow(what)).cursor(Cursor::ResizeEw).focusable(false).preserve_focus_on_press(true);
     }

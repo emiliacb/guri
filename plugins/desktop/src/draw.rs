@@ -1,8 +1,11 @@
 //! Makes the elements of the trees that the plugin sends. The names that a node can have are in elements.js.
+mod sides;
+mod table;
+
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
+use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
 use rubric_window::{HAS_CORE, cards, field::{self, HasField}};
 
@@ -38,6 +41,8 @@ struct Drawing<'a> {
 pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     let dark = cx.system_dark();
     let width = cx.window_width();
+    ui.places.size.set([width, cx.window_size().1]);
+    ui.places.calm.set(cx.system_reduced_motion());
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
@@ -209,43 +214,13 @@ impl Drawing<'_> {
         made
     }
 
-    /// The rows of a table, with each column as wide as in a browser: its longest word, and a part of the room that is left, as large as what it needs to be in one line.
-    fn rows(&self, node: &Value) -> (GridTrack, Vec<El>) {
-        let rows = children(node).chunks(number(node.get("columns")).map_or(1, |columns| columns.max(1.0) as usize));
-        let mut widths = vec![(0.0_f32, 0.0_f32); rows.clone().next().map_or(0, <[Value]>::len)];
-        for cells in rows.clone() {
-            for (cell, width) in cells.iter().zip(&mut widths) {
-                let (least, most) = self.widths(cell);
-                *width = (width.0.max(least), width.1.max(most));
-            }
-        }
-        let (least, most) = widths.iter().fold((0.0, 0.0), |(least, most), one| (least + one.0, most + one.1));
-        let row = |cells: &[Value]| rune::row().children(cells.iter().zip(&widths).map(|(cell, (least, most))| self.node(cell).grow(most - least).flex_basis(*least).min_w(*least)));
-        (GridTrack::minmax(GridTrack::fixed(least), GridTrack::fixed(most)), rows.map(row).collect())
-    }
-
-    /// Of a cell: with its longest word, and in one line or as wide as it can be.
-    fn widths(&self, cell: &Value) -> (f32, f32) {
-        let Some(written) = children(cell).first() else { return (0.0, 0.0) };
-        let size = number(written.get("size")).unwrap_or(14.0);
-        let (mut text, mut spans, mut side) = (String::new(), Vec::new(), number(cell.get("pr")).unwrap_or(0.0));
-        for run in written.get("runs").and_then(Value::as_array).unwrap_or(&[]) {
-            let from = text.len();
-            text.push_str(string(run, "s"));
-            spans.push(span_of(run, from, text.len(), size));
-            if run.get("fill").is_some() {
-                side += size * CODE_SIDE * 2.0;
-            }
-        }
-        let (word, line) = rune::text::content_widths(&text, &spans, self.font(written));
-        let least = if is(written, "anywhere") { 0.0 } else { word + side }.max(number(cell.get("minw")).unwrap_or(0.0));
-        (least, (line + side).min(450.0).max(least))
-    }
-
     fn node(&self, node: &Value) -> El {
         let size = number(node.get("size")).unwrap_or(14.0);
         let made = match string(node, "t") {
             "part" => self.part(string(node, "name")),
+            "sides" => return self.sides(node),
+            "places" => return self.places(node),
+            "lights" => return self.lights(),
             "row" => rune::row(),
             "text" => match node.get("runs").and_then(Value::as_array) {
                 Some(runs) => self.runs(runs, size).font(self.font(node)),
