@@ -31,13 +31,14 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
  * @param {any[]} [options.modes] for createCenter()
  * @param {boolean} [options.showsHalf] for createCenter()
+ * @param {() => { title: string, run: () => void }[]} [options.adds] what can be added to the message, for a UI without its own menu for it
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
  * @param {(where: string, step: 1 | -1) => void} options.widen makes a sidebar a step wider or narrower, and keeps it
  * @param {() => void} [options.menu] shows the options of the channel on the screen, in a UI that has menus
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings }) {
+export function createNavigation({ app, field, cards, copier, redraw, whole, keys, modes, showsHalf, main, hide, widen, menu, openSettings, adds }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -57,7 +58,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming(), run: (id) => center.run(id) } }),
+    app, go, edit, redraw, adds, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming(), run: (id) => center.run(id) } }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   /** What copies the page of a channel, while it is the one that is open. */

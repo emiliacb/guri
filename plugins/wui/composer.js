@@ -1,25 +1,26 @@
-/** Where the person writes: the place that it goes to, the field, and what goes with it. */
+/** Where the person writes: the place that it goes to, the field with what can be added to it, and the row under it. */
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
+import { openMenu } from "./menu.js";
 import { withHint } from "./tooltip.js";
 import "./sdk.js";
 
 /**
  * @param {object} options
  * @param {HTMLElement} options.where
- * @param {HTMLElement} options.tools
+ * @param {HTMLElement} options.box the field, between the button that adds to it and the one that sends
+ * @param {HTMLElement} options.under
  * @param {any} options.field what createDraft() gives
  * @param {any} options.app
  * @param {any} options.work what followWork() gives
- * @param {{ place: (from: Element) => void, host: (from: Element) => void, attach: (files: File[]) => void, stickers: (from: Element) => void, send: () => void, stop: () => void }} options.on
+ * @param {{ place: (from: Element) => void, host: (from: Element) => void, attach: (files: File[]) => void, stickers: (from: Element) => void, send: () => void, stop: () => void, added: () => void }} options.on
  */
-export function createComposer({ where, tools, field, app, work, on }) {
+export function createComposer({ where, box, under, field, app, work, on }) {
   const { state } = app;
   const files = Object.assign(element("input"), { type: "file", accept: "image/*", multiple: true, hidden: true });
   const place = button("place", "place");
-  const attach = button("attach", "icon-button", icon("image", { size: 17 }));
-  const stickers = button("stickers", "icon-button", icon("sticker", { size: 17 }));
+  const add = button("add", "icon-button add", icon("plus", { size: 17 }));
   const host = button("host", "icon-button host", icon("computer", { size: 17 }));
   const aside = withHint(host, "Where it runs");
   const send = button("send", "send");
@@ -27,17 +28,21 @@ export function createComposer({ where, tools, field, app, work, on }) {
   const hint = withHint(sending, "");
   const note = element("small", "later", "Waits until the work ends");
 
-  attach.setAttribute("aria-label", "Attach images");
-  stickers.setAttribute("aria-haspopup", "dialog");
+  add.setAttribute("aria-label", "Add");
+  add.setAttribute("aria-haspopup", "menu");
   sending.setAttribute("focusable-when-disabled", "");
   const keys = element("small", "ways");
-  where.append(withHint(place, "Go to another place, or create one"), keys);
-  tools.append(withHint(attach, "Attach images. They can be pasted or dropped too"), files, withHint(stickers, "Stickers"), aside, element("span", "space"), note, hint);
+  where.append(withHint(place, "Go to another place, or create one"));
+  box.querySelector("#field").before(add);
+  box.append(hint, files);
+  under.append(aside, note, keys);
 
   place.addEventListener("click", () => on.place(place));
   host.addEventListener("click", () => on.host(host));
-  attach.addEventListener("click", () => files.click());
-  stickers.addEventListener("click", () => on.stickers(stickers));
+  add.addEventListener("click", () => openMenu("", [[
+    { title: "Images", image: "image", run: () => files.click() },
+    { title: "Stickers", image: "sticker", run: () => on.stickers(add) },
+  ]], add, { from: add, side: "top", close: on.added }));
   files.addEventListener("change", () => {
     if (files.files.length) on.attach([...files.files]);
     files.value = ""; // the same file again is a change too

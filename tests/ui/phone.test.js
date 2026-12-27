@@ -148,7 +148,7 @@ test("the keyboard of an iPhone, which goes over the page, leaves the header and
   expect((await boxOf("#box")).bottom).toBeLessThanOrEqual(420); // also with a long draft
   await value('(() => { const field = document.querySelector("#field"); field.value = ""; field.dispatchEvent(new Event("input", { bubbles: true })); })()');
   await keyboard(300, 2); // a page that somebody made bigger with two fingers
-  expect((await boxOf("#box")).bottom).toBeGreaterThan(400);
+  expect((await boxOf("footer")).bottom).toBeGreaterThan(400);
   await keyboard(760);
   await until(async () => (await boxOf("#box")).bottom > 700, "the page has all its height again");
   await value("delete visualViewport.height, delete visualViewport.scale");

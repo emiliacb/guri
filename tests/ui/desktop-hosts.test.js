@@ -51,5 +51,5 @@ test("one that cannot be used says so, and its computer is red", async () => {
   await press("#sales");
   const button = await until(() => nodes().find(({ label }) => label === "Shut server cannot be used now"), "it says so");
   expect(button.in[0]).toMatchObject({ color: "bad" });
-  expect(nodes().find(({ label }) => label === "Stickers").in[0]).toMatchObject({ color: "quiet" });
+  expect(nodes().find(({ label }) => label === "Add").in[0]).toMatchObject({ color: "quiet" });
 });
