@@ -75,6 +75,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `system`: comes with the `text` that answers a command, or that says what went wrong. The bot saves it, but it is not the bot who speaks.
  *   - `failed`: comes with a `system` text when what a person asked for did not end well, or with a `result`.
  *   - `by`: comes with a `failed` text. Who stopped the bot: a person, or the agent that opened the task.
+ *   - `cut`: comes with the last `text` of a turn that had all its steps, so there is something left.
  *   - `asked`: the id of the message that made a bot write this one, which can be in another channel. In one of a person, they did not write it now: a plugin did, in their name.
  *   - `sent`: comes with a `text`. The bot wrote it in another channel with `call`, so it does not end a turn.
  *   - `child`: comes with a `text`. The id of the channel that was created inside this one.
@@ -111,6 +112,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [result]
  * @property {boolean} [failed]
  * @property {string} [by]
+ * @property {boolean} [cut]
  * @property {number} [asked]
  * @property {number[]} [open]
  * @property {After} [after]

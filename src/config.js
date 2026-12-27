@@ -10,7 +10,7 @@ import { changed, warningOf } from "./keys.js";
 /** What the channels have in "/" and can be changed from the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
   effort: { first: "medium", title: "Effort", help: "How much the agents think before they answer", choices: ["low", "medium", "high", "xhigh", "max"] },
-  max_steps: { first: 25, title: "Steps", help: "The most that an agent can do for one answer", min: 1, max: 1_000 },
+  max_steps: { first: 100, title: "Steps", help: "The most that an agent does for one answer. Then it stops and says what is left", min: 1, max: 1_000 },
   max_tokens: { first: 16_000, title: "Tokens of a step", help: "The most that an agent can write in one step, with what it thinks", min: 1_000, max: 128_000 },
   history_chars: { first: 80_000, title: "Memory", help: "How many characters of a private conversation an agent reads again each time", min: 1_000, max: 5_000_000 },
   api_seconds: { first: 600, title: "Seconds of a step", help: "How long to wait for the model", min: 10, max: 3_600 },

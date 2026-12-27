@@ -24,7 +24,7 @@ export function placeName(guri, path, person) {
 export const placeTitle = (guri, path, person) => titleOf(guri.views(), placeName(guri, path, person));
 
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
-const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "open", "task", "archived", "end", "from"];
+const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "cut", "open", "task", "archived", "end", "from"];
 function shownOf(guri, content, reads) {
   const images = sizesIn(content.text, guri.images);
   return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(Object.keys(images).length && { images }) };
