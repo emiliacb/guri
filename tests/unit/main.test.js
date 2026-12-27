@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { connect } from "../../src/client.js";
@@ -10,6 +10,7 @@ import { PASSWORD, ROOT, addPlugin, close, createData, createGuri, newPort, unti
 const code = newFolder();
 const dir = createData();
 const main = join(code, "src", "main.js");
+const ORPHAN = join(ROOT, "tests", "orphan.js");
 const unix = join(dir, "guri.sock");
 let gateway;
 let screen;
@@ -41,7 +42,7 @@ beforeAll(async () => {
     return { content: [{ type: "tool_use", id: "call_1", name: "bash", input: { command: "sed -i.bak 's/this list/the list of a bot/' ${join(code, "src", "paths.js")}; sleep 2; echo EDITED" } }], stop: "tool_use" };
   };`, { "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"] } });
   close(createGuri(dir));
-  gateway = Bun.spawn([process.execPath, main, "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  gateway = Bun.spawn([process.execPath, "--preload", ORPHAN, main, "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   for (const stream of [gateway.stdout, gateway.stderr]) (async () => { for await (const part of stream) printed += new TextDecoder().decode(part); })();
   await enter();
 });
@@ -67,6 +68,22 @@ test("code that does not work is not used, and the screens are told", async () =
   await until(() => help().then((text) => text.includes("the fixed list"), () => false), "the fixed code", 15_000);
 }, 40_000);
 
+test("what a plugin does on its own starts with the yes of the owner, and ends when it is taken away", async () => {
+  const beats = join(dir, "beats");
+  const isBeating = async () => { const before = existsSync(beats) && readFileSync(beats, "utf8"); await Bun.sleep(300); return existsSync(beats) && readFileSync(beats, "utf8") !== before; };
+  addPlugin(dir, "beat", `export const open = () => { setInterval(() => require("node:fs").writeFileSync(${JSON.stringify(beats)}, String(performance.now())), 50); };`, { "service/beat/open": { function: "open", help: "beats" } });
+  mkdirSync(join(dir, "drafts"), { recursive: true });
+  renameSync(join(dir, "plugins", "beat"), join(dir, "drafts", "beat"));
+  await Bun.sleep(1_000);
+  await enter();
+  expect(await isBeating()).toBe(false);
+  const { sections } = await screen.call("GET /settings", { section: "plugins" });
+  await screen.call("PUT /drafts/:name", sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "draft.beat").change.input);
+  await until(isBeating, "it beats", 10_000);
+  await until(() => enter().then(() => screen.call("DELETE /plugins/:name", { name: "beat" })).then(() => true, () => false), "it is taken away", 10_000); // the gateway can still be opening
+  await until(async () => !await isBeating() && !await isBeating(), "it ends", 10_000);
+}, 40_000);
+
 test("closing it closes both processes", async () => {
   gateway.kill();
   expect(await gateway.exited).toBe(0);
@@ -90,7 +107,7 @@ test("the check leaves the data as it was, and says what is wrong", () => {
   expect(printed).toContain("The gateway is running");
 });
 
-const openIn = (folder, env) => Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "run-gateway", "--dir", folder], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}`, ...env } });
+const openIn = (folder, env) => Bun.spawn([process.execPath, "--preload", ORPHAN, join(ROOT, "src", "main.js"), "run-gateway", "--dir", folder], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}`, ...env } });
 
 test("without a terminal, the first person is who has the last invitation that was printed", async () => {
   const fresh = createData();
