@@ -181,6 +181,8 @@
 .writer > .rubric { min-height: 3lh; }
 .preview.rubric { display: inline-block; width: 100%; vertical-align: top; color: inherit; font-weight: 400; text-decoration: none; } /* the line breaks around it do not leave empty lines */
 .preview.rubric:has(> img) { display: inline; }
+.preview img.still { cursor: pointer; }
+.preview video, .rubric-card::part(video) { display: block; width: min(100%, 420px); aspect-ratio: 16 / 9; border-radius: 10px; background: #000; } /* its size does not change when it is played */
 .writer > .rubric > div > div { scroll-margin-top: 16px; }
 .writer > .rubric > div > div:not(.rubric-fence, .rubric-table) { max-width: 600px; } /* as where it is read */
 .writer > .rubric > div:has(.rubric-drawn) { container-type: inline-size; }
