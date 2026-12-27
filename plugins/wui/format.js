@@ -156,7 +156,7 @@ export function followSelected(field) {
     }
     bar ??= make();
     if (!bar.node.isConnected) {
-      if (isOnPhone) document.getElementById("tools").append(bar.node);
+      if (isOnPhone) document.getElementById("under").append(bar.node);
       else document.getElementById("field").after(bar.node); // where Tab goes next
     }
     bar.update();

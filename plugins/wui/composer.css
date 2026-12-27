@@ -94,7 +94,7 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 4px; }
 #box .add { grid-column: 1; grid-row: 2; margin: 0 0 calc((46px - var(--icon-button)) / 2) 7px; }
 #box .send { grid-column: 3; grid-row: 2; margin: 0 7px 7px 0; }
 #box #field { grid-row: 2; }
-#under { display: flex; align-items: center; gap: 8px; min-height: 28px; margin-top: 2px; color: var(--quiet); font-size: 12px; white-space: nowrap; }
+#under { position: relative; display: flex; align-items: center; gap: 8px; min-height: 28px; margin-top: 2px; color: var(--quiet); font-size: 12px; white-space: nowrap; }
 #under > :first-child:not([hidden]) > * { margin-left: calc((17px - var(--icon-button)) / 2); } /* the icon, and not its button, is on the left line */
 #under .host.missing { color: var(--bad); }
 .send { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: var(--on); }

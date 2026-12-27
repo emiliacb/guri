@@ -6,6 +6,15 @@ import { openMenu } from "./menu.js";
 import { withHint } from "./tooltip.js";
 import "./sdk.js";
 
+const touch = matchMedia("(pointer: coarse)");
+
+/** Closes it before a menu opens: the menu would take the focus and the field would go down, away from where the menu is. */
+const keyboardClosed = () => new Promise((done) => {
+  visualViewport.addEventListener("resize", done, { once: true });
+  setTimeout(done, 500); // a tablet with keys has none that closes
+  document.activeElement.blur();
+});
+
 /**
  * @param {object} options
  * @param {HTMLElement} options.where
@@ -14,7 +23,7 @@ import "./sdk.js";
  * @param {any} options.field what createDraft() gives
  * @param {any} options.app
  * @param {any} options.work what followWork() gives
- * @param {{ place: (from: Element) => void, host: (from: Element) => void, attach: (files: File[]) => void, stickers: (from: Element) => void, send: () => void, stop: () => void, added: () => void }} options.on
+ * @param {{ place: (from: Element) => void, host: (from: Element) => void, attach: (files: File[]) => void, stickers: (from: Element) => void, send: () => void, stop: () => void, added: (typing: boolean) => void }} options.on added: the menu of what can be added closed, over a keyboard that was open or not
  */
 export function createComposer({ where, box, under, field, app, work, on }) {
   const { state } = app;
@@ -26,7 +35,7 @@ export function createComposer({ where, box, under, field, app, work, on }) {
   const send = button("send", "send");
   const sending = element("ui-button", "", send);
   const hint = withHint(sending, "");
-  const note = element("small", "later", "Waits until the work ends");
+  const note = element("small", "", "Waits until the work ends");
 
   add.setAttribute("aria-label", "Add");
   add.setAttribute("aria-haspopup", "menu");
@@ -39,10 +48,18 @@ export function createComposer({ where, box, under, field, app, work, on }) {
 
   place.addEventListener("click", () => on.place(place));
   host.addEventListener("click", () => on.host(host));
-  add.addEventListener("click", () => openMenu("", [[
-    { title: "Images", image: "image", run: () => files.click() },
-    { title: "Stickers", image: "sticker", run: () => on.stickers(add) },
-  ]], add, { from: add, side: "top", close: on.added }));
+  let typing = false;
+  // a phone does not say that its keyboard is open, and a press on a button can already take the focus from the field
+  add.addEventListener("pointerdown", () => { typing = touch.matches && document.activeElement === box.querySelector("#field"); });
+  add.addEventListener("click", async () => {
+    const wasTyping = typing;
+    typing = false;
+    if (wasTyping) await keyboardClosed();
+    openMenu("", [[
+      { title: "Images", image: "image", run: () => files.click() },
+      { title: "Stickers", image: "sticker", run: () => on.stickers(add) },
+    ]], add, { from: add, side: "top", close: () => on.added(wasTyping) });
+  });
   files.addEventListener("change", () => {
     if (files.files.length) on.attach([...files.files]);
     files.value = ""; // the same file again is a change too
