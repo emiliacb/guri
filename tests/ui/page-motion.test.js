@@ -55,6 +55,26 @@ test("a sidebar slides with its button, turns around halfway and leaves what is 
   expect(await at("#left")).toBe(0);
 });
 
+test("what is between the sidebars goes along with them, without being laid out again while it moves", async () => {
+  await still();
+  const seen = () => value('["#header h1", "#thread", "#box"].map((one) => document.querySelector(one).getBoundingClientRect().left)');
+  const width = () => value('document.querySelector("#thread").offsetWidth');
+  const before = await seen();
+  await slowly(0.001);
+  await clickNow(button("left"));
+  await until(() => value('document.querySelector("#left").inert'), "it leaves");
+  const wide = await width();
+  for (const [i, left] of (await seen()).entries()) expect(left).toBeCloseTo(before[i], 0); // nothing jumped
+  await slowly(1);
+  await still();
+  const after = await seen();
+  expect(after[0]).toBeLessThan(before[0]);
+  expect(await width()).toBe(wide);
+  await click(button("left"));
+  await still();
+  expect(await seen()).toEqual(before);
+});
+
 test("a sidebar is there at once with the keys, and when the page is loaded", async () => {
   await watch();
   for (const isSeen of [false, true]) {
@@ -99,6 +119,18 @@ test("a new channel moves the ones below it, and not what is only drawn again", 
   await has("#left .row", "launch");
   expect(await moved()).toContain("launch");
   expect(await moved()).not.toContain("ideas");
+});
+
+test("with less motion a sidebar only comes and goes", async () => {
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await still();
+  await watch();
+  for (const isSeen of [false, true]) {
+    await click(button("left"));
+    await (isSeen ? has : gone)("#left");
+  }
+  expect(await moved()).toEqual([]);
+  await cdp("Emulation.setEmulatedMedia", { features: [] });
 });
 
 test("with less motion a new channel only fades, and with the keys it is there at once", async () => {
