@@ -25,6 +25,13 @@ export function saveApp(dir, agent, app) {
   writeWhole(fileOf(dir), `${JSON.stringify({ ...all, apps: { ...all.apps, [agent]: app } }, null, 2)}\n`, 0o600);
 }
 
+/** Forgets the apps of the agents that are not among these, and lets only `person` use the others. */
+export function keepApps(dir, agents, person) {
+  const { apps = {}, ...rest } = read(dir);
+  const kept = Object.entries(apps).filter(([agent]) => agents.includes(agent)).map(([agent, app]) => [agent, { ...app, people: app.people?.filter((one) => one === person) }]);
+  writeWhole(fileOf(dir), `${JSON.stringify({ ...rest, apps: Object.fromEntries(kept) }, null, 2)}\n`, 0o600);
+}
+
 export const nameOf = ({ slug }) => `${slug}[bot]`;
 export const installLink = (dir, { slug }) => `${placesOf(dir).web}/apps/${slug}/installations/new`;
 

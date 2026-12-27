@@ -22,7 +22,7 @@ import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-export const NEVER = /password|\/(role|members|invites|sessions|links|plugins|drafts|encryption|code$)/; // what no plugin can ask for, whatever its "uses" says
+export const NEVER = /password|\/(role|members|invites|sessions|links|plugins|drafts|encryption|reset$|code$)/; // what no plugin can ask for, whatever its "uses" says
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
 const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
@@ -40,6 +40,9 @@ function askedBy(guri, { tool, work, channel, starter }) {
   };
 }
 
+/** What a plugin has to take away what it keeps of channels, and of people and agents that are gone. */
+export const RESET = /^[^/ ]+\/reset$/;
+
 /**
  * Puts in `paths`, which has the ones of the core, what the plugins do. Their functions run in their programs.
  * @param {import("./guri.js").Guri} guri
@@ -53,7 +56,8 @@ export function pluginPaths(guri, paths) {
     const other = key && hidden.find((one) => one.plugin !== plugin && (one.key === key.name || (key.env && one.name === key.env)));
     if (other) throw new Fatal(`${path}, of the plugin ${plugin}, asks for a key of the plugin ${other.plugin}`);
     hidden.push(...(facts.secrets ?? []).map((name) => ({ plugin, name })), ...(key ? [{ plugin, name: key.env ?? "", key: key.name }] : []));
-    if (isOff(plugin, config) || (when && !ownOf(when, config))) continue;
+    // What a plugin kept while it was on has to go also when it is off: somebody new could get the name of who is gone.
+    if (!RESET.test(path) && (isOff(plugin, config) || (when && !ownOf(when, config)))) continue;
     const before = paths.get(path);
     if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
     const { view, by } = { ...before, ...facts };

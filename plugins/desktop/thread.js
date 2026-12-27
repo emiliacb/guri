@@ -1,8 +1,8 @@
 /** The conversation: its messages, and what the agent that answers does now. */
-import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, previewOf, threadOf, when, withChats, workTexts, writtenBy } from "guri/ui";
+import { answersOf, blocksOf, canEdit, canKeep, dayName, isAgent, machineLines, previewOf, threadOf, workTexts, writtenBy } from "guri/ui";
 import { CORNER, around, avatar, button, col, dot, icon, iconButton, part, quietLink, quoteNode, row, text } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
-import { chatsNode } from "./chats.js";
+import { openedNodes } from "./chats.js";
 
 export const WIDE = 760;
 export const WORDS = 46; // how far from the left line of the column its texts begin, as --words in the page and WORDS in places.rs
@@ -18,19 +18,17 @@ const faceNode = (key, name, node) => row({ key, role: "button", label: `Profile
 /** The place of who writes, and what goes at its right. */
 const block = (key, chosen, label, side, ...body) => row({ key, middle: false, gap: 12, wide: true, group: true, chosen, role: "article", label }, col({ w: 34 }, side), col({ grow: 1, basis: 0, shrink: true }, body));
 
-/** A channel that somebody opened from here. */
-function cardNode(app, { id, name, status, count, last }, { who, opened, author, text: words }, picked) {
-  const work = app.work(id);
-  const said = count - opened; // what opened the ones inside is not a message of anybody
-  const below = work ? `${work.bot} is working` : author ? `${author}: ${words}` : !said && "Nobody wrote yet";
-  return col({ h: 46.25, wide: true }, row({ key: `card ${id}`, pin: [-5, null, null, 0], h: 56.25, maxw: 540, gap: 10, pr: 10, radius: CORNER.large, ring: picked, hover: "hover", role: "button", label: name, do: ["go", id] },
-    col({ tall: true, pt: 7, pl: 4 }, icon("elbow", { color: "strong" })),
-    col({ gap: 1, shrink: true }, row({ gap: 8 }, text(name.split("/").at(-1), { weight: 650, cut: true, shrink: true }), who.length > 0 && col({ w: 4 + 14 * who.length, h: 18 }, who.map((one, i) => row({ pin: [-2, null, null, 14 * i - 2], pad: 2, radius: 18 * CORNER.avatar + 2, fill: "back" }, avatar(app, one, 18)))),
-      said > 0 && text(`${said} message${said === 1 ? "" : "s"} · ${when(last)}`, { size: 12, tabular: true, color: "quiet", cut: true, shrink: true }), status && row({ px: 6, radius: CORNER.mark, fill: "hover" }, text(status, { size: 12, color: "quiet" }))),
-      below && row({ gap: 7 }, work && dot("good", { pulse: true }), text(below, { size: 13.5, color: "quiet", cut: true, shrink: true }))),
-    row({ pl: 8 }, icon("chevron-right", { size: 15 }))));
+/** The channels that somebody opened from here. What is in them is 8 px at the right of where it begins, so the hover goes around it. */
+function openedNode(app, { message: { id, author, at }, again, line: opens, rows }, picked) {
+  const key = `message ${id}`;
+  const [when, day] = [clock(at), new Date(at).toLocaleString("en-GB")];
+  return col({ key: `around ${key}`, wide: true, pt: again ? 4 : 14 },
+    row({ key, wide: true, middle: false, gap: 4, group: true, role: "article" },
+      col({ w: 34 }, again ? text(when, { size: 11, line: 32, tabular: true, color: "quiet", hovered: true, help: day }) : faceNode(`face ${id}`, author, avatar(app, author, 34))),
+      col({ grow: 1, basis: 0, shrink: true },
+        !again && row({ gap: 8, px: 8, baseline: true, middle: false }, faceNode(`name ${id}`, author, text(author, { size: 15, line: 20.25, weight: 600 })), text(when, { size: 12, line: 16.2, tabular: true, color: "quiet", help: day })),
+        openedNodes([opens, ...rows], picked))));
 }
-
 
 /** How one that stays looks when it is small: its name and the first line of what it says, as high as in the page, and where a click takes. */
 function staying(app, { id, author, at, waiting, content: { text: said, images, sticker, quote } }, again, top) {
@@ -44,8 +42,8 @@ function staying(app, { id, author, at, waiting, content: { text: said, images, 
   return { small, top, face, do: ["center message", id], swaps: Boolean(again || quote || images?.length || sticker || /^\s*(```|\||#|>|[-*] |\d+\. )/.test(said)) };
 }
 
-function messageNode(app, message, again, { asked, picked, chosen, edits, peek, chats, top, busyWith }) {
-  const { id, person, author, at, thread, content: { system, child, text: said, images, sticker, quote } } = message;
+function messageNode(app, message, again, { asked, chosen, edits, top, busyWith }) {
+  const { id, person, author, at, thread, content: { system, text: said, images, sticker, quote } } = message;
   const key = `message ${id}`;
   const alone = system && !person;
   const ring = key === chosen && !edits.isOn(message) && around(7, CORNER.medium);
@@ -60,7 +58,7 @@ function messageNode(app, message, again, { asked, picked, chosen, edits, peek, 
   const taking = message.waiting && row({ pin: [startsWithCode ? -22 : -4, 0, null, null], hovered: true }, author === app.state.person ? [act("edit", "Edit", true), act("x", "Remove", false)] : change);
   const waits = message.waiting && `Waits, ${author}: ${said}`; // the gray says it only to who sees
   const where = message.waiting && !app.work(app.state.channel) && busyWith(message);
-  const words = chats ? [chats] : child ? [cardNode(app, child, peek(child), id === picked)] : edits.formOf(message) ?? [
+  const words = edits.formOf(message) ?? [
     quoted, col({ wide: true, gap: 8 }, markdownNodes(app, { text: said?.trim() ? said : "(no reply)", images, sticker }, key).map((node) => alone && node.t === "text" ? { ...node, size: 14, line: 21, color: "quiet" } : node)), message.edited && row({ pt: 3.5, pb: 1 }, edits.linkOf(message)), thread && row({ pt: 3, gap: 5 }, icon("message", { size: 13, color: "quiet" }), quietLink(answersOf(thread), ["answer", id, "t"], 13, { key: `answers ${id}` })), where && text(where, { size: 12, color: "quiet" }),
   ].map(faded).concat(taking || acts);
   // `asked` puts it apart from what is before, edited or not: else it is mounted again
@@ -110,17 +108,18 @@ function sections(nodes) {
 /**
  * @param {any} app
  * @param {any[]} messages the ones to draw
- * @param {{ wide: number, picked?: number, chosen?: string, size: number, far: boolean, top: number, edits: any, open: (key: string) => boolean, peek: (child: any) => any }} how `wide` it can be, the subchannel and the message that the arrows chose, how many are drawn, whether the end is far, where the screen begins, what createEdits() gives, whether a group of chats is open, and what createPeeks() gives
+ * @param {{ wide: number, picked?: number, chosen?: string, size: number, far: boolean, top: number, edits: any, opened: (items: any[]) => any[] }} how `wide` it can be, the line of the channels that were opened and the message that the arrows chose, how many are drawn, whether the end is far, where the screen begins, what createEdits() gives, and withOpened() of the items
  */
-export function threadTree(app, messages, { wide, picked, chosen, size, far, top, edits, open, peek, busyWith }) {
+export function threadTree(app, messages, { wide, picked, chosen, size, far, top, edits, opened, busyWith }) {
   const work = app.work(app.state.channel);
-  const items = withChats(threadOf(messages, Boolean(work)));
-  const nodes = blocksOf(items.slice(-size), Boolean(work)).map(({ key, type, message, again, asks, chats, at }) => {
+  const items = opened(threadOf(messages, Boolean(work)));
+  const nodes = blocksOf(items.slice(-size), Boolean(work)).map((one) => {
+    const { key, type, message, again, asks, at } = one;
     if (type === "day") return line(dayName(at), key);
     if (type === "cleared") return line("Agents start fresh from here", key);
     if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", false, undefined, faceNode("face now", work.bot, avatar(app, work.bot, 34)), faceNode("name now", work.bot, text(work.bot, { size: 15, line: 20.25, weight: 600 })), part("work")));
-    const cards = chats && chatsNode(app, chats.map((one) => one.content.child), { key: `chats ${message.id}`, open: open(`chats ${message.id}`), picked: chats.find((one) => one.id === picked)?.content.child.id });
-    return messageNode(app, message, again, { asked: asks, picked, chosen, edits, peek, chats: cards, top, busyWith });
+    if (type === "opened") return openedNode(app, one, picked);
+    return messageNode(app, message, again, { asked: asks, chosen, edits, top, busyWith });
   });
   const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
   const machines = quietOf(app).length > 0 && part("machines");

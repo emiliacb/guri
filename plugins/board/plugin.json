@@ -1,5 +1,6 @@
 {
   "about": { "title": "Board", "help": "What the agents do for you, in columns", "uses": ["GET /channels", "chat/read", "chat/summary", "model/offered", "model/ask", "pass/keep", "config/save", "view/refresh"], "fields": ["summaries"] },
+  "board/reset": { "function": "reset", "help": "forget the chats of the boards, when guri starts from zero" },
   "GET /board": { "function": "board", "by": "member", "help": "your chats with agents, in the columns To do, In progress, Blocked and Done", "view": "Board", "kind": "board", "icon": "board", "place": "center", "order": 0, "chats": true, "short": "GET /board/short" },
   "GET /board/short": { "function": "short", "by": "member", "chats": true, "help": "how many chats are in each column of your board" },
   "PUT /board/filters": { "function": "saveFilters", "by": "member", "params": ["agents?", "active?", "needs?", "sort?", "hand?"], "help": "choose which chats you see in your board and in what order. agents is a list of names, active is any, today, week, month or two days as {from, to}, needs leaves only the ones that need you, sort is last, name or hand, and hand is the ids of the chats in your order" },

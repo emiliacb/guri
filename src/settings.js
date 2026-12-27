@@ -16,6 +16,7 @@ import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
+import { resetOption } from "./reset.js";
 import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { isOver } from "./roles.js";
@@ -284,7 +285,7 @@ function defaultOption(guri, name) {
 
 function advanced(guri) {
   const unknown = unknownIn(guri.config, guri);
-  return [{ options: [unknown.length && text("config.unknown", "Not used in config.json", "Nothing uses these names now. They stay there until you take them out", { value: unknown.join(", ") })] }, { options: Object.keys(DEFAULTS).filter((name) => name !== "host").map((name) => defaultOption(guri, name)) }];
+  return [{ options: [unknown.length && text("config.unknown", "Not used in config.json", "Nothing uses these names now. They stay there until you take them out", { value: unknown.join(", ") })] }, { options: Object.keys(DEFAULTS).filter((name) => name !== "host").map((name) => defaultOption(guri, name)) }, { title: "Danger", options: [resetOption(guri)] }];
 }
 
 /** The owner sees what it protects and what not, gets a code, and writes it again: only then the messages are encrypted. */

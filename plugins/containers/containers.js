@@ -188,6 +188,18 @@ export async function wake(_, who) {
   await refresh(who);
 }
 
+/** containers/reset. The ones that are on are stopped first, because nobody else does it once they are forgotten. */
+export async function reset(_, who) {
+  if (!existsSync(join(who.dir, "containers.json"))) return;
+  const memory = memoryOf(who.dir);
+  for (const [key, { state }] of Object.entries(memory.containers)) {
+    if (state !== "on") continue;
+    const { code, errors = "" } = await ask(who, ["stop", nameOf(who.dir, key)]);
+    if (code !== 0 && !MISSING.test(errors)) throw new Error(`a container did not stop: ${cut(errors.trim(), MAX_ERRORS)}`);
+  }
+  writeWhole(join(who.dir, "containers.json"), JSON.stringify({ ...memory, containers: {} }));
+}
+
 /** host/containers/list. One that was on when the gateway closed has its idle time again, because nobody else stops it. */
 export function list(_, who) {
   const saved = memoryOf(who.dir).containers;

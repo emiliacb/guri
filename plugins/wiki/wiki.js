@@ -126,6 +126,12 @@ function keptOf({ dir, person }, change) {
   return { opened, mode: mode ?? FIRST_MODE };
 }
 
+/** wiki/reset: the person who stays keeps the mode in which they open the pages. */
+export function reset({ owner }, { dir }) {
+  const { mode } = keptOf({ dir, person: owner });
+  writeFileSync(join(dir, "wiki.json"), JSON.stringify({ [owner]: { mode } }));
+}
+
 function keepOpened(who, id) {
   const { opened } = keptOf(who);
   if (opened[0] !== id) keptOf(who, { opened: [id, ...opened.filter((one) => one !== id)].slice(0, KEPT) });

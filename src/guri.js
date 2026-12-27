@@ -353,6 +353,8 @@ export class Guri extends Db {
   keepKey = async (_key) => false;
   /** Takes it away from there. */
   dropKey = async () => false;
+  /** Ends this process, so the gateway opens again in another one. */
+  restart = () => {};
   /** @type {string | undefined} the recovery code that the owner got to encrypt the messages, until they write it again */
   sealing;
   /** @type {string | undefined} what config.json said of the channels when their keys were last put where they have to be */
@@ -372,7 +374,8 @@ export class Guri extends Db {
     if (existsSync(join(dir, "config.json"))) renameConfig(dir);
     else this.saveConfig({ defaults: SETTINGS, channels: {} });
     this.readConfig(); // before any message is read: it says which channels are private
-    this.people = createPeople(this);
+    /** Whether who asks can use what has that `by`: every way in to a path goes through here. @type {(who: Who, by?: string) => boolean} */
+    this.can = (this.people = createPeople(this)).can;
     this.core = createPaths(this);
     this.sessions = new Sessions(this);
     this.logins = new Logins(this);
@@ -432,9 +435,6 @@ export class Guri extends Db {
 
   /** The paths that a person writes as /commands, or that a bot uses for them as tools. The ones with `call` a bot only reaches with the tool of that name. */
   usable = (who) => [...this.paths.values()].filter((one) => (who.tool ? one.as && !one.call : one.slash) && this.can(who, one.by));
-
-  /** Whether who asks can use what has that `by`: every way in to a path goes through here. @type {(who: Who, by?: string) => boolean} */
-  can = (who, by) => this.people.can(who, by);
 
   /** What the plugins have to show, besides the channels, in their `order`. */
   views = () => [...this.paths.values()].filter(({ view }) => view).sort((a, b) => (a.order ?? LAST) - (b.order ?? LAST))

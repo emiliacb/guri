@@ -52,13 +52,13 @@ test("each path of the core says who can reach it", () => {
     "chat/summary | plugin", "PUT /agents/:name/away | member bot", "agent/forget | member bot /clear clear", "agent/compact | member bot /compact compact", "agent/model | admin bot model", "agent/color | bot color",
     "GET /config | admin bot config", "PATCH /sidebars | guest", "PUT /sidebars | guest", "GET /settings | guest /settings", "PATCH /config | admin", "PUT /keys | guest",
     "config/save | plugin", "PUT /plugins/:name | admin", "PUT /drafts/:name | owner", "DELETE /plugins/:name | owner", "POST /links | member", "POST /encryption | owner",
-    "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | guest", "PUT /code | guest", "DELETE /links/:bridge | guest", "GET /guides/:name | bot",
-    "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot", "POST /channels/:channel/questions | bot", "chat/done | bot", "chat/failed | bot", "chat/ask | bot",
-    "chat/wait | bot", "POST /channels/:channel/answers | member", "POST /channels/:channel/archive | member bot", "program/run | plugin", "program/turn | plugin", "agent/stops | plugin",
-    "agent/closing | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/heard | plugin", "agent/working | plugin",
-    "agent/place | code", "host/here/run | code", "host/here/place | code", "GET /channels | guest bot", "GET /channels/:channel | guest", "PUT /channels/:channel/members/:name | member bot",
-    "POST /channels | member bot", "PATCH /channels/:channel | member bot", "GET /channels/:channel/log | member bot", "PUT /channels/:channel/subscription | guest bot", "GET /statuses | guest", "PUT /statuses/:name | admin bot",
-    "DELETE /statuses/:name | admin", "session/quit | guest bot /quit quit", "bash/run | bot bash", "model/ask | plugin", "model/read | code",
+    "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | guest", "PUT /code | guest", "DELETE /links/:bridge | guest", "POST /reset | owner",
+    "GET /guides/:name | bot", "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot", "POST /channels/:channel/questions | bot", "chat/done | bot", "chat/failed | bot",
+    "chat/ask | bot", "chat/wait | bot", "POST /channels/:channel/answers | member", "POST /channels/:channel/archive | member bot", "program/run | plugin", "program/turn | plugin",
+    "agent/stops | plugin", "agent/closing | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/heard | plugin",
+    "agent/working | plugin", "agent/place | code", "host/here/run | code", "host/here/place | code", "GET /channels | guest bot", "GET /channels/:channel | guest",
+    "PUT /channels/:channel/members/:name | member bot", "POST /channels | member bot", "PATCH /channels/:channel | member bot", "GET /channels/:channel/log | member bot", "PUT /channels/:channel/subscription | guest bot", "GET /statuses | guest",
+    "PUT /statuses/:name | admin bot", "DELETE /statuses/:name | admin", "session/quit | guest bot /quit quit", "bash/run | bot bash", "model/ask | plugin", "model/read | code",
   ]);
 });
 
@@ -114,6 +114,7 @@ const ROUTES = {
   "POST /code": [{ password: PASSWORD }, 401, 409, 409],
   "PUT /code": [{ code: "0000" }, 401, 409, 409],
   "DELETE /links/nothing": [undefined, 401, 200, 200],
+  "POST /reset": [{ name: "nobody" }, 401, 403, 400],
   "GET /guides/make-plugin": [undefined, 401, 404, 404],
   "GET /drafts/nothing/files": [undefined, 401, 404, 404],
   "PATCH /drafts/nothing/files": [{ files: {} }, 401, 404, 404],
