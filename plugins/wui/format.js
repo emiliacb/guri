@@ -1,6 +1,6 @@
 /** The bars that give a format to what is written: one with all of them for a page, and a short one over what is selected in a message. Rubric does what the buttons say. */
 import { FORMATS, REST, SHORT, kindsOf } from "/ui.js";
-import { button, element } from "./element.js";
+import { button, element, named } from "./element.js";
 import { icon } from "./icon.js";
 import { openMenu } from "./menu.js";
 import { phone } from "./phone.js";
@@ -125,7 +125,7 @@ export function followSelected(field) {
         opened = true;
         menu(more, "Format", REST.map((group) => group.map(({ name, title, image, sign }) => ({ name, title, image, key: sign }))));
       });
-      return [SHORT.map(tool), [withHint(more, "All the formats")]];
+      return [SHORT.map(tool), [named(more, "All the formats")]];
     });
   }
 

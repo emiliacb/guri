@@ -31,8 +31,8 @@ export function createComposer({ where, tools, field, app, work, on }) {
   stickers.setAttribute("aria-haspopup", "dialog");
   sending.setAttribute("focusable-when-disabled", "");
   const keys = element("small", "ways");
-  where.append(withHint(place, "Go to another place, or create one"), keys);
-  tools.append(withHint(attach, "Attach images. They can be pasted or dropped too"), files, withHint(stickers, "Stickers"), aside, element("span", "space"), note, hint);
+  where.append(place, keys);
+  tools.append(withHint(attach, "Attach images"), files, withHint(stickers, "Stickers"), aside, element("span", "space"), note, hint);
 
   place.addEventListener("click", () => on.place(place));
   host.addEventListener("click", () => on.host(host));
@@ -79,7 +79,7 @@ export function createComposer({ where, tools, field, app, work, on }) {
       send.replaceChildren(icon(stops ? "stop" : "arrow-up", { size: 17 }));
       send.setAttribute("aria-label", stops ? waits ? "Stop, and send what waits" : "Stop" : "Send");
       send.classList.toggle("stops", stops);
-      hint.payload = stops ? { text: waits ? "Stop, and send what waits" : "Stop what the agent is doing", key: "Esc" } : { text: "Send", key: "Enter" };
+      hint.payload = waits ? { text: "Send now", key: "Esc" } : {};
     },
   };
 }

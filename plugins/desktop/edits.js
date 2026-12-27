@@ -84,7 +84,7 @@ export function createEdits({ app, window, redraw, focus, center }) {
     linkOf({ id, edited }, size = 12) {
       if (!edited) return undefined;
       const says = editedBy(edited);
-      return quietLink(says, ["center", "log", id], size, { key: `versions ${id}`, help: "What it said before" });
+      return quietLink(says, ["center", "log", id], size, { key: `versions ${id}` });
     },
   };
 }

@@ -17,7 +17,7 @@ export const FORMAT_KEYS = Object.fromEntries(FORMATS.flat().filter(({ key }) =>
 export function createFormat({ window, menu, writer, focus }) {
   let now = { on: [], draft: false, selected: false }; // what the program says of its field
 
-  const tool = ({ name, title, image, key }, on) => iconButton(image, title, ["format", "give", name], { key: `format ${image}`, ...(key && { helpkeys: ["⌘", key.toUpperCase()] }), checked: on.includes(name), ...(on.includes(name) && { fill: "selected" }) });
+  const tool = ({ name, title, image, key }, on) => iconButton(image, title, ["format", "give", name], { key: `format ${image}`, help: title, ...(key && { helpkeys: ["⌘", key.toUpperCase()] }), checked: on.includes(name), ...(on.includes(name) && { fill: "selected" }) });
 
   function open(title, groups, place) {
     const back = now.draft ? "draft" : NOTE;
