@@ -1,7 +1,7 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
 import { activityOf, answeredIn, answersOf, editedBy, isMet, lineOf, loadingText, quotedText, writtenBy } from "guri/ui";
-import { HANG, SOFT, markdownRows, paint, wrap } from "./markdown.js";
+import { HANG, SOFT, codeRows, markdownRows, paint, wrap } from "./markdown.js";
 import { face } from "./sidebar.js";
 import { clean, fit, short, tint } from "./text.js";
 
@@ -31,8 +31,8 @@ function cardText({ name, ...child }, picked) {
 /** What a message quotes, in one row. */
 export const quoteRow = (quote, width) => paint(90, short(`▏ ${quote.author ? `${answeredIn(quote, "@")} ` : ""}${clean(quotedText(quote))}`, width));
 
-/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, and a last one if it has a thread. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, and `titleOf` says what the address of a preview is called. */
-export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false, titleOf) {
+/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, and a last one if it has a thread. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, `titleOf` says what the address of a preview is called, and `code` is which of its codes is chosen. With codes, `codes` of what it gives has the rows of each one. */
+export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false, titleOf, code) {
   const called = picked && !content.child ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
   const who = person ? fill(name, called, color ? `${called} ` : paint(36, `${called} `)) : `${margin}${content.system ? paint(picked ? 7 : content.failed ? "1;31" : 90, "system") : paint(color ? 1 : "1;32", called)} `;
   const text = clean(content.sticker ? `[sticker ${content.text}]` : content.text ?? "");
@@ -40,15 +40,17 @@ export function messageRows({ person, author, content, waiting, color, edited, t
   const indent = Bun.stringWidth(who);
   const above = indent > width / 2; // too narrow to indent
   const room = above ? width : width - indent;
-  const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting, titleOf, true);
+  const rows = drawn ? drawn.split("\n").flatMap((line) => wrap(line, room).map((row, i) => (i ? SOFT : HANG) + row)) : markdownRows(text.trim() ? text : "(no reply)", room, waiting, titleOf, true, code);
+  const codes = drawn ? [] : codeRows(text, room, titleOf, true);
   const says = writtenBy({ person, content });
   if (content.quote) rows.unshift(quoteRow(content.quote, room));
   if (says) rows.push(paint(90, says));
   if (edited) rows.push(paint(90, clean(editedBy(edited))));
   if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
 
-  if (above) return ["", ...(again ? [] : [who]), ...rows];
-  return ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
+  const out = above ? ["", ...(again ? [] : [who]), ...rows] : ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
+  const before = 1 + (content.quote ? 1 : 0) + (above && !again ? 1 : 0);
+  return codes.length ? Object.assign(out, { codes: codes.map(({ start, end }) => ({ start: start + before, end: end + before })) }) : out;
 }
 
 /** The chats that an agent opened, one in each row after the first two, with what they need or do. */
