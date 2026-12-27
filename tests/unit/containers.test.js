@@ -92,7 +92,7 @@ test("a turn runs whole in the container, goes on while the gateway is closed, a
   guri.send("@guri run it", { channel: guri.channelId("terminal"), author: "emilia" });
   const times = join(there.root, "boxes", there.boxes()[0], "home", "workspace", "times");
   await until(() => existsSync(times));
-  expect(there.calls("exec").filter((call) => call.join().includes("inside.js"))).toHaveLength(1);
+  expect(there.calls("exec").filter((call) => call.join().includes("in-machine.js"))).toHaveLength(1);
   await guri.stop();
   close(guri);
   await guri.plugins.forget();
