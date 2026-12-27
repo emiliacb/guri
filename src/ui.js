@@ -275,7 +275,7 @@ export function createApp(where, { state, quit }) {
       const now = app.host(channel);
       if (!now) return [];
       const { hosts } = app.me();
-      return [...hosts, ...(hosts.includes(now) ? [] : [now])].map((one) => ({ title: one.title, key: one.missing ? "cannot be used now" : "", checked: one === now, run() {
+      return [...hosts, ...(hosts.includes(now) ? [] : [now])].map((one) => ({ title: one.missing ? `${one.title} · cannot be used now` : one.title, checked: one === now, run() {
         if (one.missing) return tell(`${one.title} cannot be used now: ${one.missing}`);
         state.hosts[channel] = one.name;
         tell("");

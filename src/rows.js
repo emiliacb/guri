@@ -78,7 +78,7 @@ export function seenBy(guri, person) {
     if (task) row.task = { ...task, from: mine.has(task.from) ? task.from : null, waits: task.waits.filter((id) => mine.has(id)) };
   }
   const hosts = guri.hosts.of(person);
-  for (const row of channel) {
+  for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {
     const host = guri.hosts.inChannel(person, row);
     if (hosts.length > 1 || !guri.hosts.find(host)) row.host = host;
   }

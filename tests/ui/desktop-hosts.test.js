@@ -32,4 +32,9 @@ test("where it runs is next to where they write, only when there is more than on
   await write("hello");
   await key("enter");
   await until(() => guri.find("m.author = 'emilia'").at(-1)?.content.host === "here", "it was sent there");
+  await key("ctrl+o");
+  await sees("Run it in");
+  await press("Run it in");
+  await press("Far server");
+  await until(() => !shown().includes("Gateway computer"), "the other one");
 });

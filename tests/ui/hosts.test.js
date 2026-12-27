@@ -1,7 +1,7 @@
 /** Choosing where what a person asks for runs, next to where they write, in the page, on a phone and in the terminal. What runs is in tests/unit/hosts.test.js. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addPlugin, createData, createGateway, until } from "../setup.js";
+import { addPlugin, createData, createGateway, provider, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
 const dir = createData();
@@ -53,7 +53,7 @@ test("with only one place there is nothing to choose, and with more it is next t
   await shot("web-open");
   await click(".menu .item", "Gateway computer");
   await has("#tools .place", "Gateway computer");
-  expect(await value("document.activeElement.id")).toBe("field");
+  await until(() => value('document.activeElement.id === "field"'), "the keys are in the field");
   await write("one");
   await wrote("one", "here");
   await write("#sales");
@@ -64,31 +64,63 @@ test("with only one place there is nothing to choose, and with more it is next t
 }, 30_000);
 
 test("the keys choose it too, and one that cannot be used says why", async () => {
-  await click("#tools .place");
+  for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key: "o", code: "KeyO", windowsVirtualKeyCode: 79, modifiers: 2 });
+  await has(".menu .item", "Run it in");
+  for (let i = 0; i < 9 && !await value('document.activeElement.matches(".item") && document.activeElement.textContent.includes("Run it in")'); i++) await press("ArrowDown");
+  await press("ArrowRight");
   await has(".menu .item", "cannot be used now");
+  await until(() => value('document.activeElement.matches(".item") && document.activeElement.textContent.includes("Gateway computer")'), "the first place");
   await press("ArrowDown");
-  await press("ArrowDown");
-  await press("ArrowUp");
-  await press("Escape");
+  await press("Enter", "\r");
+  await has("#tools .place", "Far server");
   await click("#tools .place");
   await click(".menu .item", "Shut server");
   await until(() => value('document.body.innerText.includes("Shut server cannot be used now: the key of shut is missing")'), "why");
-  await has("#tools .place", "Gateway computer");
+  await has("#tools .place", "Far server");
   await shot("web-missing");
+}, 30_000);
+
+test("without choosing one it is sent also if the usual one cannot be used, because it can be for a person", async () => {
+  const usual = (host) => { guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "/": { ...guri.config.channels["/"], host } } }); guri.onChange(); };
+  usual("shut");
+  await write("#sales");
+  await opens("#sales");
+  await has("#tools .place", "Shut server");
+  await write("good morning");
+  await wrote("good morning", "shut");
+  usual("far");
+  await has("#tools .place", "Far server");
+}, 30_000);
+
+test("a task says where it runs", async () => {
+  const end = Promise.withResolvers();
+  provider.at = { "guri/emilia/prices": [end.promise] };
+  provider.answers = [[["call", { path: "POST /tasks", input: JSON.stringify({ goal: "the prices are in a list", text: "do it", name: "prices" }) }]], "I will do it."];
+  await write("@guri find the prices");
+  await has("#thread .task-line", "Working now · Far server");
+  await has("#right .row", "Thinking · Far server");
+  await shot("web-task-message");
+  await click("#thread .task-line");
+  await until(() => value('document.body.innerText.includes("Goal: the prices are in a list · Runs in Far server")'), "it over the conversation");
+  await shot("web-task");
+  end.resolve("done");
+  await write("#terminal");
+  await opens("#terminal");
   expect(errors).toEqual([]);
 }, 30_000);
 
 test("on a phone", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
-  await has("#tools .place", "Gateway computer");
+  await has("#tools .place", "Far server");
   expect(await value('document.querySelector("#tools .place").getBoundingClientRect().height')).toBeGreaterThanOrEqual(40);
   await shot("phone-closed");
   await click("#tools .place");
   await has(".menu .item", "Far server");
+  await has(".menu .item", "Shut server · cannot be used now");
   await shot("phone-open");
-  await click(".menu .item", "Far server");
-  await has("#tools .place", "Far server");
+  await click(".menu .item", "Gateway computer");
+  await has("#tools .place", "Gateway computer");
   expect(await value("document.documentElement.scrollWidth")).toBe(390);
 }, 30_000);
 
@@ -110,5 +142,5 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await shotOfTerminal("terminal-keys");
   await type("\x1b");
   setFar(undefined);
-  await until(() => !seen().includes("▾"), "nothing to choose");
+  await until(() => !seen().includes("server ▾") && !seen().includes("computer ▾"), "nothing to choose");
 }, 60_000);
