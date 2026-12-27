@@ -201,7 +201,7 @@ export class Sessions {
     guri.sql("DELETE FROM invites WHERE agent = ?", name);
     guri.bridges.forget(name);
     guri.unlocked.delete(name);
+    this.close(name); // first: whatever fails after, they are out
     if (guri.sealed) guri.locks.out(name);
-    this.close(name);
   }
 }

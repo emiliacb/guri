@@ -351,6 +351,7 @@ export class Guri extends Db {
       this.saveConfig(this.config = { ...this.config, channels: { ...this.config.channels, "/": { ...this.config.channels["/"], bots: [...this.setting("bots", "/"), agent] } } });
     }
     this.load(...this.agents().filter(({ model }) => model).map(({ name }) => name));
+    if (this.sealed) this.locks.settle(); // config.json can have changed while it was closed
   }
 
   // The paths
@@ -513,7 +514,7 @@ export class Guri extends Db {
     } catch (error) { throw new Fatal(`could not read config.json: ${error.message}`); }
     this.config.channels &&= Object.fromEntries(Object.entries(this.config.channels).map(([path, settings]) => [whole(path), settings])); // or one written by hand with other characters would not be private
     const channels = JSON.stringify(this.config.channels);
-    if (this.sealed && this.settled && this.settled !== channels) this.locks.move((path) => this.fenced(path, { channels: JSON.parse(this.settled) }));
+    if (this.sealed && this.settled && this.settled !== channels) this.locks.settle();
     this.settled = channels;
   }
 
@@ -534,7 +535,7 @@ export class Guri extends Db {
     const { deadline, goal } = clean;
     if (goal === "" && path.split("/").length > 2 && this.pair(path)) throw new Fatal("a chat inside a private conversation needs a goal", 400);
     const isColumn = this.chats.has(id) && this.chats.isColumn(clean.status);
-    if (isColumn) this.editStatus(clean.status, {});
+    if (isColumn || clean.status === "archived") this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
     if (pinned !== undefined && !other) throw new Fatal("only the conversation with an agent can be pinned", 400);
     if (isColumn) this.chats.put(id, clean.status, by);
@@ -543,6 +544,7 @@ export class Guri extends Db {
     if (pinned !== undefined) this.pin(id, pinned === true, person);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
     else if (before !== undefined) this.place("channels", id, before, this.channelRows().filter((row) => !this.pair(row.path)));
+    this.refreshViewOf(path);
     this.onChange();
   }
 
@@ -663,7 +665,7 @@ export class Guri extends Db {
   /** The bots that read a channel. */
   botsIn = (channel) => this.pair(channel)?.filter(({ model }) => model).map(({ name }) => name) ?? [...new Set([...this.setting("bots", channel), ...this.attention.subscribed()])].filter((bot) => this.attention.gets(bot, channel));
   /** A private channel has a key of its own, as locks.js says. */
-  fenced = (path, { channels } = this.config) => Boolean(channels[path]?.private);
+  fenced = (path) => Boolean(this.config.channels[path]?.private);
   byItself = (path) => this.botsIn(path).length > 0;
   isPrivate = (path) => Boolean(this.agent(path.split("/")[0]) || this.setting("private", path));
   /** The terminal and the private conversations are always there, even with nothing in them. */
