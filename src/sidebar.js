@@ -390,8 +390,11 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     else {
       if (!stays && !row.stays) side = undefined;
       if (apart !== "favorite") state.favorite = undefined;
-      if (does) does(clicked);
-      else go(id);
+      if (does) return does(clicked);
+      const has = clicked && more && !apart && !row.back;
+      if (has && id === state.channel && !centerOpen()) return unfold(row, !opened(row)); // a click on the open one folds what is inside
+      if (has && state.unfolded[id]?.open === false) delete state.unfolded[id]; // and one that opens it shows that again
+      go(id);
     }
   }
 

@@ -17,3 +17,10 @@ test("each day has a line, and what one person writes in a row is together", () 
   expect(dayName(Date.now())).toBe("Today");
   expect(dayName(at)).toContain("1 May 2020");
 });
+
+test("what a person writes until an agent answers is one question, which the first message asks", () => {
+  const said = (author, text, { person = true, system } = {}) => ({ author, person, at: 0, content: { text, system } });
+  const messages = [said("emilia", "one"), said("emilia", "two"), said("guri", "emilia stopped guri.", { person: false, system: true }), said("emilia", "three"),
+    said("guri", "an answer", { person: false }), said("emilia", "four"), said("ana", "five"), said("ana", "six")];
+  expect(threadOf(messages, false).filter(({ asks }) => asks).map(({ message }) => message.content.text)).toEqual(["one", "four", "five"]);
+});

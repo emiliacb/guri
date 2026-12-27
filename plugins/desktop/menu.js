@@ -1,8 +1,8 @@
 /** The menus: the one that is open over the window, and what guri adds to the menu bar. */
-import { FLOATING, away, col, icon, row, text } from "./elements.js";
+import { CORNER, FLOATING, away, col, icon, row, text } from "./elements.js";
 import { allPressed, pressedFor } from "./keys.js";
 
-const BOX = { minw: 200, maxw: 300, pad: 6, radius: 12, fill: "raised", border: "line", shadow: FLOATING, enter: "menu", role: "menu" };
+const BOX = { minw: 200, maxw: 300, pad: 6, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, enter: "menu", role: "menu" };
 const isAt = (one, other) => one.join() === other.join();
 /** A menu that can be longer than the window goes through its rows. */
 const listed = (long, rows) => long ? col({ key: "menu list", scroll: "y", maxh: 420, shrink: true, wide: true }, rows) : rows;
@@ -27,7 +27,7 @@ export function createMenu({ redraw, focus }) {
 
   function lineNode({ title, key, image, checked, inside, cut }, at) {
     const isOpen = inside && at[0] === menu.chosen[0];
-    return row({ key: `menu ${at.join(" ")}`, h: 32, wide: true, pl: checked === undefined ? 9 : 30, pr: 9, gap: 9, radius: 7, role: "menuitem", label: title, checked, ...(inside && { expanded: isOpen }), ...((isOpen || isAt(at, menu.chosen)) && { fill: "hover" }), near: ["menu", "near", ...at], do: ["menu", "pick", ...at] },
+    return row({ key: `menu ${at.join(" ")}`, h: 32, wide: true, pl: checked === undefined ? 9 : 30, pr: 9, gap: 9, radius: CORNER.small, role: "menuitem", label: title, checked, ...(inside && { expanded: isOpen }), ...((isOpen || isAt(at, menu.chosen)) && { fill: "hover" }), near: ["menu", "near", ...at], do: ["menu", "pick", ...at] },
       checked && icon("check", { size: 14, color: "text", pin: [9, null, null, 9] }), image && icon(image), text(title, cut && { cut: true, shrink: true }), col({ grow: 1 }), key && text(key, { size: 12, color: "quiet" }), inside && [icon("chevron-right", { size: 12 }), col({ key: `beside ${at[0]}`, pin: [-6, 0, null, null], w: 1, h: 1 })]);
   }
 

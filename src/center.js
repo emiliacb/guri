@@ -50,11 +50,12 @@ function aboutOf({ changed, verified }) {
  * @param {(text: string) => void} options.copy
  * @param {any} options.changes what createChanges() has
  * @param {any[]} [options.modes] the ones of MODES that the screen has
+ * @param {() => boolean} [options.listsTitles] shows or hides the titles of a page, and says whether the keys go to their list. Without it they are no stop
  * @param {boolean} [options.showsHalf] whether a page has on the screen what is half written in it, and not what is saved
  * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles = false }) {
+export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -108,7 +109,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   /** The fields of an action, one after the other in the small field. */
   function askEach([field, ...rest], save, given = {}) {
     const long = field.kind === "long";
-    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, save: async (text) => {
+    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, time: field.time !== undefined, save: async (text) => {
       given[field.name] = text;
       if (rest.length) return void askEach(rest, save, given);
       const wrong = await save(given);
@@ -326,7 +327,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   /** What there is to choose in the page that is open. */
   const stopsIn = ({ channel, title, text, body, mode, outline, chats, lists, archived }, path) => [
     ...(archived ? [stop("restore", "brings it back", () => edit("PATCH /channels/:channel", { channel: archived, status: "" }))] : []),
-    ...(listsTitles && outline.length ? [stop("outline", "goes to the titles", () => { at = "heading 0"; by = "keys"; })] : []),
+    ...(listsTitles && outline.length ? [stop("outline", "shows or hides the titles", () => { if (listsTitles()) [at, by] = ["heading 0", "keys"]; })] : []),
     ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = went = `heading ${i}`; marked = undefined; })),
     { id: TEXT, message: text, does: [
       { title: "edits", key: "e", run: () => change(text) },

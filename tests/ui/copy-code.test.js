@@ -71,8 +71,7 @@ test("a page has it where it is read and where it is written", async () => {
   await click(".wiki .text .copy-code");
   await until(async () => await last() === "echo one", async () => `${await last()}`);
 
-  await click(".mode");
-  await click(".menu .item", "Live preview");
+  await click(".mode"); // Edit
   await until(() => value(`document.querySelectorAll(".writer .copy-code").length === 2`), "one for each");
   const boxes = () => value(`[...document.querySelectorAll(".writer .copy-code")].map((button) => {
     const box = button.getBoundingClientRect();
