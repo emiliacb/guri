@@ -5,7 +5,6 @@ import { LOW, around, avatar, button, col, icon, row, text } from "./elements.js
 export const questionKeys = ({ choices }) => Object.fromEntries(["up", "down", "enter", ...choices.map(({ number }) => number).filter((number) => number < 10).map(String)].map((key) => [key, ["press", key]]));
 
 const KINDS = { Next: "primary", Send: "primary" };
-const HELP = { Back: "To the question before", Skip: "The agent decides it", Next: "To the next question", Send: "Send the answers" };
 
 /**
  * @param {any} app
@@ -24,5 +23,5 @@ export function questionTree(app, { text: asked, why, many, failed, step, choice
       row({ key: `answer ${number}`, middle: false, px: 8, py: 7, gap: 11, radius: 9, wide: true, ring, hover: "hover", role: many ? "checkbox" : "radio", label: title, checked: picked, do: action, ...((picked || ring) && { fill: picked ? "selected" : "hover" }) },
         col({ pt: 1 }, row({ w: 20, h: 20, radius: 6, center: true, ...(picked ? { fill: "accent" } : { border: "strong" }) }, many ? picked && icon("check", { size: 12, color: "onaccent" }) : text(number, { size: 11.5, weight: 500, color: picked ? "onaccent" : "quiet" }))),
         col({ grow: 1, basis: 0, shrink: true }, text(title, { size: 14.5, line: 20.3, weight: 500, wrap: true }), note && text(note, { size: 13, line: 17.55, color: "quiet", wrap: true })))))),
-    after.length > 0 && row({ gap: 6, wide: true, end: true, px: 1, pt: 10 }, after.map(({ title, ring, do: action }) => button(title, action, KINDS[title], { key: `question ${title}`, help: HELP[title], lead: ring && around(-1, 7) })))));
+    after.length > 0 && row({ gap: 6, wide: true, end: true, px: 1, pt: 10 }, after.map(({ title, ring, do: action }) => button(title, action, KINDS[title], { key: `question ${title}`, lead: ring && around(-1, 7) })))));
 }
