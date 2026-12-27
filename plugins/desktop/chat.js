@@ -162,7 +162,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     const asked = center.isAlone() ? undefined : navigation.question.shown();
     const drawer = navigation.drawer();
     const sidebar = navigation.sidebar("left", seen);
-    images.want([...shown.flatMap(({ content }) => [...Object.keys(content.images ?? {}), content.sticker]), ...drawer.items.map(({ sticker }) => sticker), ...stickers.files()].filter(Boolean));
+    images.want([...shown.flatMap(({ content }) => [...Object.keys(content.images ?? {}), content.sticker]), ...drawer.items.map(({ sticker }) => sticker), ...stickers.files(), ...(shownView?.view.columns ?? []).flatMap(({ cards }) => cards.map(({ image }) => image?.name))].filter(Boolean));
     const tasks = navigation.sidebar("right");
     const lists = JSON.stringify([channel, shownView?.path, sidebar.rows.length > 0, tasks.tabs.find(({ current }) => current)?.path]);
     const order = JSON.stringify([sidebar.rows.map(({ id, naming }) => naming ? "" : id), tasks.rows.map(({ id, part }) => [id, part]), shownView?.view.columns?.map(({ cards }) => cards.map(({ id }) => id))]);
