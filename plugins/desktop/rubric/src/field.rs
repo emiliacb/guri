@@ -1,4 +1,4 @@
-// Rubric edf5b0702488a2c0418b9774ba568411289911c1, MIT (LICENSE). Made by build.js
+// Rubric e24e8e3, MIT (LICENSE). Made by build.js
 //! The field where a note is written. Rune draws and gives the keys, and the core has the text.
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -56,7 +56,7 @@ pub struct Field {
     top: f32,
     pub(crate) width: f32,
     /// Where the cursor was drawn, in the window.
-    pub(crate) cursor: [f32; 4],
+    pub cursor: [f32; 4],
     /// The side where the up and down keys go, while no other key is pressed.
     column: Option<f32>,
 }
@@ -135,6 +135,16 @@ pub fn replace<S: HasField>(state: &mut S, from: usize, to: usize, text: &str, t
     });
 }
 
+/// Gives a style to what is selected, or takes it away if all of it has it: "bold", "italic", "strike", "code", "link", "picture", "heading-1" to "-6", "text" for no heading, "bullet", "number", "task", "quote", "fence", "table" or "rule".
+/// Without a selection it is for the word or the line where the cursor is, or for what is written next. It can be undone at once.
+pub fn format<S: HasField>(state: &mut S, style: &str, tx: &mut Tx) -> bool {
+    state.field().composed.is_empty() && edit(state, tx, |field, tx| {
+        field.note.format(style);
+        field.changed(tx);
+        true
+    })
+}
+
 /// Another line, which goes on with a list, as Enter makes it when the app does not take it. Answers whether it did: what is composed has the key.
 pub fn enter<S: HasField>(state: &mut S, tx: &mut Tx) -> bool {
     state.field().composed.is_empty() && edit(state, tx, |field, tx| {
@@ -171,6 +181,17 @@ impl Field {
         self.options.close();
         self.note.select(head, head);
         self.changed(tx);
+    }
+
+    /// Whether something is selected and the mouse is not selecting more, so that something can be shown over it.
+    pub fn has_selected(&self) -> bool {
+        self.is_focused && self.held.is_none() && self.composed.is_empty() && !self.note.selected().is_empty()
+    }
+
+    /// The names of the styles that all that is selected has, as `format` has them.
+    pub fn now(&self) -> impl Iterator<Item = &str> {
+        let now = self.note.now();
+        self.styles.iter().enumerate().filter(move |(i, _)| now & 1 << i != 0).map(|(_, name)| name.as_str())
     }
 
     /// The app shows another field in its place, and Rune says nothing more of this one.

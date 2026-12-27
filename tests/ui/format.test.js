@@ -1,6 +1,8 @@
 /** The bars that give a format to what is written: the one of a page, and the short one over what is selected in a message. */
-import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
+import { createDesktop } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
@@ -156,4 +158,51 @@ test("on a phone all of them are over the keyboard, and the keys stay in the fie
   await reach(".page-bar");
   expect([await written(), await value('document.activeElement.matches(".writer > .rubric")')]).toEqual(["![]()", true]);
   expect(errors).toEqual([]);
+});
+
+/** Only the program knows what is selected. */
+test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== "arm64")("the window has the same bars", async () => {
+  const desktop = createDesktop(guri, undefined, ["1100", "700"]);
+  const { ask, key, nodes, press: push, sees } = desktop;
+  const bar = (name) => nodes().find((node) => node.key === name);
+  const says = (field, words) => until(() => typed[field] === words, () => `${words}, and not ${typed[field]}`);
+  const typed = {};
+  await desktop.open();
+  const { hear } = desktop.window();
+  desktop.window().hear = (said) => { if (said.typed) typed[said.typed] = said.text; hear(said); };
+  await desktop.login();
+  await sees("sales");
+  await desktop.write("#sales");
+  await key("enter");
+  await ask({ do: "write", text: "water the pots" });
+  expect(bar("short formats")).toBeUndefined();
+  await key("alt+shift+left");
+  await until(() => bar("short formats"), "the short bar");
+  await push("format bold");
+  await says("draft", "water the **pots**");
+  await until(() => bar("format bold").checked, "bold is on");
+  await key("cmd+i");
+  await says("draft", "water the ***pots***");
+  await push("format more");
+  await push("Strike");
+  await says("draft", "water the ***~~pots~~***");
+  await key("cmd+z");
+  await says("draft", "water the ***pots***");
+  await key("right");
+  await until(() => !bar("short formats"), "the short bar is gone");
+  await push("Wiki");
+  await push("mode");
+  await push("Live preview");
+  await key("ctrl+x");
+  await key("enter");
+  const page = typed.note ?? "";
+  await ask({ do: "write", text: "the pots" });
+  await until(() => typed.note !== page, "the page has the keys");
+  const before = typed.note;
+  await push("format list");
+  await until(() => typed.note !== before && bar("format list").checked, "it is a list");
+  await ask({ do: "write", text: "!" }); // a click on the bar leaves the keys where they were
+  await until(() => typed.note.includes("- ") && typed.note.includes("!"), () => typed.note);
+  desktop.close();
+  await desktop.stop();
 });

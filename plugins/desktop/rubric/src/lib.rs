@@ -1,4 +1,4 @@
-// Rubric edf5b0702488a2c0418b9774ba568411289911c1, MIT (LICENSE). Made by build.js
+// Rubric e24e8e3, MIT (LICENSE). Made by build.js
 //! The editor in a window drawn with Rune.
 pub mod cards;
 pub mod field;

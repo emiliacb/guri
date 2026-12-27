@@ -8,6 +8,7 @@ import { createEdits } from "./edits.js";
 import { FLOATING, act, col, edge, icon, part, row, text } from "./elements.js";
 import { finderTree, listTree } from "./finder.js";
 import { createForm } from "./form.js";
+import { FORMAT_KEYS, createFormat } from "./format.js";
 import { goalTree, headerTree } from "./header.js";
 import { createImages } from "./images.js";
 import { createKeys, pressedFor, signs } from "./keys.js";
@@ -59,6 +60,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
+  const format = createFormat({ window, menu, focus(key) { focus = key; } });
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
   const stickers = createStickers({ app, window, form, send(words) {
@@ -69,7 +71,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   const writer = createWriter({ window, focus(key) { focus = key; }, within: () => pageKey(state.channel) });
   const writing = createWriting({ app, center: navigation.center, field: writer, redraw });
-  const center = createCenter({ app, window, navigation, menu, form, edits, writing, previews, redraw });
+  const center = createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw });
   const unfolded = new Set(); // the groups of chats whose chats are seen
   const isOpen = (key) => unfolded.has(key);
   let focused = true;
@@ -132,7 +134,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
     const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (!small.start && !small.stays ? "search" : center.isAlone() ? "header" : "place"), state.notice) : undefined;
-    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
+    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
   }
 
   /** The one that has the keys is always seen. */
@@ -193,8 +195,9 @@ export function createChat({ app, window, image, address, saved, save }) {
       isRight && !right && [col({ key: "behind", pin: [0, 0, 0, 0], fill: "#00000052", enter: "dim", do: ["side", "right"] }), col({ key: "drawer", pin: [0, 0, 0, null], enter: "side" }, part("right"))], // not a modal, which would take the keys from the field
       toast()));
     drawOver();
-    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : stickers.isOpen() ? stickers.keys() : small || ((edits.isOpen() || writer.hasKeys()) && !isLog) || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() && !navigation.center.hasKeys() ? {} : { ...(asked && questionKeys(asked)), ...((shownView || navigation.center.hasKeys()) && center.keys()), ...(over && isNarrow() && { escape: ["side", "right"] }) }, isFree());
-    const bar = barOf(navigation.shortcuts, settings.isWaiting());
+    const formats = !menu.isOpen() && !form.isOpen() && (format.hasSelected() || (writer.hasKeys() && window.hasRubric)) ? FORMAT_KEYS : {};
+    keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : stickers.isOpen() ? stickers.keys() : small || ((edits.isOpen() || writer.hasKeys()) && !isLog) || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() && !navigation.center.hasKeys() ? {} : { ...(asked && questionKeys(asked)), ...((shownView || navigation.center.hasKeys()) && center.keys()), ...(over && isNarrow() && { escape: ["side", "right"] }) }, formats, isFree());
+    const bar = barOf(navigation.shortcuts, settings.isWaiting(), Object.keys(formats));
     if (JSON.stringify(bar) !== JSON.stringify(shownBar)) window.send({ menu: shownBar = bar });
     follow();
     if (focus !== undefined) window.send({ focus }); // the last one, when what has it is there and nothing is over it
@@ -306,6 +309,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     settings: () => settings.open(),
     set: (...what) => settings.act(...what),
     form: (...what) => form.act(...what),
+    format: (...what) => format.act(...what),
     edit(what, id) {
       if (what === "start" && (center.isAlone() || settings.isOpen() || form.isOpen() || menu.isOpen())) return; // the message is not on the screen
       const message = what !== "start" ? id : app.messages(channel).findLast((one) => (id === undefined ? one.author === state.person && !one.waiting : one.id === id) && canEdit(one));
@@ -416,6 +420,7 @@ export function createChat({ app, window, image, address, saved, save }) {
     if (said.rubric === false) modes.splice(0, modes.length, ...modesHere()); // the program can say it when the navigation has the list already
     if (said.typed === "find") navigation.type(said.text);
     if (said.asks) previews.answer(said.asks);
+    if (said.format) format.hear(said.format);
     if (said.typed === NOTE) writing.wrote();
     if (said.within !== undefined) writer.keys(said.within);
     if (said.typed === "draft") {

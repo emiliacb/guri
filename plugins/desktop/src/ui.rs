@@ -70,6 +70,8 @@ pub struct Ui {
     pub handle: Option<AppHandle<Ui>>,
     /// Without a window nothing can open a menu of the system, so the plugin is told what it would have.
     pub headless: bool,
+    /// What the plugin was told the last time of the formats.
+    formats: RefCell<String>,
     /// How wide the window was the last time that the plugin was told.
     pub width: Cell<f32>,
     /// Where what scrolls begins to be seen, and how tall it is.
@@ -143,7 +145,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), keys: Value::default(), handle: None, headless: false, width: Cell::new(0.0), seen: [0.0; 2] }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), width: Cell::new(0.0), seen: [0.0; 2] }
     }
 }
 
@@ -234,6 +236,20 @@ impl Ui {
         Some(format!("{NOTE}/lines/{}", note.lines[line].id))
     }
 
+    /// Tells the plugin which formats has what is selected in the field, when that changes.
+    pub fn tell_formats(&self) {
+        if !HAS_CORE {
+            return;
+        }
+        let field = self.field();
+        let on: Vec<Value> = field.now().map(Value::from).collect();
+        let now = json!({ "on": Value::Array(on), "draft": self.shows_draft, "selected": field.has_selected() });
+        let text = now.to_string();
+        if self.formats.replace(text.clone()) != text {
+            say(json!({ "format": now }));
+        }
+    }
+
     /// Rune says that a field lost the keys when it is not drawn any more, and by then the other one is there.
     fn show_draft(&mut self, shows: bool) {
         if shows == self.shows_draft {
@@ -309,6 +325,7 @@ impl Ui {
                     options::answered(self, number, card.as_deref(), tx);
                     self.shows_draft = shown;
                 },
+                "format" if HAS_CORE => { field::format(self, value.as_str().unwrap_or(""), tx); }
                 "marks" => self.note.shows_marks = value.as_bool() == Some(true),
                 "put" => if value.get("n").and_then(Value::as_u64) == Some(self.edits) {
                     let text = plain(&self.note);
