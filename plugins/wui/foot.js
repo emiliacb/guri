@@ -38,7 +38,8 @@ export function createFoot({ nav, go }) {
       if (isNew(foot, "place", phone.matches)) put();
       if (!phone.matches) return;
       views = rows.filter(({ apart }) => apart === "link");
-      const { title, icon: image } = [rows[chosen], rows[current]].find((row) => row?.apart === "link") ?? { title: "Channels", icon: "message" };
+      const at = [rows[chosen], rows[current]].find((row) => row?.apart === "link" || row?.apart === "page");
+      const { title, icon: image } = (at?.apart === "page" ? views.find(({ adds }) => adds) : at) ?? { title: "Channels", icon: "message" };
       here.hidden = !views.length;
       news.hidden = !views.some((one) => one.news);
       here.classList.toggle("chosen", rows[chosen]?.apart === "link");
