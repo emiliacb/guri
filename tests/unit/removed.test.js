@@ -1,6 +1,6 @@
 /** What the bots do for a person who loses their access. Their name can be of somebody else later, who did not ask for it. */
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { attendRoutines, close, createGuri, provider, settle, until } from "../setup.js";
+import { attendRoutines, chatWith, close, createGuri, provider, settle, until } from "../setup.js";
 
 let guri;
 afterEach(() => {
@@ -30,6 +30,42 @@ test("their turns that run or wait stop, and the ones of others go on", async ()
   write("@guri hello", "trip", "ana");
   await settle(guri);
   expect(texts("trip").at(-1)).toBe("for the new one");
+});
+
+test("what they asked is not answered together with what somebody new with their name asks", async () => {
+  guri = createGuri();
+  guri.create("trip", "emilia");
+  guri.join("trip", "ana");
+  const busy = Promise.withResolvers();
+  provider.at = { trip: [busy.promise, "for the new one"] };
+  write("@guri of emilia", "trip", "emilia");
+  await until(() => guri.turns.size === 1);
+  write("@guri old", "trip", "ana");
+  await Bun.sleep(5);
+  guri.sessions.remove("ana", "emilia");
+  await join("ana");
+  write("@guri new", "trip", "ana");
+  busy.resolve("for emilia");
+  await settle(guri);
+  expect(texts("trip").filter(Boolean)).toEqual(["@guri of emilia", "@guri old", "@guri new", "for emilia", "emilia stopped guri.", "for the new one"]);
+});
+
+test("a chat of theirs that waits for a time does not go on then", async () => {
+  setSystemTime(new Date("2030-01-01T08:00Z"));
+  guri = createGuri();
+  const page = "guri/ana/page";
+  provider.at = { terminal: [[chatWith({ agent: "guri", text: "do page", goal: "page is there", name: "page" })], "I asked for it"], [page]: [[["call", { path: "chat/wait", input: JSON.stringify({ until: "2030-01-01T09:00" }) }]], "later", "wrong"] };
+  write("@guri do it", "terminal", "ana");
+  await settle(guri);
+  expect(texts(page)).toContain("later");
+  setSystemTime(new Date("2030-01-01T08:10Z"));
+  guri.sessions.remove("ana", "emilia");
+  await join("ana");
+  const before = texts(page);
+  setSystemTime(new Date("2030-01-01T09:01Z"));
+  guri.pump();
+  await settle(guri);
+  expect(texts(page)).toEqual(before);
 });
 
 test("their routines do not run, and somebody new with their name does not see them", async () => {

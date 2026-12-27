@@ -123,9 +123,11 @@ export function createWork(guri) {
     const next = () => guri.chats.next(guri.states.get(key));
 
     for (let work = next(); work && !guri.stopped; work = askedIn(guri.states.get(key).turn) ? next() : undefined) {
-      const { starter, at } = askedIn(work.rows);
-      if (at < guri.sessions.accessOf(starter).since) {
-        cutShort(bot, work, guri.owner()); // who has that name now did not ask for it
+      const { starter } = askedIn(work.rows);
+      const { since } = guri.sessions.accessOf(starter);
+      const old = work.rows.findLast((row) => !row.own && row.at < since);
+      if (old) {
+        cutShort(bot, { ...work, read: old.id }, guri.owner()); // who has that name now did not ask for it, and what they wrote after is answered
         continue;
       }
       const stop = new AbortController();
