@@ -273,6 +273,23 @@ test("the text from before is not verified while somebody else saves the page", 
   expect(desktop.text("note")).toBe("theirs");
 });
 
+test("v does not verify what is half written", async () => {
+  await writes();
+  const text = desktop.text("note");
+  const verifiedAt = () => guri.call("GET /wiki", { channel: guri.channelId("wiki/lisbon trip") }, { person: "emilia" }).then(({ page }) => page.verified?.at);
+  const before = await verifiedAt();
+  await write(" half");
+  await desktop.hear({ act: ["note", "press", "escape"] });
+  await desktop.hear({ within: false });
+  await key("v");
+  await Bun.sleep(50);
+  expect([await verifiedAt(), shown().includes("Verify"), desktop.text("note")]).toEqual([before, false, `${text} half`]);
+  await press("Cancel");
+  await sees("Verify");
+  await key("v");
+  await until(async () => await verifiedAt() !== before, "it is verified");
+});
+
 test("a window without Rubric has Source and Preview, and its own field", async () => {
   await mode("Preview");
   const { SPEAKS } = await import("../../plugins/desktop/window.js");

@@ -47,9 +47,10 @@ function aboutOf({ changed, verified }) {
  * @param {(text: string) => void} options.copy
  * @param {any} options.changes what createChanges() has
  * @param {any[]} [options.modes] the ones of MODES that the screen has
+ * @param {boolean} [options.showsHalf] whether a page has on the screen what is half written in it, and not what is saved
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, copy, redraw, modes = MODES }) {
+export function createCenter({ app, changes, act, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -70,6 +71,11 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     const name = state.mode?.channel === channel ? state.mode.name : mode;
     return modes.some((one) => one.name === name) ? name : modes.at(-1).name;
   }
+
+  let isStale = (_message) => false; // whether the field has a text from before the one that is saved
+
+  /** Only what is on the screen is verified, and only what is saved can be. */
+  const canVerify = (message) => Boolean(message.content.text) && !(showsHalf && (state.half?.[message.id] || isStale(message)));
 
   function show(name) { state.mode = { channel: shown().page.channel, name }; }
 
@@ -231,7 +237,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
       { title: "edits", key: "e", run: () => change(text) },
       ((next) => ({ title: `shows its ${next.title}`, key: "m", run: () => show(next.name) }))(modes[(modes.findIndex(({ name }) => name === mode) + 1) % modes.length]),
       body.text && { title: "copies it", key: "c", run: () => copy(body.text) },
-      body.text && { title: "verifies it", key: "v", run: () => edit(`${path.replace("GET", "POST")}/pages/verify`, { channel, from: body.from }) },
+      canVerify(text) && { title: "verifies it", key: "v", run: () => edit(`${path.replace("GET", "POST")}/pages/verify`, { channel, from: body.from }) },
       body.edited && { title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: body.id }, now: body.text, title: `Changes of ${title}`, restore: (before) => restore(text, before) }) },
     ].filter(Boolean) },
     ...[...new Set(linksIn(body.text))].map((name) => stop(`link ${name}`, `goes to ${name}`, () => follow(name))),
@@ -313,6 +319,9 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     },
     openLog,
     openProfile,
+    canVerify,
+    /** Says how to know that the field of a page is stale. */
+    follows(check) { isStale = check; },
     modes,
     /** Shows the page that is open in one of the modes, until another one is chosen for a page. */
     show,

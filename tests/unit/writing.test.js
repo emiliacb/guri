@@ -1,5 +1,6 @@
 /** Writing a page in its place, without a screen. */
 import { expect, test } from "bun:test";
+import { createCenter } from "../../src/center.js";
 import { createWriting } from "../../src/writing.js";
 
 /** A page in a field, and a gateway that answers what `answer` says. */
@@ -17,7 +18,8 @@ function open(text, answer = () => {}) {
     now = { text: written, versions: from + 1, author: "emilia" };
   }, last: async () => message() });
   const gone = [];
-  const center = { shown: () => ({ page, pages }), show(mode) { page.mode = mode; }, follow: (name) => gone.push(name) };
+  const { canVerify, follows } = createCenter({ app: { state }, showsHalf: true });
+  const center = { canVerify, follows, shown: () => ({ page, pages }), show(mode) { page.mode = mode; }, follow: (name) => gone.push(name) };
   const writing = createWriting({ app: { state, titleOf: () => "Food" }, center, field, redraw() {} });
   const draw = () => writing.update(message(), page.mode);
   return { draw, field, gone, page, writing, sent, state, change(text) { now = { text, versions: now.versions + 1, author: "ana" }; }, write(text) { field.value = text; writing.wrote(); return draw(); }, press: (key) => writing.press(key), save: () => writing.save(message()), cancel: () => writing.cancel(message()), mode(name) { page.mode = name; return draw(); } };
@@ -88,11 +90,11 @@ test("a page that somebody else saves is drawn again, but not while it has the k
   draw();
   expect(field.value).toBe("eleven");
   field.start();
-  expect(draw().isStale).toBe(false);
+  expect(draw().canVerify).toBe(true);
   change("twelve");
-  expect([draw().isStale, field.value]).toEqual([true, "eleven"]); // nobody saw what a click on Verify would sign
+  expect([draw().canVerify, field.value]).toEqual([false, "eleven"]); // nobody saw what a click on Verify would sign
   field.keys = false;
-  expect([draw().isStale, field.value]).toEqual([false, "twelve"]);
+  expect([draw().canVerify, field.value]).toEqual([true, "twelve"]);
 });
 
 test("the keys choose a page that completes a link, and nothing else", () => {

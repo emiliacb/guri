@@ -104,6 +104,7 @@ function openScreen(app, attach, { saved, save }) {
     },
     cards: () => cards,
     modes: MODES.filter(({ name }) => name !== "live"),
+    showsHalf: false,
     copier: copy,
     redraw: refresh,
     whole: true,

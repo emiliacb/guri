@@ -44,6 +44,8 @@ export function createWriting({ app, center, field, redraw }) {
     else if (!field.hasKeys()) drop();
   }
 
+  center.follows((message) => now?.message.id === message.id && field.isReady() && now.seen !== versionsOf(message));
+
   /** The pages that complete the link where the cursor is. */
   const found = () => passed || !field.hasKeys() ? { items: [] } : linksFor(center.shown()?.pages ?? [], inField(field.text()), field.before().length);
 
@@ -85,7 +87,7 @@ export function createWriting({ app, center, field, redraw }) {
   }
 
   return {
-    /** Follows the page on the screen, in the mode in which it is seen. `text` is what it says with what is half written, `isOpen` whether the field is there instead, `hasKeys` whether it has the keys, and `isStale` whether somebody saved the page and the field still has the text from before. */
+    /** Follows the page on the screen, in the mode in which it is seen. `text` is what it says with what is half written, `isOpen` whether the field is there instead, `hasKeys` whether it has the keys, and `canVerify` whether what is seen is what is saved. */
     update(message, mode) {
       const { id, content } = message;
       if (now && now.message.id !== id) drop();
@@ -99,7 +101,7 @@ export function createWriting({ app, center, field, redraw }) {
       }
       const { items } = isOpen ? found() : { items: [] };
       if (chosen >= items.length) chosen = 0;
-      return { isOpen, hasKeys: isOpen && field.hasKeys(), isHalf: Boolean(halfIn(message)), isStale: Boolean(now) && now.seen !== versionsOf(message), text: halfIn(message)?.written ?? content.text, problem: problems[id] ?? "", fits: items, chosen };
+      return { isOpen, hasKeys: isOpen && field.hasKeys(), isHalf: Boolean(halfIn(message)), canVerify: center.canVerify(message), text: halfIn(message)?.written ?? content.text, problem: problems[id] ?? "", fits: items, chosen };
     },
     /** The person changed what is in the field. */
     wrote() {

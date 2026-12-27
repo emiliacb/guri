@@ -81,7 +81,7 @@ export function createWiki(app, navigation, on) {
     const [text, writer, foot, late] = body.children;
     const [says, verify] = foot.children;
     field.goesIn(writer);
-    const { isOpen, isHalf, isStale, problem, fits, chosen, text: words } = writing.update(message, mode);
+    const { isOpen, isHalf, canVerify, problem, fits, chosen, text: words } = writing.update(message, mode);
     const content = { ...message.content, text: words };
     body.classList.toggle("writable", isOpen);
     body.classList.toggle("writing", isHalf);
@@ -101,7 +101,7 @@ export function createWiki(app, navigation, on) {
     foot.hidden = !message.content.text;
     says.textContent = about;
     says.disabled = !edited;
-    verify.hidden = isStale;
+    verify.hidden = !canVerify;
   }
 
   function openModes(from) {

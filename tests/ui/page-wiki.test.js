@@ -343,8 +343,16 @@ test("a page is verified where its text ends, with the mouse and with v, and it 
   await has(".about .verify");
   await type("more");
   await until(() => value('!document.querySelector(".about").checkVisibility({ visibilityProperty: true })'), "the line hides");
+  const verifiedAt = async () => (await guri.call("GET /wiki", { channel: page.channel }, { person: "emilia" })).page.verified.at;
+  const last = await verifiedAt();
+  await press("Escape");
+  await press("v"); // what is half written is on the screen
+  await Bun.sleep(100);
+  expect([await verifiedAt(), (await written()).includes("more")]).toEqual([last, true]);
   await click(".page-acts button", "Cancel");
   await has(".about .verify");
+  await press("v");
+  await until(async () => await verifiedAt() !== last, "it is verified");
 });
 
 test("the text from before is not verified while somebody else saves the page", async () => {

@@ -102,6 +102,19 @@ test("a page says who edited it and who verified it, and v verifies it", () => {
   data["GET /wiki"].page = page;
 });
 
+test("what is half written in a page is not verified where it is on the screen, and a terminal has what is saved there", () => {
+  app.state.channel = 5;
+  app.state.half = { [center.shown().page.text.id]: { from: 1, written: "half" } };
+  press("v");
+  expect(did).toEqual(['POST /wiki/pages/verify {"channel":5,"from":"2.1"}']);
+  const screen = createCenter({ app, showsHalf: true, edit: async (path) => { did.push(path); }, redraw() {} });
+  screen.press("v");
+  expect(did).toHaveLength(1);
+  app.state.half = {};
+  screen.press("v");
+  expect(did).toHaveLength(2);
+});
+
 test("a page has its chats until they are over", () => {
   const { page } = data["GET /wiki"];
   data["GET /wiki"].page = { ...page, chats: [7, 8, 9] };
