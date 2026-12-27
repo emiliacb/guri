@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
 const at = Date.now();
 const prices = { id: 77, failed: false, text: "Which price do people see first?", questions: [
   { text: "Which price do people see first?", why: "It changes the order of the page.", many: false, options: [{ title: "Month", note: "What most pages do" }, { title: "Year" }] },
@@ -168,4 +168,12 @@ test("the one that works is stopped or archived in its row", async () => {
   await until(() => answers.length === 1);
   expect(answers.pop()).toEqual({ channel: guri.channelId("guri/emilia/header") });
   expect(errors).toEqual([]);
+});
+
+test("the agents have the same air above and below at every width, and no line is over the folded chats", async () => {
+  const air = () => value('(() => { const tabs = document.querySelector("#right .tabs").getBoundingClientRect(), agent = document.querySelector("#right .agent").getBoundingClientRect(); return [agent.top - tabs.top, tabs.bottom - parseFloat(getComputedStyle(document.querySelector("#right .tabs")).borderBottomWidth) - agent.bottom, getComputedStyle(document.querySelector("#right .archive")).borderTopWidth]; })()');
+  for (const width of [1400, 900]) {
+    await cdp("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false });
+    await until(async () => JSON.stringify(await air()) === '[6,6,"0px"]', () => `the air at ${width}`);
+  }
 });
