@@ -95,6 +95,28 @@ test("any channel can be a favorite, in the order of the person, and one that th
   await close(guri);
 });
 
+test("a change starts from what somebody wrote by hand in the file since it was read", async () => {
+  const guri = createGuri();
+  const path = join(guri.dir, "config.json");
+  const ids = ["one", "two"].map((name) => guri.create(name, "emilia"));
+  const write = (mine) => writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), sidebars: { emilia: mine } }));
+  write({ favorites: [ids[0]], places: { hidden: [["direct"]] } });
+  await ask(guri, "PATCH /channels/:channel", { channel: String(ids[1]), favorite: true });
+  expect(guri.config.sidebars.emilia.favorites).toEqual(ids);
+  write({ places: { hidden: [["direct"]] } });
+  await ask(guri, "PATCH /sidebars", { part: "channels", folded: true });
+  expect(guri.config.sidebars.emilia.places).toMatchObject({ hidden: [["direct"]], folded: { channels: true } });
+  await close(guri);
+});
+
+test("favorites that are not a list do not stop guri from opening", async () => {
+  const dir = createData();
+  writeFileSync(join(dir, "config.json"), JSON.stringify({ defaults: {}, talks: { ana: { 3: { pinned: true } } }, sidebars: { ana: { favorites: 5 } } }));
+  const guri = createGuri(dir);
+  expect(guri.config.sidebars.ana.favorites).toEqual([5, 3]);
+  await close(guri);
+});
+
 test("what was pinned is in the favorites when guri opens, once and in its order, with a copy of the file", async () => {
   const dir = createData();
   const path = join(dir, "config.json");
