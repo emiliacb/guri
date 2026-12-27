@@ -1,4 +1,5 @@
 /** A sidebar: its tabs, and what the one on the screen shows, with what each row has inside below it. It only draws what createNavigation() says, and tells it what the mouse does. */
+import { HOLD_MS, canPin } from "/ui.js";
 import { createAgents } from "./agents.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
@@ -57,12 +58,12 @@ const SECTIONS = [
 export const newsDot = () => Object.assign(element("span", "news"), { role: "img", ariaLabel: "Something new" });
 
 function channelNode() {
-  return element("div", "row channel", button("open", "open", element("span", "lead"), element("span", "name"), element("small", "about")), element("span", "acts"), newsDot());
+  return element("div", "row channel", button("open", "open", element("span", "lead"), element("span", "name"), element("small", "about")), Object.assign(element("span", "pin", icon("pin", { size: 12 })), { role: "img", ariaLabel: "Pinned" }), element("span", "acts"), newsDot());
 }
 
 function updateChannel(node, row, app) {
   const { title, actions = [], view, more, depth = 0, unfolded, name: place } = row;
-  const [open, acts, dot] = node.children;
+  const [open, , acts, dot] = node.children;
   const hasNews = Boolean(row.unseen > 0 || (row.news && !unfolded));
   const text = row.text ?? "";
   const name = view || depth ? title : title.replace(/^[@#]/, ""); // the icon says it
@@ -73,6 +74,7 @@ function updateChannel(node, row, app) {
   open.title = [name, text].filter(Boolean).join(" · ");
   node.style.setProperty("--depth", depth);
   node.classList.toggle("nested", depth > 0);
+  node.classList.toggle("pinned", Boolean(row.pinned));
   node.classList.toggle("unseen", hasNews);
   dot.hidden = !hasNews;
   if (isNew(node, "acts", [actions, view, more, row.empty, phone.matches])) acts.replaceChildren(
@@ -259,10 +261,10 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   }
 
   function ask(event) {
+    if (letGo()) return event.preventDefault();
     const { row } = event.target.closest(".row") ?? {};
     if (!row || row.page || row.naming || row.empty || row.header) return;
     event.preventDefault();
-    held = undefined;
     on.menu(row, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
   }
 
@@ -277,9 +279,23 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
   rows.addEventListener("pointerdown", ({ button: pressed, pointerType, target, clientY, pointerId }) => {
     const node = target.closest(".row");
     dropped = false;
-    if (pressed || pointerType === "touch" || !node || node.row.view || node.row.page || node.row.naming || (node.row.name.startsWith("@") && !node.row.depth)) return; // a finger moves the list
+    if (pressed || pointerType === "touch" || !node || node.row.view || node.row.page || node.row.naming || node.row.empty) return; // a finger moves the list
     held = { node, y: clientY, pointerId };
   });
+  /** Over the title of the private conversations for a while, letting it go pins it. */
+  function holdOver(isOver) {
+    if (isOver === Boolean(held.timer)) return;
+    const { classList } = held.node;
+    clearTimeout(held.timer);
+    held.pins = false;
+    held.timer = isOver ? setTimeout(() => {
+      held.pins = true;
+      classList.add("pins");
+    }, HOLD_MS) : undefined;
+    classList.toggle("holding", isOver);
+    classList.remove("pins");
+  }
+
   rows.addEventListener("pointermove", ({ clientY }) => {
     if (!held || (held.index === undefined && Math.abs(clientY - held.y) < DRAGGED)) return;
     if (held.index === undefined) {
@@ -288,18 +304,22 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     }
     const all = placed();
     const below = all.findIndex((one) => one !== held.node && one.getBoundingClientRect().top + one.offsetHeight / 2 > clientY);
-    held.index = below < 0 ? all.length : below;
+    const isThere = Math.abs(clientY - held.y) < held.node.offsetHeight / 2; // still in its own place
+    held.index = isThere ? all.indexOf(held.node) : below < 0 ? all.length : below;
     held.node.classList.add("dragged");
+    const title = canPin(held.node.row) && !held.node.row.pinned && [...rows.children].find(({ row }) => row.section === "direct").getBoundingClientRect();
+    holdOver(Boolean(title) && clientY >= title.top && clientY < title.bottom);
     held.node.style.transform = `translateY(${clientY - held.y}px)`;
     for (const [i, one] of all.entries()) {
-      one.classList.toggle("before", i === held.index);
-      one.classList.toggle("after", i === all.length - 1 && held.index === all.length);
+      one.classList.toggle("before", !held.timer && i === held.index && one !== held.node);
+      one.classList.toggle("after", !held.timer && i === all.length - 1 && held.index === all.length);
     }
   });
 
   function letGo() {
-    const { node, index } = held ?? {};
+    const { node, index, pins } = held ?? {};
     const next = placed()[index]?.row;
+    if (held) holdOver(false);
     held = undefined;
     if (index === undefined) return undefined;
     const go = glide(new Map([[node, node]]));
@@ -307,12 +327,12 @@ export function createSidebar({ where, tabs, list, app, navigation, on }) {
     node.style.transform = "";
     go(new Map([[node, node]]));
     for (const one of placed()) one.classList.remove("before", "after");
-    return { row: node.row, index: next ? shown.rows.indexOf(next) : shown.rows.length };
+    return { row: node.row, pins, index: next ? shown.rows.indexOf(next) : shown.rows.length };
   }
   rows.addEventListener("pointerup", () => {
-    const { row, index } = letGo() ?? {};
+    const { row, ...at } = letGo() ?? {};
     dropped = row !== undefined;
-    if (dropped) navigation.click(where, row.id, { index });
+    if (dropped) navigation.click(where, row.id, at);
     on.redraw();
   });
   rows.addEventListener("pointercancel", () => {

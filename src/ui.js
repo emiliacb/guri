@@ -24,7 +24,7 @@ export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withTasks } from "./jobs.js";
 export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
-export { optionsHere } from "./options.js";
+export { HOLD_MS, canPin, optionsHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { colorOf, isAgent } from "./who.js";
 export { PIXELS, widthsOf } from "./widths.js";

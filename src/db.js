@@ -143,8 +143,7 @@ export class Db {
   statuses = () => this.sql("SELECT name, key, pinned, collapsed FROM statuses ORDER BY pinned DESC, position");
 
   /** Puts one before another, or at the end, and numbers them all again. */
-  place(table, key, before) {
-    const rows = { channels: this.channelRows, agents: this.agents, statuses: this.statuses }[table]();
+  place(table, key, before, rows = { channels: this.channelRows, agents: this.agents, statuses: this.statuses }[table]()) {
     const others = rows.map((row) => row[KEYS[table]]).filter((other) => other !== key);
     const at = others.indexOf(before);
     others.splice(at < 0 ? others.length : at, 0, key);
