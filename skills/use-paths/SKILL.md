@@ -83,7 +83,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PUT /channels/:channel/members/:name | person, bot | Only themselves |
 | PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before. For a task the status `to do`, `in progress`, `blocked` or `done` puts it in that column of the board until something new happens in it, and an empty one takes that away. `done` says that its goal was met: its agent stops, and what waits for it starts. Another column opens again one that was done, without starting its agent |
 | GET /channels/:channel/log | person, bot | As the one of a message |
-| PUT /channels/:channel/alerts | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one |
+| PUT /channels/:channel/subscription | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one. With agent it is which messages that agent gets there, for everybody: `all`, `mentions`, the ones that name it, which is what it has without a level, or `nothing`. In a private channel a bot cannot do it, only a person in its options. `agents` has the one of each agent |
 | GET /statuses | person | The ones that group the channels and the agents |
 | PUT /statuses/:name | person, bot | Any of pinned, collapsed, key, rename, before |
 | DELETE /statuses/:name | person | |
@@ -114,6 +114,8 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
 | agent/machines | code | What the machine of each bot does |
 | agent/machines/refresh | plugin | That it changed |
+| agent/working | plugin | The agents that are in a turn, each with its channel |
+| plugin/notice | plugin | text. Tells the owner of something that they have to know of |
 | model/ask | code | model, system, messages, tools, effort, maxTokens, seconds. The next step, from the provider or the agent that has the model |
 | provider/<name>/ask, agent/<name>/ask | code | The same, with its key or the account of who asks |
 | provider/<name>/account, agent/<name>/account | code | text. Returns the account as it is saved |
@@ -126,7 +128,7 @@ A channel can be its id, its path, or @name for the private conversation with th
 
 A message whose text changed has in `edited` the `author` and the `at` of the last change, and how many `versions` there are.
 
-A channel that is a task has it in `task`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `waiting` or `done`, the `step` where it is, `since` when, the tasks that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. TaskRow in src/tasks.js says it.
+A channel that is a task has it in `task`: its `agent`, who opened it in `by` and `from` where, its `state`, `needs`, `working`, `todo`, `waiting`, `stopped`, `done` or `archived`, the `step` where it is, `since` when, the tasks that it `waits` for, the time that it waits `until`, its `result`, and what it `needs` from the person. TaskRow in src/tasks.js says it.
 
 `GET /events` is a stream of server-sent events, with only what the person can read. First `hello`, with `person`, `owner`, `master`, `screen`, the number of this stream, and `last`, then every row that they see and `ready`. From then on:
 

@@ -158,7 +158,7 @@ test("the arrows go to the channels, and Enter opens the chosen one", async () =
 test("the field over everything finds a channel, and creates one", async () => {
   await press("search");
   expect(desktop.focus()).toBe("find");
-  expect(desktop.nodes().find(({ key: name }) => name === "finder").over).toMatchObject({ key: "search", side: "top", gap: -32 });
+  expect(desktop.nodes().find(({ key: name }) => name === "finder").over).toMatchObject({ key: "search", side: "bottom", align: "end" });
   await write("termi");
   await key("enter");
   await until(() => said("title") === "#terminal");

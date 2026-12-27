@@ -158,7 +158,7 @@ test("a task starts when the ones that it waits for end, or when a person writes
   const first = idOf(guri, "helper/emilia/one");
   await open(guri, [{ name: "two", waits: [first] }, { name: "three", waits: [first] }, { name: "wrong", waits: [99] }]);
   expect(JSON.stringify(guri.find("m.content ->> '$.failed' IS NOT NULL").map(({ content }) => content))).toContain("99 is not a task");
-  expect(taskOf(guri, "helper/emilia/two")).toMatchObject({ state: "waiting", step: "After one", waits: [first] });
+  expect(taskOf(guri, "helper/emilia/two")).toMatchObject({ state: "todo", step: "After one", waits: [first] });
   write(guri, "start now", "helper/emilia/three");
   await rest();
   expect(taskOf(guri, "helper/emilia/three").state).toBe("needs");
@@ -288,7 +288,7 @@ test("what waits for a task that was archived and not done asks the person, and 
   const count = () => provider.requests.length;
 
   archive("@helper/one");
-  expect(taskOf(guri, two)).toMatchObject({ state: "waiting", step: "After slow", waits: [idOf(guri, "helper/emilia/slow")] });
+  expect(taskOf(guri, two)).toMatchObject({ state: "todo", step: "After slow", waits: [idOf(guri, "helper/emilia/slow")] });
   slow.resolve([call("task/done", {})]);
   await settle(guri);
   const before = count();
@@ -296,7 +296,7 @@ test("what waits for a task that was archived and not done asks the person, and 
 
   write(guri, "wait, I need it", one);
   await settle(guri);
-  expect(taskOf(guri, two)).toMatchObject({ state: "waiting", step: "After one" });
+  expect(taskOf(guri, two)).toMatchObject({ state: "todo", step: "After one" });
   archive("@helper/one");
   await settle(guri);
   expect(count()).toBe(before + 1);
@@ -307,7 +307,7 @@ test("what waits for a task that was archived and not done asks the person, and 
   expect(count()).toBe(before + 2);
   expect(JSON.stringify(provider.requests.at(-1).messages)).toContain('\\"helper/emilia/one\\":\\"archived, and not done\\",\\"helper/emilia/slow\\":\\"done\\"');
 
-  expect(taskOf(guri, "helper/emilia/big").step).toBe("After part");
+  expect(taskOf(guri, "helper/emilia/big").step).toBe("Waiting for part");
   archive("@helper/part");
   expect(taskOf(guri, "helper/emilia/big").needs.text).toBe("on its way");
   close(guri);
@@ -318,7 +318,7 @@ test("an agent that waits for the tasks that it opened says it, and one that a p
   provider.at = { "helper/emilia/big": [[call("POST /tasks", { goal: "part", text: "a part", agent: "guri" })], "it is on its way", "all done"], "guri/emilia/part": [new Promise(() => {})] };
   await open(guri, [{ name: "big" }]);
   await until(() => taskOf(guri, "guri/emilia/part")?.state === "working" && taskOf(guri, "helper/emilia/big").state === "waiting");
-  expect(taskOf(guri, "helper/emilia/big")).toMatchObject({ step: "After part", waits: [idOf(guri, "guri/emilia/part")] });
+  expect(taskOf(guri, "helper/emilia/big")).toMatchObject({ step: "Waiting for part", waits: [idOf(guri, "guri/emilia/part")] });
   guri.call("DELETE /channels/:channel/turn", { channel: idOf(guri, "guri/emilia/part") }, person);
   await until(() => taskOf(guri, "guri/emilia/part").step === "Stopped by emilia");
   close(guri);
@@ -516,7 +516,7 @@ test("a task that is put in a column stays there until something new happens, an
   write(guri, "end it", "helper/emilia/one");
   await rest();
   move("one", "in progress"); // out of Done, and it is not over anywhere
-  expect([at("one"), taskOf(guri, "helper/emilia/one").step]).toEqual([["in progress", "waiting"], "Open again"]);
+  expect([at("one"), taskOf(guri, "helper/emilia/one").step]).toEqual([["in progress", "stopped"], "Open again"]);
   const count = provider.requests.length;
   guri.pump();
   await rest();

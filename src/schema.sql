@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS statuses (
 INSERT OR IGNORE INTO statuses (name, pinned, position) VALUES ('working', 1, 0);
 
 -- Where people and bots talk. There are two kinds, and only the path tells which one it is:
---   terminal, terminal/trip        a channel. A bot only gets the messages that name it with an @.
+--   terminal, terminal/trip        a channel. A bot only gets the messages that name it with an @, or all of them if its level in the table seen says so.
 --   guri/emilia, guri/emilia/trip  a private conversation, because the first two names are agents. The bot answers everything.
 --                                  On the screen of emilia they are @guri and @guri/trip.
 -- A channel is also a task: that is what the status, the goal and the deadline are for.
@@ -153,7 +153,7 @@ CREATE TABLE IF NOT EXISTS messages (
   read INTEGER REFERENCES messages(id)
 );
 
--- What each person has in each channel, or in 0, which is for all the ones where they have nothing seen: what was already there when they
+-- What each person or bot has in each channel, or in 0, which is for all the ones where they have nothing seen: what was already there when they
 -- arrived is not new for them. The private conversations have no row of who is in them, because their path says it.
 CREATE TABLE IF NOT EXISTS seen (
   agent TEXT NOT NULL REFERENCES agents(name) ON UPDATE CASCADE,
@@ -164,6 +164,9 @@ CREATE TABLE IF NOT EXISTS seen (
   -- What they want to be notified of there and in the ones inside, except for the ones with a level of their own: all, every new message;
   -- mentions, only when somebody names them, or when a bot answers what they asked or could not do it; or nothing, which still counts
   -- what is new. With none above either it is all in a private conversation and mentions in a channel.
+  -- For a bot, which messages it gets, and message is the last one when that was chosen: with all it gets every one after it, with mentions
+  -- only the ones that name it, and with nothing none. Without one it is mentions if it is in the bots of config.json for that channel. A
+  -- private channel does not take the one of the channel above, and in a private conversation a bot has none, because it gets everything.
   level TEXT,
   -- 1 if they joined it. Being in one is being in the ones inside, except for the private ones.
   joined INTEGER NOT NULL DEFAULT 0,

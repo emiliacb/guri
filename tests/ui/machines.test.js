@@ -48,7 +48,7 @@ test("the terminal says what a machine does in the place of the work, and in a q
   await sees("the answer");
   expect(shown()).not.toContain("computer");
   await does("asleep");
-  await sees("The computer of guri is asleep. It wakes up when you write to @guri");
+  await sees("The computer of guri is asleep. It wakes up when it has to run something");
   await does("waking");
   await sees("Waking up the computer of guri · ");
   await does("failed", { text: "there is no\x1b[2J money" });
@@ -82,7 +82,7 @@ test("the page says it in the same words and places", async () => {
   await says("one more answer");
   expect(await text()).not.toContain("computer");
   await does("asleep");
-  await says("The computer of guri is asleep. It wakes up when you write to @guri");
+  await says("The computer of guri is asleep. It wakes up when it has to run something");
   await shot("machine-asleep");
   await does("failed", { text: "there is no <b>money</b>" });
   await says("The computer of guri did not start: there is no <b>money</b>");
