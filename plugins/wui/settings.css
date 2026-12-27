@@ -43,13 +43,18 @@ a.value { text-decoration-color: var(--strong); text-underline-offset: 3px; }
 .writing > .control, .writing .written { display: none; }
 .writes { display: grid; flex: 1 0 100%; gap: 8px; }
 .writes .buttons { margin: 0; }
+.saves { display: flex; flex: none; gap: 8px; }
 .fits { display: flex; flex: 1; gap: 4px; min-width: 0; margin: -3px; padding: 3px; overflow-x: auto; scrollbar-width: none; } /* the shadow of a button is not cut */
 .fits .button { flex: none; }
 .fits [aria-selected="true"] { border-color: var(--accent); }
-.writes textarea { --most: calc(14lh + 20px); width: 100%; min-height: min(calc(var(--rows) * 1lh + 20px), var(--most)); padding: 9px 11px; border: 1px solid var(--strong); border-radius: 9px; outline: 0; resize: vertical; field-sizing: content; background: var(--back); color: var(--text); font: inherit; caret-color: var(--accent); }
-@supports (field-sizing: content) { .writes textarea { max-height: var(--most); resize: none; } } /* it grows with what is written */
+.writes textarea { width: 100%; padding: 0; border: 0; outline: 0; resize: vertical; field-sizing: content; background: none; color: var(--text); font: inherit; caret-color: var(--accent); }
+.writes:not(.part *) textarea { --most: calc(14lh + 20px); min-height: min(calc(var(--rows) * 1lh + 20px), var(--most)); padding: 9px 11px; border: 1px solid var(--strong); border-radius: 9px; background: var(--back); }
+@supports (field-sizing: content) { /* it grows with what is written */
+  .writes textarea { resize: none; }
+  .writes:not(.part *) textarea { max-height: var(--most); }
+}
 [data-phone] .writes textarea { --most: 40dvh; } /* so it fits over the keyboard */
-.writes textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.writes:not(.part *) textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 
 /* One of a list, with its options below. */
 .item-box + :is(.item-box, .setting), .setting + .item-box { border-top: 1px solid var(--line); }

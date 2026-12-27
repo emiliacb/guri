@@ -161,7 +161,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
       ...(page?.outline ?? []).map((_, i) => ({ id: `heading ${i}`, does: [{ title: "goes to it", run: () => { at = `heading ${i}`; } }] })),
       ...(page ? [
         { id: TEXT, message: page.text, does: [
-          { title: page.body.text ? "changes the page" : "writes the page", key: "e", run: () => change(page.text) },
+          { title: "edits", key: "e", run: () => change(page.text) },
           ...(page.body.text ? [{ title: "copies it", key: "c", run: () => copy(page.body.text) }] : []),
           ...(page.body.edited ? [{ title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: page.body.id }, now: page.body.text, title: `Changes of ${page.title}`, restore: (text) => restore(page.text, text) }) }] : []),
         ] },

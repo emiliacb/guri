@@ -48,3 +48,11 @@ test("the tasks that one opened in a row are one card, with how many are done", 
 test("a clock has seconds, and then minutes", () => {
   expect([lasted(-5), lasted(59_999), lasted(65_000), lineOf({ state: "working" })]).toEqual(["0s", "59s", "1m 05s", ""]);
 });
+
+test("what waits has the next one to start first, whatever the order of its channels, also with one agent", () => {
+  const waiting = (id, name, waits) => place(id, name, { state: "waiting", waits });
+  const chain = [waiting(24, "@guri/rubric", [23]), waiting(23, "@claude/draft", [22]), waiting(22, "@guri/outline", [21]), place(21, "@guri/research", { state: "working", waits: [] })];
+  const titles = (shown) => workOf(chain, agents, shown).rows.filter(({ part }) => part === "waiting").map(({ title }) => title);
+  expect(titles()).toEqual(["outline", "draft", "rubric"]);
+  expect(titles({ only: "guri" })).toEqual(["outline", "rubric"]);
+});
