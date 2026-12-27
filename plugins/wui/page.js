@@ -237,6 +237,7 @@ function openChat(app) {
     header, goal, app, navigation,
     on: {
       side: sides.toggle,
+      search: (from) => goTo(from, ""),
       menu(id, from) {
         showMenu(app.titleOf(id), id, from, from, { rename: () => top.rename(id) });
       },

@@ -192,6 +192,19 @@ test("on a phone everything to press is big enough, and nothing is out of the pa
   await has("#right", "Nothing needs you.");
 });
 
+test("on a phone a button at the top opens the search, which a wide page has in its sidebar", async () => {
+  await gone('#header [aria-label="Go to or create…"]');
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await tap('#header [aria-label="Go to or create…"]');
+  await tap(".places .option", "from the title");
+  await opens("#from the title");
+  await gone(".places");
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await has("#left .me");
+});
+
 test("the person leaves from their menu", async () => {
   await click(".me");
   await click(".menu .item", "Log out");
