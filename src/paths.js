@@ -9,6 +9,7 @@
  * never from the input, and each path checks what they can do: what a person reads and changes is decided here, never by a screen.
  * A path without `by` spends or gives what is not of who asks, like a key or an account, so only code can run it.
  */
+import { botReaches } from "./agent-api.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { commandOf } from "./bash.js";
@@ -86,8 +87,28 @@ export function createPaths(guri) {
   /** Who asks a bot can be another bot, which has nobody to notify. */
   const needPerson = ({ person }) => { if (!person || guri.agent(person).model) throw new Fatal("only a person can ask for that", 403); };
 
-  /** What a bot can use, except the path that does it. */
-  const reached = () => [...guri.paths.values()].filter(({ path, by }) => by?.includes("bot") && path !== "path/call");
+  const reached = () => [...guri.paths.values()].filter(botReaches);
+
+  /** The last messages that a bot can read in a channel. */
+  function recent(channel, who) {
+    const path = reach(channel, who);
+    if (!guri.visible(who.bot, guri.channelPath(who.channel)).includes(path)) throw new Error(`you cannot use ${path} here`);
+    const from = guri.channelId(path);
+    const isHeard = from === who.channel ? heardAlone(guri, who, who.work.rows) : undefined;
+    return (isHeard ? ALONE : "") + (guri.recent(from, who.work.rows[0].id, isHeard) || "Nothing.");
+  }
+
+  /** The old ones that have some words, in all that a bot can use here. */
+  function recall(wanted, { channel, bot, work }) {
+    const visible = guri.visible(bot, guri.channelPath(channel));
+    const words = String(wanted).toLowerCase().split(/\s+/).filter(Boolean);
+    const isHeard = heardAlone(guri, { bot, channel }, work.rows);
+    const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
+      .filter((row) => visible.includes(row.path) && (!isHeard || isHeard(row)))
+      .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
+
+    return (isHeard ? ALONE : "") + (found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.");
+  }
 
   /** A picture is of its person, or of a bot, but a bot only changes its own and the ones of the bots that it created. */
   function needPicture(name, { person, bot, tool }) {
@@ -142,8 +163,12 @@ export function createPaths(guri) {
       by: "guest person bot", slash: "help", as: "help", params: ["under?"], help: "this list, or only what has a word in its path, like channels",
       tool: { help: "every path that guri and its plugins have: who can use it, what it takes and what it does. With under only the ones that have it in their path, like channels" },
       /** It also reads them again, so a screen that opens finds what the plugins say now. Before logging in it only gives what a guest can reach. */
-      run({ under }, { person, tool }) {
+      run({ under }, { person, tool, api }) {
         if (person || tool) guri.readPaths();
+        if (api) return { text: reached().filter(({ path }) => path !== "bash/run" && (!under || path.includes(under))).map((one) => {
+          const { path, call, help = "", params = [] } = { ...one, ...one.tool }; // what it says to a bot
+          return `${path.includes(" ") ? path : `POST /${path}`} ${call ?? `{${params.join(", ")}}: ${help}`}`;
+        }).join("\n") };
         const chosen = [...guri.paths.values()].filter(({ path, by }) => (!under || path.includes(under)) && (person || tool || by?.includes("guest")));
         const direct = chosen.filter(({ direct, by }) => direct && (by.includes("person") || person === guri.owner())).map(({ direct, help }) => `/${direct}  ${help}`);
         const commands = person ? [...guri.usable("person").filter((one) => chosen.includes(one)).map(({ slash, params = [], help }) => `/${[slash, ...params].join(" ")}  ${help}`), ...direct] : [];
@@ -226,8 +251,12 @@ export function createPaths(guri) {
       },
     },
     "GET /messages": {
-      by: "person", params: ["channel?", "after?", "before?", "q?"], help: `the messages that you can read, of a channel or of all of them, oldest first: the last ${PAGE}, or the ones after or before an id, or the ones that have q in their text`,
-      run({ channel, after, before, q }, { person }) {
+      by: "person bot", as: "read", params: ["channel?", "after?", "before?", "q?"],
+      tool: { params: ["channel?", "q?"], help: "Reads the last messages of a channel, like terminal/trip, or of the one where you are if you do not say which. With q it looks for words in the old messages that can be used here, also the ones before a summary." },
+      help: `the messages that you can read, of a channel or of all of them, oldest first: the last ${PAGE}, or the ones after or before an id, or the ones that have q in their text`,
+      run({ channel, after, before, q }, who) {
+        if (who.tool) return q ? recall(q, who) : recent(channel, who);
+        const { person } = who;
         const id = channel && guri.enter(channel, person);
         const seen = seenBy(guri, person);
         if (q) return seen.search(q, { channel: id, after: Number(after) || undefined, before: Number(before) || undefined, most: PAGE });
@@ -425,7 +454,7 @@ export function createPaths(guri) {
         if (!tool) return seenBy(guri, person).rows.channel;
         const visible = guri.visible(bot, guri.channelPath(channel));
         const channels = guri.channelsOf(starter).map((row) => ({ ...row, progress: guri.chats.ownOf(row.id, who), notifies: guri.attention.levelOf(starter, row.path), agents: guri.attention.agentsIn(row.path) })).filter(({ path, progress }) => progress || visible.includes(path));
-        return JSON.stringify({ statuses: listStatuses(), channels });
+        return { statuses: listStatuses(), channels };
       },
     },
     "GET /channels/:channel": {
@@ -512,29 +541,6 @@ export function createPaths(guri) {
       },
     },
 
-    "message/recall": {
-      by: "bot", as: "recall", params: ["words"], help: "Looks for words in the old messages that can be used here, also the ones before a summary.",
-      run({ words: wanted }, { channel, bot, work }) {
-        const visible = guri.visible(bot, guri.channelPath(channel));
-        const words = wanted.toLowerCase().split(/\s+/).filter(Boolean);
-        const isHeard = heardAlone(guri, { bot, channel }, work.rows);
-        const found = guri.find("m.id < ? AND m.content ->> '$.text' <> ''", work.rows[0].id)
-          .filter((row) => visible.includes(row.path) && (!isHeard || isHeard(row)))
-          .filter((row) => words.some((word) => row.content.text.toLowerCase().includes(word)));
-
-        return (isHeard ? ALONE : "") + (found.slice(-20).map((row) => cut(label(guri.quotes.whole(row), true), 500)).join("\n") || "Nothing.");
-      },
-    },
-    "message/read": {
-      by: "bot", as: "read", params: ["channel?"], help: "Reads the last messages of a channel, like terminal/trip, or of the one where you are if you do not say which.",
-      run({ channel }, who) {
-        const path = reach(channel, who);
-        if (!guri.visible(who.bot, guri.channelPath(who.channel)).includes(path)) throw new Error(`you cannot use ${path} here`);
-        const from = guri.channelId(path);
-        const isHeard = from === who.channel ? heardAlone(guri, who, who.work.rows) : undefined;
-        return (isHeard ? ALONE : "") + (guri.recent(from, who.work.rows[0].id, isHeard) || "Nothing.");
-      },
-    },
     "bash/run": {
       by: "bot", as: "bash", params: ["command"], help: "Runs a bash command on the machine and returns its output. Each call starts from scratch in the same folder: a cd does not last until the next one. It is stopped after the seconds that bash_seconds says in the settings; what has to go on running goes in the background, with its output to a file.",
       async run({ command }, who) {

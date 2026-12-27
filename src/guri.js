@@ -180,11 +180,11 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 /**
  * What the path agent/<name>/turn does, if the agent has one: it says how to run its program once for a whole turn, in the machine of the bot, where it uses
- * tools of its own. In `command`, {tools} is the address of the tools of guri, with MCP. Each line that it writes is a JSON, and the path agent/<name>/read gets
+ * tools of its own, and does the rest with the API of guri, at GURI_URL. Each line that it writes is a JSON, and the path agent/<name>/read gets
  * in `line` the ones whose `type` is in `only`, and returns the `blocks` of a step, the `results` of its tools, or the `end`, which is its answer. What it has to
  * remember for the next line it returns in `said`, and gets it back there.
  * @typedef {(request: { account?: string, system: string, messages: ChatMessage[], effort: string, commandSeconds: number }, who: Who) =>
- *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[], callId: string } }} Whole
+ *   { program: { command: string[], input: string, env: Record<string, string>, hide: string[], only: string[] } }} Whole
  */
 /** @typedef {{ text: string, failed?: boolean } & After} Outcome */
 /** @typedef {{ call: ToolCall, row?: Seen }} OpenCall `row` exists once the call has started */
