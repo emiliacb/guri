@@ -1,10 +1,10 @@
-// Rubric 37ee836, MIT (LICENSE). Made by build.js
+// Rubric edf5b0702488a2c0418b9774ba568411289911c1, MIT (LICENSE). Made by build.js
 //! The card of a link that is among other words, seen while the mouse rests on the link.
 use std::time::Duration;
 
 use rune::{Align, Cx, El, PointerEvent, Side, SpringPair, Transition, Tx, Vec2};
 
-use crate::cards;
+use crate::cards::{self, Below};
 use crate::field::{Field, HasField, link_under};
 use crate::style::movement;
 
@@ -50,7 +50,7 @@ pub(crate) fn moved<S: HasField>(state: &mut S, event: PointerEvent, tx: &mut Tx
         field.peek.close();
         field.peek.under = found.and_then(|(link, [_, top, _, height])| {
             let line = field.note.place_of(link.range.start).0;
-            let path = field.card_path(link.range.start, false).filter(|_| !field.shows_marks && field.card_below(line).is_none())?;
+            let path = field.card_path(link.range.start, false).filter(|_| !field.shows_marks && field.cards_below(line).is_empty())?;
             Some(Under { from: link.range.start, path, words: link.target, place: [x, top, 0.0, height] })
         });
     });
@@ -79,7 +79,7 @@ pub(crate) fn draw<S: HasField>(field: &Field, cx: &mut Cx<S>) -> Option<El> {
     let under = field.peek.under.as_ref().filter(|under| field.peek.is_open && field.cards.is_ready(&under.path))?;
     let colors = if cx.system_dark() { theme.dark } else { theme.light };
     let time = SpringPair::new(movement(theme.time_peek), movement(theme.time_peek * 0.75));
-    let card = cards::draw::<S>(field, under.path.clone(), under.words.clone(), &colors, true);
+    let card = cards::draw::<S>(field, Below { path: under.path.clone(), words: under.words.clone(), target: under.words.clone() }, &colors, true);
     let place = rune::el().key(KEY).w(theme.card_width).max_w_full().transition(Transition::scale_anchor(0.97, Vec2::new(0.0, 0.0)).springs(time));
     let place = place.on_hover_change(|state: &mut S, is_inside, _| {
         if !is_inside {

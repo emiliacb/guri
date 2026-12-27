@@ -1,14 +1,16 @@
-/** The conversation: its messages, the work of who answers, and the last question while its answer is read. */
+/** The conversation: its messages and the work of who answers. */
 import { answersOf, blocksOf, dayName, isAgent, machineLines, threadOf, when, withChats, writtenBy } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { createEdits, editsNode, updateEdits } from "./edits.js";
 import { button, element } from "./element.js";
 import { drawQuoted } from "./quoting.js";
 import { icon } from "./icon.js";
-import { isNew, keep } from "./keep.js";
+import { isNew } from "./keep.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { drawTogether } from "./chats.js";
+import { createPagePreviews } from "./previews.js";
+import { createTurns, isAsked } from "./turns.js";
 import { workNode } from "./work.js";
 
 const AT_END = 1; // pixels
@@ -38,7 +40,7 @@ function cardNode({ name, status, count, last }, { who = [], opened = 0, author,
 }
 
 /** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string, together?: any }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, and `together` the chats that it is the first one of */
-function updateMessage(node, message, { again, picked, peek, doing, together }, app) {
+function updateMessage(node, message, { again, picked, peek, doing, together }, app, previews) {
   const { person, author, at, color, thread, content: { system, child, text, images, sticker, quote } } = message;
   const [side, body] = node.children;
   const [who, quoted, words, answers, acts] = body.children;
@@ -47,25 +49,26 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
   node.message = message;
   node.className = "message";
   for (const [kind, is] of Object.entries({ person, again, system: alone, picked })) node.classList.toggle(kind, Boolean(is));
-  if (isNew(node, "who", [author, at, color, again, alone])) {
-    const time = Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
-    side.replaceChildren(again ? time : alone ? "" : faceNode(author, avatar(app, author, "big")));
-    who.replaceChildren(...(again ? [] : [alone ? element("b", "", "guri") : faceNode(author, element("b", "", author)), time, ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])]));
-    who.hidden = again;
+  const headed = !again || isAsked(message); // one that stays at the top says who wrote it, also after another one of the same person
+  if (isNew(node, "who", [author, at, color, again, alone, headed])) {
+    const timeNode = () => Object.assign(element("time", "", timeOf(at)), { dateTime: new Date(at).toISOString(), title: new Date(at).toLocaleString("en-GB") });
+    const face = () => faceNode(author, avatar(app, author, "big"));
+    side.replaceChildren(...(again ? [timeNode(), ...(headed ? [face()] : [])] : alone ? [] : [face()]));
+    who.replaceChildren(...(headed ? [alone ? element("b", "", "guri") : faceNode(author, element("b", "", author)), timeNode(), ...(writtenBy(message) ? [element("small", "quiet", writtenBy(message))] : [])] : []));
+    who.hidden = !headed;
   }
   acts.hidden = Boolean(child);
   drawQuoted(quoted, quote);
   answers.hidden = !thread;
   if (thread && isNew(node, "thread", thread.count)) answers.replaceChildren(icon("message", { size: 13 }), answersOf(thread));
   if (together) drawTogether(words, together, app);
-  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker })));
+  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker }, previews)));
 }
 
 /**
  * @param {object} options
  * @param {HTMLElement} options.scroll
  * @param {HTMLElement} options.thread
- * @param {HTMLElement} options.pinned
  * @param {HTMLElement} options.latest the button that goes to the end
  * @param {any} options.app
  * @param {any} options.navigation
@@ -73,7 +76,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
  * @param {(child: any) => any} options.peek what createPeeks() gives
  * @param {{ stop: () => void, say: (text: string) => void, redraw: () => void, close: () => void, write: () => void }} options.on `close` gives the keys back to the field, and `write` too, although it opens the keyboard of a phone
  */
-export function createThread({ scroll, thread, pinned, latest, app, navigation, work, peek, on }) {
+export function createThread({ scroll, thread, latest, app, navigation, work, peek, on }) {
   const { state } = app;
   const empty = element("div", "empty");
   const messages = element("div", "messages");
@@ -84,6 +87,8 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   let shown; // the channel on the screen
   let working;
   let found = navigation.center.found();
+
+  const turns = createTurns(scroll, messages);
 
   thread.append(empty, messages, machines);
 
@@ -109,14 +114,28 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     ]));
   }
 
-  const nodes = () => [...messages.children].filter(({ message }) => message);
+  const nodes = () => [...messages.querySelectorAll(".message")].filter(({ message }) => message);
 
   /** The first message that can be seen, and where. New things above it, like an answer that arrives late, do not move it. */
   function anchor() {
     const top = scroll.getBoundingClientRect().top;
-    const node = nodes().find((one) => one.getBoundingClientRect().bottom > top);
+    const node = nodes().find((one) => !one.classList.contains("stuck") && one.getBoundingClientRect().bottom > top); // a stuck one stays where it is, whatever is above
     return node && { node, at: node.getBoundingClientRect().top };
   }
+
+  /** Something in the conversation gets another height. What is above the screen moves nothing in it, and who is at the end stays there. */
+  function hold(node, change) {
+    // Also what is in the message that stays is above all that is read, though it is seen at the top.
+    const isAbove = node.getBoundingClientRect().bottom <= scroll.getBoundingClientRect().top || Boolean(node.closest(".message.stuck"));
+    const { scrollTop } = scroll;
+    change();
+    if (!node.isConnected || !scroll.clientHeight) return;
+    if (state.scroll > AT_END && !isAbove) {
+      scroll.scrollTop = scrollTop;
+      state.scroll = Math.max(0, scroll.scrollHeight - scroll.clientHeight - scrollTop);
+    } else scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight - (state.scroll ?? 0);
+  }
+  const previews = createPagePreviews(app).inMessages(scroll, hold);
 
   function howOf({ message, again, chats, text }) {
     const { child } = message.content;
@@ -138,8 +157,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     const list = app.messages(state.channel).filter(({ id }) => !queued.has(id)).map((message) => ({ ...message, waiting: false }));
     const blocks = blocksOf(withChats(threadOf(list, Boolean(doing))), Boolean(doing));
     drawEmpty(!blocks.length && !queued.size);
-    keep(messages, blocks, {
-      key: ({ key }) => key,
+    turns.draw(blocks, {
       make({ type, at }) {
         if (type === "message" || type === "chats") return messageNode();
         if (type === "reply") return element("article", "message reply", element("div", "side"), element("div", "body", element("div", "who"), line.node));
@@ -149,7 +167,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
         const { type, message, chats } = block;
         if (message) {
           node.chats = chats;
-          updateMessage(node, message, howOf(block), app);
+          updateMessage(node, message, howOf(block), app, previews);
           updateEdits(node.querySelector(".edits"), message, app);
         }
         if (type !== "reply" || !isNew(node, "who", [doing.bot, doing.color])) return;
@@ -164,13 +182,13 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     else scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight - (state.scroll ?? 0);
     shown = state.channel;
     if (found !== navigation.center.found()) showFound(messages.querySelector(".chosen"));
-    else if (isNew(messages, "chosen", chosen)) messages.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
+    else if (isNew(messages, "chosen", chosen)) turns.reveal(messages.querySelector(".chosen"), "nearest");
     follow();
   }
 
   function showFound(node) {
     found = navigation.center.found();
-    node?.scrollIntoView({ block: "center" });
+    turns.reveal(node, "center");
     state.scroll = Math.max(0, scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop); // when it comes from home the thread gets its height after this, and goes where this says
     node?.querySelector(".body").animate([{ background: "var(--selected)" }, { background: "var(--selected)", offset: 0.4 }, { background: "transparent" }], 1_400);
   }
@@ -199,16 +217,10 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
     if (isNew(machines, "lines", lines)) machines.replaceChildren(...lines.map((text) => element("p", "", text)));
   }
 
-  /** The last message of a person that starts above the screen stays at the top, and the way to the end stays below. */
+  /** The message that stays at the top, and the way to the end below. */
   function follow() {
-    const top = scroll.getBoundingClientRect().top;
-    const asked = nodes().filter(({ message }) => message.person && !message.content.child).findLast((node) => node.getBoundingClientRect().top < top - 4);
     latest.hidden = !(state.scroll > scroll.clientHeight / 2);
-    pinned.hidden = !asked;
-    if (pinned.hidden) return;
-    pinned.message = asked;
-    const { author, color, content } = asked.message;
-    if (isNew(pinned, "message", [author, color, content.text])) pinned.replaceChildren(avatar(app, author), element("span", "", content.text));
+    turns.follow();
   }
 
   let height = scroll.clientHeight;
@@ -220,12 +232,18 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
   });
   new ResizeObserver(() => {
     height = scroll.clientHeight;
+    turns.resized();
     scroll.scrollTop = scroll.scrollHeight - height - (state.scroll ?? 0);
   }).observe(scroll);
-  pinned.addEventListener("click", () => pinned.message.scrollIntoView({ block: "center" }));
   latest.addEventListener("click", () => { scroll.scrollTop = scroll.scrollHeight; });
+  thread.addEventListener("focusin", ({ target }) => {
+    const stuck = target.matches(":focus-visible") && target.closest(".message.stuck");
+    if (stuck) turns.reveal(stuck, "nearest"); // what has the keys can be in the part of it that is not seen
+  });
   thread.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
+    const stuck = !pressed && !target.closest("a") && target.closest(".message.stuck");
+    if (stuck && getSelection().isCollapsed) turns.reveal(stuck, "center");
     if (!pressed || clickEdits(pressed, pressed.closest(".message")?.message)) return;
     if (pressed.act === "profile") {
       navigation.center.openProfile(pressed.who);

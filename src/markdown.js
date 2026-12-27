@@ -5,7 +5,7 @@
  * The browser loads this file too, so it cannot use anything of Bun.
  */
 
-/** @typedef {{ text: string, bold?: true, italic?: true, strike?: true, code?: true, href?: string }} Span the text can have line breaks */
+/** @typedef {{ text: string, bold?: true, italic?: true, strike?: true, code?: true, href?: string, bare?: true, preview?: true }} Span the text can have line breaks. A link is `bare` if it is only an address, which a page shows as a text, and a `preview` if it is written as ![words](address) */
 /** @typedef {{ mark: string, apart: boolean, blocks: Block[] }} Item its mark is "•", a number as it was written, or a box: ☐ or ☑ */
 /**
  * With `apart` there was an empty line above it. The first row of a table is its head.
@@ -21,7 +21,7 @@ const KNOWN = 1_000; // texts that are not parsed again
 
 // ─── Inside a line ───────────────────────────────────────────────────────────────────────────────
 
-const MARK = /(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)|(?<!\\)(?:\\\\)+(?=\])|\\[*_`~[\]#]|`+|!?\[|\]|[*_~]+|(?<![\p{L}\p{N}])(?:https?:\/\/|mailto:)[^\s<>"`]+/gisu; // a code goes to the first ` that are as many, and a ] after a \\ is not escaped
+const MARK = /(?<!`)(`+)(?!`)(.*?[^`])\1(?!`)|(?<!\\)(?:\\\\)+(?=\])|\\[*_`~[\]#]|`+|!?\[|\]|[*_~]+|<(?:https?:\/\/|mailto:)[^\s<>]+>|(?<![\p{L}\p{N}])(?:https?:\/\/|mailto:)[^\s<>"`]+/gisu; // a code goes to the first ` that are as many, and a ] after a \\ is not escaped
 const BRACKET = /(?<!`)(`+)(?!`).*?[^`]\1(?!`)|(?<!\\)(?:\\\\)+(?=\])|\\[*_`~[\]#]|[[\]]/gs; // the same codes and escapes as MARK, or a link could begin and never end
 const ADDRESS = /^(?:https?:\/\/|mailto:)[^\s/]/i;
 /** Whether a text is an address that a link of a message can go to. */
@@ -70,7 +70,7 @@ function spansOf(text) {
 
   function add(piece) {
     if (/\s/.test(piece.text ?? "")) words++;
-    pieces.push({ on: [], off: [], href: link?.href, ...piece });
+    pieces.push({ on: [], off: [], href: link?.href, preview: link?.preview, ...piece });
     return pieces.at(-1);
   }
 
@@ -106,27 +106,28 @@ function spansOf(text) {
     if (!mark) break;
     at = index + mark.length;
     if (code) add({ code: true, text: /^ .*\S.* $/s.test(code) ? code.slice(1, -1) : code });
-    else if (mark.endsWith("[") && !link && links.has(at - 1)) link = { ...links.get(at - 1), from: pieces.length };
+    else if (mark.endsWith("[") && !link && links.has(at - 1)) link = { ...links.get(at - 1), from: pieces.length, ...(mark[0] === "!" && { preview: true }) };
     else if (mark === "]" && link?.close === index) {
       if (link.from === pieces.length) add({ text: link.href });
       at = link.end;
       link = undefined;
     } else if (/^[*_~]/.test(mark)) addMarks(mark, index);
+    else if (mark[0] === "<") add({ text: mark.slice(1, -1), ...(!link && { href: mark.slice(1, -1) }) });
     else if (/^[hm]/i.test(mark)) {
       const address = trimAddress(mark);
-      add({ text: address, ...(!link && isAddress(address) && { href: address }) });
+      add({ text: address, ...(!link && isAddress(address) && { href: address, bare: true }) });
       at = index + address.length;
     } else add({ text: mark[0] === "\\" ? mark.slice(1) : mark });
   }
 
   const styles = { bold: 0, italic: 0, strike: 0 };
   const spans = [];
-  for (const { text: written, char, left, on, off, code, href } of pieces) {
+  for (const { text: written, char, left, on, off, code, href, bare, preview } of pieces) {
     for (const style of off) styles[style]--;
     const shown = written ?? char.repeat(left);
-    const span = { ...Object.fromEntries(Object.keys(styles).filter((style) => styles[style]).map((style) => [style, true])), ...(code && { code }), ...(href && { href }) };
+    const span = { ...Object.fromEntries(Object.keys(styles).filter((style) => styles[style]).map((style) => [style, true])), ...(code && { code }), ...(href && { href }), ...(bare && { bare }), ...(preview && { preview }) };
     const last = spans.at(-1);
-    if (last && ["bold", "italic", "strike", "code", "href"].every((key) => last[key] === span[key])) last.text += shown;
+    if (last && ["bold", "italic", "strike", "code", "href", "bare", "preview"].every((key) => last[key] === span[key])) last.text += shown;
     else if (shown) spans.push({ text: shown, ...span });
     for (const style of on) styles[style]++;
   }
@@ -262,4 +263,4 @@ export function parseMarkdown(text) {
 }
 
 /** One line without the marks of Markdown, for where there is only room for a text. */
-export const plainText = (text) => text.replace(/^\s*(?:#{1,6}|>|[-*]|```\w*)\s|\*\*|`/gm, "").replace(/\s+/g, " ").trim();
+export const plainText = (text) => text.replace(/!?\[([^[\]\n]*)\]\(((?:https?:\/\/|mailto:)[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)/gi, (_, words, address) => words.trim() || address).replace(/^\s*(?:#{1,6}|>|[-*]|```\w*)\s|\*\*|`/gm, "").replace(/\s+/g, " ").trim();

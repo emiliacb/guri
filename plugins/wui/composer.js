@@ -9,7 +9,7 @@ import "./sdk.js";
  * @param {object} options
  * @param {HTMLElement} options.where
  * @param {HTMLElement} options.tools
- * @param {HTMLTextAreaElement} options.field
+ * @param {any} options.field what createDraft() gives
  * @param {any} options.app
  * @param {any} options.work what followWork() gives
  * @param {{ place: (from: Element) => void, host: (from: Element) => void, attach: (files: File[]) => void, stickers: (from: Element) => void, send: () => void, stop: () => void }} options.on

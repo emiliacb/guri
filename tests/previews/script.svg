@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="63" onload="document.title = 'a script ran'">
+  <script>document.title = "a script ran"</script>
+  <rect width="120" height="63" fill="#c83c28"/>
+  <image href="https://garden.example/outside.png" width="120" height="63"/>
+</svg>

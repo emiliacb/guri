@@ -13,7 +13,7 @@ const LEAST = 3; // rows of a page that is written
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, extra: import("./hits.js").Row[], naming: any, dragged?: any, writing?: { text: string, at: number, save: () => void, cancel: () => void } }} Ways `writing` is the page while it is written, with where the cursor is, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, small: any, colorOf: (name: string) => string | undefined, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], naming: any, dragged?: any, writing?: { text: string, at: number, save: () => void, cancel: () => void } }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -88,9 +88,9 @@ const listLines = (lists, width, on) => beside(lists, width, LIST, on.chosen, ({
 const marked = (text) => clean(text).replace(/\[\[[^[\]\n]+\]\]/g, (link) => link.replaceAll(" ", SPACE));
 
 /** The rows of a text where each [[name]] can be pressed. The one of a page that is not there is gray. */
-function linkedRows(text, width, { chosen, run, pages }) {
+function linkedRows(text, width, { chosen, run, pages, titleOf }) {
   const names = linksIn(text);
-  return markdownRows(marked(text), width).map((row) => rowOf(...row.split(/(\[\[[^[\]]+\]\])/).filter(Boolean).map((part) => {
+  return markdownRows(marked(text), width, false, titleOf).map((row) => rowOf(...row.split(/(\[\[[^[\]]+\]\])/).filter(Boolean).map((part) => {
     const name = part.match(/^\[\[(.+)\]\]$/)?.[1].replaceAll(SPACE, " ").trim();
     return names.includes(name) ? { text: paint(`link ${name}` === chosen ? 7 : pageOf(pages, name) ? "4;36" : "4;90", name), run: () => run(`link ${name}`) } : part;
   })));
@@ -111,7 +111,7 @@ const chosenLink = (chosen) => String(chosen).startsWith("link ") ? paint(7, Str
 
 /** The text of a page. When a heading is chosen, all that is below it goes with it, so as much as there is room for is seen. */
 function bodyLines({ body }, width, on) {
-  const starts = headingsAt(marked(body.text), width);
+  const starts = headingsAt(marked(body.text), width, on.titleOf);
   let next = 0;
   return linkedRows(body.text, width, on).map((row, i) => {
     if (starts.includes(i)) next++;

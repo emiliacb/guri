@@ -1,5 +1,5 @@
 /** The nodes of a text with Markdown. */
-import { parseMarkdown } from "/ui.js";
+import { parseMarkdown, partsOf } from "/ui.js";
 import { element } from "./element.js";
 import { pictureNode, stickerNode } from "./images.js";
 
@@ -10,41 +10,43 @@ function spanNode({ text, href, ...styles }) {
   return href ? Object.assign(element("a", "", node), { href, title: href, target: "_blank", rel: "noreferrer", draggable: false }) : node; // a drag selects its text
 }
 
-const spanNodes = (spans) => spans.map(spanNode);
+/** With `previews` some addresses show something. In a page, where one alone is only a text, they have no `hasLinks`. */
+const spanNodes = (spans, previews) => !previews ? spans.map(spanNode)
+  : partsOf(spans).flatMap(({ address, spans: all }) => address ? previews.node(address, all.map(({ text }) => text).join("")) : all.map(({ bare, href, ...span }) => spanNode(bare && !previews.hasLinks ? span : { ...span, href })));
 
 const DRAW = {
-  paragraph: ({ spans }) => element("p", "", ...spanNodes(spans)),
-  heading: ({ level, spans }) => element(`h${level}`, "", ...spanNodes(spans)),
+  paragraph: ({ spans }, previews) => element("p", "", ...spanNodes(spans, previews)),
+  heading: ({ level, spans }, previews) => element(`h${level}`, "", ...spanNodes(spans, previews)),
   code: ({ language, text }) => element("div", "code", language ? element("small", "", language) : "", element("pre", "wide", element("code", "", text))),
-  quote: ({ blocks }) => element("blockquote", "", ...markdownNodes(blocks)),
+  quote: ({ blocks }, previews) => element("blockquote", "", ...markdownNodes(blocks, previews)),
   rule: () => element("hr"),
-  list: ({ ordered, items }) => element(ordered ? "ol" : "ul", "", ...items.map(({ mark, apart, blocks }) => {
-    const nodes = markdownNodes(blocks);
+  list: ({ ordered, items }, previews) => element(ordered ? "ol" : "ul", "", ...items.map(({ mark, apart, blocks }) => {
+    const nodes = markdownNodes(blocks, previews);
     const label = element("span", "mark", `${mark} `);
     if (blocks[0]?.type === "paragraph") nodes[0].prepend(label);
     else nodes.unshift(label);
     return element("li", apart ? "apart" : "", ...nodes);
   })),
-  table: ({ align, rows }) => element("div", "wide", element("table", "", ...rows.map((cells, i) => element("tr", "", ...cells.map((spans, column) => {
-    const cell = element(i ? "td" : "th", "", ...spanNodes(spans));
+  table: ({ align, rows }, previews) => element("div", "wide", element("table", "", ...rows.map((cells, i) => element("tr", "", ...cells.map((spans, column) => {
+    const cell = element(i ? "td" : "th", "", ...spanNodes(spans.map(({ preview, ...span }) => span), previews)); // there is no room for one
     cell.style.textAlign = align[column] ?? "left";
     return cell;
   }))))),
 };
 
-/** @param {string | import("/ui.js").Block[]} content a text, or what parseMarkdown() says of it */
-export const markdownNodes = (content) => (typeof content === "string" ? parseMarkdown(content) : content).map((block) => {
-  const node = DRAW[block.type](block);
+/** @param {string | import("/ui.js").Block[]} content a text, or what parseMarkdown() says of it @param {any} [previews] of a page, what createPagePreviews() gives, and of a message, its inMessages() */
+export const markdownNodes = (content, previews) => (typeof content === "string" ? parseMarkdown(content) : content).map((block) => {
+  const node = DRAW[block.type](block, previews);
   node.classList.toggle("apart", block.apart);
   return node;
 });
 
 /** A message, with the images that the gateway says that it has, or its sticker. */
-export function messageNodes(app, { text, images = {}, sticker }) {
+export function messageNodes(app, { text, images = {}, sticker }, previews) {
   if (sticker) return [stickerNode(app, text, sticker)];
   const names = Object.keys(images);
-  if (!names.length) return markdownNodes(text);
-  return text.split(new RegExp(`\\[image (${names.join("|")})\\]`)).flatMap((piece, i) => i % 2 ? pictureNode(app, piece, images[piece]) : markdownNodes(piece.trim()));
+  if (!names.length) return markdownNodes(text, previews);
+  return text.split(new RegExp(`\\[image (${names.join("|")})\\]`)).flatMap((piece, i) => i % 2 ? pictureNode(app, piece, images[piece]) : markdownNodes(piece.trim(), previews));
 }
 
 /**

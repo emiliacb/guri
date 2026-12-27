@@ -1,4 +1,4 @@
-#view { --pinned: 38px; position: relative; flex: 1; min-height: 0; }
+#view { position: relative; flex: 1; min-height: 0; }
 #scroll {
   height: 100%;
   overflow: hidden auto;
@@ -22,14 +22,84 @@
 .who small { font-size: 12px; user-select: none; }
 .face { min-width: 0; border-radius: 9px; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .face:hover b { text-decoration: underline; } .face:hover .avatar { filter: brightness(1.08); } }
-.message.again time { display: block; visibility: hidden; font-size: 11px; line-height: 23px; }
+.message.again .side time { display: block; visibility: hidden; font-size: 11px; line-height: 23px; }
 .text { overflow-wrap: anywhere; text-wrap: pretty; white-space: pre-wrap; }
 .system { font-size: 14px; }
 .system .text, .system .who b { color: var(--quiet); }
 .system .who b { font-weight: 500; }
 .text > :not(.code, .wide, .card, .picture) { max-width: 600px; } /* a longer line is hard to read, but a code or a table needs the room */
-@media (hover: hover) and (pointer: fine) { .message.again:hover time { visibility: visible; } }
-[data-by="keys"] .message.again.chosen time { visibility: visible; }
+@media (hover: hover) and (pointer: fine) { .message.again:not(.stuck):hover .side time { visibility: visible; } }
+[data-by="keys"] .message.again.chosen:not(.stuck) .side time { visibility: visible; }
+.message .preview { --rubric-picture-height: min(236px, 236 / 420 * (100vw - 75px)); } /* as PICTURE in previews.js of the core, and on a phone what is beside it is 75 pixels */
+.message .preview img { max-width: 420px; }
+.message .preview.waits { display: inline-block; width: 100%; min-height: 6.8em; vertical-align: top; } /* as high as a card with the space around it */
+.message .preview.frame { display: inline-block; width: min(100%, 420px); min-height: var(--rubric-picture-height); vertical-align: top; }
+.message .preview.frame:not(:has(> img)) { border-radius: 10px; background: var(--hover); color: transparent; text-decoration: none; }
+
+/* ─── The one that stays at the top ─── */
+
+/* It keeps its height, so nothing below it moves. It scrolls until only --stay-small of it is left, and there it sticks, with what is in
+   it moved down to its foot: so it looks as if it got smaller. turns.js measures it, and its section pushes it out. */
+.exchange { display: flex; flex-direction: column; }
+.message.asked { position: sticky; top: min(0px, -1 * var(--stay-cut, 0px)); z-index: 1; background: var(--back); clip-path: inset(-20px -20px calc(-1 * var(--stay-over, 0px))); }
+.message.asked.moves { overflow: clip; overflow-clip-margin: 24px; } /* or what is moved down would make the conversation longer */
+.message.asked:not(.moves, .stuck)::before, .message.asked:not(.moves, .stuck)::after, .message.again.asked:not(.moves, .stuck) .side .face { display: none; } /* they reach below it, and would do the same */
+.message.asked:has(> .body.writing) { position: static; clip-path: none; overflow: visible; } /* while it is changed it does not stay, or it would take the field with it */
+.message.asked:has(> .body.writing), .message.asked:has(> .body.writing) * { animation: none !important; }
+.message.asked.chosen { clip-path: inset(-20px -20px calc(-8px - var(--stay-over, 0px))); }
+.message.asked.moves.chosen:not(.stuck) { overflow: visible; } /* Safari has no overflow-clip-margin, and would cut the ring of what is chosen */
+.message.asked > * { align-self: start; }
+.message.asked::after { content: ""; position: absolute; inset: auto 0 calc(-1 * var(--stay-over, 0px)); height: 1px; background: var(--line); opacity: 0; pointer-events: none; }
+.message.asked.cut::after { height: 10px; border-bottom: 1px solid var(--line); background: var(--back); background-clip: padding-box; } /* it hides the top of the next line */
+.message.asked.cut .body::after { content: "…"; position: absolute; top: calc(var(--stay-line) + var(--stay-lift) - var(--stay-row)); left: min(var(--stay-end) + 2px, 100% - 1.5em); width: 1.5em; background: var(--stay-back, var(--back)); color: var(--quiet); line-height: var(--stay-row); opacity: 0; pointer-events: none; }
+.message.asked.cut.worded .body::after { content: attr(data-words) " …"; left: 0; width: 100%; overflow: hidden; color: var(--text); white-space: nowrap; text-overflow: ellipsis; }
+.message.asked::before { content: ""; position: absolute; z-index: -1; inset: 100% 0 calc(-1 * var(--stay-over, 0px)); background: var(--back); opacity: 0; pointer-events: none; }
+.message.again .who { position: absolute; inset: 0 0 auto; visibility: hidden; }
+.side { position: relative; }
+.message.again .side .face { position: absolute; top: 0; left: 0; visibility: hidden; }
+.message.asked .text > :is(.picture, .sticker):first-child { transform-origin: 0 0; }
+
+/* With less motion, or in a browser without scroll timelines, it turns small at once, when it sticks. */
+.message.asked.stuck > :is(.side, .body) { translate: 0 var(--stay-cut); }
+.message.asked.stuck .text { translate: 0 var(--stay-lift); }
+.message.asked.stuck .text > :is(.picture, .sticker):first-child { scale: var(--stay-scale); }
+.message.asked.stuck .quoted { visibility: hidden; }
+.message.asked.stuck::before, .message.asked.stuck::after, .message.asked.stuck.cut .body::after { opacity: 1; }
+.message.again.asked.stuck :is(.who, .side .face) { visibility: visible; }
+.message.again.asked.stuck .side time { visibility: hidden; }
+.message.asked.stuck { cursor: pointer; }
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .exchange.near { view-timeline: --turn block; view-timeline-inset: 0; }
+    .near > .message.asked { --stay-from: 0px; --stay-to: max(var(--stay-cut), 1px); }
+    .near > .message.asked :is(.side, .body, .text, .quoted, .who, .picture, .sticker),
+    .near > .message.asked::before, .near > .message.asked::after, .near > .message.asked.cut .body::after {
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --turn;
+      animation-range: exit-crossing var(--stay-from) exit-crossing var(--stay-to);
+    }
+    .near > .message.asked > :is(.side, .body) { animation-name: stays; }
+    .near > .message.asked .text { animation-name: lifts; }
+    .near > .message.asked .text > :is(.picture, .sticker):first-child { animation-name: shrinks; }
+    .near > .message.asked .quoted:not([hidden]) { animation-name: leaves; }
+    .near > .message.asked::before, .near > .message.asked::after, .near > .message.asked.cut .body::after { animation-name: arrives; }
+    .near > .message.again.asked :is(.who, .side .face) { animation-name: appears; }
+    .near > .message.again.asked .side time { animation-name: leaves; }
+    /* One that is longer than the screen is read to its end, and its first line comes back while it cannot be seen. */
+    .near > .message.asked.tall { --stay-from: calc(var(--stay-cut) - 60px); --stay-to: calc(var(--stay-cut) + 60px); }
+    .near > .message.asked.tall > :is(.side, .body) { animation-name: swaps; }
+    .near > .message.asked.tall :is(.text, .quoted, .who, .side .face, .side time, .text > *), .near > .message.asked.tall::before, .near > .message.asked.tall::after, .near > .message.asked.tall .body::after { --stay-from: var(--stay-cut); --stay-to: calc(var(--stay-cut) + 1px); }
+  }
+}
+@keyframes stays { from { translate: 0 0; } to { translate: 0 var(--stay-cut); } }
+@keyframes swaps { 0% { translate: 0 0; opacity: 1; } 49.9% { translate: 0 0; opacity: 0; } 50% { translate: 0 var(--stay-cut); opacity: 0; } 100% { translate: 0 var(--stay-cut); opacity: 1; } }
+@keyframes lifts { from { translate: 0 0; } to { translate: 0 var(--stay-lift); } }
+@keyframes shrinks { from { scale: 1; } to { scale: var(--stay-scale); } }
+@keyframes leaves { from { opacity: 1; visibility: visible; } to { opacity: 0; visibility: hidden; } }
+@keyframes arrives { 0%, 70% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes appears { 0% { opacity: 0; visibility: hidden; } 100% { opacity: 1; visibility: visible; } }
 
 /* ─── What was changed ─── */
 
@@ -63,7 +133,7 @@
 
 .day { display: flex; align-items: center; gap: 12px; margin-top: 20px; color: var(--quiet); font-size: 12px; font-weight: 500; }
 .day::before, .day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-.day:first-child { margin-top: 0; }
+.exchange:first-child > .day:first-child { margin-top: 0; }
 
 .card { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: min(100%, 540px); margin: -5px 0; padding: 7px 10px 7px 0; border-radius: 10px; color: var(--quiet); font-size: 14px; white-space: normal; }
 .elbow { align-self: start; flex: none; width: 16px; height: 13px; margin-left: 4px; border: solid var(--strong); border-width: 0 0 1.5px 1.5px; border-radius: 0 0 0 7px; }
@@ -116,27 +186,9 @@
 .lasted { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lasted:empty { display: none; }
 
-#pinned {
-  position: absolute;
-  inset: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  height: var(--pinned);
-  padding: 0 max(20px, (100% - 760px) / 2);
-  border-bottom: 1px solid var(--line);
-  background: var(--back);
-  color: var(--quiet);
-  font-size: 13px;
-}
-#pinned span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #latest { position: absolute; bottom: 10px; left: 50%; border-radius: 16px; translate: -50% 0; }
-@media (hover: hover) and (pointer: fine) { #pinned:hover { color: var(--text); } }
 
 @media (max-width: 759.98px) {
-  #view { --pinned: 44px; }
-  #pinned { padding: 0 14px; }
   .message { gap: 0 10px; }
 }
 @media (max-width: 759.98px), (pointer: coarse) {
