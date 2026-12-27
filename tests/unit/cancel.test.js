@@ -112,3 +112,38 @@ test("in a channel with more people an agent only finds the tasks that it opened
   expect(await found("guri/emilia", "emilia")).toEqual(["helper/emilia/here", "helper/emilia/hidden"]);
   close(guri);
 });
+
+test("a task that is cancelled takes the open ones that it opened with it, and theirs, and one that is done takes none", async () => {
+  const guri = create();
+  const task = (name, more) => call("POST /tasks", { goal: name, text: name, name, ...more });
+  const path = (name) => `helper/emilia/${name}`;
+  const states = (...names) => names.map((name) => taskOf(guri, path(name)).state);
+  const never = new Promise(() => {});
+  for (const [top, cancel] of [["a", async (id) => {
+    provider.at.terminal = [[call("POST /channels/:channel/archive", { channel: id })], "cancelled"];
+    write(guri, "@guri cancel it");
+    await rest();
+  }], ["b", (id) => guri.call("POST /channels/:channel/archive", { channel: id }, person)]]) {
+    const [middle, low, over, later] = ["middle", "low", "over", "later"].map((name) => `${top} ${name}`);
+    provider.at = { [path(top)]: [[task(middle), task(over)], "on its way"], [path(middle)]: [[task(low)], "on its way"], [path(low)]: [never], [path(over)]: [[call("task/done", { result: "R" })], "ok"] };
+    await open(guri, [{ name: top }]);
+    provider.at[path(top)] = [[task(later, { waits: [idOf(guri, path(middle))] })], "ok"];
+    write(guri, "one more", path(top));
+    await rest();
+    guri.create(`@helper/${top}/hers`, "emilia", "emilia", "it is hers");
+    await rest();
+    expect(states(middle, low, over, later)).toEqual(["waiting", "working", "done", "waiting"]);
+    await cancel(idOf(guri, path(top)));
+    await settle(guri);
+    expect(states(top, middle, low, over, later, `${top}/hers`)).toEqual(["archived", "archived", "archived", "done", "archived", "needs"]);
+    expect(texts(guri, path(later))).toEqual([later]);
+    expect(taskOf(guri, path(low)).step).toBe(top === "a" ? "by guri" : "");
+  }
+
+  provider.at = { [path("c")]: [[task("c low"), call("task/done", {})], "ok"], [path("c low")]: ["Which one?"] };
+  await open(guri, [{ name: "c" }]);
+  await settle(guri);
+  guri.call("POST /channels/:channel/archive", { channel: idOf(guri, path("c")) }, person);
+  expect(states("c", "c low")).toEqual(["archived", "needs"]);
+  close(guri);
+});
