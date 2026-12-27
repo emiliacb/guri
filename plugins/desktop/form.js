@@ -67,7 +67,7 @@ export function createForm({ window, redraw, focus, menu }) {
     /** With a field open, it has the keys. */
     keys: () => form.fields.some(isWritten) ? {} : { enter: ["form", form.label ? "save" : "cancel"], escape: ["form", "cancel"] },
     /**
-     * @param {{ name?: string, title: string, help?: string, command?: string, fields?: any[], confirm?: string, label?: string, danger?: boolean, save?: (given: any) => Promise<string | void>, cancel?: () => void }} asked
+     * @param {{ name?: string, title: string, help?: string, folder?: string, command?: string, fields?: any[], confirm?: string, label?: string, danger?: boolean, save?: (given: any) => Promise<string | void>, cancel?: () => void }} asked
      * `save` returns what is wrong, and then it stays open. Without a `label` there is nothing to save, only something to read
      */
     open(asked) {
@@ -87,11 +87,15 @@ export function createForm({ window, redraw, focus, menu }) {
     act: (what, ...given) => form && does[what]?.(...given),
     /** @param {boolean} copied whether the command was just copied */
     tree(copied) {
-      const { title, help, command, fields, confirm, chosen, problem, busy, label, danger } = form;
+      const { title, help, command, fields, confirm, folder, chosen, problem, busy, label, danger } = form;
       const says = (words) => words && text(words, { color: "quiet", wrap: true });
-      return dialog({ key: "form", w: 420, pad: 21, label: title }, ["form", "cancel"],
+      /** What has a folder after it is read before a yes: it is not quiet, and a line that starts with a bullet is one of a list. */
+      const lines = () => col({ gap: 3, wide: true }, help.split("\n").map((line) => !line ? col({ h: 6 })
+        : line.startsWith("• ") ? row({ gap: 7, wide: true }, text("•"), text(line.slice(2), { wrap: true, grow: 1, basis: 0, shrink: true }))
+          : text(line, { wrap: true })));
+      return dialog({ key: "form", w: 420, pad: 21, label: title, shrink: true }, ["form", "cancel"],
         text(title, { size: 16, weight: 600, track: -0.01, role: "heading", wrap: true }),
-        col({ gap: 14, wide: true, pt: fields.length ? 8 : 6 }, says(help),
+        col({ gap: 14, wide: true, pt: fields.length ? 8 : 6, shrink: true }, folder ? col({ key: "what it asks", gap: 14, wide: true, scroll: "y", shrink: true }, lines(), text(folder, { size: 12.5, color: "quiet", wrap: true })) : says(help),
           command && fields.length > 0 && says("Run this in a terminal of yours, and paste here what it gives you:"),
           command && row({ gap: 8, pl: 13, pr: 7, py: 7, radius: 9, fill: "back", border: "line", wide: true }, (isLink(command) ? linkText : text)(command, { mono: true, size: 13, line: 15, select: true, grow: 1, basis: 0, shrink: true, ...(isLink(command) && { color: "accent", under: "accent" }), ...(fields.length ? { cut: true } : { anywhere: true }) }), button(copied ? "Copied" : "Copy", ["copy", command], "", { minw: 82, small: true, icon: copied ? "check" : "copy", sign: 14, key: "copy the command" })),
           fields.map((one, i) => inputNode(one, i, i === fields.length - 1, chosen[i])),

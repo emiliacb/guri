@@ -26,6 +26,7 @@ export { PARTS, headOf, inTurn, isMet, isOver, lasted, lineOf, withChats } from 
 export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { HOLD_MS, canPin, optionsHere } from "./options.js";
 export { titleOf } from "./view.js";
+export { critterOf } from "./critters.js";
 export { colorOf, isAgent } from "./who.js";
 export { PIXELS, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
@@ -41,7 +42,7 @@ const RECONNECT_MS = 1_000;
  */
 export function createApp(where, { state, quit }) {
   const gateway = connect(where);
-  const rows = { channel: new Map(), agent: new Map(), status: new Map(), work: new Map(), view: new Map() }; // what the gateway said last, by id
+  const rows = { channel: new Map(), agent: new Map(), work: new Map(), view: new Map() }; // what the gateway said last, by id
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were taken back, which an answer on its way can still bring
   const lists = new Map(); // what each view of a plugin returned, by its path
@@ -336,7 +337,6 @@ export function createApp(where, { state, quit }) {
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     colorOf,
     master: () => hello.master,
-    isOwner: () => Boolean(hello.owner),
     /** @returns {Promise<void>} when it was attended */
     send: (text, channel, quoted) => {
       const before = moves;

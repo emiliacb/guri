@@ -26,13 +26,16 @@ export const FIELDS = {
   shortcuts: ["move_key", "people"],
 };
 
-/** Writes a file at once: whoever reads it finds the one before or the new one. The file can be a link to another place. */
-export function writeWhole(path, text) {
+/** What a JSON file says, or `empty` if it is not there. */
+export const readJson = (path, empty = {}) => existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : empty;
+
+/** Writes a file at once: whoever reads it finds the one before or the new one. The file can be a link to another place, and without a `mode` it keeps its own. */
+export function writeWhole(path, text, mode) {
   const place = existsSync(path) ? realpathSync(path) : path;
   const next = `${place}.new`;
   try {
-    writeFileSync(next, text);
-    if (existsSync(place)) chmodSync(next, statSync(place).mode & 0o777);
+    writeFileSync(next, text, { mode });
+    if (mode || existsSync(place)) chmodSync(next, mode ?? statSync(place).mode & 0o777);
     renameSync(next, place);
   } catch (error) {
     rmSync(next, { force: true });
@@ -123,7 +126,7 @@ export const isOff = (plugin, config) => ownOf(plugin, config)?.enabled === fals
  * Every plugin, and what turning it on or off means.
  * @param {import("./guri.js").Guri} guri
  * @returns {{ name: string, title: string, help: string, on: boolean, running: boolean, whens: string[], missing: string[], keys: string[], loses: string[] }[]}
- *   `on` is what config.json says, and `running` what is true until the gateway opens again. `missing` is what it needs in config.json, `keys` the titles of the ones that
+ *   `on` is what config.json says, and `running` what is true until the gateway opens again. `missing` what it needs in config.json, `keys` the titles of the ones that
  *   the gateway may ask for, and `loses` what stops without it
  */
 export function pluginsOf(guri) {

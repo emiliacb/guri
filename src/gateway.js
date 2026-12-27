@@ -5,22 +5,27 @@
 import { Database } from "bun:sqlite";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
+import { STEADY_MS, waitOf } from "./bridges.js";
 import { connect } from "./client.js";
-import { isOff, ownOf, unknownIn, writeWhole } from "./config.js";
+import { isOff, ownOf, readJson, unknownIn, writeWhole } from "./config.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { renamed } from "./old-config.js";
 import { goOut } from "./out.js";
 import { Plugins, SHARED } from "./plugins.js";
+import { readMachines } from "./rows.js";
 import { SOCKET, serve } from "./server.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { callsOf } from "./turns.js";
+import { codeKey } from "./sealed.js";
+import { unseal } from "./vault.js";
 import { serveWeb } from "./web.js";
 
 const RELOAD_MS = 300; // without more changes in the code of the screens
 const CHECK_MS = 5_000;
+const ROOMS_MS = 2_000;
 const MAX_IMAGE = 4 * 1024 * 1024; // bytes of one that is already reduced
 const IMAGE_MARK = /\[image ([0-9a-f]{16}\.jpg)\]/g; // how the text of a message names an image of the images folder
 const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
@@ -173,9 +178,58 @@ export async function findKey({ name, title, url, env = "" }, ask, change) {
   return key;
 }
 
-/** Runs what the plugins do on their own, without waiting for it. */
+/** Where the keychain has the key of the messages. Each folder has its own, or a second guri in this computer would not open. */
+export const keyNameOf = (dir) => ({ service: "guri", name: `messages of ${resolve(dir)}` });
+
+/** Keeps the key of the messages of a folder in the keychain. @returns {Promise<boolean>} false if there is none here */
+const keepKey = (dir, key) => Bun.secrets.set({ ...keyNameOf(dir), value: key.toString("base64") }).then(() => true, () => false);
+
+/** Takes the key of a folder away from the keychain. @returns {Promise<boolean>} false if it was not there, or if it could not be taken out */
+const dropKey = (dir) => Bun.secrets.delete(keyNameOf(dir)).catch(() => false);
+
+/**
+ * The key that opens the messages, if the owner encrypted them: the one in the keychain, or the one in GURI_KEY on a server that has
+ * none. It is never in the folder, and the commands of the bots do not get it. When both are lost, GURI_CODE with the recovery code of
+ * the owner opens the copy of it that their row has.
+ * @param {string} dir
+ * @returns {Promise<Buffer | undefined>}
+ */
+export async function messagesKey(dir) {
+  const { GURI_KEY: given, GURI_CODE: code } = process.env;
+  for (const name of ["GURI_KEY", "GURI_CODE"]) delete process.env[name];
+  const saved = given ?? (code ? keyByCode(dir, code) : await Bun.secrets.get(keyNameOf(dir)).catch(() => null));
+  if (code && !given) await keepKey(dir, Buffer.from(saved, "base64"));
+  return saved ? Buffer.from(saved, "base64") : undefined;
+}
+
+/** @returns {string} the key of the messages, from the copy that the recovery code of the owner opens */
+export function keyByCode(dir, code) {
+  const file = new Database(join(dir, "chat.db"), { readonly: true });
+  const [{ gate } = {}] = file.query("SELECT key ->> '$.gate' AS gate FROM agents WHERE key ->> '$.gate' IS NOT NULL").all();
+  file.close();
+  try { return unseal(codeKey(code), "gateway", gate); } catch { throw new Fatal("GURI_CODE is not the recovery code of the owner"); }
+}
+
+/** Runs what the plugins do on their own, without waiting for it. One whose program died runs again. */
 export function openServices(guri) {
-  for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) Promise.resolve().then(() => guri.call(path)).catch(({ message }) => console.error(`${path}: ${message}`));
+  const run = async (path) => {
+    for (let tries = 0; !guri.stopped;) {
+      const began = Date.now();
+      try { return await guri.call(path); } catch (error) {
+        if (!guri.stopped) console.error(`${path}: ${error.message}`);
+        if (!error.stopped) return;
+        if (Date.now() - began > STEADY_MS) tries = 0;
+        await guri.bridges.pause(waitOf(tries++, error));
+      }
+    }
+  };
+  for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) run(path);
+}
+
+/** Starts what was left, once the hosts say how many turns they take. One that does not answer stops nobody. */
+export async function startWork(guri, most = ROOMS_MS) {
+  await Promise.race([readMachines(guri), Bun.sleep(most)]);
+  guri.pump();
 }
 
 /**
@@ -190,9 +244,12 @@ export async function openGateway(guri, changeKey) {
   if (!guri.owner() && (name || process.stdin.isTTY)) await signUp(guri, terminal.ask, name && { name, password });
   for (const { key } of guri.paths.values()) if (key) guri.keys[key.name] ??= await findKey(key, terminal.ask, changeKey);
   terminal.close();
+  guri.keepKey = (key) => keepKey(guri.dir, key);
+  guri.dropKey = () => dropKey(guri.dir);
+  if (!guri.sealed) console.log("The messages are not encrypted. The owner can do it in the settings, under Encryption.");
   guri.opened = guri.config;
   serve(guri);
-  guri.pump();
+  await startWork(guri);
   guri.bridges.open();
   guri.attention.away.open();
   openServices(guri);
@@ -210,8 +267,9 @@ export async function openGateway(guri, changeKey) {
 /**
  * Checks that this code works, with a copy of the data and without asking anything to a provider. It throws if it does not.
  * @param {string} dir
+ * @param {Buffer} [key] the one of its messages, if they are encrypted
  */
-export async function tryOut(dir) {
+export async function tryOut(dir, key) {
   const copy = mkdtempSync(join(tmpdir(), "guri-check-"));
   try {
     if (existsSync(join(dir, "plugins"))) cpSync(join(dir, "plugins"), join(copy, "plugins"), { recursive: true });
@@ -221,10 +279,11 @@ export async function tryOut(dir) {
       real.query("VACUUM INTO ?").run(join(copy, "chat.db"));
       real.close();
     }
-    const guri = new Guri(copy);
+    const guri = new Guri(copy, key);
     const person = `check-${Date.now()}`;
     for (const { plugin, function: run } of new Set(guri.models.map(({ path }) => guri.paths.get(path)))) {
-      if (typeof (await guri.plugins.load(plugin))[run] !== "function") throw new Error(`the plugin ${plugin} does not export ${run}`);
+      await guri.plugins.functionOf(plugin, run);
+      await guri.programs.open(plugin);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
     guri.config = { ...guri.config, server: { ...guri.config.server, web: false, listen: undefined } }; // only its file: the port is of the gateway that is running
@@ -350,7 +409,7 @@ function savedIn(path) {
  */
 export async function openUi(name, dir, url) {
   const plugins = new Plugins(dir);
-  const config = existsSync(join(dir, "config.json")) ? renamed(JSON.parse(readFileSync(join(dir, "config.json"), "utf8"))) : {}; // the gateway is who writes it
+  const config = renamed(readJson(join(dir, "config.json"))); // the gateway is who writes it
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
   const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
   // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.

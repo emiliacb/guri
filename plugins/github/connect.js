@@ -6,7 +6,7 @@
  * link and the `state`, which only the owner got: never something else in the address.
  */
 import { randomBytes } from "node:crypto";
-import { Fatal } from "guri";
+import { Fatal, page } from "guri";
 import { appOf, ask, installLink, placesOf, saveApp, saveKey, userOf } from "./apps.js";
 
 const LINK_MS = 60 * 60_000; // what GitHub gives for all of it
@@ -26,8 +26,8 @@ function find(dir, check) {
 }
 
 /** POST /github/apps/:agent */
-export async function connect({ agent, organization }, { dir, url, call, person }) {
-  const agents = await call("GET /agents", {}, { person });
+export async function connect({ agent, organization }, { dir, url, call }) {
+  const agents = await call("GET /agents");
   if (!agents.some(({ name, model }) => name === agent && model)) throw new Fatal(`there is no agent called ${agent}`, 404);
   if (appOf(dir, agent)) throw new Fatal(`@${agent} already has its GitHub App. Disconnect it first`, 409);
   if (organization && !/^[A-Za-z0-9-]{1,39}$/.test(organization)) throw new Fatal("write the name of the organization as it is in its address in GitHub", 400);
@@ -43,16 +43,6 @@ export async function connect({ agent, organization }, { dir, url, call, person 
 
 // ─── The browser ─────────────────────────────────────────────────────────────────────────────────
 
-function page(title, body, { status = 200, action = "'none'" } = {}) {
-  const policy = `default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action ${action}; frame-ancestors 'none'`;
-  return new Response(`<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>
-<style>:root { color-scheme: light dark } body { max-width: 34rem; margin: 20vh auto; padding: 0 1.5rem; font: 16px/1.5 system-ui } button { font: inherit; padding: .4rem 1rem }</style>
-<h1>${title}</h1>
-${body}
-</html>
-`, { status, headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": policy } });
-}
 const gone = () => page("This link is over", "<p>It was used already, or too much time passed. Get another one in the settings of guri, in Agents.</p>", { status: 410 });
 
 /** GET /github/connect/:id. GitHub only takes the app from a form. */
@@ -89,7 +79,7 @@ export async function callback({ state, code }, who) {
   } catch {
     return page("It did not work", `<p>@${agent} is not connected. If GitHub already made the app, delete it there, in Settings, Developer settings, GitHub Apps. Then get another link in the settings of guri, in Agents.</p>`, { status: 502 });
   }
-  call("view/refresh", { path: "GET /settings" });
+  await call("view/refresh", { path: "GET /settings" });
   return new Response(null, { status: 302, headers: { location: installLink(dir, app) } });
 }
 

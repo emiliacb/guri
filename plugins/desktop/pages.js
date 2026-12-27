@@ -27,7 +27,7 @@ function textNodes(app, page, { written, chosen }) {
   const { isOpen, isHalf, text: words, fits } = written;
   const isChosen = chosen === "text" && !written.hasKeys;
   return col({ pt: 16, wide: true }, col({ key: "part text", wide: true, chosen: isChosen }, isChosen && around(4, 8),
-    isOpen ? noteField(NOTE, { label: page.title, isEmpty: !words, fits }) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
+    isOpen ? noteField(NOTE, { label: page.title, fits }) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
     body.text && (isHalf ? col({ h: 26 }) : row({ minh: 26, pt: 7, flow: true, wide: true }, row({ pr: 12, shrink: true }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", shrink: true, help: "What it said before" }) : text(about, { size: 12.5, color: "quiet", wrap: true, shrink: true })), quietLink("Verify", ["center", "follow", "text", "v"], 12.5, { help: "Say that all of it is still right" })))));
 }
 
@@ -58,5 +58,5 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen }) {
   // Where it can be written its title does not scroll, so Save is always seen.
   const center = written?.isOpen ? col({ grow: 1, basis: 0, tall: true, pt: 28 }, row({ px: 8, wide: true }, top), col({ key, scroll: "y", grow: 1, basis: 0, wide: true, px: 8, pb: 40 }, restore, words, below), lateNode(NOTE, written))
     : col({ key, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: 28, pb: 40 }, here && col({ wide: true, together: true }, top, restore, words, below));
-  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 12 }, row({ middle: false, grow: 1, maxw: 760, tall: true }, center));
+  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 12 }, row({ middle: false, grow: 1, maxw: 776, tall: true }, center));
 }

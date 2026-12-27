@@ -7,13 +7,23 @@
  * To add options of the core, add them to one of the SECTIONS, or a section with a function. A section without options is not there. A plugin adds
  * its own with a path that has `settings`, as Path in guri.js says.
  */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, unknownIn, waitingOf } from "./config.js";
+import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
+import { convert, revert } from "./locks.js";
+import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { seenBy } from "./rows.js";
 
 const PLUGIN_MS = 3_000; // what a plugin can take to say its options
+const COPY = "chat.before.db"; // the database as it was before it was encrypted, in the folder of the data
+/** @type {Field} */
+const MINE = { name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" };
+const ALONE = "what only they could open stays closed until they use their recovery code, and without one it is lost";
+const LOSS = "Without this code and without your password, nobody can ever read again what was written where no agent reads, and if this computer is lost too, nothing at all";
 
 /**
  * What a change asks for: `path` with `input`, plus what the person wrote or chose in the name `field`, or in the ones of the `fields` of the option.
@@ -49,6 +59,7 @@ const PLUGIN_MS = 3_000; // what a plugin can take to say its options
  * @property {Field[]} [fields]
  * @property {string} [label]
  * @property {string} [confirm]
+ * @property {string} [folder] where what `confirm` asks about is, which is said after it and quieter
  * @property {boolean} [danger]
  * @property {string} [command]
  * @property {{ label: string, confirm?: string, change: Change }} [remove]
@@ -58,7 +69,7 @@ const PLUGIN_MS = 3_000; // what a plugin can take to say its options
 /** @typedef {{ name: string, title: string, help: string, part: string, groups: Group[] }} Section `part` is the title that it shares with the ones next to it */
 
 /** The facts of each type, so what a plugin says cannot bring anything else to a screen. */
-const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices", "other"], switch: ["confirm", "now"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "danger"], list: ["items"] };
+const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices", "other"], switch: ["confirm", "now"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "folder", "danger"], list: ["items"] };
 
 const COLORS = { Teal: "#0b7285", Green: "#2b7a3d", Violet: "#6a3fd8", Orange: "#b8502f", Brown: "#8a5a00" };
 
@@ -95,6 +106,10 @@ function profile(guri, { person, screen }) {
         name: String(one.id), title: one.device || "a script", help: isHere(one) ? "this one" : "", at: one.used,
         options: [ending(`session.${one.id}.close`, "Log out there", "It has to log in again to go on", "Log out", `${isHere(one) ? "This screen closes. " : ""}Log out ${one.device || "that session"}?`, closing(one.id))],
       }))),
+      guri.sealed && guri.locks.needsCode(person) ? action("security.lost", "I lost the old recovery code", "What you held before your last password opens only with it. If you do not have it, get another one for what you hold now", { label: "Get a code", danger: true, confirm: "What only the old code opens is lost: nobody can ever read it again", fields: [MINE], change: change("POST /code", { giveUp: true }) })
+      : guri.sealed && action("security.code", "Recovery code", "A new code that opens what you wrote where no agent reads, if you forget your password. The one that you had stops working. Keep it outside this computer", { label: "Get a code", fields: [MINE], change: change("POST /code") }),
+      guri.sealed && action("security.recover", "Use your recovery code", "After an invitation gave you another password: it brings back the channels that only their people open", { label: "Use it", fields: [{ name: "code", title: "The code", type: "write" }], change: change("PUT /code") }),
+      guri.sealed && !guri.locks.needsCode(person) && action("security.renew", "Renew my keys", "If somebody else can know your password, change it first, and then do this. Each channel that you hold gets a new key, and you get a new recovery code", { label: "Renew", confirm: "The recovery code that you had stops working. A copy of the database from before still opens with the password of then", fields: [MINE], change: change("POST /code", { renew: true }) }),
       others && ending("security.others", "Log out everywhere else", others === 1 ? "1 other session is open" : `${others} other sessions are open`, "Log out", "Close all your other sessions?", closing("others")),
       screen && ending("security.logout", "Log out", "This screen closes", "Log out", "Log out here?", closing("current")),
     ] },
@@ -121,7 +136,7 @@ function accounts(guri, { person }) {
       return { title, options: [
         mine && text(`login.${name}.who`, "Linked", "Whoever has that account can log in as you", { value: mine.name }),
         action(`login.${name}.link`, mine ? "Link another one" : `Log in with ${title}`, `Write your password, and then choose your account of ${title} in the browser. From then on you can log in with it, and your password works as always${mine ? ". The one before cannot anymore, and your other sessions are closed" : ""}`, {
-          label: "Link", fields: [{ name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" }], change: change(`POST /logins/${name}`),
+          label: "Link", fields: [MINE], change: change(`POST /logins/${name}`),
         }),
         mine && ending(`login.${name}.end`, `Stop logging in with ${title}`, "Your password works as always", "Unlink", "That account cannot log in as you anymore, and your other sessions are closed", change("DELETE /logins/:way", { way: name })),
       ] };
@@ -183,7 +198,8 @@ async function agents(guri, who) {
 
 function people(guri) {
   const owner = guri.owner();
-  const confirm = "Whoever can write to an agent can make it run commands on the computer of the gateway as you. Invite only who could use it";
+  const risk = "Whoever can write to an agent can make it run commands on the computer of the gateway as you. Invite only who could use it";
+  const confirm = guri.sealed ? `${risk}. If they had a password before, ${ALONE}` : risk;
   const inviting = (input) => change("POST /invites", input);
   return [
     { options: [action("people.invite", "Invite somebody", "A link that works once, for a day. Who opens it chooses their password", { label: "Invite", confirm, fields: [{ name: "name", title: "Their name", help: "Without one, they choose it", type: "write", optional: true }], change: inviting() })] },
@@ -192,7 +208,7 @@ function people(guri) {
         text(`person.${name}`, "Owner", "Who opened this guri for the first time. They cannot lose their access", { value: `@${name}` }),
       ] : [
         action(`person.${name}.invite`, password ? "Give a new password" : "Invite again", password ? "For who lost theirs. With it they lose the accounts that they connected" : "What they wrote is still there", { label: "Get a link", confirm, change: inviting({ name }) }),
-        password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore. What they wrote stays", "Remove", `@${name} loses their access now: their screens close, and what they write from other services does not arrive. Only another invitation gives it back`, change("DELETE /agents/:name/password", { name })),
+        password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore. What they wrote stays", "Remove", `@${name} loses their access now: their screens close, and what they write from other services does not arrive. Only another invitation gives it back${guri.sealed ? `, and ${ALONE}` : ""}`, change("DELETE /agents/:name/password", { name })),
       ],
     })))] },
   ];
@@ -202,11 +218,11 @@ function plugins(guri) {
   const all = pluginsOf(guri);
   const drafts = draftsOf(guri).map(({ name, folder, title, help, version, asks, problem }) => problem
     ? text(`draft.${name}`, title, `It cannot be used: ${problem}`, { value: folder })
-    : action(`draft.${name}`, title, help, { label: "Use it", confirm: asks, change: change("PUT /drafts/:name", { name, version }) }));
+    : action(`draft.${name}`, title, help, { label: "Use it", confirm: asks, folder: `It is in ${folder}.`, change: change("PUT /drafts/:name", { name, version }) }));
   const own = all.filter(({ name }) => guri.plugins.isOwn(name)).map(({ name, title, loses }) => ending(`own.${name}`, title, guri.plugins.folderOf(name), "Take it away",
     guri.plugins.isIncluded(name) ? `The ${name} that comes with guri is used again. This one stays as a draft.` : ["It stays as a draft.", ...loses].join(" "), change("DELETE /plugins/:name", { name })));
   return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: all.map((plugin) => {
-    const { name, title, help, on, running, missing, whens, loses } = plugin;
+    const { name, title, on, running, missing, whens, loses, help } = plugin;
     const needs = !on && missing.length ? `It needs ${missing.join(", ")} in "plugins.${whens[0]}" of config.json first` : undefined;
     const now = running === on ? undefined : running;
     return option("switch")(`plugin.${name}`, title, help, { value: on, now, note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
@@ -227,6 +243,21 @@ function advanced(guri) {
   }) }];
 }
 
+/** The owner sees what it protects and what not, gets a code, and writes it again: only then the messages are encrypted. */
+function encryption(guri) {
+  const copy = join(guri.dir, COPY);
+  if (guri.sealed) return [{ options: [text("encryption.state", "The messages are encrypted", "Whoever gets the file of the database, or a copy of it, cannot read what they say", { value: "On", note: existsSync(copy) ? `The copy from before is still in clear, in ${copy}` : undefined }),
+    action("encryption.stop", "Leave them in clear again", "No message is lost. The recovery codes of everybody stop working. If a channel is closed, nothing changes until one of its people logs in", { label: "Decrypt", danger: true, confirm: "Whoever gets the folder of the data, or a copy of it, reads all of the messages again, also the ones of the channels where you are not", fields: [MINE], change: change("DELETE /encryption") }),
+  ] }];
+  return [{ options: [
+    text("encryption.state", "The messages are not encrypted", "Whoever has the folder of the data, or a copy of it, reads all of them", { value: "Off" }),
+    text("encryption.protects", "What it protects", "What each message says, the goal and the description of each channel, what they said before each change, and what the agents did, from whoever gets the file of the database or a copy of it"),
+    text("encryption.not", "What it does not", "Anybody with the file still reads the names, which can have the first words of a goal, the dates and who wrote. With the folder, also the pictures, the files of the agents, what waits in the bridges and the copies from before. What an agent reads goes to the provider of its model, and this computer opens by itself every channel where an agent reads. The others too, until one of their people logs in: from then on, only with the password or the recovery code of one of them. After an invitation gives somebody another password, whoever has the one from before and a copy of the file from then can also open what comes after, until that person uses their recovery code or gets a new one. And it does not stop whoever can change the files of this computer"),
+    action("encryption.code", "Encrypt the messages", `First you get a recovery code, to keep outside this computer. ${LOSS}`, { label: "Get the code", fields: [MINE], change: change("POST /encryption") }),
+    guri.sealing && action("encryption.start", "Encrypt now", `First a copy of the database as it is stays in ${copy}, in clear. Then every message is encrypted, which takes some seconds`, { label: "Encrypt", confirm: LOSS, fields: [{ name: "code", title: "The recovery code, again", type: "write" }], change: change("PUT /encryption") }),
+  ] }];
+}
+
 const SECTIONS = [
   { name: "profile", title: "Profile", help: "How others see you here", part: "You", groups: profile },
   { name: "accounts", title: "Accounts", help: "What you connect to guri. Nobody else sees it", part: "You", groups: accounts },
@@ -236,6 +267,7 @@ const SECTIONS = [
   { name: "people", title: "People", help: "Who can log in", part: "This guri", owner: true, groups: people },
   { name: "plugins", title: "Plugins", help: "What guri has besides its core", part: "This guri", owner: true, groups: plugins },
   { name: "advanced", title: "Advanced", help: "What each channel has, if it does not say another thing", part: "This guri", owner: true, groups: advanced },
+  { name: "encryption", title: "Encryption", help: "Who can read the messages in the folder of the data", part: "This guri", owner: true, groups: encryption },
 ];
 
 /**
@@ -280,10 +312,22 @@ async function settingsFor(guri, who, wanted) {
   return { sections: sections.filter(({ groups }) => groups.length) };
 }
 
+function passOf(guri, who) {
+  if (!guri.sealed) throw new Fatal("the messages are not encrypted", 409);
+  return openOf(guri, who);
+}
+
+/** The key that the password of who asks gives, which opens their pair. Their screen asks for the password if its session began without it. */
+function openOf(guri, who) {
+  guri.sessions.needOpen(who);
+  if (!guri.unlocked.has(who.person)) throw new Fatal("log in with your password first", 401);
+  return guri.unlocked.get(who.person).key;
+}
+
 /** The paths of the settings, which createPaths() adds to the others. None of them is for a bot. */
 export const settingsPaths = (guri) => ({
   "GET /settings": {
-    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, agents, people, plugins and advanced",
+    by: "person", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, agents, people, plugins, advanced and encryption",
     /** As a message it comes from where there is no screen for them, like another service. */
     run: ({ section }, who) => who.work ? "The settings do not open from here. Open them on a screen of guri" : settingsFor(guri, who, section),
   },
@@ -295,7 +339,7 @@ export const settingsPaths = (guri) => ({
     by: "person", params: ["name?", "keys?"], help: "change a shortcut of yours by its name, or the main key with main, which is ctrl, cmd or option. keys is like main+k or alt+up, and without it that one is the usual one again. Without a name all of them are",
     run: ({ name, keys }, { person }) => setKeys(guri, person, name, keys === undefined ? keys : String(keys)),
   },
-  "config/save": { params: ["name", "values"], help: "change what config.json has for a plugin under that name, in `plugins`, for a path of the plugin that already knows who asks. An empty value is taken away", run: ({ name, values }) => setOwn(guri, name, values) },
+  "config/save": { by: "plugin", params: ["name?", "values"], help: "change what config.json has for a plugin, in `plugins`. An empty value is taken away", run: ({ name, values }, { plugin = name }) => setOwn(guri, plugin, values) },
   "PUT /plugins/:name": {
     by: "owner", params: ["name", "on"], help: "turn a plugin on or off. What config.json has for it stays, and most of them change when the gateway opens again",
     run: ({ name, on }) => setPlugin(guri, name, on),
@@ -313,6 +357,66 @@ export const settingsPaths = (guri) => ({
     run({ bridge, channel }, { person }) {
       const { code, text } = guri.bridges.start(String(bridge), person, guri.enter(channel, person));
       return { code, text, copy: code };
+    },
+  },
+  "POST /encryption": {
+    by: "owner", params: ["password"], help: "get the recovery code that encrypting the messages asks for: it starts when you write it again",
+    async run({ password }, { person, address }) {
+      if (guri.sealed) throw new Fatal("the messages are encrypted already", 409);
+      await guri.sessions.verify(person, password, address);
+      guri.sealing = newCode();
+      guri.onSettings();
+      return { text: `Write this code down outside this computer, and then write it again in Encrypt now: ${guri.sealing}`, copy: guri.sealing };
+    },
+  },
+  "PUT /encryption": {
+    by: "owner", params: ["code"], help: "encrypt the messages, with the recovery code that you got written again. A copy of the database stays next to it, in clear",
+    async run({ code }, who) {
+      const { person } = who;
+      const digits = (written) => String(written).replace(/[^0-9a-f]/gi, "").toLowerCase();
+      if (!guri.sealing || digits(code) !== digits(guri.sealing)) throw new Fatal("that is not the code that you got. Get it again, and write it down", 400);
+      const [key, copy] = [newKey(), join(guri.dir, COPY)];
+      openOf(guri, who); // or the code would be of nobody
+      convert(guri, key, copy, () => {
+        for (const [name, { key: pass }] of guri.unlocked) guri.locks.unlock(name, pass);
+        guri.locks.code(person, { code: guri.sealing });
+      });
+      const kept = await guri.keepKey(key); // after: if it fails in between, the code of the owner opens the copy of the key that their row has
+      guri.sealing = undefined;
+      guri.onSettings();
+      const where = kept ? "Its key is in the keychain of this computer" : `This computer has no keychain: before the gateway opens again, put this key in GURI_KEY, in its environment, or it will not open: ${key.toString("base64")}`;
+      return { text: `The messages are encrypted. The copy from before is in clear, in ${copy}: take it somewhere safe, or delete it. ${where}`, copy: kept ? undefined : key.toString("base64") };
+    },
+  },
+  "DELETE /encryption": {
+    by: "owner", params: ["password"], help: "leave the messages in clear again. Nothing is lost, and nothing changes while a channel is closed",
+    async run({ password }, { person, address }) {
+      if (!guri.sealed) throw new Fatal("the messages are not encrypted", 409);
+      await guri.sessions.verify(person, password, address);
+      revert(guri);
+      const dropped = await guri.dropKey();
+      guri.onSettings();
+      guri.onChange();
+      const left = dropped ? "Their key is not in the keychain anymore. If it is also in GURI_KEY" : `Their key could not be taken out of the keychain. If it is there, as "messages of ${guri.dir}", or in GURI_KEY`;
+      const copy = join(guri.dir, COPY);
+      return { text: `The messages are in clear again. ${left}, take it out before the gateway opens again, or it will not open.${existsSync(copy) ? ` The copy from when you encrypted them is still in ${copy}: take it away before you encrypt them again` : ""}` };
+    },
+  },
+  "POST /code": {
+    by: "person", params: ["password", "giveUp?", "renew?"], help: "get a new recovery code, which opens what you hold if you forget your password. The one before stops working, and with giveUp what only that one opens is lost. With renew each channel that you hold gets a new key too",
+    async run({ password, giveUp, renew }, who) {
+      if (!guri.sealed) throw new Fatal("the messages are not encrypted", 409);
+      await guri.sessions.verify(who.person, password, who.address); // or whoever finds a session open could change the code
+      const code = renew === true ? guri.locks.fresh(who.person, passOf(guri, who)) : guri.locks.code(who.person, { giveUp: giveUp === true });
+      return { text: `Keep this code outside this computer. It is not shown again: ${code}`, copy: code };
+    },
+  },
+  "PUT /code": {
+    by: "person", params: ["code"], help: "bring back, with your recovery code, what you held before an invitation gave you another password",
+    run({ code }, who) {
+      guri.locks.recover(who.person, String(code), passOf(guri, who));
+      guri.onChange();
+      return { text: "What you held is open again." };
     },
   },
   "DELETE /links/:bridge": { by: "person", params: ["bridge"], help: "end your link with another service", run: ({ bridge }, who) => ({ text: guri.bridges.unlink(bridge, who) }) },

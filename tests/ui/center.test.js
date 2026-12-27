@@ -1,6 +1,6 @@
 /** What opens in the center of the terminal, with the keys and with the mouse. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { addPlugin, createGateway, routinesOf, say, until } from "../setup.js";
+import { addPlugin, addRoutine, createGateway, say, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -36,7 +36,7 @@ test("a list opens in the center, over the conversation, and its rows do what th
   await opens("Routines");
   await sees("Nothing here yet. Ask an agent for it");
   expect(place()).not.toContain("#sales");
-  routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  await addRoutine(guri);
   await chooses("@guri check the mail");
   await press("\r");
   await goes("#routines");

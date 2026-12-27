@@ -9,24 +9,21 @@
 -- The bots can read this database with bash. So it never has a key, a token or a password that they can read: only
 -- the hash of the passwords, of the sessions and of the invitations, and the accounts in subscriptions, which are encrypted.
 
--- The groups of the sidebars, like todo, doing and done. Each person can create the ones they want, and a new
--- database has none. They are shared: everybody sees the same ones, and they are the same for the channels and for the agents.
+-- What a channel or an agent can be in, like todo, doing and done. Each person can create the ones they want, and a new
+-- database has only the one below. They are shared: everybody sees the same ones, and they are the same for the channels and for the agents.
 CREATE TABLE IF NOT EXISTS statuses (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE,
-  -- One character. Pressing it on a row of a sidebar gives this status to that channel or agent, and pressing it again takes it
-  -- away. NULL if it has none. It cannot be shortcuts.move_key of config.json, the one that moves the rows, "m" if it says nothing.
+  -- Nothing reads this one or the next two.
   key TEXT UNIQUE,
-  -- 1 to have it above everything. Below the pinned ones go the rows without a status, and then the other statuses.
   pinned INTEGER NOT NULL DEFAULT 0,
-  -- 1 if its rows are hidden when a screen opens. Each screen can fold and unfold it later, and that is not saved here.
   collapsed INTEGER NOT NULL DEFAULT 0,
-  -- The order among the ones that are pinned, or among the ones that are not. Lower goes first.
+  -- The order, after the one below, which is always the first. Lower goes first.
   position INTEGER NOT NULL
 );
 
 -- The one that is always there. No row of channels or agents points to it: a channel shows it, over its own status, while a bot is
--- answering in it. It can have another key, place or fold like the others.
+-- answering in it.
 INSERT OR IGNORE INTO statuses (name, pinned, position) VALUES ('working', 1, 0);
 
 -- Where people and bots talk. There are two kinds, and only the path tells which one it is:
@@ -41,11 +38,12 @@ CREATE TABLE IF NOT EXISTS channels (
   -- Another name changes it here, in the ones inside, and in config.json, which has the settings of each channel by its path.
   -- Changing it by hand leaves those settings behind, and one of them is whether the channel is private.
   path TEXT NOT NULL UNIQUE,
-  -- Where it is in the sidebar on the left. Deleting a status leaves its channels without one. The first level of a private
-  -- conversation does not use this one, but the status of the agent it is with. In a chat it is the column of the board where somebody
+  -- Its status. Deleting one leaves its channels without it. The first level of a private conversation
+  -- does not use this one, but the status of the agent it is with. In a chat it is the column of the board where somebody
   -- put it: to do, in progress, blocked or done. Something new in the chat empties it.
   status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What has to be true for it to be done. The bots get this and the rest of the row each time that they answer in the channel.
+  -- In a sealed database this, the description, and what the log has of both open only with the key of the channel.
   goal TEXT,
   -- Anything else that is good to know about it.
   description TEXT,
@@ -54,8 +52,13 @@ CREATE TABLE IF NOT EXISTS channels (
   -- What it had before each change, as JSONB, oldest first: [{"at": 1798150000000, "by": "emilia", "was": {"goal": "..."}}].
   -- To read it by hand: SELECT json(log). NULL if nothing changed.
   log BLOB,
-  -- The order inside its level and its status. NULL until somebody moves one, and those go last, by path.
-  position INTEGER
+  -- The order inside its level. NULL until somebody moves one, and those go last, by path.
+  position INTEGER,
+  -- Only in a sealed database. Where a bot reads, and where none of its people holds it yet: the key of this channel, sealed with the
+  -- one of the gateway, which is never in this folder, so the bots go on after the gateway opens again with nobody there. Where no bot
+  -- reads: only a stamp of that key, made with the one of the gateway, with a ! before if it has to change when one of its people
+  -- opens it. NULL in a channel that uses the key of the one above, as locks.js says.
+  key TEXT
 );
 
 -- Everybody who can write: people and bots are the same, except for what they have in model and password.
@@ -88,13 +91,12 @@ CREATE TABLE IF NOT EXISTS agents (
   -- Random, and another one for each person, so the same password does not give the same key. It is not a secret. NULL until they
   -- log in for the first time. Without it what is in subscriptions cannot be opened.
   salt TEXT,
-  -- Where it is in the sidebar on the right, with the same statuses as the channels. It is one for everybody: if emilia puts
-  -- guri in doing, ana sees it there too.
+  -- One of the same statuses as the channels, and one for everybody: if emilia puts guri in doing, ana sees it there too.
   status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What it had before each change, as in channels. Of the password it only says whether there was one, as "access", and nothing of the
   -- accounts: the bots can read this.
   log BLOB,
-  -- The order in that sidebar. NULL until somebody moves one, and those go last, from the oldest to the newest.
+  -- The order. NULL until somebody moves one, and those go last, from the oldest to the newest.
   position INTEGER,
   -- Only for a person: the bridge that tells them what none of their screens has seen, or NULL for none. The address is the one of the
   -- account that they linked, in bridges.json, and without that link nothing is sent.
@@ -102,7 +104,17 @@ CREATE TABLE IF NOT EXISTS agents (
   -- The id of the last message that they were told of, or that had nothing to tell. It goes on from here after guri opens again.
   told INTEGER,
   -- JSON: when the ones of the last hour were sent, in milliseconds since 1970. There is a limit, which turning it off and on does not reset.
-  times TEXT NOT NULL DEFAULT '[]'
+  times TEXT NOT NULL DEFAULT '[]',
+  -- Only for a person, in a sealed database. JSON: {"pub": "...", "sig": "...", "priv": "...", "rec": "..."}, their X25519 pair. `sig`
+  -- is the stamp of the public key, made with the key of the gateway. The private key is sealed with the key that their password
+  -- gives, the same one of subscriptions, and in `rec` with their recovery code, which is never kept. The owner also has `gate`, the
+  -- key of the gateway sealed with that code. `was` has what each pair from before held, as [{"keys": {...}, "next": "..."}], and `next`
+  -- the private key of the pair after it, sealed to that one, so the code of the first opens them all. `held` is what they had when
+  -- they lost their access. NULL until they log in for the first time.
+  key TEXT,
+  -- JSON: {"<channel id>": "..."}, the key of each channel where no bot reads that they are in, sealed to their public key. Only the
+  -- channels that decide who reads them have a key.
+  keys TEXT NOT NULL DEFAULT '{}'
 );
 
 -- What everybody said and did, each thing once. Nothing is deleted from here: /clear and /compact only add a message that says
@@ -131,9 +143,9 @@ CREATE TABLE IF NOT EXISTS messages (
   --                                                             "until" when it waits, in milliseconds since 1970
   --   {"text": "...", "sent": true, "asked": 40, "from": 31}    what the bot of a chat, in the channel 31, sent to the one that opened it, or the other way
   --   {"text": "@guri check the mail", "first": "2027-01-31T09:00:00.000Z"}
-  --                                                             for later, so nobody answers it: a plugin, like routines, writes it again when
-  --                                                             its time comes. The other fields that it has are of the plugin
-  --   {"text": "@guri check the mail", "asked": 12}             what a plugin wrote in the name of a person, with the id of the message that made it
+  --                                                             for later, so nobody answers it: a plugin asks to write it again when its
+  --                                                             time comes. "every" is how often, as the plugin says it, and "stopped" ends it
+  --   {"text": "@guri check the mail", "asked": 12}             what was written in the name of a person, with the id of the one that they left for later
   --   {"text": "guri could not finish: ...", "system": true, "failed": true}
   --                                                             what guri says of something that a person asked for and did not end well. It also has
   --                                                             "asked", the id of what asked for it, when no bot was answering
@@ -143,6 +155,9 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"call": "toolu_01", "result": "..."}                     what one of those tools gave
   --   {}                                                        a person took it back before any bot read it. Of the rest only the text goes away
   -- The people only see the ones that have a text.
+  -- In a sealed database only the fields that say how a message is used are as above. Each other one has a * in its place, and
+  -- they are all in "sealed", which opens with the key of the channel: {"text": "*", "sent": true, "asked": 8, "sealed": "..."}.
+  -- So a query can still ask whether there is a text, and never what it says. What log has of a message is kept the same way.
   content BLOB NOT NULL,
   -- What it had before each change, as in channels. Its at and its author stay the same.
   log BLOB,

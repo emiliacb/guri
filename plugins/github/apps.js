@@ -1,11 +1,10 @@
 /**
  * The GitHub App of each agent: what is known of it, its key, and how something is asked to GitHub. github.json, in the folder of the data, has
- * no secret. The key is kept as src/kept.js says, for the owner: it can only be read after they log in, and it never leaves the gateway.
+ * no secret. The key is kept as src/kept.js says, for the owner: it can only be read after they log in, and only this plugin gets it.
  */
 import { createSign } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, cut } from "guri";
+import { Fatal, cut, readJson, writeWhole } from "guri";
 
 const REQUEST_MS = 10_000;
 const API_VERSION = "2026-03-10";
@@ -13,7 +12,7 @@ const API_VERSION = "2026-03-10";
 /** @typedef {{ slug: string, client: string, owner: { login: string, id: number }, user?: number, people?: string[] }} App `owner` is the account of GitHub that has it, `user` the number of its bot there, and `people` who else can make the agent use it */
 
 const fileOf = (dir) => join(dir, "github.json");
-const read = (dir) => existsSync(fileOf(dir)) ? JSON.parse(readFileSync(fileOf(dir), "utf8")) : {};
+const read = (dir) => readJson(fileOf(dir));
 /** Where GitHub is. The file only says another place for a false one. */
 export const placesOf = (dir) => ({ web: "https://github.com", api: "https://api.github.com", ...read(dir) });
 
@@ -23,19 +22,18 @@ export const appOf = (dir, agent) => Object.entries(read(dir).apps ?? {}).find((
 /** @param {App} [app] nothing to forget it */
 export function saveApp(dir, agent, app) {
   const all = read(dir);
-  writeFileSync(`${fileOf(dir)}.new`, `${JSON.stringify({ ...all, apps: { ...all.apps, [agent]: app } }, null, 2)}\n`, { mode: 0o600 });
-  renameSync(`${fileOf(dir)}.new`, fileOf(dir));
+  writeWhole(fileOf(dir), `${JSON.stringify({ ...all, apps: { ...all.apps, [agent]: app } }, null, 2)}\n`, 0o600);
 }
 
 export const nameOf = ({ slug }) => `${slug}[bot]`;
 export const installLink = (dir, { slug }) => `${placesOf(dir).web}/apps/${slug}/installations/new`;
 
 const secretOf = (agent) => `github/${agent}`;
-export const saveKey = ({ call, owner }, agent, secret) => call("secret/save", { name: secretOf(agent), secret }, { person: owner });
+export const saveKey = ({ call }, agent, secret) => call("secret/save", { name: secretOf(agent), secret, owner: true });
 
 /** What proves for some minutes that it is the app who asks. */
 export async function signedBy({ call, owner }, agent, { client }) {
-  const key = await call("secret/read", { name: secretOf(agent) }, { person: owner });
+  const { text: key } = await call("secret/read", { name: secretOf(agent), owner: true });
   if (!key) throw new Fatal(`the key of the GitHub App of ${agent} is not here anymore. ${owner} has to disconnect it in the settings, in Agents, and connect it again`);
   const now = Math.floor(Date.now() / 1_000);
   const text = [{ alg: "RS256", typ: "JWT" }, { iat: now - 60, exp: now + 540, iss: client }].map((part) => Buffer.from(JSON.stringify(part)).toString("base64url")).join(".");

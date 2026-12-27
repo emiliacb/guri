@@ -6,7 +6,7 @@
  * A request is the route of a path, with what it takes in the query of a GET or in a JSON body otherwise, and the token of the
  * session in Authorization. The answer is JSON, and an error is { error } with its status. GET /events is a stream of server-sent
  * events: first `hello`, then every row that the person sees and `ready`, and from then on a row each time that one changes, by the
- * name of its list (`channel`, `agent`, `status`, `work`) and with `gone` when it is not there anymore, the `message` rows with
+ * name of its list (`channel`, `agent`, `work`) and with `gone` when it is not there anymore, the `message` rows with
  * their id, and `notice`, `move` and `quit`. A screen that comes back says the last id that it got in Last-Event-ID, and gets what
  * it missed before `ready`. connect() in client.js is the other end.
  */
@@ -14,7 +14,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { need } from "./guri.js";
-import { readMachines, seenBy } from "./rows.js";
+import { seenBy } from "./rows.js";
 import { PORT, json, listen, serveWeb } from "./web.js";
 
 export const SOCKET = "guri.sock"; // in the folder of the data
@@ -135,57 +135,69 @@ export function createScreens(guri) {
   };
 }
 
+async function inputOf(request, url, params) {
+  if (request.method === "GET") return { ...Object.fromEntries(url.searchParams), ...params };
+  const body = await request.text();
+  let given;
+  try { given = body ? JSON.parse(body) : {}; } catch { throw new Fatal("the body has to be JSON", 400); }
+  if (given === null || typeof given !== "object" || Array.isArray(given)) throw new Fatal("the body has to be an object", 400);
+  return { ...given, ...params };
+}
+
+/**
+ * Runs the path of a request. One without a method is asked for as POST /<its name>, which only a plugin can do.
+ * @param {import("./guri.js").Guri} guri
+ * @param {Request} request
+ * @param {(token: string | undefined, found: import("./guri.js").Path) => { who: import("./guri.js").Who, run?: Function }} enter who asks with
+ *   that token, and what to run if it is not the path. It throws if they cannot reach it
+ */
+export async function answer(guri, request, enter) {
+  try {
+    const url = new URL(request.url);
+    const wanted = `${request.method} ${url.pathname}`;
+    const [route, match] = guri.routes.map(([route, path]) => [path, route.exec(wanted)]).find(([, match]) => match) ?? [];
+    const found = guri.paths.get(route ?? wanted.replace("POST /", ""));
+    if (!found) throw new Fatal(`there is no ${wanted}`, 404);
+    const { who, run = found.run } = enter(request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1], found);
+    const params = Object.fromEntries(Object.entries(match?.groups ?? {}).map(([name, value]) => [name, decodeURIComponent(value)]));
+    const input = { after: request.headers.get("last-event-id") ?? undefined, ...await inputOf(request, url, params) };
+    need(found, input, who.tool);
+    guri.readConfig(); // it may have been edited by hand
+    const output = await run(input, who);
+    if (output instanceof Response) return output;
+    return output instanceof Blob ? new Response(output) : json(typeof output === "string" ? { text: output } : output ?? {});
+  } catch (error) {
+    return json({ error: error.message, account: error.account, needs: error.needs, join: error.join, badAccount: error.badAccount, fatal: error instanceof Fatal || undefined }, error.status ?? 400);
+  }
+}
+
 /**
  * @param {import("./guri.js").Guri} guri the only one working on its folder, so a socket file already there is from one that died
  * @returns {() => void} closes it
  */
 export function serve(guri) {
-  readMachines(guri);
   const beat = setInterval(guri.beat, BEAT_MS);
 
-  async function inputOf(request, url, params) {
-    if (request.method === "GET") return { ...Object.fromEntries(url.searchParams), ...params };
-    const body = await request.text();
-    let given;
-    try { given = body ? JSON.parse(body) : {}; } catch { throw new Fatal("the body has to be JSON", 400); }
-    if (given === null || typeof given !== "object" || Array.isArray(given)) throw new Fatal("the body has to be an object", 400);
-    return { ...given, ...params };
-  }
+  /** With the token of a session. A guest is nobody, and the owner is the first person. */
+  const reply = (request, address) => answer(guri, request, (token, { path, by = "" }) => {
+    if (!path.includes(" ")) throw new Fatal(`there is no POST /${path}`, 404);
+    const screen = token && guri.sessions.find(token);
+    if (token && !screen) throw new Fatal("Log in again.", 401);
+    const person = screen?.person;
+    const can = by.includes("guest") || (person && guri.can(person, by));
+    if (!can && !person) throw new Fatal("Log in first.", 401);
+    if (!can) throw by.includes("owner") ? new Fatal("only the owner can do that", 403) : new Fatal(`there is no ${path}`, 404);
+    return { who: { person, screen, address } };
+  });
 
-  /** Runs the path of a request, if who asks can reach it: a guest is nobody, and the owner is the first person. */
-  async function answer(request, address) {
-    try {
-      const url = new URL(request.url);
-      const [path, match] = guri.routes.map(([route, path]) => [path, route.exec(`${request.method} ${url.pathname}`)]).find(([, match]) => match) ?? [];
-      if (!path) throw new Fatal(`there is no ${request.method} ${url.pathname}`, 404);
-      const found = guri.paths.get(path);
-      const { by = "" } = found;
-      const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
-      const screen = token && guri.sessions.find(token);
-      if (token && !screen) throw new Fatal("Log in again.", 401);
-      const person = screen?.person;
-      const can = by.includes("guest") || (person && guri.can(person, by));
-      if (!can && !person) throw new Fatal("Log in first.", 401);
-      if (!can) throw by.includes("owner") ? new Fatal("only the owner can do that", 403) : new Fatal(`there is no ${path}`, 404);
-      const params = Object.fromEntries(Object.entries(match.groups ?? {}).map(([name, value]) => [name, decodeURIComponent(value)]));
-      const input = { after: request.headers.get("last-event-id") ?? undefined, ...await inputOf(request, url, params) };
-      need(found, input);
-      guri.readConfig(); // it may have been edited by hand
-      const output = await found.run(input, { person, screen, address });
-      if (output instanceof Response) return output;
-      return output instanceof Blob ? new Response(output) : json(typeof output === "string" ? { text: output } : output ?? {});
-    } catch (error) {
-      return json({ error: error.message, account: error.account, needs: error.needs, join: error.join }, error.status ?? 400);
-    }
-  }
 
   const socket = join(guri.dir, SOCKET);
   rmSync(socket, { force: true });
   const mask = process.umask(0o177); // the file is created already closed to everybody else
-  const file = listen({ unix: socket }, answer);
+  const file = listen({ unix: socket }, reply);
   const proxies = () => guri.config.server?.proxies ?? [];
   // Behind a proxy that config.json does not name, everybody comes from its address, and a stranger could make them all wait.
-  const fromPort = (request, address) => answer(request, process.env.GURI_PROXIED && !proxies().length ? undefined : address);
+  const fromPort = (request, address) => reply(request, process.env.GURI_PROXIED && !proxies().length ? undefined : address);
   process.umask(mask);
   const stops = [() => clearInterval(beat), () => file.stop(true)];
 

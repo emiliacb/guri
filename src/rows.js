@@ -1,16 +1,17 @@
 /**
- * What a person sees, as rows: what GET /channels, /agents, /statuses and /messages answer, and what GET /events sends again each
+ * What a person sees, as rows: what GET /channels, /agents and /messages answer, and what GET /events sends again each
  * time that one changes. Every row has an `id`, and none is of a channel that the person is not in.
  */
 import { keysOf } from "./config.js";
-import { SAVED, WORKING } from "./db.js";
+import { SAVED, WORKING, opens } from "./db.js";
 import { sizesIn } from "./gateway.js";
+import { CLOSED } from "./sealed.js";
 import { titleOf } from "./view.js";
 
 /**
  * What a machine of a bot does: `starting` is a new one, and `waking` one that starts again with its files. `at` is since when, `text` why it
- * waits, why it failed or that its files are gone, and `again` when it tries again, or when the person can if it `failed`. The times are in milliseconds, and `host` is where it is.
- * @typedef {{ bot: string, channel: number, person: string, state: "starting" | "waking" | "on" | "asleep" | "failed", at?: number, text?: string, again?: number }} Machine
+ * waits, why it failed or that its files are gone, and `again` when it tries again, or when the person can if it `failed`. One that is on has in `until` when it stops by itself, and then guri asks again what they do. The times are in milliseconds, and `host` is where it is.
+ * @typedef {{ bot: string, channel: number, person: string, state: "starting" | "waking" | "on" | "asleep" | "failed", at?: number, text?: string, again?: number, until?: number, host?: string }} Machine
  */
 
 /** How a channel is shown to a person: a private conversation has the name of who it is with. */
@@ -26,16 +27,24 @@ export const placeTitle = (guri, path, person) => titleOf(guri.views(), placeNam
 /** What only guri uses of a message. The rest is of the screens, and of the plugins that wrote it. */
 const HIDDEN = ["sent", "start", "via", "blocks", "began", "call", "result", "after", "by", "cut", "open", SAVED, "archived", "end", "from", "host"];
 function shownOf(guri, content, reads) {
+  if (content.closed) return { text: CLOSED, system: true };
   const images = sizesIn(content.text, guri.images);
   return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(Object.keys(images).length && { images }) };
 }
 
-/** Asks the plugin that has the machines of the bots what each one does now, and keeps what it says in `guri.machines`. */
+const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
+
+/** Asks the plugins that have the machines of the bots what each one does now and how many there can be, and keeps it. */
 export async function readMachines(guri) {
   try {
     guri.machines = await guri.call("agent/machines");
+    await guri.hosts.readRooms();
     guri.onChange();
+    clearTimeout(guri.sleeping);
+    const next = Math.min(...guri.machines.map(({ until }) => until).filter(Boolean)) - Date.now();
+    if (next < Infinity) guri.sleeping = setTimeout(() => readMachines(guri), Math.max(100, Math.min(next, LONGEST_MS))).unref();
   } catch (error) { if (!guri.stopped) console.error(`agent/machines: ${error.message}`); }
+  guri.pump(); // also if it fails, or what waits for a machine would wait forever
 }
 
 /** The machines that the bots of a channel have there for that person. Nobody gets the ones of another person. */
@@ -46,19 +55,20 @@ function machinesOf(guri, person, { id, path }) {
 }
 
 /**
- * What the bots owe in each channel: the first one that works there, the tool that it uses, and the messages that still wait.
- * @returns {{ id: number, bot?: string, type?: string, tool?: string, busy?: boolean, waiting: number[] }[]} by channel
+ * What the bots owe in each channel: the first one that works there, the tool that it uses, or why it is `queued`, and the messages that still wait, without the one that opened a chat, which is what the chat is.
+ * @returns {{ id: number, bot?: string, type?: string, tool?: string, queued?: import("./machines.js").Queued, busy?: boolean, waiting: number[] }[]} by channel
  */
 function workRows(guri) {
   const rows = new Map();
   const rowOf = (channel) => rows.get(channel) ?? rows.set(channel, { id: channel, waiting: [] }).get(channel);
   for (const [key, state] of guri.states) {
-    for (const { id, asks, channel } of state.waiting) if (asks && id > (guri.reading.get(key) ?? 0)) rowOf(channel).waiting.push(id);
+    for (const { id, asks, channel, content } of state.waiting) if (asks && !opens({ content }) && id > (guri.reading.get(key) ?? 0)) rowOf(channel).waiting.push(id);
     const work = guri.chats.next(state);
     if (!work) continue;
     const row = rowOf(work.channel);
-    if (!row.bot) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name });
-    row.busy ||= work.type !== "command";
+    const queued = guri.isWorking(key) ? undefined : guri.queueOf(key);
+    if (!row.bot || (row.queued && !queued)) Object.assign(row, { bot: state.bot, type: work.type, tool: work.open?.call.name, queued });
+    row.busy ||= !queued && work.type !== "command";
   }
   return [...rows.values()];
 }
@@ -88,18 +98,19 @@ export function seenBy(guri, person) {
   }
   const accounts = guri.accountsFor(person);
   const reads = (id) => mine.has(id);
+  const shown = (messages) => messages.filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
+    .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content, reads) }));
 
   return {
     rows: {
       channel,
       agent: guri.agents().map(({ name, model, color, profile, status, password }, order) => ({ id: name, name, model, color, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, keys: keysOf(guri.config, person), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
-      status: guri.statuses().map((one, order) => ({ id: one.name, ...one, busy: one.name === WORKING, order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: guri.views().map((view, order) => ({ id: view.path, ...view, order })),
     },
     reads,
-    messages: (where, ...values) => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)
-      .filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
-      .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content, reads) })),
+    messages: (where, ...values) => shown(guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`, ...values)),
+    /** The ones that have some words, in a channel or in all of them: the search looks only where the person reads. */
+    search: (words, { channel, ...which }) => shown(guri.search(words, channel ? [channel] : [...mine], which)),
   };
 }

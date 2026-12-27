@@ -61,7 +61,7 @@
 .agents { position: relative; display: flex; flex: none; gap: 2px; max-width: 50%; overflow-x: auto; scrollbar-width: none; }
 .agent { position: relative; display: grid; flex: none; place-items: center; min-width: 46px; height: 46px; border-radius: 12px; color: var(--quiet); font-size: 13px; font-weight: 500; }
 .agent[aria-pressed="true"] { background: var(--selected); color: var(--text); }
-.agent .avatar { width: 32px; height: 32px; border-radius: 9px; font-size: 14px; }
+.agent .avatar { width: 32px; height: 32px; border-radius: 9px; }
 .agent .news { position: absolute; top: 5px; right: 5px; box-shadow: 0 0 0 2px var(--back); }
 @media (hover: hover) and (pointer: fine) { .agent:hover:not([aria-pressed="true"]) { background: var(--hover); } }
 [data-phone] {
@@ -69,7 +69,7 @@
   .agent { width: 52px; height: 52px; padding: 0; border-radius: 16px; background: var(--selected); }
   .agent[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
   &[data-by="keys"] .agent.chosen { outline-color: var(--accent); }
-  .agent .avatar { width: 52px; height: 52px; border-radius: inherit; font-size: 20px; }
+  .agent .avatar { width: 52px; height: 52px; border-radius: inherit; }
   .agent .news { top: -3px; right: -3px; width: 12px; height: 12px; }
 }
 

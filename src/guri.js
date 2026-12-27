@@ -18,6 +18,7 @@
  * Everything that guri does is a path, and `Path` says what one is. The key of one that can be asked for from outside is its route,
  * like "PATCH /channels/:channel", and one that only the code runs has a name, like provider/<name>/ask. The ones of the core are
  * in paths.js, and a plugin adds or replaces any number of them in its plugin.json, which plugins.js reads. No plugin is needed.
+ * programs.js runs a plugin in another process.
  *
  * This file is the bots, and it treats them all the same. What answers for each one is the path of a provider, which offers models,
  * or the path of an agent that a plugin brings: `Ask` says what it gets and returns. server.js lets the screens reach the paths, sessions.js
@@ -32,13 +33,13 @@
  *   - Every person who can log in can write to a bot, so the owner invites only who could have this computer. What each one reads is
  *     decided in each path, with the channels they are in, and never by a screen.
  *   - A provider or an agent that has a path `account` spends the account of a person, so it only answers who connected theirs. It is saved encrypted, but while the bot thinks, a command of any bot could see it. Its tools are the ones of any bot.
- *   - Whoever has the folder can read every message. It is not encrypted, and the password only says who you are.
+ *   - Whoever has the folder can read every message, until the owner encrypts them in the settings. Then locks.js says who opens each channel, and sealed.js what stays in clear.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
-import { DEFAULTS, isOff, ownOf, setTalks, talksOf, writeWhole } from "./config.js";
+import { DEFAULTS, readJson, setTalks, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { createHosts } from "./hosts.js";
@@ -46,10 +47,12 @@ import { createPaths } from "./paths.js";
 import { renameConfig } from "./old-config.js";
 import { Plugins } from "./plugins.js";
 import { createQuotes } from "./quotes.js";
+import { createPrograms, pluginPaths } from "./programs.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
 import { NAMES, isPath, whole } from "./places.js";
 import { createStickers } from "./stickers.js";
+import { createLater } from "./later.js";
 import { createChats } from "./chats.js";
 import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
@@ -105,6 +108,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {number} [child]
  * @property {number} [quote]
  * @property {string} [first]
+ * @property {string} [every]
+ * @property {boolean} [stopped]
  * @property {boolean} [quiet]
  * @property {string} [sticker]
  * @property {string} [name]
@@ -192,6 +197,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [bot] the one that attends the command or uses the tool
  * @property {boolean} [tool] it is the bot who asks
  * @property {string} [host] where the programs of the turn run
+ * @property {boolean} [wrote] a person just wrote something that the turn answers, and it is not only what a bot or a routine asked
  * @property {number | null} [channel] where the turn is
  * @property {Work} [work] the turn of the command or the tool
  * @property {{ id: number, person: string, token: string }} [screen] the session of the request
@@ -200,12 +206,12 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 
 /**
- * Something that guri does. The function of a plugin also gets in `who` a `call(path, input)` that runs another path for the same one
+ * Something that guri does. The function of a provider, or of a plugin with `uses`, runs in another process, as programs.js says. The one of another path gets in `who` a `call(path, input)` that runs another path for the same one
  * who asks, `guri`, the program itself, for what no path does, `before(input)`, the path that it replaced, `dir`, the folder of the data, `owner`, the name of the first person, `url`, the address of
  * the gateway for a browser if it has one, `key`, the API key that the path says it needs, and
  * `settings`, what config.json has in `plugins` under the name in `when`.
  * @typedef {object} Path
- * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, and a "bot" uses it as a tool, or with `call`. Without it, only the code of guri and of the plugins
+ * @property {string} [by] who can reach it from outside, with spaces between: a "guest" has not logged in, a "person" has, the "owner" is the first person, a "bot" uses it as a tool, or with `call`, and a "plugin" while it does something. Without it, only the code of guri and of the plugins
  * @property {string} [direct] for a route: what a person writes in a screen to ask for it, like "roll sides?". It is not a command, because the answer of one stays in the channel
  * @property {string} [slash] its name as a /command, which a person writes. People ask a bot for the rest, so it is for what a bot cannot do or what is faster to write
  * @property {string} [as] its name as a tool of a bot
@@ -323,14 +329,29 @@ export class Guri extends Db {
   stopping = Promise.withResolvers();
   /** the API keys, by the name that the path that needs each one gives it */
   keys = {};
+  /** Keeps the key of the messages outside the folder, in the keychain. False if it cannot, and then the owner has to. */
+  keepKey = async (_key) => false;
+  /** Takes it away from there. */
+  dropKey = async () => false;
+  /** @type {string | undefined} the recovery code that the owner got to encrypt the messages, until they write it again */
+  sealing;
+  /** @type {string | undefined} what config.json said of the channels when their keys were last put where they have to be */
+  settled;
 
-  /** @param {string} dir */
-  constructor(dir) {
-    super(dir);
+  /**
+   * @param {string} dir
+   * @param {Buffer} [key] the one that opens the messages, if they are encrypted
+   */
+  constructor(dir, key) {
+    super(dir, key);
     this.plugins = new Plugins(dir);
+    this.programs = createPrograms(this);
     this.skills = this.plugins.skills(); // once, because the prompt cannot change during a turn
     this.dir = dir;
     this.images = join(dir, "images");
+    if (existsSync(join(dir, "config.json"))) renameConfig(dir);
+    else this.saveConfig({ defaults: SETTINGS, channels: {} });
+    this.readConfig(); // before any message is read: it says which channels are private
     this.core = createPaths(this);
     this.sessions = new Sessions(this);
     this.logins = new Logins(this);
@@ -341,20 +362,19 @@ export class Guri extends Db {
     this.chats = createChats(this);
     this.stickers = createStickers(this);
     this.bridges = new Bridges(this);
+    this.later = createLater(this);
     Object.assign(this, createWork(this));
-    if (existsSync(join(dir, "config.json"))) renameConfig(dir);
-    else this.saveConfig({ defaults: SETTINGS, channels: {} });
-    this.readConfig();
     this.readPaths();
     const [model] = this.models;
     if (!this.agent(BOT) && model) this.saveAgent({ name: BOT, model: model.name, password: null });
     for (const { agent, name, path } of this.models) {
       if (!agent || this.agent(agent) || this.exists(agent)) continue;
       this.saveAgent({ name: agent, model: name, password: null });
-      this.sql("UPDATE agents SET color = ? WHERE name = ?", this.paths.get(path).color ?? null, agent);
+      this.sql("UPDATE agents SET color = ? WHERE name = ?", Bun.color(this.paths.get(path).color ?? "", "hex"), agent);
       this.saveConfig(this.config = { ...this.config, defaults: { ...this.config.defaults, bots: [...this.setting("bots", "/"), agent] } });
     }
-    for (const { name, model } of this.agents()) if (model && !this.bots.has(name)) this.load(name);
+    this.load(...this.agents().filter(({ model }) => model).map(({ name }) => name));
+    if (this.sealed) this.locks.settle(); // config.json can have changed while it was closed
   }
 
   // The paths
@@ -366,20 +386,7 @@ export class Guri extends Db {
   readPaths() {
     const paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
 
-    const config = this.opened ?? this.config;
-    for (const { path, plugin, function: name, when, ...facts } of this.plugins.paths()) {
-      if (isOff(plugin, config) || (when && !ownOf(when, config))) continue;
-      const before = paths.get(path);
-      if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
-      const { key, view, by } = { ...before, ...facts };
-      if (view && !(by?.includes("person") && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs "by": "person" and a route, like "GET /${plugin}"`);
-      const run = async (input, who = {}) => {
-        const { [name]: run } = await this.plugins.load(plugin);
-        if (typeof run !== "function") throw new Fatal(`${path} needs ${name}, and the plugin ${plugin} does not export it`);
-        return run(input, { ...who, guri: this, key: key && this.keys[key.name], settings: ownOf(when, this.config) ?? ownOf(when, this.opened ?? {}), dir: this.dir, owner: this.owner(), url: this.url, call: (other, more, as = who) => this.call(other, more, as), before: before && ((more = input) => before.run(more, who)) });
-      };
-      paths.set(path, { ...before, ...facts, path, plugin, function: name, run });
-    }
+    this.hidden = pluginPaths(this, paths);
     /** @type {Map<string, Path & { path: string, plugin?: string, function?: string, [fact: string]: any }>} */
     this.paths = paths;
     /** @type {[RegExp, string][]} what a request has to look like to be each path that is a route */
@@ -398,6 +405,9 @@ export class Guri extends Db {
     if (!found) throw new Fatal(`there is no ${path}`);
     return found.run(input, who);
   }
+
+  /** The variables of the environment that have what only a plugin can read, of the plugins that `check` takes, also if they are off. */
+  secrets = (check) => this.hidden.filter(check).map(({ name }) => name);
 
   /** The paths that a "person" writes as /commands, or that a "bot" uses as tools. The ones with `call` a bot only reaches with the tool of that name. */
   usable = (by) => [...this.paths.values()].filter((one) => one.by?.includes(by) && (by === "person" ? one.slash : one.as && !one.call));
@@ -426,7 +436,7 @@ export class Guri extends Db {
     this.checkModel(model);
     this.sql("INSERT INTO agents (name, model, password) VALUES (?1, ?2, ?3) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password);
     this.attention.start(name);
-    if (model && !this.bots.has(name)) this.load(name);
+    if (model) this.load(name);
     this.onSettings();
   }
 
@@ -446,6 +456,7 @@ export class Guri extends Db {
     for (const [model, sealed] of Object.entries(this.agent(person).subscriptions)) {
       try { accounts[model] = unseal(key, `${person}/${model}`, sealed); } catch {} // of another password: it has to be connected again
     }
+    if (this.sealed) this.locks.unlock(person, key);
     this.unlocked.set(person, { key, accounts });
   }
 
@@ -457,6 +468,8 @@ export class Guri extends Db {
     const names = Object.keys(this.agent(person).subscriptions).filter((name) => name in accounts || name.includes("/"));
     const sealed = Object.fromEntries(names.map((name) => [name, accounts[name] ? seal(key, `${person}/${name}`, accounts[name]) : ""]));
     this.sql("UPDATE agents SET salt = ?, subscriptions = ? WHERE name = ?", salt, JSON.stringify(sealed), person);
+    if (this.sealed && this.unlocked.has(person)) this.locks.repass(person, key);
+    else if (this.sealed) this.locks.unlock(person, key);
     this.unlocked.set(person, { key, accounts });
   }
 
@@ -511,12 +524,14 @@ export class Guri extends Db {
   readConfig() {
     try {
       const config = JSON.parse(readFileSync(join(this.dir, "config.json"), "utf8"));
-      this.config = { ...config, channels: config.channels ?? {} };
+      this.config = { ...config, channels: Object.fromEntries(Object.entries(config.channels ?? {}).map(([path, settings]) => [whole(path), settings])) }; // or one written by hand with other characters would not be private
     } catch (error) { throw new Fatal(`could not read config.json: ${error.message}`); }
-    this.config.channels &&= Object.fromEntries(Object.entries(this.config.channels).map(([path, settings]) => [whole(path), settings])); // or one written by hand with other characters would not be private
+    const channels = JSON.stringify(this.config.channels);
+    if (this.sealed && this.settled && this.settled !== channels) this.locks.settle();
+    this.settled = channels;
   }
 
-  /** The character that takes a channel or a status of the sidebars, to move it with the arrows. */
+  /** The character that takes a row of the sidebars, to move it with the arrows. */
   master = () => this.config.shortcuts?.move_key ?? "m";
 
   /**
@@ -593,7 +608,7 @@ export class Guri extends Db {
     const to = from.includes("/") ? `${parentOf(from)}/${name}` : name;
 
     if (!isPath(name) || name.includes("/")) throw new Fatal(`a name can only have ${NAMES}`);
-    if (this.agentIn(from)) throw new Fatal(`${from} cannot have another name`);
+    if (this.agentIn(from) || this.views().some(({ channel }) => channel === from)) throw new Fatal(`${from} cannot have another name`);
     if (this.exists(to) || this.agent(to)) throw new Fatal(`there is already something called ${to}`, 409);
     const channels = Object.entries(before.channels).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]);
     this.saveConfig(this.config = { ...before, channels: Object.fromEntries(channels) });
@@ -611,30 +626,24 @@ export class Guri extends Db {
   /**
    * Changes a status, or creates it if there is none with that name.
    * @param {string} name
-   * @param {{ pinned?: boolean, collapsed?: boolean, key?: string, rename?: string, remove?: boolean, before?: string | null }} changes
+   * @param {{ rename?: string, remove?: boolean, before?: string | null }} changes
    */
-  editStatus(name, { pinned, collapsed, key, rename, remove, before }) {
-    if (key && key === this.master()) throw new Fatal("the key of a status cannot be the one that moves the rows");
+  editStatus(name, { rename, remove, before }) {
     if (![name, rename ?? name].every((one) => /^[^\s/@#][^\n/]{0,29}$/.test(one))) throw new Fatal("a status needs a name, of up to 30 characters and without /");
     if (name === WORKING && (remove || (rename && rename !== name))) throw new Fatal(`${WORKING} is always there, with that name`);
-    if (key && [...key].length !== 1) throw new Fatal("the key of a status is one character");
     if (rename && rename !== name && this.statuses().some((one) => one.name === rename)) throw new Fatal(`there is already a status called ${rename}`);
     if (remove) this.sql("DELETE FROM statuses WHERE name = ?", name);
     else this.sql("INSERT OR IGNORE INTO statuses (name, position) SELECT ?, coalesce(max(position), 0) + 1 FROM statuses", name);
-
-    if (key) this.sql("UPDATE statuses SET key = NULL WHERE key = ?", key);
-    const flag = (value) => value === undefined ? null : Number(Boolean(value));
-    this.sql("UPDATE statuses SET pinned = coalesce(?, pinned), collapsed = coalesce(?, collapsed), key = nullif(coalesce(?, key), '') WHERE name = ?", flag(pinned), flag(collapsed), key === null ? "" : key ?? null, name);
     if (before !== undefined) this.place("statuses", name, before);
     if (rename) this.sql("UPDATE statuses SET name = ? WHERE name = ?", rename, name);
     this.onChange();
   }
 
-  /** What a bot has to know of the channel where it answers and of who is there, if it has something. */
-  about(bot, channel, person) {
+  /** What a bot has to know of the channel where it answers and of who is there, if it has something. With `alone`, nothing that others can write. */
+  about(bot, channel, person, alone) {
     const row = this.channelsOf(person).find(({ id }) => id === channel);
-    const fields = Object.fromEntries(FIELDS.filter((field) => row[field]).map((field) => [field, row[field]]));
-    const others = [person, ...this.botsIn(row.path)].filter((name) => name !== bot);
+    const fields = Object.fromEntries(FIELDS.filter((field) => row[field] && !alone).map((field) => [field, row[field]]));
+    const others = [person, ...(alone ? [] : this.botsIn(row.path))].filter((name) => name !== bot);
     const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
     const opening = this.chats.openingOf(channel);
     const by = opening?.author;
@@ -663,6 +672,9 @@ export class Guri extends Db {
 
   /** The bots that read a channel. */
   botsIn = (channel) => this.pair(channel)?.filter(({ model }) => model).map(({ name }) => name) ?? [...new Set([...this.setting("bots", channel), ...this.attention.subscribed()])].filter((bot) => this.attention.gets(bot, channel));
+  /** A private channel has a key of its own, as locks.js says. */
+  fenced = (path) => Boolean(this.config.channels[path]?.private);
+  byItself = (path) => this.botsIn(path).length > 0;
   isPrivate = (path) => Boolean(this.agent(path.split("/")[0]) || this.setting("private", path));
   /** The terminal and the private conversations are always there, even with nothing in them. */
   exists = (path) => Boolean(this.pair(path) && !this.pair(parentOf(path))) || this.channels().includes(path);
@@ -721,6 +733,7 @@ export class Guri extends Db {
   addMember(path, name) {
     this.attention.join(name, path);
     this.sql("INSERT INTO seen (agent, channel, joined) VALUES (?, ?, 1) ON CONFLICT (agent, channel) DO UPDATE SET joined = 1", name, this.channelId(path));
+    if (this.sealed) this.locks.settle();
     this.onChange();
   }
 
@@ -743,7 +756,7 @@ export class Guri extends Db {
     }
     this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
-    if (goal.trim()) this.sql("UPDATE channels SET goal = ? WHERE id = ?", goal.trim(), id);
+    if (goal.trim()) this.startGoal(id, goal.trim());
     if (inside) this.dispatch({ channel: this.channelId(parentOf(path)), author: by, content: { text: "opened a subchannel", child: id } });
     return id;
   }
@@ -760,10 +773,11 @@ export class Guri extends Db {
 
   // The messages
 
-  /** @param {string} bot */
-  load(bot) {
-    this.bots.add(bot);
-    this.find("TRUE").forEach((message) => this.show(bot, message));
+  /** Reads every message once, for the bots that have not read them. */
+  load(...bots) {
+    const fresh = bots.filter((bot) => !this.bots.has(bot));
+    for (const bot of fresh) this.bots.add(bot);
+    if (fresh.length) for (const message of this.each("TRUE")) for (const bot of fresh) this.show(bot, message);
   }
 
   /** Adds a message to what a bot knows, if it is one it can see. The steps of the other bots are not. */
@@ -817,7 +831,7 @@ export class Guri extends Db {
   lastId = () => this.sql("SELECT coalesce(max(id), 0) AS id FROM messages")[0].id;
 
   /** The last messages of a channel before one, as a bot reads them. */
-  recent = (channel, before) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before)
+  recent = (channel, before, isHeard = () => true) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before).filter(isHeard)
     .slice(-RECENT_MESSAGES).map((row) => cut(label(this.quotes.whole(row), true), 2_000)).join("\n");
 
   /** Something changed in a channel, that a view can be showing. */
@@ -893,7 +907,8 @@ export class Guri extends Db {
     if (opens(message)) throw new Fatal("a chat needs what was asked first. Archive it to end it", 409);
     const bots = [...this.states].filter(([, { bot, channel }]) => message?.author === person && message.channel === channel && message.content.text && this.asks(bot, message));
     if (!bots.length || !bots.every(([key, { waiting }]) => id > (this.reading.get(key) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
-    this.sql("UPDATE messages SET content = jsonb_remove(content, '$.text', '$.host'), log = NULL WHERE id = ?", id);
+    this.alter(id, { text: null, host: null });
+    this.sql("UPDATE messages SET log = NULL WHERE id = ?", id);
     this.attention.forget();
     for (const [key, state] of bots) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
     this.refreshViewOf(message.path);
@@ -904,5 +919,6 @@ export class Guri extends Db {
 }
 
 export { sizesIn } from "./gateway.js";
+export { page } from "./page.js";
 export { excerptOf, hasAll, wordsIn } from "./search.js";
-export { Fatal };
+export { Fatal, readJson, writeWhole };

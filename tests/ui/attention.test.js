@@ -1,7 +1,7 @@
 /** What is new for a person, in the two screens at once. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { addPlugin, createGateway, routinesOf, until } from "../setup.js";
+import { addPlugin, addRoutine, createGateway, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, createTerminal, plain } from "../terminal.js";
 
 const guri = createGateway();
@@ -54,7 +54,7 @@ test("a channel is seen only while the terminal has the focus", async () => {
   await terminal.press(FOCUS);
   await until(() => unseen("sales") === 0);
   await shows(/#sales +… ▾/);
-  await shows(/  deep +● /);
+  await shows(/│ deep +● /);
   await shows(/#terminal +● ▸/); // it is of what it has inside
   write("sales", "while it is in front");
   await until(() => unseen("sales") === 0 && terminal.shown().includes("while it is in front"));
@@ -216,7 +216,7 @@ test("a narrow terminal says that there is something new in the sidebar that it 
 });
 
 test("what a routine did is new in its tab", async () => {
-  routinesOf(guri).create({ first: "2099-01-01T09:00", every: "1d", text: "check the mail" }, { person: "emilia", bot: "guri" });
+  await addRoutine(guri);
   guri.create("routines/check-mail-1", "emilia");
   terminal.rows.clear();
   terminal.screen.terminal.resize(160, 24);

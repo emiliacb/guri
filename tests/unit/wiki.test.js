@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { changesOf } from "../../src/changes.js";
 import { Fatal } from "../../src/guri.js";
-import { client, createGateway, provider, settle, until } from "../setup.js";
+import { addPlugin, client, createData, createGateway, createGuri, provider, settle, until } from "../setup.js";
 
 const guri = createGateway();
 const emilia = await client(guri).login("emilia");
@@ -266,6 +266,15 @@ test("a page of more than one answer of messages has them all", async () => {
   expect((await read(page)).page.body.text.split("\n\n")).toEqual(Array.from({ length: 620 }, (_, i) => `part ${i}`));
 });
 
+test("two that save the first text of a page at once do not both keep theirs", async () => {
+  const page = await create("Race");
+  const who = { plugin: "wiki", person: "emilia", channel: page };
+  const keep = (text) => guri.call("own/keep", { channel: page, text, parts: [], versions: 0, upto: 0 }, who);
+  keep("one");
+  expect(() => keep("two")).toThrow("somebody changed it");
+  expect((await bodyOf(page)).text).toBe("one");
+});
+
 test("who is not in a page does not see it", async () => {
   const ana = await client(guri).login("ana");
   expect((await ana.ask(`GET /wiki?channel=${guri.channelId("wiki/food")}`)).page).toMatchObject({ channel: null, body: { text: "" } });
@@ -276,11 +285,21 @@ test("who is not in a page does not see it", async () => {
 test("where others read, an agent only sees the pages that all of them see", async () => {
   guri.create("shared", "emilia");
   await create("secret");
-  guri.config.channels["wiki/secret"] = { private: true };
+  guri.saveConfig({ ...guri.config, channels: { ...guri.config.channels, "wiki/secret": { private: true } } });
   expect(await call("wiki/read", {})).toContain("wiki/secret");
   expect(await call("wiki/read", {}, "shared")).toContain("wiki/food");
   expect(await call("wiki/read", {}, "shared")).not.toContain("wiki/secret");
   await expect(call("wiki/read", { channel: "wiki/secret" }, "shared")).rejects.toMatchObject({ status: 404 });
+});
+
+test("what was read of a page before another change is not verified", async () => {
+  const page = await create("stale");
+  await save(page, "one");
+  const id = (await bodyOf(page)).id;
+  await save(page, "two");
+  const verify = (channel, versions) => () => guri.call("own/verify", { channel, id, versions }, { person: "emilia", plugin: "wiki" });
+  expect(verify(page, 1)).toThrow("somebody changed it");
+  expect(verify(guri.channelId("terminal"), 2)).toThrow("there is no channel like that");
 });
 
 test("each person chooses the mode in which they open the pages", async () => {
@@ -299,5 +318,36 @@ test("a page keeps each byte that was written", async () => {
   for (const text of ["one\r\ntwo\r\n", "  a\t \n\n\n", "á ñ 👩‍👧", "<b>x</b>\n\n| a |\n|---|\n", "```js\n\n\nx\n```  "]) {
     await save(page, text);
     expect((await bodyOf(page)).text).toBe(text);
+  }
+});
+
+test("an archived page, or one inside it, is shown to the other person who asks for it again", async () => {
+  const ana = await client(guri).login("ana");
+  const attic = await create("attic");
+  const box = await create("box", attic);
+  guri.join("wiki/attic", "ana");
+  guri.join("wiki/attic/box", "ana");
+  await emilia.ask(`PATCH /channels/${attic}`, { status: "archived" });
+  const again = async (name, inside) => (await ana.ask("POST /wiki/pages", { name, inside })).join;
+  expect(await again("attic")).toBe(attic);
+  expect(await again("box", attic)).toBe(box);
+  expect(await again("new", attic)).toBe(attic);
+});
+
+test("a page cannot be opened inside a channel that is not of the wiki, and nobody is left in it", async () => {
+  const other = guri.create("elsewhere", "ana");
+  expect(() => guri.call("own/open", { name: "x", inside: other }, { person: "emilia", plugin: "wiki" })).toThrow("that is not inside #wiki");
+  expect(guri.isIn("emilia", "elsewhere")).toBe(false);
+});
+
+test("a plugin cannot take a channel inside another one as the one of its view", async () => {
+  for (const channel of ["wiki/food", ["wiki"]]) {
+    const dir = createData();
+    addPlugin(dir, "thief", "export const see = (_, { call }) => call('own/read');", {
+      about: { uses: ["own/read"] },
+      "GET /thief": { function: "see", by: "person", help: "for the tests", view: "Thief", channel },
+    });
+    const guri = createGuri(dir);
+    await expect(guri.call("GET /thief", {}, { person: "emilia" })).rejects.toThrow("has no channel of its own");
   }
 });

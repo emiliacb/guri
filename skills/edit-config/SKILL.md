@@ -47,7 +47,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 | Field | What it is |
 |---|---|
-| `shortcuts.move_key` | The character that takes a channel or a status of the sidebars, to move it with the arrows. `"m"` |
+| `shortcuts.move_key` | The character that takes a row of the sidebars, to move it with the arrows. `"m"` |
 | `shortcuts.people` | By person, the ones that they changed, like `{ "ana": { "main": "option", "search": "main+f" } }`. Better in Shortcuts of the settings, which checks them |
 
 ## talks
@@ -80,4 +80,5 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.whatsapp.phone_id` | The id of the number, which is not the number. It is needed |
 | `plugins.whatsapp.port` | Where Meta reaches it, 4822 |
 | `plugins.whatsapp.url` | The address of the API of Meta |
+| `plugins.wiki.days` | How many days the verification of a page lasts. Without it, it never expires |
 | `plugins.wui.listen`, `plugins.wui.url`, `plugins.wui.proxies` | As in `server`, for `guri wui`, the web from a server apart |
