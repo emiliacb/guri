@@ -185,7 +185,7 @@ test("a bot can get the list of all the paths", async () => {
   expect(some).toContain("PATCH /channels/:channel (person bot) {channel?, name?, ");
   expect(some).not.toContain("bash/run");
   expect(all.split("\n")).toHaveLength(guri.paths.size);
-  expect(all).toContain("model/ask (code)");
+  expect(all).toContain("model/ask (plugin)");
 });
 
 test("a plugin is there while its folder is", () => {
