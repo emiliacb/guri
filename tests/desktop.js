@@ -67,6 +67,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
   const desktop = {
     parts, sent, secrets, nodes, shown, sees, said, hear,
     state: {},
+    saved: {},
     focus: () => focus,
     ask,
     close: () => program?.close(),
@@ -84,7 +85,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
           else window.hear(said);
         };
       }
-      desktop.stop = await open({ ...where, image: () => desktop.image, goOut, state: desktop.state, secrets, start, leave() {} });
+      desktop.stop = await open({ ...where, image: () => desktop.image, goOut, state: desktop.state, saved: desktop.saved, save: (changes) => Object.assign(desktop.saved, changes), secrets, start, leave() {} });
     },
     async login(password = PASSWORD, name = "emilia") {
       desktop.focus() === "name" && await desktop.write(name);

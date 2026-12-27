@@ -2,7 +2,7 @@
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
+use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Drag, Easing, El, GridTrack, HelpLook, Image, KeyEvent, Link, Phase, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
 use crate::chord::chord;
 use crate::motion;
@@ -470,6 +470,17 @@ impl Drawing<'_> {
                 ui.by_keys = false;
                 act(&what);
             });
+        }
+        if let Some(what) = node.get("pull").cloned() {
+            made = made.on_drag(move |ui: &mut Ui, drag: &mut Drag, _| {
+                ui.by_keys = false;
+                let step = match drag.phase {
+                    Phase::Down => "down",
+                    Phase::Move => "move",
+                    Phase::Up => if drag.cancelled() { "back" } else { "up" },
+                };
+                say(json!({ "act": what.clone(), "step": step, "by": f64::from(drag.dx), "clicks": drag.clicks }));
+            }).cursor(Cursor::ResizeEw);
         }
         if let Some(what) = node.get("drop").cloned() {
             made = made.on_drop_files(move |_: &mut Ui, paths, _| files(&json!({ "do": what.clone() }), paths));

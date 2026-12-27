@@ -2,7 +2,6 @@
 import { PARTS, lasted, plainText } from "guri/ui";
 import { FLOATING, act, avatar, badge, col, dot, icon, iconButton, row, text } from "./elements.js";
 
-export const RIGHT = 264;
 const DRAWER = 300;
 
 /** All the agents, or one. It is over the tasks and over a board. */
@@ -25,8 +24,8 @@ function taskRow(app, { id, title, text: said, part, news, task }, isCurrent, is
     row({ pin: [0, 4, 0, null], hovered: true }, live && act("stop", `Stop ${task.agent}`, ["halt", id], { size: 14, help: "Stop it", key: `stop ${id}` }), act("more", "What to do with it", ["options", id, `more ${id}`, "right"], { key: `more ${id}`, helpkeys: ["⌃O"] })));
 }
 
-/** @param {any} app @param {any} list what navigation.sidebar() says @param {boolean} [over] whether it is over the conversation, with a way to close it @param {boolean} [moves] whether it is the same list as before */
-export function rightTree(app, { tabs, rows, current, chosen, onBar }, over, moves) {
+/** @param {any} app @param {any} list what navigation.sidebar() says @param {number} width @param {boolean} [over] whether it is over the conversation, with a way to close it @param {boolean} [moves] whether it is the same list as before */
+export function rightTree(app, { tabs, rows, current, chosen, onBar }, width, over, moves) {
   const draw = (item) => taskRow(app, item, rows.indexOf(item) === current, rows.indexOf(item) === chosen);
   const head = (words) => row({ key: `part ${words}`, enter: "line", h: 28, px: 8 }, text(words, { size: 12, weight: 600, color: "quiet" }));
   const partOf = (part) => {
@@ -34,7 +33,7 @@ export function rightTree(app, { tabs, rows, current, chosen, onBar }, over, mov
     return found.length ? [col({ h: 14 }), head(PARTS[part]), found.map(draw)] : [];
   };
   const archived = rows.find(({ header }) => header);
-  return col({ moves, w: over ? DRAWER : RIGHT, tall: true, pl: 1, fill: "side", sides: [0, 0, 0, 1], ...(over && { shadow: FLOATING }), role: "complementary", label: "What the agents do" },
+  return col({ moves, w: over ? DRAWER : width, tall: true, pl: 1, fill: "side", sides: [0, 0, 0, 1], ...(over && { shadow: FLOATING }), role: "complementary", label: "What the agents do" },
     over && row({ h: 52, pr: 10, wide: true, end: true }, iconButton("panel-right", "Hide the right sidebar", ["side", "right"])),
     row({ ...(over ? { h: 41, pb: 7 } : { h: 50, pt: 9, pb: 7 }), px: 10, wide: true, drag: true, sides: [0, 0, 1, 0] }, agentTabs(app, tabs, onBar)),
     col({ key: "work list", scroll: "y", grow: 1, basis: 0, px: 10, pt: 8, pb: 10, wide: true },
