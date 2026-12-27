@@ -8,6 +8,7 @@
  * gives their password. Until the first of them does, the gateway keeps it. The channel has a stamp of that key, made with the one of
  * the gateway, and so has each public key: what somebody put in the file is not taken for them.
  */
+import { existsSync, rmSync } from "node:fs";
 import { Fatal } from "./db.js";
 import { codeKey, hide, hideWords, newCode, newKey, newPair, openWith, placeOf, pubOf, sealTo, show, showWords, stampOf } from "./sealed.js";
 import { seal, unseal } from "./vault.js";
@@ -18,9 +19,12 @@ const fieldOf = (root) => `$."${root}"`;
 const text = (key) => key.toString("base64");
 const isWrap = (stored) => Boolean(stored?.includes("."));
 
-/** A row of messages with its content, and what it had before each change, sealed with another key. Without `from` it was in clear. */
+/** A row of messages with its content, and what it had before each change, sealed with another key. Without `from` it was in clear, and without `to` it will be. */
 function resealed({ content, log, ...row }, from, to) {
-  const turn = (stored, when) => hide(to, placeOf(row, when), from ? show(from, placeOf(row, when), stored) : stored);
+  const turn = (stored, when) => {
+    const content = from ? show(from, placeOf(row, when), stored) : stored;
+    return to ? hide(to, placeOf(row, when), content) : content;
+  };
   return [JSON.stringify(turn(JSON.parse(content))), log && JSON.stringify(JSON.parse(log).map((entry) => ({ ...entry, was: turn(entry.was, entry.at) })))];
 }
 const ROWS = "SELECT m.id, m.channel, m.at, a.id AS writer, c.path, json(m.content) AS content, json(m.log) AS log FROM messages m JOIN channels c ON c.id = m.channel JOIN agents a ON a.name = m.author";
@@ -209,12 +213,16 @@ export class Locks {
    * Seals again the words and the messages of some channels, and what each one had before. The messages go some at a time.
    * @param {number[]} [channels] all of them without it
    * @param {Buffer} [from] the key that they have. Without it they are in clear
-   * @param {(path: string) => Buffer} keyFor
+   * @param {(path: string) => Buffer | undefined} keyFor without a key they stay in clear
    */
   reseal(channels, from, keyFor) {
     for (const { id, path, log, ...words } of this.db.sql("SELECT id, path, goal, description, json(log) AS log FROM channels WHERE coalesce(goal, description, log) IS NOT NULL")) {
       if (channels && !channels.includes(id)) continue;
-      const turn = (stored, when) => hideWords(keyFor(path), id, from ? showWords(from, id, stored, when) : stored, when);
+      const to = keyFor(path);
+      const turn = (stored, when) => {
+        const clear = from ? showWords(from, id, stored, when) : stored;
+        return to ? hideWords(to, id, clear, when) : clear;
+      };
       const { goal, description } = turn(words);
       this.db.sql("UPDATE channels SET goal = ?, description = ?, log = jsonb(?) WHERE id = ?", goal, description, log && JSON.stringify(JSON.parse(log).map((entry) => ({ ...entry, was: turn(entry.was, entry.at) }))), id);
     }
@@ -258,6 +266,12 @@ export class Locks {
     }
   }
 
+  forget() {
+    for (const kept of [this.open, this.people, this.roots]) kept.clear();
+    this.late = false;
+    this.key = undefined;
+  }
+
   /** Whether some channels have something sealed. */
   hasSealed = (channels) => this.db.sql(`SELECT 1 FROM json_each(?) JOIN channels c ON c.id = value
     WHERE coalesce(c.goal, c.description, c.log) IS NOT NULL OR EXISTS (SELECT 1 FROM messages WHERE channel = c.id) LIMIT 1`, JSON.stringify(channels)).length > 0;
@@ -290,20 +304,20 @@ export class Locks {
 
 /**
  * Seals a database that was in clear. First it leaves a copy of it as it was, and then it seals every message, and what each one had
- * before, with the key of its channel. Going back is closing the gateway, putting that copy in the place of chat.db and taking the
- * key of the gateway away from where it is kept.
+ * before, with the key of its channel. revert() is the way back.
  * @param {import("./db.js").Db} db
  * @param {Buffer} key the one of the gateway, which keeps every key until the people of the channels without a bot have theirs
- * @param {string} copy where the copy goes, which is in clear. It fails if there is one, so no copy is ever lost
+ * @param {string} copy where the copy goes, which is in clear. It fails if there is one, so no copy is ever lost, and if nothing is sealed in the end it takes away the one that it made
  * @param {() => void} [then] what has to be done with it, or not at all
  */
 export function convert(db, key, copy, then = () => {}) {
   if (db.sealed) throw new Fatal("the messages are encrypted already", 409);
-  db.sql("VACUUM INTO ?", copy);
-  for (const [table, column, type] of [["agents", "key", "TEXT"], ["agents", "keys", "TEXT NOT NULL DEFAULT '{}'"], ["channels", "key", "TEXT"]]) {
-    if (!db.sql(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = ?`, column).length) db.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
-  }
+  if (existsSync(copy)) throw new Fatal(`there is a copy from another time in ${copy}. Take it away first`, 409);
   try {
+    db.sql("VACUUM INTO ?", copy);
+    for (const [table, column, type] of [["agents", "key", "TEXT"], ["agents", "keys", "TEXT NOT NULL DEFAULT '{}'"], ["channels", "key", "TEXT"]]) {
+      if (!db.sql(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = ?`, column).length) db.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    }
     db.db.transaction(() => {
       db.seal(key);
       for (const root of new Set(db.channels().map(db.locks.ruleOf))) db.locks.keep(root, newKey());
@@ -312,8 +326,8 @@ export function convert(db, key, copy, then = () => {}) {
     })();
   } catch (error) {
     db.sealed = false;
-    db.locks.open.clear();
-    db.locks.roots.clear();
+    db.locks.forget();
+    rmSync(copy, { force: true }); // or the next try would stop at it
     throw error;
   }
   // It is sealed now, and whoever asked has to get the key to keep it: what fails here cannot stop that.
@@ -321,4 +335,28 @@ export function convert(db, key, copy, then = () => {}) {
     db.locks.settle();
     db.db.exec("PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);"); // the pages that had the text go away
   } catch (error) { console.error(`the messages are encrypted, but the file can still have some old text: ${error.message}`); }
+}
+
+/**
+ * Leaves everything in clear again, with nothing lost: all of it, or none if something is closed or does not open. The keys and the
+ * recovery codes of everybody end. After it the one of the gateway has to go from where it is kept, or the next gateway does not open.
+ * @param {import("./db.js").Db} db
+ */
+export function revert(db) {
+  if (!db.sealed) throw new Fatal("the messages are not encrypted", 409);
+  const { locks } = db;
+  const inside = Map.groupBy(db.sql("SELECT id, path FROM channels ORDER BY path"), ({ path }) => locks.rootOf(path));
+  const parts = inside.entries().map(([root, channels]) => ({ root, ids: channels.map(({ id }) => id) })).filter(({ ids }) => locks.hasSealed(ids)).toArray();
+  const shut = parts.filter(({ root }) => !locks.open.has(root)).map(({ root }) => `#${db.channelPath(root)}`);
+  if (shut.length) throw new Fatal(`nothing changed, because some channels are closed: ${shut.join(", ")}. One of the people of each one has to log in with their password first, or bring it back with their recovery code`, 423);
+  db.db.transaction(() => {
+    for (const { root, ids } of parts) {
+      try { locks.reseal(ids, locks.open.get(root), () => undefined); } catch (error) { throw new Fatal(`nothing changed, because something in #${db.channelPath(root)} does not open with its key: ${error.message}`, 409); }
+    }
+    db.sql("UPDATE agents SET key = NULL, keys = '{}'");
+    db.sql("UPDATE channels SET key = NULL");
+    db.db.exec("PRAGMA user_version = 0");
+  })();
+  db.sealed = false;
+  locks.forget();
 }

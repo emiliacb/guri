@@ -1,11 +1,11 @@
 /** A sealed database, with made-up people and channels: what is in the file, who opens what, and what a copy of today becomes. */
 import { Database } from "bun:sqlite";
 import { expect, test, spyOn } from "bun:test";
-import { existsSync, readFileSync, renameSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Db } from "../../src/db.js";
 import SCHEMA from "../../src/schema.sql" with { type: "text" };
-import { convert } from "../../src/locks.js";
+import { convert, revert } from "../../src/locks.js";
 import { CLOSED, newKey, newPair, placeOf, sealTo, show } from "../../src/sealed.js";
 import { keyOf, newSalt } from "../../src/vault.js";
 import { newFolder } from "../folders.js";
@@ -415,7 +415,11 @@ test("a database of today is sealed after a copy of it, and the copy puts it bac
   const copy = join(dir, "chat.before.db");
   expect(() => convert(db, KEY, copy, () => { throw new Error("it stopped in the middle"); })).toThrow("in the middle");
   expect([db.sealed, db.find("TRUE")]).toEqual([false, before]);
-  renameSync(copy, join(dir, "a failed try.db"));
+  expect(existsSync(copy)).toBe(false);
+  writeFileSync(copy, "from another time");
+  expect(() => convert(db, KEY, copy)).toThrow("there is a copy from another time");
+  expect(readFileSync(copy, "utf8")).toBe("from another time");
+  renameSync(copy, join(dir, "another time.db"));
   const exec = db.db.exec.bind(db.db);
   db.db.exec = (query) => { if (query.includes("VACUUM")) throw new Error("the disk is full"); return exec(query); };
   const warned = spyOn(console, "error").mockImplementation(() => {});
@@ -442,4 +446,47 @@ test("a database of today is sealed after a copy of it, and the copy puts it bac
   const back = new Db(dir);
   expect([back.sealed, back.find("TRUE")]).toEqual([false, before]);
   close(back);
+});
+
+test("the way back leaves everything as it was, or changes nothing while a channel is closed", () => {
+  const dir = newFolder();
+  const only = { "ana/bruno": ["ana", "bruno"] };
+  const db = settle(new Db(dir), dir, only);
+  say(db, "terminal", "where is the compass");
+  const { id } = say(db, "ana/bruno", "a note about the anchor", "ana");
+  db.amend(db.find("m.id = ?", id)[0], "ana", { text: "a note about the rudder" });
+  const plans = db.channelId("terminal/plans");
+  db.startGoal(plans, "find the walruses");
+  db.editRow("channels", plans, { goal: "find the narwhals", description: "by the fjord" }, "ana");
+  const all = (from) => [from.find("TRUE"), from.versions(from.find("m.id = ?", id)[0]), from.channelRows(), from.logOf("channels", plans), from.sql("SELECT json(content) AS content, json(log) AS log FROM messages ORDER BY id")];
+  const before = all(db);
+  expect(() => revert(db)).toThrow("not encrypted");
+  convert(db, KEY, join(dir, "chat.before.db"), () => db.locks.unlock("ana", passes.ana));
+  say(db, "ana/bruno", "after it", "ana");
+  close(db);
+
+  const again = create(dir, only);
+  expect(() => revert(again)).toThrow("some channels are closed: #ana/bruno.");
+  expect([again.sealed, outside(dir).includes("compass")]).toEqual([true, false]);
+  again.locks.unlock("ana", passes.ana);
+  const { sealed } = kept(again.db, id).stored;
+  const put = (value) => again.sql("UPDATE messages SET content = jsonb_set(content, '$.sealed', ?) WHERE id = ?", value, id);
+  put("a.b.c");
+  expect(() => revert(again)).toThrow("something in #ana/bruno does not open");
+  expect(again.find("m.channel = ?", again.channelId("terminal"))[0].content.text).toBe("where is the compass");
+  put(sealed);
+  revert(again);
+  const last = again.find("TRUE").at(-1);
+  expect(last.content.text).toBe("after it");
+  again.sql("DELETE FROM messages WHERE id = ?", last.id);
+  expect(all(again)).toEqual(before);
+  expect(again.sql("SELECT 1 FROM agents WHERE key IS NOT NULL OR keys <> '{}' UNION ALL SELECT 1 FROM channels WHERE key IS NOT NULL")).toEqual([]);
+  close(again);
+
+  expect(() => new Db(dir, KEY)).toThrow("If you turned the encryption off");
+  const clear = settle(new Db(dir), dir, only);
+  expect(all(clear)).toEqual(before);
+  convert(clear, KEY, join(dir, "chat.second.db"));
+  expect([clear.sealed, clear.find("TRUE")]).toEqual([true, before[0]]);
+  close(clear);
 });
