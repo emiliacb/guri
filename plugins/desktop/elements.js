@@ -50,6 +50,9 @@ export const quietLink = (label, action, size, props = {}) => row({ group: true,
 /** A square with an icon. */
 export const iconButton = (name, label, action, { size = 17, help = label, turn, ...props } = {}) => row({ w: 28, h: 28, radius: 7, center: true, group: true, hover: "hover", sinks: true, role: "button", label, help, do: action, ...props }, icon(name, { size, turn, lit: "text" }));
 
+export const ROW = 32; // how high each row and title of a sidebar is
+export const SPACE = 2; // between two of them
+
 /** A smaller one, in a row. */
 export const act = (name, label, action, props) => iconButton(name, label, action, { size: 15, w: 24, h: 24, radius: 6, ...props });
 

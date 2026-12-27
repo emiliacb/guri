@@ -1,11 +1,9 @@
 /** The left sidebar: the channels, the people and the agents. */
 import { smallField } from "./naming.js";
-import { FLOATING, act, avatar, col, dot, edge, icon, row, text } from "./elements.js";
+import { FLOATING, ROW, SPACE, act, avatar, col, dot, edge, icon, row, text } from "./elements.js";
 
 export const LIGHTS = 80; // what the buttons of the window take
 
-const ROW = 32; // how high each row and title is
-const SPACE = 2; // between two rows
 const GAP = 10; // more, before the private conversations
 const STEP = 16; // of each level
 const INDENT = 36; // where the name of a row is, after its icon
@@ -46,10 +44,10 @@ const linkRow = ({ id, title, icon: sign, news, adds }, { current, chosen }) => 
   adds && act("plus", "New page", ["adds"], { key: "new page" }));
 
 /** A row that is inside of another one, which comes into the list by itself. */
-const nested = ({ id }, node) => row({ key: `inside ${id}`, enter: "line", wide: true }, node);
+const nested = ({ id }, node) => row({ key: `inside ${String(id)}`, enter: "line", wide: true }, node);
 
 /** A quiet row that shows more: all of what a channel has, or what is archived in it. */
-const moreRow = (item, { chosen }, lead) => nested(item, row({ key: `row ${item.id}`, h: ROW, pl: (item.header ? 8 : INDENT) + (item.depth ?? 0) * STEP, pr: 8, gap: 6, radius: 8, wide: true, hover: "glance", role: "button", label: item.title, ...(item.header && { expanded: !item.folded }), ...(chosen && { ring: true }), do: ["row", item.id], group: true },
+const moreRow = (item, { chosen }, lead) => nested(item, row({ key: `row ${item.id}`, h: ROW, pl: item.header ? 8 : INDENT + (item.depth ?? 0) * STEP, pr: 8, gap: 6, radius: 8, wide: true, hover: "glance", role: "button", label: item.title, ...(item.header && { expanded: !item.folded }), ...(chosen && { ring: true }), do: ["row", item.id], group: true },
   lead, text(item.title, { size: 12, color: "faint", lit: "text", ...(item.header && { weight: 600 }) }), (!item.header || item.folded) && text(item.count, { size: 12, color: "faint", tabular: true })));
 
 /** The channel that has all the list. */
@@ -62,7 +60,7 @@ const rootRow = ({ id, name, title, alert, unseen }, { current, chosen }) => row
 function channelRow(app, item, { current, chosen, carried, marked }) {
   const { id, name, title, depth = 0, more, unfolded, naming, unseen, news } = item;
   const inside = (node) => depth ? nested(item, node) : node;
-  if (naming) return inside(row({ key: "naming row", enter: "line", h: ROW, px: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"])));
+  if (naming) return inside(row({ key: "naming row", enter: "line", h: ROW, pl: depth ? INDENT - 8 + depth * STEP : 2, pr: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"])));
   const fresh = unseen > 0 || (news && !unfolded);
   const lead = depth ? undefined : name.startsWith("@") ? avatar(app, name) : row({ w: 20, center: true }, icon(item.private ? "lock" : "hash", { size: 15, color: "faint" }));
   const look = current ? "selected" : "glance";

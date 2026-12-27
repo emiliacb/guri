@@ -146,8 +146,7 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
   const below = place.below ??= {}; // where the archived ones are
   const items = rows.map((row, index) => {
     if (row.naming) {
-      const lines = `${"  ".repeat(row.depth ?? 0)}`; // only the field of a page has a depth
-      return { row, index, rows: [` ${lines}${lineRow(small, width - 3 - lines.length, row.naming.hint)} `] };
+      const lines = `${"  ".repeat(row.depth ?? 0)}`;      return { row, index, rows: [` ${lines}${lineRow(small, width - 3 - lines.length, row.naming.hint)} `] };
     }
     const isJob = row.part && !row.header;
     const color = isJob ? row.agent && colorOf(row.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;

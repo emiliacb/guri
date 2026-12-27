@@ -1,6 +1,6 @@
 /** The right sidebar: what the agents do, and what they need from the person. */
 import { PARTS, isOver, lasted, plainText } from "guri/ui";
-import { FLOATING, act, avatar, badge, col, dot, icon, iconButton, row, text } from "./elements.js";
+import { FLOATING, ROW, SPACE, act, avatar, badge, col, dot, icon, iconButton, row, text } from "./elements.js";
 
 const DRAWER = 300;
 
@@ -13,7 +13,7 @@ export function agentTabs(app, tabs, isChosen, maxw, h = 46) {
 }
 
 /** The conversation with an agent, in one line. */
-const talkRow = ({ id, title, text: said, unseen }, isCurrent, isChosen) => row({ key: "talk", h: 41, pb: 1, px: 18, gap: 8, wide: true, fill: "raised", sides: [0, 0, 1, 0], role: "button", label: `${title}: ${said}`, help: [title, said].filter(Boolean).join(" · "), do: ["row", id, "right"], alt: ["options", id, undefined, "right"], hover: isCurrent ? "selected" : "hover", ...(isCurrent && { fill: "selected" }), ...(isChosen && { ring: true }) },
+const talkRow = ({ id, title, text: said, unseen }, isCurrent, isChosen) => row({ key: "talk", h: 41, pb: 1, px: 18, gap: 8, wide: true, fill: "raised", sides: [0, 0, 1, 0], role: "button", label: `${title}: ${said}`, help: [title, said].filter(Boolean).join(" · "), do: ["row", id, "right"], alt: ["options", id, undefined, "right"], hover: isCurrent ? "selected" : "glance", ...(isCurrent && { fill: "selected" }), ...(isChosen && { ring: true }) },
   text(title, { size: 14, weight: 500, cut: true, maxw: 120 }), text(said, { size: 12.5, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }), unseen > 0 && dot("accent", { label: "Something new", role: "status" }));
 
 function jobRow(app, { id, title, text: said, part, news, agent, progress }, isCurrent, isChosen) {
@@ -32,7 +32,7 @@ function jobRow(app, { id, title, text: said, part, news, agent, progress }, isC
 /** @param {any} app @param {any} list what navigation.sidebar() says @param {number} width @param {boolean} [over] whether it is over the conversation, with a way to close it @param {boolean} [moves] whether it is the same list as before */
 export function rightTree(app, { tabs, rows, note, current, chosen, onBar }, width, over, moves) {
   const draw = (item) => jobRow(app, item, rows.indexOf(item) === current, rows.indexOf(item) === chosen);
-  const head = (words) => row({ key: `part ${words}`, enter: "line", h: 32, px: 8 }, text(words, { size: 12, weight: 600, color: "quiet" }));
+  const head = (words) => row({ key: `part ${words}`, enter: "line", h: ROW, px: 8 }, text(words, { size: 12, weight: 600, color: "quiet" }));
   const partOf = (part) => {
     const found = rows.filter((one) => one.part === part);
     return found.length ? [rows.indexOf(found[0]) > (talk ? 1 : 0) && col({ h: 10 }), head(PARTS[part]), found.map(draw)] : [];
@@ -43,11 +43,11 @@ export function rightTree(app, { tabs, rows, note, current, chosen, onBar }, wid
     over && row({ h: 52, pr: 10, wide: true, end: true }, iconButton("panel-right", "Hide the right sidebar", ["side", "right"])),
     row({ h: 52, py: 7, px: 7, wide: true, drag: true, sides: [0, 0, 1, 0] }, agentTabs(app, tabs, onBar, undefined, 37)),
     talk && talkRow(talk, rows.indexOf(talk) === current, rows.indexOf(talk) === chosen),
-    col({ key: "work list", gap: 2, scroll: "y", grow: 1, basis: 0, px: 10, pt: 8, pb: 10, wide: true },
+    col({ key: "work list", gap: SPACE, scroll: "y", grow: 1, basis: 0, px: 10, pt: 8, pb: 10, wide: true },
       note && text(note, { key: "nothing", enter: "line", size: 13, color: "quiet", px: 8, py: 6 }),
       ["needs", "working", "stopped", "goals"].map(partOf)),
-    folds.length > 0 && col({ key: "folded", gap: 2, enter: "line", scroll: "y", wide: true, px: 10, pt: 7, pb: 8, maxh: 300 }, folds.map((fold) => [
-      row({ key: `work ${fold.part}`, h: 32, px: 8, gap: 4, radius: 8, wide: true, group: true, role: "button", label: `${fold.title}, ${fold.count}`, expanded: !fold.folded, ...(rows.indexOf(fold) === chosen && { ring: true }), do: ["row", fold.id, "right"] },
+    folds.length > 0 && col({ key: "folded", gap: SPACE, enter: "line", scroll: "y", wide: true, px: 10, pt: 7, pb: 8, maxh: 300 }, folds.map((fold) => [
+      row({ key: `work ${fold.part}`, h: ROW, px: 8, gap: 4, radius: 8, wide: true, group: true, role: "button", label: `${fold.title}, ${fold.count}`, expanded: !fold.folded, ...(rows.indexOf(fold) === chosen && { ring: true }), do: ["row", fold.id, "right"] },
         icon("chevron-down", { size: 13, lit: "text", turn: fold.folded ? -90 : 0 }), text(fold.title, { size: 12, weight: 600, color: "quiet", lit: "text" }), fold.folded && text(fold.count, { size: 10, weight: 500, tabular: true, color: "quiet", lit: "text", pl: 4 })),
       rows.filter((one) => one.part === fold.part && !one.header).map(draw)])));
 }

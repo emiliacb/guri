@@ -106,7 +106,7 @@ nav { --row: 32px; --gap: 2px; --step: 16px; --indent: 36px; }
 #right:not(.drawer > nav) .agent .avatar { width: 31px; height: 31px; }
 #right .agents { max-width: none; }
 #right:not(.drawer > nav) .tabs { padding: 7px; }
-#right:not(.drawer > nav) :is(.agents) { gap: 7px; }
+#right:not(.drawer > nav) .agents { gap: 7px; }
 #right .list { padding-top: 8px; }
 .chat-over:not(:empty) { flex: none; border-bottom: 1px solid var(--line); background: var(--raised); }
 .row.chat-line { height: 40px; border-radius: 0; color: var(--text); }
