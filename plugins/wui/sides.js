@@ -1,4 +1,5 @@
 /** Where the two sidebars are: beside the conversation, or in drawers when the page is narrow. The person can hide them. */
+import { createEdges } from "./edges.js";
 import { element } from "./element.js";
 import { isNew } from "./keep.js";
 import { rest, slide } from "./motion.js";
@@ -72,6 +73,7 @@ export function createSides({ chat, nodes, on }) {
     }
   }
   for (const side of Object.values(sides)) put(side);
+  const widen = createEdges({ chat, nodes, take: (where) => stop(sides[where]), redraw: on.redraw });
 
   const conversation = chat.querySelector("#conversation");
   const goesSideways = (node) => node !== conversation && (node.matches("input, textarea, [data-phone] .agents") || (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) || goesSideways(node.parentElement));
@@ -140,8 +142,10 @@ export function createSides({ chat, nodes, on }) {
         if (is && finger) content.dispatchEvent(Object.assign(new Event("touchstart", { bubbles: true }), { touches: [finger], changedTouches: [finger] })); // as if it had begun on the drawer, which then follows it
         finger = undefined;
       }
+      seen = { empty, left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
+      widen(seen);
       if (isNew(chat, "sides", Object.values(sides).map(({ where, narrow }) => [visible[where], narrow.matches]))) on.redraw(); // what they have was drawn before they had this width
-      return seen = { empty, left: visible.left && !sides.left.narrow.matches, right: visible.right && !sides.right.narrow.matches };
+      return seen;
     },
     isVisible: (where, focused) => isVisible(sides[where], focused),
   };
