@@ -147,6 +147,7 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
   function update(lost) {
     const doing = app.work(state.channel);
     const same = shown === state.channel;
+    if (!same) drawn.leave();
     // With something below that is not here yet, its end is not the end of the conversation.
     const place = same && lost === undefined && (state.scroll > AT_END || app.hasNewer(state.channel)) ? anchor() : undefined;
     const chosen = navigation.center.chosen();
@@ -238,7 +239,8 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
     waits = true;
     requestAnimationFrame(() => {
       waits = false;
-      update(drawn.lost());
+      // Taken to the end, it is the end also when what is there is higher than it was thought.
+      update(state.scroll > AT_END || app.hasNewer(state.channel) ? drawn.lost() : undefined);
       state.scroll = Math.max(0, scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop);
     });
   }

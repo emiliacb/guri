@@ -51,6 +51,8 @@ export function createDrawn(scroll, messages) {
       for (const node of drawn()) if (node.offsetHeight && !node.classList.contains("stuck")) windowing.measure(node.key, node.offsetHeight);
     },
     forget: windowing.forget,
+    /** What another channel had is made again when it comes back, as what was open in it. */
+    leave: () => nodes.clear(),
     /** Whether a selection goes over something that is not on the page. */
     isSplit() {
       const selection = getSelection();
