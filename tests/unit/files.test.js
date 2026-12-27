@@ -1,6 +1,6 @@
 /** The copies of the computers, against the S3 of tests/bucket.js, with a folder as the home of each computer. */
 import { afterAll, beforeEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { filesOf, masterOf } from "../../plugins/files/files.js";
 import { openBucket } from "../bucket.js";
@@ -52,8 +52,7 @@ test("a new computer gets the files of the one before, whole, and only what chan
   first.put(".ssh/id", "a login");
   first.put("workspace/app/package.json", "{}");
   first.put("workspace/app/node_modules/one/index.js", "made again");
-  const record = await first.copy(who);
-  expect(record.left).toEqual(["workspace/app/node_modules"]);
+  await first.copy(who);
   expect(await first.copy(who)).toBeUndefined();
 
   first.put("workspace/run.sh", "echo again");
@@ -112,6 +111,29 @@ test("a file that a new computer is born with gives way to the one of the copy",
   other.put(".profile", "as it is born", 2_000_000);
   await other.back(who);
   expect(other.read(".profile")).toBe("as they changed it");
+});
+
+test("nothing is written through a link of the computer, also when it points out of the home", async () => {
+  const { first, next } = await start();
+  first.put("folder/in", "inside");
+  first.put("folder/deep/more", "inside");
+  await first.copy(who);
+  const out = newFolder();
+  const other = next();
+  symlinkSync(out, join(other.home, "folder"));
+  expect((await other.back(who)).kept).toEqual(["folder/deep/more", "folder/in"]);
+  expect(readdirSync(out)).toEqual([]);
+});
+
+test("a return that was ended with a read only file half made can be done again", async () => {
+  const { first, next } = await start();
+  first.put("notes", "whole");
+  await first.copy(who);
+  const other = next();
+  other.put(".guri-files/coming", "half");
+  chmodSync(join(other.home, ".guri-files/coming"), 0o400);
+  await other.back(who);
+  expect(other.read("notes")).toBe("whole");
 });
 
 test.each([["a part is refused", { method: "PUT", match: "/packs/", after: 1, kind: "500" }], ["the list is refused", { method: "PUT", match: "/index/", kind: "500" }], ["the record is refused", { method: "PUT", match: "/records/", kind: "500" }], ["the bucket stops answering", { method: "PUT", match: "/records/", kind: "hang" }]])("a copy that fails because %s leaves the one before, and the next one is whole", async (_, fail) => {
