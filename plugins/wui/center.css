@@ -210,6 +210,11 @@
 .outline ui-tooltip-trigger { pointer-events: auto; }
 .outline-button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--quiet); box-shadow: var(--shadow); }
 .outline h2, .outline-list { display: none; }
+@container (max-width: 839.98px) {
+  .of-pages .view-body { display: flex; flex-direction: column; min-height: 100%; } /* so the button is at the bottom also with little text */
+  .of-pages .wiki { display: flex; flex: 1 0 auto; flex-direction: column; width: 100%; }
+  .outline { margin: auto 0 calc(12px - var(--under)); }
+}
 @container (min-width: 840px) {
   .of-pages .wiki { display: grid; grid-template-columns: minmax(0, 1fr) 190px; column-gap: 28px; max-width: 900px; } /* the column is there also with no titles, so the text stays in its place */
   .outline { top: 0; bottom: auto; flex-direction: column; justify-content: flex-start; align-self: start; max-height: calc(100vh - 160px); pointer-events: auto; }
