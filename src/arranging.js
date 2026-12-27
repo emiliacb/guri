@@ -28,13 +28,11 @@ function keep(guri, person, places) {
 export const arrangingPaths = (guri) => ({
   "PATCH /sidebars": {
     by: "person", params: ["part?", "side?", "before?", "with?", "front?", "folded?", "rows?", "favorite?"],
-    help: "change a part of your sidebars, or the order of your favorites. part is the path of a view, favorites, channels, direct or agents. side is left, right or hidden, and before the part that it goes over, or null for the end. with is the part that it is a tab with, front puts its tab in front, folded is true or false, and rows how many are seen, or null for all. favorite is a favorite channel, and then before is another one",
+    help: "change a part of your sidebars, or put a channel in your favorites. part is the path of a view, favorites, channels, direct or agents. side is left, right or hidden, and before the part that it goes over, or null for the end. with is the part that it is a tab with, front puts its tab in front, folded is true or false, and rows how many are seen, or null for all. favorite is a channel, which goes before another one of them, or at the end",
     run({ favorite, ...change }, { person }) {
       guri.readConfig();
       if (favorite !== undefined) {
-        const { favorites } = sidebarsOf(guri.config, person);
-        if (!favorites.includes(Number(favorite))) throw new Fatal("that is not one of your favorites", 404);
-        setFavorite(guri, person, Number(favorite), true, change.before === null ? null : Number(change.before));
+        setFavorite(guri, person, guri.enter(String(favorite), person), true, change.before === null ? null : Number(change.before));
         return {};
       }
       const saved = sidebarsOf(guri.config, person).places;

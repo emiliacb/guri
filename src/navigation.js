@@ -32,6 +32,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => void} options.redraw everything
  * @param {() => (address?: string) => void} [options.opens] starts to open an address out of guri, which it takes then, or nothing if there is none.
  *   A UI without it copies the address
+ * @param {(file: { name: string, blob: Blob }) => string | Promise<string>} options.keeps leaves a file that was downloaded where the person can open it, and says where
  * @param {"terminal" | "browser"} [options.keys] which ones of keys.js it has. A UI without it does not show their list
  * @param {(path: string) => string} [options.readPicture] the image of a file, in base64, for a UI where a file is chosen by its path
  * @param {any[]} [options.modes] for createCenter()
@@ -47,7 +48,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {boolean} [options.parts] whether the screen asks for more of a conversation as the person goes up and down it
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  */
-export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, titles, readPicture, parts }) {
+export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, titles, readPicture, parts }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -71,7 +72,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, adds, told, resize, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek,view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() },
+    app, go, edit, download, redraw, adds, told, resize, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek,view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming() },
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -131,6 +132,9 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** Asks the gateway for a change, and says what went wrong. */
   function edit(path, input) { return app.call(path, input).catch(warn); }
+
+  /** Brings the file that a path answers. */
+  function download(path, input) { return app.download(path, input).then(keeps).then((where) => tell(`Saved in ${where}`)).catch(warn); }
 
   function tell(text, ms = 5_000) {
     clearTimeout(done?.timer);
@@ -425,7 +429,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     if (app.link && text) return void (field.set(text), redraw()); // it waits in the field for the gateway
     try {
       const place = readPlace(text);
-      const { title, missing } = (state.hosts[state.channel ?? state.to] && app.host(state.channel ?? state.to)) || {};
+      const { title, missing } = (state.hosts[state.channel ?? state.to ?? ""] && app.host(state.channel ?? state.to)) || {};
       if (missing && text && !place && !text.startsWith("/")) throw new Error(`${title} cannot be used now: ${missing}. Choose another place to run it`);
       const quoted = text && !place && !text.startsWith("/") ? quoting.take() : undefined;
       if (state.channel === null && text && !place) {
@@ -528,6 +532,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     copy,
     seek,
     edit,
+    download,
     small,
     ways,
     asking: secrets.asking,
@@ -543,7 +548,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     drawer: () => openList().shown(),
     /** What createSidebars() says of a side. */
     sidebar: sides.sidebar,
-    parts: sides.parts,
+    parts: sides.parts, moving: sides.moving,
     alone: sides.alone,
     news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */

@@ -1,48 +1,48 @@
-/** A row of a sidebar that the mouse takes to another place of its part: a channel, a conversation with somebody or a favorite. */
-import { ROW, SPACE } from "./elements.js";
+/** A row of a sidebar that the mouse takes: to another place of its part, or to the favorites and out of them. The program carries it, and says where it is left. */
 
-const LEAST = 4; // points, before it is not a click
-const MIDDLE = ROW / 2;
+const FAVORITES = "favorites";
 
-/** Whether the person gives it its place. */
-export const hasPlace = (row) => row.apart === "favorite" || !(row.does || row.apart || row.header || row.back || row.bottom || row.part || row.view || row.naming);
+/** Where a row can be left, with the line that the program draws between two. `at` is its number in the part. */
+const landing = (side, front, at) => ({ takes: ["land", side, front], place: { column: front, in: "", at, any: front === FAVORITES } });
 
-/** @param {{ sidebar: (side: string) => any, click: (side: string, id: any, how: { index: number }) => void }} navigation */
 export function createShift(navigation) {
-  let carried; // the row by its `id`, how far `by` it is, and the `next` one if it is left there, or the `last` one that it goes after
+  const { moving } = navigation;
+  let isCarrying = false;
 
-  function follow(side, id, by) {
-    const rows = navigation.sidebar(side).groups.map((group) => group.rows).find((all) => all.some((row) => row.id === id)) ?? [];
-    const middle = (row) => rows.indexOf(row) * (ROW + SPACE) + MIDDLE;
-    const all = rows.filter(hasPlace);
-    const own = all.find((row) => row.id === id);
-    carried = undefined;
-    if (!own) return; // it went away
-    const [mine, first, last] = [own, all[0], all.at(-1)].map(middle);
-    const next = Math.abs(by) < MIDDLE ? own : all.find((row) => row !== own && middle(row) > mine + by);
-    carried = { id, by: Math.max(first - mine, Math.min(last - mine, by)), next: next?.id, last: all.at(-1).id }; // out of the part it is not seen
-  }
-
-  function drop(side, { id, next, last }) {
-    const { rows } = navigation.sidebar(side);
-    const at = rows.findIndex((row) => row.id === (next ?? last));
-    if (at >= 0) navigation.click(side, id, { index: next === undefined ? at + 1 : at });
+  /** The row is left before the one that is in the `slot` of a part. Without one it is left where it was, or in a part that is not its own. */
+  function land(side, front, { id, column }, slot) {
+    const { rows, groups } = navigation.sidebar(side);
+    const own = groups.find((one) => one.front === front)?.rows ?? [];
+    if (slot === undefined) return moving.leave({ out: front !== column });
+    if (front === FAVORITES) return moving.leave({ before: own[slot]?.channel ?? null });
+    moving.leave();
+    navigation.click(side, id, { index: own[slot] ? rows.indexOf(own[slot]) : rows.indexOf(own.at(-1)) + 1 });
   }
 
   return {
-    /** How a row is drawn meanwhile: how far it is `carried`, and the end that is `marked` with a line. */
-    of({ id }) {
-      if (!carried) return {};
-      if (id === carried.id) return { carried: carried.by };
-      return { marked: carried.next === id ? "before" : carried.next === undefined && carried.last === id ? "after" : undefined };
-    },
-    /** @param {{ step: string, down: number }} how the program says: down, move, up, or back if the system took the mouse away */
-    move(side, id, { step, down }) {
-      if (step === "move" && (carried || Math.abs(down) > LEAST)) follow(side, id, down);
-      if (step === "move") return;
-      const left = carried;
-      carried = undefined;
-      if (step === "up" && left) drop(side, left);
+    /** What a row needs so the mouse can take it, and leave another one there. */
+    of: (row, side, front, at) => ({
+      ...(moving.canTake(row) && { carries: { to: "land", id: row.id, column: front, at: moving.canMove(row) ? at : undefined }, tells: ["carry", side, row.id] }),
+      ...((moving.canMove(row) || front === FAVORITES) && landing(side, front, at)),
+    }),
+    /** What all of Favorites needs, also while none of its rows is seen. */
+    under: (ids) => ids.includes(FAVORITES) && { key: FAVORITES, takes: ["land in favorites"], tells: ["over favorites"] },
+    /** Whether the first page of a part would be a favorite if it is left there. */
+    favors: (part) => Boolean(navigation.parts.favors(part)),
+    /** The favorite that is in a `slot` of a side, or none for the end. */
+    favoriteAt: (side, slot) => navigation.sidebar(side).groups.find(({ front }) => front === FAVORITES)?.rows[slot]?.channel ?? null,
+    isCarrying: () => isCarrying,
+    does: {
+      land,
+      "land in favorites": () => moving.leave({ before: null }),
+      "take out": () => moving.leave({ out: true }),
+      /** @param {"start" | "dropped" | "escaped" | "left"} step how the program says that it begins and how it ended */
+      carry(side, id, step) {
+        isCarrying = step === "start";
+        if (isCarrying) moving.take(navigation.sidebar(side).rows.find((row) => row.id === id));
+        else moving.leave({ out: step === "left" });
+      },
+      "over favorites": moving.over,
     },
   };
 }

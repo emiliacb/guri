@@ -62,7 +62,7 @@ test("in the page a message without a place is kept, the place says that it is m
   const input = () => value('(({ ariaInvalid, ariaLabel, value }) => [ariaInvalid, ariaLabel, value])(document.activeElement)');
   expect(await input()).toEqual(["true", "A channel is missing", ""]);
   const { list, seek, at } = await value('(([list, seek, at]) => ({ list, seek, at }))([".missing .options", ".missing .seek", ".place"].map((one) => (({ top, bottom, left, width }) => ({ top, bottom, left, width }))(document.querySelector(one).getBoundingClientRect())))');
-  expect([Math.round(seek.top), seek.left, list.top > seek.bottom, list.width]).toEqual([Math.round(at.top), at.left, true, 230]);
+  expect([Math.round(seek.top), Math.round(seek.left), list.bottom < seek.top, list.width]).toEqual([Math.round(at.top), Math.round(at.left), true, 260]); // the name is what is written in, with the options over it
   await press("Escape");
   await gone(".missing");
   expect([await value("document.activeElement.id"), await field(), await place()]).toEqual(["field", "from the page", "#"]);
@@ -86,7 +86,7 @@ test("in the page the place can be a new channel, the search still opens what it
   await has(".places:not(.missing) .option", "sales");
   await Bun.sleep(700); // longer than the hint waits
   expect(await value('document.querySelector(".tooltip")?.checkVisibility() ?? false')).toBe(false);
-  expect(await value('document.querySelector(".places .options").getBoundingClientRect().top > document.querySelector(".place").getBoundingClientRect().bottom')).toBe(true);
+  expect(await value('document.querySelector(".places .options").getBoundingClientRect().bottom < document.querySelector(".place").getBoundingClientRect().top')).toBe(true);
   expect(await value("document.activeElement.ariaInvalid")).toBe(null);
   await type("made here");
   await has(".option", "Create #made here");

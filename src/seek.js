@@ -15,6 +15,13 @@ const firstOf = (items) => {
 /** What was written, without quotes: here a name has its spaces as they are. */
 const nameOf = (text) => text.replace(/['"]/g, "").trim();
 
+const MOST = 7; // names over the name, when who is written to is chosen
+/** Says which ones are done or archived, or inside of one that is. */
+function endedOf(places) {
+  const ended = places.filter(({ progress }) => progress?.state === "done" || progress?.state === "archived");
+  return (place) => ended.some(({ name }) => isWithin(place.name, name));
+}
+
 /**
  * @param {object} options
  * @param {any} options.app what createApp() gives
@@ -41,8 +48,8 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   const urgency = (place) => place.id === here() ? 2 : { needs: 0, working: 1 }[partOf(place)] ?? 2;
 
   /** What is written is looked for everywhere, but not when it starts as a name, or when it only says who the next message goes to. */
-  const queryOf = ({ list, stays, text, pieces }) => {
-    if (list || stays) return "";
+  const queryOf = ({ list, stays, over, text, pieces }) => {
+    if (list || stays || over) return "";
     const q = [...pieces.map(textOf), text.trim()].join(" ").trim();
     return /^[@#]/.test(q) && !parseQuery(q).pieces.length && !operatorOf(q) ? "" : q;
   };
@@ -120,30 +127,40 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
 
   /** All of them until something is written, then the ones that have it, and at the end the one that would be created. */
   function items() {
-    const { text, start, list, stays, pieces } = seeking;
+    const { text, start, list, over, pieces } = seeking;
+    const stays = seeking.stays || over; // only the places
     if (list) return list(text);
     if (pieces.length || !stays && parseQuery(text).operators) return narrowed();
     const places = placesFor(stays);
+    const isEnded = endedOf(places);
     const name = whole(nameOf(text));
     const operators = stays ? [] : nameItems(text);
+    /** Over the field, so the best one is the last: the one next to it. */
+    const upward = (found, created = []) => [...found.slice(0, MOST - created.length).map(itemOf), ...created].reverse();
+    if (over && (!name || text === start && !seeking.turn && !/[@#/]$/.test(name))) {
+      return upward(places.filter((one) => !isEnded(one)).toSorted((a, b) => (b.id === here()) - (a.id === here()) || urgency(a) - urgency(b)));
+    }
     if (!name) return [...operators, ...places.toSorted((a, b) => urgency(a) - urgency(b)).map(itemOf)];
-    if (text === start && !seeking.turn && !/[@#/]$/.test(name)) return places.map(itemOf);
 
     const word = bare(name);
     const full = /^[@#]/.test(name) ? name : `#${name}`;
     const rank = (title) => title === full || title === `@${name}` ? 0 : bare(title).startsWith(word) || bare(title).slice(1).startsWith(word) ? 1 : 2;
-    const found = places.filter((one) => bare(one.name).includes(word)).sort((a, b) => rank(a.name) - rank(b.name) || byLevel(a.name, b.name));
+    const found = places.filter((one) => bare(one.name).includes(word)).sort((a, b) => rank(a.name) - rank(b.name) || isEnded(a) - isEnded(b) || byLevel(a.name, b.name));
     const isNew = !known().some((one) => !rank(one.name)) && !/^(#|@[^/]*|.*\/)$/.test(full); // nobody is created by writing @name
     const created = isNew ? [{ place: full, title: `Create ${full}`, help: "" }] : [];
+    if (over) return upward(found, created);
     if (!queryOf(seeking)) return [...found.map(itemOf), ...operators, ...created];
     const kinds = Map.groupBy(found.filter((one) => viewOf(app.views(), one.name)?.kind !== "pages"), kindOf); // the plugin of the pages finds them, with what they say
     const results = [...[...kinds].flatMap(([title, all]) => group(title, title, all.map(itemOf))), ...foundItems()];
     return [...operators, ...results, ...(results.length || operators.length ? [] : nothing()), ...created];
   }
 
-  /** Asks again if what is looked for changed, and chooses the first one. */
+  /** The one that Enter takes before the arrows move. */
+  const best = () => seeking.over ? items().length - 1 : firstOf(items());
+
+  /** Asks again if what is looked for changed, and chooses the best one. */
   function follow() {
-    seeking.chosen = seeking.list || seeking.pieces.length || nameOf(seeking.text) ? firstOf(items()) : -1;
+    seeking.chosen = seeking.list || seeking.pieces.length || nameOf(seeking.text) ? best() : -1;
     if (seeking.asked !== queryOf(seeking)) seeking.asking ??= ask(seeking);
   }
   /** Changes what is written, which the field has to take: `turn` says that it is another one. */
@@ -174,13 +191,14 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       openList((text) => inside.filter(({ title }) => bare(title).includes(bare(whole(nameOf(text))))), { heading: `Search in ${above}`, hint: "the name of a subchannel" });
     },
     /**
-     * @param {string} [start] what is already written, like #trips/. A page writes nothing, because it is read by its title
+     * @param {string} [given] what is already written, like #trips/. A page writes nothing, because it is read by its title
      * @param {{ stays?: boolean, missing?: boolean }} [how] whether it only says who the next message goes to, and whether one was sent without saying it
      */
-    open(start = app.titleOf(here()) === app.placeName(here()) ? app.placeName(here()) : "", { stays, missing, pieces = [] } = {}) {
-      const chosen = !start || /[@#/]$/.test(start) ? 0 : placesFor(stays).findIndex(({ id }) => id === here());
-      begin({ start, text: start, stays, missing, pieces, ...(missing ? { heading: "A channel is missing", hint: "#" } : { hint: "channel or @agent" }), chosen });
-      if (!start || /[@#/]$/.test(start)) seeking.chosen = firstOf(items());
+    open(given, { stays, missing, pieces = [] } = {}) {
+      const over = given === undefined; // from the name over the field, which is what is written in
+      const start = given ?? (app.titleOf(here()) === app.placeName(here()) ? app.placeName(here()) : "");
+      begin({ start, text: start, stays, over, missing, pieces, ...(missing ? { heading: "A channel is missing", hint: "#" } : { hint: "channel or @agent" }) });
+      seeking.chosen = best();
       if (pieces.length) seeking.asking = ask(seeking);
     },
     /** Takes away one of the operators, or the last one. */
@@ -244,7 +262,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       try {
         mine.sent = true;
         if (place) await app.visit(place, { stays: mine.stays });
-        else if (mine.stays) state.to = id;
+        else if (mine.stays) app.aim(id);
         else go(id);
         if (seeking === mine) seeking = undefined;
       } catch ({ message }) { state.notice = message; }

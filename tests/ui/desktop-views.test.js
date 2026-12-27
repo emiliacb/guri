@@ -100,6 +100,20 @@ test("a page is created, written and changed where it is read", async () => {
   await saves();
   await sees("museums");
   await sees("Edited and verified by emilia, ");
+  await writes();
+  await press("Rename this page"); // its title, which gets another name in its place
+  await until(() => focus() === "small name");
+  desktop.state.window.write("small name", ""); // the window selects what is there
+  await write("Porto trip");
+  await key("enter");
+  await sees("Porto trip");
+  await press("Rename this page");
+  await until(() => focus() === "small name");
+  desktop.state.window.write("small name", "");
+  await write("Lisbon trip");
+  await key("enter");
+  await sees("Lisbon trip");
+  await press("Done");
 });
 
 test("a link goes to its page, and creates it if there is none", async () => {

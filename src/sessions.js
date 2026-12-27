@@ -4,6 +4,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { Fatal } from "./db.js";
+import { askedIn } from "./turns.js";
 import { seal, unseal } from "./vault.js";
 
 const SESSION_MS = 30 * 24 * 3_600_000; // without being used
@@ -192,7 +193,17 @@ export class Sessions {
     if (mine) guri.sql("UPDATE sessions SET key = ? WHERE id = ?", this.sealFor(mine.token, name), mine.id);
   }
 
-  /** Takes away the access of a person. What they wrote and the channels they are in stay. */
+  /**
+   * When a person lost their access last, and `since` when somebody has their name again, who can be another one. What was asked before is not theirs.
+   * @returns {{ removed?: number, since: number }} in milliseconds. `since` is Infinity while nobody has it
+   */
+  accessOf(name) {
+    const log = name ? this.guri.logOf("agents", name) : [];
+    const lost = log.findLastIndex(({ was }) => was.access);
+    return lost < 0 ? { since: 0 } : { removed: log[lost].at, since: log.slice(lost).find(({ was }) => was.access === false)?.at ?? Infinity };
+  }
+
+  /** Takes away the access of a person. What they wrote and the channels they are in stay, and what the bots do for them stops. */
   remove(name, by) {
     const { guri } = this;
     if (!guri.agent(name) || guri.agent(name).model) throw new Fatal(`there is no person called ${name}`, 404);
@@ -203,5 +214,7 @@ export class Sessions {
     guri.unlocked.delete(name);
     this.close(name); // first: whatever fails after, they are out
     if (guri.sealed) guri.locks.out(name);
+    for (const { work, stop } of guri.turns.values()) if (askedIn(work.rows).starter === name) stop.abort(by);
+    guri.pump(); // what waited ends now, as attend() in work.js says
   }
 }

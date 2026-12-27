@@ -20,6 +20,7 @@ export { PORT, URL };
 export function createBrowser(guri, more = []) {
   const errors = [];
   const waiting = new Map(); // what Chrome has to answer
+  const downloads = newFolder(); // instead of the ones of who runs this
   let server;
   let chrome;
   let socket;
@@ -105,7 +106,7 @@ export function createBrowser(guri, more = []) {
 
     const profile = newFolder();
     mkdirSync(join(profile, "Default"));
-    writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify(PREFERENCES));
+    writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify({ ...PREFERENCES, download: { default_directory: downloads, prompt_for_download: false } }));
     chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, "about:blank"], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
     let said = "";
     for await (const part of chrome.stderr) {
@@ -147,5 +148,5 @@ export function createBrowser(guri, more = []) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, click, clickOn, close, errors, gone, has, isHome, login, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, unfold, value, write };
+  return { boxOf, cdp, click, clickOn, close, downloads, errors, gone, has, isHome, login, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, unfold, value, write };
 }
