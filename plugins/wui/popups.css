@@ -94,6 +94,9 @@
 .tile { display: grid; place-items: center; aspect-ratio: 1; border-radius: 10px; transition: transform 125ms var(--ease-out); }
 .tile:active { transform: scale(0.95); }
 .tile.new { border: 1px solid var(--strong); color: var(--quiet); }
+.slot { position: relative; display: grid; }
+.slot .remove { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--raised); color: var(--quiet); }
+@media (hover: hover) and (pointer: fine) { .slot:not(:hover, :focus-within) .remove { opacity: 0; } .slot .remove:hover { background: var(--hover); color: var(--text); } }
 .picker p { padding: 10px 6px 6px; font-size: 13px; text-wrap: pretty; }
 @media (hover: hover) and (pointer: fine) { .tile:hover { background: var(--hover); } }
 

@@ -6,8 +6,8 @@ import { stickerNode } from "./images.js";
 import { keep } from "./keep.js";
 import "./sdk.js";
 
-/** @param {{ app: any, send: (text: string) => void, close: () => void }} options `close` gives the keys back to the field */
-export function createStickers({ app, send, close }) {
+/** @param {{ app: any, send: (text: string) => void, remove: (name: string) => void, close: () => void }} options `remove` asks before it, and `close` gives the keys back to the field */
+export function createStickers({ app, send, remove, close }) {
   const { state } = app;
   const files = Object.assign(element("input"), { type: "file", accept: "image/*", hidden: true });
   const empty = element("p", "quiet", "None yet. Make one from an image, or save the ones that others send.");
@@ -32,13 +32,19 @@ export function createStickers({ app, send, close }) {
     close();
   }
 
+  function tileOf({ name, sticker }) {
+    if (!sticker) return Object.assign(button("new", "tile new", icon("plus", { size: 20 })), { title: "New sticker", ariaLabel: "New sticker" });
+    const tile = Object.assign(button("send", "tile", stickerNode(app, `:${name}:`, sticker, 64)), { title: `:${name}:`, ariaLabel: `Send ${name}` });
+    return Object.assign(element("div", "slot", tile, Object.assign(button("remove", "remove", icon("x", { size: 13 })), { title: "Remove", ariaLabel: `Remove ${name}` })), { name });
+  }
+
   function update(opening) {
     if (!opening && !popover.api.isOpen()) return;
     const mine = app.me().stickers ?? [];
     empty.hidden = mine.length > 0;
     keep(grid, [{ name: "" }, ...mine], {
       key: ({ name }) => name,
-      make: ({ name, sticker }) => Object.assign(sticker ? button("send", "tile", stickerNode(app, `:${name}:`, sticker, 64)) : button("new", "tile new", icon("plus", { size: 20 })), { title: sticker ? `:${name}:` : "New sticker", ariaLabel: sticker ? `Send ${name}` : "New sticker", text: `:${name}:` }),
+      make: tileOf,
     });
   }
 
@@ -58,7 +64,9 @@ export function createStickers({ app, send, close }) {
     if (!pressed) return;
     leave();
     if (pressed.act === "new") return files.click();
-    send(pressed.text);
+    const { name } = pressed.parentElement;
+    if (pressed.act === "remove") remove(name);
+    else send(`:${name}:`);
   });
   popover.addEventListener("openchange", ({ detail }) => { if (!detail.value && detail.reason !== "imperative") close(); });
 

@@ -70,7 +70,7 @@ Anybody in a channel can change a message. Each message, channel and agent keeps
 
 The page in the browser does the same with the mouse, and with the same keys. There a message is changed in its place.
 
-A sticker is sent from its picker, or by writing only its name between colons, like `:wave:`, which is how the terminal and the services that you write from do it. Each person has their own: make one from an image in the browser or in the desktop, or save one that somebody sent, with `s` once Ctrl+X chose its message. An agent can send yours when it talks only with you, and anywhere the ones that were already sent there. The terminal shows their names.
+A sticker is sent from its picker, or by writing only its name between colons, like `:wave:`, which is how the terminal and the services that you write from do it. Each person has their own: make one from an image in the browser or in the desktop, or save one that somebody sent, with `s` once Ctrl+X chose its message. In the terminal, write `:` or `:wave` and paste or drop the image, and Ctrl+O on a name of the list removes it, as the × of the picker does. An agent can send yours when it talks only with you, and anywhere the ones that were already sent there. The terminal shows their names.
 
 Write `#trips` alone to go to that channel, or to create it if there is none, and `#trips/'new york'` for one inside it with a space in its name. In the browser, click on the name of the channel over the text to find any of them.
 

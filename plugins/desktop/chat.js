@@ -56,7 +56,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const stickers = createStickers({ app, window, form, send(words) {
     window.send({ end: `thread ${channel}` });
     navigation.sendSticker(words);
-  } });
+  }, remove: navigation.removeSticker });
   const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   const center = createCenter({ app, navigation, menu, form, edits, redraw });

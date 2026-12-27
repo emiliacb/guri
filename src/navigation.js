@@ -219,6 +219,11 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
       return true;
     }
     if (sides.isOpen()) return sides.press(key);
+    const written = key === "ctrl+o" ? matches() : {};
+    if (written.choosing && written.items[chosen]?.sticker) {
+      api.removeSticker(written.items[chosen].word.slice(1, -1));
+      return true;
+    }
     const attended = center.press(key);
     if (attended !== undefined) return attended;
     if (key === "ctrl+x" || (key === "ctrl+o" && !center.covers())) {
@@ -255,6 +260,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     if (editing.now() && first) return { part: first.text, ways: others };
     if (first) return { part: center.shown()?.title || "Messages", ways: [first, ...others] };
     if (question.shown()) return { part: "Question", ways: [hint("up down", "choose"), hint("enter", "answers"), { text: "or write yours" }] };
+    if (keys === "terminal" && /^:[^\s:]*$/.test(field.text())) return { part: "Stickers", ways: [...(matches().choosing ? [hint("enter", "writes it"), hint("ctrl+o", "removes it")] : []), { text: "paste or drop an image here to make one" }] };
     const { goal, ...open } = app.places().find(({ id }) => id === state.channel) ?? {}; // its goal is over the conversation
     return { part: "Text", info: channelText(open), ways: shortcuts.hintsOf("Text", "enter", field.text() ? "shift+enter" : "next-part", "search", "options") };
   }
@@ -305,6 +311,12 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
         if (question.shown()) return redraw();
       }
       app.send(text, state.channel);
+      redraw();
+    },
+    /** Asks before it. */
+    removeSticker(name) {
+      chosen = 0;
+      sides.act(undefined, { title: "remove", confirm: `:${name}: goes away from your stickers, and the messages that have it keep it`, path: "DELETE /stickers/:name", input: { name } });
       redraw();
     },
     /** Copies with the function of the plugin, if there is one, and says so for a moment. */

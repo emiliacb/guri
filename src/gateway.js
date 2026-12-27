@@ -294,10 +294,15 @@ export function reduce(path, given) {
 export function keep(folder, data) {
   const given = Buffer.from(String(data), "base64");
   const bytes = given.length <= MAX_IMAGE && given.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ? given : reduce(undefined, given);
-  const name = `${new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 16)}.jpg`;
+  return `[image ${saveImage(folder, bytes, "jpg")}]`;
+}
+
+/** @returns {string} the name of its file, which is of what it has, so the same image is only there once */
+export function saveImage(folder, bytes, kind) {
+  const name = `${new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 16)}.${kind}`;
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, name), bytes);
-  return `[image ${name}]`;
+  if (!existsSync(join(folder, name))) writeFileSync(join(folder, name), bytes);
+  return name;
 }
 
 /** Whether what a camera wrote in a JPEG says that it is on its side. @param {Buffer} exif from its order of bytes on. What it has not is a 0, and not an error */
