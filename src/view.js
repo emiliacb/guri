@@ -46,10 +46,10 @@ const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = 
   }),
 }));
 
-/** The tree in one list, each page with its `depth`. */
-const pagesOf = (pages, depth = 0) => listed(pages, "pages").flatMap(({ name, title, channel, link, also = [], inside = [] }) => {
+/** The tree in one list, each page with its `depth`, and `where` it is: the titles of the ones that it is inside of. */
+const pagesOf = (pages, root, above = []) => listed(pages, "pages").flatMap(({ name, title, channel, link, also = [], inside = [] }) => {
   if (channel === undefined || !line(name)) throw new Error("each page needs a channel and a name");
-  return [{ name: line(name), title: line(title) || line(name), channel, link: line(link ?? name).toLowerCase(), also, depth }, ...pagesOf(inside, depth + 1)];
+  return [{ name: line(name), title: line(title) || line(name), channel, link: line(link ?? name).toLowerCase(), also, depth: above.length, where: line(title) === root ? "" : [root, ...above].filter(Boolean).join(" / ") }, ...pagesOf(inside, root, [...above, line(title) || line(name)])];
 });
 
 /** The page that a [[name]] goes to: the one that is called so, or else one that `also` was. */
@@ -67,7 +67,7 @@ export function readView({ kind = "list", title, rows = [], columns = [], filter
   const read = {
     list: () => ({ items: rowsOf(rows) }),
     board: () => ({ items: [], columns: columnsOf(columns), filters }),
-    pages: () => ({ items: [], pages: pagesOf(pages), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, chats: page.chats ?? [], outline: page.outline ?? [], lists: (page.lists ?? []).map(({ rows: links, ...list }) => ({ ...list, rows: links.map(({ text, at, ...link }) => ({ ...link, text: [text, at && when(at)].filter(Boolean).join(", ") })) })) } }),
+    pages: () => ({ items: [], pages: pagesOf(pages, line(title)), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, chats: page.chats ?? [], outline: page.outline ?? [], lists: (page.lists ?? []).map(({ rows: links, ...list }) => ({ ...list, rows: links.map(({ text, at, ...link }) => ({ ...link, text: [text, at && when(at)].filter(Boolean).join(", ") })) })) } }),
   };
   if (!Object.hasOwn(read, kind)) throw new Error(`no screen can show a view of the kind ${line(kind)}`);
   return { kind, title: line(title), ...read[kind]() };

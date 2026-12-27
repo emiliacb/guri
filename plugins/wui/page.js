@@ -1,5 +1,5 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { createApp, createNavigation, optionsHere } from "/ui.js";
+import { LINKS, createApp, createNavigation, optionsHere, pagesPath } from "/ui.js";
 import { addressOf, createAddress } from "./address.js";
 import { avatar } from "./avatar.js";
 import { createCenterPage } from "./center.js";
@@ -20,6 +20,7 @@ import { openMenu } from "./menu.js";
 import { askToNotify, notifyState, showNotifications } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
+import { createPagePreviews } from "./previews.js";
 import { createQuestionCard } from "./question.js";
 import { createQuotingBar } from "./quoting.js";
 import { createRecent } from "./recent.js";
@@ -346,6 +347,7 @@ function openChat(app) {
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
     channel = state.channel;
+    if (pagesPath(app)) field.completeWith(LINKS, createPagePreviews(app).options.request);
     const view = full ? undefined : navigation.center.shown();
     const covers = navigation.center.covers();
     [page.hidden, chat.hidden] = [!full, Boolean(full)];

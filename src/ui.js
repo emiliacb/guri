@@ -12,7 +12,8 @@ import { waysOf } from "./secrets.js";
 import { readView, titleOf } from "./view.js";
 export { pageOf } from "./view.js";
 
-export { MODES, linksIn } from "./center.js";
+export { MODES } from "./center.js";
+export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, pagesOf, pagesPath, splitLinks, withoutLinks, wordsAsked } from "./links.js";
 export { createWriting } from "./writing.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";
 export { machineLines, machineText } from "./machines.js";
@@ -150,7 +151,7 @@ export function createApp(where, { state, quit }) {
   }
 
   function refresh(path) {
-    listOf(path).stale = true;
+    for (const one of [path, `${path}/pages`]) if (lists.has(one)) lists.get(one).stale = true;
     changed();
   }
 

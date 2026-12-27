@@ -32,6 +32,7 @@ export function createWriter({ window, focus, within }) {
     },
     hadKeys: () => hadKeys,
     isReady: () => isOpen,
+    completes: () => window.hasRubric,
     hasKeys: () => hasKeys,
     text: () => window.field(NOTE).text,
     before() {
