@@ -169,8 +169,15 @@ function openChat(app) {
     return (address) => address ? tab?.location.replace(address) : tab?.close();
   }
 
+  function saveFile({ name, blob }) {
+    const href = URL.createObjectURL(blob);
+    Object.assign(document.createElement("a"), { href, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(href), 60_000); // the browser goes on reading it after the click
+    return "your downloads";
+  }
+
   const both = () => [sidebars.left, sidebars.right];
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, redraw, whole: true, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, whole: true, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
     form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
 
   /** What was done with the sidebars, which can be taken back for a while. */

@@ -39,6 +39,9 @@ function askedBy(guri, { tool, work, channel, starter }) {
   };
 }
 
+/** When a person lost their access last, or nothing. Their name can be of somebody else since then. */
+const removedAt = (guri, person) => person && guri.logOf("agents", person).findLast(({ was }) => was.access)?.at;
+
 /** What a plugin has to take away what it keeps of channels, and of people and agents that are gone. */
 export const RESET = /^[^/ ]+\/reset$/;
 
@@ -171,7 +174,7 @@ export function createPrograms(guri) {
       try {
         const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
           unix, signal: ended.signal, method: "POST", headers: { authorization: `Bearer ${token}`, pass },
-          body: JSON.stringify({ input, who: { ...who, ...facts, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
+          body: JSON.stringify({ input, who: { ...who, ...facts, removed: removedAt(guri, starter ?? person), ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
           redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
         }).catch(stopped);

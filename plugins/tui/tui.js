@@ -45,10 +45,10 @@ const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
 // ─── The screen ─────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * @param {object} host what openUi() gives: where the gateway is, in url and unix, and image, goOut, openTerminal, state, saved and save
+ * @param {object} host what openUi() gives: where the gateway is, in url and unix, and image, saveDownload, goOut, openTerminal, state, saved and save
  * @returns {Promise<() => void>} closes the screen
  */
-export async function open({ url, unix, image, goOut, openTerminal, state, saved, save }) {
+export async function open({ url, unix, image, saveDownload, goOut, openTerminal, state, saved, save }) {
   const ready = (app) => Object.assign(app, { goOut: (path, input, on) => goOut(app.call, path, input, on) });
   if (!state.app) {
     const terminal = openTerminal();
@@ -59,10 +59,10 @@ export async function open({ url, unix, image, goOut, openTerminal, state, saved
     state.app = app;
   } else if (state.createApp !== createApp) state.app = ready(await state.app.replace(createApp)); // ui.js changed
   state.createApp = createApp;
-  return openScreen(state.app, async (path) => (await state.app.call("POST /images", { data: image(path) })).text, { saved, save, image });
+  return openScreen(state.app, async (path) => (await state.app.call("POST /images", { data: image(path) })).text, { saved, save, image, saveDownload });
 }
 
-function openScreen(app, attach, { saved, save, image }) {
+function openScreen(app, attach, { saved, save, image, saveDownload }) {
   const { state } = app;
   const { stdin, stdout } = process;
   const keys = new PassThrough();
@@ -108,6 +108,7 @@ function openScreen(app, attach, { saved, save, image }) {
     modes: MODES.filter(({ name }) => name !== "live"),
     showsHalf: false,
     copier: copy,
+    keeps: saveDownload,
     redraw: refresh,
     whole: true,
     keys: "terminal",

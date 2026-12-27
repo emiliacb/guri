@@ -5,6 +5,7 @@
  */
 const PORT = 4821; // the one of the gateway, to open the same address when it is not on this computer
 const PASSED = ["authorization", "content-type", "last-event-id"]; // of what the page sends, what the gateway reads
+const ANSWERED = ["content-type", "content-disposition", "content-security-policy"]; // of what the gateway answers: without the last two, a file that an agent made could open as a page of guri
 const PORTS = 10; // to try, when the one of the gateway is taken on this computer
 
 /**
@@ -12,17 +13,18 @@ const PORTS = 10; // to try, when the one of the gateway is taken on this comput
  * @returns {Promise<() => void>} closes it
  */
 export async function open({ url, unix, settings, page, plugins, serveWeb, state }) {
+  const some = (headers, names) => Object.fromEntries(names.map((name) => [name, headers.get(name)]).filter(([, value]) => value));
+
   /** The gateway believes the address only from a server that its config.json names in `proxies`, or on its file. */
   async function pass(request, address) {
     const { pathname, search } = new URL(request.url);
-    const headers = Object.fromEntries(PASSED.map((name) => [name, request.headers.get(name)]).filter(([, value]) => value));
     try {
       const body = request.method === "GET" ? undefined : await request.arrayBuffer();
-      const response = await fetch(url + pathname + search, { unix, method: request.method, headers: { ...headers, "x-forwarded-for": address }, body, signal: request.signal });
+      const response = await fetch(url + pathname + search, { unix, method: request.method, headers: { ...some(request.headers, PASSED), "x-forwarded-for": address }, body, signal: request.signal });
       const reader = response.body.getReader();
       // A stream that the gateway cuts ends here too, and the page asks for it again.
       const passed = new ReadableStream({ pull: (stream) => reader.read().then(({ value, done }) => done ? stream.close() : stream.enqueue(value), () => stream.close()), cancel: () => reader.cancel() });
-      return new Response(passed, { status: response.status, headers: { "content-type": response.headers.get("content-type") } });
+      return new Response(passed, { status: response.status, headers: some(response.headers, ANSWERED) });
     } catch {
       return Response.json({ error: "the gateway is not running" }, { status: 502 });
     }

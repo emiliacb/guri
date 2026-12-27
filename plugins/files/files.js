@@ -30,6 +30,9 @@ export function masterOf(dir) {
   return Buffer.from(readFileSync(keyFile(dir), "utf8").trim(), "base64");
 }
 
+/** Whether config.json says one. Without it nothing of the computers is copied. */
+export const hasBucket = ({ settings }) => Boolean(settings?.endpoint && settings.bucket && settings.access_key_id);
+
 /** The bucket as the settings say it, with the key that opens the records, and `soon`, which gives up on a request: Bun's client has no limit of time. */
 export function bucketOf({ settings, key, dir, wait = REQUEST_MS }) {
   const { endpoint, bucket, access_key_id: accessKeyId, region } = settings;
@@ -204,7 +207,7 @@ async function copyLater(computer, who) {
 
 /** agent/closing: a last copy before a computer stops, of what was written since the one before. */
 export async function closing({ last }, who) {
-  if (!who.host || who.host === "here") return {};
+  if (!hasBucket(who) || !who.host || who.host === "here") return {};
   const computer = computerOf(who);
   const failed = last ? `the computer of ${who.bot} stops without a copy of its last files` : `the computer of ${who.bot} stays on to try again, because its files could not be copied`;
   const copied = await work(computer, who, "back", undefined, failed) && await work(computer, who, "copy", undefined, failed);
@@ -214,7 +217,7 @@ export async function closing({ last }, who) {
 /** program/turn: the whole turn of an agent in its computer, which has its files first, and is copied after. */
 export async function turn(program, who) {
   const through = () => who.call("program/turn", program);
-  if (!who.host || who.host === "here") return through();
+  if (!hasBucket(who) || !who.host || who.host === "here") return through();
   // A command of nothing brings the files back to a new computer. If the computer fails, the turn says it.
   await who.call("program/run", { command: ["true"], seconds: 60 }).catch(() => {});
   try {
@@ -228,7 +231,7 @@ export async function turn(program, who) {
 export async function run(program, who) {
   const through = (one) => who.call("program/run", one);
   // The computer of the gateway is the one of its owner, and is never copied nor written. A program with a home of its own has a secret.
-  if (!who.host || who.host === "here" || program.home || program.command[2] === MACHINE) return through(program); // the last is a copy of its own
+  if (!hasBucket(who) || !who.host || who.host === "here" || program.home || program.command[2] === MACHINE) return through(program); // the last is a copy of its own
   const computer = computerOf(who);
   const guarded = { ...program, command: [...GUARD, ...program.command] };
   let ran;
@@ -248,10 +251,18 @@ export async function run(program, who) {
   }
 }
 
-export { list, open, share, unshare } from "./shares.js";
+export { bucket } from "./bucket.js";
+export { reset } from "./owners.js";
+export { download, list, open, share, unshare } from "./shares.js";
 
 /** GET /files/settings */
-export function settings(_, { dir }) {
-  masterOf(dir);
-  return { title: "Files", options: [{ name: "key", type: "text", title: "The key of the copies", value: keyFile(dir), help: "The copies of the computers open only with this file. Keep another copy of it apart: without it they do not open, and nobody can make it again" }] };
+export function settings(_, who) {
+  const where = hasBucket(who)
+    ? { value: "In the bucket", help: "What agents share with you is opened with links of an hour, and the computer of each agent is copied there" }
+    : { value: "In the data folder of the gateway", help: "What agents share with you works now, and only you can open it. A bucket of R2 or S3 adds a copy of the computer of each agent, and links of an hour: the README of the plugin says how" };
+  if (hasBucket(who)) masterOf(who.dir);
+  return { title: "Files", options: [
+    { name: "where", type: "text", title: "Shared files", ...where },
+    ...(hasBucket(who) ? [{ name: "key", type: "text", title: "The key of the copies", value: keyFile(who.dir), help: "The copies of the computers open only with this file. Keep another copy of it apart: without it they do not open, and nobody can make it again" }] : []),
+  ] };
 }
