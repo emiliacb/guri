@@ -470,7 +470,7 @@ export function createWork(guri) {
   async function ask(bot, channel, rows, signal, began) {
     const who = { ...askers(rows), bot, channel, signal };
     const { history, ...request } = await requestOf(bot, channel, rows, began, who);
-    const send = await senderFor(guri, channel, rows, who);
+    const send = await senderFor(guri, channel, who);
     const { content, stop } = await guri.call("model/ask", { ...request, send, messages: [...history, ...nowOf(rows, began)] }, who);
     return { content, stop, text: content.map((block) => block.type === "text" ? block.text : "").join("").trim() };
   }

@@ -139,6 +139,17 @@ test("too many starts wait for their turn, or say when it can be tried again", a
   close(guri);
 });
 
+test("a command whose connection is cut is ended there, so it does not run next to the one that is sent again", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  await wake(guri);
+  const command = `sleep 78.${process.pid}`;
+  boat.drop = (sent) => sent.includes(command) && !sent.includes("ps -ewwo");
+  await expect(runs(guri, command)).rejects.toThrow("Boat cut the connection");
+  await until(() => !Bun.spawnSync(["pgrep", "-f", `^${command}`]).stdout.toString(), "it ends");
+  close(guri);
+});
+
 test("when boat fails the bot answers all the same", async () => {
   boat = openBoat();
   const guri = createOn();

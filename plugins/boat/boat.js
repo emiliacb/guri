@@ -500,6 +500,7 @@ async function runThere({ command, env, input, seconds, maxChars, home }, who) {
     try {
       return await execute(who, id, { command: script, env, input, seconds: limit, maxChars });
     } catch (error) {
+      if (!error.passing) await kill(who, id, mark).catch(() => {}); // it can go on there, next to the one that is sent again
       if (error.lost) throw new Error(`${error.message}. The command may have been done: check it before you do it again`);
       if (!(error.passing || error.code === "not_found") || tries === 3) throw error; // somebody can have deleted it in boat
       await Bun.sleep(error.wait ?? POLL_MS);
