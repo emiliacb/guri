@@ -44,6 +44,25 @@ test("where it runs is next to where they write, only when there is more than on
   await until(() => !shown().includes("Gateway computer"), "the other one");
 });
 
+test("on the home it is seen with no place picked, and what is chosen there goes with the place", async () => {
+  guri.create("plans", "emilia");
+  await press("home");
+  await desktop.isHome();
+  await runsIn("Far server");
+  await press("host");
+  await press("Gateway computer");
+  await runsIn("Gateway computer");
+  await press("place");
+  await write("plans");
+  await key("enter");
+  await desktop.isHome();
+  await runsIn("Gateway computer");
+  await write("from the home");
+  await key("enter");
+  await until(() => guri.find("m.author = 'emilia' AND m.content ->> '$.text' = 'from the home'").at(-1)?.content.host === "here", "it was sent there");
+  await press("#terminal");
+});
+
 test("one that cannot be used says so, and its computer is red", async () => {
   guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, shut: {} }, defaults: { ...guri.config.defaults, host: "shut" } });
   guri.readPaths();

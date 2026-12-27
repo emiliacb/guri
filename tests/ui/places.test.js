@@ -120,11 +120,11 @@ test("in the browser a click on the place finds another one, or creates it", asy
   await browser.clickOn("#where .place", "#terminal");
   await fieldHas("#terminal");
   expect((await drawer()).split(",").length).toBeGreaterThan(4);
-  expect(await drawer()).toContain(">terminal,");
+  expect((await drawer()).split(",").at(-1)).toBe(">terminal"); // next to the name
   await browser.cdp("Input.insertText", { text: "trip" });
-  await lists(">terminal/long trip,terminal/old trip,Create #trip");
-  await browser.press("ArrowDown");
-  await lists("terminal/long trip,>terminal/old trip,Create #trip");
+  await lists("Create #trip,terminal/old trip,>terminal/long trip");
+  await browser.press("ArrowUp");
+  await lists("Create #trip,>terminal/old trip,terminal/long trip");
   await shot("place-list");
   await browser.press("Enter", "\r");
   await browser.opens("#terminal/old trip");
@@ -150,7 +150,7 @@ test("in the browser a click on the place finds another one, or creates it", asy
   expect(await small()).toBe("#terminal/Not this");
   await erase();
   await browser.cdp("Input.insertText", { text: "sales" });
-  await until(async () => (await drawer()).startsWith(">sales"), drawer);
+  await until(async () => (await drawer()).endsWith(">sales"), drawer);
   await browser.clickOn(".option", "sales");
   await browser.opens("#sales");
   await browser.clickOn("#where .place", "#sales");

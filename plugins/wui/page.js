@@ -373,10 +373,10 @@ function openChat(app) {
   const conversation = createThread({ scroll, thread, latest, app, navigation, work, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const recent = createRecent(document.getElementById("recent"), app, navigation);
   const composer = createComposer({
-    where: document.getElementById("where"), box: document.getElementById("box"), under: document.getElementById("under"), field, app, work,
+    where: document.getElementById("where"), box: document.getElementById("box"), field, app, work,
     on: { place: (from) => goTo(from), host: (from) => openMenu("", [[{ inside: app.hosts(state.channel ?? state.to), flat: true }]], from, { from, side: "top", close: focusField }), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
   });
-  const places = createPlaces({ app, navigation, anchor: ({ start, stays }) => (!start && !stays && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
+  const places = createPlaces({ app, navigation, anchor: ({ start, over }) => (!start && !over && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
