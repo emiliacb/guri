@@ -292,7 +292,7 @@ test("the pages are found by what they say", async () => {
   await sees("◧ Wiki/Lisbon trip");
   await click("⌕ Search");
   await press("nowhere at all");
-  await sees("Create #nowhere at all");
+  await sees("Create nowhere at all"); // with the wiki open it would be a page
   await press(ESCAPE);
   await press("#wiki/museums\r");
   await sees("museums 0.");

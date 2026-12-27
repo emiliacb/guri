@@ -79,8 +79,10 @@ test("they are the ones of the person", async () => {
 test("the search has first what needs the person, with its state", async () => {
   await hold(ALT, "ArrowUp");
   await hold(MAIN, "k");
-  await has(".places .option:first-child", "prices");
-  expect(await value('document.querySelector(".places .option small").textContent')).toBe("Needs attention");
+  await has(".places .option", "prices");
+  const first = 'document.querySelector(".places .option:not(.operator)")'; // the operators are a row above the places
+  expect(await value(`${first}.textContent`)).toContain("prices");
+  expect(await value(`${first}.querySelector("small").textContent`)).toBe("Needs attention");
   await press("Escape");
 });
 
