@@ -11,6 +11,8 @@ import { canPin, canRename, inGroups } from "./options.js";
 import { channelText } from "./thread.js";
 import { SEEN, fewer, inArchive, isWithin } from "./inside.js";
 import { pageRows } from "./pages.js";
+import { createLists, headOf } from "./lists.js";
+import { createParts } from "./parts.js";
 import { byId, channelIn, line, titleOf, viewOf } from "./view.js";
 
 const isDirect = ({ name }) => name.startsWith("@");
@@ -58,8 +60,9 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {(place: any) => void} [options.log]
  * @param {(channel: number) => (() => void) | undefined} [options.copies] what copies the page of a channel, if it is the one that is open
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
+ * @param {(did: { text: string, undo?: () => void }) => void} [options.told] with it, each side has the parts that the person puts there, as parts.js says, and it is told what was done with them
  */
-export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), whole = false, shortcuts, view, askPage, changes, log, copies, pages, mine = () => [] }) {
+export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => {}, peek = () => ({}), whole = false, shortcuts, view, askPage, changes, log, copies, pages, mine = () => [], told }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -100,12 +103,13 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     side = clicked ? undefined : { where: "left", id };
   }
 
-  /** The channels and then the private conversations, as the items of a view, or only what is inside the one that has all the list. The one on the screen, and the ones it is in, are open. With `every`, none is left out. */
-  function channels(every) {
+  /** The channels and then the private conversations, as the items of a view, or only what is inside the one that has all the list. The one on the screen, and the ones it is in, are open. With `every`, none is left out, and with a `kind` there are only the ones of that part. */
+  function channels(every, kind) {
     const known = withPeople(app).sort((a, b) => isDirect(a) - isDirect(b));
     const here = app.placeName(state.channel);
     if (state.channel !== null && !byId(known, state.channel)) known.push({ id: state.channel, name: here });
-    const all = known.filter((one) => !keeperOf(one) && !(whole && isChat(one))); // those are in their own view
+    const isOfKind = (one) => !kind || isDirect(one) === (kind === "direct");
+    const all = known.filter((one) => isOfKind(one) && !keeperOf(one) && !(whole && isChat(one))); // those are in their own view
     const items = all.map((item) => {
       const parent = all.findLast(({ name }) => item.name.startsWith(`${name}/`));
       return { ...item, title: item.name.slice(parent ? parent.name.length + 1 : 0), parent: parent?.id };
@@ -121,10 +125,10 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     for (const [parent, { count }] of hidden) if (parent !== root?.id) seen.push({ id: `all ${parent}`, name: "", title: "Show all", parent, count, says: "shows them all", does: (clicked) => showAll(parent, clicked) });
     if (!top) return { items: seen, isOpen };
 
-    const isMissed = (one) => isDirect(one) && isNew(one) && !(whole && isChat(one)) && !isWithin(one.name, top.name);
+    const isMissed = (one) => isDirect(one) && isOfKind(one) && isNew(one) && !(whole && isChat(one)) && !isWithin(one.name, top.name);
     const archived = inArchive(known, (one) => mustSee(one) && !(whole && isChat(one)), top.name).filter(({ name }) => isWithin(name, top.name)).map((one) => ({ ...one, title: one.name.slice(top.name.length + 1), parent: ARCHIVE, bottom: true }));
     const archive = { id: ARCHIVE, name: "", title: "Archived", parent: top.id, header: true, bottom: true, folded: state.folded[ARCHIVE.slice(1)] ?? true, count: archived.length };
-    return { isOpen, isShort: Boolean(hidden.get(root.id)?.isShort), items: [
+    return { isOpen, root: root.id, isShort: Boolean(hidden.get(root.id)?.isShort), items: [
       ...seen.filter((one) => one.parent !== undefined && one.id !== top.id), { ...top, title: top.name, parent: undefined, back: true, alert: known.some(isMissed) }, ...(archived.length ? [archive, ...archived] : []),
     ] };
   }
@@ -169,11 +173,14 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     return [{ ...link, adds: pages.add }, ...pageRows(app, { top: link.id, pages: all, outline, naming: pages.naming(), run: pages.run })];
   }
 
+  const person = () => ({ id: "me", apart: "me", name: "", title: state.person, says: "shows what you can do here", does(clicked) { side = { where: "left", id: "me", clicked, choosing: [{ items: mineNow().flat(), chosen: 0 }] }; } });
+  const mineNow = () => told ? mine().toSpliced(-1, 0, [parts.resets]) : mine();
+
   /** The rows of a side with what goes over and below them, which is chosen as they are: each one with what it `does`, and how the line below says it. */
   const around = (rows) => [
     ...app.views().filter(isCenter).flatMap(linkRows),
     ...rows,
-    { id: "me", apart: "me", name: "", title: state.person, says: "shows what you can do here", does(clicked) { side = { where: "left", id: "me", clicked, choosing: [{ items: mine().flat(), chosen: 0 }] }; } },
+    person(),
   ];
 
   /** The conversation with an agent, over its chats: the same one that is at the left, with the last thing that the agent said there. */
@@ -206,6 +213,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
    */
   function sidebar(where, visible = false) {
     const focused = side?.where === where;
+    if (told) return arrangedAt(where, visible || focused, focused);
     const { tabs, path, rows, isOpen, isShort = false, note, failed } = whole && where === "right" ? work() : listed(where, visible || focused);
     const at = (is) => rows.findIndex(is);
     if (focused && side.naming) {
@@ -221,6 +229,47 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const asks = rows.some((row) => row.naming); // a side with a field has to be seen
     return { tabs, path, focused, asks, onBar, note, failed, rows, isShort, current, held: focused && Boolean(side.held), chosen };
   }
+
+  // ─── The parts that the person puts there ──────────────────────────────────────────────────────
+
+  const parts = told && createParts({ app, edit, redraw, told, adds: (id) => [
+    id === "channels" && { title: "New channel…", is: "create", run: () => seek("#") },
+    id === "direct" && { title: "Write to somebody…", is: "create", run: () => seek("@") },
+    parts.all().find((one) => one.id === id)?.kind === "pages" && { title: "New page", is: "create", run: () => pages.add() },
+  ] });
+  const { groupsAt, openIn } = told ? createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, go, view, pages, centerOpen }) : {};
+
+  /** What a side shows with the parts of the person, by `groups` as lists.js says, and all of it in one list of `rows`, in the order in which it is seen. The title of a part is a row too. */
+  function arrangedAt(where, visible, focused) {
+    const groups = groupsAt(where, visible);
+    if (focused && side.naming && groups.length) {
+      const group = groups.find(({ rows }) => byId(rows, side.naming.id)) ?? groups.at(-1);
+      const at = group.rows.findIndex(({ id }) => id === side.naming.id);
+      group.rows.splice(at < 0 ? group.rows.length : at, 1, { id: NAMING, name: "", title: "", depth: group.rows[at]?.depth, naming: side.naming });
+    }
+    const rows = [...groups.flatMap((group) => [...group.heads, ...group.rows]), ...(where === "left" ? [person()] : [])];
+    const current = rows.indexOf(openIn(groups));
+    const found = rows.findIndex(({ id }) => id === side?.id);
+    const chosen = focused ? [found, current, 0].find((one) => one >= 0 && one < rows.length) ?? -1 : -1;
+    return {
+      groups, tabs: [], rows, focused, current, chosen, onBar: false, note: "", failed: false, isShort: groups.some(({ isShort }) => isShort), asks: rows.some(({ naming }) => naming),
+      held: focused && Boolean(side.held), carried: parts.carried()?.id, says: focused ? side.says ?? "" : "",
+    };
+  }
+
+  /** What a key does with the part that is taken. */
+  function carry(key) {
+    const says = parts.step(key);
+    const ends = key === "enter" || key === " ";
+    if (says) side.says = says;
+    else if (ends || key === "escape") {
+      parts.leave(!ends);
+      Object.assign(side, { held: false, says: ends ? "" : "Cancelled" });
+    }
+    side.where = parts.carried()?.to.side ?? sideOf(side.id) ?? side.where;
+    return true;
+  }
+  const sideOf = (id) => ["left", "right"].find((where) => rowIn(where, id));
 
   const rowIn = (where, id) => byId(sidebar(where).rows, id);
 
@@ -259,6 +308,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
 
   /** Opens the field for another name of the channel that has an id. */
   function askName(where, id) {
+    if (told) where = sideOf(id) ?? where;
     const start = app.placeName(id).replace(/^[@#]/, "").split("/").at(-1);
     const back = side?.naming ? side.naming.back : side;
     const save = (name) => {
@@ -314,12 +364,13 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
 
   /** What Enter, Space and a click do with a row. Only Space `stays` there. */
   function open(row, { stays, clicked, action = 0 } = {}) {
-    const { id, does, view, header, more, actions = [] } = row;
+    const { id, does, view, header, more, apart, actions = [] } = row;
     if (header || (view && clicked && more && !actions[action])) unfold(row, !opened(row));
     else if (actions[action]) act(view, actions[action], stays || action > 0);
     else if (view) goInside(row);
     else {
-      if (!stays) side = undefined;
+      if (!stays && !row.stays) side = undefined;
+      if (apart !== "favorite") state.favorite = undefined;
       if (does) does(clicked);
       else go(id);
     }
@@ -331,12 +382,12 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const row = byId(rows, id);
     if (side || (row?.view && !row.header)) enter(where, id);
     if (pins) pin(row, true);
-    else if (index !== undefined && row && !row.view && !row.apart) drop(rows, row, index);
+    else if (index !== undefined && row && !row.view && (!row.apart || row.apart === "favorite")) drop(rows, row, index);
     else if (row) open(row, { clicked: true, action });
   }
 
-  const canMove = (row) => !row.does && !row.back && !row.bottom && !row.apart && !row.part && !row.view && !row.empty;
-  const siblings = (rows, row) => rows.filter((one) => !one.apart && !one.does && !one.header && one.parent === row.parent && isDirect(one) === isDirect(row));
+  const canMove = (row) => row.apart === "favorite" || (!row.does && !row.back && !row.bottom && !row.apart && !row.part && !row.view && !row.empty);
+  const siblings = (rows, row) => rows.filter((one) => row.apart ? one.apart === row.apart : !one.apart && !one.part && !one.view && !one.does && !one.header && one.parent === row.parent && isDirect(one) === isDirect(row));
 
   const pin = ({ id }, pinned, more) => edit("PATCH /channels/:channel", { channel: id, pinned, ...more });
   const beforeOf = (row) => ({ before: row && !row.empty ? row.id : null });
@@ -364,7 +415,9 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const { rows, pins, index } = levelAt(all, row, to);
     if (!canMove(row)) return;
     const at = row.pinned ? index : Math.max(index, pins);
-    if (rows[at] !== row && rows[at - 1] !== row) edit("PATCH /channels/:channel", { channel: row.id, ...beforeOf(rows[at] ?? hiddenAfter(rows.at(-1))) });
+    if (rows[at] === row || rows[at - 1] === row) return;
+    if (row.channel) edit("PATCH /sidebars", { favorite: row.channel, before: rows[at] ? String(rows[at].channel) : null });
+    else edit("PATCH /channels/:channel", { channel: row.id, ...beforeOf(rows[at] ?? hiddenAfter(rows.at(-1))) });
   }
 
   /** Moves what is held: a channel up or down, or a view to the other side. False if the key is not for that. */
@@ -380,7 +433,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     if (onBar) return Boolean(ACROSS[key]);
     const same = STEP[key] ? siblings(rows, row) : [];
     const next = same[same.indexOf(row) + STEP[key]];
-    if (canPin(row) && STEP[key] < 0 && !row.pinned && (!next || next.pinned)) pin(row, true, { before: null });
+    if (!told && canPin(row) && STEP[key] < 0 && !row.pinned && (!next || next.pinned)) pin(row, true, { before: null });
     else if (STEP[key] > 0 && row.pinned && !next?.pinned) pin(row, false, beforeOf(next));
     else if (next) place(rows, row, rows.indexOf(next) + (STEP[key] > 0 ? 1 : 0));
     return Boolean(STEP[key]);
@@ -400,7 +453,9 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   function options(shown, id) {
     const where = shown ?? "left";
     const row = shown ? rowIn(where, id) : rowOf(id);
-    if (row?.apart === "me") return mine();
+    if (row?.apart === "me") return mineNow();
+    if (row?.apart === "part") return parts.options(row.of);
+    if (row?.apart === "favorite") return options(undefined, row.channel);
     if (row?.adds) return [[{ title: "New page", is: "create", run: row.adds }]];
     if (!row || row.naming || row.does || row.empty) return []; // nothing was written yet to that person
     const { name, title, header, folded, progress } = row;
@@ -416,7 +471,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     const away = awayOptions(app.me(), (bridge) => edit("PUT /agents/:name/away", { name: app.me().name, bridge }));
     const places = app.hosts(id);
     const groups = () => [
-      [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside, canPin(row) && { title: row.pinned ? "Unpin" : "Pin", is: "pin", run: () => pin(row, !row.pinned) }],
+      [{ title: "Open", is: "open", run: () => shown ? click(where, id) : go(id) }, inside, told ? parts.favorite(id) : canPin(row) && { title: row.pinned ? "Unpin" : "Pin", is: "pin", run: () => pin(row, !row.pinned) }],
       [progress?.state === "working" && { title: "Stop it", is: "stop", run: ask("DELETE /channels/:channel/turn") }, progress && progress.state !== "archived" && { title: "Archive it", is: "archive", run: ask("POST /channels/:channel/archive") }],
       [{ title: "Notify me of", is: "alerts", inside: levelOptions(row, (level) => ask("PUT /channels/:channel/subscription", { level })()) }, away.length > 0 && { title: "If I do not see it, tell me", is: "away", inside: away }, places.length > 0 && { title: "Run it in", is: "host", inside: places }],
       row.agents && !isPage ? agentOptions(row.agents, app.agents(), (agent, level) => ask("PUT /channels/:channel/subscription", { agent, level })()) : [],
@@ -471,7 +526,9 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
   function press(key) {
     if (side.choosing) return pressChoice(key);
     if (side.naming) return true;
+    if (parts?.carried()) return carry(key);
     const { where } = side;
+    side.says = "";
     const shown = sidebar(where);
     const { tabs, path, rows, chosen, onBar, held } = shown;
     const row = rows[chosen];
@@ -487,6 +544,9 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     else if (held) {
       if (!move(key, shown)) side.held = false;
     } else if (STEP[key]) side.id = nextStop(shown, STEP[key]);
+    else if (row?.apart === "part" && [" ", app.master()].includes(key)) Object.assign(side, { held: true, says: parts.take(row.of) });
+    else if (row?.apart === "whose" && ACROSS[key]) state.only = (row.tabs[row.tabs.findIndex(({ current }) => current) + ACROSS[key]] ?? row.tabs.find(({ current }) => current)).path;
+    else if (row?.apart === "part" && ACROSS[key] && row.front && row.folded !== undefined && row.folded === (key === "right")) row.does();
     else if (key === app.master() && (onBar ? path && !whole : canMove(row))) side.held = true;
     else if (onBar && ACROSS[key]) {
       const tab = tabs[tabs.findIndex(({ current }) => current) + ACROSS[key]];
@@ -497,11 +557,14 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     else if (key === "right") goInside(row);
     else if (key === "left") {
       if (opened(row)) unfold(row, false);
-      else side.id = row.depth ? row.parent : tabs.length ? BAR : row.id;
+      else side.id = row.depth ? row.parent : tabs.length ? BAR : headIn(shown, row) ?? row.id;
     } else if (action) act(row.view, action, true);
     else return leave();
     return true;
   }
+
+  /** The title of the part that has a row. */
+  const headIn = ({ groups = [] }, row) => { const front = groups.find(({ rows }) => rows.includes(row))?.front; return front && headOf(front); };
 
   function leave() {
     side = undefined;
@@ -510,6 +573,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
 
   /** What the keys do on a row, for the line below. */
   function waysOf(row) {
+    if (row.apart === "part") return [...hints({ enter: row.says, space: "takes it" }), ...shortcuts.hintsOf("Sidebars", "options")];
     if (row.does) return hints({ enter: row.says });
     if (row.header) return hints({ enter: row.folded ? "unfolds it" : "folds it" });
     const [opens, stays, menu, rename] = shortcuts.hintsOf("Sidebars", "enter", "space", "options", "rename");
@@ -520,6 +584,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     sidebar,
     /** Whether there is something new at each side, for a UI that hides it. */
     news() {
+      if (told) return Object.fromEntries(["left", "right"].map((where) => [where, groupsAt(where, false).some(({ news }) => news)]));
       const at = app.places().filter((one) => isNew(one) && !(whole && isChat(one))).map((one) => state.sides[keeperOf(one)?.path] ?? "left");
       return { left: at.includes("left"), right: at.includes("right") || (whole && app.places().some((one) => isChat(one) && one.progress.state === "needs")) };
     },
@@ -527,7 +592,11 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
     choose,
     isOpen: () => Boolean(side),
     where: () => side?.where,
-    close() { side = undefined; },
+    parts,
+    close() {
+      if (parts?.carried()) parts.leave(true);
+      side = undefined;
+    },
     /** What there is to choose in the drawer: the options of a row, or what an action asks before it is done. */
     question() {
       const { items, chosen } = side?.choosing?.at(-1) ?? {};
@@ -562,6 +631,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
       const { where, choosing, naming } = side;
       const { path, rows, chosen, held, onBar } = sidebar(where);
       const row = rows[chosen];
+      if (parts?.carried()) return { part: parts.titleOf(parts.carried().id), info: side.says, ways: hints({ "up down": "move it", "left right": "change the sidebar", enter: "leaves it", escape: "cancels" }) };
       if (choosing) return { part: choosing.at(-1).asks ? "Are you sure?" : "Options", ways: hints({ enter: "chooses", "up down": "move", escape: "goes back" }) };
       if (naming) return { part: "Another name", ways: hints({ enter: "renames it", escape: "cancels" }) };
       const part = where === "right" ? "Work" : path ? line(app.view(path).title) : "Channels";
