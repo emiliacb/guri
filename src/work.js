@@ -123,6 +123,11 @@ export function createWork(guri) {
     const next = () => guri.chats.next(guri.states.get(key));
 
     for (let work = next(); work && !guri.stopped; work = askedIn(guri.states.get(key).turn) ? next() : undefined) {
+      const { starter, at } = askedIn(work.rows);
+      if (at < guri.sessions.accessOf(starter).since) {
+        cutShort(bot, work, guri.owner()); // who has that name now did not ask for it
+        continue;
+      }
       const stop = new AbortController();
       const { signal } = stop;
       const cut = new Promise((done) => signal.addEventListener("abort", done));

@@ -1,12 +1,14 @@
 /** The files that an agent shares with nobody but its person: the ones that the gateway keeps, and who reaches them after a person is gone. With the computers of tests/boat.js. */
-import { afterEach, expect, test } from "bun:test";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { existsSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { folderOf } from "../../plugins/files/folder.js";
 import { serve } from "../../src/server.js";
 import { at, openBoat, turnOn } from "../boat.js";
 import { openBucket } from "../bucket.js";
 import { client, close, newPort, openGuri, until } from "../setup.js";
 
+setDefaultTimeout(20_000); // each one starts computers and programs
 let boat;
 let bucket;
 let guri;
@@ -84,6 +86,28 @@ test("a file of several parts arrives whole, and what the computer says of it is
     await expect(share("big.bin")).rejects.toThrow(said);
   }
   expect(kept()).toEqual([]);
+});
+
+test("bytes that did not get to be listed are not kept, and what is being written is", async () => {
+  const { emilia } = await start();
+  await runs("echo one > one.txt");
+  await share("one.txt");
+  const [row] = await rows(emilia);
+  const folder = join(guri.dir, "files", readdirSync(join(guri.dir, "files"))[0]);
+  const names = () => readdirSync(folder).sort();
+  const listed = [row.id, `${row.id}.json`];
+  const parts = async function* () { yield Buffer.from("two"); };
+  await expect(folderOf({ dir: guri.dir, person: "emilia" }).add({ name: "two.txt", bot: 1n }, parts())).rejects.toThrow(); // it cannot be written as JSON
+  expect(names()).toEqual(listed);
+
+  const long = new Date(Date.now() - 2 * 3_600_000);
+  const old = ["a".repeat(16), `${"b".repeat(16)}.half`, `${"c".repeat(16)}.json.half`];
+  const now = ["d".repeat(16), `${"e".repeat(16)}.half`];
+  for (const name of [...old, ...now]) writeFileSync(join(folder, name), "x");
+  for (const name of [...old, ...listed]) utimesSync(join(folder, name), long, long);
+  await share("one.txt");
+  expect(names()).toEqual(expect.arrayContaining([...listed, ...now]));
+  expect(names()).toHaveLength(6);
 });
 
 test("what was shared before there was a bucket is still there after, and new ones go to it", async () => {

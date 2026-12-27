@@ -4,12 +4,25 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, parse } from "node:path";
 
-const MOST_NAME = 120;
+const MOST_NAME = 200; // bytes in UTF-8, of the 255 that a disk takes
+const MOST_EXT = 40;
+const letters = new Intl.Segmenter();
 
-/** Somebody else chose the name, so it is only a name, and never one of a hidden file. */
-function safeName(name) {
-  const { name: first, ext } = parse(name.replace(/[/\\:\p{C}]/gu, "_").replace(/^[.\s]+/, ""));
-  return [[...first].slice(0, MOST_NAME).join("") || "file", [...ext].slice(0, 20).join("")];
+/** As many whole letters as fit, also the ones that are made of several characters. */
+function cutTo(text, most) {
+  let kept = "";
+  for (const { segment } of letters.segment(text)) {
+    if (Buffer.byteLength(kept + segment) > most) break;
+    kept += segment;
+  }
+  return kept;
+}
+
+/** U+200D joins the parts of some emoji. Somebody else chose the name, so it is only a name, and never one of a hidden file. The `n` is for one that is taken. */
+export function safeName(name, n = 0) {
+  const { name: first, ext } = parse(name.replace(/[/\\:]|(?!\u{200d})\p{C}/gu, "_").replace(/^[.\s]+/, ""));
+  const end = `${n ? ` (${n})` : ""}${cutTo(ext, MOST_EXT)}`;
+  return `${cutTo(first, MOST_NAME - Buffer.byteLength(end)) || "file"}${end}`;
 }
 
 /**
@@ -20,10 +33,9 @@ function safeName(name) {
 export async function saveDownload({ name, blob }) {
   const folder = join(homedir(), "Downloads");
   const bytes = Buffer.from(await blob.arrayBuffer());
-  const [first, ext] = safeName(name);
   mkdirSync(folder, { recursive: true });
   for (let n = 0; ; n++) {
-    const own = `${first}${n ? ` (${n})` : ""}${ext}`;
+    const own = safeName(name, n);
     const path = join(folder, own);
     try { writeFileSync(path, bytes, { flag: "wx", mode: 0o600 }); } catch (error) {
       if (error.code === "EEXIST") continue;
