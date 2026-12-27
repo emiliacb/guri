@@ -118,7 +118,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   /** To the message that another one quotes, also if it is older than the ones that are here. */
   async function find({ id, channel }) {
     if (channel !== state.channel) go(channel);
-    if (await app.reach(channel, id).catch(warn) && channel === state.channel) center.find(`message ${id}`);
+    if (await app.jump(channel, id).catch(warn) && channel === state.channel) center.find(`message ${id}`);
     redraw();
   }
 
