@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { createGuri, provider, say } from "../setup.js";
 
-const ALERTS = "PUT /channels/:channel/alerts";
+const ALERTS = "PUT /channels/:channel/subscription";
 const levelOf = (guri, path, person = "emilia") => guri.attention.levelOf(person, path);
 /** A bot asks for the level of a channel when a person tells it to. @returns {Promise<string[]>} what it got */
 async function asks(guri, inputs, channel = "guri/emilia", person = "emilia") {

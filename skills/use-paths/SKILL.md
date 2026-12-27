@@ -81,7 +81,7 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | PUT /channels/:channel/members/:name | person, bot | Only themselves |
 | PATCH /channels/:channel | person, bot | Any of name, status, goal, description, deadline, before |
 | GET /channels/:channel/log | person, bot | As the one of a message |
-| PUT /channels/:channel/alerts | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one |
+| PUT /channels/:channel/subscription | person, bot | level: what they are notified of there and in the ones inside, `all`, `mentions` or `nothing`, or empty for the usual one, which is the one of the channel above. A bot only does it for the person who asks. In GET /channels, `alerts` is the one that they chose and `usual` the other one. With agent it is which messages that agent gets there, for everybody: `all`, `mentions`, the ones that name it, which is what it has without a level, or `nothing`. `agents` has the one of each agent |
 | GET /statuses | person | The ones that group the channels and the agents |
 | PUT /statuses/:name | person, bot | Any of pinned, collapsed, key, rename, before |
 | DELETE /statuses/:name | person | |

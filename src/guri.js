@@ -6,7 +6,7 @@
  *
  * Everybody also has a channel of their own, with one private conversation for each agent that writes to them: what
  * emilia tells guri is in "guri/emilia". A bot answers everything there, and remembers it. In the other channels it only
- * gets the messages that name it with an @. If it needs more it can look for it, but never finds what somebody in the
+ * gets the messages that name it with an @, or all of them if somebody chose that for it. If it needs more it can look for it, but never finds what somebody in the
  * channel could not read.
  *
  * `dispatch` saves a message, `reduce` computes what each bot has read, `decide` picks its next step and work.js
@@ -36,7 +36,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MAX_CHAIN, createAttention } from "./attention.js";
+import { createAttention } from "./attention.js";
 import { Bridges } from "./bridges.js";
 import { DEFAULTS, isOff, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING } from "./db.js";
@@ -59,7 +59,7 @@ const LAST = 1_000; // the views that do not say their order
 export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
 
-/** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. The first of the `bots` attends the commands that name nobody. In one that is `private` nobody else can join, and whoever is in the channel above is not in it either. */
+/** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. The `bots` get what names them, unless somebody chose another thing in the options of the channel, which is in the table seen, and the first one attends the commands that name nobody. In one that is `private` nobody else can join, and whoever is in the channel above is not in it either. */
 const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.entries(DEFAULTS).map(([name, { first }]) => [name, first])) };
 
 // ─── Types ───────────────────────────────────────────────────────────────────────────────────────
@@ -579,7 +579,7 @@ export class Guri extends Db {
   }
 
   /** The bots that read a channel. */
-  botsIn = (channel) => this.pair(channel)?.filter(({ model }) => model).map(({ name }) => name) ?? this.setting("bots", channel);
+  botsIn = (channel) => this.pair(channel)?.filter(({ model }) => model).map(({ name }) => name) ?? [...new Set([...this.setting("bots", channel), ...this.attention.subscribed()])].filter((bot) => this.attention.gets(bot, channel));
   isPrivate = (path) => Boolean(this.agent(path.split("/")[0]) || this.setting("private", path));
   /** The terminal and the private conversations are always there, even with nothing in them. */
   exists = (path) => Boolean(this.pair(path) && !this.pair(parentOf(path))) || this.channels().includes(path);
@@ -626,7 +626,7 @@ export class Guri extends Db {
     const isHidden = !inside && this.isPrivate(path);
     if (isHidden && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
     if (isHidden || !this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
-    if (!inside && !joining) throw new Fatal(`you are not in #${path}. Ask an agent to get you in`, 403);
+    if (!inside && !joining) throw Object.assign(new Fatal(`you are not in #${path}`, 403), { join: path }); // a screen offers it
     if (!inside) this.addMember(path, author);
     if (!this.channels().includes(path)) queueMicrotask(() => this.onChange()); // a private conversation that no screen knows until it is opened
     return this.channelId(path);
@@ -695,9 +695,12 @@ export class Guri extends Db {
 
   stateOf = (bot, channel) => this.states.get(stateKey(bot, channel)) ?? emptyState(bot, channel);
 
-  /** Whether a bot has to answer a message of somebody else. The rule is the same for people and bots, except that only people give commands. */
-  asks(bot, message) {
-    const { author, person, path, content } = message;
+  /** Whether a bot has to answer a message of somebody else. With `aimed`, only if it is for that bot, and not because it gets all of them. */
+  asks = (bot, message, aimed = false) => this.gets(bot, message, aimed) && Boolean(message.person || message.content.task || message.content.from || !this.attention.isTooLong(message));
+
+  /** The same, however many agents led to it. The rule is the same for people and bots, except that only people give commands. */
+  gets(bot, message, aimed = false) {
+    const { id = Infinity, author, person, path, content } = message;
     const bots = this.botsIn(path);
     const said = saidIn(message);
     const names = mentionsOf(said);
@@ -706,7 +709,7 @@ export class Guri extends Db {
     if (content.from) return said.trim() !== ACK && bot === this.tasks.heardBy(message);
     if (content.system || content.child || content.first || content.quiet || (!person && said.trim() === ACK) || !bots.includes(bot) || (!person && !this.canTalk(author, bot))) return false;
     if (isCommand(message)) return bot === (names.find((name) => bots.includes(name)) ?? bots[0]);
-    return Boolean(this.pair(path) || names.includes(bot)) && (person || !this.attention.isTooLong(message));
+    return Boolean(this.pair(path)) || names.includes(bot) || (!aimed && bot !== author && id > this.attention.allSince(bot, path));
   }
 
   /** The bots that a person makes answer with a text. A command is not one of them. */
@@ -740,8 +743,8 @@ export class Guri extends Db {
     this.tasks.changed(message);
     for (const bot of this.bots) this.show(bot, message);
     if (!person && content.text && !content.system && !content.task && !content.from) {
-      const others = this.botsIn(path).filter((bot) => bot !== author && mentionsOf(content.text).includes(bot) && this.canTalk(author, bot));
-      if (others.length && this.attention.isTooLong(message)) this.attention.fail(`${MAX_CHAIN} turns of agents led to this one. Write to them if they have to go on`, { channel, author, asked: message.id });
+      const others = this.botsIn(path).filter((bot) => bot !== author && this.gets(bot, message));
+      if (others.length && this.attention.isTooLong(message)) this.attention.endChain(message);
       else if (others.length) this.pump();
     }
     if (!person && content.text !== undefined) this.bridges.answered(message);
