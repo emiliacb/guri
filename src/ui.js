@@ -199,6 +199,10 @@ export function createApp(where, { state, quit }) {
     return gateway.call("GET /channels/:channel", { channel: place }).catch((error) => {
       if (error.status !== 404 || /^@[^/]*$/.test(place)) throw error;
       return gateway.call("POST /channels", { channel: place });
+    }).catch((error) => {
+      if (!error.join || !app.onJoin) throw error;
+      app.onJoin(error.join);
+      return {};
     });
   }
 

@@ -56,6 +56,13 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
   const seeker = createSeeker({ app, go, redraw, known: () => withPeople(app) });
   const secrets = createSecrets({ app, field, edit, redraw, copy: (text) => copy(text, copier) });
 
+  /** Who goes to a channel where they are not can subscribe to it, and it never happens on its own. */
+  app.onJoin = (path) => {
+    release();
+    seeker.openList(() => [{ id: path, title: `Subscribe to #${path}`, help: "", run: () => edit("PUT /channels/:channel/members/:name", { channel: path, name: state.person }).then((output) => output && go(`#${path}`)) }], { heading: "Subscribe", hint: "you are not in it yet" });
+    redraw();
+  };
+
   /** To a channel, or to the conversation with a person that is not there yet. */
   function go(channel) {
     if (editing.now() && channel !== state.channel) editing.leave(); // it is of the conversation that is left
