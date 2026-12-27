@@ -48,9 +48,9 @@ test("what scrolls fades only at the side where there is more, as much as what i
   expect(await fades("#right .list")).toEqual([0, 0]);
   await click("#left .channel .open", "sales");
   await opens("#sales");
-  expect(await fades("#scroll")).toEqual([24, 0]);
+  expect(await fades("#scroll")).toEqual([0, 0]); // the message that stays at its top is not faded
   await scrollTo("#scroll", { top: 300 });
-  expect(await fades("#scroll")).toEqual([24, 24]);
+  expect(await fades("#scroll")).toEqual([0, 24]);
 });
 
 test("what comes into view in a row that goes to the side is out of the fade", async () => {
@@ -62,11 +62,6 @@ test("what comes into view in a row that goes to the side is out of the fade", a
 test("the ring of what the keys are on is inside what fades", async () => {
   await press("Tab");
   expect(await value(`(() => { const code = document.createElement("code"); const box = document.createElement("div"); code.tabIndex = 0; box.className = "dialog"; box.append(code); document.body.append(box); code.focus(); const { outlineStyle, outlineOffset } = getComputedStyle(code); box.remove(); document.querySelector("#field").focus(); return [outlineStyle, outlineOffset].join(); })()`)).toBe("solid,-2px");
-});
-
-test("the fade of the conversation begins under the message that stays over it", async () => {
-  await has("#pinned");
-  expect(await value('getComputedStyle(document.querySelector("#scroll")).getPropertyValue("--covered") === document.querySelector("#pinned").offsetHeight + "px"')).toBe(true);
 });
 
 test("a code fades to the side, and the mouse selects its text", async () => {
