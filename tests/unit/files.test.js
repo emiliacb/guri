@@ -1,5 +1,5 @@
 /** The copies of the computers, against the S3 of tests/bucket.js, with a folder as the home of each computer. */
-import { afterAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { filesOf, masterOf } from "../../plugins/files/files.js";
@@ -202,17 +202,31 @@ test("the copy of one person or agent is not given to another", async () => {
   }
 });
 
-test("only the last copies stay, with what they need of the older ones", async () => {
+test("only the last copies and the last of each day stay, with what they need of the older ones", async () => {
   const { first, next } = await start();
   first.put("stays", "written once, in the first copy. ".repeat(100));
   for (let n = 0; n < 6; n++) {
     first.put("changes", `number ${n}`);
+    if (n < 2) setSystemTime(new Date(Date.now() - 2 * 86_400_000));
     await first.copy(who);
+    setSystemTime();
   }
   const names = [...bucket.objects.keys()];
   const under = (kind) => names.filter((name) => name.split("/")[1] === kind);
-  expect([under("records").length, under("index").length, new Set(under("packs").map((name) => name.split("/")[2])).size]).toEqual([3, 3, 4]);
+  expect([under("records").length, under("index").length, new Set(under("packs").map((name) => name.split("/")[2])).size]).toEqual([4, 4, 5]); // the last three, and the last of the day before
   const other = next();
   await other.back(who);
   expect([other.read("changes"), other.read("stays").length]).toEqual(["number 5", 3_300]);
+});
+
+test("a copy is made though what is old cannot be deleted", async () => {
+  const { first, next } = await start();
+  bucket.fail = { method: "DELETE", kind: "500" };
+  for (let n = 0; n < 5; n++) {
+    first.put("changes", `number ${n}`);
+    expect(await first.copy(who)).toBeDefined();
+  }
+  const other = next();
+  await other.back(who);
+  expect(other.read("changes")).toBe("number 4");
 });

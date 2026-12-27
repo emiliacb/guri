@@ -3,7 +3,7 @@
  * person who asked. It is read with a link that lasts an hour, and whoever has the link can read it.
  */
 import { createHmac, randomBytes } from "node:crypto";
-import { bucketOf, inMachine, listed } from "./files.js";
+import { bucketOf, filesOf, inMachine, listed } from "./files.js";
 
 const LINK_S = 3_600;
 const MOST = 100 * 2 ** 20;
@@ -26,6 +26,7 @@ export async function share({ path }, who) {
   const key = `${shares.folder}${randomBytes(8).toString("hex")}/${who.bot}/${name}`;
   const run = (program) => who.call("program/run", program);
   await run({ command: ["true"], seconds: 60 }); // a new computer gets its files first
+  await filesOf(who).check(); // a bucket with files and without what says which key opens it takes no copies
   await inMachine(run, "share", { path: String(path), put: shares.s3.presign(key, { method: "PUT", expiresIn: LINK_S }), limit: MOST });
   await who.call("view/refresh", { path: "GET /files" });
   return { text: `Shared: [${name.replace(/[[\]]/g, "")}](${shares.link(key)})\nGive the person this link, and tell them: ${WARNING}.` };

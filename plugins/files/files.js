@@ -14,7 +14,8 @@ const REQUEST_MS = 15_000; // Bun's client has no limit of time
 const ADDRESS_S = 3_600;
 const MACHINE = await Bun.file(new URL("machine.js", import.meta.url)).text();
 const newKey = () => randomBytes(32).toString("base64");
-const KEPT = 3; // copies of each computer; what only older ones had is deleted
+const KEPT = 3; // the last copies of each computer
+const DAYS = 7; // and the last one of each of the last days that have copies
 const COPY_AFTER_S = 60;
 const COPY_AFTER_MOST_S = 600; // the pass of pass/keep ends after 15 minutes
 const NEW = "guri-files: this computer is new";
@@ -89,22 +90,26 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
 
   const recordsOf = async (who) => (await listed({ s3, soon }, `${folderOf(who)}/records/`)).map(({ key }) => key);
 
-  /** Deletes the copies before the last ones. A record goes before what it names, so none is left without its files. */
-  async function forget(who) {
+  /** Deletes the copies that are neither of the last ones nor the last of a day. A record goes before what it names, so none is left without its files. */
+  async function forget(who, made) {
     const records = await recordsOf(who);
-    if (records.length <= KEPT) return;
+    const idOf = (name) => name.split("/").at(-1);
+    const ofDay = [...new Map(records.map((name) => [idOf(name).slice(0, 10), name])).values()].slice(-DAYS);
+    const kept = new Set([...records.slice(-KEPT), ...ofDay, made]);
+    const old = records.filter((name) => !kept.has(name));
+    if (!old.length) return;
     const needed = new Set();
-    for (const name of records.slice(-KEPT)) {
+    for (const name of kept) {
       const { index, packs } = await read(name);
       for (const one of [index, ...Object.values(packs)]) needed.add(one.name);
     }
-    for (const name of records.slice(0, -KEPT)) await soon(s3.delete(name));
+    for (const name of old) await soon(s3.delete(name));
     const folder = folderOf(who);
-    const first = records.at(-KEPT).split("/").at(-1); // what is newer can be of a copy that is not recorded yet
     for (const kind of ["index", "packs"]) {
       for (const { key } of await listed({ s3, soon }, `${folder}/${kind}/`)) {
         const id = key.split("/")[2];
-        if (id < first && !needed.has(`${folder}/${kind}/${id}`)) await soon(s3.delete(key));
+        // What is newer than the last record can be of a copy that is not recorded yet.
+        if (id < idOf(records.at(-1)) && !needed.has(`${folder}/${kind}/${id}`)) await soon(s3.delete(key));
       }
     }
   }
@@ -134,7 +139,7 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     if (Object.values(packs).includes(undefined)) throw new Error("the computer names a copy that is not there");
     const record = { id, part, index: { name: index, key: pack.key }, packs };
     await write(`${folderOf(who)}/records/${id}`, record);
-    await forget(who).catch(() => {}); // the copy is made; the next one tries again
+    await forget(who, `${folderOf(who)}/records/${id}`).catch(() => {}); // the copy is made; the next one tries again
     return record;
   }
 
@@ -152,7 +157,7 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     });
   }
 
-  return { copy, back };
+  return { check, copy, back };
 }
 
 function computerOf({ dir, bot, channel, starter, person }) {

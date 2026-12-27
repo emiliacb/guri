@@ -10,7 +10,7 @@ The gateway asks for the secret access key, or reads it from `FILES_SECRET_KEY`.
 
 ## What is kept
 
-The last 3 copies of each computer, and every shared file until the person stops sharing it. What only an older copy had is deleted after the next one. The last copy of a computer is never deleted, so to free the space of one that is not used any more, delete its folder in the bucket.
+The last 3 copies of each computer, the last one of each of the last 7 days that have copies, and every shared file until the person stops sharing it. What only an older copy had is deleted after the next one. The last copy of a computer is never deleted, so to free the space of one that is not used any more, delete its folder in the bucket.
 
 ## Sharing a file
 

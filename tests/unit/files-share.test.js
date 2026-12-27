@@ -45,6 +45,15 @@ test("a file that an agent shares is read with its link, is in the tab of its pe
   close(guri);
 });
 
+test("a share that comes first to an empty bucket leaves it ready for the copies", async () => {
+  const { guri, share, runs } = start();
+  await runs("echo hi > page.txt");
+  bucket.objects.clear();
+  await share("page.txt");
+  expect([...bucket.objects.keys()]).toContain("key");
+  close(guri);
+});
+
 test("keys and logins are not shared, by their name or by the one that they lead to, nor what is out of the home", async () => {
   const { guri, share, rows, runs } = start();
   await runs("mkdir -p .ssh app && echo k > .ssh/known && echo A=1 > app/.env && echo A=1 > app/prod.env && ln -s app/.env notes.txt && ln -s /etc/hosts hosts.txt");
