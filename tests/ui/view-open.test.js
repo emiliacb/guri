@@ -1,5 +1,5 @@
 /** A row of a view whose action opens an address: the page and the window open it, and the terminal copies it. */
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createBrowser } from "../browser.js";
