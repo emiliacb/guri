@@ -20,6 +20,7 @@ import { createPlaces } from "./places.js";
 import { createQuestionCard } from "./question.js";
 import { createSettings } from "./settings.js";
 import { createSidebar } from "./sidebar.js";
+import { createStickers } from "./stickers.js";
 import { MAIN, followShortcuts } from "./shortcuts.js";
 import { createSides } from "./sides.js";
 import { createThread } from "./thread.js";
@@ -250,9 +251,10 @@ function openChat(app) {
   const conversation = createThread({ scroll, thread, pinned, latest, app, navigation, work, peek: createPeeks(app, redraw), on: { stop, say: navigation.submit, find: (from) => goTo(from, ""), redraw, close: focusField } });
   const composer = createComposer({
     where: document.getElementById("where"), tools: document.getElementById("tools"), field, app, work,
-    on: { place: (from) => goTo(from), attach: editor.attach, send: editor.submit, stop },
+    on: { place: (from) => goTo(from), attach: editor.attach, stickers: (from) => stickers.toggle(from), send: editor.submit, stop },
   });
   const places = createPlaces({ app, navigation, anchor: () => composer.place.offsetWidth ? composer.place : header, close: focusField });
+  const stickers = createStickers({ app, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
   const toasts = createToasts(state, navigation);
@@ -318,6 +320,7 @@ function openChat(app) {
     composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways());
     if (!selecting && !full && !view) conversation.update(); // after what is below it has its height
     words.update();
+    stickers.update();
     places.update();
     dialogs.update();
     toasts.update(Boolean(navigation.small()?.place));

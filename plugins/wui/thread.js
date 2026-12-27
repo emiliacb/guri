@@ -29,7 +29,7 @@ function cardNode({ name, status, count, last }, { who = [], opened = 0, author,
 
 /** @param {{ again: boolean, picked: boolean, peek?: any, doing?: string, together?: any }} how `peek` is what createPeeks() knows of its subchannel, `doing` who works there, and `together` the tasks that it is the first one of */
 function updateMessage(node, message, { again, picked, peek, doing, together }, app) {
-  const { person, author, at, color, content: { system, child, text, images } } = message;
+  const { person, author, at, color, content: { system, child, text, images, sticker } } = message;
   const [side, body] = node.children;
   const [who, words] = body.children;
   const alone = system && !person;
@@ -44,7 +44,7 @@ function updateMessage(node, message, { again, picked, peek, doing, together }, 
     who.hidden = again;
   }
   if (together) drawTogether(words, together, app);
-  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images })));
+  else if (isNew(node, "text", child ? [child.name, child.status, child.count, child.last, peek, doing] : [text, images, sticker])) words.replaceChildren(...(child ? [cardNode(child, peek, doing, app)] : messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker })));
 }
 
 /**
@@ -142,7 +142,7 @@ export function createThread({ scroll, thread, pinned, latest, app, navigation, 
         if (message) {
           node.tasks = tasks;
           updateMessage(node, message, howOf(block), app);
-          updateEdits(node.querySelector(".edits"), message);
+          updateEdits(node.querySelector(".edits"), message, app);
         }
         if (type !== "reply" || !isNew(node, "who", [doing.bot, doing.color])) return;
         node.children[0].replaceChildren(avatar(app, doing.bot, "big"));

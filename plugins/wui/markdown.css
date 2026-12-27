@@ -10,7 +10,9 @@
 
 .picture { max-width: 100%; overflow: hidden; border-radius: 10px; background: var(--hover); }
 .picture img { display: block; width: 100%; height: 100%; }
-.picture img:not([src]) { opacity: 0; } /* the browser would draw one that is broken */
+.sticker { max-width: 100%; }
+.sticker img { display: block; width: 100%; height: 100%; object-fit: contain; transition: opacity 125ms var(--ease-out); }
+:is(.picture, .sticker) img:not([src]) { opacity: 0; } /* the browser would draw one that is broken */
 
 .wide { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 @supports not (animation-timeline: scroll()) { /* the others have the fade of scroll.css */

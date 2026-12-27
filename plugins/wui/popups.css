@@ -61,6 +61,16 @@
 .places .problem { padding: 8px 14px 0; }
 @media (hover: hover) and (pointer: fine) { .words .option:hover { background: var(--hover); } }
 
+/* ─── The stickers ─── */
+
+.picker { width: min(332px, 100vw - 16px); max-height: min(340px, var(--space)); overflow: hidden auto; overscroll-behavior: contain; padding: 6px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
+.stickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+.tile { display: grid; place-items: center; aspect-ratio: 1; border-radius: 10px; transition: transform 125ms var(--ease-out); }
+.tile:active { transform: scale(0.95); }
+.tile.new { border: 1px solid var(--strong); color: var(--quiet); }
+.picker p { padding: 10px 6px 6px; font-size: 13px; text-wrap: pretty; }
+@media (hover: hover) and (pointer: fine) { .tile:hover { background: var(--hover); } }
+
 /* ─── Dialogs ─── */
 
 .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.32); }
@@ -147,6 +157,7 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
 @media (pointer: coarse) { [data-by="pointer"] .item small { display: none; } } /* only the keys */
 @media (prefers-reduced-motion: reduce) {
   .tooltip, .menu, .popup, .dialog, .toast { transition-property: opacity; }
+  .tile:active { transform: none; }
   :is(.tooltip, .menu, .popup, .dialog):is([data-starting-style], [data-ending-style]) { transform: none; }
 }
 

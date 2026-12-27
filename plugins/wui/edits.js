@@ -1,20 +1,22 @@
 /** Changing what somebody wrote, in its place. A conversation and a page of the wiki do it the same way. */
-import { canEdit, editedBy, halfOf, keepHalf, linksFor, saveText, tellUnsaved } from "/ui.js";
+import { canEdit, canKeep, editedBy, halfOf, keepHalf, linksFor, saveText, tellUnsaved } from "/ui.js";
 import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { textForm } from "./text.js";
 
-/** What goes below a text: who changed it, which opens its changes, and the button to change it. */
-export const editsNode = () => element("div", "edits", button("changes", "changed"), button("edit", "icon-button edit", icon("edit", { size: 14 })));
+/** What goes below a text: who changed it, which opens its changes, and the button to change it, or to save its sticker. */
+export const editsNode = () => element("div", "edits", button("changes", "changed"), button("edit", "icon-button edit", icon("edit", { size: 14 })), button("keep", "icon-button edit", icon("plus", { size: 16 })));
 
-export function updateEdits(node, message) {
+export function updateEdits(node, message, app) {
   const { author, edited } = message;
-  const [about, edit] = node.children;
+  const [about, edit, keep] = node.children;
   about.hidden = !edited;
   if (edited) about.textContent = editedBy(edited);
   if (edited) about.title = "What it said before";
   edit.hidden = !canEdit(message);
   edit.ariaLabel = `Change what ${author} wrote`;
+  keep.hidden = !canKeep(app, message);
+  keep.ariaLabel = keep.title = "Save this sticker";
 }
 
 /** @param {{ app: any, navigation: any, redraw: () => void, close: () => void }} options `close` gives the keys back */
@@ -55,6 +57,7 @@ export function createEdits({ app, navigation, redraw, close }) {
   /** @returns {boolean} whether the button was one of these */
   return function click(pressed, message) {
     if (pressed.act === "edit") change(message, pressed.closest(".body"));
+    else if (pressed.act === "keep") navigation.center.run(`message ${message.id}`, "s");
     else if (pressed.act !== "changes") return false;
     else navigation.center.run(`message ${message.id}`, "h");
     redraw();
