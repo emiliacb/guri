@@ -180,7 +180,6 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   #header { padding: 0 8px; }
   @media (max-width: 759.98px) { #header { padding: 0 2px; } } /* so the icons end where the messages do */
   .icon:is([style*="/panel-"], [style*="/more."]) { --size: 24px !important; }
-  .icon[style*="/more."] { --icon: url("/plugins/wui/icons/dots.svg") !important; }
   .side .news { top: calc(50% - 15px); right: calc(50% - 16px); }
 
   #header .icon-button { border: 3px solid transparent; border-radius: 50%; background: var(--selected) padding-box; color: var(--text); } /* it is smaller than what a finger can press */

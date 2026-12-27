@@ -20,7 +20,7 @@ const BODIES = {
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.700 1.700M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.700"/>',
   lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   "log-out": '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
-  more: '<g stroke-width="2.5"><path d="M5 12h.01"/><path d="M12 12h.01"/><path d="M19 12h.01"/></g>',
+  more: '<g stroke-width="4"><path d="M5 12h.01"/><path d="M12 12h.01"/><path d="M19 12h.01"/></g>',
   "panel-left": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
   "panel-right": '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>',
   message: '<path d="M4 5h16v11H9l-5 4z"/>',
