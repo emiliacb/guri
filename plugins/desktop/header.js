@@ -37,10 +37,10 @@ function sideButton(where, isSeen, isNew, keys) {
 
 /**
  * @param {any} app
- * @param {{ left: boolean, right: boolean, news: { left: boolean, right: boolean }, center?: any, naming?: any, keys: string, search: string, room: number }} how whether each sidebar is seen, has something
- *   new, the view that is in the center, the field of another name, the keys of the left sidebar and of the search, and how wide it is
+ * @param {{ left: boolean, right: boolean, news: { left: boolean, right: boolean }, center?: any, naming?: any, filters?: any, keys: string, search: string, room: number }} how whether each sidebar is seen, has something
+ *   new, the view that is in the center, the field of another name, the filters of that view, the keys of the left sidebar and of the search, and how wide it is
  */
-export function headerTree(app, { left, right, news, center, naming, keys, search, room }) {
+export function headerTree(app, { left, right, news, center, naming, filters, keys, search, room }) {
   const isPage = center?.kind === "pages";
   const channel = !center || isPage ? app.places().find(({ id }) => id === app.state.channel) : undefined;
   const about = channel?.description;
@@ -50,6 +50,7 @@ export function headerTree(app, { left, right, news, center, naming, keys, searc
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),
     (!about || naming) && space(),
+    filters,
     room < 640 ? iconButton("search", "Search", ["seek", "", "search"], { key: "search", helpkeys: [search] })
       : row({ key: "search", w: 200, h: 32, px: 10, gap: 8, radius: 8, fill: "raised", border: "line", edge: "strong", shadow: LOW, role: "button", label: "Search…", do: ["seek", "", "search"] },
         icon("search", { size: 15 }), text("Search…", { size: 13.5, color: "quiet", grow: 1, basis: 0, shrink: true, cut: true }), text(search, { size: 12, color: "faint" })),

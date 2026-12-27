@@ -135,3 +135,9 @@ export function handWith(columns, seen, id, at) {
 
 /** Where a card is among the others of its column. */
 export const placeOf = (cards, id) => cards.indexOf(byId(cards, id));
+
+/** The place among the others that a card has when it is left before the one that is `before` in a column, or after all of them. It can be of that column already. */
+export function placeBefore(cards, id, before = Infinity) {
+  const from = placeOf(cards, id);
+  return Math.min(before, cards.length) - (from >= 0 && from < before ? 1 : 0);
+}

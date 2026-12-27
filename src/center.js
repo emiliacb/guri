@@ -422,7 +422,8 @@ export function createCenter({ app, changes, act, edit, go, seek, change, quote,
     takesPlace,
     /** Opens or closes the panel of the filters. */
     filter: filtering.toggle,
-    holds: () => Boolean(held),
+    /** Whether the arrows and Enter are for a card that was taken or for the calendar of the filters. */
+    holds: () => Boolean(held) || filtering.isPicking(),
     /** @returns {boolean | undefined} nothing if the key is not for the center */
     press(key) {
       if (!hasKeys()) return void rest();
