@@ -112,7 +112,7 @@ test("on a phone the groups are one over the other, and big enough for a finger"
   await leave();
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
   await until(async () => await topOf("#recent section:last-child") > await topOf("#recent section:first-child") + 100, "they are one over the other");
-  expect(await value("document.documentElement.scrollWidth")).toBe(390);
+  await until(async () => await value("document.documentElement.scrollWidth") === 390, "the sidebars are closed, and the page is as wide as the phone");
   await type("hello");
   await press("Enter", "\r");
   await has(".missing .option", "sales");
