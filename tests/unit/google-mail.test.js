@@ -2,7 +2,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { openBoat } from "../boat.js";
 import { connect, mailOf, use, useGoogle } from "../gmail.js";
-import { client, createGateway, lastRead, provider, until } from "../setup.js";
+import { client, createGateway, lastRead, provider } from "../setup.js";
 
 const guri = createGateway();
 const fake = useGoogle(guri);
@@ -113,7 +113,8 @@ test("with machines of their own for the agents, none of them gets anything of t
   guri.opened = guri.config;
   guri.readPaths();
   expect(await use(guri, SEARCH)).toContain("for emilia");
-  await until(() => boat.boxes.length);
+  await guri.call("bash/run", { command: "true" }, { bot: "guri", person: "emilia", channel: guri.channelId("terminal") });
+  expect(boat.boxes).toHaveLength(1);
   expect(JSON.stringify([boat.requests, boat.commands])).not.toMatch(/ACCESS-|REFRESH-|GOCSPX|for emilia|google/);
   const { boat: _, ...others } = guri.config;
   guri.saveConfig(guri.config = guri.opened = others);
