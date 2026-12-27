@@ -46,8 +46,8 @@
 .message.asked { position: sticky; top: min(0px, -1 * var(--stay-cut, 0px)); z-index: 1; background: var(--back); clip-path: inset(-20px -20px calc(-1 * var(--stay-over, 0px))); }
 .message.asked.moves { overflow: clip; overflow-clip-margin: 24px; } /* or what is moved down would make the conversation longer */
 .message.asked:not(.moves, .stuck)::before, .message.asked:not(.moves, .stuck)::after, .message.again.asked:not(.moves, .stuck) .side .face { display: none; } /* they reach below it, and would do the same */
-.message.asked:has(> .body.writing) { position: static; clip-path: none; overflow: visible; } /* while it is changed it does not stay, or it would take the field with it */
-.message.asked:has(> .body.writing), .message.asked:has(> .body.writing) * { animation: none !important; }
+.message.asked.changing { position: static; clip-path: none; overflow: visible; } /* while it is changed it does not stay, or it would take the field with it */
+.message.asked.changing, .message.asked.changing * { animation: none !important; }
 .message.asked.chosen { clip-path: inset(-20px -20px calc(-8px - var(--stay-over, 0px))); }
 .message.asked.moves.chosen:not(.stuck) { overflow: visible; } /* Safari has no overflow-clip-margin, and would cut the ring of what is chosen */
 .message.asked > * { align-self: start; }

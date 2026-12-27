@@ -86,6 +86,8 @@ pub struct Ui {
     pub selected: Cell<[f32; 4]>,
     /// How wide the window was the last time that the plugin was told.
     pub width: Cell<f32>,
+    /// Which build of what is between the sidebars is the last one.
+    pub builds: Cell<u64>,
     /// Where what scrolls begins to be seen, and how tall it is.
     pub seen: [f32; 2],
     /// How high each message that stays is, by its key.
@@ -175,7 +177,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
     }
 }
 

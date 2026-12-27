@@ -41,7 +41,7 @@ export function sideTree(app, side, list, { width, moves, over, show, isList, sh
   const made = groups.map((group) => groupNode(app, shift, group, list, side, isList));
   for (const { body, node: { front, open } } of made) if (open) show(bodyName(front), col({ moves, gap: SPACE, wide: true }, body));
   return col({ key: side, w: width, tall: true, fill: "side", sides: isLeft ? [0, 1, 0, 0] : [0, 0, 0, 1], ...(isLeft ? { pr: 1 } : { pl: 1 }), ...(over && { shadow: FLOATING }), role: isLeft ? "navigation" : "complementary", label: NAMES[side] },
-    row({ h: 52, pl: isLeft ? LIGHTS - 8 : 8, pr: 10, wide: true, drag: true }, isLeft && row({ key: "home", h: 28, px: 8, radius: 8, hover: "hover", role: "button", label: "guri", do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 })), over && [col({ grow: 1 }), iconButton("panel-right", "Hide the right sidebar", ["side", "right"])]),
+    row({ h: isLeft || over ? 52 : 10, pl: isLeft ? LIGHTS - 8 : 8, pr: 10, wide: true, drag: true }, isLeft && row({ key: "home", h: 28, px: 8, radius: 8, hover: "hover", role: "button", label: "guri", do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 })), over && [col({ grow: 1 }), iconButton("panel-right", "Hide the right sidebar", ["side", "right"])]),
     { t: "places", side, in: made.map(({ node }) => node) },
     isLeft && row({ px: 8, py: 8, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: 9, wide: true, hover: "glance", role: "button", label: app.state.person, do: ["me"], ...(rows[chosen]?.apart === "me" && { ring: true }) },
       avatar(app, app.state.person, 26), text(app.state.person, { grow: 1, weight: 500 }), icon("chevrons-up-down", { size: 15 }))),

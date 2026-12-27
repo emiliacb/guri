@@ -200,7 +200,7 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
   #header .joined { display: flex; flex: none; gap: 2px; }
   #header .joined .icon-button { border-inline-width: 0; border-radius: 11px; }
   #header .joined > :first-child { border-left-width: 3px; border-top-left-radius: 22px; border-bottom-left-radius: 22px; }
-  #header .joined > :not([hidden], :has(~ :not([hidden]))) { border-right-width: 3px; border-top-right-radius: 22px; border-bottom-right-radius: 22px; }
+  #header .joined > button:not([hidden], :has(~ button:not([hidden]))) { border-right-width: 3px; border-top-right-radius: 22px; border-bottom-right-radius: 22px; }
 }
 @media (max-width: 759.98px) { :root { --column: calc(100% - 28px); --words: 44px; } }
 @media (pointer: coarse) {

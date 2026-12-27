@@ -102,6 +102,7 @@ function openChat(app) {
   const nodes = { left: document.getElementById("left"), right: document.getElementById("right") };
   let selecting = false; // while the mouse drags over the messages, and then they stay still
   let queued = false;
+  let isLate = false; // something waits until nothing is carried
   let taken = false; // the mouse gave the keys to a sidebar, which the person does not see
   let channel; // the one on the screen
   let shown; // the address of what is on the screen, and its `channel` and `center`
@@ -322,7 +323,7 @@ function openChat(app) {
   const question = createQuestionCard({ node: document.getElementById("question"), app, navigation, redraw });
   const quoting = createQuotingBar(document.getElementById("quoting"), navigation, redraw);
   const sides = createSides({ chat, nodes, on: {
-    byKeys: keys.are, redraw,
+    byKeys: keys.are, redraw, drawer: draw,
     close() {
       if (navigation.sidebar("left").asks) navigation.leave(); // or it would be out again
       release();
@@ -330,7 +331,10 @@ function openChat(app) {
   } });
   const sidebars = createSidebars({
     navs: nodes, app, navigation, sides, byKeys: keys.are,
-    on: { menu: (where, row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw },
+    on: { menu: (where, row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
+      if (isLate) redraw();
+      isLate = false;
+    } },
   });
   /** What can go in a sidebar that has nothing. */
   function showDoor(where, from) {
@@ -440,7 +444,12 @@ function openChat(app) {
     else if (!navigation.small() && (changes || (!full && hadKeys && (document.activeElement === document.body || !document.activeElement.checkVisibility())))) focusField(); // what had them is not there anymore
   }
 
+  /** While a part of a sidebar is carried, or still goes to its place, only what is carried is drawn: what the agents do meanwhile is drawn once, after it. */
   function redraw() {
+    if (sidebars.areMoving()) {
+      isLate = true;
+      return;
+    }
     if (queued) return;
     queued = true;
     setTimeout(() => { // and not with the next frame, because a hidden tab has none

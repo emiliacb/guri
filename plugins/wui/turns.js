@@ -151,7 +151,7 @@ export function createTurns(scroll, messages) {
         if (node.cut !== undefined && node.textContent !== before) changed.push(node);
         const asked = block.type === "message" && isAsked(block.message);
         node.classList.toggle("asked", asked);
-        for (const name of STATES) node.classList.toggle(name, Boolean(asked && node.kept?.includes(name))); // update() writes the classes anew
+        for (const name of STATES) node.classList.toggle(name, Boolean(asked && node.kept?.includes(name)));
         if (asked) sizes.observe(node);
         else sizes.unobserve(node);
         if (asked || !turns.length) turns.push({ key: block.key, nodes: [] });

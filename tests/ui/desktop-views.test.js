@@ -321,7 +321,7 @@ test("the window holds what is read before the field is there, and puts it back 
   await mode("Preview");
   const from = desktop.sent.length;
   await mode("Live preview");
-  const said = desktop.sent.slice(from).flatMap((line) => line.hold ? "hold" : line.down ? "down" : line.part === "root" ? "tree" : []);
+  const said = desktop.sent.slice(from).flatMap((line) => line.hold ? "hold" : line.down ? "down" : line.part === "said" ? "tree" : []);
   expect(said.slice(said.indexOf("hold"), said.indexOf("down") + 1)).toEqual(["hold", "tree", "down"]);
 });
 

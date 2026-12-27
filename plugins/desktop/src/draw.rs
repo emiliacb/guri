@@ -115,6 +115,15 @@ impl Drawing<'_> {
         self.ui.parts.get(name).map_or_else(rune::el, |tree| self.node(tree))
     }
 
+    /// What is between the sidebars, which stays as it is while a part of them is in the hand: with a long conversation, building it takes more than a frame.
+    fn said(&self) -> El {
+        let ui = self.ui;
+        if ui.places.hand.is_none() {
+            ui.builds.set(ui.builds.get() + 1);
+        }
+        rune::memo("said", ui.builds.get(), || self.part("said"))
+    }
+
     fn font(&self, node: &Value) -> TextStyle {
         let size = number(node.get("size")).unwrap_or(14.0);
         let mut font = TextStyle::new(size, number(node.get("weight")).unwrap_or(400.0)).lh(number(node.get("line")).unwrap_or(size * 1.5)).tracking(size * number(node.get("track")).unwrap_or(0.0));
@@ -212,6 +221,7 @@ impl Drawing<'_> {
         }
         let size = number(node.get("size")).unwrap_or(14.0);
         let made = match string(node, "t") {
+            "part" if string(node, "name") == "said" => return self.said(),
             "part" => self.part(string(node, "name")),
             "sides" => return self.sides(node),
             "places" => return self.places(node),

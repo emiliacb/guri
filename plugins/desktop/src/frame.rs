@@ -1,7 +1,7 @@
 //! What a frame does with the parts: each spring goes on a bit, and what is drawn follows without drawing the window again.
 use rune::Tx;
 
-use crate::places::{AIR, Group, Places, SPACE, Side, TOP, side_name};
+use crate::places::{AIR, Group, Places, SPACE, side_name};
 use crate::spring::{FADE, How, MOVE, Spring};
 
 fn air_over(group: &Group, before: Option<&Group>) -> f32 {
@@ -40,7 +40,14 @@ impl Places {
         for side in 0..2 {
             let to = self.wants(side);
             let calm = self.calm.get();
-            self.sides[side].out.goes(to, How { r: 0.36, z: 1.0 }, now || calm);
+            let how = How { r: 0.36, z: 1.0 };
+            let box_ = &mut self.sides[side];
+            box_.out.goes(to, how, now || calm);
+            if box_.over {
+                box_.give.put(0.0);
+            } else if self.hand.is_none() {
+                box_.give.goes(to, how, now || calm);
+            }
         }
     }
 
@@ -88,7 +95,7 @@ impl Places {
         }
         let dt = self.last.map_or(1.0 / 60.0, |last| (clock - last).min(0.05)) as f32;
         let (mut on, mut changed) = (self.hand.is_some() || self.pull.is_some(), false);
-        changed |= self.hold(dt, tx);
+        self.hold(dt, tx);
         for part in self.parts.iter_mut().chain(&mut self.gone) {
             for spring in [&mut part.y, &mut part.press, &mut part.fold, &mut part.alpha, &mut part.head, &mut part.tab] {
                 on |= spring.step(dt);
@@ -101,10 +108,10 @@ impl Places {
         self.gone.retain(|part| !part.alpha.still());
         changed |= count != self.gone.len();
         for side in &mut self.sides {
-            on |= side.end.step(dt) | side.out.step(dt);
+            on |= side.end.step(dt) | side.out.step(dt) | side.give.step(dt);
             // The conversation takes its new width once, when the sidebar is still, and until then it only moves.
-            let is_full = !side.over && side.out.to == side.wide;
-            let is_in = is_full && side.out.still();
+            let is_full = !side.over && side.give.to == side.wide;
+            let is_in = is_full && side.give.still();
             if is_in != side.is_in && (is_in || !is_full) {
                 side.is_in = is_in;
                 changed = true;
@@ -186,8 +193,7 @@ impl Places {
             side.out_at.set([if i == 0 { side.out.x - side.wide } else { side.wide - side.out.x }, 0.0]);
             side.end_at.set([0.0, side.end.x]);
         }
-        let beside = |side: &Side| if side.over { 0.0 } else { side.out.x };
-        let now = [beside(&self.sides[0]), beside(&self.sides[1])];
+        let now = [0, 1].map(|i| self.sides[i].give.x);
         let will = self.beside();
         let (start, name) = self.heads(now[0], now[1]);
         let (start_then, name_then) = self.heads(will[0], will[1]);
@@ -199,7 +205,7 @@ impl Places {
         self.veil.set(self.sides.iter().filter(|side| side.over).map(|side| side.out.x / side.wide).fold(0.0, f32::max));
         let full: Vec<String> = self.parts.iter().filter(|part| part.is_full()).flat_map(|part| part.group.ids.clone()).collect();
         for fly in &self.flies {
-            let floor = self.part_of(&fly.id).map_or(f32::MAX, |part| TOP + self.sides[part.group.side].seen);
+            let floor = self.part_of(&fly.id).map_or(f32::MAX, |part| self.top(part.group.side) + self.sides[part.group.side].seen);
             fly.publish(full.contains(&fly.id), floor);
         }
     }
