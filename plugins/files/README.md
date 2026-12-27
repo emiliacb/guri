@@ -28,4 +28,6 @@ Logins and caches at the top of the home, `node_modules` beside a `package.json`
 
 A copy is made a minute after a command, or after the `seconds` of the settings, 600 at most. Another copy is made before an idle computer stops. If it fails, the computer stays on and it is tried again, three times in all, and then it stops without it. It is not made if the gateway is closed at that moment: the computer keeps its disk, and what was written after the last copy is lost if it is deleted. The programs of the agent stop for a moment while the changes are read, unless `pause` is false. The computer of the gateway is never copied. If a copy or a return fails, the person sees one line and the agent goes on.
 
-A new computer gets the last whole copy before its first command. What is newer in the computer stays, and nothing is deleted. A copy that stops in the middle leaves the one before.
+A turn that runs whole in the computer is copied after it, like a command.
+
+A new computer gets the last whole copy before its first command or turn. What is newer in the computer stays, and nothing is deleted. A copy that stops in the middle leaves the one before.

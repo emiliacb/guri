@@ -43,7 +43,7 @@
   *, ::before, ::after { corner-shape: squircle; }
 }
 /* A circle or a capsule has to be here, or it would be a squircle too. */
-.pulse, .news, .avatar.person, .dot, .badge, [role="radio"] .tick, .switch, .switch::after, .dot-choice, .handle, #latest, .rubric .rubric-bullet::before, [data-phone] .row.channel.holding::before,
+.pulse, .news, .dot, .badge, [role="radio"] .tick, .switch, .switch::after, .dot-choice, .handle, #latest, .rubric .rubric-bullet::before, [data-phone] .row.channel.holding::before,
 [data-phone] :is(#header .icon-button, .filter-button, .row.channel, .row.channel .open, .views .item) { corner-shape: round; }
 
 body {
@@ -129,8 +129,6 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 .news { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .side { position: relative; }
 .side .news { position: absolute; top: calc(50% - 12px); right: calc(50% - 13px); box-shadow: 0 0 0 2px var(--back); }
-
-.avatar.person { border-radius: 50%; }
 
 .small { width: 100%; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--accent); border-radius: var(--corner-small); outline: 0; background: var(--raised); color: var(--text); font: inherit; caret-color: var(--accent); }
 .small::placeholder { color: var(--quiet); }

@@ -1,12 +1,12 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
+import { LINK, MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
 import { titled } from "./views.js";
 import { composerTree } from "./composer.js";
 import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
-import { CORNER, FLOATING, act, col, icon, part, row, text } from "./elements.js";
+import { CORNER, FLOATING, act, button, col, icon, part, row, text } from "./elements.js";
 import { finderTree, listTree } from "./finder.js";
 import { createForm } from "./form.js";
 import { FORMAT_KEYS, createFormat } from "./format.js";
@@ -128,11 +128,15 @@ export function createChat({ app, window, image, address, saved, save }) {
   }
 
   function toast() {
-    const words = state.notice || navigation.done();
+    const words = (!app.link && state.notice) || navigation.done();
     if (!words || navigation.small()?.place) return undefined;
     return row({ key: "notice", pin: [60, 0, null, 0], center: true, enter: "notice" }, row({ key: "toast", w: 400, pl: 14, pr: 9, py: 11, gap: 9, radius: CORNER.large, middle: false, fill: "raised", border: "line", shadow: FLOATING, role: "status", label: words },
       !state.notice && row({ pt: 1 }, icon("check", { color: "good" })), text(words, { size: 13.5, wrap: true, grow: 1, basis: 0, shrink: true }), row({ h: 20 }, act("x", "Close", ["quiet"]))));
   }
+
+  /** The line that says that there is no gateway, over everything, so nothing moves. */
+  const awayTree = () => row({ key: "away", pin: [60, 0, null, 0], center: true }, row({ pl: 14, pr: app.link === "lost" ? 6 : 14, h: 36, gap: 12, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, role: "status", label: LINK[app.link] },
+    text(LINK[app.link], { size: 13.5, color: "quiet" }), app.link === "lost" && button("Retry", ["retry"], "", { small: true })));
 
   /** Before the trees, because the field is born with the first one that has it. */
   function followSmall() {
@@ -151,7 +155,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
     const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, from ?? (isWhole ? "search" : center.isAlone() ? "header" : "place"), state.notice, window.field("find").text) : undefined;
-    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), places.isOpen() && places.tree(), menu.isOpen() && menu.tree())); // always there, or what closes would have nowhere to do it
+    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), places.isOpen() && places.tree(), menu.isOpen() && menu.tree(), app.link && awayTree())); // always there, or what closes would have nowhere to do it
   }
 
   /** The one that has the keys is always seen. */
@@ -454,6 +458,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       navigation.open(id);
     },
     quiet: () => { state.notice = ""; },
+    retry: () => app.retry(),
   };
 
   /** A code of a message or a page, whose button says for a moment that it did it. */
@@ -527,6 +532,11 @@ export function createChat({ app, window, image, address, saved, save }) {
   }, 500);
 
   app.onChange = redraw;
+  app.onStartOver = () => {
+    for (const one of [form.close, edits.leave, writing.leave, naming.leave, stickers.leave]) one();
+    settings.act("leave");
+    field.set("");
+  };
   app.onNotify = ({ channel: id, title, text }) => window.send({ notify: { id: String(id), title, text } });
   window.show("over");
   draw();
@@ -541,7 +551,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       edits.leave();
       writing.leave();
       clearInterval(clock);
-      app.onChange = app.onSettings = app.onNotify = () => {};
+      app.onChange = app.onSettings = app.onNotify = app.onStartOver = () => {};
       window.send({ menu: [], keys: {} });
     },
   };

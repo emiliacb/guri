@@ -88,6 +88,18 @@ test("what is newer in the computer is not written over, and nothing is deleted"
   expect([other.read("changed"), other.read("older"), other.read("only here")]).toEqual(["written here after", "from the copy", "kept"]);
 });
 
+test("what is written while a file is coming stays", async () => {
+  const { dir, first } = await start();
+  for (const name of ["a", "b"]) first.put(name, "from the copy. ".repeat(100), 2_000_000);
+  await first.copy(who);
+  // It stands for the turn that works meanwhile: "a" is written while its first part comes, and "b", which was not there, while its last one does.
+  const writes = 'const disk = require("node:fs"); const get = fetch; let parts = 0; globalThis.fetch = (url, options) => { const name = String(url).includes("/packs/") && { 1: "a", 3: "b" }[++parts]; if (name) disk.writeFileSync(process.env.HOME + "/" + name, "written meanwhile"); return get(url, options); };\n';
+  const other = computer(dir, { first: writes });
+  other.put("a", "what was here before", 1_000_000);
+  expect((await other.back(who)).kept).toEqual(["a", "b"]);
+  expect([other.read("a"), other.read("b")]).toEqual(["written meanwhile", "written meanwhile"]);
+});
+
 test("what changes while it is read is read again, with the programs stopped", async () => {
   const { dir, next } = await start();
   // It stands for a program that writes until it is stopped: it writes when the copy goes to stop them, and none is stopped here.

@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, createApp, createNavigation, createPreviews, machineLines, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
+import { LINK, MODES, createApp, createNavigation, createPreviews, machineLines, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
@@ -364,7 +364,8 @@ function openScreen(app, attach, { saved, save, image }) {
     const did = drag.part() ? undefined : undo.now(focused?.list.says ?? "");
     if (did) status.push(paint(32, short(clean(did.text), width - 20)), "  ", { text: paint("4;90", "Ctrl+Z undoes it"), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
-    if (state.notice) status.push(notice(state.notice));
+    if (app.link) status.push(paint(90, LINK[app.link]), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
+    else if (state.notice) status.push(notice(state.notice));
     else if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.list.says), rest, press));
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });
     const header = headerRow(app.places(), state.channel, width, {
@@ -484,7 +485,8 @@ function openScreen(app, attach, { saved, save, image }) {
         for (const one of (hasInput() && !focusedSide()) || part < " " ? [part] : part) { // the first letter can open a field for the others, and a sidebar takes one key at a time
           followSmall();
           const key = nameOf(one);
-          if ((key === "escape" && cancel()) || (key === "ctrl+z" && undo.run())) redraw();
+          if (key === "ctrl+r" && app.link) app.retry();
+          else if ((key === "escape" && cancel()) || (key === "ctrl+z" && undo.run())) redraw();
           else if (small) typeSmall(one);
           else if (!navigation.press(key)) type(key, one);
         }
@@ -517,6 +519,12 @@ function openScreen(app, attach, { saved, save, image }) {
   console.error = (...parts) => { state.notice = parts.join(" "); redraw(); };
   app.onNotify = (one) => stdout.write(alertOf(one));
   app.onChange = refresh;
+  app.onStartOver = () => {
+    settings.close(true);
+    navigation.leave();
+    keys.write("\x05\x15"); // to the end, and everything before out
+    editor.history.length = 0;
+  };
   const timer = setInterval(() => { if (since || moves || center.shown()?.kind === "board" || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null && !center.covers())) draw(); }, 100);
 
   return () => {

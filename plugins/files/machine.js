@@ -218,6 +218,11 @@ async function back({ record, skel }) {
     fs.closeSync(into);
     fs.chmodSync(temp, one.mode);
     fs.utimesSync(temp, one.time / 1_000, one.time / 1_000);
+    if (statOf(one.path)?.mtimeMs !== here?.mtimeMs) { // written while this one was coming
+      kept.push(one.path);
+      fs.rmSync(temp, { force: true });
+      continue;
+    }
     fs.renameSync(temp, full);
     Object.assign(one, { changed: fs.lstatSync(full).ctimeMs, time: fs.lstatSync(full).mtimeMs });
   }
