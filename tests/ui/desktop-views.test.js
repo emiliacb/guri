@@ -24,7 +24,8 @@ const mode = async (name) => {
 /** Gives the keys to the field of the page that is open. */
 const writes = async () => {
   await mode("Live preview");
-  await desktop.hear({ act: ["center", "enter"] });
+  await key("ctrl+x");
+  await key("enter");
   await until(() => focus() === "note");
 };
 /** Saves it, and reads it. */
@@ -72,6 +73,7 @@ test("the arrows choose a row, and an action that cannot be undone asks first", 
 test("a board has its columns, and the arrows go through them", async () => {
   await press("Jobs");
   for (const title of ["To do", "Doing", "Nothing", "two"]) await sees(title);
+  await key("right"); // the first card
   await key("right");
   await key("left");
   await key("enter");
@@ -112,6 +114,7 @@ test("a link goes to its page, and creates it if there is none", async () => {
 });
 
 test("Ctrl+X gives the arrows what is on the page", async () => {
+  await key("down"); // the text
   await key("down");
   await key("enter"); // the first link
   await sees("Nothing here yet.");
@@ -122,6 +125,7 @@ test("Ctrl+X gives the arrows what is on the page", async () => {
 test("a page goes back to what it said before", async () => {
   await press("page changes");
   await sees("Changes of Lisbon trip");
+  await key("down");
   await key("enter");
   await sees("Restore what it said before");
   await key("r");
@@ -135,10 +139,10 @@ test("a page opens in the mode of the person, and source and live preview are on
   await write(" half");
   const { n } = desktop.state.window.field("note");
   await key("escape");
-  await key("m");
+  await mode("Preview");
   await until(() => !desktop.nodes().some(({ t }) => t === "note"), "the preview");
   await sees("half");
-  await key("m");
+  await mode("Source");
   await until(() => desktop.said("marks") === true, "its marks");
   expect(desktop.state.window.field("note").n).toBe(n);
   await press("Cancel");
@@ -167,7 +171,7 @@ test("a page is verified with the mouse and with v, by who did not edit it", asy
   await sees("· Verified by emilia, ");
   await verify(agent);
   await sees("· Verified by guri, ");
-  await key("v");
+  await press("Verify");
   await sees("· Verified by emilia, ");
   await writes();
   await write(".");
@@ -177,7 +181,7 @@ test("a page is verified with the mouse and with v, by who did not edit it", asy
   await sees("· Verified by emilia, ");
   await press("page changes");
   await sees("guri verified it, ");
-  for (const pressed of ["down", "down", "down", "enter"]) await key(pressed);
+  for (const pressed of ["down", "down", "down", "down", "enter"]) await key(pressed);
   await sees("Restore what it said before");
   await key("r");
   await sees("museums");
@@ -191,7 +195,7 @@ test("the headings of a page go to their place, and below it is who links to it"
   await sees("On this page");
   const bread = desktop.nodes().find(({ key: name }) => name === "row heading 1");
   for (const _ of [1, 2]) {
-    desktop.sent.length = 0;
+    desktop.sent.splice(0, desktop.sent.length, ...desktop.sent.filter((line) => !line.top));
     await desktop.hear({ act: bread.do });
     await until(() => desktop.said("top") === "heading 1");
   }
@@ -199,6 +203,22 @@ test("the headings of a page go to their place, and below it is who links to it"
   await sees("Links to this page");
   await desktop.hear({ act: desktop.nodes().find(({ key: name }) => name === "row 0 0").do });
   await sees("Grilled");
+});
+
+test("a letter does nothing on a page, and nothing is framed until an arrow chooses", async () => {
+  const framed = () => desktop.nodes().filter((node) => node.chosen === true || node.ring).map(({ key: name }) => name);
+  const letters = () => Object.keys(desktop.state.window.said?.("keys") ?? desktop.said("keys") ?? {}).filter((name) => /^[a-z]$/.test(name));
+  await press("Food");
+  await sees("On this page");
+  await desktop.hear({ act: desktop.nodes().find(({ key: name }) => name === "row heading 1").do });
+  expect(framed().filter((name) => name?.startsWith("heading"))).toEqual([]);
+  await key("down");
+  expect(framed()).toContain("heading 1"); // where the click went
+  expect(letters()).toEqual([]);
+  await press("channel options");
+  await sees("Copy the page");
+  await key("escape");
+  await press("Lisbon trip");
 });
 
 test("the pages are found by what they say", async () => {
@@ -286,7 +306,7 @@ test("v does not verify what is half written", async () => {
   expect([await verifiedAt(), shown().includes("Verify"), desktop.text("note")]).toEqual([before, false, `${text} half`]);
   await press("Cancel");
   await sees("Verify");
-  await key("v");
+  await press("Verify");
   await until(async () => await verifiedAt() !== before, "it is verified");
 });
 
@@ -297,7 +317,8 @@ test("a window without Rubric has Source and Preview, and its own field", async 
   await press("mode");
   expect(desktop.nodes().some(({ label }) => label === "Live preview")).toBe(false);
   await press("Source");
-  await desktop.hear({ act: ["center", "enter"] });
+  await key("ctrl+x");
+  await key("enter");
   await until(() => focus() === "note");
   expect(desktop.nodes().find(({ key: name }) => name === "note")).toMatchObject({ t: "field", value: "theirs" });
   await write(" and [[lisb");

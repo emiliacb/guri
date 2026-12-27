@@ -9,7 +9,7 @@ import { NOTE } from "./writer.js";
 /** Of what scrolls around a page. */
 export const pageKey = (channel) => `page of ${channel}`;
 
-const modeButton = (mode) => button(MODES.find(({ name }) => name === mode).title, ["center", "modes"], "", { small: true, key: "mode", minw: 116, center: false, between: true, after: icon("chevron-down", { size: 12 }), help: "How you see this page", helpkeys: ["M"] });
+const modeButton = (mode) => button(MODES.find(({ name }) => name === mode).title, ["center", "modes"], "", { small: true, key: "mode", minw: 116, center: false, between: true, after: icon("chevron-down", { size: 12 }), help: "How you see this page" });
 
 /** The text, where each heading is something to go to. */
 function bodyNodes(app, { text: message }, text, chosen) {
