@@ -138,6 +138,7 @@ test("in the browser a click on the place finds another one, or creates it", asy
   await fieldHas("");
   await browser.cdp("Input.insertText", { text: "terminal/a new place" });
   await lists(">Create #terminal/a new place");
+  await Bun.sleep(200); // an Enter before the search answers creates nothing
   await browser.press("Enter", "\r");
   await browser.opens("#terminal/a new place");
   expect([guri.exists("terminal/a new place"), await field()]).toEqual([true, "a draft"]);
