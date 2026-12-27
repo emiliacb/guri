@@ -3,6 +3,7 @@ import { createWriting, linksIn, pageOf } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { plain, wrapped } from "./dialog.js";
 import { button, element } from "./element.js";
+import { createPageBar } from "./format.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { messageNodes } from "./markdown.js";
@@ -66,7 +67,10 @@ export function createWiki(app, navigation, on) {
     acts.stop = body.stop = "text";
     const archived = element("p", "archived stop quiet", element("span", "", "This page is archived."), button("run", "button small-button", "Bring it back"));
     archived.stop = "restore";
-    return element("div", "", element("header", "", element("h1"), acts), archived, element("details", "outline", element("summary", "", "On this page")), body);
+    const bar = createPageBar(field);
+    const header = Object.assign(element("header", "", element("h1"), acts, bar.node), { bar });
+    new ResizeObserver(() => header.closest(".page")?.style.setProperty("--top", `${header.offsetHeight}px`)).observe(header); // what is written is never below it
+    return element("div", "", header, archived, element("details", "outline", element("summary", "", "On this page")), body);
   }
 
   /** What went wrong, or the pages that complete a link, in the same place. */
@@ -93,6 +97,7 @@ export function createWiki(app, navigation, on) {
     top.querySelector(".saves").classList.toggle("needed", isHalf);
     top.querySelector(".mode span").textContent = center.modes.find(({ name }) => name === mode).title;
     top.firstChild.textContent = title;
+    if (isOpen) top.bar.update();
     body.message = message;
     if (!isOpen && isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link)])) {
       text.replaceChildren(...messageNodes(app, content, previews));

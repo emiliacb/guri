@@ -1,0 +1,159 @@
+/** The bars that give a format to what is written: the one of a page, and the short one over what is selected in a message. */
+import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { createBrowser } from "../browser.js";
+import { createGateway, until } from "../setup.js";
+
+const guri = createGateway();
+const { cdp, click, close, errors, gone, has, login, open, opens, press, settled, value, write } = createBrowser(guri);
+const type = (text) => cdp("Input.insertText", { text });
+const MAC = process.platform === "darwin";
+/** A letter with the key that an app of this computer uses for its own, and what it does there without a bar. */
+const main = async (key) => {
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0), modifiers: MAC ? 4 : 2 });
+  await settled();
+};
+const draft = () => value('document.querySelector("#field").value');
+const put = (text, from, to = from) => value(`(() => { const field = document.querySelector("#field"); field.focus(); field.value = ${JSON.stringify(text)}; field.setSelectionRange(${from}, ${to}); })()`);
+const selected = () => value("getSelection().toString()");
+const sidebar = () => value('document.querySelector("#left").checkVisibility()');
+const on = (bar) => value(`[...document.querySelectorAll("${bar} [aria-pressed=true]")].map((one) => one.ariaLabel)`);
+const written = () => value('[...document.querySelectorAll(".writer > .rubric > div > div")].map((line) => line.textContent).join("\\n")');
+const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`);
+const mode = async (name) => {
+  await click(".mode");
+  await click(".menu .item", name);
+  await gone(".menu");
+};
+const selectAll = () => cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", commands: ["selectAll"] });
+
+setDefaultTimeout(20_000);
+beforeAll(async () => {
+  guri.create("sales", "emilia");
+  await open();
+  await login();
+  await write("#sales");
+  await opens("#sales");
+  await until(() => value('document.querySelector("#field")?.isContentEditable'), "the field is of Rubric");
+}, 30_000);
+afterAll(close);
+
+test("the short bar is only over what is selected in a message", async () => {
+  await put("water the pots", 6);
+  await settled();
+  await gone(".selected-bar");
+  await put("water the pots", 6, 9);
+  await has(".selected-bar");
+  expect((await boxOf(".selected-bar")).bottom).toBeLessThan((await boxOf("#field")).top + 12);
+  await click(".selected-bar [aria-label=Bold]");
+  expect([await draft(), await selected(), await on(".selected-bar")]).toEqual(["water **the** pots", "the", ["Bold"]]);
+  await click(".selected-bar [aria-label=Bold]");
+  expect(await draft()).toBe("water the pots");
+  await press("ArrowRight");
+  await gone(".selected-bar");
+});
+
+test("the rest is in a menu, which gives the keys and the selection back, and is undone at once", async () => {
+  await put("water the pots", 6, 9);
+  await click(".selected-bar [aria-haspopup]");
+  await has(".menu .item", "Preview of a link");
+  await has(".selected-bar");
+  await click(".menu .item", "Strike");
+  await until(async () => await draft() === "water ~~the~~ pots", "it has the format");
+  await gone(".menu");
+  expect([await selected(), await value("document.activeElement.id")]).toEqual(["the", "field"]);
+  await has(".selected-bar");
+  await main("z");
+  expect(await draft()).toBe("water the pots");
+  await click(".selected-bar [aria-haspopup]");
+  await press("Escape");
+  await gone(".menu");
+  expect([await selected(), await value("document.activeElement.id")]).toEqual(["the", "field"]);
+});
+
+test("the keys give a format to what is selected, and without a selection they are of the page", async () => {
+  await put("water the pots", 6, 9);
+  await main("b");
+  await main("i");
+  expect([await draft(), await sidebar()]).toEqual(["water ***the*** pots", true]);
+  await put("water the pots", 6);
+  await main("i");
+  expect(await draft()).toBe("water the pots");
+  if (!MAC) return;
+  await main("b");
+  expect(await sidebar()).toBe(false);
+  await main("b");
+  expect(await sidebar()).toBe(true);
+  expect(await draft()).toBe("water the pots");
+});
+
+test("where nothing can be written there is no bar, and no key gives a format", async () => {
+  await put("water the pots", 6, 9);
+  await has(".selected-bar");
+  await value('document.querySelector("#field").readOnly = true');
+  await value('document.querySelector("#field").format("bold")');
+  await value('document.dispatchEvent(new Event("selectionchange"))');
+  await gone(".selected-bar");
+  await main("b");
+  expect(await draft()).toBe("water the pots");
+  await put("", 0);
+  if (MAC) await main("b"); // it was of the page, which hid the sidebar
+});
+
+test("a page has all of them under its title while it is written, and they stay there", async () => {
+  await click("#left .view-link .open", "Wiki");
+  await has(".mode", "Preview");
+  expect(await value('document.querySelector(".page-bar").checkVisibility()')).toBe(false);
+  await mode("Live preview");
+  await has(".page-bar");
+  await click(".writer > .rubric");
+  await type("We take the hotel");
+  await selectAll();
+  await main("b");
+  expect([await written(), await on(".page-bar"), await sidebar()]).toEqual(["**We take the hotel**", ["Bold"], true]);
+  await click(".page-bar .kind");
+  await click(".menu .item", "Small title");
+  await until(async () => await written() === "## **We take the hotel**", "it is a title");
+  await gone(".menu");
+  expect([await value('document.querySelector(".kind").textContent'), await selected(), await value('document.activeElement.matches(".rubric")')]).toEqual(["Small title", "We take the hotel", true]);
+  await mode("Source");
+  await click(".writer > .rubric");
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", commands: ["moveToEndOfDocument"] });
+  for (let i = 0; i < 40; i++) {
+    await press("Enter", "\r");
+    await type(`line ${i}`);
+  }
+  await click(".page-bar [aria-label=Tasks]");
+  expect(await written()).toEndWith("line 38\n- [ ] line 39");
+  const bar = await boxOf(".page-bar");
+  expect(bar.top).toBeGreaterThan(0);
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", commands: ["moveToBeginningOfDocument"] });
+  await settled();
+  expect((await boxOf(".writer > .rubric > div > div")).top).toBeGreaterThanOrEqual((await boxOf(".page-bar")).bottom);
+});
+
+test("the arrows go through the bar of a page, and Escape goes back to what is written", async () => {
+  await value('document.querySelector(".page-bar .kind").focus()');
+  await press("ArrowRight");
+  await press("ArrowRight");
+  expect(await value('[document.activeElement.ariaLabel, document.querySelectorAll(".page-bar [tabindex=\\"0\\"]").length]')).toEqual(["Italic", 1]);
+  await press("Escape");
+  expect(await value('document.activeElement.matches(".writer > .rubric")')).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("on a phone all of them are over the keyboard, and the keys stay in the field", async () => {
+  await click(".page-acts button", "Cancel");
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 500, deviceScaleFactor: 2, mobile: true });
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await mode("Live preview").catch(() => {});
+  await value('document.querySelector(".writer > .rubric").focus()');
+  await has(".page-bar");
+  expect((await boxOf(".page-bar")).bottom).toBe(500);
+  const reach = async (bar) => {
+    for (const name of ["Italic", "Link"]) expect((await boxOf(`${bar} [aria-label=${name}]`)).right).toBeLessThanOrEqual(390);
+    await click(`${bar} [aria-label="Preview of a link"]`);
+  };
+  await reach(".page-bar");
+  expect([await written(), await value('document.activeElement.matches(".writer > .rubric")')]).toEqual(["![]()", true]);
+  expect(errors).toEqual([]);
+});

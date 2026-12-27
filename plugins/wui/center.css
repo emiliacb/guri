@@ -87,8 +87,8 @@
 .page-acts { display: flex; gap: 8px; }
 .page-acts .saves:not(.needed) { visibility: hidden; } /* it keeps its room, so the title keeps its lines */
 .mode { min-width: 116px; justify-content: space-between; } /* as wide as the longest one */
-.wiki header:has(~ .writing), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
-.of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: 64px; }
+.wiki header:has(~ :is(.writable, .writing)), .wiki header:has(~ .writing) .page-acts { position: sticky; z-index: 1; top: calc(8px - var(--over)); background: var(--back); box-shadow: 0 -8px var(--back), 0 4px var(--back); }
+.of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: calc(var(--top, 0px) + 24px) 64px; }
 .part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
 .part.writable > .text, .part:not(.writable) > .writer { display: none; }
 .writer { position: relative; }

@@ -44,6 +44,10 @@ export function createWriter(on) {
         event.preventDefault();
         event.stopImmediatePropagation();
       });
+      root.addEventListener("format", (event) => {
+        event.preventDefault();
+        if (now.editor) this.format(event.detail);
+      });
       for (const event of ["focus", "blur"]) root.addEventListener(event, on.redraw);
       place.replaceChildren(root);
       now = { root, marks };
@@ -59,6 +63,18 @@ export function createWriter(on) {
       if (now.editor) now.editor.marks = marks;
     },
     start: () => now.root.focus({ preventScroll: true }),
+    /** Gives the keys back, with what was selected. */
+    focus() {
+      const { anchor, head } = now.editor.note;
+      if (document.activeElement === now.root) return;
+      now.root.focus({ preventScroll: true });
+      now.editor.select(anchor, head); // the browser would go to its start
+    },
+    format(name) {
+      now.editor.format(name);
+      on.redraw();
+    },
+    now: () => now.editor.now,
     isReady: () => Boolean(now?.editor),
     hasKeys: () => Boolean(now) && document.activeElement === now.root,
     text: () => now.editor.note.text,

@@ -91,7 +91,7 @@ footer { flex: none; width: var(--column); margin: 0 auto; padding: 6px 0 18px; 
 #field::placeholder { overflow: hidden; color: var(--quiet); opacity: 1; text-overflow: ellipsis; white-space: nowrap; }
 [data-by="keys"] nav:has(.chosen) ~ #conversation #field { caret-color: transparent; }
 
-#tools { display: flex; align-items: center; gap: 2px; padding: 4px 8px 8px; }
+#tools { position: relative; display: flex; align-items: center; gap: 2px; padding: 4px 8px 8px; }
 #tools .place { height: 32px; font-size: 13px; }
 .space { flex: 1; }
 .later { margin-right: 8px; color: var(--quiet); font-size: 12px; }
