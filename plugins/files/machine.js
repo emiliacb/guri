@@ -1,9 +1,9 @@
 /**
- * Runs in the computer of an agent, with node: it sends the files of its home to the bucket, or brings them back. What to do and the keys of
+ * Runs in the computer of an agent, with node: it sends the files of its home to the bucket, or brings them back, or sends one to share it. What to do and the keys of
  * this copy come by stdin, never as arguments. It answers with one JSON.
  */
 const fs = require("node:fs");
-const { join, dirname } = require("node:path");
+const { join, dirname, resolve } = require("node:path");
 const { createCipheriv, createDecipheriv, createHash, randomBytes } = require("node:crypto");
 const { gzipSync, gunzipSync } = require("node:zlib");
 const { execFileSync, spawn } = require("node:child_process");
@@ -218,6 +218,11 @@ async function back({ record, skel }) {
     fs.closeSync(into);
     fs.chmodSync(temp, one.mode);
     fs.utimesSync(temp, one.time / 1_000, one.time / 1_000);
+    if (statOf(one.path)?.mtimeMs !== here?.mtimeMs) { // written while this one was coming
+      kept.push(one.path);
+      fs.rmSync(temp, { force: true });
+      continue;
+    }
     fs.renameSync(temp, full);
     Object.assign(one, { changed: fs.lstatSync(full).ctimeMs, time: fs.lstatSync(full).mtimeMs });
   }
@@ -230,10 +235,30 @@ async function back({ record, skel }) {
   return { kept };
 }
 
+// Every hidden file or folder, where the logins of the programs are, and the files that are keys.
+const SECRET = /(^|\/)(\.|id_(rsa|ed25519|ecdsa|dsa)|credentials|secrets?\.|auth\.json$|service[-_]?account)|\.env\.|\.(env|pem|key|p12|pfx|jks|keystore|ppk)$/i;
+const TYPES = { html: "text/html", txt: "text/plain", md: "text/plain", csv: "text/csv", json: "application/json", pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", mp4: "video/mp4" };
+
+/** Sends one file of the home as it is, to be read with a link. The name that was asked for and the one that it leads to are both looked at. */
+async function share({ path, put, limit }) {
+  const full = resolve(path.replace(/^~(?=\/|$)/, HOME));
+  let real;
+  try { real = fs.realpathSync(full); } catch { throw new Error("there is no file with that name"); }
+  const home = fs.realpathSync(HOME);
+  if (!real.startsWith(`${home}/`)) throw new Error("only a file of the home can be shared");
+  if ([full, real.slice(home.length)].some((one) => SECRET.test(one))) throw new Error("that file is not shared: it can hold a key or a login");
+  const stat = fs.statSync(real);
+  if (!stat.isFile()) throw new Error("that is not a file");
+  if (stat.size > limit) throw new Error(`a file of more than ${limit / 2 ** 20} MB is not shared`);
+  const type = TYPES[real.split(".").pop().toLowerCase()] ?? "application/octet-stream";
+  await ask(put, { method: "PUT", body: fs.readFileSync(real), headers: { "content-type": type.startsWith("text/") ? `${type}; charset=utf-8` : type } });
+  return {};
+}
+
 (async () => {
   let said = "";
   for await (const chunk of process.stdin) said += chunk;
   const input = JSON.parse(said);
-  const answer = await (input.what === "copy" ? copy : back)(input).catch((error) => ({ error: error.message }));
+  const answer = await { copy, back, share }[input.what](input).catch((error) => ({ error: error.message }));
   process.stdout.write(JSON.stringify(answer));
 })();

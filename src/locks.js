@@ -393,7 +393,7 @@ export function convert(db, key, copy, then = () => {}) {
   try {
     db.sql("VACUUM INTO ?", copy);
     for (const [table, column, type] of [["agents", "key", "TEXT"], ["agents", "keys", "TEXT NOT NULL DEFAULT '{}'"], ["channels", "key", "TEXT"]]) {
-      if (!db.sql(`SELECT 1 FROM pragma_table_info('${table}') WHERE name = ?`, column).length) db.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      db.addColumn(table, column, type);
     }
     db.db.transaction(() => {
       db.seal(key);

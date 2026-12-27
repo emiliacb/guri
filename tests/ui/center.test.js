@@ -93,7 +93,7 @@ test("a card goes to another column with the keys, and with the mouse", async ()
 });
 
 test("a page is written where it is read, and its links go to other pages, or make them", async () => {
-  await opens("Wiki");
+  await click("Wiki"); // one click opens it, with its pages
   await sees("Nothing here yet.");
   await reads("Wiki");
   await press("xyz"); // there is nowhere to write
@@ -115,7 +115,7 @@ test("a page is written where it is read, and its links go to other pages, or ma
   await until(async () => { await press(DOWN); return seen().includes("Enter goes to Lisbon trip"); });
   await press("\r");
   await reads("Lisbon trip");
-  await click("Wiki", { after: "Board" });
+  await click("   Wiki"); // the first page, below the title
   await sees("the plan is in Lisbon trip");
   await click("Lisbon trip", { after: "the plan is in" });
   await reads("Lisbon trip");
@@ -123,7 +123,7 @@ test("a page is written where it is read, and its links go to other pages, or ma
 });
 
 test("what is half written in a page waits out of the screen, so v verifies what is saved", async () => {
-  await click("Wiki", { after: "Board" });
+  await click("   Wiki");
   await sees("the plan is in Lisbon trip");
   await click("Edit");
   await sees("Writing Wiki");
@@ -131,7 +131,7 @@ test("what is half written in a page waits out of the screen, so v verifies what
   await sees("half");
   await click("   Lisbon trip"); // the row of the left
   await reads("Lisbon trip");
-  await click("Wiki", { after: "Board" });
+  await click("   Wiki");
   await sees("the plan is in Lisbon trip");
   expect(seen()).not.toContain("half");
   const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
@@ -157,7 +157,7 @@ test("[[ completes the name of a page while one is written", async () => {
 });
 
 test("a new page gets its name in the list of the pages", async () => {
-  await click("+", { after: "Board" });
+  await click("+", { after: "Board" }); // of the title of the wiki
   await press("museums\r");
   await reads("Museums");
   await click("Edit");
@@ -195,7 +195,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await press("Tiles\r");
   await reads("Tiles");
   await until(() => !seen().includes("Museums"));
-  await press("\x0f", DOWN, DOWN, DOWN, DOWN); // under the two ways to see it
+  await press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN); // under the two ways to see it
   await chooses("New page inside…");
   await press("\r");
   await sees("Enter creates it");
@@ -203,11 +203,11 @@ test("a page gets another name, and one inside it, from its options", async () =
   await until(() => seen().includes("Wiki/Tiles/Blue"));
   await click("Tiles", { after: "Board" });
   await reads("Tiles");
-  await press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN);
+  await press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN, DOWN);
   await chooses("Rename…");
   await press("\r", "museums\r");
   await reads("Museums");
-  await click("Wiki", { after: "Board" });
+  await click("   Wiki");
   await reads("Wiki");
   await press("\x0f");
   await sees("New page inside…");
@@ -278,22 +278,33 @@ test("the titles of a page are at its right, or behind a row over its text, and 
   expect(seen()).not.toContain("On this page");
   await save(`# Old\n\n${lines("old")}\n\n# New\n\n${lines("new")}`);
   await sees("On this page");
+  /** Back to the title of the page, where the button of the titles is beside Edit. */
+  const top = async () => {
+    for (let i = 0; i < 40 && !seen().includes("≡"); i++) await terminal.wheel(/(old|new) \d+\./.exec(seen())[0], { down: false });
+  };
+  await top();
+  await click("≡"); // closes the list at its side
+  await until(() => !seen().includes("On this page"));
+  await click("≡");
+  await sees("On this page");
   await click("Old", { after: "On this page" });
   await sees("▎Old");
   await click("New", { after: "▎Old" });
   await sees("▎New");
   await sees("new 3.");
-  terminal.screen.terminal.resize(70, 24);
-  await sees("≡ On this page");
-  expect(seen()).not.toContain("▎New");
-  await click("≡ On this page");
-  await sees("▎New");
-  await press(UP);
-  await press("\r");
-  await until(() => !seen().includes("▎Old")); // the list is not needed any more
-  await sees("old 3.");
-  terminal.screen.terminal.resize(160, 24);
+  await click("Old", { after: "On this page" });
   await sees("▎Old");
+  terminal.screen.terminal.resize(70, 24);
+  await until(() => !seen().includes("▎Old"));
+  await top();
+  await click("≡");
+  await sees("▎Old");
+  await press(DOWN);
+  await press("\r");
+  await until(() => !seen().includes("▎")); // the list is not needed any more
+  await sees("new 3.");
+  terminal.screen.terminal.resize(160, 24);
+  await sees("▎New");
   await save(before);
 });
 

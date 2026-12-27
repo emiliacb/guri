@@ -43,7 +43,7 @@ test("each path of the core says who can reach it", () => {
     "GET /paths | anyone bot /help help", "GET /health | anyone", "POST /sessions | anyone", "GET /sessions | guest", "DELETE /sessions/:id | guest", "PUT /sessions/current/password | guest",
     "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "PUT /agents/:name/password | anyone", "POST /invites | admin",
     "PUT /agents/:name/role | admin", "DELETE /agents/:name/password | admin", "DELETE /channels/:channel/members/:name | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
-    "pass/keep | plugin", "view/refresh | plugin", "path/call | guest bot call", "GET /messages | guest", "GET /preview | guest", "GET /search | guest",
+    "pass/keep | plugin", "view/refresh | plugin", "path/call | guest bot call", "GET /messages | guest bot read", "GET /preview | guest", "GET /search | guest",
     "POST /messages | guest bot", "PATCH /messages/:id | guest bot", "GET /messages/:id/log | guest bot", "DELETE /messages/:id | guest", "DELETE /channels/:channel/turn | guest bot", "POST /images | guest",
     "GET /images/:name | guest", "GET /stickers | guest bot", "POST /stickers | guest", "DELETE /stickers/:name | guest", "GET /agents | guest", "POST /agents | admin bot agent",
     "PATCH /agents/:name | guest bot profile", "GET /agents/:name/log | member bot", "PUT /agents/:name/accounts/:model | member", "DELETE /agents/:name/accounts/:model | member", "secret/read | plugin", "secret/save | plugin",
@@ -54,11 +54,11 @@ test("each path of the core says who can reach it", () => {
     "config/save | plugin", "PUT /plugins/:name | admin", "PUT /drafts/:name | owner", "DELETE /plugins/:name | owner", "POST /links | member", "POST /encryption | owner",
     "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | guest", "PUT /code | guest", "DELETE /links/:bridge | guest", "GET /guides/:name | bot",
     "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot", "POST /channels/:channel/questions | bot", "chat/done | bot", "chat/failed | bot", "chat/ask | bot",
-    "chat/wait | bot", "POST /channels/:channel/answers | member", "POST /channels/:channel/archive | member bot", "program/run | plugin", "agent/stops | plugin", "agent/closing | plugin",
-    "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/working | plugin", "agent/place | code", "host/here/run | code",
-    "host/here/place | code", "GET /channels | guest bot", "GET /channels/:channel | guest", "PUT /channels/:channel/members/:name | member bot", "POST /channels | member bot", "PATCH /channels/:channel | member bot",
-    "GET /channels/:channel/log | member bot", "PUT /channels/:channel/subscription | guest bot", "GET /statuses | guest", "PUT /statuses/:name | admin bot", "DELETE /statuses/:name | admin", "session/quit | guest bot /quit quit",
-    "message/recall | guest bot recall", "message/read | guest bot read", "bash/run | bot bash", "model/ask | plugin",
+    "chat/wait | bot", "POST /channels/:channel/answers | member", "POST /channels/:channel/archive | member bot", "program/run | plugin", "program/turn | plugin", "agent/stops | plugin",
+    "agent/closing | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/heard | plugin", "agent/working | plugin",
+    "agent/place | code", "host/here/run | code", "host/here/place | code", "GET /channels | guest bot", "GET /channels/:channel | guest", "PUT /channels/:channel/members/:name | member bot",
+    "POST /channels | member bot", "PATCH /channels/:channel | member bot", "GET /channels/:channel/log | member bot", "PUT /channels/:channel/subscription | guest bot", "GET /statuses | guest", "PUT /statuses/:name | admin bot",
+    "DELETE /statuses/:name | admin", "session/quit | guest bot /quit quit", "bash/run | bot bash", "model/ask | plugin", "model/read | code",
   ]);
 });
 
@@ -233,7 +233,7 @@ test("a request reaches only the routes, and the ones of the owner only the owne
   const { paths } = await emilia.ask("GET /paths?under=probe");
   expect(paths.map(({ path, by = "code" }) => `${path} | ${by}`)).toEqual(["GET /probe/who | member bot", "probe/people | member", "probe/key | code", "POST /probe/inner | member", "GET /probe/owner | owner"]);
   const input = { text: "token-x", command: "echo hi", model: "sonnet", messages: [], path: "bash/run" };
-  for (const path of ["probe/key", "probe/people", "model/ask", "provider/claude/ask", "provider/mine/account", "bash/run", "path/call", "message/recall", "program/run", "agent/forget", "tui/ui/open"]) {
+  for (const path of ["probe/key", "probe/people", "model/ask", "provider/claude/ask", "provider/mine/account", "bash/run", "path/call", "program/run", "agent/forget", "tui/ui/open"]) {
     for (const method of ["GET", "POST", "PUT"]) await expect(emilia.ask(`${method} /${path}`, method === "GET" ? undefined : input)).rejects.toMatchObject({ status: 404, message: `there is no ${method} /${path}` });
   }
   expect(provider.requests).toHaveLength(0);
@@ -252,7 +252,7 @@ test("who asks is who logged in or who wrote, whatever the request says, and a b
   expect(screen.of("message").find(({ content }) => content.text.includes("who am I")).author).toBe("ana");
   const results = JSON.parse(lastRead()).at(-1).content.map(({ content }) => content);
   expect(results).toEqual([JSON.stringify({ person: "ana", tool: "guri", input: { person: "emilia" } }), 'Error: "people" does not exist', 'Error: "key" does not exist']);
-  expect(guri.usable({ tool: true, person: "emilia" }).map(({ as }) => as).join()).toBe("help,call,agent,profile,clear,compact,model,color,config,quit,recall,read,bash,who");
+  expect(guri.usable({ tool: true, person: "emilia" }).map(({ as }) => as).join()).toBe("help,call,read,agent,profile,clear,compact,model,color,config,quit,bash,who");
 });
 
 test("a private conversation does not get to anybody else", async () => {

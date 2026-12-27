@@ -26,6 +26,14 @@ function timeOf(written) {
   return at.getTime();
 }
 
+/** A written time with one of its parts moved, like Date or Hours, for the pickers of the terminal and the window. As it is if it is no time. */
+export function stepped(written, part, by) {
+  const at = new Date(timeOf(written.trim()));
+  if (Number.isNaN(at.getTime())) return written;
+  at[`set${part}`](at[`get${part}`]() + by);
+  return at.toLocaleString("sv").slice(0, 16);
+}
+
 /** What the form of an action gives to its path: what was changed, with the times in UTC. */
 export const givenBy = ({ input, fields }, values) => ({ ...input, ...Object.fromEntries(fields.flatMap(({ name, value, time, kind }) => {
   const said = kind === "long" ? (text) => String(text ?? "").trim() : line; // of a long one, its lines are part of it
@@ -54,10 +62,13 @@ function listed(value, what) {
   return value;
 }
 
+/** What a screen may open: nothing else goes to the computer, and a line break in what a terminal copied could run it when it is pasted. */
+export const addressOf = (text) => /^https?:\/\/[^\s\p{C}]+$/u.test(text) ? text : undefined;
+
 /** Every action gets a key: its own, or its number. */
 const actionsOf = (actions = []) => actions.map((action, i) => ({
   ...action, title: line(action.title), confirm: line(action.confirm), key: [...line(action.key)].length === 1 ? line(action.key) : String(i + 1),
-  open: /^https?:\/\//.test(action.open) ? action.open : undefined, // nothing else goes to the computer to be opened
+  open: action.open === true || addressOf(action.open),
   ...(action.fields && { fields: action.fields.map((field) => field.time === undefined ? field : { ...field, value: new Date(field.time).toLocaleString("sv").slice(0, 16) }) }),
 }));
 

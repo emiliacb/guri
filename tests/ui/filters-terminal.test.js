@@ -28,7 +28,7 @@ test("the filters of the board open beside its columns, and say how many chats a
   await sees("milk is bought");
   expect(seen()).not.toContain("Between two dates");
   await click("≡ Filters");
-  await click("nora", { after: "Agent" });
+  await click("N  nora");
   await sees("2 of 4");
   await sees("≡ Filters 1");
   await until(() => !seen().includes("tea is bought"));

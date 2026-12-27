@@ -12,14 +12,14 @@ import { saveImage } from "./gateway.js";
 
 const SIDE = 512; // pixels. With MAX_BYTES, what the services that have stickers take
 const MAX_BYTES = 100_000;
-const MAX_SIDE = 4096; // pixels of a square picture. A small file can say that it has many more, and each one takes 4 bytes of memory
+export const MAX_SIDE = 4096; // pixels of a square picture. A small file can say that it has many more, and each one takes 4 bytes of memory
 const ONLY = /^:([^\s:]{1,30}):$/u;
 
 /** What a person can write between the colons. */
 export const nameOf = (text) => [...String(text ?? "").toLowerCase().replace(/[\s:]+/g, " ").trim()].slice(0, 24).join("").trim().replaceAll(" ", "-") || "sticker";
 
 /** Only the first frame of a WebP that moves, which Bun does not read. */
-function stillOf(bytes) {
+export function stillOf(bytes) {
   const file = Buffer.from(bytes);
   if (file.toString("latin1", 8, 16) !== "WEBPVP8X" || !(file[20] & 2)) return file;
   let at = 12;
@@ -31,14 +31,17 @@ function stillOf(bytes) {
   return still;
 }
 
-/** Makes a picture as tall as SIDE, with nothing over it and below it. Bun cannot. It writes every PNG with 8 bits of red, green, blue and alpha. */
-async function padded(image) {
+/** The pixels of an image, as a PNG has them: before each row, a byte that says how the row is written. Bun writes every PNG with 8 bits of red, green, blue and alpha. */
+export async function readPixels(image) {
   const png = Buffer.from(await image.png().bytes());
   const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
   const parts = [];
   for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) if (png.toString("latin1", at + 4, at + 8) === "IDAT") parts.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
-  const empty = (rows) => Buffer.alloc(rows * (width * 4 + 1));
-  const above = Math.floor((SIDE - height) / 2);
+  return { width, height, pixels: inflateSync(Buffer.concat(parts)) };
+}
+
+/** The image that has these pixels. */
+export function imageOf(width, height, pixels) {
   const chunk = (type, data) => {
     const body = Buffer.concat([Buffer.from(type), data]);
     const [size, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
@@ -46,9 +49,18 @@ async function padded(image) {
     sum.writeUInt32BE(Bun.hash.crc32(body));
     return Buffer.concat([size, body, sum]);
   };
-  const head = Buffer.from(png.subarray(16, 29));
-  head.writeUInt32BE(SIDE, 4);
-  return new Bun.Image(Buffer.concat([png.subarray(0, 8), chunk("IHDR", head), chunk("IDAT", deflateSync(Buffer.concat([empty(above), inflateSync(Buffer.concat(parts)), empty(SIDE - height - above)]))), chunk("IEND", Buffer.alloc(0))]));
+  const head = Buffer.from([0, 0, 0, 0, 0, 0, 0, 0, 8, 6, 0, 0, 0]);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  return new Bun.Image(Buffer.concat([Buffer.from("\x89PNG\r\n\x1a\n", "latin1"), chunk("IHDR", head), chunk("IDAT", deflateSync(pixels)), chunk("IEND", Buffer.alloc(0))]));
+}
+
+/** Makes a picture as tall as SIDE, with nothing over it and below it. Bun cannot. */
+async function padded(image) {
+  const { width, height, pixels } = await readPixels(image);
+  const empty = (rows) => Buffer.alloc(rows * (width * 4 + 1));
+  const above = Math.floor((SIDE - height) / 2);
+  return imageOf(width, SIDE, Buffer.concat([empty(above), pixels, empty(SIDE - height - above)]));
 }
 
 /** @returns {Promise<Uint8Array>} any image as a WebP of SIDE by SIDE */

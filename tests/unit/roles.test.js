@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+import { request } from "../../src/agent-api.js";
 import { ROLES, allows } from "../../src/roles.js";
 import { seenBy } from "../../src/rows.js";
 import { search } from "../../src/search.js";
@@ -37,7 +38,7 @@ test("every path says who can use it with the words that there are, also the one
   for (const by of [undefined, "", "person", "member person", "Owner", "toString"]) for (const tool of [true, false]) expect(allows("owner", by, tool), String(by)).toBe(false);
 });
 
-test("each path is closed to who is below its role, from a screen, a /command, a tool and call", async () => {
+test("each path is closed to who is below its role, from a screen, a /command, a tool, call and the API of a machine", async () => {
   const guri = await gateway();
   const names = { anyone: undefined, ...PEOPLE };
   const levels = Object.keys(names);
@@ -65,6 +66,9 @@ test("each path is closed to who is below its role, from a screen, a /command, a
       let ran;
       try { ran = call({ path }, who) === "it ran"; } catch { ran = false; }
       check("call", ran, isBot);
+      const [method, at] = path.includes(" ") ? path.replace(/:\w+/g, "x").split(" ") : ["POST", `/${path}`];
+      const { status } = await request(guri, { method, path: at, body: "{}" }, who);
+      check("API", status === 200, isBot && path !== "bash/run");
     }
   }
   expect(wrong).toEqual([]);
@@ -82,6 +86,15 @@ test("a plugin reaches for somebody only what their role lets them", async () =>
   const status = async (role, path) => (await client(guri).login(PEOPLE[role])).status(path, {});
   expect([await status("guest", "POST /probe/change"), await status("member", "POST /probe/change"), await status("admin", "POST /probe/change")]).toEqual([403, 403, 200]);
   expect(await status("owner", "POST /probe/role")).toBe(403);
+});
+
+test("a picture of an agent is changed by an admin, who created it, or itself, and never for a guest", async () => {
+  const guri = await gateway();
+  guri.saveAgent({ name: "hers", model: "sonnet", password: null, creator: "ana" });
+  const picture = (name, who) => guri.call("PATCH /agents/:name", { name, picture: "-" }, who).then(() => true, () => false);
+  expect([await picture("guri", { person: "bea" }), await picture("guri", { person: "ana" }), await picture("hers", { person: "ana" })]).toEqual([true, false, true]);
+  const by = (person) => ({ tool: true, bot: "guri", person, channel: 1 });
+  expect([await picture("guri", by("ana")), await picture("hers", by("ana")), await picture("guri", by("gus"))]).toEqual([true, false, false]);
 });
 
 test("nobody gives a role that is not below theirs, or touches who is not below them", async () => {
@@ -150,7 +163,7 @@ test("a guest only sees the channels where they are, and who is there", async ()
     expect([response.status, await response.json()], channel).toEqual([404, expect.objectContaining({ error: "that is not there, or you are not in it" })]);
   }
   expect((await gus.ask("GET /paths")).paths.filter(({ by }) => !allows("guest", by))).toEqual([]);
-  expect((await gus.ask("GET /settings")).sections.map(({ name }) => name)).toEqual(["profile", "shortcuts"]);
+  expect((await gus.ask("GET /settings")).sections.map(({ name }) => name)).toEqual(["profile", "shortcuts", "sidebars"]);
 });
 
 test("where a guest is, no agent says what they cannot read, whoever asks", async () => {
@@ -170,6 +183,9 @@ test("an agent talks with a guest, and runs nothing for them", async () => {
   expect(tools.map(({ name }) => name)).not.toContain("bash");
   expect(messages.at(-1).content.map(({ content }) => content)).toEqual([expect.stringContaining("does not exist"), expect.stringContaining("path can be")]);
   expect(() => guri.hosts.check("here", "gus")).toThrow("only a member");
+  guri.paths.set("host/here/turn", { path: "host/here/turn", run() {} });
+  expect([guri.hosts.turnOf({ person: "gus" }), guri.hosts.turnOf({ person: "helper", starter: "gus" }), guri.hosts.turnOf({ person: "emilia" })]).toEqual([undefined, undefined, "host/here/turn"]);
+  guri.paths.delete("host/here/turn");
   await expect(guri.call("program/run", { command: ["true"], seconds: 1 }, { bot: "guri", person: "helper", starter: "gus", channel: 1 })).rejects.toThrow("only a member");
 });
 

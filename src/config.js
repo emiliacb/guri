@@ -10,6 +10,7 @@ import { KEYS, changed, warningOf } from "./keys.js";
 /** What the channels have in `defaults` and can be changed from the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
   host: { title: "Where it runs", help: "The place where the agents run their commands when nobody chooses another one", choices: (guri) => guri.hosts.of(guri.owner()).map(({ name }) => name) },
+  in_machine: { first: "agent", title: "Where an agent runs", help: "If the place has a machine for each agent. All of it there, which starts it with the message, or only its commands. The rest is where the gateway is", choices: ["agent", "commands"], titles: { agent: "All of it in its machine", commands: "Only its commands" }, when: (guri) => guri.hosts.haveTurn() },
   effort: { first: "medium", title: "Effort", help: "How much the agents think before they answer", choices: ["low", "medium", "high", "xhigh", "max"] },
   max_steps: { first: 100, title: "Steps", help: "The most that an agent does for one answer. Then it stops and says what is left", min: 1, max: 1_000 },
   max_tokens: { first: 16_000, title: "Tokens of a step", help: "The most that an agent can write in one step, with what it thinks", min: 1_000, max: 128_000 },

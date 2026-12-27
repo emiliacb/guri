@@ -41,10 +41,11 @@ function inOrder(messages) {
 
 /**
  * What a conversation shows, from top to bottom. The `reply` is where the one on its way goes: before the messages that wait.
- * With `again` a message has the same author as the one above, and `cleared` is the line below the last /clear.
+ * With `again` a message has the same author as the one above, and `cleared` is the line below the last /clear. With `asks` it begins what a
+ * person asks, and a screen keeps it at the top: what they write after it, until an agent answers, is the same question.
  * @param {any[]} messages
  * @param {boolean} busy whether there is a reply on its way
- * @returns {{ type: "message" | "reply" | "cleared", message?: any, again?: boolean }[]}
+ * @returns {{ type: "message" | "reply" | "cleared", message?: any, again?: boolean, asks?: boolean }[]}
  */
 export function threadOf(messages, busy) {
   const sorted = inOrder(messages);
@@ -53,18 +54,22 @@ export function threadOf(messages, busy) {
   const items = [];
   let previous;
   let replied = false;
+  let asker; // whose question has no answer yet
 
   for (const message of sorted) {
     if (message.waiting && !replied) {
       items.push({ type: "reply" });
       replied = true;
-      if (busy) previous = undefined;
+      if (busy) previous = asker = undefined;
     }
-    items.push({ type: "message", message, again: message.person && !writtenBy(message) && message.author === previous });
+    const asks = Boolean(message.person && !message.content.child && message.author !== asker);
+    if (asks) asker = message.author;
+    else if (!message.person && !message.content.system) asker = undefined; // a quiet line is not an answer
+    items.push({ type: "message", message, again: message.person && !writtenBy(message) && message.author === previous, asks });
     previous = writtenBy(message) ? undefined : message.author;
     if (message === cleared) {
       items.push({ type: "cleared" });
-      previous = undefined; // the name again, below the line
+      previous = asker = undefined; // the name again, below the line
     }
   }
   return replied ? items : [...items, { type: "reply" }];
@@ -88,7 +93,7 @@ export function dayName(at) {
 export function blocksOf(items, busy) {
   const blocks = [];
   let previous;
-  for (const { type, message, chats, text } of items) {
+  for (const { type, message, chats, text, asks } of items) {
     if (type === "reply" && !busy) continue;
     if (!message) {
       blocks.push({ key: type, type });
@@ -100,7 +105,7 @@ export function blocksOf(items, busy) {
       previous = undefined;
     }
     const again = previous?.author === message.author && ![previous, message].some((one) => one.content.system || writtenBy(one)) && Math.abs(message.at - previous.at) < TOGETHER_MS;
-    blocks.push({ key: message.id, type, message, again, chats, text });
+    blocks.push({ key: message.id, type, message, again, asks, chats, text });
     previous = message;
   }
   return blocks;

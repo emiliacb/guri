@@ -84,6 +84,7 @@ test("a board has its columns, and the arrows go through them", async () => {
 
 test("a page is created, written and changed where it is read", async () => {
   await press("Wiki");
+  await press("More of Wiki");
   await press("New page");
   await write("Lisbon trip");
   await key("enter");
@@ -203,6 +204,10 @@ test("the headings of a page go to their place, and below it is who links to it"
   const titles = () => desktop.nodes().filter(({ key: name }) => name?.startsWith("outline "));
   expect(titles().map(({ label }) => label)).toEqual(["Fish", "Bread"]);
   desktop.sent.splice(0, desktop.sent.length, ...desktop.sent.filter((line) => !line.top));
+  await press("on this page"); // beside Edit, it closes the list
+  await until(() => !titles().length);
+  await press("on this page");
+  await until(() => titles().length === 2);
   await press("outline 0");
   await until(() => desktop.said("top") === "heading 0");
   await desktop.hear({ act: ["center", "read", 1, false, true] });

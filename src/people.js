@@ -24,6 +24,9 @@ export function createPeople(guri) {
     return agent && !agent.model && agent.password ? givenTo(name) : undefined;
   };
 
+  /** Who is only in the channels where somebody put them, and never in the one of a person with an agent. */
+  const isGuest = (name) => roleOf(name) === "guest";
+
   /** Throws unless that person is over the other one, and over the role that they give. */
   function check(by, name, role) {
     if (role !== undefined && !(ROLES.includes(role) && role !== "owner")) throw new Fatal("the role can be admin, member or guest", 400);
@@ -40,11 +43,11 @@ export function createPeople(guri) {
   }
 
   return {
-    roleOf, givenTo, check, leaves, stopFor,
+    roleOf, givenTo, check, leaves, stopFor, isGuest,
     /** @param {import("./guri.js").Who} who for a bot, it is the role of the person behind its turn, read now: a turn can last longer than a role */
     can: ({ tool, starter, person }, by) => allows(roleOf(tool ? starter ?? person : person), by, tool),
-    /** What a guest never sees: it is only in the channels where somebody put them, and not in the ones of a person with an agent. */
-    isGuest: (name) => roleOf(name) === "guest",
+    /** Whether every guest who reads a channel reads another one too: what an agent says in the first can come from the second. */
+    guestsRead: (place, path) => Object.keys(guri.config.roles ?? {}).filter(isGuest).every((name) => !guri.isIn(name, place) || guri.isIn(name, path)),
 
     give(name, role, by) {
       const before = givenTo(name);

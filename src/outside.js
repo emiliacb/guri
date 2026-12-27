@@ -1,0 +1,66 @@
+/** The side of the gateway of a turn that runs in a machine with in-machine.js. Its host only has to run a program, with `host/<name>/turn`, and write a file, with `host/<name>/run`, and both go through program/. */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Fatal } from "./db.js";
+
+const listening = new Map(); // by the id of each turn, what takes the lines that its program writes
+
+/** The host of a turn runs in the program of a plugin, so it cannot get a function: it sends each line here. */
+export const heardPath = { by: "plugin", params: ["listener", "line"], help: "give guri a line that the program of a turn wrote in its machine", run: ({ listener, line }) => listening.get(listener)?.(line) };
+
+/** The files of src that go into the machine, which build.js puts in the binaries. */
+export const SENT = ["follow.js", "in-machine.js", "loop.js"];
+const sh = (script) => ["/bin/sh", "-c", script];
+
+/**
+ * Runs a turn there, or goes on with the one that runs there since before the gateway closed. When it closes now the program is left alone.
+ * @param {import("./guri.js").Guri} guri
+ * @param {number} id of the message that asked for the turn
+ * @param {(signal: AbortSignal) => (done: any, known: boolean) => Promise<any>} open gives what answers to the loop, as loop.js says, until the signal. `known` is whether it asks for something that can have begun
+ * @param {any} who
+ */
+export async function turnInside(guri, id, open, who) {
+  const folder = `/tmp/guri-${Bun.hash(guri.dir).toString(36)}-${id}`;
+  const over = new AbortController();
+  const inside = { ...who, signal: AbortSignal.any([who.signal, over.signal]) };
+  const answers = new Map(); // by the number of what was asked
+  const answer = open(inside.signal);
+  let last = Promise.resolve();
+  const failed = Promise.withResolvers();
+  let [began, ended, listened] = [false, false, false];
+
+  async function heard(line) {
+    if (guri.stopped) return;
+    const { n, done, ...news } = JSON.parse(line);
+    if (news.began) began = true;
+    if (news.over) ended = true;
+    if (!n) return;
+    if (answers.has(n) && Bun.peek.status(answers.get(n)) === "pending") return; // it asks again while it waits
+    // A request to the API does not wait for the step that is being asked. One that comes again to a gateway that opened in the middle may have been done.
+    if (!answers.has(n) && done?.api) answers.set(n, answer(done.again || (!began && !listened) ? { ...done, again: true } : done, true));
+    else if (!answers.has(n)) answers.set(n, last = last.then(() => answer(done, !(began && n === 1)))); // one at a time, whatever the program sends
+    listened = true;
+    const next = await answers.get(n);
+    // It is there whole or not at all. If the host fails, the program asks again.
+    const written = await guri.call("program/run", { command: sh(`umask 077; cat > ${folder}/turn/${n}.new && mv ${folder}/turn/${n}.new ${folder}/turn/${n}`), input: JSON.stringify({ next }), seconds: 30 }, inside).catch((error) => { if (error instanceof Fatal) throw error; });
+    // An answer of the API can be big, and a program can ask for many. Who asks again for one says that it does.
+    if (done?.api && written?.code === 0) answers.delete(n);
+  }
+
+  const files = SENT.map((name) => `echo ${Buffer.from(readFileSync(join(guri.plugins.root, "src", name))).toString("base64")} | base64 -d > ${folder}/${name}`);
+  const command = sh([`mkdir -p ${folder}`, ...files, `exec node ${folder}/${SENT[0]}`].join(" && "));
+  const closing = guri.stopping.promise.then(async () => {
+    await Promise.allSettled(answers.values()); // a step that is on its way is saved
+    throw new Error("the gateway is closing");
+  });
+  const listener = crypto.randomUUID();
+  listening.set(listener, (line) => void heard(line).catch(failed.reject));
+  try {
+    const { code, errors } = await Promise.race([guri.call("program/turn", { command, listener }, inside), failed.promise, closing]);
+    if (!ended) throw new Error(`the program of the turn ended with ${code}: ${errors.trim()}`);
+  } finally {
+    listening.delete(listener);
+    if (!guri.stopped || who.signal.aborted) over.abort();
+    await Promise.allSettled(answers.values()); // so nothing of this one runs next to the one that comes after it
+  }
+}

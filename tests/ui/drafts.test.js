@@ -36,7 +36,7 @@ test("in the page", async () => {
   await until(() => existsSync(own), "it is used");
   await until(() => page.value("!globalThis.isBefore"), "the page opens again, as with each change of a plugin");
   await page.has("h2, h3", "Made for this guri");
-  await until(() => page.value('document.querySelector("#left .tabs").textContent.includes("Weather")'), "its tab is there");
+  await until(() => page.value('document.querySelector("#left").textContent.includes("Weather")'), "it is in the sidebar");
   await page.click("section .setting:last-child button", "Take it away");
   await page.click(".dialog button", "Take it away");
   await until(() => existsSync(draft) && !existsSync(own), "it waits again");

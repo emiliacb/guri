@@ -9,8 +9,9 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { arranged, sidePartsOf, spotOf } from "./arrangement.js";
 import { arrangingPaths } from "./arranging.js";
-import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, unknownIn, waitingOf } from "./config.js";
+import { DEFAULTS, keysOf, pluginsOf, setDefaults, setKeys, setOwn, setPlugin, sidebarsOf, unknownIn, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
@@ -190,6 +191,17 @@ function shortcuts(guri, { person }) {
   ];
 }
 
+function sidebars(guri, { person }) {
+  const parts = sidePartsOf(guri.views());
+  const { places } = sidebarsOf(guri.config, person);
+  const now = arranged(places, parts);
+  const choices = Object.entries({ left: "Left", right: "Right", hidden: "Hidden" }).map(([value, title]) => ({ value, title }));
+  return [
+    { options: parts.map(({ id, title }) => choice(`sidebars.${id}`, title, undefined, { value: spotOf(now, id).side, choices, change: change("PATCH /sidebars", { part: id }, "side") })) },
+    { options: [places && ending("sidebars.first", "Put all as at first", undefined, "Put back", "Every part goes to its first place. Your favorites stay", change("PUT /sidebars"))] },
+  ];
+}
+
 async function agents(guri, who) {
   const models = guri.models.map(({ name }) => ({ value: name, title: name }));
   const bots = guri.agents().filter(({ model }) => model);
@@ -259,11 +271,12 @@ function plugins(guri) {
 
 /** What a channel has if it does not say another thing. There is no option to choose where to run with only one place. */
 function defaultOption(guri, name) {
-  const { title, help, choices, min, max } = DEFAULTS[name];
+  const { title, help, choices, titles, when, min, max } = DEFAULTS[name];
+  if (when && !when(guri)) return undefined;
   const count = Object.values(guri.config.channels).filter((settings) => settings?.[name] !== undefined).length;
   const isHost = name === "host";
   const value = isHost ? guri.hosts.usual(guri.owner()) : guri.setting(name, "/");
-  const all = (isHost ? choices(guri) : choices)?.map((one) => ({ value: one, title: isHost ? guri.hosts.titleOf(one) : one }));
+  const all = (isHost ? choices(guri) : choices)?.map((one) => ({ value: one, title: isHost ? guri.hosts.titleOf(one) : titles?.[one] ?? one }));
   const facts = choices ? { choices: withNow(all, value, `${value}${isHost ? ", which is not there now" : ""}`) } : { kind: "number", min, max };
   if (isHost && facts.choices.length < 2) return undefined;
   return (choices ? choice : write)(`default.${name}`, title, help, { ...facts, value, change: change("PATCH /config", undefined, name), note: count ? `${count === 1 ? "1 channel has its own" : `${count} channels have their own`} in config.json, which stays` : undefined });
@@ -294,6 +307,7 @@ const SECTIONS = [
   { name: "accounts", title: "Accounts", help: "What you connect to guri. Nobody else sees it", part: "You", by: "member", groups: accounts },
   { name: "notifications", title: "Notifications", help: "What each channel notifies you of is in the options of that channel", part: "You", by: "member", groups: notifications },
   { name: "shortcuts", title: "Shortcuts", help: "The keys that do something, the same in all your screens", part: "You", groups: shortcuts },
+  { name: "sidebars", title: "Sidebars", help: "Where each part is, the same in all your screens", part: "You", by: "guest", groups: sidebars },
   { name: "agents", title: "Agents", help: "Who answers, and how", part: "This guri", by: "member", groups: agents },
   { name: "people", title: "People", help: "Who can log in, and what they can do", part: "This guri", by: "admin", groups: people },
   { name: "plugins", title: "Plugins", help: "What guri has besides its core", part: "This guri", by: "admin", groups: plugins },

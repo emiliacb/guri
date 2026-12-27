@@ -157,7 +157,8 @@ test("the field over everything finds a channel, and creates one", async () => {
   await write("termi");
   await key("enter");
   await until(() => said("title") === "#terminal");
-  await press("new channels");
+  await press("more channels");
+  await press("New channel…");
   await write("garden");
   await sees("Create #garden");
   await key("enter");
@@ -182,7 +183,7 @@ test("an image is attached to what is written", async () => {
   await key("enter");
   await until(() => said("image"));
   expect(said("data")).toBe(desktop.image);
-  expect(desktop.nodes().find(({ t, name }) => t === "image" && name === said("image"))).toMatchObject({ maxw: 90, maxh: 30, radius: 10, fill: "hover" });
+  expect(desktop.nodes().find(({ t, name }) => t === "image" && name === said("image"))).toMatchObject({ maxw: 90, maxh: 30, radius: 12, fill: "hover" });
 });
 
 test("an image that the gateway does not give is drawn as one that cannot be read", async () => {

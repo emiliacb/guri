@@ -1,5 +1,5 @@
 /** What each person chose for their sidebars, in config.json: where the parts are, as arrangement.js says, and their favorites, which are channels by id. */
-import { LEAST_ROWS, PLACES, arranged, changed, idsIn, sidePartsOf } from "./arrangement.js";
+import { LEAST_ROWS, PLACES, arranged, changed, sidePartsOf, withOff } from "./arrangement.js";
 import { setSidebars, sidebarsOf } from "./config.js";
 import { Fatal } from "./guri.js";
 
@@ -17,11 +17,7 @@ export function setFavorite(guri, person, id, isOne, before) {
   setSidebars(guri, person, { favorites: isOne ? rest.toSpliced(at < 0 ? rest.length : at, 0, id) : rest });
 }
 
-/** The parts of a person, with the ones of a plugin that is off, which keep their place. */
-function partsFor(guri, saved) {
-  const parts = sidePartsOf(guri.views());
-  return [...idsIn(saved).filter(({ id }) => !parts.some((one) => one.id === id)), ...parts];
-}
+const partsFor = (guri, saved) => withOff(saved, sidePartsOf(guri.views()));
 
 function keep(guri, person, places) {
   if (JSON.stringify(places ?? "").length > MOST) throw new Fatal("that is too long", 400);

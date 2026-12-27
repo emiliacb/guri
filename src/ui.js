@@ -3,7 +3,7 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, the last conversations in home.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
+ * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, the last conversations in home.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, and what reads Markdown in markdown.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect } from "./client.js";
@@ -11,8 +11,9 @@ import { readPlace } from "./places.js";
 import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
-export { pageOf } from "./view.js";
+export { addressOf, pageOf, stepped } from "./view.js";
 
+export { LEAST_ROWS, saysOf, spotOf, without } from "./arrangement.js";
 export { MODES } from "./center.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
 export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
@@ -34,12 +35,15 @@ export { activityOf, answersOf, blocksOf, channelText, dayName, editedBy, loadin
 export { HOLD_MS, canPin, optionsHere, renameOf, renamesHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { critterOf } from "./critters.js";
-export { colorOf, isAgent } from "./who.js";
+export { colorOf, isAgent, pictureOf } from "./who.js";
 export { PIXELS, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
 export { connect };
 
-const RECONNECT_MS = 1_000;
+/** The waits between the tries to reach a gateway that went away. The last one is the one of all that follow. */
+export const WAITS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
+/** What a screen says meanwhile, by `app.link`. When it is "lost" it offers app.retry(). */
+export const LINK = { again: "Connecting again…", lost: "Could not connect to guri" };
 
 /**
  * What a UI shows and does, over a stream that opens again on its own. The gateway sends rows, and this keeps them: a UI reads all of
@@ -64,6 +68,8 @@ export function createApp(where, { state, quit }) {
   let live = false; // logged in, with the stream open
   let closed = false;
   let turn = Promise.resolve(); // the lines go one at a time
+  let tries = 0; // to reach the gateway since it went away
+  let wake = () => {}; // ends the wait before the next one
   let moves = 0; // how many of them changed the channel
 
   const memo = (key, make) => made.has(key) ? made.get(key) : made.set(key, make()).get(key);
@@ -227,12 +233,21 @@ export function createApp(where, { state, quit }) {
       live = false;
       for (const { done } of waiters.splice(0)) done();
       if (closed) return;
-      tell("the gateway stopped, waiting for it");
-      while (!live && !closed) {
-        await new Promise((done) => setTimeout(done, RECONNECT_MS));
+      app.link = "again";
+      changed();
+      for (tries = 0; !live && !closed; tries++) {
+        if (tries === WAITS.length - 1) {
+          app.link = "lost";
+          changed();
+        }
+        await new Promise((done) => {
+          wake = done;
+          setTimeout(done, WAITS[Math.min(tries, WAITS.length - 1)]);
+        });
         await listen().catch(({ status }) => status === 401 && app.quit()); // the session was closed
       }
-      tell("");
+      app.link = "";
+      tell(""); // what failed meanwhile
       app.onReconnect();
     });
   }
@@ -289,6 +304,7 @@ export function createApp(where, { state, quit }) {
       await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: to, text, quote: quoted?.id, thread: quoted?.thread, host: to === channel ? host : state.hosts[to] }))); // what was typed after "@guri" is for guri
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
+      else if (error.away) return false;
       else tell(error.message);
     }
   }
@@ -304,6 +320,14 @@ export function createApp(where, { state, quit }) {
     },
     onChange: () => {},
     onReconnect: () => {},
+    /** @type {"" | "again" | "lost"} whether there is a gateway, and how long it has not been there */
+    link: "",
+    retry() {
+      tries = -1;
+      app.link = "again";
+      changed();
+      wake();
+    },
     onSettings: () => {}, // what GET /settings gives changed
     /** Gets the `channel`, `title` and `text` of a notification. A UI shows it as it can, and only that: what notifies is decided already. */
     onNotify: () => {},
@@ -385,7 +409,7 @@ export function createApp(where, { state, quit }) {
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     colorOf,
     master: () => hello.master,
-    /** @returns {Promise<void>} when it was attended */
+    /** @returns {Promise<boolean | void>} when it was attended, and false if there is no gateway, so the screen keeps what was written */
     send: (text, channel, quoted) => {
       const before = moves;
       const host = state.hosts[channel];
