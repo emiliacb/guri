@@ -89,7 +89,9 @@ Who asks is who logged in, never something in the input, and each path checks wh
 | GET /routines | person | Their routines, and the channels that those opened. Of the plugin routines, like the next two |
 | POST /routines | person, bot | first, in UTC, every and text, to write that text at that time in a new channel inside routines, or stop, the number of one. Nothing to see them |
 | DELETE /routines/:id | person | Stops one |
-| GET /board | person | All their tasks that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `task` of GET /channels says. Of the plugin board |
+| GET /board | person | All their tasks that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `task` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
+| GET /board/settings | owner | Which model writes those summaries, and the ones that can |
+| PATCH /board/settings | owner | summaries, the name of a model, or off |
 | GET /wiki | person | channel, the one of a page. The tree of the pages and that one, or the first. Of the plugin wiki, like the next three |
 | POST /wiki/pages | person, bot | name, and inside, the page where it goes, and its text. Returns its channel in `join` |
 | PATCH /wiki/pages | person, bot | channel, without it the first page, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |

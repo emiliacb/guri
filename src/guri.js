@@ -219,8 +219,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 /**
  * `note` is a line of what happens with it now, `agent` who has it, `mark` that there is something for the person, and `live` that it is
- * being done, for the time in `since`, in milliseconds since 1970.
- * @typedef {{ id: string | number, title: string, text?: string, note?: string, agent?: string, mark?: boolean, live?: boolean, since?: number, actions?: ViewAction[] }} Card
+ * being done, for the time in `since`, in milliseconds since 1970. `image` is one of guri, with its width and height, and `link` an address to read: the last thing that came out of it.
+ * @typedef {{ id: string | number, title: string, text?: string, note?: string, agent?: string, mark?: boolean, live?: boolean, since?: number, image?: { name: string, size: [number, number] }, link?: string, actions?: ViewAction[] }} Card
  */
 /** @typedef {{ channel: number | null, name: string, title: string, link: string, also?: string[], inside: PageRow[] }} PageRow a page is a channel, or null while nothing is in it. `link` is what goes between [[ and ]] to name it, and `also` has other names that go to it */
 /** @typedef {{ channel: number | null, name: string, title: string, body: { id?: number, text: string, images?: object, from: string, edited: boolean }, changed?: { by: string, at: number }, tasks: number[], outline?: { title: string, depth: number }[], lists?: { title: string, rows: { title: string, text?: string, at?: number, link: string }[] }[] }} Page `body` is what it says, in Markdown, with the `id` of the message that has it, once there is one, whether that one was `edited`, and what its path PATCH <view>/pages needs in `from` to know what is saved over. `tasks` has the channels of the ones asked there, `outline` each heading of the text that is not inside something else, in its order, and `lists` what goes below the text: each row goes to the page `link`, and makes it if it is not there */

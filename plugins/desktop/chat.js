@@ -140,7 +140,7 @@ export function createChat({ app, window, image, address }) {
     const asked = center.isAlone() ? undefined : navigation.question.shown();
     const drawer = navigation.drawer();
     const sidebar = navigation.sidebar("left", seen);
-    images.want(shown.flatMap(({ content }) => Object.keys(content.images ?? {})));
+    images.want([...shown.flatMap(({ content }) => Object.keys(content.images ?? {})), ...(shownView?.view.columns ?? []).flatMap(({ cards }) => cards.flatMap(({ image }) => image?.name ?? []))]);
     drawClocks();
     const room = window.width - (seen ? WIDTH : 0) - (right ? RIGHT : 0);
     const goal = !center.isAlone() && goalTree(app);

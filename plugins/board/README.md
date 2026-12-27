@@ -11,6 +11,10 @@ The archived ones, done or not, are in no column: they are in Archived, at the b
 
 Drag a card to another column with the mouse or, on a phone, hold it first. With the keys, `m` takes the chosen card, ← → move it and Enter leaves it there. An agent moves its own when you ask in your conversation with it. It stays there until something new happens in the one of the task: you write in it, or its agent answers. Moving a card never starts an agent nor stops one, not even to Done: one that was working goes on, and its card has the clock until it ends.
 
+A card has the goal of its task and a summary of its last messages: what is being done and at which step. A small model writes it, haiku if you do not choose another one, in the language of the messages. While it writes, and when it cannot, the card has the last message instead. Below is the last image or link that the agent sent.
+
+The summaries spend the key of this guri. One is written only when there is something new in a task and somebody is looking at the board, three at a time, and it is kept with the task. In the settings, in Plugins, the owner chooses the model or turns them off. A model that spends the account of a person cannot write them.
+
 The link Board opens it, and a card opens its task. The newest are first, and one that waits goes after the ones that it waits for.
 
 You open a task with a name and a goal, like `@guri/trip`, and any agent opens one when you ask it for something that takes work. With the plugin off the tasks go on as always, and only the columns are not there.
