@@ -340,7 +340,7 @@ function openChat(app) {
   } });
   const sidebars = createSidebars({
     navs: nodes, app, navigation, sides, byKeys: keys.are,
-    on: { menu: (where, row, place, from) => showMenu(row.title, row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
+    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
       if (isLate) redraw();
       isLate = false;
     } },
@@ -360,7 +360,7 @@ function openChat(app) {
       },
       search: (from) => goTo(from, ""),
       menu(id, from) {
-        showMenu(app.titleOf(id), id, from, from, { rename: () => top.rename(id) });
+        showMenu("", id, from, from, { rename: () => top.rename(id) });
       },
       redraw,
     },
@@ -390,7 +390,7 @@ function openChat(app) {
     }
     me.ariaLabel = state.person;
     me.setAttribute("aria-haspopup", "menu");
-    me.addEventListener("click", () => openMenu(state.person, [
+    me.addEventListener("click", () => openMenu("", [
       [{ title: "Settings", image: "sliders", run: () => address.go("settings") }],
       ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
       [{ title: "Log out", image: "log-out", run: app.quit }],
