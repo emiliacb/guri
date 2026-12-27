@@ -33,6 +33,35 @@ test("a plugin adds its own kind, one that fails takes nothing away, and a page 
   expect(found.Notes).toEqual([{ channel: 1, title: "river near of emilia" }]);
 });
 
+test("operators narrow what is found, also with an @ before them, and never to what the person cannot read", async () => {
+  guri.create("trips", "emilia");
+  guri.create("trips/lisbon", "emilia");
+  says("trips", "tickets at https://example.com");
+  says("trips/lisbon", "hola from the agent", "guri");
+  says("trips", "hola [image 0123456789abcdef.jpg]");
+  says("ana/emilia", "hola ana", "ana");
+  const titles = async (q, who = "emilia") => (await kinds(q, who)).Messages?.map(({ title }) => title);
+  expect(await titles("@from:@guri hola")).toEqual(["hola from the agent"]);
+  expect(await titles("in:#trips/lisbon")).toEqual(["hola from the agent"]);
+  expect(await titles("in:#trips has:link")).toEqual(["tickets at https://example.com"]);
+  expect((await kinds("in:trips has:image hola", "emilia")).Messages).toHaveLength(1);
+  expect(await titles("in:#trips before:today")).toBeUndefined();
+  expect((await titles("in:#trips on:today")).length).toBe(3);
+  expect(await titles("in:#trips", "ana")).toBeUndefined();
+  expect((await kinds("from:ana river", "emilia")).Pages).toBeUndefined();
+});
+
+test("in:wiki has only pages, and without words all of them, the last opened first", async () => {
+  for (const name of ["zoos", "bars"]) await guri.call("POST /wiki/pages", { name, text: "a quiet place" }, { person: "emilia" });
+  const pages = async (q) => (await kinds(q, "emilia")).Pages?.map(({ title }) => title);
+  const zoos = guri.channelId("wiki/zoos");
+  await (await client(guri).login("emilia")).ask(`GET /wiki?channel=${zoos}`);
+  expect((await pages("in:wiki"))[0]).toBe("Zoos");
+  expect(await pages("in:wiki quiet zoos")).toEqual(["Zoos"]);
+  expect(Object.keys(await kinds("in:wiki quiet", "emilia"))).toEqual(["Pages"]);
+  expect(await kinds("in:wiki from:guri", "emilia")).toEqual({});
+});
+
 test("an Enter that waits for the answer does only what was seen, and what is chosen is never a title", async () => {
   const went = [];
   const answers = [];

@@ -98,16 +98,18 @@ function linksTo(read, pages, { id }) {
   return read.filter(({ page, text }) => page.id !== id && isTo(text)).map(({ page, text }) => ({ title: page.title, text: oneLine(text.replace(/^ *```[\s\S]*?^ *```/gm, "").split("\n").find(isTo) ?? ""), link: page.link }));
 }
 
-/** The pages that have all those words, first the ones that have them in their name. */
+/** The pages that have all those words, first the ones that have them in their name. Without words, all of them, the ones that the person opened last first. */
 export async function search({ q }, who) {
   const words = wordsIn(q);
-  if (!words.length) return [];
-  return inUse(await pagesFor(who)).flatMap((page) => {
+  const { opened } = keptOf(who);
+  const rank = ({ id }) => (opened.indexOf(id) + 1) || Infinity;
+  const pages = inUse(await pagesFor(who));
+  return (words.length ? pages : pages.filter(({ path }) => path !== ROOT).sort((a, b) => rank(a) - rank(b))).flatMap((page) => {
     const { id: channel, path, title } = page;
     const text = oneLine(bodyOf(page).text);
     if (!hasAll(words, `${path}\n${text}`)) return [];
     return [{ channel, path, title, where: path === ROOT ? "" : titleOf(path.slice(0, path.lastIndexOf("/"))), text: excerptOf(words, text) }];
-  }).sort((a, b) => hasAll(words, b.title) - hasAll(words, a.title));
+  }).sort((a, b) => words.length && hasAll(words, b.title) - hasAll(words, a.title));
 }
 
 /** What is kept of each person: the pages that they opened, the last one first, and the mode in which they open them: {"emilia": {"opened": [51, 40], "mode": "source"}}. */
