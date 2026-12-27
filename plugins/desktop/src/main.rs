@@ -3,9 +3,14 @@ mod base64;
 mod chord;
 mod drag;
 mod draw;
+mod fly;
+mod frame;
+mod hand;
 mod headless;
 mod motion;
+mod places;
 mod reading;
+mod spring;
 mod tooltip;
 mod ui;
 
@@ -19,10 +24,16 @@ use rubric_window::{HAS_CORE, field};
 use ui::{DRAFT, NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 13;
+pub const SPEAKS: u64 = 14;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
+    if ui.places.hand.is_some() {
+        return event.key != Key::Escape; // the hand has the window until it leaves the part
+    }
     ui.by_keys = true;
+    if matches!(event.key, Key::Up | Key::Down) && tx.focused().is_some_and(|key| key.starts_with(hand::SIZE)) {
+        return false; // a border has its own
+    }
     let is_writing = tx.text_focused() || tx.focus_within(NOTE) || tx.focus_within(DRAFT);
     let selected = if is_writing { None } else { tx.text_selection() };
     if event.is_command('v') {
@@ -86,6 +97,7 @@ fn main() {
     let spec = AppSpec::<Ui> {
         min_size: Some((760.0, 420.0)),
         families: ("system-ui", "Menlo"),
+        poll: Some(|ui: &mut Ui, clock, tx| ui.places.frame(clock, tx)),
         setup: Some(|ui: &mut Ui, waker| ui.cache = Some(ImageCache::new(waker))),
         ..AppSpec::new("guri", (1280.0, 820.0), Ui::default, draw::view)
     };

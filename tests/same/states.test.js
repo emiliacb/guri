@@ -1,6 +1,6 @@
 /** The page and the window of guri have to be the same picture. Both are taken in each state, and what differs is said by the text of the page that is there. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { LEFT, RUNS, clear, openBoth, section } from "./both.js";
+import { LEFT, RUNS, clear, ofPart, openBoth, section, view } from "./both.js";
 
 /** Clicks on something of a section. */
 const inside = (name, texts, labels) => async (page, window) => {
@@ -14,8 +14,8 @@ const idOf = (window, name) => window.state.app.places().find((one) => one.name 
 const go = (window, name) => window.press(`work ${idOf(window, name)}`);
 /** The options of a page of the wiki, whose button is there with the mouse over its row. */
 const pageOptions = (text, name) => [async (page) => {
-  await page.mouse("mouseMoved", await page.value(`(() => { const { x, y } = [...document.querySelectorAll("#left .links .row")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + 40, y: y + 10 }; })()`), "none");
-  await page.click("#left .links .row.current [aria-label='What to do with it']");
+  await page.mouse("mouseMoved", await page.value(`(() => { const { x, y } = [...document.querySelectorAll("#left .channel")].find((one) => one.textContent.startsWith("${text}")).getBoundingClientRect(); return { x: x + 40, y: y + 10 }; })()`), "none");
+  await page.click("#left .channel.current [aria-label='What to do with it']");
 }, (window) => window.press(`more ${idOf(window, name)}`)];
 /** The options of a row, with the right button of the mouse. */
 const options = [(page) => page.clickOn(LEFT, "website", "right"), async (window) => { await window.hear({ act: ["options", idOf(window, "#website"), undefined, "left"], x: 30, y: 298 }); }];
@@ -31,7 +31,7 @@ const STATES = {
   "what a message said before": [(page) => page.click(".changed"), (window) => window.press(`versions ${first(window)}`)],
   "the names that fit": [async (page) => { await page.click("#field"); await page.press("@", "@"); }, (window) => window.write("@")],
   "a place that is found": [async (page) => { await page.press("Backspace"); await page.click("button.place"); await page.still(); await Bun.sleep(100); await type(page, "wi"); }, async (window) => { await window.key("backspace"); await window.press("place"); await window.write("wi"); }],
-  "a new channel": [(page) => page.click("#left .plain button"), (window) => window.press("new channels")],
+  "a new channel": ofPart("Channels", "New channel…"),
   "a text that is picked": [async (page) => { for (const [type, x, y] of [["mousePressed", 400, 379], ["mouseMoved", 700, 402], ["mouseReleased", 700, 402]]) await page.mouse(type, { x, y }); }, (window) => window.ask({ do: "drag", x: 400, y: 379, tox: 700, toy: 402 })],
   "a card of chats": [(page) => page.click(LEFT, "website"), (window) => window.press("#website")],
   "the menu of a row": options,
@@ -43,16 +43,16 @@ const STATES = {
   "what changed in a channel": [async (page) => { await page.click('#header button[aria-label^="What to do"]'); await page.click(".menu .item", "Changes"); }, async (window) => { await window.press("channel options"); await window.press("Changes"); }],
   "the menu of the person": [(page) => page.click(".me"), (window) => window.press("me")],
   "where to go": [(page) => page.click("button.place"), (window) => window.press("place")],
-  "a page of the wiki": [(page) => page.click("#left .view-link", "Wiki"), (window) => window.press("row link GET /wiki")],
+  "a page of the wiki": view("Wiki"),
   "a part of a page with the mouse over it": [() => {}, () => {}, { x: 700, y: 130 }],
   "the menu of a page in its header": [(page) => page.click('#header button[aria-label^="What to do"]'), (window) => window.press("channel options")],
-  "another page": [(page) => page.click("#left .links .row .open", "Lisbon"), (window) => window.press(`row ${idOf(window, "#wiki/lisbon trip")}`)],
+  "another page": [(page) => page.click("#left .channel .open", "Lisbon"), (window) => window.press(`row ${idOf(window, "#wiki/lisbon trip")}`)],
   "the menu of another page": pageOptions("Lisbon", "#wiki/lisbon trip"),
   "the menu of another page in its header": [(page) => page.click('#header button[aria-label^="What to do"]'), (window) => window.press("channel options")],
-  "a page that is created": [(page) => page.click("#left .links ui-tooltip-trigger button"), (window) => window.press("new page")],
-  "the board": [(page) => page.click("#left .view-link", "Board"), (window) => window.press("row link GET /board")],
-  "the routines": [(page) => page.click("#left .view-link", "Routines"), (window) => window.press("row link GET /routines")],
-  "what is done": [(page) => page.click("#right .archive button", "Done"), (window) => window.press("work done")],
+  "a page that is created": ofPart("Wiki", "New page"),
+  "the board": view("Board"),
+  "the routines": view("Routines"),
+  "what is done": [(page) => page.click("#right .status .open", "Done"), (window) => window.press("work done")],
   "what a chat asks": [(page) => page.click("#right .job", "prices page"), (window) => go(window, "@claude/prices page")],
   "the menu of a chat": [(page) => page.click('#header button[aria-label^="What to do"]'), (window) => window.press("channel options")],
   "a message that waits": [(page) => page.click("#right .job", "test on phones"), (window) => go(window, "@helper/test on phones")],

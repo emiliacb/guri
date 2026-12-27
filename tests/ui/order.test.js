@@ -1,5 +1,5 @@
 /** The order of the conversations in the sidebar, in the page, in the terminal and in the window: with the mouse and with the keys. */
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { createDesktop } from "../desktop.js";
@@ -122,40 +122,67 @@ test("in the terminal the favorites are ordered with the mouse and with the keys
   await terminal.press("\r", "\x1b");
 });
 
-test.skipIf(!findProgram())("in the window the mouse does it too, and a click still opens", async () => {
-  await reset();
+describe.skipIf(!findProgram())("in the window", () => {
   const desktop = createDesktop(guri, undefined, ["1000", "700"]);
-  await desktop.open();
-  await desktop.login();
-  await desktop.sees("website");
-  const keys = Object.fromEntries(["guri", "ana", "helper"].map((name) => [name, guri.enter(`@${name}`, "emilia")]));
-  const all = () => desktop.nodes().filter(({ key }) => /^row \d+$/.test(key ?? "")).map(({ key }) => Number(key.slice(4)));
-  const LINE = 32;
-  await until(() => all().length >= 6);
-  const links = () => desktop.nodes().filter(({ key }) => key?.startsWith("row link")).length;
-  const STEP = LINE + 2;
-  const yOf = (name) => 52 + links() * STEP + 8 + STEP + all().indexOf(keys[name]) * STEP + 12 + STEP + LINE / 2; // below guri, the links and the two titles
-  const title = () => yOf("guri") - STEP;
-  const pull = async (name, to, wait = 0) => {
-    const from = yOf(name);
-    await desktop.ask({ do: "down", x: 60, y: from });
-    await desktop.ask({ do: "move", x: 60, y: from + (to - from) / 2 });
-    await desktop.ask({ do: "move", x: 60, y: to });
-    if (wait) await until(() => desktop.nodes().some((node) => node.t === "icon" && node.name === "pin" && node.color === "accent"), "it can be let go");
-    if (wait && process.env.SHOTS) await desktop.ask({ picture: `${process.env.SHOTS}/window.png` });
-    await desktop.ask({ do: "up", x: 60, y: to });
-  };
-  await pull("helper", yOf("guri") - 4);
-  await isOrder("helper guri ana");
-  await desktop.press(`row ${keys.ana}`);
-  await until(() => desktop.said("title") === "@ana", () => desktop.said("title"));
-  await reset();
-  await Bun.sleep(300);
-  await desktop.ask({}); // or the rows would still be on their way
-  await pull("helper", title(), 600);
-  await isOrder("helper! guri ana");
-  await desktop.stop();
-  desktop.close();
+  const ids = (names) => names.map((name) => guri.channelId(name));
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  const rows = async () => all((await desktop.ask({ tree: true })).tree).filter(({ role }) => role === "button").map(({ name, bounds: [x, y, w, h] }) => ({ name, x: x + w / 2, y: y + h / 2 }));
+  /** Takes the row of that name to where another one is, a bit over its middle or below it. */
+  async function pull(name, other, by, at = 0) {
+    await until(async () => !(await desktop.ask({})).moves, "it is still");
+    const found = await rows();
+    const [{ x, y }, to] = [name, other].map((one) => found.filter((row) => row.name === one)[at]);
+    await desktop.ask({ do: "down", x, y });
+    await desktop.ask({ do: "move", x, y: y + (to.y - y) / 2 });
+    await desktop.ask({ do: "move", x, y: to.y + by });
+    if (process.env.SHOTS) await desktop.ask({ picture: `${process.env.SHOTS}/window-${name}-${at}.png` });
+    await desktop.ask({ do: "up", x, y: to.y + by });
+  }
+
+  beforeAll(async () => {
+    await reset();
+    for (const channel of ids(["sales", "website"])) guri.editChannel(channel, { favorite: false }, "emilia"); // each name is then in one row
+    await desktop.open();
+    await desktop.login();
+    await until(async () => (await rows()).some(({ name }) => name === "@helper"), desktop.shown);
+  }, 20_000);
+  afterAll(() => {
+    desktop.stop();
+    desktop.close();
+  });
+
+  test("the mouse orders the conversations too, and a click still opens", async () => {
+    await isOrder("guri ana helper");
+    await pull("@helper", "@guri", -4);
+    await isOrder("helper guri ana");
+    await pull("@helper", "@ana", 6);
+    await isOrder("guri ana helper");
+    await desktop.press(`row ${guri.enter("@ana", "emilia")}`);
+    await until(() => desktop.said("title") === "@ana", () => desktop.said("title"));
+  });
+
+  test("and the channels, which do not leave their part", async () => {
+    const channels = () => guri.channelsOf("emilia").map(({ path }) => path).filter((path) => ["sales", "website"].includes(path)).join(" ");
+    const [first, last] = channels().split(" ");
+    await pull(`#${last}`, `#${first}`, -4);
+    await until(() => channels() === `${last} ${first}`, channels);
+    await pull(`#${last}`, "@helper", 6);
+    await until(() => channels() === `${first} ${last}`, channels);
+    await isOrder("guri ana helper");
+  });
+
+  test("and the favorites", async () => {
+    const favorites = () => guri.config.sidebars.emilia.favorites;
+    const isKept = (names) => until(() => favorites().join() === ids(names).join(), () => `${favorites()} and not ${ids(names)}`);
+    for (const channel of ids(["sales", "website"])) guri.editChannel(channel, { favorite: true }, "emilia");
+    guri.onChange();
+    await until(async () => (await rows()).filter(({ name }) => name === "#website").length === 2, desktop.shown);
+    const kept = favorites().map((id) => id === ids(["sales"])[0] ? "sales" : "website");
+    await pull(`#${kept[1]}`, `#${kept[0]}`, -4);
+    await isKept(kept.toReversed());
+    await pull(`#${kept[1]}`, `#${kept[0]}`, 6);
+    await isKept(kept);
+  });
 });
 
 test("nothing failed in the page", () => expect(browser.errors).toEqual([]));

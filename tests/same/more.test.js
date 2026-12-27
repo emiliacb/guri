@@ -1,10 +1,9 @@
 /** The same as states.test.js, for what is seen less: what the keys choose, what went wrong, the questions of an agent, long conversations. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { addPlugin, addChats, provider } from "../setup.js";
-import { RUNS, all, clear, click, go, mouse, openBoth, press, section, wheel, write } from "./both.js";
+import { RUNS, all, clear, click, go, mouse, openBoth, press, section, view, wheel, write } from "./both.js";
 
 const down = (times) => press(...Array(times).fill("ArrowDown")), up = (times) => press(...Array(times).fill("ArrowUp"));
-const view = (name) => click("#left .view-link", name);
 /** Shows the page that is open in another mode, and gives the keys to its field. */
 const writes = (name) => [click(".mode"), click(".menu .item", name), press("e")];
 /** Goes from the field to the messages. */
@@ -88,7 +87,7 @@ const STATES = {
   "ten answers": job("ten"),
   "the eighth of ten answers": [...job("ten"), down(7)],
   "a question about what failed": job("broken"),
-  "a chat that waits": [go("sales"), click("#right .archive button", "To do"), click("#right .job .open", "waits")],
+  "a chat that waits": [go("sales"), click("#right .status .open", "To do"), click("#right .job .open", "waits")],
   "a chat that the keys chose": [go("sales"), press("ArrowRight"), down(1)],
   "another chat that the keys chose": [go("sales"), press("ArrowRight"), down(2)],
   "a card that the keys chose": [go("sales"), down(1)],
@@ -117,13 +116,13 @@ const STATES = {
   "a page that is written": [view("Wiki"), ...writes("Live preview")],
   "the source of a page": [view("Wiki"), ...writes("Source")],
   "the modes of a page": [view("Wiki"), click(".mode")],
-  "the first page, with what was opened and edited below": [view("Wiki"), click("#left .links .row .open", "Museums"), click("#left .view-link", "Wiki")],
-  "a page without anything": [view("Wiki"), click("#left .links .row .open", "Lisbon")],
-  "a page with headings": [view("Wiki"), click("#left .links .row .open", "Museums")],
-  "the last heading of a page": [view("Wiki"), click("#left .links .row .open", "Museums"), click("#left .links .row .open", "Money")],
+  "the first page, with what was opened and edited below": [view("Wiki"), click("#left .channel .open", "Museums"), view("Wiki")],
+  "a page without anything": [view("Wiki"), click("#left .channel .open", "Lisbon")],
+  "a page with headings": [view("Wiki"), click("#left .channel .open", "Museums")],
+  "the last heading of a page": [view("Wiki"), click("#left .channel .open", "Museums"), click("#left .channel .open", "Money")],
   "the pages that are found": [view("Wiki"), click("#header .find"), write("river")],
-  "the names of pages that fit": [view("Wiki"), click("#left .links .row .open", "Lisbon"), ...writes("Live preview"), write("See [[mus")],
-  "what changed in a page": [view("Wiki"), click("#left .view-link", "Wiki"), click(".part .changed"), click(".change .open")],
+  "the names of pages that fit": [view("Wiki"), click("#left .channel .open", "Lisbon"), ...writes("Live preview"), write("See [[mus")],
+  "what changed in a page": [view("Wiki"), view("Wiki"), click(".part .changed"), click(".change .open")],
   "a switch that is not on yet": [() => {
     const { run } = both.guri.paths.get("GET /settings");
     both.guri.paths.get("GET /settings").run = async (...given) => {

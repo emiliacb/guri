@@ -1,12 +1,13 @@
 //! Makes the elements of the trees that the plugin sends. The names that a node can have are in elements.js.
+mod sides;
+mod table;
+
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
 use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
 use rubric_window::{HAS_CORE, cards, field::{self, HasField}, options};
-
-mod table;
 
 use crate::chord::chord;
 use crate::drag;
@@ -42,6 +43,8 @@ struct Drawing<'a> {
 pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
     let dark = cx.system_dark();
     let width = cx.window_width();
+    ui.places.size.set([width, cx.window_size().1]);
+    ui.places.calm.set(cx.system_reduced_motion());
     if ui.width.replace(width) != width {
         say(json!({ "width": f64::from(width) }));
     }
@@ -205,6 +208,10 @@ impl Drawing<'_> {
         let size = number(node.get("size")).unwrap_or(14.0);
         let made = match string(node, "t") {
             "part" => self.part(string(node, "name")),
+            "sides" => return self.sides(node),
+            "places" => return self.places(node),
+            "start" => return self.start(node),
+            "tools" => return self.tools(node),
             "row" => rune::row(),
             "text" => match node.get("runs").and_then(Value::as_array) {
                 Some(runs) => self.runs(runs, size).font(self.font(node)),

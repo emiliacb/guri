@@ -83,6 +83,20 @@ test("a favorite stays in its part too, and the row that was opened is the one t
   expect(did.at(-1)).toBe('PATCH /sidebars {"favorite":4,"before":"6"}');
 });
 
+test("only one row is marked, also with the favorites in the other sidebar", () => {
+  const marked = () => ["left", "right"].map((where) => { const { rows, current } = sides.sidebar(where); return rows[current]?.id; });
+  run("left", "part favorites", "To the right sidebar");
+  sides.click("left", 6);
+  expect(marked()).toEqual([6, undefined]);
+  sides.click("right", "favorite 6");
+  expect(marked()).toEqual([undefined, "favorite 6"]);
+  sides.click("left", "part direct");
+  sides.click("left", 5);
+  sides.click("right", "favorite 6");
+  sides.click("left", "part channels");
+  expect(marked()).toEqual([undefined, "favorite 6"]);
+});
+
 test("Space takes a part, the arrows go through every spot, and Escape leaves it where it was", () => {
   sides.enter("left", "part direct");
   sides.press(" ");

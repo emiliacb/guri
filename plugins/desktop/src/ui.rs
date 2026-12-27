@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::rc::Rc;
 
+use crate::places::Places;
 use crate::{base64, draw};
 use rune::rune_json::{Value, json, parse_owned};
 use rubric_window::field::{self, HasField};
@@ -62,6 +63,8 @@ pub struct Ui {
     /// The ones of the previews, which the field draws too.
     previews: Rc<RefCell<HashMap<String, Image>>>,
     pub cache: Option<ImageCache>,
+    /// Where the parts of the sidebars are.
+    pub places: Places,
     pub light: HashMap<String, Color>,
     pub dark: HashMap<String, Color>,
     /// Whether the last thing that the person did was with a key: only then what the arrows chose has a ring.
@@ -168,7 +171,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, parts: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, near: false, over: String::new(), line: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), seen: [0.0; 2], held: None }
     }
 }
 
@@ -318,6 +321,10 @@ impl Ui {
                 "part" => {
                     let tree = message.get("tree").cloned().unwrap_or_default();
                     self.find_fields(&tree);
+                    if value.as_str() == Some("root") {
+                        self.places.hear(&tree, self.by_keys);
+                        tx.request_poll();
+                    }
                     self.parts.insert(value.as_str().unwrap_or("").to_string(), tree);
                     self.show_draft(HAS_CORE && self.parts.values().any(|tree| has_field(tree, DRAFT)));
                     self.gone.retain(|name, _| self.parts.values().any(|tree| has_field(tree, name)));

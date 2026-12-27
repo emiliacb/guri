@@ -257,7 +257,7 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
       group.rows.splice(at < 0 ? group.rows.length : at, 1, { id: NAMING, name: "", title: "", depth: group.rows[at]?.depth, naming: side.naming });
     }
     const rows = [...groups.flatMap((group) => [...group.heads, ...group.rows]), ...(where === "left" ? [person()] : [])];
-    const current = rows.indexOf(openIn(groups));
+    const current = rows.indexOf(openIn(groups, () => groupsAt(where === "left" ? "right" : "left", false)));
     const found = rows.findIndex(({ id }) => id === side?.id);
     const chosen = focused ? [found, current, 0].find((one) => one >= 0 && one < rows.length) ?? -1 : -1;
     return {
@@ -372,7 +372,8 @@ export function createSidebars({ app, go, edit, seek = () => {}, redraw = () => 
 
   /** What Right does: it shows what a row has inside, and then goes there. */
   function goInside(row) {
-    if (row.does) open(row);
+    if (row.apart === "part" && row.front && row.folded === false) side.id = nextStop(sidebar(side.where), 1);
+    else if (row.does) open(row);
     else if (!opened(row) && (row.more || row.header)) unfold(row, true);
     else if (row.more) side.id = sidebar(side.where).rows.find(({ parent }) => parent === row.id).id;
   }
