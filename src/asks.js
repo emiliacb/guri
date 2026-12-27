@@ -1,96 +1,36 @@
-/**
- * What the owner reads that a plugin can do, before the yes: a short line for each path of the core that one can ask for, in the order in
- * which they are said, first what spends money, runs, writes or replaces. The ones with null are only how a plugin works, and are not said.
- */
-export const ASKS = {
-  "model/ask": "spend your key with a model, as often as it wants",
-  "path/call": "do anything that your bots can do",
-  "bash/run": "run commands on the computer of the gateway",
-  "program/run": "run programs on the computer of the gateway",
-  "POST /messages": "write messages in your name",
-  "bridge/receive": "write messages of people from another service",
-  "later/save": "write in your name later, again and again",
-  "later/again": "send what others left for later, in their name",
-  "PATCH /messages/:id": "change messages, also the ones of others",
-  "chat/summary": "replace the sentence of a chat",
-  "own/keep": "replace the texts in its own channel",
-  "PATCH /channels/:channel": "rename and change your channels",
-  "POST /channels": "make channels, and start chats with agents",
-  "PUT /channels/:channel/members/:name": "add people and bots to channels",
-  "own/open": "add you to its channel, and make others inside it",
-  "POST /agents": "create bots and people",
-  "PATCH /agents/:name": "change who bots and people are",
-  "PATCH /config": "change the settings of every channel",
-  "config/save": "change the settings of a plugin",
-  "POST /channels/:channel/answers": "answer for you what agents ask",
-  "POST /channels/:channel/questions": "ask questions in chats",
-  "chat/ask": "ask you things in a chat",
-  "chat/done": "say that the goal of a chat is met",
-  "chat/failed": "say that the goal of a chat cannot be met",
-  "chat/wait": "make a chat wait until a time",
-  "POST /channels/:channel/archive": "archive chats, and stop them",
-  "DELETE /channels/:channel/turn": "stop what the bots are doing",
-  "later/stop": "stop what you left for later",
-  "DELETE /messages/:id": "take back your messages that no bot read",
-  "PUT /statuses/:name": "create and change statuses",
-  "DELETE /statuses/:name": "delete statuses",
-  "secret/save": "keep secrets for you or for the owner",
-  "PUT /agents/:name/accounts/:model": "connect accounts for you",
-  "DELETE /agents/:name/accounts/:model": "remove your accounts and secrets",
-  "login/link": "let an outside account log in as you",
-  "login/open": "log you in with an outside account",
-  "login/check": "check your password",
-  "DELETE /logins/:way": "end your logins with outside accounts",
-  "plugin/notice": "send notices to the owner",
-  "agent/forget": "make bots forget private conversations",
-  "agent/compact": "summarize what bots remember",
-  "agent/model": "change the model of a bot",
-  "secret/read": "read the secrets that it keeps",
-  "chat/read": "read the last messages of every chat that you can read",
-  "GET /messages": "read every message that you can read",
-  "GET /search": "search everything that you can read",
-  "message/read": "read the channels where a bot works",
-  "message/recall": "search old messages where a bot works",
-  "GET /messages/:id/log": "read the earlier versions of messages",
-  "GET /events": "follow everything that changes for you",
-  "own/read": "read the texts in its own channel",
-  "later/list": "see what people left for later",
-  "GET /channels": "see your channels and private conversations",
-  "GET /channels/:channel": "see one of your channels",
-  "GET /channels/:channel/log": "see the earlier changes of channels",
-  "GET /agents": "see the people and the bots",
-  "GET /agents/:name/log": "see the earlier changes of bots and people",
-  "agent/working": "see which bots are working, and where",
-  "GET /images/:name": "see the images in your messages",
-  "GET /config": "see the settings of this guri",
-  "GET /settings": "see your settings and accounts",
-  "GET /stickers": "see your stickers",
-  "POST /stickers": "add stickers to yours",
-  "DELETE /stickers/:name": "remove your stickers",
-  "POST /images": "save images",
-  "PUT /agents/:name/away": "choose where you are notified",
-  "PUT /channels/:channel/subscription": "change what you are notified of",
-  "PUT /keys": "change your shortcuts",
-  "agent/color": "change the color of names",
-  "session/quit": "close your screen",
-  "GET /health": null,
-  "GET /paths": null,
-  "GET /guides/:name": null,
-  "GET /statuses": null,
-  "PUT /screens/:screen": null,
-  "pass/keep": null,
-  "view/refresh": null,
-  "agent/machines/refresh": null,
-  "model/offered": null,
-};
+/** What the owner reads that a plugin can do, before the yes: only what spends, runs, writes, changes or deletes, in the order of the lines. */
+const SAYS = [
+  ["spend your key with a model, as often as it wants", "model/ask"],
+  ["do anything that your bots can do", "path/call"],
+  ["run commands on the computer of the gateway", "bash/run", "program/run"],
+  ["write messages, also in the name of others", "POST /messages", "bridge/receive", "later/save", "later/again"],
+  ["change and take back messages", "PATCH /messages/:id", "DELETE /messages/:id"],
+  ["replace the sentence of a chat", "chat/summary"],
+  ["replace the texts in its own channel", "own/keep"],
+  ["create and change channels, and who is in them", "POST /channels", "PATCH /channels/:channel", "PUT /channels/:channel/members/:name", "own/open"],
+  ["create and change bots and people", "POST /agents", "PATCH /agents/:name"],
+  ["ask, answer and end chats", "POST /channels/:channel/questions", "POST /channels/:channel/answers", "chat/ask", "chat/done", "chat/failed", "chat/wait"],
+  ["archive chats, and stop what was going on", "POST /channels/:channel/archive", "DELETE /channels/:channel/turn", "later/stop"],
+  ["change the settings of guri and of plugins", "PATCH /config", "config/save"],
+  ["create, change and delete statuses", "PUT /statuses/:name", "DELETE /statuses/:name"],
+  ["keep and remove your accounts and secrets", "secret/save", "PUT /agents/:name/accounts/:model", "DELETE /agents/:name/accounts/:model"],
+  ["log in with outside accounts, and check your password", "login/link", "login/open", "login/check", "DELETE /logins/:way"],
+  ["send notices to the owner", "plugin/notice"],
+  ["change what bots remember, their model and colors", "agent/forget", "agent/compact", "agent/model", "agent/color"],
+  ["add and remove stickers and images", "POST /stickers", "DELETE /stickers/:name", "POST /images"],
+  ["change your notices, shortcuts and screen", "PUT /agents/:name/away", "PUT /channels/:channel/subscription", "PUT /keys", "session/quit"],
+];
+/** The ones that are not said, as each GET: they only read, which the sentence before the list already says, or are how a plugin works. */
+export const QUIET = ["secret/read", "chat/read", "own/read", "message/read", "message/recall", "later/list", "agent/working", "model/offered", "pass/keep", "view/refresh", "agent/machines/refresh", "PUT /screens/:screen"];
+const LONGEST = 60; // characters of the help of a path of another plugin
 
-/** @param {import("./guri.js").Guri} guri @param {string[]} uses @returns {string[]} the paths of other plugins that can write are first, and the ones that only read are last */
+export const isSaid = (path) => SAYS.some(([, ...paths]) => paths.includes(path));
+
+/** @param {import("./guri.js").Guri} guri @param {string[]} uses @returns {string[]} the lines, with the ones of other plugins first: they can do anything */
 export function canOf(guri, uses) {
-  const others = uses.filter((path) => !Object.hasOwn(ASKS, path));
-  const saidBy = (paths) => paths.map((path) => guri.paths.get(path)?.help ?? path);
-  return [
-    ...saidBy(others.filter((path) => !path.startsWith("GET "))),
-    ...Object.entries(ASKS).filter(([path, says]) => says && uses.includes(path)).map(([, says]) => says),
-    ...saidBy(others.filter((path) => path.startsWith("GET "))),
-  ];
+  const others = uses.filter((path) => !path.startsWith("GET ") && !QUIET.includes(path) && !isSaid(path)).map((path) => {
+    const help = String(guri.paths.get(path)?.help ?? path).replace(/\s+/g, " ");
+    return help.length > LONGEST ? `${help.slice(0, LONGEST).trimEnd()}…` : help;
+  });
+  return [...others, ...SAYS.filter(([, ...paths]) => paths.some((path) => uses.includes(path))).map(([says]) => says)];
 }
