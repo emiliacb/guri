@@ -106,6 +106,14 @@ test("what a page said before is restored only when it is seen, and not over wha
   expect([saved, center.covers(), app.state.notice]).toEqual([["one"], false, expect.stringContaining("ana changed it before you")]);
 });
 
+test("the profile of whoever wrote a message covers the conversation, and the one of nobody does not open", () => {
+  center.openProfile("system");
+  expect(center.shown()).toBeUndefined();
+  center.openProfile("guri");
+  expect(center.shown()).toMatchObject({ kind: "profile", name: "guri", role: "Agent · one", about: expect.stringContaining("Ask an agent") });
+  expect([center.covers(), center.leave(), center.covers()]).toEqual([true, true, false]);
+});
+
 test("a link has its name without the spaces around it, and a code has none", () => {
   expect(linksIn("a [[ one ]] [x] [[two\n]] [[]]")).toEqual(["one"]);
   expect(linksIn("`[[a]]` [[b]] ``[[c]] ` [[d]]``\n```\n[[e]]\n```\n[[f]]")).toEqual(["b", "f"]);
