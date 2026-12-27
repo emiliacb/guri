@@ -68,7 +68,7 @@ function channelRow(app, item, { current, chosen, carried, marked, ground = "sid
   const look = current ? "selected" : "hover";
   const node = row({
     key: `row ${id}`, ...(!depth && { enter: "line" }), h: heightOf(item), pl: depth ? 14 : 8, radius: 8, wide: true, group: true, role: "button", label: title,
-    ...(!carried && { hover: look }), ...(current && { fill: look }), ...(chosen && { ring: true }), do: ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"], ...(!item.apart && { shifts: ["shift", id] }) }),
+    ...(!carried && { hover: look }), ...(current && { fill: look }), ...(chosen && { ring: true }), do: item.outline ? ["center", "follow", id] : ["row", id], ...(!item.empty && { alt: ["options", id, undefined, "left"], ...(!item.apart && { shifts: ["shift", id] }) }),
     ...(carried && { y: carried.by, fill: "raised", shadow: FLOATING }),
   },
   marked && col({ pin: marked === "before" ? [-1, 6, null, 6] : [null, 6, -1, 6], h: 2, radius: 1, fill: "accent" }),

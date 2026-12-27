@@ -291,6 +291,7 @@ export function createChat({ app, window, image, address, saved, save }) {
       navigation.open(id);
     },
     home: navigation.home,
+    adds: () => navigation.center.ask(),
     settings: () => settings.open(),
     set: (...what) => settings.act(...what),
     form: (...what) => form.act(...what),

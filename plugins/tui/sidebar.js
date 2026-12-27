@@ -145,7 +145,10 @@ export function sidebarRows({ tabs, onBar, note, failed, rows, path, current, ch
   const inner = width - 1;
   const below = place.below ??= {}; // where the archived ones are
   const items = rows.map((row, index) => {
-    if (row.naming) return { row, index, rows: [` ${lineRow(small, width - 3, row.naming.hint)} `] };
+    if (row.naming) {
+      const lines = `${"│ ".repeat(row.depth ?? 0)}`; // only the field of a page has a depth
+      return { row, index, rows: [` ${lines}${lineRow(small, width - 3 - lines.length, row.naming.hint)} `] };
+    }
     const isJob = row.part && !row.header;
     const color = isJob ? row.agent && colorOf(row.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;
     const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };

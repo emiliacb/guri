@@ -163,7 +163,9 @@ test("the pages are found by what they say", async () => {
 
 test("a chat that was asked for in a page is at its end until it is done", async () => {
   const chat = { agent: "guri", state: "working", step: "", result: "", since: Date.now() };
+  await value("window.loaded = true");
   addChats(guri, { "guri/emilia/hours": chat });
+  await until(() => value("!window.loaded && Boolean(window.settled)"), "the screen is loaded again, as the plugins are others");
   const child = guri.channelId("guri/emilia/hours");
   guri.dispatch({ channel: guri.channelId("wiki/lisbon trip/where to eat"), author: "guri", content: { text: "opened a chat", child } });
   await has(".wiki .goal-line", "Working now");
@@ -175,15 +177,15 @@ test("a chat that was asked for in a page is at its end until it is done", async
 test("the keys are in the page", async () => {
   const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
   await press("ArrowLeft"); // to the pages, which are at the left
-  await until(async () => { await press("ArrowDown"); return value('document.querySelector("#left .links .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
+  await until(async () => { await press("ArrowUp"); return value('document.querySelector("#left .links .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await control("o", 79);
   await until(() => value('Boolean(document.querySelector(".menu")?.innerText.startsWith("Lisbon trip"))'), "the options of the chosen one");
   await click(".menu .item", "Rename…");
-  await until(() => value('document.querySelector("#left .links .small")?.value === "lisbon trip"'), "its name");
+  await until(() => value('document.querySelector("#left .links .small")?.value === "Lisbon trip"'), "its name");
   await press("Escape");
   await gone("#left .links .small");
   await press("ArrowLeft");
-  await until(async () => { await press("ArrowDown"); return value('document.querySelector("#left .links .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
+  await until(async () => { await press("ArrowUp"); return value('document.querySelector("#left .links .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await press("Enter");
   await title("Lisbon trip");
   await until(async () => { await press("ArrowDown"); return value('Boolean(document.querySelector(".part.chosen"))'); }, "the text is chosen");
