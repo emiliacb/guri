@@ -11,6 +11,7 @@
 export const KEYS = {
   Anywhere: [
     { name: "search", keys: "main+k", does: "searches" },
+    { name: "home", keys: "main+g", does: "goes to the start screen" },
     { name: "above", keys: "alt+up", does: "goes to the conversation above" },
     { name: "below", keys: "alt+down", does: "goes to the conversation below" },
     { name: "waits-above", keys: "alt+shift+up", does: "goes to the one above that waits for you" },
@@ -46,6 +47,7 @@ export const KEYS = {
   Center: [
     { keys: "up down", does: "choose" },
     { keys: "left right", does: "go to another column, or on the tabs to another agent" },
+    { keys: "master", does: "takes a card, and the arrows move it to another column" },
     { keys: "enter", does: "opens" },
     { keys: "e", does: "changes a message" },
     { keys: "c", does: "copies it" },

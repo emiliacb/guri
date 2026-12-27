@@ -29,7 +29,7 @@ test("a task asks, is answered here, and ends", async () => {
   await key("enter");
   await sees("Which price?");
   await press("Board");
-  await until(() => inColumn("Needs attention").includes("people can buy"));
+  await until(() => inColumn("Blocked").includes("people can buy"));
 
   await press("page");
   await sees("It goes first.");
@@ -37,11 +37,11 @@ test("a task asks, is answered here, and ends", async () => {
   await until(() => !shown().includes("It goes first."));
   await sees("Year"); // the options are gone, so it is the answer
   await press("Board");
-  await until(() => inColumn("Working now").includes("people can buy"));
+  await until(() => inColumn("In progress").includes("people can buy"));
 
   wait.resolve([call("task/done", { result: "in page.html" })]);
-  await until(() => inColumn("Archived").includes("in page.html"));
-  expect(inColumn("Working now")).not.toContain("people can buy");
+  await until(() => inColumn("Done").includes("in page.html"));
+  expect(inColumn("In progress")).not.toContain("people can buy");
 
   await key("ctrl+x");
   for (let i = 0; i < 3; i++) await key("up");
@@ -55,12 +55,30 @@ test("one that failed says what went wrong, and is skipped", async () => {
   await write("@guri publish it");
   await key("enter");
   await press("Board");
-  await until(() => inColumn("Needs attention").includes("there is no server"));
+  await until(() => inColumn("Blocked").includes("there is no server"));
   await press("publish");
   await sees("Try again");
   await sees("Archive and skip it");
   await sees("What waits for it goes on without it");
   await key("2");
   await press("Board");
-  await until(() => inColumn("Archived").includes("publish"));
+  await until(() => !inColumn("Blocked").includes("publish"));
+  expect(inColumn("Done")).not.toContain("publish"); // it is archived
+});
+
+test("a card goes to another column with the mouse and with the keys, and starts nothing", async () => {
+  const nodes = (key) => desktop.nodes().find((node) => node.key === key);
+  const { carries } = desktop.nodes().find(({ carries, label }) => carries && label === "page");
+  const count = provider.requests.length;
+  await desktop.hear({ act: [...nodes("column To do").takes, carries] }); // what the program says when it is left there
+  await until(() => inColumn("To do").includes("people can buy"));
+  expect(inColumn("Done")).not.toContain("people can buy");
+  await key("right");
+  await key("left");
+  await until(() => desktop.nodes().find((node) => node.key === `card ${carries}`).ring);
+  for (const name of ["m", "right", "right", "escape"]) await key(name);
+  expect(inColumn("To do")).toContain("people can buy");
+  for (const name of ["m", "right", "right", "enter"]) await key(name);
+  await until(() => inColumn("Blocked").includes("people can buy"));
+  expect(provider.requests).toHaveLength(count);
 });

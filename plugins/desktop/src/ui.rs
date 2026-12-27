@@ -30,6 +30,8 @@ pub struct Ui {
     pub by_keys: bool,
     /// Whether it said already that the mouse is over what it is over.
     pub near: bool,
+    /// The key of what would take what the mouse carries now.
+    pub over: String,
     /// The keys that the plugin takes before the field does, with what to say for each one.
     pub keys: Value,
     pub handle: Option<AppHandle<Ui>>,

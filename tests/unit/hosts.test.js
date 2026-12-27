@@ -168,18 +168,18 @@ test("a bot that is somewhere else does not change what is asked for in the comp
   expect(guri.find("m.id = ?", id)[0].content.text).toBe("@guri hello");
 });
 
-test("the result of a task goes back to where it was opened, and what a person writes in it goes on where it is", async () => {
+test("what a task sends goes back to where it was opened, and what is written in it goes on where it is", async () => {
   createFar();
-  provider.at = { "guri/emilia/one": [[["bash", { command: "in the task" }]], [["call", { path: "task/done", input: "{}" }]], "done", [["bash", { command: "again" }]], "done"] };
-  provider.answers = [[["call", { path: "POST /tasks", input: JSON.stringify({ goal: "it is done", text: "do it", name: "one", host: "far" }) }]], "sent", [["bash", { command: `touch ${mark()}` }]], "thanks"];
+  provider.at = { "guri/emilia/one": [[["bash", { command: "in the task" }]], [["call", { path: "POST /messages", input: JSON.stringify({ channel: "guri/emilia", text: "look at it" }) }]], "sent", [["bash", { command: "more" }]], "done", [["bash", { command: "again" }]], "done"] };
+  provider.answers = [[["call", { path: "POST /tasks", input: JSON.stringify({ goal: "it is done", text: "do it", name: "one", host: "far" }) }]], "sent", [["bash", { command: `touch ${mark()}` }]], [["call", { path: "POST /messages", input: JSON.stringify({ channel: "guri/emilia/one", text: "go on" }) }]], "sent"];
   await post("do it", "here", "emilia", "guri/emilia");
   await until(() => existsSync(mark()));
   await settle(guri);
-  expect(ran).toEqual(["guri emilia in the task"]);
+  expect(ran).toEqual(["guri emilia in the task", "guri emilia more"]);
   setHost("here");
   await post("once more", undefined, "emilia", "guri/emilia/one");
   await settle(guri);
-  expect(ran).toEqual(["guri emilia in the task", "guri emilia again"]);
+  expect(ran).toEqual(["guri emilia in the task", "guri emilia more", "guri emilia again"]);
 });
 
 test("the settings have it, and what screens get says it, only when there is something to choose", async () => {

@@ -46,7 +46,7 @@ test("the tasks are at the right by their part, and not with the conversations",
   for (const key of ["down", "up", "right", "left"]) sides.press(key);
   expect(sides.where()).toBe("right");
   sides.close();
-  app.known.push(...withGoals({ id: 7, name: "@guri/publish it", usual: "all", task: task("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", task: task("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", task: task("guri", "done", { result: "ready" }) }));
+  app.known.push(...withGoals({ id: 7, name: "@guri/publish it", usual: "all", task: task("guri", "waiting", { step: "Not started" }) }, { id: 8, name: "@claude/prices", usual: "all", task: task("claude", "needs", { needs: { text: "Which one?" } }) }, { id: 9, name: "@guri/texts", usual: "all", task: task("guri", "archived", { result: "ready" }) }));
   expect(titles()).toEqual(["Board", "Wiki", "#sales", "#zoo", "@ana", "@guri", "Go to or create…", "emilia"]);
   expect(titles("right")).toEqual(["prices", "publish it", "Archived"]);
   app.fresh.add(7);
@@ -84,10 +84,10 @@ test("the next conversation is the one below, and the next one that waits can be
 });
 
 test("a task can be stopped while it works, and archived until it is", () => {
-  app.known.push(...withGoals(...["working", "waiting", "done"].map((state, i) => ({ id: 7 + i, name: `@guri/${state}`, usual: "all", task: task("guri", state) }))));
+  app.known.push(...withGoals(...["working", "waiting", "done", "archived"].map((state, i) => ({ id: 7 + i, name: `@guri/${state}`, usual: "all", task: task("guri", state) }))));
   const about = (id) => sides.options("right", id).flat().map(({ title }) => title).filter((title) => /it$/.test(title));
   sides.click("right", "/archived");
-  expect([7, 8, 9].map(about)).toEqual([["Stop it", "Archive it"], ["Archive it"], []]);
+  expect([7, 8, 9, 10].map(about)).toEqual([["Stop it", "Archive it"], ["Archive it"], ["Archive it"], []]);
   for (const { is, run } of sides.options("right", 7).flat()) if (["stop", "archive"].includes(is)) run();
   expect(did).toEqual(['DELETE /channels/:channel/turn {"channel":7}', 'POST /channels/:channel/archive {"channel":7}']);
   expect(sides.options("right", "/archived").flat().map(({ title }) => title)).toEqual(["Fold"]);

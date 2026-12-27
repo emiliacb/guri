@@ -38,8 +38,8 @@ const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text
   return [{ id, title: line(title), name: line(title), text: line(text), status: line(status) || undefined, actions: actionsOf(actions), parent }, ...rowsOf(inside, id)];
 });
 
-const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [] }) => ({
-  title: line(title),
+const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [], drop }) => ({
+  title: line(title), drop,
   cards: listed(cards, "cards").map(({ id, title: name, text, note, agent, mark, since, live, actions }) => {
     if (id === undefined || !line(name)) throw new Error("each card needs an id and a title");
     return { id, title: line(name), text: line(text), note: line(note), agent, mark: Boolean(mark), since, live: Boolean(live), actions: actionsOf(actions) };
