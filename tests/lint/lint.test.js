@@ -97,6 +97,7 @@ const ON_PURPOSE = {
   "preview still: tui": "the terminal draws no pictures",
   "offers adds: wui": "the browser has its own menus for what adds",
   "offers modes: wui": "the browser has every mode, which is what there is without it",
+  "offers readPicture: wui,desktop": "they open the picker of files of the system, and a terminal takes the path of one",
 };
 /** What is missing today. A line goes when its screen has it. */
 const MISSING = {
