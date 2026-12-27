@@ -28,15 +28,30 @@ export function masterOf(dir) {
   return Buffer.from(readFileSync(keyFile(dir), "utf8").trim(), "base64");
 }
 
+/** The bucket as the settings say it, with the key that opens the records, and `soon`, which gives up on a request: Bun's client has no limit of time. */
+export function bucketOf({ settings, key, dir, wait = REQUEST_MS }) {
+  const { endpoint, bucket, access_key_id: accessKeyId, region } = settings;
+  const s3 = new Bun.S3Client({ endpoint, bucket, accessKeyId, secretAccessKey: key, region });
+  const soon = (promise) => Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error("the bucket does not answer")), wait).unref())]);
+  return { s3, soon, master: masterOf(dir) };
+}
+
+/** Runs machine.js in the computer and reads its answer. */
+export async function inMachine(run, what, values) {
+  const { code, output, errors = "" } = await run({ command: ["node", "-e", MACHINE], input: JSON.stringify({ what, ...values }), seconds: SECONDS });
+  let answer;
+  try { answer = JSON.parse(output); } catch { throw new Error(`the program of the copy ended with code ${code}: ${errors.slice(-200)}`); }
+  if (answer.error) throw new Error(answer.error);
+  return answer;
+}
+
 /**
  * @param {{ settings: { endpoint: string, bucket: string, access_key_id: string, region?: string, pause?: boolean }, key: string, dir: string,
  *   part?: number, limit?: number, wait?: number, skel?: string, run: (program: { command: string[], input: string, seconds: number }) => Promise<{ code?: number, output: string, errors?: string }> }} options `run` runs a program in the computer
  */
 export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, wait = REQUEST_MS, skel = "/etc/skel" }) {
-  const { endpoint, bucket, access_key_id: accessKeyId, region, pause = true } = settings;
-  const s3 = new Bun.S3Client({ endpoint, bucket, accessKeyId, secretAccessKey: key, region });
-  const master = masterOf(dir);
-  const soon = (promise) => Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error("the bucket does not answer")), wait).unref())]);
+  const { pause = true } = settings;
+  const { s3, soon, master } = bucketOf({ settings, key, dir, wait });
   const folderOf = ({ bot, channel, starter, person }) => createHmac("sha256", master).update(`${bot}/${channel}/${starter ?? person}`).digest("hex").slice(0, 32);
 
   const cipher = () => crypto.subtle.importKey("raw", master, "AES-GCM", false, ["encrypt", "decrypt"]);
@@ -71,13 +86,7 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
     }
   }
 
-  async function machine(what, values) {
-    const { code, output, errors = "" } = await run({ command: ["node", "-e", MACHINE], input: JSON.stringify({ what, ...values }), seconds: SECONDS });
-    let answer;
-    try { answer = JSON.parse(output); } catch { throw new Error(`the program of the copy ended with code ${code}: ${errors.slice(-200)}`); }
-    if (answer.error) throw new Error(answer.error);
-    return answer;
-  }
+  const machine = (what, values) => inMachine(run, what, values);
 
   const partsOf = (pack, count, method) => Array.from({ length: count }, (_, n) => s3.presign(`${pack.name}/${n}`, { method, expiresIn: ADDRESS_S }));
 
@@ -193,7 +202,9 @@ export async function run(program, who) {
   }
 }
 
-/** GET /files, in the settings of the owner. */
+export { list, share, unshare } from "./shares.js";
+
+/** GET /files/settings */
 export function settings(_, { dir }) {
   masterOf(dir);
   return { title: "Files", options: [{ name: "key", type: "text", title: "The key of the copies", value: keyFile(dir), help: "The copies of the computers open only with this file. Keep another copy of it apart: without it they do not open, and nobody can make it again" }] };

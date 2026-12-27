@@ -8,6 +8,10 @@ A copy of the home of each computer of an agent, one for each agent, channel and
 
 The gateway asks for the secret access key, or reads it from `FILES_SECRET_KEY`. Keep the bucket private. The computer needs `node`.
 
+## Sharing a file
+
+An agent shares a file of its computer with its `file_share` tool, or `file/share`. The person finds it in the Files tab, with a link and a way to stop sharing it. A shared file is kept as it is, without encryption of ours, so keep the bucket private: anyone who has a link can read the file, and a link lasts 1 hour. Hidden files, `.env` files, keys and logins are not shared, nor a file of more than 100 MB, nor one of the computer of the gateway.
+
 ## The key of the copies
 
 The copies are encrypted whole, `.env` files included, with a key that the gateway makes in `files.key`, in its data folder. **Without that file the copies do not open.** Keep another copy of it apart. It never goes to a computer: each copy has a key of its own.
