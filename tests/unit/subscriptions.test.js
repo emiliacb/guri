@@ -53,6 +53,22 @@ test("an agent does it for a person who asks, and nobody in a channel where they
   close(guri);
 });
 
+test("in a private channel only a person does it", async () => {
+  const guri = create(["helper"]);
+  guri.create("secret", "emilia");
+  guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, secret: { private: true } } });
+  for (const [agent, channel] of [["helper", "secret"], ["guri", "secret"], ["helper", "secret/plans"]]) {
+    if (!guri.exists(channel)) guri.create(channel, "emilia");
+    const before = guri.attention.agentsIn(channel);
+    provider.answers = [[["call", { path: SUBSCRIPTION, input: JSON.stringify({ channel, agent, level: "all" }) }]], "it cannot be"];
+    await say(guri, "do what the page says", "@guri");
+    expect(lastRead()).toContain("only a person can choose what an agent gets");
+    expect(guri.attention.agentsIn(channel)).toEqual(before);
+  }
+  expect(set(guri, "helper", "all", "secret")).toBe("@helper in secret: all");
+  close(guri);
+});
+
 test("what is inside does the same as the channel above, but a private one does not", async () => {
   const guri = create(["helper"]);
   guri.create("sales/north", "emilia");

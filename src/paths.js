@@ -438,7 +438,7 @@ export function createPaths(guri) {
     "GET /channels/:channel/log": { by: "person bot", params: ["channel"], help: "what a channel had before each change, oldest first, with who made it", call: "{channel}: what a channel had before each change.", run: ({ channel }, who) => guri.logOf("channels", channelOf(channel, who)) },
     "PUT /channels/:channel/subscription": {
       by: "person bot", params: ["channel?", "agent?", "level?"], help: "choose what you are notified of in a channel and in the ones inside it: all, mentions, which is when somebody names you or a bot answers you, or nothing, which only counts. Empty for the usual one. With agent, which messages that agent gets there, for everybody: all, mentions, which is what a new one has, or nothing",
-      call: '{channel?, agent?, level}: chooses what the person who asks is notified of in a channel and in the ones inside it, only for them: all, mentions, which is when they are named or a bot answers them, nothing, or "" for the usual one. With agent it subscribes that agent, or you, for everybody: it gets all the messages, the ones that name it with mentions, which is what it has without a level, or nothing.',
+      call: '{channel?, agent?, level}: chooses what the person who asks is notified of in a channel and in the ones inside it, only for them: all, mentions, which is when they are named or a bot answers them, nothing, or "" for the usual one. With agent it subscribes that agent, or you, for everybody: it gets all the messages, the ones that name it with mentions, which is what it has without a level, or nothing. In a private channel only a person does it, in its options.',
       run({ channel, agent, level }, who) {
         needPerson(who);
         const id = channelOf(channel, who);
@@ -450,6 +450,7 @@ export function createPaths(guri) {
         const name = nameOf(agent);
         if (!guri.agent(name)?.model) throw new Fatal(`there is no bot called ${name}`, 404);
         if (guri.pair(path)) throw new Fatal("in a private conversation its agent gets everything", 400);
+        if (who.tool && guri.isPrivate(path)) throw new Fatal("in a private channel only a person can choose what an agent gets, in its options", 403); // what the agent read could have asked for it
         guri.attention.setLevel(name, id, level ?? "mentions");
         return `@${name} in ${path}: ${guri.attention.agentsIn(path)[name]}`;
       },
