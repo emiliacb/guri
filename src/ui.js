@@ -168,7 +168,7 @@ export function createApp(where, { state, quit }) {
       const { messages } = threads.get(data.channel) ?? {};
       if (data.gone) taken.add(data.id);
       if (data.gone) messages?.delete(data.id);
-      else messages?.set(data.id, data);
+      else if (messages && (!messages.size || data.id >= Math.min(...messages.keys()))) messages.set(data.id, data); // one before all that is loaded would leave a gap, and reach() would stop at it
       alerts.add(data);
     } else if (data.gone) {
       rows[event]?.delete(data.id);

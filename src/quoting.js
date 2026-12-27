@@ -2,8 +2,11 @@
 import { plainText } from "./markdown.js";
 import { byId } from "./view.js";
 
-/** What is seen of the message that another one quotes, in a line. */
-export const quotedText = ({ text }) => text === undefined ? "This message is not available" : plainText(text.replace(/\[image [^\]]*\]/g, "(image)")) || "…";
+/** What is seen of a message where there is only room for a line. */
+export const previewOf = (text) => plainText(text.replace(/\[image [^\]]*\]/g, "[image]"));
+
+/** What is seen of the message that another one quotes. */
+export const quotedText = ({ text }) => text === undefined ? "This message is not available" : previewOf(text) || "…";
 
 /** Who wrote the one that is answered, over the field. */
 export const answeredIn = ({ author, thread }, sign = "") => `${thread ? "Thread · " : ""}${sign}${author}`;

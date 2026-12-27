@@ -1,8 +1,11 @@
 /** A person answers one message: it is quoted by its id, and who reads it gets what it says now. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { join } from "node:path";
 import { Guri } from "../../src/guri.js";
 import { seenBy } from "../../src/rows.js";
-import { client, close, createGateway, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
+import { SOCKET } from "../../src/server.js";
+import { createApp } from "../../src/ui.js";
+import { PASSWORD, client, close, createGateway, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
 
 const last = (guri, where = "TRUE") => guri.find(`m.content ->> '$.text' IS NOT NULL AND (${where})`).at(-1);
 const quote = async (guri, text, id, channel = "guri/emilia", author = "emilia") => {
@@ -154,4 +157,25 @@ test("only a message of that channel that can be read there is quoted", async ()
   const child = await emilia.ask("POST /channels", { channel: "terminal/trip" });
   const card = guri.find("m.content ->> '$.child' = ?", child.join)[0];
   await expect(emilia.ask("POST /messages", { channel: "terminal", text: "no", quote: card.id })).rejects.toMatchObject({ status: 404 });
+});
+
+test("a screen ignores the change of a message older than all that it has loaded", async () => {
+  guri.join("@ana", "emilia");
+  const channel = guri.channelId(guri.channelPath(guri.enter("@ana", "emilia")));
+  const send = (text) => guri.dispatch({ channel, author: "ana", content: { text } });
+  const app = createApp({ unix: join(guri.dir, SOCKET) }, { state: {}, quit() {} });
+  await app.login({ name: "emilia", password: PASSWORD });
+  const texts = () => app.messages(channel).map(({ content }) => content.text);
+  app.messages(channel); // loads it while it is empty
+  const old = send("old");
+  await until(() => texts().length === 1); // nothing loaded: what arrives is kept
+  for (let n = 0; n < 500; n++) send(`m${n}`); // an answer has 500
+  const again = createApp({ unix: join(guri.dir, SOCKET) }, { state: {}, quit() {} });
+  await again.login({ name: "emilia", password: PASSWORD });
+  const loaded = () => again.messages(channel).map(({ content }) => content.text);
+  await until(() => loaded().length === 500);
+  guri.edit(old, { text: "changed", from: 1, by: "ana" });
+  send("last");
+  await until(() => loaded().at(-1) === "last");
+  expect(loaded()).not.toContain("changed");
 });
