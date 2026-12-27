@@ -28,6 +28,15 @@ export function createWriter(on) {
     } catch ({ message }) { on.fail(`pages can only be read here: ${message}`); }
   }
 
+  /** Until it had the keys there is no cursor, so what is given goes to the end. */
+  function placeCursor() {
+    if (now.hadKeys) return;
+    const { note } = now.editor;
+    const end = note.byteOf({ line: note.lines.length - 1, at: note.lines.at(-1).text.length });
+    now.hadKeys = true;
+    now.editor.select(end, end);
+  }
+
   document.addEventListener("selectionchange", () => { if (now?.editor && document.activeElement === now.root) on.redraw(); });
 
   return {
@@ -48,9 +57,11 @@ export function createWriter(on) {
         event.preventDefault();
         if (now.editor) this.format(event.detail);
       });
+      const mine = { root, marks };
+      root.addEventListener("focus", () => { mine.hadKeys = true; });
       for (const event of ["focus", "blur"]) root.addEventListener(event, on.redraw);
       place.replaceChildren(root);
-      now = { root, marks };
+      now = mine;
       make(now, text);
     },
     close() {
@@ -65,16 +76,19 @@ export function createWriter(on) {
     start: () => now.root.focus({ preventScroll: true }),
     /** Gives the keys back, with what was selected. */
     focus() {
+      if (!now?.editor || document.activeElement === now.root) return;
+      placeCursor();
       const { anchor, head } = now.editor.note;
-      if (document.activeElement === now.root) return;
       now.root.focus({ preventScroll: true });
       now.editor.select(anchor, head); // the browser would go to its start
     },
     format(name) {
+      if (!now?.editor) return;
+      placeCursor();
       now.editor.format(name);
       on.redraw();
     },
-    now: () => now.editor.now,
+    now: () => now?.editor && now.hadKeys ? now.editor.now : [],
     isReady: () => Boolean(now?.editor),
     hasKeys: () => Boolean(now) && document.activeElement === now.root,
     text: () => now.editor.note.text,

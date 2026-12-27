@@ -332,6 +332,10 @@ impl Ui {
                     self.shows_draft = shown;
                 },
                 "format" if HAS_CORE => { field::format(self, value.as_str().unwrap_or(""), tx); }
+                "end" if HAS_CORE => {
+                    let end = plain(&self.note).len();
+                    self.note.note.select(end, end);
+                }
                 "marks" => self.note.shows_marks = value.as_bool() == Some(true),
                 "put" => if value.get("n").and_then(Value::as_u64) == Some(self.edits) {
                     let text = plain(&self.note);

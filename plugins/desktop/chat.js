@@ -60,7 +60,6 @@ export function createChat({ app, window, image, address, saved, save }) {
   const images = createImages(app, window, address, image);
   const keys = createKeys({ app, navigation, field, window });
   const menu = createMenu({ redraw, focus(key) { focus = key; } });
-  const format = createFormat({ window, menu, focus(key) { focus = key; } });
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; } });
   const stickers = createStickers({ app, window, form, send(words) {
@@ -70,6 +69,7 @@ export function createChat({ app, window, image, address, saved, save }) {
   const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
   const writer = createWriter({ window, focus(key) { focus = key; }, within: () => pageKey(state.channel) });
+  const format = createFormat({ window, menu, writer, focus(key) { focus = key; } });
   const writing = createWriting({ app, center: navigation.center, field: writer, redraw });
   const center = createCenter({ app, window, navigation, menu, form, format, edits, writing, previews, redraw });
   const unfolded = new Set(); // the groups of chats whose chats are seen

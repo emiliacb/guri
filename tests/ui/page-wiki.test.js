@@ -285,26 +285,21 @@ test("[[ completes the name of a page, with the keys and with the mouse", async 
   await has(".part .page-link:not(.missing)", "Prices");
 });
 
-/** Where the title and the first line of the page are, without the height of the bar over it, how that line looks, and what has a frame around the field. */
+/** Where the title and the first line of the page are, how that line looks, and what has a frame around the field. */
 const seen = () => value(`(() => {
   const area = document.querySelector(".part.writable .rubric");
   const line = area?.querySelector(":scope > div > div") ?? document.querySelector(".part .text p");
   const box = (one) => (({ x, y, width }) => [x, y, width])(one.getBoundingClientRect());
   const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, color } = getComputedStyle(line);
-  const bar = document.querySelector(".page-bar");
-  const { marginTop, marginBottom } = getComputedStyle(bar);
-  const { display, rowGap } = getComputedStyle(bar.parentElement);
-  const [x, y, width] = box(line);
-  const top = bar.offsetHeight && bar.offsetHeight + parseFloat(marginTop) + parseFloat(marginBottom) + (display === "flex" ? parseFloat(rowGap) : 0);
   const frames = [];
   for (let one = area; one?.closest(".part"); one = one.parentElement) {
     const { outlineStyle, boxShadow, borderWidth, backgroundColor } = getComputedStyle(one);
     if (outlineStyle !== "none" || boxShadow !== "none" || borderWidth !== "0px" || backgroundColor !== "rgba(0, 0, 0, 0)") frames.push(one.className || one.localName);
   }
-  return { title: box(document.querySelector(".wiki h1")), line: [x, y - top, width], look: { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, color }, frames };
+  return { title: box(document.querySelector(".wiki h1")), line: box(line), look: { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing, color }, frames };
 })()`);
 
-test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read, under the bar, in a window of %d", async (width, height) => {
+test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read, in a window of %d", async (width, height) => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); // the pages are in a drawer in a narrow window
   const name = `${width} ${"places to see near the river ".repeat(3)}`.slice(0, 80).trim();
   const { join: channel } = await guri.call("POST /wiki/pages", { name, text: "The first night is near the river. ".repeat(9).trim() }, { person: "emilia" });

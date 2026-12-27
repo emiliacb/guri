@@ -6,6 +6,9 @@ import { linesOf } from "./chats.js";
 import { said } from "./views.js";
 import { NOTE } from "./writer.js";
 
+/** How high the bar of the formats is. In Preview its room stays, so the text is in the same place when somebody writes. */
+export const BAR = 38;
+
 /** Of what scrolls around a page. */
 export const pageKey = (channel) => `page of ${channel}`;
 
@@ -57,6 +60,6 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   ];
   // Where it can be written its title does not scroll, so Save is always seen.
   const center = written?.isOpen ? col({ grow: 1, basis: 0, tall: true, pt: 28 }, row({ px: 8, wide: true }, top), bar && row({ px: 8, pt: 8, wide: true }, bar()), col({ key, scroll: "y", grow: 1, basis: 0, wide: true, px: 8, pb: 40 }, restore, words, below), lateNode(NOTE, written))
-    : col({ key, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: 28, pb: 40 }, here && col({ wide: true, together: true }, top, restore, words, below));
+    : col({ key, scroll: "y", grow: 1, basis: 0, tall: true, px: 8, pt: 28, pb: 40 }, here && col({ wide: true, together: true }, top, bar && col({ h: BAR + 8 }), restore, words, below));
   return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 12 }, row({ middle: false, grow: 1, maxw: 776, tall: true }, center));
 }

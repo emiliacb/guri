@@ -7,10 +7,12 @@ export const NOTE = "note"; // its name, as in ui.rs
 export function createWriter({ window, focus, within }) {
   let isOpen = false;
   let hasKeys = false;
+  let hadKeys = false; // since it is open
 
   return {
     open(text, marks) {
       isOpen = true;
+      hadKeys = false;
       if (window.hasRubric) window.openNote(NOTE, text, marks, within());
       else window.write(NOTE, text);
     },
@@ -20,9 +22,15 @@ export function createWriter({ window, focus, within }) {
     },
     show: (marks) => window.send({ marks }),
     start() {
-      hasKeys = true;
+      hasKeys = hadKeys = true;
       focus(NOTE);
     },
+    /** Gives it the keys where the cursor was, or at the end if there was none. */
+    resume() {
+      if (!hadKeys) window.send({ end: NOTE });
+      this.start();
+    },
+    hadKeys: () => hadKeys,
     isReady: () => isOpen,
     hasKeys: () => hasKeys,
     text: () => window.field(NOTE).text,
@@ -41,6 +49,9 @@ export function createWriter({ window, focus, within }) {
       focus(NOTE);
     },
     /** The keys went to it, or away from it. */
-    keys(has) { hasKeys = isOpen && has; },
+    keys(has) {
+      hasKeys = isOpen && has;
+      hadKeys ||= hasKeys;
+    },
   };
 }

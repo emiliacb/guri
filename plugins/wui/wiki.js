@@ -97,7 +97,8 @@ export function createWiki(app, navigation, on) {
     top.querySelector(".saves").classList.toggle("needed", isHalf);
     top.querySelector(".mode span").textContent = center.modes.find(({ name }) => name === mode).title;
     top.firstChild.textContent = title;
-    if (isOpen) top.bar.update();
+    top.bar.node.classList.toggle("away", mode === "preview");
+    if (mode !== "preview") top.bar.update();
     body.message = message;
     if (!isOpen && isNew(body, "text", [content.text, content.images, pages.map(({ link }) => link)])) {
       text.replaceChildren(...messageNodes(app, content, previews));

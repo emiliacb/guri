@@ -131,9 +131,8 @@ export function followSelected(field) {
 
   function place(node) {
     const area = document.getElementById("field").getBoundingClientRect();
-    const all = [...getSelection().getRangeAt(0).getClientRects()].filter(({ width }) => width > 1);
-    const seen = all.filter(({ top, bottom }) => bottom > area.top && top < area.bottom);
-    if (!seen.length) return node.classList.toggle("away", all.length > 0);
+    const seen = [...getSelection().getRangeAt(0).getClientRects()].filter(({ width, top, bottom }) => width > 1 && bottom > area.top && top < area.bottom);
+    if (!seen.length) return node.classList.add("away");
     node.classList.remove("away");
     const [first, last] = [seen[0], seen.at(-1)];
     const over = Math.max(first.top, area.top) - node.offsetHeight - AWAY;
@@ -156,12 +155,15 @@ export function followSelected(field) {
       bar = undefined;
     }
     bar ??= make();
-    if (!bar.node.isConnected) (isOnPhone ? document.getElementById("tools") : document.body).append(bar.node);
+    if (!bar.node.isConnected) {
+      if (isOnPhone) document.getElementById("tools").append(bar.node);
+      else document.getElementById("field").after(bar.node); // where Tab goes next
+    }
     bar.update();
     if (!isOnPhone) place(bar.node);
   }
 
-  document.addEventListener("selectionchange", update);
+  for (const type of ["selectionchange", "focusin"]) document.addEventListener(type, update);
   addEventListener("pointerdown", ({ target }) => {
     selecting = field.has(target);
     if (selecting) update();

@@ -54,6 +54,20 @@ test("the short bar is only over what is selected in a message", async () => {
   await gone(".selected-bar");
 });
 
+test("the short bar is only where something is seen selected, and next to the field for the keyboard", async () => {
+  const isSeen = () => value('Boolean(document.querySelector(".selected-bar")?.checkVisibility({ visibilityProperty: true }))');
+  await put("water\n\nthe pots", 5, 6); // only a line break
+  await settled();
+  expect(await isSeen()).toBe(false);
+  await put("water the pots", 6, 9);
+  await until(isSeen, "the bar");
+  await press("Tab");
+  expect([await value("document.activeElement.ariaLabel"), await isSeen()]).toEqual(["Bold", true]);
+  await press("Tab");
+  await gone(".selected-bar");
+  expect(await value('Boolean(document.activeElement.closest("#tools"))')).toBe(true);
+});
+
 test("the rest is in a menu, which gives the keys and the selection back, and is undone at once", async () => {
   await put("water the pots", 6, 9);
   await click(".selected-bar [aria-haspopup]");
@@ -104,9 +118,10 @@ test("where nothing can be written there is no bar, and no key gives a format", 
 test("a page has all of them under its title while it is written, and they stay there", async () => {
   await click("#left .view-link .open", "Wiki");
   await has(".mode", "Preview");
-  expect(await value('document.querySelector(".page-bar").checkVisibility()')).toBe(false);
+  const isSeen = () => value('document.querySelector(".page-bar").checkVisibility({ visibilityProperty: true })');
+  expect(await isSeen()).toBe(false);
   await mode("Live preview");
-  await has(".page-bar");
+  await until(isSeen, "the bar is there before the text has the keys");
   await click(".writer > .rubric");
   await type("We take the hotel");
   await selectAll();
@@ -126,6 +141,13 @@ test("a page has all of them under its title while it is written, and they stay 
   }
   await click(".page-bar [aria-label=Tasks]");
   expect(await written()).toEndWith("line 38\n- [ ] line 39");
+  await click(".page-acts button", "Save");
+  await until(() => value('!document.querySelector(".saves.needed")'), "it is saved");
+  await mode("Preview");
+  await mode("Source");
+  await click(".page-bar [aria-label=Bold]"); // nobody had the cursor there yet
+  await type("last");
+  expect(await written()).toEndWith("- [ ] line 39**last**");
   const bar = await boxOf(".page-bar");
   expect(bar.top).toBeGreaterThan(0);
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", commands: ["moveToBeginningOfDocument"] });
@@ -156,7 +178,7 @@ test("on a phone all of them are over the keyboard, and the keys stay in the fie
     await click(`${bar} [aria-label="Preview of a link"]`);
   };
   await reach(".page-bar");
-  expect([await written(), await value('document.activeElement.matches(".writer > .rubric")')]).toEqual(["![]()", true]);
+  expect([(await written()).includes("![]()"), await value('document.activeElement.matches(".writer > .rubric")')]).toEqual([true, true]);
   expect(errors).toEqual([]);
 });
 
@@ -202,21 +224,18 @@ test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== 
   await push("Wiki");
   await push("mode");
   await push("Live preview");
-  await key("ctrl+x");
-  await key("enter");
-  const page = typed.note ?? "";
-  await ask({ do: "write", text: "the pots" });
-  await until(() => typed.note !== page, "the page has the keys");
-  const before = typed.note;
+  await until(() => bar("formats"), "the bar is there before the text has the keys");
+  const ends = (words) => until(() => typed.note?.split("\n").at(-1) === words, () => `${words}, and not ${typed.note}`);
+  await push("format quote"); // nobody had the cursor there yet, so it starts at the end
+  await ends("> - [ ] line 39");
+  await ask({ do: "write", text: "!" });
+  await ends("> - [ ] line 39!");
   await push("format list");
-  await until(() => typed.note !== before && bar("format list").checked, "it is a list");
-  await ask({ do: "write", text: "!" }); // a click on the bar leaves the keys where they were
-  await until(() => typed.note.includes("- ") && typed.note.includes("!"), () => typed.note);
+  await ends("> - line 39!");
   await push("format kind");
   await push("Small title");
-  await until(() => typed.note.includes("## "), () => typed.note);
-  await ask({ do: "write", text: "?" }); // and the menu gives them back
-  await until(() => typed.note.includes("?"), () => typed.note);
+  await ask({ do: "write", text: "?" }); // the menu gives the keys back too
+  await ends("> ## line 39!?");
   await push("mode");
   await push("Source");
   const signs = typed.note.split("**").length;
