@@ -1,8 +1,9 @@
 /** A message that is changed in its place, in a conversation and in a page. */
 import { canEdit, editedBy, halfOf, keepHalf, linksFor, saveText, tellUnsaved } from "guri/ui";
-import { col, longField, quietLink, text } from "./elements.js";
+import { col, lateNode, longField, pageField, quietLink, saveButtons, text } from "./elements.js";
 
 const FIELD = "edit";
+const WAYS = [["edit", "save"], ["edit", "cancel"]];
 
 /**
  * @param {{ app: any, window: any, redraw: () => void, focus: (key: string) => void, center: any }} options `center` is the one of the navigation
@@ -77,6 +78,8 @@ export function createEdits({ app, window, redraw, focus, center }) {
     },
   };
 
+  const fieldOf = () => ({ value: now.text, size: 15, problem: now.problem, fits: fits().items, chosen });
+
   return {
     isOpen: () => Boolean(now),
     now: () => now,
@@ -95,11 +98,12 @@ export function createEdits({ app, window, redraw, focus, center }) {
     },
     act: (what, ...given) => does[what]?.(...given),
     wrote() { [chosen, hidden] = [0, false]; },
-    /** The field in the place of the message, or nothing if it is not being changed. `room` is for a longer one, as longField() says. */
-    formOf({ id }, room) {
-      if (now?.id !== id) return undefined;
-      return col({ wide: true, pt: 4 }, longField(FIELD, { label: now.title ?? `What ${now.author} wrote`, value: now.text, size: 15, line: 22.5, problem: now.problem, fits: fits().items, chosen, ...room }, ["edit", "save"], ["edit", "cancel"]));
+    /** The field in the place of the message, or nothing if it is not being changed. */
+    formOf({ id }) {
+      return now?.id === id ? col({ wide: true, pt: 4 }, longField(FIELD, { ...fieldOf(), label: `What ${now.author} wrote`, line: 22.5 }, ...WAYS)) : undefined;
     },
+    /** The parts of a page that is written. */
+    pageForm: () => ({ field: pageField(FIELD, { ...fieldOf(), label: now.title, line: 24 }, ...WAYS), buttons: saveButtons(...WAYS), late: lateNode(FIELD, fieldOf()) }),
     /** Who changed it, which opens what it said before. */
     linkOf({ id, edited }, size = 12) {
       if (!edited) return undefined;

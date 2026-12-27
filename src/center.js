@@ -164,7 +164,7 @@ export function createCenter({ app, changes, act, edit, go, seek, change, pickFr
   const stopsIn = ({ title, text, body, outline, tasks, lists }) => [
     ...outline.map((_, i) => stop(`heading ${i}`, "goes to it", () => { at = `heading ${i}`; })),
     { id: TEXT, message: text, does: [
-      { title: body.text ? "changes the page" : "writes the page", key: "e", run: () => change(text) },
+      { title: "edits", key: "e", run: () => change(text) },
       body.text && { title: "copies it", key: "c", run: () => copy(body.text) },
       body.edited && { title: "shows its changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: body.id }, now: body.text, title: `Changes of ${title}`, restore: (before) => restore(text, before) }) },
     ].filter(Boolean) },
