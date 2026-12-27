@@ -54,7 +54,7 @@ export function createNavigation({ app, field, cards, copier, redraw, whole, key
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, redraw, whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
+    app, go, edit, redraw, peek: (channel) => peek(channel), whole, shortcuts, seek, ...(whole && { view: (path) => center.open(path), askPage: (options) => center.ask(options), changes, log: (place) => center.openLog(place) }),
     mine: () => [...(openSettings ? [[{ title: "Settings", run: () => openSettings() }]] : []), [{ title: "Log out", run: app.quit }]],
   });
   const quoting = createQuoting({ app });

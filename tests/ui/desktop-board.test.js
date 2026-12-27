@@ -88,6 +88,7 @@ test("one that waits for a time is in Blocked and in Waiting, with its time", as
   await press("#terminal");
   await write("@guri send it");
   await key("enter");
+  await press("work waiting");
   await sees("Waiting until 31 Jan");
   await press("Board");
   await until(() => /mail.*Waiting until 31 Jan/.test(inColumn("Blocked")));

@@ -6,8 +6,9 @@ import { when } from "./thread.js";
 import { byId, line, titleOf } from "./view.js";
 
 /** The parts by the state of what is in them, in their order. */
-export const PARTS = { needs: "Needs attention", working: "Working now", stopped: "Stopped", todo: "To do", waiting: "Waiting", goals: "Goals", done: "Done", archived: "Archived" };
-const ARCHIVED = "/archived"; // the row that folds them
+export const PARTS = { needs: "Needs attention", working: "Working now", stopped: "Stopped", goals: "Goals", todo: "To do", waiting: "Waiting", done: "Done", archived: "Archived" };
+/** The ones that are below a row that folds them, because nothing has to be done with what they have. */
+const FOLDED = ["todo", "waiting", "done", "archived"];
 
 export const hasTask = ({ task }) => Boolean(task);
 export const hasGoal = ({ name, goal }) => Boolean(goal) && name.includes("/");
@@ -84,12 +85,12 @@ const titleIn = ({ name }) => name.split("/").at(-1);
 
 /**
  * The tabs by agent, and the rows of the subchannels with a goal of the one that is chosen, or of all. What needs the person, works or was stopped is in the order in
- * which it started, what will go on alone has the next one to start first, and the ones that are over have the last one first. The archived ones are below a row that is folded until it is opened.
+ * which it started, what will go on alone has the next one to start first, and the ones that are over have the last one first.
  * @param {any[]} places what app.places() gives
  * @param {any[]} agents what app.agents() gives
- * @param {{ only?: string, folded?: boolean }} [shown] `only` is the name of an agent
+ * @param {{ only?: string, isFolded?: (part: string) => boolean }} [shown] `only` is the name of an agent
  */
-export function workOf(places, agents, { only, folded = true } = {}) {
+export function workOf(places, agents, { only, isFolded = () => true } = {}) {
   const goals = places.filter(hasGoal);
   const all = goals.filter(hasTask);
   const bots = agents.filter(({ name, model }) => model || all.some(({ task }) => task.agent === name)).map(({ name }) => name);
@@ -102,10 +103,16 @@ export function workOf(places, agents, { only, folded = true } = {}) {
   const others = goals.filter((place) => !hasTask(place))
     .map((place) => ({ ...place, agent: place.name.startsWith("@") ? place.name.slice(1).split("/")[0] : undefined, title: titleIn(place), text: line(place.goal), part: "goals" }))
     .filter(({ agent }) => !current || agent === current);
-  const archived = rowsIn("archived");
+  /** Some of its letters, if the first one is not enough to tell it from the others. */
+  const markOf = (name) => bots.some((other) => other !== name && other[0] === name[0]) ? name[0].toUpperCase() + name.slice(1, 2) : undefined;
+  const below = (part) => {
+    const inside = rowsIn(part);
+    const folded = isFolded(part);
+    return inside.length ? [{ id: `/${part}`, title: PARTS[part], name: "", part, header: true, folded, count: inside.length }, ...(folded ? [] : inside)] : [];
+  };
 
   return {
-    tabs: [{ title: "All", current: !current }, ...bots.map((name) => ({ title: name, path: name, current: name === current, news: needy(name) }))],
-    rows: [...["needs", "working", "stopped", "todo", "waiting"].flatMap(rowsIn), ...others, ...rowsIn("done"), ...(archived.length ? [{ id: ARCHIVED, title: PARTS.archived, name: "", part: "archived", header: true, folded, count: archived.length }, ...(folded ? [] : archived)] : [])],
+    tabs: [{ title: "All", current: !current }, ...bots.map((name) => ({ title: name, path: name, mark: markOf(name), current: name === current, news: needy(name) }))],
+    rows: [...["needs", "working", "stopped"].flatMap(rowsIn), ...others, ...FOLDED.flatMap(below)],
   };
 }

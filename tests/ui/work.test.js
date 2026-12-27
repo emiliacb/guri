@@ -38,7 +38,7 @@ function work(all) {
 
 test("the right sidebar says that nothing needs the person, and then has each task in its part", async () => {
   await press("#sales\r");
-  await sees("Nothing needs you.");
+  await sees("No tasks yet");
   work({
     prices: { agent: "helper", state: "needs", needs: prices },
     header: { agent: "guri", state: "working", step: "Using bash", since: at - 65_000 },
@@ -47,17 +47,17 @@ test("the right sidebar says that nothing needs the person, and then has each ta
     days: { agent: "guri", state: "archived" },
   });
   await sees("Needs attention");
-  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "To do", "After header", "Done", "Goal met", "▸ Archived"]) await sees(text);
+  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "▸ To do", "▸ Done", "▸ Archived"]) await sees(text);
   expect(terminal.listed().join()).not.toContain("prices"); // they are not with the conversations
 });
 
 test("a tab leaves the tasks of an agent, and the archived ones are opened, with the keys or with a click", async () => {
   await click("helper", { after: "All" });
-  await until(() => !seen().includes("After header"));
+  await until(() => !seen().includes("Using bash"));
   await press(RIGHT, LEFT);
   await chooses("helper");
   await press(LEFT, LEFT);
-  await sees("After header");
+  await sees("Using bash");
   await press(ESCAPE);
   await click("Archived");
   await sees("days");
@@ -110,12 +110,15 @@ test("one that failed says it and how to go on, and one that is done says how to
   work({ prices: { agent: "helper", state: "archived" } });
   await sees("Archived: prices");
   await sees("Write to open it again");
-  await sees("Nothing needs you.");
+  await until(() => !seen().includes("Needs attention"));
 });
 
 test("one that waits for a time says it", async () => {
   work({ mail: { agent: "guri", state: "waiting", step: "Waiting until", until: new Date(2040, 0, 31, 9, 5).getTime() } });
+  await sees("▸ Waiting");
+  await click("Waiting");
   await until(() => /Waiting until 31 Jan/.test(seen()), () => seen());
+  await click("Waiting");
 });
 
 test("the one that works is stopped or archived in its row", async () => {
