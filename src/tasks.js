@@ -194,6 +194,14 @@ export function createTasks(guri) {
     guri.onChange();
   }
 
+  const isOpenedBy = (channel, bot, person) => known.get(channel)?.opening.author === bot && guri.isIn(person, guri.channelPath(channel));
+
+  /** How a task that a bot opened is, if everybody who reads where it answers now can know of it. */
+  function ownOf(channel, { bot, person, starter = person, channel: here }) {
+    if (!isOpenedBy(channel, bot, starter) || (fromOf(channel) !== here && !placesOf(here).every((path) => guri.pair(path)))) return undefined;
+    return { state: rowOf(channel).state, waits: known.get(channel).opening.content.task.waits };
+  }
+
   /** A person starts one without what it waited for. */
   function startAnyway(channel) {
     guri.sql("UPDATE messages SET content = jsonb_set(content, '$.task.anyway', ?) WHERE id = ?", Date.now(), known.get(channel).opening.id);
@@ -203,7 +211,7 @@ export function createTasks(guri) {
   }
 
   return {
-    next, rowOf, start, open, archive, startAnyway, placesOf,
+    next, rowOf, start, open, archive, ownOf, startAnyway, placesOf,
     has: (channel) => known.has(channel),
     /** How each task that one waited for is, for its agent. */
     waitedBy: (channel) => Object.fromEntries((known.get(channel)?.opening.content.task.waits ?? []).map((one) => [guri.channelPath(one), isDone(one) ? "done" : isArchived(known.get(one)) ? "archived, and not done" : "not done yet"])),
